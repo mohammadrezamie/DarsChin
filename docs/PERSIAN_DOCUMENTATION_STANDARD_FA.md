@@ -1,3 +1,5 @@
+> **Historical policy:** This November 2026 document records the previous GitHub publication rules. The [December 2 English publication policy](GITHUB_PUBLICATION_LANGUAGE.md) supersedes them for newly authored GitHub material. The application remains Persian-first.
+
 # استاندارد دائمی فارسی‌نویسی و هویت ایرانی درس‌چین
 
 **تاریخ تصویب: ۱ نوامبر ۲۰۲۶ | دستور صریح مالک | لازم‌الاجرا برای همهٔ مشارکت‌کنندگان، دستیارها، عامل‌های خودکار و PRهای آینده**

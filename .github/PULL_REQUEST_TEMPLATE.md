@@ -1,43 +1,34 @@
-## بررسی الزامی امنیت و حریم خصوصی
+## Security and privacy
 
-- [ ] [منشور دائمی امنیت](../docs/PERMANENT_SECURITY_POLICY_FA.md)، [سیاست امنیت](../SECURITY.md) و [استاندارد فارسی‌نویسی](../docs/PERSIAN_DOCUMENTATION_STANDARD_FA.md) را خواندم.
-- [ ] تاریخچهٔ عمومی، فایل‌های مخفی، داده‌های واقعی کاربران، کدهای قدیمی و اطلاعات محرمانهٔ احتمالی را بررسی کردم.
-- [ ] کنترل مجوز سمت سرور، مالکیت رکورد، محدودهٔ دانشگاه/رشته/ورودی و جلوگیری از دسترسی کاربر دیگر بررسی شده است.
-- [ ] بازگشت تغییرات در شکست ذخیره، محرمانگی لاگ و پاسخ، دادهٔ نمایشی و ریسک وابستگی‌ها بررسی شده است.
-- [ ] برای تغییر حساس آزمون منفی HTTP، موارد خطای دیسک و رگرسیون با SHA دقیق اضافه شده‌اند.
-- [ ] اتصال فعلی VPS، سرور تکین، اعتبارنامه‌ها و دادهٔ واقعی بدون اجازهٔ جداگانه تغییر نکرده‌اند.
+- [ ] I read the [security charter](../docs/PERMANENT_SECURITY_POLICY_FA.md), [security policy](../SECURITY.md), and [GitHub publication policy](../docs/GITHUB_PUBLICATION_LANGUAGE.md).
+- [ ] I reviewed public-history implications, hidden files, old code, and potential exposure of real user records or secrets.
+- [ ] I checked server authorization, record ownership, cohort scope, and cross-user access.
+- [ ] I reviewed rollback on failed writes, log and response redaction, synthetic fixtures, and dependency risks.
+- [ ] For sensitive changes, negative HTTP, failed-write, and regression tests cover this exact SHA.
+- [ ] The existing VPS, Takin services, credentials, and real data were not changed without separate authorization.
 
-## خلاصهٔ تغییرات
+## Summary and scope
 
-به فارسی توضیح دهید چه مشکلی رفع شده، کاربر چه تفاوتی می‌بیند و محدودهٔ واقعی چیست.
+Explain the problem, user-visible behavior, scope, and relevant owner decision or issue in English.
 
-## دامنه و تأیید مالک
+- [ ] No academic rule changed without explicit owner approval.
+- [ ] No private data, credentials, generated archive, or accidental binary is included.
+- [ ] Relevant documentation and owner decisions are updated; new GitHub-facing prose is in English and the Persian application is unchanged unless explicitly in scope.
 
-- [ ] هیچ قانون آموزشی بدون تأیید صریح مالک تغییر نکرده است؛ اگر تأیید لازم بوده، پیوند آن پایین درج می‌شود.
-- [ ] هیچ دادهٔ واقعی، رمز، کلید، خروجی ساخت یا فایل باینری اتفاقی وارد PR نشده است.
-- [ ] مستندات و دفتر تصمیمات مالک به‌روز شده‌اند.
-- [ ] متن‌های جدید یا ویرایش‌شدهٔ مستندات فارسی هستند؛ کد، مسیرها و `LICENSE` بی‌دلیل ترجمه نشده‌اند.
+## Evidence for this exact commit
 
-**شمارهٔ تصمیم مالک / Issue مربوط:**
+**Commit SHA:**
 
-## شواهد آزمون دقیق همین کامیت
-
-**SHA دقیق کامیت:**
-
-| بررسی | دستور | نتیجهٔ واقعی |
+| Check | Command | Observed result |
 | --- | --- | --- |
-| بررسی نوع‌ها | `bun run lint` | اجرا نشده |
-| آزمون‌ها | `bun run test` | اجرا نشده |
-| ساخت کامل | `bun run build` | اجرا نشده |
-| کنترل یکپارچه | `bun run verify` | اجرا نشده |
-| API و محیط اجرا | `bun run smoke:api` در محیط جدا | اجرا نشده |
+| Types | `bun run lint` | Not run |
+| Tests | `bun run test` | Not run |
+| Production build | `bun run build` | Not run |
+| Full verification | `bun run verify` | Not run |
+| API smoke | `bun run smoke:api` in isolation | Not run |
 
-فقط نتیجهٔ **واقعی و مشاهده‌شده** را وارد کنید. اگر سهمیهٔ GitHub Actions تمام شده است از محیط آزمایشی ایزوله با دادهٔ ساختگی استفاده کنید؛ بازبینی کد یا پیش‌نمایش فرانت‌اند، تست موفق API نیست.
+Record only observed results. If CI is unavailable, use an isolated environment with synthetic data. A code review or frontend preview does not verify the API.
 
-## ریسک، بازگشت و موارد باز
+## Risks, rollback, and remaining work
 
-تأثیر بر دادهٔ پایدار، دسترسی‌ها، سرویس خارجی و استقرار، نحوهٔ بازگشت و آزمون‌های انجام‌نشده را توضیح دهید.
-
-## تأیید تغییر مقررات آموزشی (در صورت نیاز)
-
-لینک تأیید صریح مالک را قرار دهید؛ از تفسیر خودسرانهٔ پیش‌نیازها، سقف واحد یا چارت معارف خودداری کنید.
+Describe effects on persistence, access, external services, and deployment. Specify rollback and unrun checks. Link explicit owner approval for any academic policy change; do not infer prerequisites, unit caps, or general education rules.

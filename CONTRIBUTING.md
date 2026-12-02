@@ -1,30 +1,23 @@
-# راهنمای مشارکت در توسعهٔ درس‌چین
+# Contributing to DarsChin
 
-از مشارکت در توسعهٔ درس‌چین سپاسگزاریم. **زبان اصلی و دائمی مستندات و توضیحات توسعه، فارسی است.** قبل از تغییر کد، [راهنمای توسعه](docs/DEVELOPMENT.md)، [دستورالعمل عامل‌ها](AGENTS.md)، [دفتر تصمیم‌های مالک](docs/OWNER_DECISIONS_FA.md)، [منشور امنیت](docs/PERMANENT_SECURITY_POLICY_FA.md) و [استاندارد زبان فارسی](docs/PERSIAN_DOCUMENTATION_STANDARD_FA.md) را بخوانید.
+Read the [development guide](docs/DEVELOPMENT.md), [agent instructions](AGENTS.md), [owner decision log](docs/OWNER_DECISIONS_FA.md), [security charter](docs/PERMANENT_SECURITY_POLICY_FA.md), and [GitHub publication policy](docs/GITHUB_PUBLICATION_LANGUAGE.md) before changing the project.
 
-## تعهد غیرقابل چشم‌پوشی
+Record each new owner request, priority change, defect, or decision in the decision log with a date, actual status, and a relevant issue or PR link. Do not erase superseded decisions or treat a review branch as merged. Quality, privacy, and testability take precedence over merge speed.
 
-هر دستور، برنامه، تغییر اولویت، گزارش خطا یا تصمیم جدید مالک ــ حتی اگر اجرای آن عقب بیفتد ــ باید با تاریخ، وضعیت واقعی و لینک مستند/PR در دفتر تصمیمات ثبت شود. ادغام PR با ثبت متن روی یک شاخه یکسان نیست. تصمیم‌های پیشین را پاک نکنید؛ تصمیم جایگزین را با ارجاع شفاف مشخص کنید.
+1. Check `main` and open PRs for overlap. Use a short-lived review branch for meaningful work.
+2. Describe the scope, user-visible behavior, risks, and rollback in English using the [PR template](.github/PULL_REQUEST_TEMPLATE.md).
+3. Run `bun run qa:full` with the locked dependencies and isolated synthetic data. Report exact-SHA evidence and any unrun checks. A frontend preview does not verify the API.
+4. Never commit completed environment files, real records, private imports, credentials, OTPs, keys, backups, generated archives, or sensitive logs.
+5. For security, data, and authentication changes, include negative authorization tests and checks for failed writes where applicable. Verify the resulting `main` commit after merge.
 
-**هدف توسعه:** محیط امن و قابل استفاده برای دانشجویان مهندسی برق علوم و تحقیقات؛ کیفیت، حفظ حریم خصوصی و آزمون‌پذیری بر سرعت ادغام تقدم دارند.
+## Academic policy
 
-## روند شاخه و درخواست ادغام
+Obtain explicit owner approval before changing eligibility, prerequisites, co-requisites, retake or final-semester exceptions, unit caps, GPA calculations, or the meaning of curriculum and track rules. Do not infer rules for Islamic Azad University general education courses for non-medical continuous undergraduate programs before the owner confirms the required details, exceptions, and curriculum.
 
-1. ابتدا وضعیت `main` و PRهای باز را بررسی کنید. برای تغییرات معنادار یک شاخهٔ کوتاه‌عمر `feat/` یا `fix/` بسازید و آن را بعد از آزمون و ادغام مناسب پاک‌سازی کنید.
-2. محدودهٔ تغییر، دلیل آن، رفتار قابل مشاهده، ریسک و برنامهٔ بازگشت را به **فارسی** بنویسید و مستندات مرتبط را به‌روز کنید.
-3. `bun run verify` را با `bun.lock` و دیتابیس مصنوعی ایزوله اجرا کنید. شواهد باید به SHA دقیق کامیت تعلق داشته باشد. اگر آزمونی اجرا نشده است، آشکارا بگویید؛ بازبینی کد یا ساخت فرانت‌اند جای آزمون سرور نیست.
-4. هیچ فایل `.env`، دادهٔ واقعی کاربر، خروجی محرمانهٔ دانشگاه، رمز، OTP، کلید بازیابی، بکاپ، ZIP ساخت یا لاگ حاوی اطلاعات شخصی را وارد Git نکنید.
-5. با [الگوی درخواست ادغام فارسی](.github/PULL_REQUEST_TEMPLATE.md) PR باز کنید؛ شمارهٔ تصمیم مالک و Issue مرتبط، نتیجهٔ تست‌ها و محدودیت‌ها را بنویسید.
-6. تغییرات امنیتی، داده‌ای و احراز هویت بدون تست منفیِ مجوز و ذخیرهٔ ناموفق ادغام نمی‌شوند. پس از ادغام، نسخهٔ اصلی هم باید بررسی شود.
+## Security and privacy
 
-## مرز مقررات دانشگاهی
+Review server authorization, record ownership, cohort scope, storage errors, log redaction, and hostile inputs. Separate authorization is required for server actions, other repositories, private data, and the owner's operating settings. The historical [security incident](https://github.com/mohammadrezamie/DarsChin/issues/4) remains open until the owner-side actions are verified.
 
-تغییر معنای پیش‌نیاز یا هم‌نیاز، استثنای مردودی، ترم آخر، سقف واحد، معدل، چارت و گرایش **نیازمند تأیید صریح مالک** است؛ حتی اگر تغییر ظاهراً یک اصلاح باگ باشد. به‌ویژه **تا زمانی که مالک جزئیات، استثناها و چیدمان چارت معارف دانشگاه آزاد برای کارشناسی پیوستهٔ رشته‌های غیرپزشکی را توضیح و تأیید نکرده است، هیچ قانون قطعی برای آن اضافه نکنید.**
+## Language
 
-## امنیت و حریم خصوصی
-
-مجوزهای سرور، مالکیت هر رکورد، دامنهٔ دانشگاه/رشته/ورودی، خطای ذخیره‌سازی، لاگ‌ها و ورودی خصمانه را بازبینی کنید. دسترسی به سرور، مخزن دیگر، دادهٔ خصوصی یا تنظیمات عملیاتی مالک بدون اجازهٔ جداگانه ممنوع است. پروندهٔ افشای تاریخی GitHub [Issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) هنوز بدون تأیید اقدامات مالک بسته نمی‌شود.
-
-## زبان
-
-متن‌های قابل خواندن برای انسان در مستندات، README، توضیحات PR و چک‌لیست‌ها فارسی باشند. نام API، کد، شناسه، مسیر و دستورهای قابل اجرا را برای ترجمه تغییر ندهید. متن حقوقی `LICENSE` باید دست‌نخورده بماند.
+New GitHub-facing text is English. The app, UI help, and Persian fixtures stay Persian. Preserve technical identifiers, executable commands, paths, historical source text, and the legal `LICENSE`.

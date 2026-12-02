@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-GITHUB-PUBLICATION-20261202: English GitHub authoring
+
+The owner directed that newly authored GitHub documentation, issues, PRs, and development records be English. This updates the previous GitHub language rule without changing the Persian application, fixtures, or historical source text. The [publication policy](GITHUB_PUBLICATION_LANGUAGE.md) defines the staged migration and retained checks. Status: first transition batch proposed for review; legacy documents remain tracked for migration.
+
 ## OWN-COHORT-PATTERN-022 — الگوچین هوشمند مدیر گروه (۵ آذر ۱۴۰۵)
 
 - دستور مالک: مدیر گروه برای ورودی جدید بتواند دروس را تعریف و الگوی کامل با کمترین تعداد روز حضور و بدون تداخل بچیند.

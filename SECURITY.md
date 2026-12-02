@@ -1,39 +1,32 @@
-# سیاست امنیتی درس‌چین
+# Security policy
 
-درس‌چین پروژه‌ای **متن‌باز و قابل نصب مستقل** است؛ ولی داده‌های دانشجویان، کلیدهای ورود و پیامک، رمزها، توکن‌ها، بکاپ‌ها و سرور نگهدارندهٔ پروژه **عمومی نیستند**.
+DarsChin is open source and can be installed independently. Student records, credentials, SMS keys, tokens, backups, and the owner's server are not public.
 
-## اقدامات باز مالک پروژه
+## Open owner actions
 
-مراحل دقیق، ترتیب انجام، مسیر تنظیمات موبایل و دسکتاپ، معیار پذیرش و وضعیت اقدامات مخصوص مالک در [چک‌لیست دائمی مالک](docs/OWNER_SECURITY_ACTION_CHECKLIST_FA.md) ثبت شده است. بدون مشاهدهٔ شواهد مستقل یا اعلام تأییدشدهٔ مالک، هیچ موردی را انجام‌شده فرض نکنید.
+See the [owner security checklist](docs/OWNER_SECURITY_ACTION_CHECKLIST_FA.md) for steps and acceptance criteria. Do not mark an action complete without independent evidence or confirmation from the owner.
 
-## منشور دائمی امنیت
+## Security requirements
 
-هر مشارکت‌کننده و هر مدیر نصب مستقل موظف است [منشور امنیت](docs/PERMANENT_SECURITY_POLICY_FA.md) را رعایت کند: تفکیک سورس و داده، احراز هویت و مجوز سمت سرور، جلوگیری از ارتقای دسترسی، ذخیرهٔ قابل بازیابی، لاگ فاقد دادهٔ حساس، کنترل خروجی خصوصی، امنیت وابستگی‌ها، آزمون روی SHA دقیق و بکاپ/بازگردانی آزموده‌شده.
+Follow the [security charter](docs/PERMANENT_SECURITY_POLICY_FA.md): separate code from data, enforce authentication and authorization on the server, prevent privilege escalation, keep logs and exports free of unauthorized private data, test the exact SHA, and verify recovery from backups. A green build does not close the historical Git incident. See the [security audit](docs/SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md).
 
-تغییرات کدِ موفق و سبزشدن CI **به معنی رفع افشای قدیمی تاریخچهٔ Git نیست**. وضعیت فنی و اقدامات مالک در [ممیزی امنیتی](docs/SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md) آمده است.
+## Reporting vulnerabilities privately
 
-## گزارش محرمانهٔ آسیب‌پذیری
+Do not publish real credentials, tokens, student IDs, account records, sensitive test data, or exploitation details in a public issue, discussion, or pull request. If private reporting is enabled, use GitHub's **Security → Advisories → Report a vulnerability**. Otherwise ask a maintainer for a private reporting channel. This document does not enable that GitHub setting.
 
-**رمز واقعی، توکن، شمارهٔ دانشجویی، اطلاعات حساب، دادهٔ آزمون قابل سوءاستفاده یا جزئیات بهره‌برداری را در Issue، Discussion یا PR عمومی منتشر نکنید.** اگر گزینهٔ «گزارش خصوصی آسیب‌پذیری» در GitHub فعال شده، از مسیر `Security → Advisories → Report a vulnerability` استفاده کنید. این سند به‌تنهایی آن گزینه را فعال نمی‌کند؛ مالک باید آن را در تنظیمات امنیت مخزن بررسی کند. در غیر این صورت ابتدا از مدیر مخزن یک مسیر ارتباطی خصوصی بخواهید.
+If a live credential has been exposed, the service owner should revoke or rotate it, then coordinate any necessary historical cleanup with GitHub Support. Never reproduce the credential to prove exposure.
 
-در صورت افشای کلید معتبر، ابتدا توسط صاحب سرویس آن را **باطل/تعویض** کنید و سپس پاک‌سازی اطلاعات تاریخی را با پشتیبانی GitHub هماهنگ کنید. مقدار کلید افشاشده را برای اثبات مشکل دوباره منتشر نکنید.
+## Release and deployment boundaries
 
-## مرز انتشار و استقرار
+- Public source does not establish readiness to handle real student data.
+- Use installation-specific secrets, HTTPS, access controls, a persistent data directory outside Git, a verified restore, and a rollback plan.
+- Do not connect third-party installations to the owner's server or authentication services.
+- Separate synthetic and real data. Do not modify the existing VPS configuration without specific authorization.
 
-- عمومی‌شدن سورس به معنی آمادگی پذیرش دادهٔ واقعی دانشجویان نیست.
-- محیط مستقل باید با Secret اختصاصی، HTTPS، کنترل دسترسی، مسیر پایدار دیتابیس خارج از Git، تست بازیابی و برنامهٔ بازگشت راه‌اندازی شود.
-- اتصال نصب دیگران به سرور یا سرویس احراز هویت مالک مجاز نیست.
-- دادهٔ نمایشی و دادهٔ واقعی باید کاملاً جدا بمانند.
-- اتصال فعلی VPS پروژه بدون مجوز مشخص مالک تغییر نمی‌کند.
+## Historical incident
 
-## حادثهٔ قدیمیِ انتشار داده
+Affected database and script files were removed from the current `main` tree. Earlier commits, PR references, caches, copies, forks, and any exposed credentials may still exist. Follow the [incident runbook](docs/SECURITY_INCIDENT_RUNBOOK_20261101_FA.md) and [open issue](https://github.com/mohammadrezamie/DarsChin/issues/4).
 
-فایل دیتابیس و اسکریپت‌های مسئله‌دار از نسخهٔ جاری `main` کنار گذاشته شده‌اند، ولی تاریخچهٔ کامیت‌ها، PRهای قدیمی، حافظهٔ نهان، کپی‌های ثالث، فورک‌ها و کلیدهای افشاشده ممکن است باقی باشند. [راهنمای رسیدگی](docs/SECURITY_INCIDENT_RUNBOOK_20261101_FA.md) و [پروندهٔ باز](https://github.com/mohammadrezamie/DarsChin/issues/4) مرجع پیگیری هستند.
+## Supported versions
 
-## نسخه‌های پشتیبانی‌شده
-
-اصلاحات امنیتی برای آخرین نسخهٔ نگهداری‌شدهٔ `main` انجام می‌شوند. شاخه‌های تاریخی، PRهای قدیمی و نسخه‌های آزمایشی منسوخ، نسخهٔ استقرارِ پشتیبانی‌شده نیستند.
-
-## زبان اسناد امنیتی
-
-اطلاعیه‌های عمومی امنیت، مستندات فنی و پیام‌های راهنما به زبان **فارسی** نوشته شوند؛ نام تنظیمات واقعی GitHub، API و فرمان‌ها به شکل قابل جست‌وجو و اجرا حفظ می‌شوند.
+Security fixes target the latest maintained `main`. Historical branches, old PRs, and obsolete previews are not supported deployments. Write GitHub security documentation in English under the [publication policy](docs/GITHUB_PUBLICATION_LANGUAGE.md); do not change app language or transcribe private records.
