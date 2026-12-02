@@ -50,3 +50,8 @@
 ## موتور اولیه — ادامهٔ توسعه
 
 `src/domain/cohort-pattern.ts` و `tests/cohort-pattern.test.ts` اکنون روی شاخه موجودند. موتور خالص با سقف جست‌وجو، حفظ تمام دروس، انتخاب یک گروه کامل برای هر درس، قفل گروه، چند جلسهٔ حضوری و آنلاین، تشخیص تداخل کلاس و امتحان شناخته‌شده، و اولویت واژگانی تعداد روز حضور/روز آموزشی/فاصله پیاده شده است. خروجی optimal فقط نسبت به ورودی و تداخل شناخته‌شده است؛ اطلاعات ناقص امتحان هشدار مستقل دارد. وضعیت‌های approximate و undetermined از impossible جدا هستند. هفت آزمون نوشته شده‌اند و هنوز نتیجهٔ اجرای آن‌ها تأیید نشده است. ورودی این موتور صرفاً قرارداد داخلی اولیه است؛ اعتبارسنجی ورودی API، منشأ نوع جلسه و اعتبار تقویم رسمی، ظرفیت، اسکوپ، ذخیره و UI هنوز نیازمند توسعه‌اند. هیچ تغییر در موتور دانشجو انجام نشده است.
+
+
+## Confirmed exam overlap with a partial timetable
+
+The cohort planner flags an exam whose start falls inside another exam's confirmed interval on the same day. The later exam's end time is not needed to prove that conflict. A start exactly at the earlier exam's end does not overlap. If the earlier exam's end is unknown, the planner does not guess whether it overlaps; it still marks the exam information incomplete. Identical starts on the same day remain a confirmed conflict. This change is limited to the department's cohort planner; the student planner and academic rules are unchanged.
