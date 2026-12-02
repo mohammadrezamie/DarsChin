@@ -37,6 +37,6 @@
 **وضعیت:** source در PR پیش‌نویس [#37](https://github.com/mohammadrezamie/DarsChin/pull/37)؛ تست Local Gate روی SHA نهایی هنوز اجرا نشده است.
 
 
-## تاریخ نامعتبر امتحان در برنامه‌ریز دانشجو
+## Malformed exam dates in the student planner
 
-تاریخی که روزش سه رقم دارد، به بخش دیگری چسبیده یا ماه/روزش از محدودهٔ عمومی خارج است، کلید معتبر مقایسهٔ امتحان نیست. برای مثال، سامانه روز ۲۱۱ را به ۲۱ کوتاه نمی‌کند و بر این اساس برنامهٔ انتخاب واحد را رد نمی‌کند. حالت تاریخ نامعتبر به معنی تأیید نبود تداخل نیست؛ تاریخ باید از منبع معتبر بررسی شود. این کنترل قالب و محدودهٔ عمومی است، نه تشخیص نوع تقویم یا اعتبارسنجی سال کبیسه. تاریخ معتبر هم‌روز همچنان هشدار دارد و شروع یکسان امتحان معتبر همچنان مسدود می‌شود. پوشش رگرسیون: موتور مشترک و درخواست واقعی آزمون محلی به مسیر ذخیرهٔ برنامه.
+An exam date is not a valid comparison key if it has a three-digit day, is joined to another field, or has a month or day outside the basic range. For example, the planner does not truncate day 211 to 21 and reject a schedule on that basis. A malformed date does not mean there is no conflict; confirm the date against an authoritative source. This checks format and basic ranges, not calendar type or leap years. Valid exams on the same day still produce a warning, and a confirmed identical start time still blocks the schedule. Regression coverage exercises both the shared conflict engine and the real plan-save endpoint in a local test.
