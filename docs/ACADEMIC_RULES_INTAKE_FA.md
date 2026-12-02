@@ -62,6 +62,6 @@
 هر PR تغییر قوانین باید شناسه IAU-XX، منبع، تاریخ تأیید، آزمایش موارد مرزی، تأثیر بر دانشجویان و راه برگشت را داشته باشد. نبود تأیید یعنی ممنوعیت تغییر، حتی وقتی کد فعلی اشکال ظاهری دارد.
 
 
-## سازگاری محاسبهٔ پیشرفت با کارنامه و احراز صلاحیت
+## Consistent earned credits across curriculum progress, transcripts, and eligibility
 
-پیشرفت چارت همان معیار فعلی کارنامه و احراز صلاحیت را برای شمارش تلاش موفق به‌کار می‌برد. اگر در یک رکورد متناقض برچسب قبولی همراه نمره‌ای زیر حد فعلی سامانه ثبت شده باشد، واحد آن درس به پیشرفت چارت اضافه نمی‌شود. رکورد قدیمیِ بدون نمره که مردودی یا غیبت برای آن ثبت نشده همچنان مانند قبل شمارش می‌شود. هیچ حد، مصوبه یا استثنای آموزشی تازه‌ای تعریف نشده است. پوشش رگرسیون: مقایسهٔ خروجی دو مسیر واقعی کارنامه و احراز صلاحیت با دادهٔ مصنوعی.
+Curriculum progress uses the same existing criteria as the transcript and eligibility check to determine whether a course attempt counts as passed. If a record is marked as passed but contains a grade below the system’s existing minimum, its credits do not count toward curriculum progress. Older records without a grade still count as before when they are not marked as failed or absent. No passing threshold, academic regulation, or exception has been added. Regression tests compare the real transcript and eligibility routes using synthetic data.
