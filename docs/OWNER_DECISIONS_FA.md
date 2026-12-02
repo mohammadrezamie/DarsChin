@@ -22,10 +22,10 @@
 
 ۶. فقط خلاصهٔ **غیرحساس** ثبت کنید. شماره شخصی، رمز، کلید، دادهٔ دانشجوی واقعی و اسناد محرمانه نباید در GitHub قرار بگیرد. اگر هنوز فایل در PR است، در گزارش عبارت «روی شاخه، هنوز نه در main» را صریح بگویید.
 
-## OWN-AUTO-DEV-20261202 — ادامهٔ خودکار توسعهٔ درس‌چین (۱۱ آذر ۱۴۰۵)
+## OWN-AUTO-DEV-20261202: Automated DarsChin development (December 2, 2026)
 
-- مالک خواست توسعهٔ درس‌چین به‌صورت خودکار و در همین مخزن ادامه پیدا کند. هر تغییر مستقل بر اساس اولویت‌های باز نسخهٔ ۱.۰ در شاخهٔ قابل بازبینی و با آزمون محلی ثبت شود؛ این درخواست به‌معنی مجوز استقرار، تغییر آیین‌نامه یا دستکاری سرور مشترک نیست.
-- گام نخست در چارچوب [پذیرش برنامه‌ریز دانشجو (#153)](https://github.com/mohammadrezamie/DarsChin/issues/153): اصلاح رتبه‌بندی واقعی گزینهٔ «کمترین روز». [رفتار برنامه‌ریز](CORE_ACADEMIC_DELIVERY_20261102_FA.md#اصلاح-اولویتبندی-برنامهٔ-فردی--۱۱-آذر-۱۴۰۵). وضعیت زمان ثبت: تغییر در شاخهٔ بازبینی؛ بدون ادغام و استقرار.
+- The owner asked for automated development to continue in this repository. Independent changes should follow open v1.0 priorities, be reviewed on a separate branch, and be tested locally. This request does not authorize deployment, changes to academic regulations, or changes to the shared server.
+- First step under the [student planner acceptance criteria (#153)](https://github.com/mohammadrezamie/DarsChin/issues/153): correct the ranking of the “Fewest days” mode. See [the planner behavior](CORE_ACADEMIC_DELIVERY_20261102_FA.md#personal-schedule-ranking-fix-december-2-2026). Status as recorded: review branch only; not merged or deployed.
 
 ## OWN-DEMAND-OPS-017 — تقویت گیت عملیاتی نیازسنجی (۵ آذر ۱۴۰۵)
 
