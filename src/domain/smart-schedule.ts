@@ -42,10 +42,15 @@ const conflictInput=(o:CourseEligibilityResult)=>({
   id:o.offeringId,courseId:o.courseId,dayOfWeek:o.dayOfWeek,
   startTime:o.startTime,endTime:o.endTime,examDate:o.examDate,
 });
-const quality=(o:SmartScheduleOption,criterion:ScheduleCriterion)=>
-  criterion==='fewest-days'
-    ? o.days.length*500+o.gapsMinutes/3+o.preferencePenalty*12
-    : o.preferencePenalty*300+o.days.length*130+o.gapsMinutes/4;
+type ScheduleRank = Pick<SmartScheduleOption, 'days' | 'gapsMinutes' | 'preferencePenalty'>;
+function compareQuality(a:ScheduleRank,b:ScheduleRank,criterion:ScheduleCriterion) {
+  const dayDifference=a.days.length-b.days.length;
+  const gapDifference=a.gapsMinutes-b.gapsMinutes;
+  const preferenceDifference=a.preferencePenalty-b.preferencePenalty;
+  return criterion==='fewest-days'
+    ? dayDifference || gapDifference || preferenceDifference
+    : preferenceDifference*300+dayDifference*130+gapDifference/4;
+}
 
 /** Bounded search; no auto enrollment and no fabricated teacher scores/times. */
 export function suggestSmartSchedules(args:{
@@ -87,11 +92,10 @@ export function suggestSmartSchedules(args:{
       if(detectPlanConflicts(offerings.map(conflictInput)).length)continue;
       next.push({offerings,days,penalty:state.penalty+group.preference(offering),gaps:gaps(offerings)});
     }
-    const toOpt=(state:State):SmartScheduleOption=>({
-      offerings:state.offerings,days:state.days,gapsMinutes:state.gaps,
-      preferencePenalty:state.penalty,offeringIds:state.offerings.map(o=>o.offeringId),
+    const rank=(state:State):ScheduleRank=>({
+      days:state.days,gapsMinutes:state.gaps,preferencePenalty:state.penalty,
     });
-    next.sort((a,b)=>quality(toOpt(a),args.criterion)-quality(toOpt(b),args.criterion)||
+    next.sort((a,b)=>compareQuality(rank(a),rank(b),args.criterion)||
       a.offerings.map(o=>o.offeringId).join('|').localeCompare(b.offerings.map(o=>o.offeringId).join('|')));
     if(next.length>width)result.approximate=true;
     states=next.slice(0,width);

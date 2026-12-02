@@ -30,6 +30,25 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     expect(result.options[0].offeringIds).toEqual(['math-b','physics-b']);
     expect(result.options[0].days).toHaveLength(2);
   });
+  it('در حالت کمترین روز، فاصلهٔ طولانی و ترجیح استاد برنامهٔ یک‌روزه را عقب نمی‌اندازد',()=>{
+    const result=suggestSmartSchedules({...base,evaluations:[
+      mk('a-early','math','شنبه','00:00','00:10'),
+      mk('b-late','physics','شنبه','23:45','23:59'),
+      ...[1,2,3].map(n=>mk('a-pref-'+n,'math','دوشنبه')),
+      ...[1,2,3].map(n=>mk('b-pref-'+n,'physics','چهارشنبه')),
+    ],offeringPriorities:{math:['a-pref-1','a-pref-2','a-pref-3'],physics:['b-pref-1','b-pref-2','b-pref-3']}});
+    expect(result.options[0].offeringIds).toEqual(['a-early','b-late']);
+    expect(result.options[0].days).toEqual(['شنبه']);
+    expect(result.options[1].days).toHaveLength(2);
+  });
+  it('برای تعداد روز برابر، فاصلهٔ کمتر حتی بدون استاد ترجیحی جلوتر است',()=>{
+    const result=suggestSmartSchedules({...base,evaluations:[
+      m1,
+      mk('p-near','physics','شنبه','10:15','12:00'),
+      mk('p-preferred','physics','شنبه','10:30','12:00'),
+    ],offeringPriorities:{physics:['p-preferred']}});
+    expect(result.options.map(option=>option.gapsMinutes)).toEqual([15,30]);
+  });
   it('از تداخل زمان کلاس و شروع مشترک امتحان پیشنهاد نمی‌سازد',()=>{
     const collision=suggestSmartSchedules({...base,evaluations:[
       mk('math-a','math','شنبه','08:00','10:00','1405/11/10 - 08:00'),
