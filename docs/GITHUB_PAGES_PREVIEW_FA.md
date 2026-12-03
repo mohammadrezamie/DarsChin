@@ -1,32 +1,27 @@
-# پیش‌نمایش فقط‌نمایشی درس‌چین روی GitHub Pages
+# DarsChin demo-only preview on GitHub Pages
 
-**وضعیت:** آماده‌سازی کد و گردش کار؛ فعال‌شدن Pages و موفقیت اجرای واقعی باید جداگانه بررسی شوند.
+**Status:** Source and workflow are available. Confirm that GitHub Pages is enabled and that a real deployment succeeded before treating these URLs as live.
 
-## محدوده و ایمنی
+## Scope and safety
 
-این انتشار از نسخهٔ تأییدشدهٔ `main` فقط فایل‌های خروجی فرانت‌اند Vite را در GitHub Pages قرار می‌دهد. حالت `VITE_STATIC_PREVIEW=true` مسیریابی را به HashRouter تغییر می‌دهد، API واقعی را غیرفعال می‌کند و فقط از پاسخ‌های ساختگی مرورگر در دمو استفاده می‌کند. دادهٔ واقعی دانشجویان، دیتابیس، ENV، JWT، پیامک و سرور Express نباید در این محیط حاضر باشند. پنل مدیر در این نسخه صرفاً شبیه‌سازی با هویت ساختگی است و هیچ دسترسی واقعی به سرور ایجاد نمی‌کند.
+The workflow deploys only the Vite frontend output from verified `main`. With `VITE_STATIC_PREVIEW=true`, the app uses hash routing, disables the real API, and serves synthetic demo responses in the browser. Do not include real student data, a database, environment files, JWT credentials, SMS integration, or the Express server. The demo admin panel uses a fictional identity and grants no actual server access.
 
-- صفحهٔ اصلی: `https://mohammadrezamie.github.io/DarsChin/`
-- دموی دانشجو: `https://mohammadrezamie.github.io/DarsChin/#/demo/student`
-- دموی مدیر ساختگی: `https://mohammadrezamie.github.io/DarsChin/#/demo/admin`
-- برنامه‌ریز آزمایشی: `https://mohammadrezamie.github.io/DarsChin/#/demo`
+- Home: `https://mohammadrezamie.github.io/DarsChin/`
+- Student demo: `https://mohammadrezamie.github.io/DarsChin/#/demo/student`
+- Simulated admin demo: `https://mohammadrezamie.github.io/DarsChin/#/demo/admin`
+- Sample planner: `https://mohammadrezamie.github.io/DarsChin/#/demo`
 
-این لینک‌ها **تا قبل از اولین اجرای موفق و فعال‌سازی Pages، فعال محسوب نمی‌شوند**.
+## Initial setup (repository owner access required)
 
-## فعال‌سازی اولیه (نیازمند دسترسی صاحب ریپو)
+1. Under **Settings → Pages → Build and deployment → Source**, select **GitHub Actions**.
+2. On the **Actions** tab, open **Deploy DarsChin Pages preview manually** and run it on `main`.
+3. After successful deployment, check the student and simulated admin links on a mobile browser, including a direct reload. Hash routing keeps the route fragment out of the server request. A successful build alone does not establish user experience quality.
+4. Dispatch again manually only when the preview needs updating. This workflow does not run on push and does not replace TypeScript, unit, security, backend, or production deployment verification.
 
-۱. در گیت‌هاب به `DarsChin → Settings → Pages` بروید و در `Build and deployment → Source` گزینهٔ **GitHub Actions** را انتخاب کنید.
+## Local build
 
-۲. در تب `Actions` گردش کار «انتشار دستی پیش‌نمایش درس‌چین در Pages» را انتخاب کنید، `Run workflow` را روی شاخهٔ `main` بزنید.
+Run `bun install --frozen-lockfile`, then `node scripts/build-pages-preview.mjs`. Publish only the contents of `dist/`. Never upload the repository root, `data/`, `.env` files, `deploy/`, or `server/`.
 
-۳. بعد از موفقیت گردش کار، لینک دموی دانشجو و مدیر را در موبایل بررسی کنید؛ **صرف موفقیت بیلد به‌معنی تأیید UX نیست**. مسیرهای HashRouter از شکست refresh در سرور استاتیک جلوگیری می‌کنند.
+## Rollback
 
-۴. برای به‌روزرسانی بعدی **فقط در صورت نیاز** همین گردش کار را دستی اجرا کنید. این روند روی هر push اجرا نمی‌شود تا از مصرف بیهودهٔ دقیقه‌های GitHub Actions جلوگیری شود. این بیلد جایگزین تست‌های امنیتی، TypeScript، Vitest، بک‌اند و استقرار واقعی نیست.
-
-## ساخت محلی
-
-پس از `bun install --frozen-lockfile` فرمان `node scripts/build-pages-preview.mjs` را اجرا کنید. تنها محتوای پوشهٔ `dist/` باید منتشر شود؛ هرگز ریشهٔ ریپو، `data/`، فایل‌های `.env`، `deploy/` یا `server/` را آپلود نکنید.
-
-## بازگشت
-
-برای توقف نمایش عمومی، در `Settings → Pages` انتشار را غیرفعال کنید. برای بازگرداندن کد، PR مربوط را Revert کنید؛ به استقرار واقعی یا اتصال فعلی VPS دست نزنید.
+To stop public preview hosting, disable it under **Settings → Pages**. For a source rollback, revert the relevant PR. Leave production deployment and the existing VPS connection unchanged.
