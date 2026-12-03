@@ -1,88 +1,46 @@
-# وضعیت پروژهٔ درس‌چین — گزارش تاریخی و روش بررسی وضعیت روز
+# DarsChin project status and evidence archive
 
-> **مهم:** بخش‌های زیر آرشیو گزارش‌های مهر ۱۴۰۵ (اکتبر ۲۰۲۶) هستند. عبارت‌هایی مانند «تست نشده»، «PR باز است» یا «بیلد موفق» وضعیت **همان تاریخ** را توصیف می‌کنند و الزاماً وضعیت امروز مخزن نیستند. برای وضعیت امروز باید `main`، آخرین PRها، آزمون‌های GitHub Actions و مستندات جدید بررسی شوند.
+The dated entries below record October 2026 work. Phrases such as “untested,” “open,” and “build passed” apply only to the cited revision or environment, not current `main`. Use the evidence checklist at the end to assess today's status.
 
-## ۲۴ اکتبر ۲۰۲۶ ــ یکپارچه‌سازی تاریخی و تست دود API
+## October 24, 2026: integration and API smoke
 
-در آن تاریخ تغییرات PR بزرگ اولیه بر مبنای `main` پاک‌سازی‌شده و مجهز به Bun در شاخهٔ `feat/landing-sync-rebased-20261024` منتقل شدند. اصلاح مستقل حذف دادهٔ محرمانه، Runner قابل اجرای `bun run verify` و `bun.lock` واحد حفظ شدند. به دلیل محدودیت سهمیهٔ Actions، گردش‌کار قدیمی آزمون خودکار در آن انتقال وارد نشده بود.
+The initial large PR was moved onto the sanitized Bun-based `main` in `feat/landing-sync-rebased-20261024`. The separate removal of confidential files, runnable `bun run verify`, and single `bun.lock` were retained. The old Actions workflow was not imported at that point because of quota limits.
 
-**شواهد ثبت‌شده در همان دوره:** آزمون `bun run verify` در محیط ایزولهٔ Node 24 و Bun 1.4.4 با خروج صفر، نصب قفل‌شده، TypeScript، Vitest، بستهٔ افزونه، Vite و سرور انجام شد. تست دودِ Express با دیتابیس موقت و رمزهای مصنوعی، `GET /api/health` با پاسخ `ok` و مسیر نامعتبر `/api/*` با JSON ۴۰۴ را مشاهده کرد. ایرادهای تایپ OTP و تفکیک نتیجهٔ اعتبارسنجی رفع و آزمون بازیابی رمز به ساعت مشخص وابسته شد.
+The historical isolated Node 24 / Bun 1.4.4 run exited zero after locked installation, TypeScript, Vitest, extension packaging, Vite, and the server build. Express smoke used a temporary database and synthetic secrets: `GET /api/health` returned `ok`, and an unknown `/api/*` path returned JSON 404. OTP type and validation handling were fixed, and recovery tests received a controlled clock.
 
-**محدودیت همان گزارش:** DOM و محتوای واقعی آموزشیار بررسی نشده بود؛ Vercel تنها فرانت‌اند را نشان می‌داد. راه‌اندازی کاربر واقعی، SMS، HTTPS، بوت‌استرپ Root، بکاپ/Restore و ذخیره‌سازی روی VPS به تأیید مستقل نیاز داشتند. هیچ استقرار تولیدی بر اساس خود این گزارش انجام نشد.
+The actual Educationalyar DOM and data were not checked. Vercel showed only the frontend. Real-user activation, SMS, HTTPS, root bootstrap, VPS persistence, and backup/restore needed separate verification. This report did not perform a production deployment.
 
-## ارزیابی اولیهٔ قدیمی (۱۳ اکتبر ۲۰۲۶)
+## October 13, 2026: initial assessment
 
-مبنای اولیه `main` با SHA `61837f949d015e899c46a5be55e9070eafaf4667` و شاخهٔ توسعه `fix/ci-regression-tests` با SHA `055db1a9231e8f415f5e7ab9f03406110fd0a02f` بود. این شناسه‌ها **تاریخی** هستند و نباید مبنای گزارش امروز یا استقرار بدون تست دوباره قرار گیرند.
+The baseline was `main` at `61837f949d015e899c46a5be55e9070eafaf4667`, with development branch `fix/ci-regression-tests` at `055db1a9231e8f415f5e7ab9f03406110fd0a02f`. These are historical references, not rollout targets.
 
-| حوزه | مشاهده در ارزیابی تاریخی | نیاز آزمون در آن زمان |
+| Area | Historical observation | What remained to verify |
 | --- | --- | --- |
-| رابط React/Vite | ساخت پیش‌نمایش موفق؛ کاهش قطعهٔ اولیهٔ JS از ۶۹۹٫۴۱ به ۲۷۱٫۰۶ کیلوبایت | موفقیت ظاهری، صحت API را ثابت نمی‌کند |
-| Express API | روی Vercel به‌شکل سرویس پایدار راه‌اندازی نشده بود | تست HTTP و Staging Node مستقل |
-| احراز هویت | اصلاح مسیریابی نقش و بازیابی رمز در کد؛ اجرای همهٔ رگرسیون‌ها آن زمان نامشخص | آزمون ورودی خراب، OTP، مجوز و تکرار |
-| موتور علمی | بخشی از قواعد و تست‌ها موجود بود | بررسی دقیق استثناها، هم‌نیاز و ترم آخر |
-| ذخیرهٔ JSON | فایل پایدار ولی نیازمند آزمون Restart | تفکیک دادهٔ تست، بکاپ و بازیابی |
-| افزونهٔ آموزشیار | در سورس موجود بود | تأیید روی خروجی واقعی مجاز |
-| Sync | تطبیق شکل تو در تو و کد/نام یکتا | آزمون اجرا، منبع واقعی و مسیر انتشار |
-| CI | برای آن SHA شواهد سبز کامل در دست نبود | اجرای TypeScript/Vitest/Build روی SHA واقعی |
-| آمادگی تولید | تأیید نشده بود | امنیت، بکاپ، پایداری، استقرار و دادهٔ رسمی |
+| React/Vite | Preview built; initial JS chunk decreased from 699.41 to 271.06 KiB | Frontend builds do not prove the API works. |
+| Express | No durable Vercel service had been established | Direct HTTP and independent Node staging. |
+| Authentication | Role routing and recovery had source changes | Invalid input, OTP, authorization, replay, and the full regression suite. |
+| Academic engine | Some rules and tests existed | Exceptions, concurrent requirements, and final semester behavior. |
+| JSON storage | Persistent file needed restart checks | Isolated data, backups, and restore. |
+| Extension and sync | Legacy extractor and nested unique-code/name matching existed | Authorized source data, runtime acceptance, and publication boundary. |
+| CI and production | No complete green evidence for that SHA | TypeScript/Vitest/build, security, persistence, deployment, and official data. |
 
-### خطرهای ثبت‌شده در همان ارزیابی
+The assessment also recorded an earlier Boolean misuse of the object returned by `login()`; extension schema 2.0 data (`course`, `courseClass`, `_meta`) differed from older types; invalid extraction times were not to be guessed; unverified enrollments were not attributed to Educationalyar. Sync history, test isolation, environment values including `JWT_SECRET`, and old scripts and ZIP provenance needed review. The Vercel build reported eleven npm advisory warnings (three moderate, seven high, one critical). This is not a current dependency report; identify exact affected packages before updating or forcing upgrades.
 
-- `login()` نتیجهٔ شیء برمی‌گرداند و در نسخهٔ قدیمی مثل Boolean استفاده می‌شد؛ بنابراین مسیریابی اشتباه رخ می‌داد.
-- خروجی افزونه با `schemaVersion: 2.0` و دادهٔ `course`، `courseClass` و `_meta` با برخی نوع‌های قدیمی `1.0` یکسان نبود.
-- پارسر ساعت افزونه احتمال خطا داشت؛ درگاه سرور تنها مقادیر قابل تفسیر را پذیرفت و از حدس‌زدن ساعت خودداری شد.
-- تعداد ثبت‌نام‌شدهٔ واقعی از افزونه قابل استناد نبود؛ مقدار غیرمعتبر نباید به آموزشیار نسبت داده شود.
-- تاریخچهٔ همگام‌سازی و ایزوله‌سازی تست نیاز به آزمون دوام داشت.
-- الگوی قدیمی ENV و `JWT_SECRET` نیاز به بازبینی داشتند.
-- در بیلد Vercel آن زمان ۱۱ هشدار npm audit (۳ متوسط، ۷ بالا، ۱ بحرانی) گزارش شده بود؛ بدون گزارش تازه و تعیین وابستگی مربوطه، ارتقای اجباری و کورکورانه ممنوع بود.
-- اسکریپت‌های یک‌بارمصرف و ZIPهای قدیمی نیازمند ردیابی مبنای ساخت بودند؛ حذف بدون شناخت مرجع ممنوع بود.
+## Historical implementation notes
 
-## تغییرات تاریخی شاخهٔ توسعه
+- The [master requirements](MASTER_PROMPT.md), [course-demand plan](FEATURE_COURSE_DEMAND.md), [architecture](ARCHITECTURE.md), and [development stages](DEVELOPMENT_LEVELS.md) were recorded.
+- `server/sync/validation.ts` checked chunk number and size, record types, finalization, and identical retries. `server/sync/reconciliation.ts` described stable source identities, duplicate handling, and rejection of invalid times/capacity. `RUNNING`, `RECEIVED`, `RECONCILED`, and `FAILED` remained distinct; incomplete data must not damage valid groups. Newly written October 13 sync tests had not run in that environment. That does not describe later November tests.
+- The older UI work covered a responsive landing page, synthetic interactive preview, clear sync states, removal of fabricated counts, permission-aware admin monitoring, Persian links, separate student/admin sign-in, and lazy-loaded pages. The then-observed `https://dars-chin-git-fix-ci-regression-tests-tna12.vercel.app/` returned frontend HTTP 200 only. systemd and Nginx configurations were examples, not evidence of server changes.
+- Iranian mobile normalization accepted Persian/Arabic digits and normalized to `09xxxxxxxxx`; the old permissive parsing was removed. Zod reset validation rejected malformed values before string operations, used `ZodError.issues`, and was exercised for HTTP 400 handling.
+- OTP work distinguished `login` and `password_recovery`, checked phone format and expiry, and prevented reuse. An old regex escaping mistake was corrected. Verified recovery challenges stayed available until the reset used them; expired or used CAPTCHA/OTP values were removed. Synthetic eleven-digit numbers and the local CAPTCHA were used; never include an OTP in an API response.
+- The historical `scripts/verify.sh` note outlined Bun installation, TypeScript, tests, and build, but did not by itself prove execution. Several changes were visible in source or selected builds only; their old limits are not evidence of a present-day failure.
+- Sync jobs were restricted to the student's own campus. Root access required the reserved `usr-super` identity rather than matching a mobile number in login or `/api/auth/me`. Public registration granted only the student role; recovery from older root storage required an approved offline procedure. Test data used temporary `DARSCHYN_DATA_DIR` and synthetic root accounts, not live files.
 
-- [`MASTER_PROMPT.md`](MASTER_PROMPT.md)، [طرح نیازسنجی](FEATURE_COURSE_DEMAND.md)، [معماری](ARCHITECTURE.md) و سطوح رشد ثبت شدند.
-- `server/sync/validation.ts` دامنهٔ شمارهٔ بخش، حجم، نوع رکورد و نهایی‌سازی را بررسی کرد؛ ارسال تکراریِ یکسان از ایجاد Snapshot اضافی جلوگیری می‌کرد.
-- `server/sync/reconciliation.ts` برای دادهٔ چندلایهٔ افزونه، هویت منبع پایدار، حذف تکرار و رد ساعت/ظرفیت نامعتبر طراحی شد.
-- وضعیت‌های `RUNNING`، `RECEIVED`، `RECONCILED` و `FAILED` از هم جدا شدند؛ دادهٔ ناقص نباید گروه‌های معتبر فعلی را خراب کند.
-- در گزارش ۱۳ اکتبر، آزمون‌های تازهٔ Sync نوشته شده اما در همان محیط اجرا نشده بودند. **این وضعیت تاریخی را به تست‌های جدید ۱ نوامبر تعمیم ندهید.**
+## Check current evidence
 
-## بهبودهای ظاهری در گزارش قدیمی
+1. Check the exact `main` SHA, [open pull requests](https://github.com/mohammadrezamie/DarsChin/pulls), and [Actions](https://github.com/mohammadrezamie/DarsChin/actions).
+2. Consult the [documentation guide](START_HERE.md), [owner decisions](OWNER_DECISIONS_FA.md), and [release tracker](https://github.com/mohammadrezamie/DarsChin/issues/150). Separate work in a branch from merged work.
+3. Label each result accurately: **source reviewed**, **test passed on a known SHA**, **build passed on a known SHA**, **synthetic fixture verified**, or **live authorized system verified at a stated time**. They are not interchangeable.
+4. Do not infer deployment, official policy approval, or access to the existing VPS from this file.
 
-صفحهٔ اصلی واکنش‌گرا، پیش‌نمایش تعاملیِ درس‌های ساختگی، توضیح درست مرحلهٔ دریافت/تطبیق، حذف آمار غیرواقعی، پایش Sync مدیر با مجوز، پیوندهای فارسی و ورود مستقل دانشجو/مدیر، و تقسیم صفحه‌ها به قطعات Lazy-load ایجاد شدند. نمونهٔ پیش‌نمایش `https://dars-chin-git-fix-ci-regression-tests-tna12.vercel.app/` در آن تاریخ HTTP ۲۰۰ فرانت‌اند را می‌داد، نه API واقعی. الگوهای systemd/Nginx نیز صرفاً نمونه بودند و به معنی تغییر سرور نبودند.
-
-## یادداشت تاریخی احراز هویت و OTP ــ ۱۳ اکتبر
-
-- شمارهٔ همراه ایرانی در `server/auth/normalize-mobile.ts` با ارقام فارسی/عربی و پیش‌شماره‌ها به شکل `09xxxxxxxxx` تبدیل می‌شد؛ مسیر permissive قبلی که همهٔ رشته‌ها را می‌پذیرفت حذف شد.
-- اعتبارسنجی Zod بازیابی رمز، دادهٔ نامعتبر را پیش از فراخوانی متدهای رشته‌ای رد کرد و آزمون‌های مربوطه اضافه شدند.
-- `scripts/verify.sh` در گزارش قدیمی برای نصب Bun، بررسی TypeScript، تست‌ها و ساخت به ترتیب معرفی شد. ادعای اجرایی‌بودن آن در همان لحظه بدون اجرای واقعی کافی نبود.
-- مسیرهای ارسال/تأیید OTP ورودی نامعتبر، قالب شماره، هدف `login`/ `password_recovery`، مهلت انقضا و جلوگیری از استفادهٔ مجدد را بررسی کردند.
-- کد بررسی رقم OTP و شماره در یکی از نسخه‌های قدیمی Escape اشتباه داشت که اصلاح شد.
-- چالش بازیابی رمز پس از «تأیید» باید تا زمان مصرف در endpoint بازیابی حفظ و پس از تکمیل حذف می‌شد؛ پاک‌سازی زودهنگام ایراد داشت و رگرسیون آن ثبت شد.
-- `ZodError.issues` در نسخهٔ جدید Zod جای ویژگی قدیمی `errors` را گرفت و مسیرهای HTTP ۴۰۰ آزمایش شدند.
-- چالش CAPTCHA/OTP منقضی و مصرف‌شده باید از صف موقت حذف شود، اما چالش بازیابیِ تأییدشده تا مصرف نهایی بماند.
-- تست OTP با شماره‌های ساختگی ۱۱رقمی و CAPTCHA واقعیِ آزمایشی پایدارتر شد؛ کد OTP نباید در پاسخ API ارسال شود.
-
-**وضعیت اجرای همان گزارش:** بخش‌های متوالی توسعه در محیط‌های مختلف آزمون کامل نشده بودند؛ بسیاری از تغییرها صرفاً در سورس و برخی Buildها دیده می‌شدند. این جمله گواه شکست امروز نیست.
-
-## دسترسی دانشجو و مالک در گزارش تاریخی
-
-- ارسال Sync با `campusId` دلخواهِ غیرمرتبط با پروفایل دانشجو ممنوع شد.
-- نقش Root نباید صرف تطبیق شمارهٔ همراه در Login یا `/api/auth/me` به فرد داده شود؛ هویت بوت‌استرپ معتبر `usr-super` هم باید بررسی شود.
-- ثبت‌نام عمومی فقط نقش دانشجو می‌دهد؛ بازیابی Root موجود در دیتابیس قدیمی نیاز به فرایند آفلاینِ تأییدشده داشت.
-- تست‌ها با `DARSCHYN_DATA_DIR` موقت و حساب Root مصنوعی از دیتابیس واقعی جدا شدند.
-- جلوگیری از تکرار شماره، مصرف دوبارهٔ OTP و خرابی تصادفی دادهٔ تست در همان دوره ثبت شده بود.
-
-## روش بررسی وضعیت امروز
-
-1. SHA `main`، PRهای باز و نتیجهٔ آخرین `Typecheck / Tests / Build` را روی GitHub بخوانید.
-2. وضعیت درخواست‌های جاری را از [دفتر تصمیمات مالک](OWNER_DECISIONS_FA.md) و [فهرست مستندات](INDEX.md) استخراج کنید.
-3. برای ویژگی، یکی از برچسب‌های زیر را استفاده کنید:
-   - **بازبینی سورس:** فقط کد خوانده شده، اجرا نشده است.
-   - **آزمون واحد موفق:** تست خودکار روی SHA نام‌برده سبز است.
-   - **ساخت موفق:** Build تولیدی روی SHA نام‌برده انجام شده است.
-   - **آزمون دادهٔ نمونه:** فقط Fixture یا محیط مصنوعی بررسی شده است.
-   - **آزمون زنده:** رفتار منبع بیرونی یا محیط نصب واقعی در زمان مشخص بررسی شده است.
-4. فایل `PROJECT_STATUS.md` را بدون شواهد به‌عنوان وضعیت لحظه‌ای تغییر ندهید و از آن برای توجیه اتصال به VPS فعلی استفاده نکنید.
-
-## حد و مرزهای پایدار
-
-آزمون‌های GitHub Actions جدید، حتی اگر سبز باشند، پاک‌سازی افشای تاریخی Git را تضمین نمی‌کنند. [Issue شمارهٔ ۴](https://github.com/mohammadrezamie/DarsChin/issues/4) و [راهنمای شخصی مالک](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) تا تکمیل اقدامات واقعی باز می‌مانند. قوانین معارف در انتظار توضیح و تأیید صریح مالک هستند.
+A green CI check does not remediate [the historical disclosure](https://github.com/mohammadrezamie/DarsChin/issues/4). See the [owner security checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) for that separate workflow. General education rules remain subject to explicit owner approval.
