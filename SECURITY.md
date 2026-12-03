@@ -8,7 +8,7 @@ See the [owner security checklist](docs/OWNER_SECURITY_ACTION_CHECKLIST_FA.md) f
 
 ## Security requirements
 
-Follow the [security charter](docs/PERMANENT_SECURITY_POLICY_FA.md): separate code from data, enforce authentication and authorization on the server, prevent privilege escalation, keep logs and exports free of unauthorized private data, test the exact SHA, and verify recovery from backups. A green build does not close the historical Git incident. See the [security audit](docs/SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md).
+Follow the [security charter](docs/PERMANENT_SECURITY_POLICY_FA.md): separate code from data, enforce authentication and authorization on the server, prevent privilege escalation, keep logs and exports free of unauthorized private data, test the exact SHA, and verify recovery from backups. A green build does not close the historical Git incident. See the [demo and deployment security controls](docs/SECURITY.md) and the [historical security audit](docs/SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md).
 
 ## Reporting vulnerabilities privately
 
