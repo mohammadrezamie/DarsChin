@@ -198,7 +198,9 @@ export function parseRawInput(rawContent: any): RawExtractedOffering[] {
         // Preserve the exact source digits in the raw preview; normalization to
         // ASCII happens later when publishing a validated offering.
         const timeRange = hasHeader ? field('time') : (row[5] || '');
-        const range = /([0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2})\s*[-–—]\s*([0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2})/.exec(timeRange);
+        // The current import model can represent only one meeting. A partial
+        // match would silently drop additional meetings or uncertainty notes.
+        const range = /^([0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2})\s*[-–—]\s*([0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2})$/.exec(timeRange);
         return {
           courseCode: code,
           courseName: name || code,

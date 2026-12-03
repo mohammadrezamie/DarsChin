@@ -105,6 +105,30 @@ describe('authenticated import preview can never publish offerings', () => {
     expect(db.courseOfferings.map(o => o.id)).toEqual(before);
   });
 
+  it('stages ambiguous timetable cells for review instead of matching the first session', async () => {
+    const before = [...db.courseOfferings];
+    const payload = [
+      'code,name,group,instructor,day,time,capacity',
+      [code,courseName,'01','مدرس نمونه','شنبه','۰۸:۰۰ - ۱۰:۰۰ / ۱۲:۰۰ - ۱۴:۰۰','30'].join(','),
+      [code,courseName,'02','مدرس نمونه','شنبه','۰۸:۰۰ - ۱۰:۰۰ (موقت)','30'].join(','),
+      [code,courseName,'03','مدرس نمونه','شنبه','۰۸:۰۰ — ۱۰:۰۰','30'].join(','),
+    ].join('\n');
+    const response = await request(app).post('/api/imports/process')
+      .set('Authorization', authHeader).send({ payload, termId, campusId });
+    expect(response.status).toBe(200);
+    madeBatchIds.push(response.body.data.batch.id);
+    expect(response.body.data.records.map((record: { status: string }) => record.status))
+      .toEqual(['NEEDS_REVIEW', 'NEEDS_REVIEW', 'MATCHED']);
+    for (const record of response.body.data.records.slice(0, 2)) {
+      expect(record.rawData).toMatchObject({ startTime: '', endTime: '' });
+    }
+    expect(response.body.data.records[2].rawData).toMatchObject({
+      startTime: '۰۸:۰۰', endTime: '۱۰:۰۰',
+    });
+    expect(response.body.data.createdOfferingsCount).toBe(0);
+    expect(db.courseOfferings).toEqual(before);
+  });
+
   it('rejects malformed delimited files without staging their valid prefix', async () => {
     const goodPrefix = 'code,name,group,instructor,day,start,end,capacity\n' +
       [code,courseName,'01','مدرس نمونه','شنبه','08:00','10:00','30'].join(',');
