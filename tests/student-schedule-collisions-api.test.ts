@@ -73,6 +73,20 @@ describe('server-enforced clash safety for real course plans',()=>{
     ]));
     expect(db.studentPlans).toHaveLength(0);
   });
+  it('rejects classroom clashes when an imported weekday uses Arabic letter variants', async () => {
+    const imported = db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!;
+    imported.dayOfWeek = ' يك شنبه ';
+    imported.examDate = undefined;
+    const overlapping = db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'beta')!;
+    overlapping.dayOfWeek = 'یکشنبه';
+    const response = await authReq('put', '/plan').send({
+      selectedOfferingIds: [imported.id, overlapping.id],
+    });
+    expect(response.status).toBe(409);
+    expect(response.body.conflicts.map((row: { kind: string }) => row.kind)).toEqual(['CLASS']);
+    expect(db.studentPlans).toHaveLength(0);
+  });
+
   it('rejects a single conflicting group without replacing the previous selections',async()=>{
     const initial=await authReq('post','/plan/select').send({
       action:'add',offeringId:syntheticPrefix+'alpha',
