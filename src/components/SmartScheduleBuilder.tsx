@@ -11,6 +11,19 @@ interface Props {
   busy: boolean;
   onApply: (ids: string[]) => Promise<boolean>;
 }
+const presenceDayOptions = [2, 3, 4, 5] as const satisfies readonly PresenceDays[];
+const maxSupportedDays = presenceDayOptions[presenceDayOptions.length - 1];
+
+export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: boolean): string {
+  const result = approximate
+    ? 'در جست‌وجوی محدود، ترکیب کاملی پیدا نشد؛ ممکن است گزینه‌های دیگری وجود داشته باشد.'
+    : 'با گروه‌های موجود و سقف انتخاب‌شده، ترکیب کاملِ بدون تداخل قطعی پیدا نشد.';
+  const next = maxDays < maxSupportedDays
+    ? 'سقف روز حضور را افزایش بده یا گروه‌های جایگزین را بررسی کن.'
+    : 'سقف روز حضور روی بیشترین مقدار است؛ گروه‌های جایگزین یا فهرست درس‌ها را بررسی کن.';
+  return result + ' ' + next;
+}
+
 /** A suggestion is a local preview until the student explicitly confirms it. */
 export const SmartScheduleBuilder: React.FC<Props> = ({
   chosenCourseIds,coursePriorities,evaluations,offeringPriorities,busy,onApply,
@@ -45,7 +58,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
       <span className="rounded-full bg-white px-2 py-1 text-[11px] font-bold text-teal-900 dark:bg-slate-900 dark:text-teal-200">بدون ثبت خودکار دانشگاه</span>
     </div>
     <fieldset className="mt-3 flex flex-wrap gap-1.5" aria-label="حداکثر روز حضور در هفته">
-      {([2,3,4,5] as PresenceDays[]).map(n=><button key={n} type="button" disabled={busy||applying}
+      {presenceDayOptions.map(n=><button key={n} type="button" disabled={busy||applying}
         aria-pressed={maxDays===n} onClick={()=>{setMaxDays(n);setFeedback('');}}
         className={'min-h-11 rounded-xl border px-3 text-xs font-black disabled:opacity-50 '+(maxDays===n?
           'border-teal-800 bg-teal-800 text-white':'border-teal-200 bg-white text-teal-900 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-200')}>
@@ -79,9 +92,9 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         </p>}
       {!results.options.length&&!results.missingCourseIds.length&&!results.unverifiedTimeCourseIds.length&&
         <p className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
-          ترکیب کامل در این جستجوی محدود پیدا نشد. سقف روز حضور را افزایش بده؛ عدم نتیجه اثباتِ ناممکن‌بودن نیست.
+          {smartScheduleEmptyMessage(maxDays,results.approximate)}
         </p>}
-      {results.approximate&&<p className="text-[11px] text-amber-800 dark:text-amber-200">برای سرعت موبایل، جستجو محدود شده؛ ممکن است گزینه‌های دیگری هم وجود داشته باشند.</p>}
+      {results.approximate&&results.options.length>0&&<p className="text-[11px] text-amber-800 dark:text-amber-200">برای سرعت موبایل، جستجو محدود شده؛ ممکن است گزینه‌های دیگری هم وجود داشته باشند.</p>}
       {results.options.map((option,index)=><article key={option.offeringIds.join('|')}
         className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-2">
