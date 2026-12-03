@@ -1,30 +1,30 @@
-# گزارش تاریخی ممیزی مخزن درس‌چین — ۲۴ اکتبر ۲۰۲۶
+# Historical DarsChin repository audit, October 24, 2026
 
-> **این سند یک گزارش تاریخی از بازبینی سورس در تاریخ مشخص است، نه نتیجهٔ جاری تست‌ها یا وضعیت فعلی PRها.** در زمان تنظیم آن مخزن خصوصی بوده، اما بعداً با تصمیم مالک Public شده است. وضعیت امروز باید دوباره از GitHub بررسی شود.
+This is a dated source review, not current test or pull request status. The repository was private at the review and later became public by owner decision. Verify the current state in GitHub before acting.
 
-## یافته‌های همان تاریخ
+## Findings at the time
 
-| یافتهٔ تاریخی | شاهد آن زمان | تصمیم یا پیگیری |
+| Historical finding | Evidence then | Decision or follow-up |
 | --- | --- | --- |
-| فایل معرفی ریشه هنوز در `main` نبود | ساختار شاخهٔ اصلی در ۲۴ اکتبر | PR شمارهٔ ۳ برای راهنمای نصب و مشارکت پیشنهاد شده بود؛ اکنون وجود README مجدداً قابل بررسی است |
-| تنظیم محلی `JWT_SECRET` به‌درستی توضیح داده نشده بود | Middleware ورود و الگوی قدیمی ENV | اضافه‌کردن نام تنظیم و راهنمای تولید محرمانهٔ کلید، بدون Commit مقدار واقعی |
-| دیتابیس JSON در Git رهگیری می‌شد | مسیر قدیمی `data/darschyn-db.json` | [Issue شمارهٔ ۴](https://github.com/mohammadrezamie/DarsChin/issues/4) برای طبقه‌بندی و پاک‌سازی ایمن دادهٔ تاریخچه |
-| چند PR توسعه باز بودند | PRهای قدیمی ۱، ۳ و ۵ | وضعیت آن PRها **تاریخی** است؛ پیش از تصمیم جدید باید وضعیت کنونی را جست‌وجو کرد |
-| گیت GitHub Actions یک PR بزرگ سبز نشده بود | دو خطای Verify در آن تاریخ | موفقیت نمایش Vercel جای TypeScript، تست و آزمون API نبود |
-| برخی خروجی‌های مدیر دارای اطلاعات حساس بودند | خروجی کاربر/بکاپ قدیمی | PR شمارهٔ ۵ و اصلاحات بعدی برای حذف اطلاعات بازیابی و چالش‌های موقت بررسی شدند |
-| حفاظت شاخهٔ اصلی کافی نبود | تنظیمات همان تاریخ | نیاز به Ruleset و آزمون اجرای واقعی؛ وضعیت تنظیمات امروز در چک‌لیست مالک باید بررسی شود |
-| مسیرهای سورس و خروجی قدیمی نیاز به بررسی داشتند | نسخه‌های افزونه، اسکریپت‌های یک‌بارمصرف و صفحه‌های تکراری | هیچ فایل را صرفاً به‌دلیل شباهت، بدون ردیابی مسیر ساخت و انتشار حذف نکنید |
+| Root README missing on main | Main tree on October 24 | PR #3 proposed installation and contribution guidance; check the current README independently |
+| Local `JWT_SECRET` setup insufficiently documented | Auth middleware and old environment template | Name the setting and document private generation without committing a real value |
+| JSON database tracked in Git | Former `data/darschyn-db.json` path | [Issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) tracks classification and safe historical remediation |
+| Multiple development PRs open | Historical PRs #1, #3, and #5 | Recheck those statuses before relying on this snapshot |
+| Large PR not green in Actions | Two verification errors at the time | A Vercel preview does not replace TypeScript, tests, or API checks |
+| Some admin exports included sensitive information | Historical user/backup exports | PR #5 and later corrections addressed removal of recovery details and temporary challenges |
+| Main branch protections incomplete | Settings on that date | Verify ruleset and actual enforcement through the owner checklist |
+| Old source and artifacts needed review | Extension versions, one-off scripts, duplicate pages | Trace build and release references before deleting files that only appear redundant |
 
-## ترتیب اولویتِ مطرح‌شده در آن ممیزی
+## Priorities proposed in that audit
 
-1. تعیین ماهیت دادهٔ دیتابیس قدیمی و رسیدگی به حادثهٔ مخزن.
-2. اجرای آزمون‌های PR بزرگ در محیط جدا و بدون کلید تولید.
-3. بررسی صحت درگاه همگام‌سازی روی دادهٔ مجاز، مجوز API و بازگشت در شکست ذخیره.
-4. فعال‌سازی حفاظت شاخهٔ اصلی پس از اطمینان از داشتن گیت اجرایی قابل اعتماد.
-5. ردیابی مسیرهای Build و انتشار پیش از پاک‌سازی فایل‌های ZIP و کپی‌های قدیمی.
+1. Classify data in the old database and address the repository incident.
+2. Run the large PR's checks in an isolated environment without production secrets.
+3. Verify sync against authorized data, API permissions, and behavior on storage failure.
+4. Apply main protection only after confirming its executable test gate is dependable.
+5. Trace build and publication before cleaning ZIP files and older copies.
 
-## مرزهای این گزارش
+## Limits and current reference points
 
-در زمان نگارش این ممیزی هیچ تغییر عملیاتی روی سرور واقعی، حذف دادهٔ کاربران، بازنویسی تاریخچه، تعویض کلید، تغییر مقررات آموزشی یا انتشار نسخهٔ اصلی از طریق **خود همین ممیزی** انجام نشده بود. همان زمان تست TypeScript و Build نیز بخشی از بازبینی صرف سورس نبودند.
+The audit itself did not change production, remove user data, rewrite history, rotate credentials, change academic rules, or publish a release. TypeScript and build execution were not part of that read-only source review.
 
-**وضعیت فعلی:** با بازشدن مخزن، برخی PRهای قدیمی ادغام یا بسته و آزمون‌های جدید روی SHA مشخص اجرا شده‌اند. متن بالا را به‌عنوان وضعیت زنده تلقی نکنید؛ [فهرست مستندات](INDEX.md)، [دفتر تصمیمات](OWNER_DECISIONS_FA.md)، [اقدامات مالک](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) و آخرین اجرای CI مرجع جدیدترند.
+Since the repo became public, some older PRs have merged or closed and newer runs were recorded at exact SHAs. Consult the [documentation index](INDEX.md), [owner decision log](OWNER_DECISIONS_FA.md), [owner action checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md), and current CI for newer evidence.

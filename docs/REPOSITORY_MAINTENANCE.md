@@ -1,33 +1,33 @@
-# برنامهٔ نگهداری دائمی مخزن درس‌چین
+# DarsChin repository maintenance
 
-درس‌چین یک پروژهٔ ایرانی و فارسی‌محور است. هدفِ نگهداری، انتشار تکرارپذیر، امن و قابل بررسی است؛ **وجود دمو به‌معنی آمادگی استقرار Production نیست.**
+DarsChin is a Persian-first Iranian product. Maintenance aims for repeatable, safe, auditable releases. A working demo is not evidence that production is ready.
 
-## چک‌لیست هفتگی و پیش از هر ادغام
+## Weekly and pre-merge checklist
 
-- [ ] وضعیت `main`، PRهای باز، شاخه‌های متروک و تغییرات هم‌پوشان بررسی شود.
-- [ ] قسمت‌های حساس `server/`، `src/domain/`، `extension/` و داده‌های محلی طبق CODEOWNERS و منشور امنیت بازبینی شوند.
-- [ ] TypeScript، Vitest و Build روی SHA دقیق PR با دیتابیس مصنوعی اجرا شوند؛ اگر Actions محدود است، runner ایزوله جایگزین شود.
-- [ ] Diff از نظر دادهٔ هویتی، Secret، بکاپ، Fixture واقعی و فایل باینری ساخت بررسی شود.
-- [ ] هیچ مقررهٔ آموزشی، به‌ویژه چارت معارف، بدون تأیید مالک اعمال نشده باشد.
-- [ ] سازگاری نسخهٔ ابزارها و `bun.lock` و ریسک ارتقای وابستگی بررسی شود؛ آپدیت بی‌تست یا با `force` ممنوع است.
-- [ ] README، مستند فنی، دفتر تصمیمات مالک و تاریخچهٔ تغییرات **به فارسی** به‌روز شوند.
-- [ ] فایل جدید یا اصلاح‌شده طبق [استاندارد زبان فارسی](PERSIAN_DOCUMENTATION_STANDARD_FA.md) نوشته شود.
+- [ ] Check main, open PRs, stale branches, and overlapping work.
+- [ ] Review sensitive changes in `server/`, `src/domain/`, `extension/`, and local data under CODEOWNERS and the security policy.
+- [ ] Run TypeScript, Vitest, and the build on the exact candidate with synthetic data. Use an isolated runner when Actions capacity is limited.
+- [ ] Inspect the diff for identifying information, secrets, backups, real fixtures, and generated binaries.
+- [ ] Verify that changes to academic rules, especially Islamic studies curricula, have the owner's approval.
+- [ ] Review tool and `bun.lock` compatibility and dependency risk. Do not force updates or update without testing.
+- [ ] Update the README, technical documents, owner decision log, and change history when relevant.
+- [ ] Follow the [current GitHub publication language policy](GITHUB_PUBLICATION_LANGUAGE.md). The [former Persian documentation standard](PERSIAN_DOCUMENTATION_STANDARD_FA.md) remains a historical record. The product stays Persian-first.
 
-## گیت انتشار
+## Release gate
 
-از [راهنمای استقرار و بازگشت](DEPLOYMENT.md) استفاده کنید: SHA مشخص، آزمون جداگانهٔ Express API و فرانت‌اند، Restart، بکاپ/Restore ایزوله و طرح بازگشت. **اتصال فعلی VPS بدون مجوز تغییر نکند.**
+Follow the [deployment and rollback guide](DEPLOYMENT.md): verify the exact SHA, Express API and frontend independently, restart behavior, isolated backup and restore, and a rollback plan. Do not change the existing VPS connection without authorization.
 
-## ریسک‌ها و بدهی‌های فنی
+## Risks and technical debt
 
-- [Issue شمارهٔ ۴](https://github.com/mohammadrezamie/DarsChin/issues/4): داده و کلیدهای احتمالیِ موجود در تاریخچهٔ قدیمی Git، پاک‌سازی PR refs/cache و تعویض کلیدها.
-- [PR تاریخی شمارهٔ ۱](https://github.com/mohammadrezamie/DarsChin/pull/1): تغییرات بزرگ اولیهٔ UX و همگام‌سازی؛ بررسی منبع زندهٔ آموزشیار همچنان مستقل از دادهٔ نمونه لازم است.
-- [PR شمارهٔ ۸](https://github.com/mohammadrezamie/DarsChin/pull/8): اصلاح تاریخی محرمانگی خروجی‌های مدیریتی.
-- حذف کپی‌های به‌ظاهر مشابه یا فایل‌های تولیدی تنها پس از بررسی مسیر Build، انتشار و وابستگی‌ها مجاز است.
+- [Issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) tracks possible data and credentials in old Git history, pull request refs and cached copies, and separate credential rotation.
+- [Historical PR #1](https://github.com/mohammadrezamie/DarsChin/pull/1) covered early UX and sync changes. A live Educationalyar source still needs verification independent of sample data.
+- [PR #8](https://github.com/mohammadrezamie/DarsChin/pull/8) records a historical fix for confidentiality of administrative exports.
+- Remove duplicate-looking or generated files only after tracing build, publication, and dependency references.
 
-## تنظیمات GitHub
+## GitHub settings and artifacts
 
-- `CODEOWNERS` و الگوی PR فارسی باید در مخزن نسخه‌بندی شوند.
-- در بازبینی ۲۴ اکتبر، حفاظت شاخهٔ اصلی کامل نبود؛ **وضعیت امروز را بررسی کنید**، نه اینکه از گزارش تاریخی نتیجه بگیرید.
-- Ruleset باید از Push مستقیم/Force Push مخرب جلوگیری کند و گیت تستِ واقعی را قبل از Merge الزام کند.
-- Deploy key و متغیر محیطی محرمانه فقط در نگهدارندهٔ رسمی Secret سرویس باشند.
-- ایندکس تاریخی Graphify در سپتامبر ۲۰۲۶ مربوط به `61837f9` بود؛ قبل از استفادهٔ جدید تازه‌بودن آن را بررسی کنید.
+- Version CODEOWNERS and the PR template. Apply the current GitHub publication language policy to the template.
+- Branch protection was incomplete in the October 24 review. Verify present settings rather than trusting that report.
+- The intended ruleset prevents direct or destructive force-pushes and requires a real test gate before merging. Do not interpret that requirement as evidence of current enforcement.
+- Keep deploy keys and confidential environment variables in the service's official secret store.
+- The September 2026 Graphify index was for `61837f9`; verify freshness before using it again.
