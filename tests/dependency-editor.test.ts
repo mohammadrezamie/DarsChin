@@ -12,6 +12,14 @@ const rule = (source: string, target: string, curriculumId = 'chart'): AcademicR
 });
 
 describe('visual admin dependency editor: safe draft links', () => {
+  it('does not edit or remove a potentially ambiguous edge with an unreadable stored rule', () => {
+    const existing = rule('a', 'b');
+    const invalid = {...existing,id:'legacy-null',expression:null} as unknown as AcademicRule;
+    expect(assessDependencyDraft('chart', ids, [invalid], 'a', 'b', 'PREREQUISITE').valid).toBe(false);
+    expect(findRemovableDirectDependency([existing,invalid], 'chart', 'a', 'b', 'PREREQUISITE')).toBeNull();
+    expect(findRemovableDirectDependency([existing,{...invalid,curriculumId:'other'}], 'chart', 'a', 'b', 'PREREQUISITE')).toEqual(existing);
+  });
+
   it('accepts long transitive prerequisite chains across all terms', () => {
     const rules = [rule('a', 'b'), rule('b', 'c'), rule('c', 'd')];
     expect(assessDependencyDraft('chart', ids, rules, 'd', 'e', 'PREREQUISITE').valid).toBe(true);
