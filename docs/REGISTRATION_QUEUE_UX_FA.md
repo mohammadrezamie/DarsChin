@@ -20,3 +20,7 @@ UI: `src/components/RegistrationLaunchpad.tsx`. Server-rendered UI coverage: `te
 ## Isolate unresolved corequisite chains
 
 A circular corequisite chain must not disable manual quick copy for unrelated, otherwise eligible courses. The queue still flags that it contains an unresolved rule and keeps both the cycle and all courses that depend on it unavailable for quick copy. This does not change eligibility, waive dependencies, or submit registration.
+
+## Unsafe or unreadable saved rule structures
+
+Registration quick copy checks the entire structure of each applicable saved prerequisite or corequisite before interpreting it. If the expression is unreadable, the affected row shows that the rule needs review and remains locked. A readable branch of a malformed OR expression does not grant readiness. Unrelated eligible rows remain usable, and there is no change to academic eligibility, the selected groups, or university registration.

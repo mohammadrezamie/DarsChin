@@ -96,6 +96,26 @@ describe('manual Educationalyar registration priority queue',()=>{
     expect(queue.steps[0].warnings).toEqual([]);
     expect(queue.steps.find(step=>step.courseId==='controls')?.dependencyCourseIds).toEqual(['diff']);
   });
+  it.each([
+    ['null corequisite child', 'COREQUISITE', {type:'GROUP',operator:'AND',operands:[null]}],
+    ['null prerequisite root', 'PREREQUISITE', null],
+    ['invalid OR alternative alongside a passed course', 'COREQUISITE', {
+      type:'GROUP',operator:'OR',operands:[{type:'COURSE',courseId:'math2'},{type:'COURSE',courseId:47}],
+    }],
+  ] as const)('keeps the affected row locked and unrelated rows usable: %s', (_case, type, expression)=>{
+    const data=input([rule(type,'diff',expression as AcademicRule['expression'])],[passed('math2')]);
+    const queue=buildRegistrationQueue({
+      ...data,
+      evaluations:data.evaluations.map((item,i)=>({...item,rawCourseCode:String(510041+i)})),
+    });
+    expect(queue.hasUnresolvedRules).toBe(true);
+    expect(queue.hasCycle).toBe(false);
+    expect(queue.steps.map(step=>[step.courseId,step.ready])).toEqual([
+      ['diff',false],['physics',true],['math2',true],
+    ]);
+    expect(queue.steps[0].warnings.join(' ')).toContain('بررسی شود');
+    expect(queue.steps[0].dependencyCourseIds).toEqual([]);
+  });
   it('does not advertise synthetic DEMO codes as ready even when an offering is AVAILABLE',()=>{
     for(const code of ['DEMO-101','demo_test']) {
       const result=buildRegistrationQueue({
