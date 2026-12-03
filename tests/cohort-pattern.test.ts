@@ -40,6 +40,29 @@ describe('الگوچین مستقل مدیر گروه',()=>{
     expect(solveCohortPattern([{id:'a',groups:[a]},{id:'b',groups:[b]}]).status).toBe('impossible');
     expect(solveCohortPattern([{id:'a',groups:[a]},{id:'b',groups:[{...b,exam:{date:'1405/10/12',start:'08:00'}}]}]).status).toBe('impossible');
   });
+  it('rejects a second exam starting inside a known interval in either input order',()=>{
+    const known={id:'a',groups:[{...group('a',session('شنبه','08:00','10:00')),
+      exam:{date:'۱۴۰۵/۱۰/۱۲',start:'08:00',end:'10:00'}}]};
+    const startOnly={id:'b',groups:[{...group('b',session('شنبه','10:00','12:00')),
+      exam:{date:'1405/10/12',start:'09:00'}}]};
+    for (const courses of [[known,startOnly],[startOnly,known]]) {
+      const result=solveCohortPattern(courses);
+      expect(result.status).toBe('impossible');
+      expect(result.option).toBeNull();
+    }
+  });
+  it.each([
+    {label:'an unknown end before the known start',date:'1405/10/12',start:'07:00'},
+    {label:'a start exactly at the known end',date:'1405/10/12',start:'10:00'},
+    {label:'a start on a different day',date:'1405/10/13',start:'09:00'},
+  ])('does not infer a conflict for $label',({date,start})=>{
+    const a={...group('a',session('شنبه','08:00','10:00')),
+      exam:{date:'۱۴۰۵/۱۰/۱۲',start:'08:00',end:'10:00'}};
+    const b={...group('b',session('شنبه','10:00','12:00')),exam:{date,start}};
+    const result=solveCohortPattern([{id:'a',groups:[a]},{id:'b',groups:[b]}]);
+    expect(result.status).toBe('optimal');
+    expect(result.option?.examInformationComplete).toBe(false);
+  });
   it('نبود اطلاعات امتحان را پنهان نمی‌کند و روز مجازی حضور نیست',()=>{
     const r=solveCohortPattern([{id:'a',groups:[{...group('a',session('شنبه','08:00','10:00','online')),exam:'unknown'}]}]);
     expect(r.option?.physicalDays).toBe(0);

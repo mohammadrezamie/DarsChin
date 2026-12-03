@@ -77,6 +77,40 @@ function audit(adminId: string, action: string, entityId: string) {
   });
 }
 
+type SurveyCatalogScope = Pick<DemandSurvey, 'universityId' | 'campusId' | 'degreeLevelId' |
+  'majorId' | 'targetTermId' | 'curriculumId' | 'entryYearIds' | 'trackIds' | 'courseIds' |
+  'recommendedMinimumByCourse'>;
+
+// Draft preparation can use an unpublished chart; student-facing publication cannot.
+function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean): string | undefined {
+  const validScope = db.universities.some(u => u.id === x.universityId && u.active) &&
+    db.campuses.some(c => c.id === x.campusId && c.universityId === x.universityId && c.active) &&
+    db.degreeLevels.some(d => d.id === x.degreeLevelId && d.active) &&
+    db.majors.some(m => m.id === x.majorId && m.degreeLevelId === x.degreeLevelId && m.active) &&
+    db.academicTerms.some(t => t.id === x.targetTermId);
+  const curriculum = db.curricula.find(c => c.id === x.curriculumId &&
+    c.universityId === x.universityId && c.campusId === x.campusId &&
+    c.degreeLevelId === x.degreeLevelId && c.majorId === x.majorId &&
+    (requireActiveChart ? c.status === 'active' : c.status !== 'archived'));
+  if (!validScope || !curriculum) return requireActiveChart
+    ? 'انتشار فقط با چارت فعال و نیمسال معتبر همین حوزه ممکن است.'
+    : 'حوزه آموزشی، نیمسال یا چارت هدف معتبر نیست.';
+  if (x.entryYearIds.length !== 1 || x.entryYearIds[0] !== curriculum.entryYearId ||
+      !db.entryYears.some(e => e.id === curriculum.entryYearId && e.active) ||
+      x.trackIds.some(id => !db.tracks.some(t => t.id === id && t.majorId === x.majorId && t.active))) {
+    return 'ورودی یا گرایش خارج از حوزهٔ چارت است.';
+  }
+  // Cohort-specific chart; track-specific courses require the chosen track.
+  const availableIds = new Set(db.curriculumCourses.filter(cc => cc.curriculumId === curriculum.id &&
+    cc.active !== false && (!cc.trackId || x.trackIds.includes(cc.trackId))).map(cc => cc.courseId));
+  if (!x.courseIds.length || new Set(x.courseIds).size !== x.courseIds.length ||
+      x.courseIds.some(id => !availableIds.has(id) || !db.courses.some(c => c.id === id && c.active)) ||
+      Object.keys(x.recommendedMinimumByCourse).some(id => !x.courseIds.includes(id))) {
+    return 'درس‌های نیازسنجی باید یکتا و متعلق به چارت فعال باشند.';
+  }
+  return undefined;
+}
+
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {
   const list = db.demandSurveys.filter(s => mayManageDemand(req, s) ||
     (!!scopeStudent(req, s) && (
@@ -95,28 +129,8 @@ demandRouter.post('/surveys', (req: AuthenticatedRequest, res) => {
   const customQuestions=parseDemandQuestions(x.questions);
   if(!customQuestions.ok)return failure(res,400,customQuestions.error||'ساختار سؤال‌های فرم معتبر نیست.');
   if (!mayManageDemand(req, x)) return failure(res, 403, 'مدیریت نیازسنجی این رشته در دسترسی شما نیست.');
-  const validScope = db.universities.some(u => u.id === x.universityId && u.active) &&
-    db.campuses.some(c => c.id === x.campusId && c.universityId === x.universityId && c.active) &&
-    db.degreeLevels.some(d => d.id === x.degreeLevelId && d.active) &&
-    db.majors.some(m => m.id === x.majorId && m.degreeLevelId === x.degreeLevelId && m.active) &&
-    db.academicTerms.some(t => t.id === x.targetTermId);
-  const curriculum = db.curricula.find(c => c.id === x.curriculumId &&
-    c.universityId === x.universityId && c.campusId === x.campusId &&
-    c.degreeLevelId === x.degreeLevelId && c.majorId === x.majorId && c.status !== 'archived');
-  if (!validScope || !curriculum) return failure(res, 400, 'حوزه آموزشی، نیمسال یا چارت هدف معتبر نیست.');
-  if (x.entryYearIds.length !== 1 || x.entryYearIds[0] !== curriculum.entryYearId ||
-      !db.entryYears.some(e => e.id === curriculum.entryYearId && e.active) ||
-      x.trackIds.some(id => !db.tracks.some(t => t.id === id && t.majorId === x.majorId && t.active))) {
-    return failure(res, 400, 'ورودی یا گرایش خارج از حوزهٔ چارت است.');
-  }
-  // Cohort-specific chart; track-specific courses require the chosen track.
-  const availableIds = new Set(db.curriculumCourses.filter(cc => cc.curriculumId === curriculum.id &&
-    cc.active !== false && (!cc.trackId || x.trackIds.includes(cc.trackId))).map(cc => cc.courseId));
-  if (new Set(x.courseIds).size !== x.courseIds.length ||
-      x.courseIds.some(id => !availableIds.has(id) || !db.courses.some(c => c.id === id && c.active)) ||
-      Object.keys(x.recommendedMinimumByCourse).some(id => !x.courseIds.includes(id))) {
-    return failure(res, 400, 'درس‌های نیازسنجی باید یکتا و متعلق به چارت فعال باشند.');
-  }
+  const catalogError = surveyCatalogError(x, false);
+  if (catalogError) return failure(res, 400, catalogError);
   if (x.startsAt && x.endsAt && x.startsAt >= x.endsAt) return failure(res, 400, 'زمان پایان باید پس از آغاز باشد.');
   const survey: DemandSurvey = { ...x, questions:customQuestions.questions,
     id: 'demand-' + randomUUID(), status: 'DRAFT',
@@ -194,6 +208,10 @@ demandRouter.put('/surveys/:id/status', (req: AuthenticatedRequest, res) => {
     DRAFT: ['OPEN','ARCHIVED'], OPEN: ['CLOSED'], CLOSED: ['OPEN','ARCHIVED'], ARCHIVED: [],
   };
   if (!changes[survey.status].includes(input.data.status)) return failure(res, 409, 'انتقال وضعیت مجاز نیست.');
+  if (input.data.status === 'OPEN') {
+    const catalogError = surveyCatalogError(survey, true);
+    if (catalogError) return failure(res, 409, catalogError);
+  }
   const previousStatus = survey.status;
   const previousUpdatedAt = survey.updatedAt;
   const auditCount = db.auditLogs.length;

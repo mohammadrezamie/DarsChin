@@ -40,9 +40,12 @@ function scheduledSession(offering: ScheduleOffering) {
 /** Consistent public date-key normalization for UI warnings and server blocking. */
 export function normalizedExamDay(raw?: string | null): string | null {
   const text = toLatin((raw || '').trim());
-  const match = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/.exec(text);
+  const match = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?=$|[\s–،,]|-(?=\s|\d{1,2}:|$)|T\d)/.exec(text);
   if (!match) return null;
-  return match[1] + '/' + match[2].padStart(2, '0') + '/' + match[3].padStart(2, '0');
+  const [, year, month, day] = match;
+  if (Number(year) === 0 || Number(month) < 1 || Number(month) > 12 ||
+      Number(day) < 1 || Number(day) > 31) return null;
+  return year + '/' + month.padStart(2, '0') + '/' + day.padStart(2, '0');
 }
 
 /** Only reject a known identical exam start; same-day different times remain warnings in the UI. */

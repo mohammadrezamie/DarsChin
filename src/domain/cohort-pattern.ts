@@ -31,8 +31,13 @@ type Session = { day: string; start: number; end: number; mode: PatternSession['
 type Exam = { date: string; start: number; end: number | null };
 type Candidate = { courseId: string; groupId: string; sessions: Session[]; exam: Exam | null; examComplete: boolean };
 const overlap = (a: Session, b: Session) => a.day === b.day && a.start < b.end && b.start < a.end;
-const examOverlap = (a: Exam, b: Exam) => a.date === b.date && (a.start === b.start ||
-  (a.end !== null && b.end !== null && a.start < b.end && b.start < a.end));
+function examOverlap(a: Exam, b: Exam): boolean {
+  if (a.date !== b.date) return false;
+  if (a.start === b.start) return true;
+  const [earlier, later] = a.start < b.start ? [a, b] : [b, a];
+  // The earlier exam's end is enough to confirm an overlap at the later start.
+  return earlier.end !== null && later.start < earlier.end;
+}
 function candidate(courseId: string, group: PatternGroup): Candidate | null {
   if (!group.id || group.sessions.length < 1 || group.sessions.length > 14) return null;
   const sessions: Session[] = [];

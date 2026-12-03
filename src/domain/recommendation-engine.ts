@@ -45,23 +45,23 @@ export function generateCourseRecommendations(
   const coursesMap = new Map<string, Course>(allCourses.map((c) => [c.id, c]));
   const currCourseMap = new Map<string, CurriculumCourse>();
   for (const cc of curriculumCourses) {
-    if (cc.curriculumId === curriculum.id) {
+    if (cc.curriculumId === curriculum.id && cc.active !== false && coursesMap.get(cc.courseId)?.active) {
       currCourseMap.set(cc.courseId, cc);
     }
   }
 
-  // Build dependency graph: courseId -> array of dependent target courseIds
-  const dependencyGraph = new Map<string, string[]>();
-  for (const rule of academicRules) {
-    if (rule.curriculumId === curriculum.id && rule.relationshipType === 'PREREQUISITE') {
-      const sourceCourseIds = extractSourceCourseIds(rule.expression);
-      for (const sourceId of sourceCourseIds) {
-        const dependents = dependencyGraph.get(sourceId) || [];
-        if (!dependents.includes(rule.targetCourseId)) {
-          dependents.push(rule.targetCourseId);
-        }
-        dependencyGraph.set(sourceId, dependents);
-      }
+  // Scope the graph before traversal; filtering only the final results can
+  // still let inactive chart rows act as bridges to other active courses.
+  const activePrerequisites = academicRules.filter(rule =>
+    rule.curriculumId === curriculum.id && rule.relationshipType === 'PREREQUISITE' &&
+    currCourseMap.has(rule.targetCourseId));
+  const dependencyGraph = new Map<string, Set<string>>();
+  for (const rule of activePrerequisites) {
+    for (const sourceId of extractSourceCourseIds(rule.expression)) {
+      if (!currCourseMap.has(sourceId)) continue;
+      const dependents = dependencyGraph.get(sourceId) || new Set<string>();
+      dependents.add(rule.targetCourseId);
+      dependencyGraph.set(sourceId, dependents);
     }
   }
 
@@ -83,18 +83,18 @@ export function generateCourseRecommendations(
   for (const [courseId, res] of uniqueCourseMap.entries()) {
     const course = coursesMap.get(courseId);
     const currCourse = currCourseMap.get(courseId);
-    if (!course) continue;
+    if (!course || !currCourse) continue;
 
-    const suggestedSem = currCourse?.suggestedSemester || res.suggestedSemester || 1;
-    const classification = currCourse ? currCourse.classification : res.classification;
+    const suggestedSem = currCourse.suggestedSemester || res.suggestedSemester || 1;
+    const classification = currCourse.classification;
     const isRequired = classification === 'MAJOR_REQUIRED' || classification === 'TRACK_REQUIRED';
 
     // Calculate future unlocked courses
-    const directDependents = (dependencyGraph.get(courseId) || []).filter(id => currCourseMap.has(id) && !passed.has(id));
+    const directDependents = [...(dependencyGraph.get(courseId) || [])].filter(id => !passed.has(id));
     // Walk the entire remaining degree path, not just the coming semester;
     // completed courses no longer inflate the urgency of a prerequisite.
-    const unlockedCourseIds = downstreamCourseIds(courseId, curriculum.id, academicRules)
-      .filter(id => currCourseMap.has(id) && id !== courseId && !passed.has(id));
+    const unlockedCourseIds = downstreamCourseIds(courseId, curriculum.id, activePrerequisites)
+      .filter(id => !passed.has(id));
     const unlockedCourseNames = unlockedCourseIds
       .map((id) => coursesMap.get(id)?.name)
       .filter((name): name is string => !!name);
