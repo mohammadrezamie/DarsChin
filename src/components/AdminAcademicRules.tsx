@@ -3,6 +3,7 @@ import { apiRequest } from '../utils/api';
 import { Trash2, Plus, Server, Network } from 'lucide-react';
 import { RelationshipType, AcademicRuleNode, Course } from '../types';
 import { AdminDependencyMap } from './AdminDependencyMap';
+import { readDependencySources } from '../domain/course-dependency-insights';
 import { AdminDependencyWorkbench } from './AdminDependencyWorkbench';
 
 export const AdminAcademicRules: React.FC = () => {
@@ -68,14 +69,17 @@ export const AdminAcademicRules: React.FC = () => {
   };
 
   /** Human-readable rule summary: never make administrators read internal JSON IDs. */
-  const describeExpression = (node: AcademicRuleNode): string => {
+  const formatExpression = (node: AcademicRuleNode): string => {
     if (node.type === 'COURSE') {
       const course = courses.find(item => item.id === node.courseId);
       return course ? `${course.name} (${course.code})` : 'درس نامشخص';
     }
-    const parts = (node.operands ?? []).map(describeExpression);
+    const parts = (node.operands ?? []).map(formatExpression);
     return parts.length ? `(${parts.join(node.operator === 'OR' ? ' یا ' : ' و ')})` : 'شرط خالی';
   };
+
+  const describeExpression = (node: AcademicRuleNode): string =>
+    readDependencySources(node) ? formatExpression(node) : 'ساختار قانون نامعتبر است؛ نیاز به بررسی دارد.';
 
   // --- Node Builder Component ---
   const NodeEditor = ({ node, onChange, coursesList }: { node: AcademicRuleNode, onChange: (n: AcademicRuleNode) => void, coursesList: Course[] }) => {
