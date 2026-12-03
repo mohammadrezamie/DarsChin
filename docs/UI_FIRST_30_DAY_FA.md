@@ -1,52 +1,50 @@
-# طرح اجرایی UI-first درس‌چین برای جذب دانشجو — از ۲۰۲۶/۱۰/۲۶ تا هدف ۲۰۲۶/۱۱/۲۶
+# UI-first student adoption plan
 
-**مالک/تصمیم:** OWN-038 در `docs/OWNER_DECISIONS_FA.md` روی PR #42 ثبت می‌شود؛ تغییرات UI در [PR #34](https://github.com/mohammadrezamie/DarsChin/pull/34). **این تاریخ یک هدف کیفیت/تکمیل است، نه تعهد انتشار بدون تست.**
+October 26 to November 26, 2026 was a quality and completion target, not a promise to ship without testing. Owner decision OWN-038 was recorded in [the owner decision log](OWNER_DECISIONS_FA.md) through PR #42; UI changes were tracked in [PR #34](https://github.com/mohammadrezamie/DarsChin/pull/34).
 
-## ترتیب قطعی کار وقتی مالک می‌گوید «ادامه بده»
+## Execution order when asked to continue
 
-۱. ابتدا آخرین دستور مالک و مستندات مرتبط GitHub را بررسی کن؛ سپس **واقعاً رابط کاربری را توسعه بده یا دیباگ کن**. جمع‌کردن UI/UX حرفه‌ای، چشم‌نواز، قابل فهم، با هویت بصری یکپارچه و تجربهٔ سریع دانشجو اولویت این فاز است؛ بک‌اند را امن و کارا نگه‌دار و ایرادهای P0 عملکرد، امنیت و صحت داده را فوراً رفع کن. مستندات باید همراه کد باشند، نه جایگزین آن.
+1. Review the latest owner direction and repository documentation, then develop or debug the actual UI. Aim for a coherent, professional, clear visual identity and a fast student experience. Keep the backend safe and efficient; fix P0 functional, security, and data-correctness blockers promptly. Documentation accompanies code rather than replacing it.
+2. Follow the student journey: landing, no-account demo, student workspace, charts and offerings, conflict detection and timetable, then the manual quick registration queue. Continue into administration and prioritized surveys, forms, errors, and empty states. Integrate the organizational footer from PR #38 and academic changes from PR #37 only after conflicts are resolved and checks pass.
+3. Use fluent Persian and proper RTL, without forcing every element right-aligned; local Vazirmatn; balanced whitespace and density; cohesive typography, colors and shadows; legible themes; and restrained motion honoring `prefers-reduced-motion`. The first demo screen must make the next step obvious. Never present sample codes or unverified academic data as authoritative.
 
-۲. مسیر کاربر: **لندینگ → دمو بدون حساب → پنل دانشجو → چارت/دروس ارائه‌شده → تداخل‌سنج و برنامهٔ هفتگی → صف سریع ثبت**؛ سپس پنل مدیریت و نیازسنجیِ اولویت‌دار، فرم‌ها، پیام‌های خطا و حالت‌های خالی. فوتر سازمانی از PR #38، و تغییرات آموزشی دقیق از PR #37 باید **بعد از رفع تعارض و تست** با UI همگرا شوند.
+## Acceptance before claiming quality
 
-۳. **طراحی:** زبان فارسی روان و راست‌به‌چپ صحیح (راست‌چین اجباری برای همهٔ محتوا ممنوع)، Vazirmatn محلی، تعادل فضای خالی و تراکم اطلاعات، تیتر و رنگ و سایهٔ هماهنگ، حالت تیره/روشن خوانا، انیمیشن محدود و احترام به `prefers-reduced-motion`. کاربر باید در نخستین اسکرین دمو و مسیر بعدی را به‌روشنی بفهمد؛ کدهای دمو و اطلاعات آموزشی غیرمصوب نباید «قطعی» نشان داده شوند.
-
-## قرارداد QA اجباری قبل از ادعای «کامل و بی‌نقص»
-
-| سناریو | حداقل پوشش پذیرش |
+| Area | Minimum acceptance |
 | --- | --- |
-| نمایشگرها | ۳۲۰، ۳۶۰، ۳۷۵، ۳۹۰، ۴۳۰، ۷۶۸، ۱۰۲۴ و ۱۴۴۰ پیکسل، و Zoom متعارف |
-| حالت‌ها | روز/شب/سیستم، RTL فارسی، متن و نام استاد طولانی، کاربر مهمان و واردشده |
-| موبایل | نبود اسکرول افقی کل صفحه، نبود بریده‌شدن CTA/کارت/جدول، امکان لمس دست‌کم ۴۴×۴۴، منوی باز/بسته با Escape و بازگشت فوکوس |
-| UX | اولین اقدام قابل فهم، پیام درست کپی/خطا، دادهٔ ساختگی با برچسب روشن، استیت خالی/بارگذاری/خطای شبکه |
-| دسترس‌پذیری | برچسب دکمه/فیلد، کنتراست، کیبورد/فوکوس، reduced-motion، iOS input 16px |
-| عملکرد | حجم و زمان بارگذاری واقعی موبایل در محیط مرورگر، بدون انتظار تعاملی بی‌پایان |
-| بک‌اند | حفظ API و داده‌های قبلی، رعایت سطح دسترسی، تست تعارض با PR #39 و PR #37 و عدم استفاده از دادهٔ واقعی |
-| انتشار | اجرای `bun run verify` و تست مرورگر روی SHA نام‌برده و مرور مستقیم نسخهٔ موبایل پیش از merge؛ وضعیت پشتیبان/سرور مستقل و تأییدنشده نباید مخفی شود |
+| Display | 320, 360, 375, 390, 430, 768, 1024, and 1440 px, plus ordinary zoom |
+| Context | Light/dark/system, Persian RTL, long copy and instructor names, guest and signed-in states |
+| Mobile | No page-wide horizontal scroll or clipped calls to action, cards, or tables; at least 44 × 44 targets; Escape and focus restoration for menu |
+| UX | Obvious first action, accurate copy and error feedback, clearly labeled synthetic data, empty/loading/network-error states |
+| Accessibility | Control labels, contrast, keyboard focus, reduced motion, and 16 px iOS inputs |
+| Performance | Actual mobile-browser payload and load time, without endless waits to interact |
+| Backend | Preserve existing API and data, honor access scope, test interaction with PRs #39 and #37 using no real data |
+| Release | Run `bun run verify` and browser checks at the named SHA, inspect the mobile build before merge, and disclose unverified backup or server readiness |
 
-## اقدامات انجام‌شده روی شاخهٔ Draft PR #34 در ۲۰۲۶/۱۰/۲۶
+## Recorded changes in draft PR #34, October 26
 
-- کنترل روز/شب موبایل از ۱۱۶ پیکسل به **۴۴ پیکسل با انتخابگر بومی قابل دسترس** تغییر کرد تا هدر در ۳۲۰ پیکسل جا شود.
-- ورود از هدر لندینگ روی موبایل قابل دسترسی شد، لوگو/فاصله‌ها کاهش یافتند، CTA دمو/ثبت‌نام برجسته‌تر شدند و کارت‌های امتیاز پیش‌نمایش در عرض‌های باریک فشرده‌تر چیده شدند.
-- مزیت‌های بالای صفحه به سه کارت خلاصهٔ کم‌ارتفاع موبایل تبدیل شدند؛ شرح کامل‌تر در ابعاد بزرگ نمایش داده می‌شود.
-- بخش شروط آموزشی و پیشنهاد درس با چینش تازهٔ سازگار با تبلت، تیتر/کارت خواناتر و محدودکردن ادعاهای **غیرمستند** بازنویسی شد؛ انیمیشن‌های این دو بخش از ترجیح کاهش حرکت پیروی می‌کنند.
-- اصلاحات قبلی این PR برای تداخل‌سنج و صف ثبت حفظ شدند.
+- Replace a 116 px mobile theme control with a 44 px native, accessible selector to fit a 320 px header.
+- Expose login in the mobile landing header, tighten logo and spacing, clarify demo and registration calls to action, and compact the preview cards at narrow widths.
+- Present above-the-fold benefits as three concise mobile cards, with more detail at wider sizes.
+- Rework academic conditions and recommendations for tablet layouts, legible headings and cards, fewer unsupported claims, and animations honoring reduced motion.
+- Preserve the earlier conflict and registration queue improvements.
 
-**تست و تأیید:** این تغییرات در GitHub هستند ولی هنوز نه `bun run verify` روی آخرین SHA و نه بررسی واقعی مرورگر/آیفون در ابعاد جدول اجرا شده است. تا انجام آن‌ها، ادعای کیفیت «پرفکت» و آماده‌بودن نسخهٔ مشتری **مجاز نیست**.
+At that checkpoint neither `bun run verify` on the latest SHA nor real browser/iPhone review across the matrix had been verified. A perfect or customer-ready claim was not supported.
 
-## باقی‌ماندهٔ فوری
+## Immediate remaining work at that checkpoint
 
-- هدر و هدایت لندینگ/داشبورد در iPhone 320–430، ورود و ثبت‌نام، طولانی‌شدن متن، RTL و حالت روز/شب در مرورگر واقعی.
-- یکپارچه‌سازی کارت‌ها و فرم‌های پنل دانشجو و مدیر (تراکم بالا با قابلیت خواندن و لمس)، جدول تداخل بدون خطوط زائد، صف ثبت کامپکت با drag/reorder یا جابه‌جایی امن و کپی تک‌کد.
-- مانع PRهای قدیمی: #34 و #37 روی base قدیمی‌اند و به هماهنگی با `main` شامل اصلاحات تست‌شدهٔ PR #39 نیاز دارند؛ تغییرات تازه نباید اصلاح کد خام و لمس ۴۴px صف را عقب ببرند.
+- Inspect the landing and dashboard header/navigation at 320–430 px on iPhone, login and signup, long text, RTL, and both themes in a real browser.
+- Unify student and admin cards/forms, keep dense content touchable and readable, simplify the timetable, and compact the queue with safe reordering and course-only quick copy.
+- PRs #34 and #37 used an older base and needed alignment with main and the tested changes from #39. Preserve raw course codes and 44 px targets.
 
-## رفع تداخل شاخه و ادامهٔ دیباگ — ۲۰۲۶/۱۰/۲۶
+## Recorded integration repair, October 26
 
-- وضعیت آغاز این نوبت: PR #34 با `main` واگرا بود (پیش از همگام‌سازی ۴۱ کامیت عقب و ۵۷ کامیت جلو)، `mergeable=false`. رفع تعارض **روی همان شاخه** انجام شد تا شاخهٔ دیگری انباشته نشود.
-- یک merge commit دووالدی روی شاخه ساخته شد؛ درخت نهایی از `main=1f28e634` آغاز و **فقط ۱۷ فایل مربوط به UI/UX، تست و مستندات همان PR** از نسخهٔ بازبینی‌شدهٔ شاخه روی آن اعمال شدند. GitHub پس از عملیات `mergeable=true`، `behind=0` نشان داد. بررسی SHA پرونده‌های خارج از محدوده (از جمله `AGENTS.md`، دفتر تصمیمات، اسناد حادثهٔ VPS، مسیرهای API و sync، پیکربندی TypeScript/Vitest و تست ایزولهٔ DB) نشان داد آن‌ها از آخرین `main` بدون تغییر حفظ شده‌اند.
-- تست `tests/rtl-visual-design.test.tsx` با اصلاح معتبر `main` همگرا شد: تشخیص هر دو شکل `=== 'Tab'` و `!== 'Tab'` به‌علاوهٔ `Shift+Tab` و `preventDefault`. یک الگوی escape نادرست در تلاش نخست تصحیح و منبع دوباره خوانده شد.
-- مسیر کپی شمارهٔ گروه که در UI قدیمی وجود داشت، بدون بازگرداندن دکمهٔ پنجم به ردیف تنگ موبایل، به جزئیات بازشوندهٔ هر ردیف انتقال یافت؛ لمس ۴۴ پیکسل، برچسب ARIA و محافظ `rulesReady` را دارد. کپی کد درس همچنان در خود ردیف و اطلاعات درس/استاد/زمان به‌صورت کامل دیده می‌شوند.
-- **تفاوت مهم:** `mergeable=true` فقط رفع تعارض Git است؛ تأیید رفتار، موبایل، امنیت و آماده‌بودن برای مشتری نیست. در این نشست **Bun/Vitest/TypeScript/build، تست واقعی Browser/Safari، API smoke و Vercel Deploy اجرا نشده‌اند**. وضعیت Check مربوط به Vercel همچنان **build-rate-limit** است. PR باید تا احراز گیت کامل روی SHA نهایی Draft بماند و به `main` merge نشود.
+- PR #34 was 41 commits behind and 57 ahead, with `mergeable=false`. Resolve in the existing branch rather than creating another competing branch.
+- The two-parent merge candidate began from `main=1f28e634` and reapplied only 17 reviewed UI, test, and documentation paths. GitHub then reported `mergeable=true` and `behind=0`. Unrelated files such as governance, the owner decision log, VPS incident records, APIs and sync, TypeScript/Vitest config, and isolated DB tests matched main.
+- Align `tests/rtl-visual-design.test.tsx` with both `=== 'Tab'` and `!== 'Tab'` styles, plus Shift+Tab and `preventDefault`. An incorrect escape pattern in the first attempt was corrected and the source reread.
+- Restore group-number copy in expandable row details instead of adding a fifth mobile control. Retain the 44 px target, ARIA, and `rulesReady`; course-code copy and the complete course, instructor, and time information remain visible.
+- Git mergeability only proves Git conflicts were resolved. Bun, Vitest, TypeScript, build, browser/Safari, API smoke, and Vercel deployment were not executed in this session. Vercel showed a build-rate-limit status. Keep the historical candidate in draft until its exact full gate passes.
 
-### تصحیح اولویت اجرایی — ۱۴۰۵/۰۸/۰۶
+## Owner priority correction, 1405/08/06
 
-مالک بار دیگر تصریح کرد تمرکز یک‌جانبه بر بک‌اند/امنیت/مستندات، خلاف برنامه است. **هر نوبت توسعه باید ابتدا یک پیشرفت قابل‌مشاهده و آزموده‌شدهٔ UI/UX دانشجو/مدیر در موبایل و دسکتاپ انجام دهد** و بک‌اند را مرتبط با همان جریان کار توسعه بدهد؛ فقط مشکلات P0 واقعاً مسدودکنندهٔ استفاده از این تقدم مستثنا هستند. پرداخت هدر، تایپوگرافی فارسی، تم، پنل مدیر، تقویم و صف ثبت با دادهٔ آزمایشی و viewport واقعی باید برای مالک قابل دیدن باشد. مسیر اجرایی این نوبت: [صف ثبت فشرده و قابل‌استفاده](REGISTRATION_QUEUE_MOBILE_UX_20261028_FA.md). قوانین دانشگاه بدون تأیید مالک تغییر نمی‌کنند.
+A backend-, security-, or documentation-only focus is not a substitute for student and administrator usability. Each development cycle should first seek a visible, tested mobile/desktop improvement, with backend work supporting that flow. Truly blocking P0 issues remain exceptions. Make improvements to header, Persian typography, themes, admin, calendar, and queue visible using synthetic data and real viewport checks. The recorded next task was the [compact manual registration queue](REGISTRATION_QUEUE_MOBILE_UX_20261028_FA.md). Do not change university rules without owner approval.
