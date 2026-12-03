@@ -1,22 +1,19 @@
-# اصلاح UX صف ثبت و جلوگیری از انتخاب اشتباه درس‌های قدیمی
+# Keep the registration queue scoped to active course selections
 
-**مالک: ۲ نوامبر ۲۰۲۶ — وضعیت: تغییر در PR، بدون انتشار خودکار**
+**Owner record, November 2, 2026. Historical status:** PR change without an automatic release at the time.
 
-## مسئله و رفتار
+## Behavior
 
-۱. «درس انتخاب‌شده» یعنی حضور در فهرست فعلی انتخاب درس‌ها. اگر دانشجو بعداً آن را از فهرست برداشت اما گروهی از برنامه قبلی باقی ماند، آن گروه بدون حذف از سابقهٔ ذخیره‌شده، از صف **فعال ثبت و کپی سریع** کنار گذاشته می‌شود. هشدار موجود دربارهٔ انتخاب‌های قدیمی پابرجاست.
+1. A selected course is one on the student's current course selection list. If the student removes it while its group remains in the previous plan, exclude that group from the **active registration and quick-copy queue** without deleting its saved history. Retain the existing stale-selection warning.
+2. When a selected course has no primary instructor yet, guide the student to choose one before building the queue. Do not tell them that no course is selected.
+3. Display alternative instructors in an expandable section **within the same queue row**. An eligible alternative can become primary there. Inactive, ineligible, or review-required groups show their reason but cannot be promoted. The server validates the final decision against the student's own chart and circumstances.
+4. Present Persian equivalents of the `HIGH/MEDIUM/LOW` technical labels in suggestions. This does not change scoring or engine criteria.
 
-۲. وقتی درس هست ولی استاد اول هنوز تعیین نشده، صف باید بگوید «برای ساختن صف، استاد اول را انتخاب کن»، نه «هیچ درسی انتخاب نکرده‌ای».
+## Acceptance and rollback
 
-۳. استادهای جایگزینِ هر درس داخل **همان ردیف صف** در یک بخش بازشونده نمایش داده می‌شوند. تبدیل جایگزین مجاز به استاد اول از همین بخش انجام می‌شود. گروه‌های غیرفعال، نامجاز یا نیازمند بررسی فقط با دلیل نمایش داده می‌شوند؛ دکمهٔ ارتقا برایشان غیرفعال است. **تصمیم نهایی همیشه در سرور و بر اساس چارت/شرایط همان دانشجو معتبر می‌شود.**
-
-۴. رشته‌های فنی انگلیسی `HIGH/MEDIUM/LOW` در پیشنهادها معادل فارسی دارند. معیار موتور و نمره‌دهی تغییر نکرده است.
-
-## پذیرش و بازگشت
-
-- ورودی دارای دو درس و یک گروه انتخاب‌شده: صف فقط همان یک گروه و یک پیام راهنما برای درسِ بدون استاد دارد.
-- حذف درس از سبد بدون پاک‌کردن گروه قبلی: گروه قدیمی از صف کپی غایب و هشدار موجود است.
-- جایگزین مجاز: ارتقا به استاد اول با API برنامه؛ درحال‌ذخیره غیرفعال.
-- جایگزین غیرمجاز: دکمه غیرفعال و علت قابل مشاهده.
-- آزمون TypeScript، Vitest و Build روی SHA دقیق، سپس بازبینی صفحه موبایل/دسکتاپ. **تست کد معادل تأیید ظاهر در مرورگر نیست.**
-- بازگشت با Revert PR؛ بدون تغییر DB، نقش، قوانین آموزشی، سرور مشترک یا نشر خودکار. دمو فعلاً موقتی و فعال باقی می‌ماند.
+- Two selected courses with one chosen group produce one group row plus guidance for the course without a primary instructor.
+- Removing a course without clearing its previous group excludes that group from quick copy while keeping the stale-selection warning.
+- Eligible alternatives can be promoted through the plan API; the control is disabled during saving.
+- Ineligible alternatives have a disabled action and a visible reason.
+- Run TypeScript, Vitest, and the production build on the exact commit, then review the mobile and desktop pages. Code tests are not browser visual acceptance.
+- Roll back by reverting the PR. The historical change did not modify the database, roles, academic rules, shared server, or deployment behavior. The temporary demo remained active at the time of the record.

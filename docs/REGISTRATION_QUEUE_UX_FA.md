@@ -1,22 +1,21 @@
-# صف سریع ثبت‌نام: اولویتِ واضح و بدون حدس
+# Manual registration queue: clear priorities and no assumptions
 
-تصمیم مالک [OWN-028](OWNER_DECISIONS_FA.md) در ۲۰۲۶/۱۰/۲۵:
+Owner decision [OWN-028](OWNER_DECISIONS_FA.md), October 25, 2026.
 
-هر ردیف اولویت باید **بدون لمس «جزئیات»** این اطلاعات را با متن کامل نشان دهد: رتبه، **نام درس**، **نام استاد**، **روز و ساعت کلاس**، **شماره گروه**. کد اصلی در دکمهٔ «کپی کد» و بخش جزئیات در دسترس است. متن‌ها نباید `truncate` شوند و روی موبایل ۳۲۰ تا ۴۳۰ پیکسل باید با `break-words` و شکستن ردیفِ عملیات نمایش داده شوند. همهٔ عملیات حداقل فضای لمس مناسب داشته باشند.
+Each row must show the rank, **course name**, **instructor name**, **class day and time**, and **group number** in full without opening details. The registration code is available in the copy button and the details. Do not truncate names. At 320–430 px, allow text and the action row to wrap and maintain suitable touch targets.
 
-صف ثبتِ دستی در آموزشیار فقط **فهرست اولویت و ابزار کپی** است، ثبت واقعی انجام نمی‌دهد. پس از ثبت واقعی درس، تیکِ همان ردیف را دانشجو می‌زند و این علامت صرفاً محلی/نمایشی است. کلید و کدهای مصنوعی دمو در آموزشیار معتبر نیستند. وابستگی‌های هم‌نیازی/هشدارهای مهم در جزئیات از دست نمی‌روند و موتور ترتیب وابستگی‌ها را محفوظ نگه می‌دارد.
+The manual queue documented for Educationalyar only prioritizes and copies codes; it does not register courses. Students may mark a row after registering it themselves, and the marker is local display state only. Synthetic demo credentials and codes are not valid in Educationalyar. Keep corequisite dependencies and important warnings available in the details, and preserve the engine's dependency order.
 
-تغییر رابط: `src/components/RegistrationLaunchpad.tsx`، آزمون SSR: `tests/registration-quick-ui.test.tsx`. وضعیت: PR پیش‌نویس [#37](https://github.com/mohammadrezamie/DarsChin/pull/37)، اجرا و بررسی مرورگر نیازمند گیت محلی است.
+UI: `src/components/RegistrationLaunchpad.tsx`. Server-rendered UI coverage: `tests/registration-quick-ui.test.tsx`. **Historical status:** Draft [#37](https://github.com/mohammadrezamie/DarsChin/pull/37); execution and browser review still required local verification at the time.
 
+## Registration marking safety: November 1, 2026
 
-## اصلاح ایمنی علامت ثبت یک گروه — ۱ نوامبر ۲۰۲۶
-
-- «ثبت‌شده» فقط علامت دستی دانشجو **برای همان گروه انتخابی با همان شناسهٔ ارائه، شمارهٔ گروه و کد واقعی/نمایشیِ فعلی** است؛ به‌معنی تأیید ثبت در آموزشیار نیست.
-- در پیاده‌سازی قدیمی، علامت بر اساس `courseId` ذخیره می‌شد؛ هنگام تعویض گروه همان درس، گروه جدید به‌اشتباه ثبت‌شده نمایش داده می‌شد و دکمهٔ «کپی بعدی» از آن رد می‌شد. اکنون کلید پیشرفت نسخه‌دار `v2` بر شناسهٔ درس، ارائه، گروه و کد بنا شده است.
-- علائم قدیمی ذخیره‌شده با فرمت تنها نام/شناسهٔ درس از روی احتیاط **به‌صورت خودکار معتبر شمرده نمی‌شوند**. بعد از دریافت موفق سوابق و قوانین همان حساب/نیمسال/چارت و مشاهدهٔ فهرست واقعی گروه‌ها، علامت‌های گروه‌های حذف‌شده یا جایگزین‌شده از حافظهٔ همان تب پاک می‌شوند؛ فهرست خالیِ اولیه هنگام بارگذاری API علامت‌های معتبر قبلی را پاک نمی‌کند؛ برگشت به گروه قبلی تیک قدیمی را زنده نمی‌کند.
-- چیدمان اولویت‌ها و صف وابستگی همنیازها مستقل‌اند: تغییر صرفِ رتبه، علامت گروه ثابت را حذف نمی‌کند؛ قفل تقدم هم‌نیاز فقط با علامت معتبر همان گروه باز می‌شود.
-- پیشرفت فقط `sessionStorage` همین مرورگر است؛ ادعای ثبت واقعی، همگام‌سازی میان دستگاه‌ها یا وضعیت رسمی دانشگاه ندارد. برای همهٔ کاربران، احتمالاً نیاز است گروه‌های قبلاً علامت‌خورده را **یک‌بار دوباره تأیید کنند**.
-- تست: `tests/registration-progress.test.ts` و `tests/registration-quick-ui.test.tsx`. QA واقعی روی گوشی/آموزشیار همچنان باقی است.
+- A student's manual registered mark applies only to the same selected group, keyed by offering identifier, group number, and the current real or displayed code. It is not confirmation from Educationalyar.
+- The previous `courseId`-only marker could wrongly mark a replacement group and cause the next-copy action to skip it. The versioned `v2` marker uses course, offering, group, and code.
+- Old course-name or course-only markers are not trusted automatically. After successful loading of records and rules for the same account, term, and chart, and confirmation of the actual group list, remove markers for replaced or removed groups from that tab. A transient empty list while loading must not clear valid marks. Returning to a prior group must not revive its old marker.
+- Priority order and corequisite dependency enforcement are separate. A rank change alone does not remove a marker for an unchanged group. A corequisite ordering lock is lifted only by a valid marker for that same group.
+- Progress uses this browser tab's `sessionStorage`; it does not register courses, synchronize devices, or represent official university status. Users may need to reconfirm previously marked groups once.
+- Coverage: `tests/registration-progress.test.ts` and `tests/registration-quick-ui.test.tsx`. Live phone and Educationalyar checks were still outstanding at the time.
 
 ## Isolate unresolved corequisite chains
 

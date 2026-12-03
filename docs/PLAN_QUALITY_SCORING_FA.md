@@ -1,41 +1,40 @@
-# کیفیت برنامهٔ انتخاب واحد: روزهای حضور و استادها
+# Registration schedule quality: attendance days and instructors
 
-**تصمیم مالک [OWN-029 و OWN-030](OWNER_DECISIONS_FA.md)**. راهنمای فنی: `src/domain/schedule-quality.ts`، رابط `src/components/ScheduleQualityPanel.tsx` و آزمون `tests/schedule-quality.test.tsx`.
+**Owner decisions [OWN-029 and OWN-030](OWNER_DECISIONS_FA.md).** Implementation: `src/domain/schedule-quality.ts`, UI: `src/components/ScheduleQualityPanel.tsx`, tests: `tests/schedule-quality.test.tsx`.
 
-## فشردگی روزهای حضور (۰–۱۰۰)
+## Attendance-day compactness (0–100)
 
-برای **همان مجموعهٔ دروس انتخاب‌شده**، همهٔ گروه‌های با ساعت معتبر و وضعیت `AVAILABLE/canSelect/isEligible` بررسی می‌شوند. از هر درس یک گروه اصلی انتخاب می‌شود. جست‌وجو فقط برنامه‌های فاقد تداخل ساعت کلاس و تداخل دقیق امتحان را می‌پذیرد. کمترین روز حضور `minDays` و بیشترین روز `maxDays` از چیدمان‌های معتبر به دست می‌آیند.
+For the **same selected courses**, examine all groups with valid time data and `AVAILABLE/canSelect/isEligible` status. Select one primary group per course. Only combinations without overlapping class times or exactly matching exam times are accepted by the search. Obtain the fewest and most attendance days, `minDays` and `maxDays`, from the valid combinations.
 
-اگر `maxDays > minDays` باشد:
+If `maxDays > minDays`:
 
 `score = round(100 * (maxDays - selectedDays) / (maxDays - minDays))`.
 
-در حالتی که **تنها یک تعداد روز ممکن است**، برنامهٔ معتبر همان تعداد روز امتیاز ۱۰۰ می‌گیرد، چون با همین مجموعه درس و گروه‌ها بهترشدن از این جهت ممکن نیست. صفر یعنی در بین گزینه‌های پیدا‌شده، برنامه با بیشترین روز حضور؛ این نمرهٔ عملکرد فرد نیست.
+If only one day count is possible, a valid schedule at that count scores 100 because those courses and groups cannot be arranged more compactly. Zero means the largest attendance-day count among the alternatives found, not a measure of the student's performance.
 
-اگر روز/ساعت برنامهٔ منتخب ناقص، وضعیت احراز صلاحیت مبهم، گروه تکراری یا تداخل وجود داشته باشد **امتیاز نامشخص** است نه صفر. جست‌وجو برای حفظ واکنش سریعِ مرورگر به سقف گره و تعداد گزینه محدود می‌شود؛ در صورت ناقص‌بودن بررسی، **ادعای حداقل/حداکثر قطعی و نمرهٔ قطعی ممنوع** است. پیشنهاد یافت‌شده ممکن است تقریبی باشد و به همین نام اعلام می‌شود. گروه‌های جایگزین فقط با بررسی سمت سرور و ذخیرهٔ یکجای برنامه اعمال می‌شوند.
+Incomplete day or time data, ambiguous eligibility, duplicate groups, or conflicts make the score **unknown**, not zero. To keep the browser responsive, the search limits nodes and options. When the search is incomplete, it must not claim an exact minimum, maximum, or score. A suggestion found by a bounded search may be approximate and is labeled accordingly. Applying alternative groups requires server validation and one atomic plan save.
 
-**محدودیت مدل فعلی:** هر `CourseEligibilityResult` فقط یک روز/بازهٔ کلاس دارد. برای درس دارای چند جلسهٔ هفتگی، باید داده به ساختار چندجلسه‌ای ارتقا یابد؛ تا آن موقع امتیاز به همان جلسهٔ شناخته‌شده مربوط است و نتیجهٔ چندجلسه‌ای کامل نیست. همچنین تداخل یکسان‌بودن رشتهٔ تاریخ/ساعت امتحان شناسایی می‌شود؛ آزمون حقوقی/حضوری و تأیید نهایی با آموزشیار است.
+**Model limitation at the time of this record:** Each `CourseEligibilityResult` represents one class day and interval. A course with multiple weekly meetings needs a multi-session model; until then the score describes the known session, not the complete timetable. The recorded implementation also detected equal exam date/time strings. Official exam and registration confirmation remained the responsibility of Educationalyar.
 
-## استادهای منتخب (۰–۱۰۰) و پوشش داده
+## Selected instructors (0–100) and data coverage
 
-میانگین هر استاد **فقط برای همان درس** از چهار بعد تدریس، نظم آموزشی، انصاف ارزشیابی و پاسخ‌گویی دانشجو بر مقیاس ۱ تا ۵ محاسبه می‌شود. حداقل **سه رأی منتشرشدهٔ متمایز** برای یک استاد/درس لازم است. برای هر درس اگر دست‌کم دو گزینهٔ امتیازدار با میانگین متفاوت وجود دارند، امتیاز استاد منتخب به‌صورت نسبی بین بدترین و بهترین میانگین ثبت‌شده در همان درس:
+For each instructor, averages apply **only to that course**. Four aspects are scored from 1 to 5: teaching, organization, fairness of assessment, and responsiveness to students. A course/instructor pair requires at least **three distinct published votes**. If a course has at least two rated alternatives with different averages, score the selected instructor relative to that course's observed minimum and maximum:
 
 `teacherScore = round(100 * (teacherAvg - courseMin) / (courseMax - courseMin))`.
 
-وقتی تفاوت گزینه‌ها قابل سنجش نیست، امتیاز مطلق `round(100 * (teacherAvg - 1) / 4)` برای استاد دارای امتیاز معتبر ثبت می‌شود. میانگین برنامه **میانگین برابر بین دروس دارای داده** است (نه میانگین رأی‌ها، برای جلوگیری از سلطهٔ درس پرجمعیت). **درصد پوشش (تعداد دروس دارای رأی / همهٔ دروس انتخابی)** و تعداد رأی‌ها همراه امتیاز نمایش داده می‌شوند. نبود رأی یا کمتر از ۳ رأی هرگز صفر تعبیر نمی‌شود. پیشنهاد جایگزین برای بهترین استاد فقط در صورت دادهٔ منتشرشده برای **همهٔ دروس** و پیدا شدن ترکیب زمانی بدون تداخل نمایش داده می‌شود.
+If the alternatives cannot be differentiated, use the absolute score `round(100 * (teacherAvg - 1) / 4)` for a validly rated instructor. The overall result weights courses with data equally rather than weighting individual votes, so highly enrolled courses do not dominate. Show coverage (courses with rating data divided by all selected courses) and vote counts. Missing ratings and fewer than three votes never count as zero. Suggesting replacements for the best available instructors requires published data for **every** course and a feasible combination without timetable conflicts.
 
-**تمایز دمو/واقعی:** در حال حاضر API رأی‌گیری موجود برای استاد **فقط دمو و مصنوعی** است: `/api/demo/teacher-ratings`. صفحهٔ واقعی تا اتصال سامانهٔ اعتبارسنجی، کنترل سوءاستفاده، حریم خصوصی و استاندارد احراز استاد **امتیاز استاد جعلی تولید نمی‌کند**؛ به‌جای آن «بدون داده» نمایش می‌دهد. دادهٔ آزمایشی حکم رتبه‌بندی استاد واقعی نیست. امکان امتیازدهی عمومی بدون تأیید گیت امنیتی نباید ساخته شود.
+**Demo versus real data:** `/api/demo/teacher-ratings` provides synthetic demo ratings only. The real page shows no data until verification, abuse controls, privacy requirements, and instructor identity verification are in place. Synthetic scores do not rank real instructors. Public rating is not in scope before approval of its security gate.
 
-## مسیر اعمال پیشنهاد
+## Applying a suggestion
 
-`SchedulePlanner` پیشنهاد را نمایش می‌دهد، `StudentDashboard` ترکیب پیشنهادشده را **یکجا** ذخیره می‌کند. درخواست با `qualitySuggestion: true` به `PUT /api/student/plan` می‌رود: سرور باید مجموعهٔ درس‌های قبلی را ثابت نگه دارد، گروه‌های مجاز همان نیمسال را بررسی کند و ترکیب پیشنهادی را از نظر ساعت/تداخل کنترل کند؛ سپس برنامه ذخیره شود. شکست API نباید برنامهٔ قبلی را عوض کند. پس از ذخیره، تحلیل آموزشی دوباره دریافت می‌شود. کاربر همچنان در انتخاب گروه‌ها و ثبت نهایی اختیار کامل دارد.
+`SchedulePlanner` presents the suggestion, and `StudentDashboard` saves the proposed combination together. `PUT /api/student/plan` with `qualitySuggestion: true` must preserve the previous set of courses, validate groups for the same term and verify times and conflicts before saving. API failure must leave the previous plan intact. The UI refreshes academic guidance after the save. Group choice and final registration remain under the student's control.
 
-## پذیرش
+## Acceptance
 
-آزمون‌های ۰/۵۰/۱۰۰ با دامنهٔ واقعیِ ترکیب‌های معتبر؛ تداخل و ساعت خالی؛ رأی کمتر از ۳؛ عدم نشت رتبه بین دروس؛ عدم نمایش جعلی دادهٔ واقعی؛ اعمال اتمیک و رد درخواست دستکاری‌شده سمت سرور؛ گوشی ۳۲۰/۳۹۰/۴۳۰، حالت روشن/تاریک. این‌ها **معیار پذیرش** هستند؛ صرف نوشتن تست بدون اجرای آن به‌معنای قبولی نیست.
+Cover 0/50/100 against valid combination ranges; overlaps and missing times; fewer than three votes; rating isolation across courses; no fake ratings in the real view; atomic application and rejection of altered requests by the server; and 320/390/430 px in light and dark modes. These are acceptance criteria, not claims that unrun tests passed.
 
-**وضعیت:** source در PR پیش‌نویس [#37](https://github.com/mohammadrezamie/DarsChin/pull/37)؛ تست Local Gate روی SHA نهایی هنوز اجرا نشده است.
-
+**Historical status:** Draft [#37](https://github.com/mohammadrezamie/DarsChin/pull/37) held the source; the local gate for its final SHA had not yet run.
 
 ## Malformed exam dates in the student planner
 
