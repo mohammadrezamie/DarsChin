@@ -1,32 +1,31 @@
-# بازطراحی پوستهٔ مدیریت درس‌چین برای موبایل
+# DarsChin mobile administration navigation
 
-تاریخ: ۲۰۲۶/۱۰/۲۷  
-محدودهٔ دسترسی و تغییر: **فقط ریپوی `mohammadrezamie/DarsChin`**. هیچ تغییری در تکین، سرور اصلی، رکوردهای واقعی، GitHub ریپوهای دیگر یا تنظیمات آن‌ها اعمال نشده است.
+October 27, 2026. Historical change scope: the `mohammadrezamie/DarsChin` repository only. No changes were made to Tekin, production infrastructure, real records, other repositories, or their settings.
 
-## خطای محسوس در UX
+## Observed UX problem
 
-در مرورگر Chromium، سربرگ مدیر روی صفحهٔ ۳۲۰ تا ۴۳۰ پیکسل **حدود ۲۹۰px** ارتفاع داشت. دکمهٔ دسترسی به بخش‌های مدیریت در همان سربرگ بود و هنگام اسکرول به پایینِ جدول یا فرم دیگر دیده نمی‌شد؛ مدیر برای عوض‌کردن بخش مجبور بود به ابتدای صفحه برگردد. وجود متن انگلیسی `DARSCHIN / CONTROL CENTER` و توضیحات درشت و تکراری نیز سطح مفید صفحه را کاهش می‌داد.
+In Chromium at 320–430 px, the administration header was approximately 290 px tall. The section button was in that header and disappeared when the administrator scrolled down a table or form, requiring a return to the top to switch sections. Repeated large text and the English `DARSCHIN / CONTROL CENTER` label also took usable space.
 
-## اصلاح اجرایی
+## Implemented change
 
-- سربرگ موبایل کوچک‌تر: متن طولانی کم‌اهمیت در عرض کوچک پنهان و در دسکتاپ حفظ شده، اندازهٔ عنوان و فاصله‌ها فشرده شده، اما عنوان فارسی و نشان وضعیت محیط حذف نشده‌اند.
-- **نوار زمینه‌مندِ همیشه در دسترس** برای موبایل و تبلت (زیر ۱۰۲۴px): دکمهٔ نام‌دار «بخش‌ها»، عبارت «در حال مدیریت»، نام دقیق بخش فعال از وضعیت `?tab=` و آیکن جهت. هدف لمسی دکمه حداقل ۴۴px.
-- نوار در دمو به `top:0` می‌چسبد (بنر دمو دیگر sticky نیست)، اما در داشبورد حساب واقعی زیر Navbar اصلی با `top:68px` جای می‌گیرد. انتخاب **فقط یکی از این کلاس‌ها** از تداخل CSS که اولین اجرای مرورگری آشکار کرد جلوگیری می‌کند.
-- پنل کشویی RTL با جست‌وجو، گروه‌بندی، `aria-modal`، امکان Escape و قفل اسکرول سابق حفظ شده و فقط محرک آن از سربرگ دوردست به نوار نزدیک کاربر منتقل شده. دسترسی و مجوزهای مدیریت تغییر نکردند.
-- ناوبری بزرگ دسکتاپ و همهٔ APIهای واقعی بدون تغییر باقی مانده‌اند.
+- On small screens, hide secondary long copy and reduce heading size and spacing. Keep the Persian title and environment badge; preserve the longer copy on desktop.
+- Below 1024 px, keep a contextual mobile/tablet command bar with a named Sections button, a management label, the active section from `?tab=`, and a directional icon. The button's minimum touch target is 44 px.
+- Stick the bar to `top:0` in the demo; its banner is no longer sticky. Under the real account navbar, use `top:68px`. Apply exactly one offset class to avoid the real conflict found in the initial browser run.
+- Preserve the RTL drawer, search and grouping, `aria-modal`, Escape handling, and scroll lock. Only move its trigger nearer the user. Management access and permissions stay unchanged.
+- Leave desktop navigation and real APIs unchanged.
 
-## تحقیق پشتیبان
+## Research references
 
-- [Nielsen Norman Group: discoverable mobile navigation](https://www.nngroup.com/articles/find-navigation-mobile-even-hamburger/): منوی قابل‌دیدن، نام‌گذاری روشن و دسترسی هنگام پیمایش برای فضای موبایل مفید است.
-- [W3C WCAG 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/): فوکوس قابل‌مشاهده، هدف لمس مناسب و دسترس‌پذیری کیبورد؛ این‌ها معیار QA هستند، نه گواهی رسمی انطباق.
-- [MDN position: sticky](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/position): انباشت نادرست sticky می‌تواند محتوا را بپوشاند و باید با آزمون اندازه‌گیری شود.
+- [Nielsen Norman Group: discoverable mobile navigation](https://www.nngroup.com/articles/find-navigation-mobile-even-hamburger/) informed the visible, clearly named trigger that remains accessible while scrolling.
+- [W3C WCAG 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/) informed focus visibility, target size, and keyboard checks, not a claim of conformance.
+- [MDN: sticky positioning](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/position) informed measurement to avoid stacked bars covering content.
 
-## QA واقعی و محدودیت‌ها
+## Recorded QA and limits
 
-- آزمون هدفمند `tests/admin-mobile-command-bar.test.tsx` و آزمون‌های admin-navigation و rtl-mobile-navigation: **۱۲/۱۲** موفق. TypeScript نیز موفق.
-- گیت ایزولهٔ `bun run qa:full`: نصب frozen Bun، TypeScript، **۵۹ فایل / ۳۲۴ آزمون Vitest**، بیلد افزونه، Vite و Express و synthetic API smoke با **exit 0**.
-- **Playwright/Chromium** روی مسیر `/demo/admin`، عرض‌های **۳۲۰/۳۶۰/۳۹۰/۴۳۰/۷۶۸/۱۰۲۴/۱۴۴۰px**: ارتفاع هدر از حدود ۲۹۰ به **۱۸۸px** در موبایل رسید؛ نوار در ۳۲۰–۷۶۸ بعد از اسکرول ۸۵۰px بالای viewport در `top:0` قرار گرفت، منو با Escape باز/بسته شد و فوکوس در پنل ماند؛ جست‌وجوی «بانک» و انتخاب «بانک دروس» به `?tab=courses` رفت و عنوان فعال تغییر کرد. در ۱۰۲۴ و ۱۴۴۰ ناوبری دسکتاپ بدون نمایش نوار موبایل باقی ماند. **۷/۷ نما بدون document overflow و pageerror**.
-- اولین اجرا یک تعارض واقعی `top-[68px]` و `top-0` نشان داد؛ منبع اصلاح و تست تکراری ثبت شده. یک بار در عرض ۳۶۰ انتظار فوریِ URL race داشت؛ آزمون با انتظار برای پایان واقعی ناوبری اجرا و دوباره موفق شد.
-- Safari/iPhone فیزیکی، مدیریت با اکانت واقعی، screen reader، آزمایش دادهٔ پرتراکم و تولید اصلی هنوز جداگانه لازم‌اند.
+- All 12 targeted tests passed across `tests/admin-mobile-command-bar.test.tsx`, admin navigation, and RTL mobile navigation. TypeScript also passed.
+- The isolated `bun run qa:full` gate exited 0: frozen Bun install, TypeScript, 324 Vitest tests in 59 files, extension, Vite and Express builds, and synthetic API smoke.
+- Playwright/Chromium exercised `/demo/admin` at 320, 360, 390, 430, 768, 1024, and 1440 px. Mobile header height fell from about 290 to 188 px. At 320–768 px the bar stayed at the viewport top after an 850 px scroll. Escape closed the drawer and the focus trap kept focus inside while open. Searching the Persian word for “bank” and selecting the course catalog navigated to `?tab=courses` and updated the active label. Desktop navigation appeared instead of the mobile bar at 1024 and 1440 px. All seven viewports passed without document overflow or page errors.
+- The initial browser run found conflicting `top-[68px]` and `top-0` classes, then passed after correction. The 360 px check also initially raced navigation; it passed when the assertion waited for navigation to finish.
+- Physical Safari/iPhone, a real administrator account, assistive technology, high-density data, and production still required separate checks at recording time.
 
-این تغییر فقط UI/UX است و هیچ مجوز مدیر، اطلاعات دانشجو، قرارداد API یا قوانین دانشگاه را دست‌کاری نمی‌کند.
+This was a UI change only. It did not alter permissions, student information, API contracts, or academic rules.

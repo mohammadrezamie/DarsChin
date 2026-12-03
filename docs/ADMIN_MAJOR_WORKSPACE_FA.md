@@ -1,42 +1,41 @@
-# ساختار ساده و رشته‌محور پنل آموزش
+# A major-first academic administration workspace
 
-> تصمیم مالک در ۲۰۲۶/۱۰/۲۵: [OWN-024 تا OWN-026](OWNER_DECISIONS_FA.md)؛ این سند از فایل راهبری `AGENTS.md` نیز تبعیت می‌کند. **هدف: آماده‌سازی سریع و امن نیازسنجی** برای واحد علوم و تحقیقات، کارشناسی مهندسی برق و توسعهٔ چندرشته‌ای بعدی.
+> Owner decision, October 25, 2026: [OWN-024 through OWN-026](OWNER_DECISIONS_FA.md). This document also follows `AGENTS.md`. The goal is fast, safe demand-survey setup for electrical engineering undergraduates at the Science and Research Branch, with room for other majors later.
 
-## تجربهٔ مطلوب مدیر (مسیر پیش‌فرض)
+## Default administrator flow
 
-1. ورود به **رشته‌ها، مقاطع و چارت‌ها**؛ جست‌وجوی نام رشته یا انتخاب کارت، مانند «مهندسی برق».
-2. در صفحهٔ همین رشته، انتخاب **مقطع**؛ همهٔ رشته‌های هم‌نام در مقاطع مختلف به‌صورت یک کارت قابل ناوبری نشان داده شوند، درحالی‌که سوابق و کلید داخلی هر مقطع جدا بمانند.
-3. در مقطع انتخاب‌شده: نمایش و افزودن **گرایش‌های همان مقطع**. گرایش در فرم نیازسنجی و پروفایل دانشجو اختیاری است و نبود آن سد راه نیست.
-4. در همان نما: **سال‌های ورود، چارت‌های واحدهای دانشگاهی، وضعیت پیش‌نویس/فعال** و اقدام‌های روشن «دروس چارت» و «شرط‌های اخذ».
-5. تعریف چارت جدید با انتخاب **واحد دانشگاهی و سال ورود** و ثبت آن به‌عنوان **پیش‌نویس**؛ نام چارت و نسخهٔ اولیه خودکار تولید می‌شوند، با تنظیمات پیشرفتهٔ اختیاری برای عنوان/نسخهٔ جایگزین.
-6. پس از تکمیل چارت، دسترسی سریع به **نیازسنجی مدیر گروه**؛ ساخت نیازسنجی برای یک، چند یا تمام ورودی‌ها با حفظ تمایز چارت‌ها.
+1. Open **Majors, degree levels, and curriculum charts**. Search by major or choose a card such as Electrical Engineering.
+2. Select the **degree level** inside the major. Programs with the same name can use a single navigation card, but each degree retains its own records and internal key.
+3. View and add **tracks for that degree level**. A track is optional in the demand survey and student profile; not having one does not block the flow.
+4. In the same view, see **intake years, campus curriculum charts, and draft/active status**, with clear actions for chart courses and eligibility rules.
+5. Choose the **campus and intake year** to create a chart as a **draft**. The initial name and version are generated automatically; advanced options can override them.
+6. After completing a chart, go directly to the department demand survey. Create a survey for one, several, or all intakes without collapsing their distinct charts.
 
-## شناسه‌های نامفهوم و اصل جداسازی مدل از UI
+## Keep technical identifiers out of the interface, not the database
 
-- **شناسهٔ یکتای دیتابیس** (id و کلیدهای رابطه‌ای: `provinceId`، `degreeLevelId`، `majorId`، `trackId`، `entryYearId` و `curriculumId`) **حذف نمی‌شوند**؛ حذف‌شان پایگاه داده، مجوزها، ارتباطات چارت‌ها و تاریخچهٔ نیازسنجی را خراب می‌کند.
-- در نمای مدیر این شناسه‌ها نمایش/تایپ نمی‌شوند؛ جای آن‌ها **اسم، جست‌وجو، فهرست انتخاب، کارت‌های وابسته و برچسب‌های فارسی** است. کدهای داخلی جدید با `INTERNAL-...` تولید می‌شوند و **نباید کد رسمی وزارت علوم/آموزشیار قلمداد شوند**.
-- **کد واقعی درس، کد گروه و کد رسمی واحد دانشگاهی** با شناسهٔ فنی دیتابیس فرق دارند؛ در صورت نیاز می‌توانند به‌عنوان فیلد تخصصی/اختیاری و با برچسب دقیق باقی بمانند.
-- منوهای مستقل قبلی `provinces`، `degrees`، `tracks`، `entry-years` و `curricula` به بخش اختیاری **«تنظیمات پیشرفتهٔ ساختار»** منتقل شده‌اند؛ مسیرهای سابق برای سازگاری و امکان اصلاح موارد پیچیده فعلاً حفظ می‌شوند. در منوهای قبلی، شناسه‌های رابطه‌ای باید در قالب lookup با نام نمایش داده شوند.
-- **تفاوت نسخهٔ چارت/ورودی پابرجاست**؛ گروه‌بندی بصری رشته‌ها بر اساس نام هرگز ردیف‌های ذخیره‌شده را ادغام نمی‌کند.
+- Preserve unique database IDs and relational keys (`provinceId`, `degreeLevelId`, `majorId`, `trackId`, `entryYearId`, and `curriculumId`). Removing them would break permissions, chart relationships, and survey history.
+- Administrators see names, search, selectors, related cards, and Persian labels instead of reading or typing IDs. New internal codes use `INTERNAL-...` and must not be presented as official ministry or Educationalyar codes.
+- Real course codes, group codes, and official campus codes are not database IDs. Where needed, keep them as clearly labeled optional expert fields.
+- The previous `provinces`, `degrees`, `tracks`, `entry-years`, and `curricula` menus moved to optional advanced structure settings. Old routes are retained for compatibility and complex corrections; their relationship lookups should show names.
+- The chart version/intake distinction is preserved. Grouping by the major's displayed name never merges stored records.
 
-## پیاده‌سازی و مجوزها
+## Implementation and permissions
 
-- رابط: `src/components/AdminMajorWorkspace.tsx` + `src/domain/admin-major-tree.ts`.
-- مسیر اصلی: پنل مدیریت، تب `majors` (برچسب «رشته‌ها، مقاطع و چارت‌ها»).
-- ساخت رشته/مقطع/گرایش/واحد/سال ورود از API موجود `server/routes/academic.ts` با کنترل مجوز `system.settings.manage`. ساخت چارت از API `server/routes/curriculum.ts` با `curriculum.manage`. **دکمه‌ها مجوز را دور نمی‌زنند**؛ در صورت نبود مجوز خطای فارسی نمایش داده می‌شود.
-- رابط جزئیات دروس: `AdminCurriculumBuilder`؛ شرایط قابل ویرایش هر چارت: `AdminAcademicRules`. مالک دربارهٔ شرط تعداد واحد هر درس سؤال نمی‌دهد؛ مدیر آن را در چارت تعیین می‌کند.
-- نمایش وضعیت «پیش‌نویس» تأیید رسمی نیست؛ استفادهٔ تجاری از موتور شرایط اخذ نیازمند بررسی مقررات معتبر و گیت تست کامل است.
-- برای مدیر صرفاً نیازسنجی، دسترسی به کل ساختار سراسری به‌صورت خودکار ایجاد **نمی‌شود**؛ محدودهٔ مجوزهای او مستقل و محدود باقی می‌ماند.
+- UI: `src/components/AdminMajorWorkspace.tsx` and `src/domain/admin-major-tree.ts`. Main administration entry point: `majors`.
+- Majors, degree levels, tracks, campuses, and intake years use `server/routes/academic.ts` with `system.settings.manage`. Chart creation uses `server/routes/curriculum.ts` with `curriculum.manage`. Controls do not bypass permissions; failures show a Persian error.
+- `AdminCurriculumBuilder` handles chart course details. `AdminAcademicRules` edits each chart's conditions. The administrator sets each course's credit requirements in its chart; they are not derived from a question to the owner.
+- Draft status is not official approval. Production use of the eligibility engine still requires authoritative academic rules and the complete quality gate.
+- Demand-only administrators do not automatically gain access to the global structure. Their permissions remain separate and scoped.
 
-## ریسک‌ها و معیار پذیرش قبل از Merge
+## Risks and pre-merge acceptance
 
-1. اطلاعات قدیمی (رشته‌های هم‌نام در مقطع متفاوت، ورودی‌های متعدد، گرایش‌های مختلف) بدون تغییر شناسه/ازبین‌رفتن رابطه نمایش داده شوند.
-2. ایجاد رشته، مقطع، گرایش و چارت بدون واردکردن شناسهٔ فنی انجام شود؛ نام تکراری در همان حوزه رد شود؛ ورودی تکراری ایجاد نشود؛ انتخاب ورودی اشتباه سروری رد شود.
-3. پنل در عرض ۳۲۰، ۳۹۰ و ۴۳۰، در حالت روشن و تاریک و با متن فارسی راست‌به‌چپ بدون اسکرول افقی غیرضروری قابل استفاده باشد.
-4. حذف گرایشِ مرتبط با چارت/دانشجو از سمت سرور رد شود؛ API بدون مجوز مناسب ۴۰۳ دهد و دادهٔ شخصی افشا نکند.
-5. بر اساس **همان commit SHA**: Local Gate TypeScript/Vitest/build/API smoke و QA مرورگر در محیط غیراصلی اجرا شوند. آماده‌بودن Vercel Preview یا Source Review جای تست اجراشده نیست.
-6. قابلیت حذف/آرشیو رشته و مقطع عمداً **بدون مهاجرت و ممیزی وابستگی‌ها اضافه نشده** است تا سابقهٔ دانشجو و نیازسنجی محفوظ بماند. در توسعهٔ بعدی، عملیات بایگانی امن جایگزین حذف مستقیم خواهد شد.
+1. Show existing same-named programs at different degree levels, multiple intakes, and distinct tracks without changing identity or relationships.
+2. Create programs, degree levels, tracks, and charts without typing technical IDs. Reject duplicate names within the same scope, duplicate intakes, and an invalid intake selection on the server.
+3. Check Persian RTL usability at 320, 390, and 430 pixels, in light and dark modes, without unnecessary horizontal scrolling.
+4. Reject deletion of a track linked to a chart or student. Reject requests without permission with HTTP 403 and no disclosure of personal data.
+5. On the exact commit, run local TypeScript, Vitest, build, and API smoke checks plus browser QA outside production. A ready Vercel preview and source review do not replace executed tests.
+6. Direct deletion or archival of majors and degree levels was deliberately omitted pending dependency review and migration, to preserve student and survey history. A future safe archival operation should replace direct deletion.
 
-## وضعیت
+## Recorded status
 
-کد رابط و API در PR پیش‌نویس [#37](https://github.com/mohammadrezamie/DarsChin/pull/37) در حال توسعه‌اند و هنوز تست/ادغام/استقرار عملیاتی تأیید نشده است. این سند و تصمیم‌ها روی `main` به‌عنوان خواستهٔ قطعی مالک ثبت شده‌اند تا در ادامه فراموش نشوند.
+At recording time the UI and API were in draft [#37](https://github.com/mohammadrezamie/DarsChin/pull/37) and operational testing, merge, or deployment had not yet been confirmed. This document and the owner decisions were on `main` to preserve the product requirement.
