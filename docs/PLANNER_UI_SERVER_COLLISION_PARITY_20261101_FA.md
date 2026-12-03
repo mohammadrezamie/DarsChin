@@ -1,12 +1,12 @@
-# هماهنگ‌سازی تداخل‌سنج بصری دانشجو با موتور اعتبارسنجی سرور — ۱ نوامبر ۲۰۲۶
+# Keep student conflict warnings consistent with server validation
 
-## مشکل واقعی
-سرور برای ذخیرهٔ برنامه، زمان‌ها را با ارقام فارسی/عربی/لاتین، نیم‌فاصلهٔ نام روز و دقیقه‌های واقعی می‌سنجید؛ ولی پنل دانشجو و برنامه‌ریز هنوز با مقایسهٔ مستقیم رشتهٔ ساعت و تاریخ عمل می‌کردند. برای مثال «سه‌شنبه» و «سهشنبه» یا «۰۹:۰۰» و «09:00» ممکن بود دو پاسخ متفاوت بسازند. همچنین دو امتحان با تاریخ یکسان اما ساعت متفاوت به‌اشتباه «تداخل دقیق» شناخته می‌شدند.
+**Original record: November 1, 2026.** The server already normalized digits, weekday spelling and times in minutes, but the student view and planner compared raw time and date strings. Persian and Latin representations could disagree, and exams with the same date but different starts could be labeled exact conflicts.
 
-## قرارداد واحد
-- `src/domain/plan-conflicts.ts` مدل مشترک حداقلی برای ارائهٔ زمان‌بندی‌شده، استخراج تاریخ یکسان و تشخیص تداخل دقیقه‌ای را در اختیار API و هر دو UI می‌گذارد. کدهای جداگانهٔ تشخیص تداخل از کامپوننت‌ها حذف شده‌اند.
-- `SchedulePlanner` از خروجی معتبر مشترک برای **تداخل قطعی کلاس** و **تداخل شروع دقیق امتحان** استفاده می‌کند. به‌صورت جداگانه، امتحان‌های هم‌روز با ساعت متفاوت/نامشخص را به‌عنوان هشدار **هم‌روزی، نیازمند بررسی** نگه می‌دارد؛ این‌ها ممنوعیت خودکار ایجاد نمی‌کنند.
-- `StudentDashboard` از همان خروجی برای هشدار بالای صفحه استفاده می‌کند؛ تعارض کلاس و امتحان را با نام درس و روز/تاریخ صحیح توضیح می‌دهد. کلاس بی‌ساعت و ساعت‌های پشت‌سرهم بدون هم‌پوشانی، تداخل قطعی فرض نمی‌شوند.
-- تست SSR در `tests/planner-ui-server-conflict-parity.test.tsx` با کلاس‌های فارسی/لاتین، امتحان هم‌روز با ساعت متفاوت، امتحان واقعاً هم‌ساعت و برنامهٔ زمان‌اعلام‌نشده بررسی می‌کند که برچسب‌های رابط با تصمیم سرور یکسان باشند.
+## Shared contract
 
-**نکته:** هیچ قابلیت/منوی جدید و هیچ قانون علمی یا معارف دانشگاهی در این تغییر اضافه نشده است؛ تنها خطای تشخیص و نمایش اصلاح شده. اتصال فعلی VPS، دادهٔ واقعی و تکین دست‌نخورده‌اند. اجرای Typecheck/Vitest/Build دقیق PR و main شرط ادغام است.
+- `src/domain/plan-conflicts.ts` provides the shared scheduling representation, date normalization, and minute-based detection for the API and both UI paths. Remove divergent copies from the components.
+- `SchedulePlanner` uses that shared result for confirmed class overlap and exact exam-start conflicts. Exams on the same day with different or unknown start times remain a separate warning requiring review, not an automatic rejection.
+- `StudentDashboard` uses the same result for its warning banner and names the relevant course and day or date. Unscheduled classes and consecutive classes that do not overlap are not confirmed conflicts.
+- `tests/planner-ui-server-conflict-parity.test.tsx` checks the rendered labels against the server decision with Persian and Latin class times, same-day exams with different or equal starts, and missing class times.
+
+This change did not add a menu or academic rule, change live data, or touch deployment or other repositories. Typecheck, Vitest, and build are required for the exact PR revision and accepted main revision.

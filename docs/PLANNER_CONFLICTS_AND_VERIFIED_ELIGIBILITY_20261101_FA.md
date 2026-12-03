@@ -1,18 +1,23 @@
-# یکپارچگی کنترل تداخل برنامه و پیش‌نیازهای واقعی دانشجو — ۱ نوامبر ۲۰۲۶
+# Verified student prerequisites and schedule-conflict checks
 
-## مشکل کشف‌شده
-- برنامه‌ریز دسکتاپ/موبایل تداخل کلاس/امتحان را در مرورگر نمایش می‌داد، ولی `PUT /api/student/plan` و `POST /api/student/plan/select` امکان ذخیرهٔ همان گروه‌های دارای تداخل قطعی را بدون کنترل سرور داشتند. این باعث می‌شد «آماده‌باش» برای یک برنامهٔ غیرقابل اجرای واقعی خروجی آماده ارائه کند.
-- موتور پیش‌نیاز در `src/domain/eligibility-engine.ts` برای هر شرط یک تابع محاسبهٔ ترم آخر با عدد ثابت ۲۴ واحد، تنظیمات ثابت و حتی بدون فیلتر چارت/ورودی فراخوانی می‌کرد. این می‌توانست دانشجوی فاقد تأیید را **به‌اشتباه از پیش‌نیاز معاف نشان دهد**.
-- قواعد مربوط به رشته یا ورودی دیگر و اتصال غیرفعالِ درس در چارت ممکن بود داخل ارزیابی اعمال شوند. جزئیات بررسی پیش‌نیاز دانشجو به شکل `console.log` در خروجی سرور چاپ می‌شد.
+**Original delivery: November 1, 2026.** This is a dated implementation record, not a new academic rule or official registration decision.
 
-## اصلاحات
-1. تابع خالص `detectPlanConflicts` در `src/domain/plan-conflicts.ts` برای تمام گروه‌های **واقعاً منتخب** با هم، فاصلهٔ زمانی کلاس و شروع دقیق امتحان را بررسی می‌کند. ارقام فارسی، عربی و لاتین و «سه‌شنبه/سهشنبه» یکسان‌سازی می‌شوند.
-2. هنگام ذخیرهٔ کل برنامه و نیز انتخاب یا تعویض یک گروه، اگر دو **درس متفاوت** در یک روز زمان کلاس هم‌پوشان دارند یا تاریخ و **ساعت شروع** امتحان آن‌ها دقیقاً برابر است، API با **409** و شناسهٔ گروه‌های متعارض درخواست را رد می‌کند. تغییر ناموفق یا انتخاب گروهی که اصلاً در برنامه نبوده، رکورد خالی تولید نمی‌کند. گروه جایگزین بدون تداخل قابل ثبت است.
-3. **امتحان‌های هم‌روز با ساعت متفاوت مسدود نمی‌شوند.** برنامهٔ اعلام‌نشده، تاریخ امتحان بدون ساعت یا زمان نامعتبر **تداخل قطعی فرض نمی‌شود**؛ این موارد باید همچنان در UI به‌صورت «اطلاعات ناقص/نیازمند بررسی» مشخص باشند. این گیت صرفاً مانع تداخل محرز است و مجوز رسمی انتخاب واحد نیست.
-4. در موتور صلاحیت، معافیت پیش‌نیاز ترم آخر **از مقدار حدسی یا هاردکدشده محاسبه نمی‌شود**؛ فقط Override صریح مدیر `isFinalSemesterOverride === true` با روشن‌بودن گزینهٔ مربوط در سیاست آموزشی موجود، می‌تواند آن را فعال کند. اگر هیچ تأیید صریحی نیست، پیش‌نیازهای تعریف‌شده معتبر می‌مانند. چارت و قاعدهٔ دیگرِ ورودی/رشته و اتصال غیرفعالِ چارت وارد صلاحیت نمی‌شوند. Log جزئیات آموزشی حذف شد.
-5. فایل‌های تست `tests/plan-conflicts.test.ts`، `tests/student-schedule-collisions-api.test.ts` و `tests/eligibility-verified-policy-and-rule-scope.test.ts` موارد زمان فارسی، ساعت لب‌به‌لب، تضاد کلاس، امتحان هم‌ساعت، آزمون پایان‌نامه با دادهٔ ناقص، ارسال مستقیم API، گروه جایگزین، پیش‌نیاز دانشجوی غیرترم‌آخر و خطای معافیت حدسی را پوشش می‌دهند.
+## Problems found
 
-## محدودیت و سیاست تغییر
-- این اصلاح **قانون تحصیلی جدید** نیست؛ قانون‌های معارف دانشگاه آزاد کارشناسی پیوستهٔ غیرپزشکی همچنان **بدون توضیح کامل و تأیید مالک نباید اعمال شوند**.
-- دادهٔ کلاس چندجلسه‌ای فعلاً با schema موجود `dayOfWeek/startTime/endTime` محدود است؛ قبل از افزودن ساختار جلسات چندگانه نیازمند طرح و تأیید مالک است. در زمان امتحان تنها شروع دقیق شناخته می‌شود و طول امتحان حدس زده نمی‌شود.
-- اتصال سرور فعلی به مخزن، اطلاعات واقعی دانشجویان، پروژهٔ تکین و محیط عملیاتی تغییر نمی‌کند. merge فقط با `bun run verify` روی SHA دقیق PR و main.
+- The desktop and mobile planner flagged conflicts locally, but `PUT /api/student/plan` and `POST /api/student/plan/select` could still save those groups. The readiness queue could therefore represent an infeasible schedule as ready.
+- For each requirement, `src/domain/eligibility-engine.ts` calculated final-term status using a fixed 24-credit assumption and fixed settings without reliably scoping the chart and cohort. It could incorrectly waive a prerequisite without approval.
+- Rules for a different major or cohort and inactive course assignments could leak into evaluation. Student prerequisite details were also being printed through `console.log`.
+
+## Corrected contract
+
+1. The pure `detectPlanConflicts` helper in `src/domain/plan-conflicts.ts` compares the actual selected groups for class overlap and equal exam start times. It normalizes Persian, Arabic, and Latin digits and weekday spelling differences such as Tuesday with or without a zero-width joiner.
+2. On bulk save, selection, or group replacement, overlapping classes for different courses on the same day or exams on the same date with exactly the same start return HTTP 409 and identify the conflicting groups. Rejected changes or selection of a group not in the plan do not create an empty record. A valid nonconflicting alternative can still be saved.
+3. Exams on the same date with different start times, exams without a start time, and missing or invalid schedule data are not confirmed conflicts. Show incomplete or uncertain data separately. This check prevents known conflicts, not official enrollment.
+4. Never infer the final-term prerequisite exception from a default or hard-coded value. It applies only with explicit `isFinalSemesterOverride === true` from the manager and the corresponding option enabled in existing academic policy. Otherwise the requirements remain in effect. Exclude another cohort's or major's chart and rules and inactive chart assignments. Do not log prerequisite details.
+5. The recorded coverage in `tests/plan-conflicts.test.ts`, `tests/student-schedule-collisions-api.test.ts`, and `tests/eligibility-verified-policy-and-rule-scope.test.ts` includes Persian times, adjacent intervals, class overlaps, same-start exams, incomplete thesis exam data, direct API submissions, fallback groups and false final-term exceptions.
+
+## Boundaries
+
+The recorded student schema `dayOfWeek/startTime/endTime` represents one meeting; a multi-meeting structure requires separate design and approval. The check uses known exam starts and does not invent exam duration. General-education rules for continuous nonmedical undergraduate degrees at Islamic Azad University remain inactive without an accurate policy description and owner approval.
+
+This work did not touch live student data, another repository, the existing server connection, or deployment. Run `bun run verify` for the exact PR revision and accepted main revision. See the [matching browser behavior](PLANNER_UI_SERVER_COLLISION_PARITY_20261101_FA.md).

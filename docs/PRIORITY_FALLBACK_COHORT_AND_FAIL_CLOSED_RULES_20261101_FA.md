@@ -1,25 +1,21 @@
-# امن‌سازی صف اولویت و گروه‌های جایگزین و جلوگیری از تأیید پیش‌نیاز ناقص — ۱ نوامبر ۲۰۲۶
+# Scope student priorities and fail closed on invalid prerequisites
 
-## ایراد عملی
+**Original record: November 1, 2026.**
 
-- درخواست `PUT /api/student/plan` برای گروه اصلی از چارت معتبر و واحد/نیمسال صحیح استفاده می‌کرد، ولی اگر دانشجو تنها `coursePriorities` یا `offeringPriorities` را می‌فرستاد، همان داده مستقیماً ذخیره می‌شد. درنتیجه اولویت یک درس خارج از چارت، گروه جایگزینِ واحد دیگر، گروه نامرتبط با درس، نیمسال گذشته یا گروه غیرفعال می‌توانست در یک صف آماده‌باش ذخیره شود. رابط کاربری نمی‌تواند جایگزین کنترل مالکیت و محدودهٔ داده روی سرور شود.
-- `updatePlanSchema` برای map گروه‌های جایگزین و کلیدهای اولویت سقف تعداد/طول و کنترل تکرار نداشت. ذخیرهٔ ورودی پرحجم یا گروه‌های تکراری بی‌دلیل دیتابیس و UI را آشفته می‌کرد.
-- `eligibility-engine` در صورت اشارهٔ قانون به یک درس حذف‌شده/غیرفعال یا شرط گروهی ناقص، برخی شرایط را **به‌اشتباه موفق** ارزیابی می‌کرد. این مسیرِ واقعیِ دورزدن زنجیرهٔ پیش‌نیازی در تنظیمات ناقص است.
+`PUT /api/student/plan` validated primary offerings in the active chart, campus, and term, but a request containing only `coursePriorities` or `offeringPriorities` could previously save out-of-chart courses, unrelated fallback groups, or offerings from the wrong campus or term. `updatePlanSchema` did not bound sizes and lengths or reject duplicates. A deleted or inactive rule source or malformed compound rule in `eligibility-engine` could also be incorrectly treated as satisfied.
 
-## اصلاحات
+## Corrected contract
 
-1. اعتبارسنجی `coursePriorities` چه به‌صورت آرایه و چه map رتبه‌ای، فقط در محدودهٔ چارت فعال، یکتای همان دانشگاه/واحد/مقطع/رشته/ورودی مجاز است. محدودیت‌های منطقی تعداد، طول شناسه، رتبه و عدم تکرار به Schema اعمال شده‌اند.
-2. هر کلید `offeringPriorities` باید مربوط به درس فعال چارت همان دانشجو باشد. تمام شناسه‌های جایگزین باید گروه فعال همان درس، نیمسال و واحد دانشگاهی باشند. **گروه جایگزین بخشی از صف اولویت است و جای ثبت رسمی یا گروه اصلیِ انتخاب‌شده محسوب نمی‌شود**.
-3. این محدودیت‌ها حتی زمانی که `selectedOfferingIds` از درخواست حذف شده است اعمال می‌شوند. درخواست با دادهٔ خارج از محدوده، قبل از هر `db.save()` با ۴۰۰ رد می‌شود.
-4. اگر قانون پیش‌نیازی به درس حذف‌شده/غیرفعال، شرط فاقد ساختار معتبر یا عملگر ناشناس اشاره کند، موتور اجازهٔ اخذ درس را **به‌طور پیش‌فرض نمی‌دهد** و آن را نیازمند اصلاح توسط مدیر می‌داند. اگر یکی از مسیرهای معتبرِ OR واقعاً احراز شده باشد، مسیر ناسالم دیگر حق ندارد آن را بی‌دلیل رد کند؛ اما شرط ناسالم به‌تنهایی اجازه صادر نمی‌کند.
-5. گروهی که به درس غیرفعال کاتالوگ اشاره می‌کند نیز مجوز اخذ دریافت نمی‌کند. هیچ قانون جدید معارف یا استثنای خودکار تصویب نشده است.
+1. Validate array and rank-map representations of `coursePriorities` against the one active chart for that student's university, campus, degree, major, and cohort. Constrain counts, ID lengths, ranks, and duplicates in the schema.
+2. Every key in `offeringPriorities` must be an active course in that chart. Every fallback must be an active group of that course, at the same campus and term. A fallback is a priority choice, not a primary selected group or official registration.
+3. Apply the same rules without `selectedOfferingIds`. Out-of-scope requests get HTTP 400 before any `db.save()`.
+4. A prerequisite pointing to a deleted or inactive course, invalid condition shape, or unknown operator cannot grant eligibility. A manager must correct it. An independently satisfied, valid OR branch still counts; a broken branch alone never grants eligibility.
+5. An offering for an inactive catalog course cannot be selected. No general-education rule or automatic exception was added.
 
-## آزمون پذیرش
+## Acceptance
 
-- `tests/student-plan-exact-context-and-durability.test.ts`: ارسال اولویتِ درس خارج از چارت، گروه جایگزین از واحد/نیمسال دیگر، گروه درس اشتباه یا غیرفعال، گروه و اولویت تکراری، ذخیرهٔ یک جایگزین معتبر و سازگاری آرایهٔ اولویت با map قدیمی؛ عدم ثبت در خطا.
-- `tests/eligibility-verified-policy-and-rule-scope.test.ts`: ارجاع به پیش‌نیاز ناموجود حتی با Override، GROUP خالی، عملگر ناشناس، `null`، OR با مسیر معتبر و منبع نامعتبر، درس غیرفعال.
-- `bun run verify` روی SHA دقیق PR و نسخهٔ ادغام‌شدهٔ `main` باید سبز باشد. در شکست گیت، رفع مشکل و اجرای تست جایگزین تأیید شفاهی است.
+- `tests/student-plan-exact-context-and-durability.test.ts`: out-of-chart priority; wrong campus, term, or course; inactive fallback; duplicate groups and priorities; a valid fallback; legacy map and array compatibility; no write on failure.
+- `tests/eligibility-verified-policy-and-rule-scope.test.ts`: a missing prerequisite even with an override, empty GROUP, unknown operator, `null`, an OR with one valid satisfied path and one invalid source, and an inactive course.
+- `bun run verify` must pass on the exact PR revision and the accepted `main` revision. If it fails, fix the problem and rerun rather than claiming acceptance verbally.
 
-## مرز اجرایی
-
-این تغییرات فقط روی کد/تست/مستندات ریپو هستند؛ به اتصال فعلی VPS و داده‌های واقعی، تنظیمات سرور، مخزن تکین یا قوانین تأییدنشدهٔ معارف دست زده نمی‌شود. اقدامات مخصوص مالک دربارهٔ تاریخچهٔ Public و چرخش Secret در [چک‌لیست](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) و [Issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) باز می‌مانند.
+This change did not affect the current VPS connection, real data, server settings, other repositories, or unapproved general-education rules. Owner-only actions concerning public history and secret rotation remain open in the [security checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) and [issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4).

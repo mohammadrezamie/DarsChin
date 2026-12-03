@@ -1,27 +1,19 @@
-# جریان یکپارچهٔ انتخاب درس، استاد و صف ثبت
+# Unified course selection, instructor preferences, and manual registration queue
 
-**درخواست مالک ـ ۲ نوامبر ۲۰۲۶ | وضعیت: تغییرات در PR، انتشار پس از تست و تأیید**
+**Owner request: November 2, 2026.** This dated note records work submitted for review, not a claim that the release was deployed or accepted.
 
-## رفتار صحیح و واحد
+## Required student flow
 
-۱. دانشجو ابتدا فقط **درس‌های مورد نظر** را از چارت تحصیلی در مرحله «انتخاب درس‌ها» برمی‌گزیند. در این مرحله نیازی به انتخاب استاد یا گروه نیست و انتخاب به‌تنهایی اخذ رسمی نیست.
+1. Start by choosing desired courses from the academic chart. Do not require an instructor or section at this stage. Choosing a course is not enrollment.
+2. For each chosen course, let the student select a primary instructor and group and then rank alternatives. Unavailable options remain disabled and explain why. Do not pick a primary instructor without the student's instruction.
+3. Course and fallback priorities belong to the same registration queue. The manual queue uses the saved plan and priority order and lists alternatives within each course row. Do not create two competing priority models. Reorder courses and alternatives in that shared workflow.
+4. Keep the weekly timetable and exam calendar as information views; hide their duplicated priority editor. Preserve the `wishlist` route for existing links, but provide a single main navigation flow.
+5. A changed wishlist never removes groups from a previous plan automatically. Explain what exists outside the current selection so students can decide without losing work. All edits still pass server validation. The demo uses synthetic data and does not submit to Educationalyar.
 
-۲. در مرحله دوم، برای **هر درس منتخب** استاد و گروه انتخاب اول و سپس گروه‌های جایگزین (اولویت دوم، سوم و ...) تعیین می‌شوند. گزینه نامجاز باید همراه با دلیل غیرفعال باشد. انتخاب استاد اول نباید بدون دستور دانشجو انجام شود.
+## Visual design recorded at the time
 
-۳. **اولویت درس‌ها و جایگزین‌ها بخشی از همان صف ثبت هستند**: صف سریع ثبت بر اساس برنامه و اولویت ذخیره‌شده مرتب می‌شود و گروه‌های جایگزین را داخل همان ردیف درس نشان می‌دهد. دو مدل متفاوت برای «چینش» و «صف ثبت» ساخته نشود. جابه‌جایی اولویت درس‌ها از صف ثبت، جابه‌جایی جایگزین‌ها از همان بخش مشترک انجام می‌شود.
+Use violet and magenta for primary actions, turquoise for information, a muted orange for secondary actions, green for success, and red for errors. Preserve the meaning of eligibility and warning colors, RTL readability, dark mode and mobile layouts, and reduced-motion preferences. The recorded design covered the landing page, shared visual identity, and registration journey. It did not change infrastructure, server behavior, or academic policies.
 
-۴. جدول هفتگی و تقویم امتحان جدا به‌عنوان نمای اطلاعاتی باقی می‌مانند؛ بخش ویرایش مستقل و تکراریِ اولویت‌ها از این نما برای دانشجو پنهان شده است. مسیر `wishlist` سابق برای سازگاری با لینک‌های قدیمی حفظ می‌شود، ولی ناوبری اصلی یک روند واحد دارد.
+## Exact revision checks
 
-۵. هیچ گروه موجود در برنامهٔ قبلی با تغییر سبد علاقه‌مندی خودکار حذف نمی‌شود؛ وجود موارد قبلی خارج از فهرست فعلی باید هشدار داده شود تا دانشجو بدون از دست رفتن داده تصمیم بگیرد. تمام تغییرات برنامه همچنان از API سروری و اعتبارسنجی قبلی عبور می‌کنند؛ دمو صرفاً ساختگی و بدون ثبت خودکار در آموزشیار است.
-
-## بازطراحی رنگ‌ها
-
-رنگ‌بندی جدید زنده و صمیمی است: بنفش و ارغوانی برای عملیات اصلی، آبی فیروزه‌ای برای اطلاعات، نارنجی ملایم برای گزینه‌های ثانویه، سبز برای موفقیت و قرمز برای خطا. رنگ معنادار هشدار/مجوز مخدوش نشود؛ خوانایی RTL، حالت تاریک، موبایل و ترجیح کاهش حرکت حفظ شوند. این تغییر شامل صفحهٔ اصلی، هویت بصری مشترک و جریان جدید ثبت است؛ زیرساخت، سرور و قواعد آموزشی دست‌نخورده می‌مانند.
-
-## گیت کیفیت
-
-`bun run verify`، بررسی پیش‌نمایش استاتیک و API دمو، تست مسیر course-first، هشدار تداخل، ذخیرهٔ جایگزین و نمایش موبایل/حالت تاریک باید روی کامیت دقیق PR تأیید شوند؛ موفقیت تست خودکار جای مشاهده مرورگری را نمی‌گیرد.
-
-## محدودیت انتشار
-
-GitHub Pages تنها پس از انتشار موفق workflow دستی محتوای `main` را منعکس می‌کند و دیپلوی Vercel مستقل است. فایل در PR به‌معنای حضور در سایت لایو نیست.
+Run `bun run verify` and check the static preview, demo API, course-first flow, conflict warnings, alternative saves, and mobile and dark-mode rendering. Passing automated tests does not replace browser observation. GitHub Pages reflects `main` only after a successful manual publishing workflow, while Vercel has a separate deployment. An open PR is not evidence that the site is live.
