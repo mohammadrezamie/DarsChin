@@ -3,6 +3,8 @@ import type {
   StudentPassedCourse,
 } from '../types';
 
+import { readDependencySources } from './course-dependency-insights';
+
 /**
  * Planning aid for the *manual* Educationalyar registration workflow.
  * Eligibility is still decided by the server and the university portal.
@@ -110,6 +112,14 @@ export function buildRegistrationQueue(input: {
   for (const rule of applicable) {
     if (!selectedSet.has(rule.targetCourseId)) continue;
     const target = rule.targetCourseId;
+    // A persisted tree can predate today's write validation. Do not interpret
+    // only the readable half of a malformed AND/OR rule as registration advice.
+    if ((rule.relationshipType === 'COREQUISITE' || rule.relationshipType === 'PREREQUISITE') &&
+        !readDependencySources(rule.expression)) {
+      unresolved.value = true;
+      warnings.get(target)?.push('ساختار قانون باید توسط مدیر آموزش بررسی شود.');
+      continue;
+    }
     if (rule.relationshipType === 'COREQUISITE') {
       const resolved = resolveRequirement(rule.expression, passed, selectedSet, names);
       resolved.prerequisites.forEach(id => { if (id !== target) dependencies.get(target)?.add(id); });
