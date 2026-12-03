@@ -1,19 +1,26 @@
-# راهنمای نصب مستقل نسخهٔ متن‌باز درس‌چین
+# Self-host DarsChin
 
-**وضعیت: راهنمای فارسی برای نصب مستقل، ۱ نوامبر ۲۰۲۶؛ نه گواه نصب روی سرور واقعی.**
+**Original guide:** November 1, 2026. This guide describes an independent installation. It is not evidence of a live deployment or permission to change an existing server.
 
-مخزن درس‌چین با مجوز MIT **عمومی و متن‌باز** باقی می‌ماند. عمومی‌بودن سورس به‌خودی‌خود به معنی عمومی‌شدن حساب‌ها، اعتبارنامه‌ها، دامنه یا دیتابیسِ یک نصب نیست. دیگران می‌توانند طبق مجوز قانونی نسخهٔ مستقل خود را اجرا کنند؛ این حق به معنی دسترسی به سرور یا اطلاعات خصوصی مالک یا سوءاستفاده از هویت برند نیست.
+## Public source, private installations
 
-## هدف: یک سورس مرجع، نصب‌های مستقل
+DarsChin's source is public under the [MIT License](../LICENSE). Accounts, credentials, data, and access to an installation are separate. You do not have to fork the public repository or create a second codebase to keep installation data and the API private.
 
-- مرجع کد `mohammadrezamie/DarsChin` و شاخهٔ `main` است. برای خصوصی‌کردن **داده یا API** لازم نیست سورس عمومی را Fork کنید یا کدبیس دوم بسازید؛ نصب‌های مستقل می‌توانند همان مخزن را با تنظیمات مجزا به‌کار گیرند.
-- هر نصب باید `JWT_SECRET`، `ROOT_OWNER_*`، دامنه، Volume پایدار، سرویس پیامک و کلیدهای خصوصی خودش را داشته باشد. نصب‌ها نباید دیتابیس یا Secret مشترک داشته باشند؛ فایل دادهٔ قابل‌تغییر را داخل Git نگه ندارید.
-- `DARSCHYN_ACCESS_MODE=owner_only` دسترسی به **APIهای سرور** را به Root معتبر و احرازشدهٔ همان نصب محدود و ثبت‌نام جدید را مسدود می‌کند. `multiuser` رفتار چنددانشجویی سامانه است و حالت سازگار برای نصب‌های عمومی مستقل باقی می‌ماند.
-- **صفحات استاتیک و دموی فقط‌مرورگری با `owner_only` خصوصی نمی‌شوند.** برای محدودکردن تمام دامنه از احراز هویت در پروکسی معکوس، فهرست IPهای مجاز یا VPN/تونل خصوصی استفاده کنید؛ مخفی‌کردن دکمهٔ UI کنترل دسترسی نیست.
+- Use `mohammadrezamie/DarsChin` as the upstream. Use a separately verified revision for each installation.
+- Give every installation its own JWT secret, root credentials, domain, persistent volume, SMS configuration, and other private keys. Never share an installation database or commit mutable data.
+- `DARSCHYN_ACCESS_MODE=owner_only` restricts server APIs to the authenticated root account and disables new registration. `multiuser` supports independent multi-student installations subject to the normal registration gates.
+- Static pages and the frontend demo remain public under `owner_only`. To restrict the entire domain, use a tested reverse-proxy access control, an IP allowlist, or a private VPN/tunnel. Hiding UI controls is not access control.
 
-## نصب روی سرور اختصاصیِ تازه با Docker Compose و Caddy
+## Choose the right Compose setup
 
-**فقط برای سرور مستقلِ تأییدشده که Nginx/Caddy دیگری پورت‌های ۸۰ و ۴۴۳ را اشغال نکرده باشد.** دستورات زیر در این نوبت اجرا نشده‌اند.
+| Host | Setup |
+| --- | --- |
+| Dedicated host with free ports 80/443 | Build the app and the bundled Caddy HTTPS proxy. |
+| Shared host with Nginx or another public proxy | Run only the app. Bind it to a free loopback port, and use the authorized existing proxy configuration. Do not start the bundled proxy. |
+
+### Prepare private configuration
+
+On a new, authorized host only:
 
 ```bash
 git clone https://github.com/mohammadrezamie/DarsChin.git
@@ -22,13 +29,16 @@ cp deploy/.env.vps.example deploy/.env.vps
 chmod 600 deploy/.env.vps
 ```
 
-فایل `deploy/.env.vps` را **فقط روی سرور خصوصی و خارج از Git** باز کنید و حداقل موارد زیر را تنظیم کنید:
+Fill in the private file on the host. Never overwrite a working installation from the example or publish the populated file.
 
-- `DARSCHYN_DOMAIN` و `ACME_CONTACT_EMAIL` برای پروکسیِ سرور اختصاصی، با DNS و HTTPS معتبر.
-- `JWT_SECRET`، `ROOT_OWNER_MOBILE`، `ROOT_OWNER_PASSWORD` و `ROOT_OWNER_RECOVERY_KEY` تازه، قوی و مستقل.
-- `DARSCHYN_ACCESS_MODE=owner_only` برای API محدود به مالک یا `multiuser` برای کاربری چنددانشجویی.
-- فقط در **بوت اولیهٔ واقعی و تأییدشده** `DARSCHYN_REQUIRE_EXISTING_DB=false`؛ پس از اطمینان از Volume پایدار و Restore بکاپ، `true`.
-- پیش از ثبت‌نام عمومی واقعی، `DARSCHYN_REGISTRATION_OTP_REQUIRED=true` را فقط بعد از آزمون پیامک و تأیید مالکیت شماره فعال کنید. مقدار `false` به معنی اثبات مالکیت تلفن نیست.
+- Set fresh independent values for `JWT_SECRET`, `ROOT_OWNER_MOBILE`, `ROOT_OWNER_PASSWORD`, and `ROOT_OWNER_RECOVERY_KEY`.
+- Set `DARSCHYN_RELEASE_SHA` to the exact verified revision. Choose `owner_only` or `multiuser` for this installation. Use `DARSCHYN_REQUIRE_EXISTING_DB=false` only for an approved first boot. After validating persistence and backup restore, keep it `true` so a missing or corrupt database causes a safe stop.
+- Enable `DARSCHYN_REGISTRATION_OTP_REQUIRED=true` only after validating an approved SMS provider and the ownership checks. With OTP off, public account creation in the production app is refused; that setting does not validate a phone number.
+- Set `DARSCHYN_DOMAIN` and `ACME_CONTACT_EMAIL` only for the dedicated Caddy proxy. Verify DNS and TLS before exposing real sign-in.
+
+### Dedicated host with Caddy
+
+Review the [deployment and rollback guide](DEPLOYMENT.md), then validate the Compose configuration on the authorized target before starting it:
 
 ```bash
 docker compose --env-file deploy/.env.vps config -q
@@ -36,16 +46,15 @@ docker compose --env-file deploy/.env.vps up -d --build
 docker compose --env-file deploy/.env.vps ps
 ```
 
-این ترکیب در صورت سازگاری محیط، سرویس Node و Caddy HTTPS را با Volume پایدارِ نام‌دار در `/app/data` راه‌اندازی می‌کند. روی میزبان دارای Nginx فعال اجرا نشود. **هیچ آزمون میدانی VPS برای این متن ادعا نشده است.**
+The example runs Node with Caddy HTTPS and a named volume mounted at `/app/data`. Do not use this command on a host where a running service already owns 80/443.
 
-## VPS مشترک با Nginx و سایت تکین ــ بدون دست‌کاری سایت‌های دیگر
+### Shared host with an existing proxy
 
-روی سرور دارای Nginx در پورت‌های ۸۰/۴۴۳ **سرویس `proxy` از Compose کامل را اجرا نکنید**. کلیدهای `DARSCHYN_DOMAIN` و `ACME_CONTACT_EMAIL` مختص Caddy هستند؛ برای اجرای تنها سرویس `darschin` از Overlay محلی می‌توانند خالی باشند. اگر سرور اختصاصی با Caddy استفاده می‌شود باید هر دو مقدار خصوصی تکمیل شوند.
+Read the [shared-host guide](VPS_SHARED_DOMAIN_FA.md). Verify that the existing proxy upstream, TLS, and loopback port are correct; never overwrite a live virtual host from this example. Only the app is started below. The `proxy` service stays stopped, and Caddy's domain/email values can stay empty.
 
-**این‌ها نمونهٔ راه‌اندازی تازه‌اند؛ به اتصال فعلی VPS مالک دست نزنید.**
+Set `DARSCHYN_LOCAL_PORT` in `deploy/.env.vps` to the chosen free loopback port. The overlay defaults to `3000`; the health command below uses `3001` **only when the private file explicitly sets `DARSCHYN_LOCAL_PORT=3001`**.
 
 ```bash
-# در محیط خصوصی، یک پورت Loopback واقعاً آزاد انتخاب کنید؛ 3001 فقط نمونه است.
 docker compose -f compose.yaml -f compose.pilot-ssh.yaml \
   --env-file deploy/.env.vps config -q
 docker compose -f compose.yaml -f compose.pilot-ssh.yaml \
@@ -53,48 +62,38 @@ docker compose -f compose.yaml -f compose.pilot-ssh.yaml \
 curl -fsS http://127.0.0.1:3001/api/health
 ```
 
-دامنهٔ مستقل باید با Upstream و TLS واقعیِ Nginx تطبیق داده شود؛ هیچ الگوی جدیدی را روی Virtual Host فعال تکین کپی نکنید. Volume `darschin-data` خارج از `git pull` باقی می‌ماند، ولی ماندگاری آن قبل از عملیات Docker مخرب باید بررسی شود. **`docker compose down -v` روی دادهٔ واقعی ممنوع است.**
+The named `darschin-data` volume is independent of Git. Verify volume ownership and persistence before maintenance. Never run `docker compose down -v` against real data. Keep all single-file JSON writes in one Node process.
 
-## به‌روزرسانی روی همان سورس، بدون ساخت کدبیس دوم
+## Update the same installation
 
-1. از دادهٔ موجود بکاپ خصوصی بگیرید و Restore آن را در یک محیط جدا آزمایش کنید؛ نسخهٔ دیتابیس واقعی وارد CI عمومی نشود.
-2. SHA آخرین نسخهٔ واقعاً سبز را مشخص و سلامت فایل `deploy/.env.vps` خصوصی و Volume ذخیره‌سازی را تأیید کنید.
-3. فقط در برنامهٔ استقرار مجاز، داخل Checkout موجود اجرا کنید:
+1. Take a protected backup and test restore in a separate private environment. Never put a real database in public CI.
+2. Choose the exact green revision and verify the private environment and persistent volume. For an authorized installation that tracks `main`, update the existing checkout with `git pull --ff-only origin main`, then verify it matches the approved SHA before building.
+3. Rebuild only `darschin` using the approved Compose files, not unrelated host services. Verify that health reports the expected `releaseSha`, and check sign-in, authorization, restart persistence, and neighboring services.
+4. If a rollout fails, use the protected previous release and approved rollback plan. Do not restore or downgrade the database without a separate compatibility assessment.
 
-```bash
-git pull --ff-only origin main
-```
+Uncoordinated history rewrites break deployments that follow `main`. Before considering a rewrite, coordinate clones, pull requests, tags, protected backups, and GitHub Support. A rewrite is not a substitute for credential rotation.
 
-4. تصویر و **فقط سرویس `darschin`** را با همان ترکیب فایل‌های Compose مورد تأیید بازسازی کنید، نه سرویس‌های میزبان را.
-5. `/api/health`، ورود، مجوز، دوام پس از Restart و کارکرد سایت‌های کنار آن را بررسی کنید؛ برای اختلال از Release قبلی محافظت‌شده و روش بازگشت امن داده استفاده کنید.
-6. پس از اولین راه‌اندازی تأییدشده، `DARSCHYN_REQUIRE_EXISTING_DB=true` باقی بماند تا دیتابیس غایب/خراب باعث **توقف امن** شود، نه ساخت حساب‌های Seed یا دیتابیس خالی.
+## Emergency offline root credential rotation
 
-سروری که `main` را دنبال می‌کند با Force Push بی‌هماهنگ برای پاک‌کردن تاریخچه سازگار نیست. قبل از بازنویسی تاریخچه باید Cloneها، PRها، Tagها، بکاپ و پاسخ GitHub Support را هماهنگ کرد؛ این کار راه‌حل فوری پاک‌سازی رمز نیست.
+Changing `ROOT_OWNER_PASSWORD` in an environment file does not update the stored password hash on an existing installation. The standard image includes a local operator tool, not a public API or automatic startup migration.
 
-## تعویض اضطراری و آفلاین رمز Root در همان نصب
-
-اگر رمز Root قدیمی احتمالاً منتشر شده باشد، **تغییر مقدار `ROOT_OWNER_PASSWORD` در ENV به‌تنهایی هشِ رمز ذخیره‌شده در دیتابیس موجود را عوض نمی‌کند.** ابزار آفلاین داخل تصویر استاندارد درس‌چین وجود دارد؛ این ابزار API عمومی و مهاجرت خودکار در هر بوت نیست.
-
-### پیش‌شرط‌ها و ترتیب اجرا
-
-1. بکاپ واقعی با دسترسی محدود و Restore آزمایشیِ جدا از Git را تأیید کنید. بررسی کنید Volume سرویس و شمارهٔ Root با تنظیمات واقعی مطابقت دارند.
-2. در زمان نگهداریِ هماهنگ‌شده و با اجازهٔ مالک، **فقط فرایند درس‌چین** را متوقف کنید، نه Nginx مشترک یا تکین:
+1. Verify the protected backup, a separate restore test, the correct volume, and the actual root account. In an approved maintenance window, stop **only DarsChin** and confirm that all JSON writers are stopped:
 
 ```bash
 docker compose -f compose.yaml -f compose.pilot-ssh.yaml --env-file deploy/.env.vps stop darschin
 ```
 
-در نصب اختصاصی، گزینهٔ `-f compose.pilot-ssh.yaml` را حذف کنید.
+For a dedicated installation, omit `-f compose.pilot-ssh.yaml` from the maintenance commands.
 
-3. در فایل خصوصی سرور، **هر دو** مقدار `ROOT_OWNER_PASSWORD` و `ROOT_OWNER_RECOVERY_KEY` را با رمزهای تازه، مستقل و قوی جایگزین کنید. شمارهٔ Root و نام Volume واقعی ثابت بمانند. `DARSCHYN_REQUIRE_EXISTING_DB=true` باشد.
-4. پیش از اعمال تغییر، بررسی فقط‌خواندنی هویت Root را بدون راه‌اندازی سرور انجام دهید:
+2. Update both `ROOT_OWNER_PASSWORD` and `ROOT_OWNER_RECOVERY_KEY` privately. Keep the real root mobile and volume unchanged, and ensure `DARSCHYN_REQUIRE_EXISTING_DB=true`.
+3. Run the read-only identity check without starting the server:
 
 ```bash
 docker compose -f compose.yaml -f compose.pilot-ssh.yaml --env-file deploy/.env.vps \
   run --rm --no-deps --entrypoint node darschin scripts/rotate-root-credentials.cjs --check
 ```
 
-5. پس از تأیید توقف تمام فرایندهای نویسنده، با تأیید صریحِ Boolean نه درج رمز در آرگومان، عملیات واقعی را انجام دهید:
+4. Only after confirming that every writer is stopped and the operator has approved the change, apply the rotation. Use the explicit Boolean confirmation, never a secret in the command line:
 
 ```bash
 docker compose -f compose.yaml -f compose.pilot-ssh.yaml --env-file deploy/.env.vps \
@@ -102,21 +101,21 @@ docker compose -f compose.yaml -f compose.pilot-ssh.yaml --env-file deploy/.env.
   --entrypoint node darschin scripts/rotate-root-credentials.cjs --apply
 ```
 
-6. ابزار باید فقط Root رزروشدهٔ یکتا را بپذیرد، یک بکاپ حساسِ خصوصی با مجوز `0600` از دیتابیس قدیمی در همان Volume بسازد، هش bcrypt رمز/بازیابی تازه را به‌صورت اتمیک ذخیره و `sessionVersion` را افزایش دهد؛ سوابق دانشجویان نباید تغییر کنند. بکاپ قدیمی را با سیاست نگهداری و Restore ایمن محافظت کنید.
-7. **فقط درس‌چین** را دوباره روشن کنید و ورود جدید Root، رد JWT قدیمی، دوام دیتابیس و سلامت سرویس را بررسی کنید. ابزار نباید برای همان رمز تکرار شود.
+5. The tool requires the unique reserved root, creates a private `0600` backup in the same volume, writes new bcrypt credential hashes atomically, and increments `sessionVersion`. Student records must not change. Protect the sensitive old backup under the applicable retention and recovery policy.
+6. Restart only DarsChin. Verify new root sign-in, rejection of an old JWT, health, and persistence. Do not repeat the operation with unchanged credentials.
 
-**هشدار حیاتی:** در تمام زمان عملیات آفلاین، همهٔ فرایندهای نویسندهٔ JSON باید خاموش باشند. پردازش دوم می‌تواند دیتابیسِ رمزِ تعویض‌شده را با حالت قدیمی حافظه بازنویسی کند؛ ابزار لزوماً توقف همهٔ آن‌ها را ثابت نمی‌کند. این عملیات فقط Root را اصلاح می‌کند؛ کلیدهای سایر حساب‌ها، پیامک/API، JWT، نسخه‌های بکاپ و تاریخچهٔ Git به پیگیری جداگانه نیاز دارند.
+Another running writer can overwrite a successful rotation with older in-memory data; the tool cannot independently prove that every writer is stopped. This procedure only addresses root password/recovery credentials. Other account credentials, SMS/API keys, the JWT secret, backups, and Git history need separate action.
 
-برای محدودسازی صفحهٔ استاتیک و دمو علاوه بر API، استفاده از VPN یا فهرست IP مجازِ آزموده‌شده در Virtual Host موجود Nginx مناسب‌تر است؛ مراقب Header احراز هویت Bearer برنامه باشید. پیش از محدودکردن دامنهٔ فعال، دسترسی از دستگاه‌های خود اپراتور را تست کنید.
+If restricting the whole hostname, verify the operator can still reach it and that proxy authentication does not interfere with the app's Bearer authorization header.
 
-## پروندهٔ امنیتیِ تاریخچهٔ عمومی ــ هنوز باز
+## Open historical security incident
 
-مخزن در گذشته یک دیتابیس JSON با اطلاعات حساب غیرنمایشی و دادهٔ مرتبط با احراز هویت را رهگیری می‌کرد. حذف فایل از HEAD **نه تاریخچه و PRهای قدیمی را پاک می‌کند و نه اعتبارنامهٔ منتشرشده را باطل**. هر کلید در معرض خطر باید توسط صاحب سرویس تعویض و نشست‌های قبلی در صورت نیاز باطل شوند؛ تعویض تنها ENV رمز Root موجود را تغییر نمی‌دهد.
+An older repository revision tracked a JSON database containing non-demo account and authentication-related material. Its removal from the current tree did not clear old commits or pull request references, and did not revoke credentials. Service owners should rotate affected credentials and revoke sessions where appropriate.
 
-طبق [راهنمای رسمی GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)، ابتدا ابطال اعتبارنامه و سپس برنامهٔ پاک‌سازی تاریخچه و همکاری Support لازم است. این سند هیچ بازنویسی مخرب یا تعویض واقعی روی سرور مالک را ادعا نمی‌کند. [چک‌لیست مالک](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) و [Issue شمارهٔ ۴](https://github.com/mohammadrezamie/DarsChin/issues/4).
+Read [GitHub's sensitive-data removal guidance](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository), [the owner checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md), and [the incident issue](https://github.com/mohammadrezamie/DarsChin/issues/4). This guide does not claim a rewrite, live credential rotation, or deployment has taken place.
 
-## مجوز متن‌باز و مشارکت
+## Licensing and related guides
 
-کد نوشته‌شدهٔ خود پروژه تحت [مجوز MIT](../LICENSE) ارائه شده است؛ دارایی‌ها و وابستگی‌های شخص ثالث ممکن است مجوز جداگانه داشته باشند. نصب مستقل به معنی حق استفاده از داده/رمز/سرور خصوصی مالک یا جعل هویت برند نیست. تنظیم `"private": true` در `package.json` فقط از انتشار ناخواستهٔ بسته در npm جلوگیری می‌کند و مخزن GitHub را خصوصی نمی‌سازد یا `git clone` را منع نمی‌کند.
+Project-authored code uses the [MIT License](../LICENSE); third-party assets and dependencies may use separate licenses. Independent installations may not use the owner's private accounts, data, or servers, or misrepresent their affiliation. Setting `"private": true` in `package.json` prevents accidental npm publishing; it does not make the GitHub repository private or prevent cloning.
 
-اسناد مکمل: [امنیت](SECURITY.md)، [حادثهٔ عمومی‌شدن](PUBLIC_REPOSITORY_READINESS_20261101_FA.md)، [VPS مشترک](VPS_SHARED_DOMAIN_FA.md)، [کنترل کیفیت](QA_WITHOUT_ACTIONS_FA.md) و [استاندارد زبان فارسی](PERSIAN_DOCUMENTATION_STANDARD_FA.md).
+See [security and disclosure](../SECURITY.md), [the historical repository readiness review](PUBLIC_REPOSITORY_READINESS_20261101_FA.md), [local quality checks](QA_WITHOUT_ACTIONS_FA.md), and [the current publication policy](GITHUB_PUBLICATION_LANGUAGE.md).

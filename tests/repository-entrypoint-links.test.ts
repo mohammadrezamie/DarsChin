@@ -1,0 +1,48 @@
+import { readFileSync, statSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const maintained = [
+  'README.md',
+  'docs/START_HERE.md',
+  'docs/PILOT_LAUNCH_FA.md',
+  'docs/DEPLOYMENT.md',
+  'docs/QA_WITHOUT_ACTIONS_FA.md',
+  'docs/SELF_HOSTING_OPEN_SOURCE_FA.md',
+];
+
+const prose = (source: string) => source.replace(/^```[^\n]*?\n[\s\S]*?^```[^\n]*$/gm, '');
+
+const headingIds = (source: string) => {
+  const counts = new Map<string, number>();
+  const ids = new Set<string>();
+  for (const match of prose(source).matchAll(/^#{1,6} +(.+?)(?: +#+)?$/gm)) {
+    const slug = match[1].trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replace(/ /g, '-');
+    const count = counts.get(slug) ?? 0;
+    counts.set(slug, count + 1);
+    ids.add(count ? `${slug}-${count}` : slug);
+  }
+  return ids;
+};
+
+describe('maintained repository documentation navigation', () => {
+  it.each(maintained)('%s points to existing local files and document sections', relative => {
+    const source = resolve(root, relative);
+    const markdown = prose(readFileSync(source, 'utf8'));
+    const links = [...markdown.matchAll(/\[[^\]\n]+\]\(([^)\s]+)\)/g)].map(match => match[1]);
+    for (const link of links) {
+      // Hosted services have independent availability checks; never call them in CI.
+      if (/^[a-z][a-z\d+.-]*:|^\/\//i.test(link)) continue;
+      const [path, anchor] = link.split('#', 2);
+      const target = path ? resolve(dirname(source), decodeURIComponent(path)) : source;
+      const stat = statSync(target, { throwIfNoEntry: false });
+      expect(stat?.isFile() || stat?.isDirectory() || false, `${relative} has a broken link: ${link}`).toBe(true);
+      if (anchor && target.endsWith('.md')) {
+        expect(headingIds(readFileSync(target, 'utf8')).has(decodeURIComponent(anchor)),
+          `${relative} has a broken section link: ${link}`).toBe(true);
+      }
+    }
+  });
+});
