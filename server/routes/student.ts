@@ -680,56 +680,27 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
     });
   }
 
-  // Academic Units Limit Check
+  // The credit ceiling and clash check both use the resulting active-term
+  // schedule. A retry or section swap counts the course once, and stale
+  // selections are preserved for review without consuming this term's units.
+  const replacedIds = new Set(db.courseOfferings.filter(row =>
+    row.courseId === targetOffering.courseId && row.id !== offeringId
+  ).map(row => row.id));
+  const finalIds = plan.selectedOfferingIds.filter(id => !replacedIds.has(id));
+  if (!finalIds.includes(offeringId)) finalIds.push(offeringId);
+  const selectedIds = new Set(finalIds);
+  const finalOfferings = relevantOfferings.filter(row => selectedIds.has(row.id));
+  const finalCourseIds = new Set(finalOfferings.map(row => row.courseId));
+  const totalUnits = db.courses.reduce((sum, course) =>
+    sum + (course.active && !course.isExtraUnit && finalCourseIds.has(course.id) ? course.units : 0), 0);
   const academicLimits = db.calculateStudentAcademicLimits(userId);
-  const targetCourse = db.courses.find((c) => c.id === targetOffering.courseId);
-  const targetUnits = targetCourse?.units || 0;
-
-  const currentSelectedOfferings = db.courseOfferings.filter((o) =>
-    plan!.selectedOfferingIds.includes(o.id)
-  );
-
-  // Check if another section of the same course is currently selected
-  const sameCourseExistingOffering = currentSelectedOfferings.find(
-    (o) => o.courseId === targetOffering.courseId && o.id !== targetOffering.id
-  );
-
-  let currentUnits = currentSelectedOfferings.reduce((sum, o) => {
-    const c = db.courses.find((crs) => crs.id === o.courseId);
-    return sum + (c && !c.isExtraUnit ? c.units : 0);
-  }, 0);
-
-  // If swapping section of same course, subtract old section's units
-  if (sameCourseExistingOffering) {
-    const oldCourse = db.courses.find((crs) => crs.id === sameCourseExistingOffering.courseId);
-    if (oldCourse && !oldCourse.isExtraUnit) {
-      currentUnits -= oldCourse.units;
-    }
-  }
-
-  const isExtra = targetCourse?.isExtraUnit === true;
-  if (!isExtra && currentUnits + targetUnits > academicLimits.effectiveMaxUnits) {
-    const limitLabel = academicLimits.isSummer
-      ? 'ترم تابستان (۸ واحد)'
-      : academicLimits.isFinalSemester
-      ? 'ترم آخر (۲۴ واحد)'
-      : academicLimits.isGradeA
-      ? 'معدل الف (۲۴ واحد)'
-      : `عادی (${academicLimits.effectiveMaxUnits} واحد)`;
-
+  if (totalUnits > academicLimits.effectiveMaxUnits) {
     return res.status(400).json({
       success: false,
-      error: `افزودن این درس (${targetUnits} واحد) باعث عبور از سقف مجاز انتخاب واحد ${limitLabel} می‌شود.`,
+      error: `مجموع ${totalUnits} واحد از سقف تنظیم‌شدهٔ ${academicLimits.effectiveMaxUnits} واحد بیشتر است.`,
     });
   }
 
-  // The final schedule excludes the previous section when swapping groups.
-  // Validate against the entire resulting plan, not just the target group.
-  const finalIds = [
-    ...plan.selectedOfferingIds.filter(id => id !== sameCourseExistingOffering?.id),
-    offeringId,
-  ];
-  const finalOfferings = relevantOfferings.filter(row => finalIds.includes(row.id));
   const collisions = detectPlanConflicts(finalOfferings);
   if (collisions.length) {
     return res.status(409).json({
@@ -739,18 +710,17 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
     });
   }
 
+  const previous = plan.offeringPriorities?.[targetOffering.courseId] ?? [];
+  if (previous[0] === offeringId &&
+      finalIds.length === plan.selectedOfferingIds.length &&
+      finalIds.every((id, index) => id === plan.selectedOfferingIds[index])) {
+    return res.json({ success: true, action: 'added', selectedOfferingIds: plan.selectedOfferingIds, plan });
+  }
+
   // Group swaps and alternative priorities are one atomic student-owned write.
   const saved = saveStudentPlan(userId, currentTermId, draft => {
-    if (sameCourseExistingOffering) {
-      draft.selectedOfferingIds = draft.selectedOfferingIds.filter(
-        id => id !== sameCourseExistingOffering.id
-      );
-    }
-    if (!draft.selectedOfferingIds.includes(offeringId)) {
-      draft.selectedOfferingIds.push(offeringId);
-    }
+    draft.selectedOfferingIds = finalIds;
     if (!draft.offeringPriorities) draft.offeringPriorities = {};
-    const previous = draft.offeringPriorities[targetOffering.courseId] || [];
     draft.offeringPriorities[targetOffering.courseId] = [
       offeringId, ...previous.filter(id => id !== offeringId),
     ];

@@ -209,3 +209,57 @@ describe('removing a group from an academically valid plan', () => {
   });
 
 });
+
+describe('credit ceiling uses the resulting active-term groups', () => {
+  const constrainCredits = (max: number) => {
+    db.data.academicSettings = {
+      ...db.academicSettings, normalMaxUnits: max, summerMaxUnits: max,
+      gpaBonusMaxUnits: max, finalSemesterMaxUnits: max,
+    };
+  };
+  const add = (id: string) => authReq('post', '/plan/select').send({
+    action: 'add', offeringId: syntheticPrefix + id,
+  });
+
+  it('accepts a duplicate retry at the exact limit without another write', async () => {
+    constrainCredits(2);
+    expect((await add('alpha')).status).toBe(200);
+    const original = JSON.stringify(db.studentPlans);
+    const save = vi.spyOn(db, 'save');
+    const retry = await add('alpha');
+    expect(retry.status).toBe(200);
+    expect(retry.body.selectedOfferingIds).toEqual([syntheticPrefix + 'alpha']);
+    expect(JSON.stringify(db.studentPlans)).toBe(original);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('does not count an inactive selection against an otherwise valid new group', async () => {
+    constrainCredits(2);
+    expect((await add('alpha')).status).toBe(200);
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.active = false;
+    const result = await add('beta-alternative');
+    expect(result.status).toBe(200);
+    expect(result.body.selectedOfferingIds).toEqual(['alpha', 'beta-alternative'].map(id => syntheticPrefix + id));
+  });
+
+  it('keeps an existing plan unchanged when a genuinely new group exceeds the cap', async () => {
+    constrainCredits(2);
+    expect((await add('alpha')).status).toBe(200);
+    const original = JSON.stringify(db.studentPlans);
+    const result = await add('beta-alternative');
+    expect(result.status).toBe(400);
+    expect(result.body.error).toContain('سقف');
+    expect(JSON.stringify(db.studentPlans)).toBe(original);
+  });
+
+  it('allows a section swap at the cap and preserves fallback priority', async () => {
+    constrainCredits(2);
+    expect((await add('beta')).status).toBe(200);
+    const result = await add('beta-alternative');
+    expect(result.status).toBe(200);
+    expect(result.body.selectedOfferingIds).toEqual([syntheticPrefix + 'beta-alternative']);
+    expect(result.body.plan.offeringPriorities[syntheticPrefix + 'beta']).toEqual(
+      ['beta-alternative', 'beta'].map(id => syntheticPrefix + id),
+    );
+  });
+});
