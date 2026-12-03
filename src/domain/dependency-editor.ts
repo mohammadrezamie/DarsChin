@@ -1,5 +1,5 @@
-import type { AcademicRule, AcademicRuleNode } from '../types';
-import { analyzeCurriculumDependencies } from './course-dependency-insights';
+import type { AcademicRule } from '../types';
+import { analyzeCurriculumDependencies, readDependencySources } from './course-dependency-insights';
 
 export type VisualRelationship = 'PREREQUISITE' | 'COREQUISITE';
 
@@ -34,7 +34,7 @@ export function assessDependencyDraft(
   if (rules.some(rule => rule.curriculumId === curriculumId &&
     rule.relationshipType === relationshipType &&
     rule.targetCourseId === targetId &&
-    rule.expression.type === 'COURSE' && rule.expression.courseId === sourceId)) {
+    rule.expression?.type === 'COURSE' && rule.expression.courseId === sourceId)) {
     return { valid: false, error: 'این اتصال پیش‌تر ثبت شده است.' };
   }
 
@@ -61,11 +61,6 @@ export function assessDependencyDraft(
 }
 
 
-function containsSource(node: AcademicRuleNode, courseId: string): boolean {
-  if (node.type === 'COURSE') return node.courseId === courseId;
-  return (node.operands ?? []).some(child => containsSource(child, courseId));
-}
-
 /**
  * A drawn edge might come from an OR/AND clause or from several scoped rules.
  * Never delete any underlying rule from a visual click unless the edge maps
@@ -78,11 +73,15 @@ export function findRemovableDirectDependency(
   targetId: string,
   relationshipType: VisualRelationship,
 ): AcademicRule | null {
-  const sources = rules.filter(rule =>
-    rule.curriculumId === curriculumId &&
-    rule.targetCourseId === targetId &&
-    rule.relationshipType === relationshipType &&
-    containsSource(rule.expression, sourceId));
+  const sources: AcademicRule[] = [];
+  for (const rule of rules) {
+    if (rule.curriculumId !== curriculumId || rule.targetCourseId !== targetId ||
+        rule.relationshipType !== relationshipType) continue;
+    const references = readDependencySources(rule.expression);
+    // An unreadable rule may also refer to the displayed edge.
+    if (!references) return null;
+    if (references.some(source => source.id === sourceId)) sources.push(rule);
+  }
   return sources.length === 1 &&
     sources[0].expression.type === 'COURSE' &&
     sources[0].expression.courseId === sourceId
