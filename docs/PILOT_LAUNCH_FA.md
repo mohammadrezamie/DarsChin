@@ -1,88 +1,81 @@
-# نقشه اجرای پایلوت درس‌چین و راه‌اندازی VPS
+# DarsChin pilot and single-server setup
 
-> **Shared-VPS 2026-10-25:** اگر تکین روی این VPS با Nginx روی پورت‌های ۸۰/۴۴۳ فعال است، نصب درس‌چین را با [راهنمای دامنهٔ مستقل](VPS_SHARED_DOMAIN_FA.md) و فقط کانتینر `darschin` پشت پورت محلی جدا انجام بده. نمونهٔ Caddy کامل برای سرور **اختصاصی/خالی** است، نه کنار Nginx تکین. [راهنمای پیامک و کپچا](TAKIN_REFERENCE_SMS_CAPTCHA_FA.md) را نیز قبل از فعال‌کردن فرم‌های عمومی بخوان.\n\n
-**دامنهٔ فاز اول:** کارشناسی مهندسی برق، دانشگاه آزاد اسلامی واحد علوم و تحقیقات. نسخه‌های بعدی می‌توانند واحدها، مقاطع، رشته‌ها و سال‌ورودی‌های بیشتری داشته باشند؛ ساختار دیتابیس از ابتدا شناسهٔ واحد، مقطع، رشته، سال ورود و نیمسال را جدا نگه می‌دارد.
+**Initial proposed pilot:** Undergraduate Electrical Engineering at Islamic Azad University's Science and Research Branch. The data model separates campus, degree, major, entry cohort, and term so later inclusion of another cohort or institution can be verified independently.
 
-> وضعیت: دمو و آزمون داخلی. چارت مصوب، شناسهٔ اساتید، ظرفیت واقعی، آیین‌نامه و منبع ارائه‌های ترمی هنوز باید با مدارک رسمی کنترل شوند. نمایش «دموی برق علوم و تحقیقات» به معنی تأیید دانشگاه یا دانش‌بنیان بودن سامانه نیست.
+**Evidence boundary:** The demo and internal tests do not verify an approved curriculum, instructor identity, capacity, academic regulations, or institutional affiliation. Obtain and validate official source materials before accepting real students. To assess current release readiness, use [the documentation guide](START_HERE.md) and exact-SHA evidence.
 
-## ۱. ورود آزمایشی و تست زنده بدون سرور
+## Demo routes
 
-| نشانی | کارکرد |
+| Route | Purpose |
 | --- | --- |
-| `/demo/student` | پنل کاملِ آزمایشی دانشجو؛ برنامه هفتگی، دروس، کارنامه، پیشنهادها، تیکت، خطا، ورود فایل |
-| `/demo/admin` | پنل کاملِ آزمایشی مدیر؛ جست‌وجوی بخش‌ها، CRUD داده‌های نمونه، بررسی تطبیق و مدیریت |
-| `/demo` | برنامه‌ریز ساده برای تست تداخل کلاس‌ها و نمایش زمان پیوسته |
-| `/login` | ورود واقعی با سرور؛ لینک‌های مستقیم ورود دمو هم در همین صفحه هستند |
+| `/demo/student` | Synthetic student workspace: plan, transcript, recommendations, support, and import examples |
+| `/demo/admin` | Synthetic administrator workspace: sample records, search, and import review |
+| `/demo` | Simple planner and timetable collision examples |
+| `/login` | Real server-backed login, with separate links to the demo |
 
-دمو **بدون JWT، رمز عبور، پیامک و درخواست API واقعی** اجرا می‌شود. داده‌های آن ساختگی و فقط در `localStorage` همان مرورگر ذخیره می‌شوند؛ با «بازنشانی دمو» حذف می‌شوند. حساب مدیریتِ دمو هیچ نقش واقعی روی سرور ندارد. هر مسیری که شبیه‌سازی نشده باید خطای صریح بدهد، نه موفقیت ساختگی. قابلیت‌هایی مثل قوانین نهایی دانشگاه، اتصال واقعی آموزشیار و گزارش سلامت سرور **با دمو قابل تأیید نیستند**.
+The demo uses synthetic data in the current browser's `localStorage`, without real credentials, JWTs, SMS, or live API calls. Resetting the demo clears its local state. Demo roles have no server privileges. Unimplemented operations must fail explicitly; do not treat demo responses as evidence of live authentication, policy enforcement, or Educationalyar access.
 
-رابط با `dir=rtl` طراحی شده است: همبرگر و کشو سمت راست، تغییر تم روز/خودکار/شب در هدر. برنامه هفتگی به‌صورت زمان پیوسته از ۰۷:۰۰ تا ۲۰:۰۰، تمام دقیقه‌ها و هفت روز را پوشش می‌دهد. کلاس بدون زمان معتبر یا خارج از این محدوده با هشدار پایین جدول باقی می‌ماند.
+Test RTL navigation at mobile and desktop widths, including the right-side drawer and light, system, and dark modes. Verify that classes with missing or out-of-range times remain flagged below the weekly grid, which covers all seven days from 07:00 to 20:00.
 
-### ثبت خروجی تست پایلوت
+### Reporting demo findings
 
-دکمهٔ «گزارش باگ دمو» در پنل دانشجو، مدیر و برنامه‌ریز ساده امکان ثبت مراحل تکرار خطا، انتظار، نتیجهٔ واقعی و اهمیت را می‌دهد. این گزارش را می‌توان **کپی** کرد یا با «دریافت گزارش متنی» در یک فایل UTF-8 ذخیره کرد و بعداً در Issue گیت‌هاب استفاده کرد. این فرم هیچ گزارشی را به سرور نمی‌فرستد؛ اطلاعات هویتی دانشجو یا توکن را در متن ننویسید.
+Use the demo bug report control to record steps, expected behavior, actual behavior, and severity. Copy or save the UTF-8 output locally for a later GitHub issue; the demo control does not submit it to a server. Never include a student's identifying information or a token.
 
-**تفاوت ثبت در GitHub و استقرار زنده (۲۵ اکتبر ۲۰۲۶):** تمام قابلیت‌های تازه روی `main` ثبت شده‌اند، ولی Vercel درخواست استقرار جدید را با HTTP 402 و محدودیت `api-deployments-free-per-day` رد کرده است. آخرین استقرار READY مشاهده‌شده نسخهٔ قدیمی‌تری از `main` است و صحت لینک‌های مستقیم و تمام قابلیت‌های تازه روی آن تأیید نشده. GitHub Actions هم بدون اختصاص Runner در چند ثانیه ناموفق شده است؛ وجود تست در ریپو را با اجرای موفق اشتباه نگیرید.
+**Historical note, October 25, 2026:** Vercel returned HTTP 402 with `api-deployments-free-per-day` and the last observed READY deployment was older than `main`. GitHub Actions also failed without allocating a runner. Those observations do not describe later commits; verify both deployment and test results for the current SHA.
 
-### نیازسنجی جداگانه بر اساس ورودی/گرایش — سناریوی تست دمو
+### Synthetic demand survey acceptance
 
-در `/demo/admin` بخش «نیازسنجی و گزارش مدیر گروه» را باز کن. نیازسنجی را با **چارت ورودی مشخص** و در صورت نیاز گرایش انتخاب کن؛ فهرست درس‌ها بر اساس همان چارت به مدیر نمایش داده می‌شود. حدنصاب صرفاً پیشنهاد است و هیچ گروه خودکار ایجاد نمی‌شود.
+In the demo admin workspace, create a demand survey for a specific curriculum and optional track. Verify the course list is scoped to the curriculum and that a threshold never creates a section automatically. In the demo student workspace, verify these synthetic cases:
 
-در `/demo/student` بخش «نیازسنجی» را باز کن. انتخاب‌گر دمو چهار حالت زیر را پوشش می‌دهد:
+| Demo profile | Expected survey scope |
+| --- | --- |
+| 1402 cohort | Only the 1402 survey and its four sample courses |
+| 1403 cohort, no official track selected | Only the shared 1403 survey and its six sample courses |
+| 1403 cohort, Power track | Shared and Power surveys, not Control |
+| 1403 cohort, Control track | Shared and Control surveys, not Power |
 
-- **ورودی ۱۴۰۲:** فقط نیازسنجی نمونهٔ چارت ۱۴۰۲ و ۴ درس نمونه؛ نیازسنجی ۱۴۰۳ پنهان می‌شود.
-- **ورودی ۱۴۰۳ بدون انتخاب رسمی گرایش:** فقط نیازسنجی مشترک چارت ۱۴۰۳ با ۶ درس نمونه.
-- **ورودی ۱۴۰۳ / گرایش قدرت:** نیازسنجی مشترک و نیازسنجی اختصاصی قدرت؛ محتوای کنترل نمایش داده نمی‌شود.
-- **ورودی ۱۴۰۳ / گرایش کنترل:** نیازسنجی مشترک و نیازسنجی اختصاصی کنترل؛ محتوای قدرت نمایش داده نمی‌شود.
+Assignments here are intentionally fictional. The server validates that each survey has one entry cohort, one curriculum, and at most one track. The profile switcher in this exercise is demo-only.
 
-این نسبت‌دادن دروس به گرایش‌ها **عمداً ساختگی** است و نباید به‌عنوان چارت یا مصوبهٔ دانشگاه منتشر شود. مسیر واقعی API نیز برای هر نیازسنجی یک سال ورود، یک چارت و حداکثر یک گرایش را سمت سرور کنترل می‌کند. **تغییر ورودی/گرایش با انتخاب‌گر فقط در دمو** ممکن است.
+### Curriculum and role isolation
 
-### آزمون حیاتی یکپارچگی داده‌های چارت
+Use the synthetic root workspace at `/demo/admin?tab=users` to assign a sample department manager to a single campus, degree, and major. A real user with that role and a valid scope has survey and report access, not global administration.
 
-در پنل مدیریتِ دموی مدیر ارشد (`/demo/admin?tab=users`) می‌توان محدودهٔ یک مدیر گروه ساختگی را فقط برای واحد/مقطع/رشتهٔ مشخص فعال کرد. این نقش با صفحهٔ مدیریت کل سامانه یکسان نیست؛ مدیر گروه واقعی با مجوز و محدودهٔ معتبر باید فقط به بخش «نیازسنجی و گزارش» دسترسی داشته باشد.
+In a sample draft curriculum, give one course both a shared and a track-specific assignment. An ambiguous removal must be rejected; removing the track-specific assignment must leave the shared assignment. A curriculum or course with recorded demand history must not be deleted; for real curricula, evaluate a new version or archival instead.
 
-برای تست اختلاف گرایش، در «چارت‌های مصوب/پیش‌نویس‌ها» یک چارت پیش‌نویس ساختگی جدید تعریف کن و یک درس را هم مشترک و هم مخصوص یک گرایش اضافه کن. حذف آن بدون تعیین دقیق گرایش باید به‌دلیل ابهام رد شود؛ حذف انتساب مخصوص گرایش نباید انتساب مشترک را از بین ببرد. **در چارت دارای نیازسنجی، حذف درس/چارتِ دارای سابقه باید رد شود**؛ در چارت واقعی به‌جای حذف، نسخهٔ جدید یا آرشیو را در نظر می‌گیریم.
+On the authenticated server, `GET /api/student/profile` resolves a curriculum only when the university, campus, degree, major, and entry cohort match. A missing match gives `curriculum: null`, not a default curriculum. Relevant tests include `tests/curriculum-demand-integrity.test.ts`, `tests/demo-track-chart-editing.test.ts`, and `tests/admin-navigation.test.tsx`. Record fresh exact-commit execution before a real pilot.
 
-بعد از ورود با حساب واقعی و ثبت پروفایل دانشجو، API `GET /api/student/profile` تنها چارت فعال منطبق با **هر پنج شناسهٔ دانشگاه، واحد، مقطع، رشته و ورودی** را برمی‌گرداند. نبود چارت منطبق به معنی `curriculum: null` است، نه انتخاب تصادفی چارت.
+## Authorized single-server deployment
 
-**راستی‌آزمایی:** `tests/curriculum-demand-integrity.test.ts`، `tests/demo-track-chart-editing.test.ts` و `tests/admin-navigation.test.tsx` نوشته شده‌اند؛ اجرای موفقشان باید پیش از عرضهٔ واقعی ثبت شود.
+Use the [deployment and rollback guide](DEPLOYMENT.md) before running any commands. A dedicated Linux host needs Docker Engine and Compose, DNS pointing to the host, TLS access to ports 80 and 443, secured credentials, a restricted firewall, and independent backups.
 
-## ۲. راه‌اندازی VPS تک‌سروری در اولین فرصت
-
-**پیش‌نیاز:** یک VPS لینوکس با Docker Engine + Compose plugin، دامنه‌ای که DNS آن به VPS اشاره کند، دسترسی پورت‌های 80/443 برای صدور TLS، رمز اختصاصی قوی برای مدیر ریشه و بک‌آپ جداگانه. شبکه و فایروال را قبل از راه‌اندازی محدود کنید.
+The Caddy example below is for a dedicated or empty server. If another application already uses Nginx on ports 80 and 443, use the [shared-host guide](VPS_SHARED_DOMAIN_FA.md) and expose only the DarsChin app on a separate local port behind the existing proxy. Review [SMS and CAPTCHA constraints](TAKIN_REFERENCE_SMS_CAPTCHA_FA.md) before enabling public forms.
 
 ```bash
 git clone https://github.com/mohammadrezamie/DarsChin.git
 cd DarsChin
 cp deploy/.env.vps.example deploy/.env.vps
 chmod 600 deploy/.env.vps
-# Edit deploy/.env.vps locally: domain, email, JWT, root mobile/password/recovery key.
-# Generate JWT_SECRET and recovery key separately with: openssl rand -hex 32
-# Record the exact commit you built, without sending this value to any third party:
+# Edit the private file locally; set the domain, email, JWT, and root credentials.
+# Generate JWT_SECRET and the recovery key separately with: openssl rand -hex 32
 sed -i "s/^DARSCHYN_RELEASE_SHA=.*/DARSCHYN_RELEASE_SHA=$(git rev-parse HEAD)/" deploy/.env.vps
 docker compose --env-file deploy/.env.vps config -q
 docker compose --env-file deploy/.env.vps up -d --build
 docker compose --env-file deploy/.env.vps ps
 curl -fsS https://YOUR_DOMAIN/api/health
-# Check releaseSha in this JSON equals: git rev-parse HEAD
-# Do not treat a healthy older deployment as proof that latest main is installed.
+# Compare the returned releaseSha with: git rev-parse HEAD
 ```
 
-- `Dockerfile` خروجی فرانت و بک‌اند را از `bun.lock` می‌سازد و در Node.js اجرا می‌کند.
-- `compose.yaml` یک نمونه Node (برای JSON DB) و یک Caddy HTTPS دارد؛ پورت Node مستقیماً روی اینترنت منتشر نشده است.
-- `DARSCHYN_DATA_DIR=/app/data` روی volume نام‌دار `darschin-data` ذخیره می‌شود؛ با به‌روزرسانی کانتینر پاک نمی‌شود.
-- کلید JWT و اطلاعات ورود ریشه را **در فایل واقعی خصوصی** نگه دارید؛ فایل `.env.vps` نباید در Git یا خروجی پشتیبانی قرار گیرد.
-- سرور عملیاتی دستور `/api/admin/reset-seed` را حتی برای مدیر ارشد مسدود می‌کند؛ بکاپ JSON فقط با مجوز اختصاصی قابل دریافت است و پاسخ آن cache نمی‌شود.
-- `/api/health` باید علاوه بر سلامت، `releaseSha` منطبق با SHA فایل `deploy/.env.vps` را بدهد تا نسخهٔ نصب‌شده قابل تشخیص باشد.
-- در اولین اجرای production، کاربران ساختگی دارای رمز ثابت ایجاد نمی‌شوند. برای پایلوت سرویس، تنها حساب ریشه با مقادیر خصوصی ایجاد می‌شود. محیط `/demo/*` همچنان بدون حساب واقعی در فرانت است.
-- هنگام راه‌اندازی با دیتابیس قدیمی، دو کاربر seed شناخته‌شده حذف می‌شوند؛ مهاجرت‌ها و تصمیم‌های بررسی موجود حفظ می‌شوند. اگر دیتابیس تولیدی خراب باشد سرویس به‌جای بازنویسی با seed **متوقف می‌شود**.
-- `bun run smoke:api` علاوه بر سلامت، ورود تستی ایزوله، مسیرهای `/demo/student` و `/demo/admin`، احراز هویت API نیازسنجی، ممنوعیت Reset عملیاتی و ماندگاری Sync پس از restart را کنترل می‌کند.
-- بعد از ویرایش کد: روی commit مشخص `bun run verify` و `bun run smoke:api` را در محیط تست ایزوله اجرا کنید، سپس سرویس را به‌روزرسانی کنید. **فایل‌های این تنظیمات در Git ثبت شده‌اند ولی هنوز استقرار واقعی روی VPS آزمایش نشده است.**
-- Caddy گواهی خودکار TLS را می‌گیرد؛ اگر هنوز دامنه یا DNS آماده نیست، ورود واقعی کاربران را به اینترنت باز نکنید و ابتدا در محیط داخلی تست کنید.
+- The Docker build uses the committed Bun lock and runs the web and API bundle on Node. The dedicated-host example uses Caddy for HTTPS and does not directly publish the Node port.
+- The named `darschin-data` volume backs `DARSCHYN_DATA_DIR=/app/data` across container updates. Keep the environment file and backups private.
+- Production blocks `/api/admin/reset-seed` even for root. Backup download requires a separate permission and its response is not cached.
+- Check both health and the exact installed `releaseSha`; a working older installation is not evidence that the new build deployed.
+- On a fresh production installation, only the configured root is created; fixed-password demo accounts are not seeded. Known legacy seed accounts are removed during migration while existing review decisions are retained. The app refuses to overwrite a corrupted production database with seed data.
+- Run `bun run verify` and `bun run smoke:api` in isolation on the exact commit before promotion. Smoke covers health, synthetic sign-in, demo routes, protected demand access, production reset protection, and sync persistence across restart.
+- Do not expose real login until DNS and TLS are working. Example configuration in Git is not evidence that it has been exercised on an authorized VPS.
 
-### تست امن بدون دامنه، فقط با تونل SSH
+### No domain yet: SSH-only validation
 
-اگر امشب دامنه یا گواه HTTPS نداری، ابتدا فایل تنظیمات `deploy/.env.vps` را با مقادیر خصوصی و نام دامنهٔ موقت پر کن، اما **پراکسی عمومی را اجرا نکن**. روی VPS:
+Keep the public proxy stopped. With the local environment file prepared, start only the loopback-bound app:
 
 ```bash
 docker compose -f compose.yaml -f compose.pilot-ssh.yaml --env-file deploy/.env.vps config -q
@@ -91,30 +84,28 @@ docker compose -f compose.yaml -f compose.pilot-ssh.yaml --env-file deploy/.env.
 curl -fsS http://127.0.0.1:3000/api/health
 ```
 
-از لپ‌تاپ شخصی، با نام کاربری و IP واقعی VPS خودت (بدون واردکردن رمز در چت):
+From your own laptop, open a tunnel without sharing credentials:
 
 ```bash
 ssh -L 3000:127.0.0.1:3000 USER@VPS_IP
 ```
 
-سپس در **همان لپ‌تاپ** نشانی `http://localhost:3000/demo/student` و `http://localhost:3000/demo/admin` را باز کن. پورت برنامه فقط به `127.0.0.1` خود سرور bind می‌شود و مستقیماً روی اینترنت عمومی نیست. وقتی دامنه و TLS آماده شد، با Compose اصلی و `--force-recreate` سرویس را به حالت پراکسی HTTPS انتقال بده؛ حساب واقعی را بدون HTTPS در اینترنت عمومی وارد نکن.
+Open `http://localhost:3000/demo/student` and `http://localhost:3000/demo/admin` on that laptop. The app remains loopback-only on the host. Once the domain and TLS are ready, switch to the intended HTTPS deployment using the authorized rollout plan and recreate the app service as needed. Do not send real credentials over public HTTP.
 
-**پیش از قبول دادهٔ واقعی دانشجویان:** تست اجرایی کامل، نسخهٔ پشتیبان، کنترل بازیابی، دسترسی مدیر گروه و حریم خصوصی لازم است. اجرای Docker و بیلد این کامیت هنوز در VPS راستی‌آزمایی نشده است.
+## Pilot acceptance
 
-## ۳. پذیرش فاز اول
+1. On a real phone and desktop, open the landing page and all three demo paths. Check the right-side drawer, panel search, and each theme.
+2. Select synthetic student courses, inspect collision warnings, and confirm the demo state survives a refresh.
+3. In the simulated admin workspace, edit sample records and approve or reject a sample match without publishing an institutional offering.
+4. Check the 07:00–20:00 timetable, including unknown times and classes outside that range.
+5. Record browser, typecheck, and build evidence for the source SHA, and independently exercise the staged API on the authorized host.
+6. Verify backup, restore, department-manager permissions, and privacy before accepting real student data. Treat eligibility and recommendations as synthetic until the pilot's official curriculum and rules are verified.
 
-1. روی گوشی واقعی و دسکتاپ، صفحه اصلی و سه مسیر دمو باز شوند؛ همبرگر راست، جست‌وجوی پنل، و سه حالت تم تست شوند.
-2. دانشجوی فرضی بتواند درس نمونه انتخاب کند، تداخل ساعت را ببیند و برنامه خود را در مرورگر حفظ کند.
-3. مدیر نمونه بتواند بخش‌های پنل را جست‌وجو کند، دادهٔ نمایشی را تغییر دهد و گردش تأیید/رد تطبیق فایل را بدون انتشار سراسری آزمایش کند.
-4. تقویم ۷ تا ۲۰ و کلاس‌های نامشخص، زودتر و دیرتر از محدوده بررسی شوند.
-5. تست Browser و TypeScript و Build برای SHA منتشرشده و پس از آن Smoke با API مستقل روی VPS اجرا شوند.
-6. تا دریافت سند چارت و مقررات پایلوت، خروجی Eligibility و پیشنهادها در دمو فقط «ساختگی» محسوب شوند.
+## Expansion sequence
 
-## ۴. توسعه تدریجی به دانشگاه کامل
+1. Test the synthetic Electrical Engineering experience and collect usability issues.
+2. Verify curriculum and rule documents for the pilot, an authorized offering source, and real role assignments.
+3. Adopt transactional storage, versioned rules, tested migration and restore, audit logs, and campus/major access controls.
+4. Add campuses, majors, or degrees separately with their own data contracts and tests. Do not generalize rules from one campus.
 
-فاز A: دمو و تست UX/باگ‌یابی برای برق کارشناسی علوم تحقیقات.  
-فاز B: تأیید مستندات چارت و مقررات همان پایلوت، شناسایی منبع معتبر ارائه‌های ترمی، تأیید نقش‌های واقعی.  
-فاز C: پایگاه دادهٔ تراکنشی (به‌جای JSON تک‌فرآیندی)، نسخه‌بندی قواعد، مهاجرت و بازیابی تست‌شده، گزارش ممیزی و کنترل دسترسی واحد/رشته.  
-فاز D: توسعهٔ مرحله‌ای رشته/واحد/مقطع با قراردادهای داده و تستِ جداگانه؛ هیچ قانون یک واحد به‌صورت پیش‌فرض بر کل دانشگاه تعمیم داده نشود.
-
-**هشدار عملیاتی:** JSON DB برای چند پردازش، چند VPS یا همگام‌سازی همزمان مقاوم نیست؛ روی یک نمونه Node باقی بمانید تا به PostgreSQL/دیتابیس تراکنشی مهاجرت شود. نسخهٔ مرورگری Vercel API ماندگار ندارد و جایگزین VPS نیست.
+The current JSON store is for a single writing Node process. Do not run multiple writers or servers against it. A browser-only Vercel deployment does not provide a durable API.
