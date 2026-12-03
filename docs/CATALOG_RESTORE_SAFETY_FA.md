@@ -1,36 +1,32 @@
-# P0 — بازگردانی امن فهرست آموزشی و حفاظت از اطلاعات زندهٔ دانشجو
+# P0: Safe catalog restore without rolling back live student data
 
-**تاریخ:** ۱۴۰۵/۰۸/۰۶ (۲۸ اکتبر ۲۰۲۶)  
-**محدودهٔ تغییر:** فقط `mohammadrezamie/DarsChin` و محیط آزمایشی ایزوله؛ نه سرور تولید، نه ریپوی تکین و نه سایر مخازن.
+**Original record: October 28, 2026 (1405/08/06).** This English edition preserves the dated implementation and test evidence. The work covered DarsChin and an isolated test environment only; it did not alter a production server or another repository.
 
-## مشکل بحرانی کشف‌شده
+## What failed
 
-مسیر مدیر `POST /api/admin/restore` قبل از احراز موفقیت ذخیره‌سازی فایل، `db.data` در حافظه را با دادهٔ بارگذاری‌شده عوض می‌کرد. اگر عملیات `rename` یا دیسک شکست می‌خورد، فایل قدیمی پابرجا ولی دادهٔ در حال سرویس جدید می‌شد. ذخیرهٔ بعدی یک درخواست دیگر می‌توانست تغییرات ثبت‌شدهٔ دانشجو را بی‌سروصدا بازنویسی کند.
+`POST /api/admin/restore` previously replaced in-memory `db.data` before confirming that the file write succeeded. If rename or disk I/O failed, the old file remained while the service read the new data. A later write could then silently overwrite student changes.
 
-همچنین شکل قبلی Restore کل فهرست‌های دانشجویی را از بکاپ قدیمی جایگزین می‌کرد، با اینکه `users` فعلی را حفظ می‌کرد؛ در نتیجه امکان ازبین‌رفتن برنامهٔ انتخاب واحد، تاریخچهٔ نیازسنجی و ایجاد دادهٔ ناسازگار با کاربران وجود داشت. خروجی بکاپ مدیریت هم امکان داشت تنظیمات محرمانهٔ ارائه‌دهندهٔ پیامک را همراه اطلاعات دیگر صادر کند.
+The previous restore also replaced student collections from an old backup while keeping the current user accounts. That could lose schedules and survey history and leave mismatched records. Administrator backup exports could also include confidential SMS provider settings.
 
-## قرارداد جدیدِ مسیر تحت وب
+## Web restore contract
 
-- مسیر Restore **فقط فهرست آموزشی** (دانشگاه/واحد/رشته/ورودی/چارت/دروس/قوانین و گروه‌ها) را از یک Snapshot کامل و معتبر بازگردانی می‌کند؛ **بازگردانی کامل کاربران و پاسخ‌های شخصی از بکاپ از طریق مرورگر عمداً مجاز نیست**.
-- حساب‌ها، رمزها و نسخهٔ نشست JWT، برنامه‌ها و دروس گذراندهٔ دانشجو، نیازسنجی‌ها و پاسخ‌ها، تاریخچهٔ پشتیبانی و ممیزی، OTP/CAPTCHA، تنظیمات و تاریخچهٔ SMS، تنظیمات آموزشی جاری، و وضعیت sync/import فعلی **حفظ می‌شوند**.
-- مجموعه‌های لازم باید واقعاً وجود داشته باشند، از نوع آرایه باشند و شناسهٔ منحصربه‌فرد و معتبر داشته باشند؛ دادهٔ ناقص/ناسازگار HTTP 400 می‌گیرد.
-- قبل از نوشتن، ارجاع درس‌های چارت، گروه‌ها، برنامه‌های فعلی دانشجو، دروس گذرانده و نیازسنجی‌ها با کاتالوگ جدید کنترل می‌شود؛ Snapshot ناسازگار بدون دست‌زدن به حافظه یا فایل **رد می‌شود**.
-- Snapshot ابتدا در یک candidate مستقل ساخته می‌شود. `writeDurableJson` فایل موقت `0600` را fsync و rename می‌کند، و فقط **پس از rename موفق** دادهٔ داخل حافظه را جابه‌جا می‌کند. اگر بعد از rename، flush پوشه شکست بخورد، دادهٔ زنده همچنان با فایل قابل‌مشاهده هماهنگ می‌ماند ولی API خطا اعلام می‌کند و اپراتور باید وضعیت دیسک را بررسی کند.
-- خروجی قابل دانلودِ مدیر دیگر کلید/تنظیمات سرویس پیامک و تاریخچهٔ ارسال SMS را صادر نمی‌کند. با این حال **سایر داده‌های هویتی/پشتیبانی و پاسخ‌های دانشجو در بکاپ وجود دارند و بکاپ کاملاً محرمانه است**؛ آن را در کانال عمومی یا ریپو نگذارید.
-- API پیام موفقیت جدید صریحاً اعلام می‌کند **فقط فهرست آموزشی** بازگردانی شده و اطلاعات جاری دانشجویان دست‌نخورده‌اند.
+- The route restores **only the academic catalog** from a complete, valid snapshot: universities, branches, majors, cohorts, curricula, courses, rules, and offerings. Restoring user accounts and personal responses through the browser is deliberately not allowed.
+- Current accounts, password records, JWT session versions, student plans and course history, surveys and responses, support and audit history, OTP and CAPTCHA data, SMS settings and history, current academic settings, and sync/import state remain unchanged.
+- Required collections must exist as arrays and have valid, unique IDs. An incomplete or inconsistent snapshot returns HTTP 400. Before writing, the service validates references from chart courses, offerings, current student plans, course history, and surveys against the replacement catalog. An incompatible snapshot changes neither memory nor disk.
+- The service builds a separate candidate first. `writeDurableJson` fsyncs a temporary file with `0600` permissions and renames it; memory changes only after the rename succeeds. If the directory flush fails after rename, live memory still matches the visible file, but the API reports an error and an operator must investigate the disk.
+- Administrator downloads no longer include SMS credentials, settings, or send history. They can still contain identity and support records and student responses. Treat the whole backup as confidential; do not put it in a public channel or repository.
+- The API success message says that only the catalog was restored and current student data remains unchanged.
 
-## بازیابی فاجعه‌ایِ کامل، مسیر دیگری است
+## Full disaster recovery is separate
 
-برای بازگرداندن حساب/برنامه/نیازسنجی پس از ازدست‌رفتن دیسک، یک عملیات **آفلاین** با توقف تمام writeها، نسخهٔ پشتیبان رمزگذاری‌شده و SHA بررسی‌شده، بررسی کامل schema و سازگاری نسخهٔ برنامه و تست restore در محیط ایزوله لازم است. endpoint وب مدیر **به‌هیچ‌وجه جایگزین Disaster Recovery نیست**.
+Restoring accounts, plans, and survey data after disk loss requires an offline procedure: stop all writes, verify an encrypted backup and its checksum, check the entire schema and application version, and rehearse the restore in isolation. The browser endpoint is not a disaster recovery tool.
 
-## پوشش آزمون و محدودیت‌ها
+The JSON datastore remains single-process. It does not provide production-grade concurrency or multi-instance coordination. A transactional database, encrypted backups, and a real recovery rehearsal are needed before broad student onboarding.
 
-`tests/catalog-restore-safety.test.ts` شامل رد ورودی ناقص، شناسهٔ تکراری، حفظ اطلاعات شخصی/کلید محرمانه، رد قطع ارتباط دروس با برنامهٔ فعلی، و شبیه‌سازی خرابی rename و fsync است. همهٔ تست‌ها با دادهٔ کاملاً ساختگی در پوشهٔ موقت اجرا شوند. `bun run qa:full` و مرور کامل تعامل مدیر جداگانه اجرا و نتیجهٔ واقعی همراه SHA در PR ثبت شود.
+## Acceptance checks and original evidence
 
-**محدودیت مهم:** دادهٔ JSON یک‌فرایندی هنوز پایگاه‌دادهٔ مناسب concurrency سنگین/چند instance نیست. حتی با این اصلاح، باید پیش از ورود انبوه دانشجویان، پایگاه‌دادهٔ تراکنشی، بکاپ رمزگذاری‌شده و آزمون بازیابی واقعی طراحی شود.
+`tests/catalog-restore-safety.test.ts` covers incomplete input, duplicate IDs, preservation of personal data and confidential settings, rejection when a replacement severs references from current student plans, and injected rename and fsync failures. Test with synthetic data in a temporary directory, run `bun run qa:full`, and record separate administrator workflow and exact-commit evidence in the PR.
 
-## اصلاح یکپارچگی دادهٔ نمونه و گیت واقعی — ۱۴۰۵/۰۸/۰۶
+During the October 28 gate, the production-mode API correctly rejected the application's own old synthetic snapshot: `universities: []` omitted `univ-azad`, which branches and charts referenced, and rule `pr-18` referenced missing course `crs-power-lab`. The patch corrected the synthetic data instead of weakening validation. It added the general university record and removed the dangling rule. Do not infer official university rules from those sample records. Existing databases do not change automatically; fixing old catalogs requires a backup and a reviewed operating procedure.
 
-حین اجرای گیت جامع، آزمون API تولیدی روی Snapshot خودِ برنامه به‌درستی شکست خورد: seed قدیمی `universities: []` داشت ولی واحدها و چارت‌ها به `univ-azad` ارجاع داده بودند؛ قانون `pr-18` نیز به درس `crs-power-lab` غایب اشاره می‌کرد. **به‌جای تضعیف اعتبارسنجی**، فقط دادهٔ ساختگی/دمو اصلاح شد: رکورد عمومی دانشگاه اضافه شد و قانون ارجاع‌دهنده به درس ناموجود حذف شد. از این رکورد نباید قانون رسمی دانشگاه استنباط شود؛ دیتابیس‌های موجود خودکار تغییر نمی‌کنند و برای اصلاح کاتالوگ قدیمی باید پشتیبان‌گیری و راهکار اپراتوری بررسی‌شده انجام شود.
-
-**آزمون واقعی نهایی روی نسخهٔ یکپارچه:** `bun run qa:full` با نصب قفل‌شدهٔ Bun، TypeScript، **۳۳۵ تست موفق در ۶۲ فایل**، بسته‌بندی افزونه، بیلد Vite و Express، و API smoke تولیدی با دادهٔ موقت، شامل HTTP 400 برای بکاپ معیوب و HTTP 200 برای بازگردانی صرفاً کاتالوگ، همگی **exit 0**. دو تست اضافی صحت ارتباطات دادهٔ نمونه را کنترل می‌کنند. اجرای این گیت دلیل سالم‌بودن VPS، Safari واقعی یا بازگردانی واقعی از نسخهٔ پشتیبان نیست.
+The historical integrated `bun run qa:full` passed with a frozen Bun install, TypeScript, 335 tests across 62 files, extension packaging, Vite and Express builds, and production-mode API smoke with temporary data. The API returned HTTP 400 for a broken backup and HTTP 200 for a catalog-only restore. Two additional tests covered synthetic reference integrity. This evidence does not establish VPS health, real Safari coverage, or successful restore from a live backup.

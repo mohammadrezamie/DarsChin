@@ -1,67 +1,60 @@
-# قرارداد قطعی محصول و مسیر مرحله‌ای دانشجوی درس‌چین
+# DarsChin student journey and product acceptance requirements
 
-> **وضعیت:** تصمیم الزام‌آور مالک؛ معیار پذیرش محصول، نه فهرست ایده‌های اختیاری.
-> **تاریخ:** ۱۴۰۵/۰۸/۰۷ / ۲۰۲۶-۱۰-۲۹
-> **قانون ثبت:** هیچ موردی «انجام‌شده» محسوب نمی‌شود مگر کد واقعی در main، QA منبع دقیق، و در موارد UX تست مرورگر/دستگاه تأیید شده باشد.
+**Owner decision, October 29, 2026 (1405/08/07).** These are binding acceptance requirements, not optional ideas. An item is complete only when the implementation is in `main`, QA is tied to the exact source revision, and any UX change has verified browser or device coverage. Status and test figures below record the October 29 work, not the current release.
 
-## الف — تمام تصمیم‌های مهم قبلی؛ تا تحویل کامل باز می‌مانند
+## Product requirements
 
-| شناسه | الزام | وضعیت و شرط پذیرش |
-|---|---|---|
-| UX-01 | دسکتاپ/لپ‌تاپ/تبلت/نمایشگر بزرگ: تمیز، مینیمال، چشم‌نواز، راست‌به‌چپ، تایپوگرافی درست، روز/شب، کشش واکنش‌گرای واقعی | طراحی پایه موجود؛ قبول نهایی با QA اندازه‌های واقعی/دسترس‌پذیری باز |
-| UX-02 | موبایل **اپ‌مانند** نه وب‌سایت کوچک: هدر کوتاه، bottom dock، پنل‌های مستقل، لمس ۴۴پیکسلی، Safe Area، PWA مستقل با مسیرهای مستقیم، حداقل اسکرول و دسترسی آسان به ثبت | PR #65 بخشی از پوسته را ادغام کرد؛ تست واقعی iPhone/Safari/Android و جریان end-to-end باز |
-| PRIV-01 | دانشجو و لندینگ عمومی نباید از وجود قابلیت‌های پنل مدیریت/آموزش ادمین مطلع شوند؛ دسترسی و راهنمای ادمین فقط پس از تأیید مجوز | محافظت UI/API بخشی ادغام شده؛ تست end-to-end با نقش دانشجوی عادی و لینک مستقیم باز |
-| AUTH-01 | **دقیقاً یک root/super-admin**؛ فقط روت می‌تواند مدیر و سطح دسترسی تعیین کند، مدیر تفویضی به بخش دانشجویی خودش نیز دسترسی داشته باشد، دانشجو هرگز به مدیریت دسترسی نداشته باشد | هویت روت/مدیریت کاربران بخشی ادغام شده؛ جریان دو پنل/آزمون حساب واقعی باز |
-| USER-01 | فهرست مرکزی تمام کاربران با جست‌وجوی نام، شمارهٔ موبایل و شمارهٔ دانشجویی، فیلتر نقش و مدیریت مجوز؛ خروجی Excel مجوزمند/ممیزی‌شده | PR #60 جست‌وجو و XLSX را ادغام کرد؛ حریم خصوصی، کیفیت داده و UX عملیاتی باید تست شوند |
-| SMS-01 | استفادهٔ آینده از شماره‌ها برای **اطلاعیه‌های ضروری مرتبط با خدمت** فقط با رعایت هدف، رضایت/مبنای معتبر، محدودیت دسترسی، لغو دریافت و audit؛ هرگز ارسال آزمایشی به کاربران واقعی | هنوز اجرای پیامک عملیاتی/سیاست نهایی ندارد |
-| ADMIN-01 | بازسازی **کل پنل** با پیمایش سلسله‌مراتبی دانشگاه→واحد→دانشکده/مقطع→رشته→گرایش→ورودی→چارت؛ انتخاب نامی، بدون درخواست کدهای خام، ویرایش/افزودن و انتخاب وابسته به هم | PR #63/#64 بخشی از انتخاب‌گرها و اعتبارسنجی مرجع را اصلاح کردند؛ بازسازی کل workflow باز |
-| GRAPH-01 | نقشهٔ بصری پیش‌نیاز با فلش و هم‌نیاز با خط‌چین، ساخت/حذف ایمن اتصال با لمس و ماوس، زنجیره تا انتهای کارشناسی، ویرایش ترکیبات AND/OR، Undo/Redo، 3D اختیاری | PR #59، #61، #62 و #67 بخشی از گراف دوبعدی/اعتبارسنجی/حذف را ادغام کردند؛ ویرایش کامل مرکب، Undo/Redo، نمایش 3D و تست واقعی باز |
-| SCORE-01 | اولویت درس از **تمام وابستگی‌های مستقیم و غیرمستقیم تا فارغ‌التحصیلی**، شاخه‌های چندگانه و تعداد درس‌های پایین‌دست محاسبه شود، نه فقط ترم بعد | تحلیل پایه در main است؛ کیفیت امتیاز، استثناها و توضیح انسانی برای دانشجو باید راستی‌آزمایی شود |
-| POLICY-01 | دانشگاه آزاد، ضوابط رشته/مقطع/ورودی و استثناهای پیش/هم‌نیاز باید قابل‌تنظیم، قابل‌منبع‌دهی و قابل‌تأیید مالک باشند؛ هر قانون حدسی «رسمی» معرفی نشود | پیش‌فرض‌های موجود باید ممیزی شوند؛ ضوابط مشترک معارف کارشناسی پیوسته غیرپزشکی **منتظر توضیح مالک**، بدون اجرای حدسی |
-| QA-01 | اجرای مستقل تست‌ها با Local Gate در محدودیت GitHub Actions، QA دقیق منبع/کامیت، ادغام PR پس از تست، حذف شاخه‌های تمام‌شده؛ TNA فقط مرجع خواندنی و هرگز محل تغییر؛ VPS بدون دستور روشن/گیت تأییدشده دست نخورد | سیاست جاری، برای هر گام باید عملی اعمال شود |
+| ID | Requirement | Status and acceptance recorded on October 29 |
+| --- | --- | --- |
+| UX-01 | A clean, minimal, appealing RTL experience on desktop, laptop, tablet, and large displays, with legible typography, light and dark themes, and a genuinely responsive layout. | Base design exists. Final acceptance still needs real viewport and accessibility QA. |
+| UX-02 | Mobile must feel like an app, not a shrunken website: compact header, bottom dock, independent panels, 44 px touch targets, safe areas, a stand-alone PWA with direct routes, minimal scrolling, and easy access to registration tools. | PR #65 integrated part of the shell. Real iPhone/Safari and Android end-to-end testing remained open. |
+| PRIV-01 | Do not advertise administrative features or instructions to students or on the public landing page. Require permission before exposing admin access or help. | Some UI and API protections were merged. End-to-end testing with a regular student and direct links remained open. |
+| AUTH-01 | Exactly one root/super-admin. Only root can assign managers and access levels. Delegated managers can also use their own student area. Students cannot access administration. | Root identity and user management were partly merged. Dual-workspace testing with actual roles remained open. |
+| USER-01 | Central directory with name, mobile, and student-number search, role filters, and permission management. Excel export must be authorized and audited. | PR #60 merged search and XLSX. Privacy, data quality, and operational UX still needed testing. |
+| SMS-01 | Use phone numbers only for essential service messages under a defined purpose, consent or another valid basis, limited access, opt-out, and audit. Never test with real users. | No operational SMS implementation or final policy had been accepted. |
+| ADMIN-01 | Rebuild the whole admin experience around university → campus → faculty/degree → major → track → cohort → chart. Choose by name, not raw ID, with dependent selection and edit/add actions. | PRs #63 and #64 improved some selectors and reference validation. The full workflow remained open. |
+| GRAPH-01 | Show prerequisites as arrows and corequisites as dashed lines. Support safe creation and removal by touch or mouse, full undergraduate chains, AND/OR rule editing, undo/redo, and optional 3D. | PRs #59, #61, #62, and #67 merged parts of the 2D graph, validation, and deletion. Full compound editing, history, 3D, and real-device QA remained open. |
+| SCORE-01 | Rank courses using all direct and indirect dependencies through graduation, including branches and downstream course counts, not just next term. | Base analysis was in main. Ranking quality, exceptions, and student-facing explanations still needed verification. |
+| POLICY-01 | Islamic Azad University rules by major, degree, and entry cohort and prerequisite/corequisite exceptions must be configurable, traceable to sources, and owner-verifiable. Never call a guessed rule official. | Existing defaults need audit. Common general-education rules for continuous nonmedical undergraduate degrees await owner clarification. Do not activate guessed rules. |
+| QA-01 | Run independent Local Gate checks within the GitHub Actions constraints, verify exact source, and merge tested PRs before cleaning up finished branches under the applicable repository workflow. TNA is read-only reference, never a target for changes. Do not touch the VPS without explicit direction and a verified gate. | Applies to each stage; this historical checklist is not standing authorization to merge, delete branches, or deploy. |
 
-## ب — جریان **الزامی** مرحله‌به‌مرحلهٔ دانشجو
+## Required student journey
 
-**مهم‌ترین تغییر تجربهٔ کاربری:** ورود به داشبورد نباید دانشجو را یکباره به پیشنهادها، جدول، صف و تداخل‌سنج پرتاب کند. تجربهٔ اولیه شبیه راه‌اندازی مرحله‌ای حساب است؛ بعد از تکمیل باید قابلیت «بازگشت به مرحله» و ورود مستقیم به ابزارهای مستقل باقی بماند.
+Do not present a new student with suggestions, a timetable, registration queue, and conflict checker all at once. Start with guided account setup. After completion, let students return to any completed step and open individual tools directly.
 
-| مرحله | آنچه دانشجو انجام می‌دهد | شرط عبور/خروجی |
-|---|---|---|
-| ۰ — شناسایی | تأیید دانشگاه، واحد، رشته، مقطع، ورودی، گرایش و نیمسال هدف. هر آیتم نام‌محور و قابل اصلاح | پروندهٔ تحصیلی معتبر؛ هیچ مقدار پیش‌فرض دمو نباید خودکار به‌عنوان اطلاعات واقعی دانشجو تأیید شود |
-| ۱ — سوابق واقعی | انتخاب درس‌های **پاس‌شده** از فهرست/جست‌وجو؛ ثبت مردودی و تکرار اخذ به‌عنوان تلاش‌های مستقل؛ اجازهٔ عبور با «هنوز درسی پاس نکرده‌ام» پس از تأیید صریح | دادهٔ ثبت‌شده در سرور/حساب، نه فقط ظاهرِ تیک‌خورده؛ هر تغییر بعدی باید تحلیل را به‌روز کند |
-| ۲ — وضعیت ترم | نیمسال عادی/تابستان، معدل ترم قبل، مشروطی/ممتازی/ترم آخر و سقف/کف مؤثر را **با دلیل و منبع/قطعیت** نمایش بده و در صورت نیاز از دانشجو داده بگیر | موتور سرور/سیاست تأییدشده تنها منبع authoritative؛ اعداد مثالی ۱۴ مشروط، ۲۴ الف، ۸ تابستان را **بدون تأیید رسمی متناسب با ورودی/استثنا** hardcode نکن |
-| ۳ — امکان اخذ و اولویت | درس‌های *واقعاً مجاز* با دلیل و اولویتِ زنجیره‌ای مشخص، درس‌های دارای مانع با توضیح، و موارد «نیازمند بررسی» جدا؛ پیشنهادهای هوشمند مشروط به دادهٔ معتبر | اگر چارت/آموزشیار/اطلاعات دانشجو ناقص است، وضعیت نامطمئن به‌جای «مجاز قطعی» نشان بده |
-| ۴ — سبد علاقه‌مندی **پیش‌انتخاب** | دانشجو بتواند حتی برای **۴۰ واحد یا بیشتر** درسِ موردعلاقه را به سبد پیشنهادی اضافه کند، اولویتشان را جابه‌جا کند و حذف کند؛ این سبد فقط گزینه‌های بالقوه و **کاملاً جدا از برنامهٔ مجاز نهایی** است | سقف واحد فقط در ثبت/برنامهٔ نهایی اعمال شود، نه سبد؛ ذخیرهٔ سروری مختص همان حساب/نیمسال، بدون افشای PII |
-| ۵ — سنجش گروه/استاد/تداخل | از سبد به دروس ارائه‌شده و گروه‌های واقعی برو؛ استاد، ساعات کلاس/امتحان، روزهای حضور، کیفیت مبتنی بر دادهٔ معتبر، هم‌نیاز/پیش‌نیاز و تداخل‌ها را مقایسه کن؛ پیشنهاد ترکیب نهایی بده | بدون گروه عرضه‌شده، وعدهٔ ثبت واقعی نده؛ نشان بده کدام گزینه‌ها هنوز در سبدند، کدام مسدودند |
-| ۶ — صف ثبت | تنها پس از انتخاب گروه‌ها و تأیید API، **برنامهٔ نهایی تحت سقف** و صف فشردهٔ مرتب‌کردنی، قابل کپی کد درس/گروه و جایگزین‌ها را نشان بده | هیچ اقدام خودکار در آموزشیار بدون رضایت و بررسی، هیچ دورزدن قانون دانشگاه؛ برنامهٔ نهایی و پیش‌انتخاب از هم مجزا بمانند |
+| Step | Student flow | Required outcome |
+| --- | --- | --- |
+| 0. Identify the academic profile | Confirm university, campus, major, degree, entry cohort, track, and target term through named, editable choices. | A valid profile. Never confirm demo defaults as factual student information. |
+| 1. Record actual course history | Find and select passed courses. Record failures and retakes as separate attempts. Let students proceed with no passed courses after explicit confirmation. | Saved data in the student's server account, not just checked boxes. Later changes update the analysis. |
+| 2. Establish term status | Explain normal or summer term, previous-term GPA, probation, honors or final-term status, and applicable minimum and maximum credits, with the reason, source, and confidence. Ask for student inputs as needed. | The server and verified policy are authoritative. Do not hard-code illustrative numbers (14 for probation, 24 for honors, 8 for summer) without official approval for the cohort and exceptions. |
+| 3. Evaluate eligibility and priority | Separate eligible courses with reasons and chain-based priority, blocked courses with explanations, and courses needing review. Smart recommendations depend on verified data. | If the chart, student records, or provider data (Educationalyar in the original workflow) are incomplete, display uncertainty rather than definite eligibility. |
+| 4. Build a preliminary wishlist | Let students choose, reorder, and remove potential courses, even 40 credits or more. Keep it separate from the eligible final plan. | Credit caps apply to the final registration plan, not the wishlist. Save on the server for the correct account and term without exposing personal data. |
+| 5. Compare offerings, instructors, and conflicts | Compare actual offerings, instructors, class and exam times, days on campus, evidence-based quality, course requirements, and conflicts. Suggest a feasible combination. | Do not promise actual registration for an unoffered group. Show what remains on the wishlist and what is blocked. |
+| 6. Prepare the manual registration queue | Only after group selection and API confirmation, show the final plan within the cap and a compact, sortable queue with copyable course and group codes and alternatives. | No automatic Educationalyar action in the original workflow without consent and review; no bypass of university rules. Final plan and wishlist remain separate. |
 
-### نمونهٔ اجباری تست: سیگنال‌وسیستم پاس، ریاضی مهندسی مردود
-- دانشجو ریاضی مهندسی را اخذ و مردود شده، در ترم بعد با قانون معتبر **هم‌نیازی پس از مردودی** سیگنال‌وسیستم را گذرانده اما ریاضی مهندسی را مجدد مردود شده است.
-- باید **سیگنال‌وسیستم پاس‌شده** ثبت بماند؛ **ریاضی مهندسی پاس‌شده محسوب نشود** و تکرار آن در مسیر پیشنهاد ممکن باشد.
-- وجود پیش‌نیاز پایین‌دست هرگز نباید سبب شود موتور به‌طور خودکار قبولیِ درس بالادستی یا پایینی را جعل کند یا درس پاس‌شدهٔ قبلی را حذف کند.
-- اعمال «مردودی پیش‌نیاز → امکان هم‌نیاز» باید به قانون حوزه/ورودی/تصویب معتبر ارجاع داشته باشد، نه قاعدهٔ جهانی بدون استثنا. ارزیابی دروس بعدی از پروندهٔ واقعی و مجموعهٔ قوانین معتبر انجام شود.
+### Required acceptance case: Signals and Systems passed, Engineering Mathematics failed
 
-### حالت‌های لبه و معیار کیفیت
-- کاربر ترم اول/بدون درس پاس‌شده؛ انصراف از wizard و برگشت به آن؛ تغییر ورودی یا نیمسال و پاک‌نشدن نادرست اطلاعات؛ اتمام دادهٔ آفلاین/خطای شبکه؛ گوشی 320px تا تلویزیون؛ دکمهٔ بازگشت و deep link؛ وضعیت مشروط/الف/ترم آخر/تابستان با قوانین مختلف؛ دروس اختیاری؛ نمرهٔ نامشخص؛ تغییر استاد یا گروه بدون از دست رفتن سبد؛ تداخل چندروزه، ساعت امتحان و کلاس؛ ثبت‌نام هم‌زمان مدیر/دانشجو و مرز خصوصی بودن مدیریت.
-- وضعیت «تکمیل مرحله» باید واقعی و در صورت امکان سروری باشد. مرحله‌های مستقل را بدون از دست رفتن کارِ ثبت‌شده قابل دسترس نگه دار.
-- طراحی قدم‌به‌قدم باید **پیش‌فرض دانشجوی جدید** باشد؛ داشبورد حرفه‌ای پس از آن از دسترس خارج نشود. برچسب‌ها فارسی ساده و انگیزهٔ هر گام روشن باشد.
-- **پایان کار فقط پس از اجرای عملی همهٔ مراحل، تست پذیرش با سناریوی فوق و تأیید مالک**؛ صرفاً ساخت پوستهٔ مراحل پایان نیست.
+- The student previously failed Engineering Mathematics. In a later term, an applicable approved corequisite exception after failure allowed the student to take Signals and Systems. They passed Signals and Systems but failed Engineering Mathematics again.
+- Preserve the Signals and Systems pass. Do not count Engineering Mathematics as passed; it may still be recommended as a possible retake when applicable.
+- Downstream prerequisite relationships must not fabricate passes for any course in the chain or erase a previously passed course.
+- The exception must cite a valid approved rule for the relevant scope and cohort. It is not a universal rule. Evaluate subsequent courses from actual history and the applicable rules.
 
-## ج — وضعیت اجرایی این شاخه
-- این سند **قرارداد قطعی** است و جایگزین یادداشت مبهم نمی‌شود. هر PR باید بخشی از جدول را با QA و وضعیت واقعی به‌روزرسانی کند.
-- اولین گام کدنویسی: سبد علاقه‌مندی مستقل و راهنمای پیش‌رونده روی اجزای فعلی، سپس ضبط تلاش‌های مردودی و موتور مقررات قابل‌تأیید، و سپس مقایسهٔ جدی استاد و بهینه‌ساز برنامه.
-- **گیت ایمنی:** تا تکمیل مقررات، اعداد ۱۴/۲۴/۸ در متنِ نمونهٔ UX هستند، نه تأیید رسمی قابل‌اعمال برای همهٔ ورودی‌ها.
+### Edge cases and completion
 
+Cover first-term students with no passed courses, leaving and resuming the wizard, changing cohort or term without improper data loss, offline data exhaustion and network errors, 320 px phones through TVs, Back and deep links, probation/honors/final/summer rules, electives, unknown grades, changing an instructor or group without losing the wishlist, multi-day class and exam conflicts, and simultaneous admin/student registration without exposing admin functionality.
 
-## د — گزارش اجرای نخستین قطعهٔ P0 (۲۰۲۶-۱۰-۲۹)
+Completion must reflect real saved data, preferably on the server. Keep individual steps accessible without losing work. Guided setup is the default for new students, but the full dashboard remains available afterward. Use simple Persian labels and make the purpose of each step clear. Accept the journey only after exercise of all steps, verification of the required scenario, and owner approval.
 
-- **اجرا در شاخهٔ توسعه:** `StudentJourneyStepper` هفت گام با دکمهٔ تأیید/برگشت و ثبت گام در حساب/نیمسال؛ استارت کم‌ازدحام دانشجوی تازه؛ مسیر مستقل `wishlist` با نمایش فهرست کل درس‌های قابل بررسی چارت، مرتب‌سازی انتخاب‌ها و امکان انتخاب ده‌ها واحد؛ endpoint مستقل `/api/student/wishlist` و catalog بدون دست‌کاری برنامهٔ نهایی؛ بازسازی سوابق قبولی/مردودی و امکان قبولی پس از تلاش مردود؛ شبیه‌ساز دمو؛ راهنمای متن فارسی.
-- **گیت اجرا:** تمام **۳۳۷ فایل متن/کد** با SHA شاخه همسان؛ frozen Bun، TypeScript، **۴۰۵ تست در ۷۳ فایل**، بیلد و API smoke ایزوله با exit 0.
-- **باقی‌مانده و الزام‌آور:** مرحلهٔ سنجش کیفیت استاد/بهینه‌سازی گستردهٔ برنامه، اعتبارسنجی کامل هم‌نیازی بعد از مردودی از منبع دانشگاهی، چارت معارف، بازسازی تمام پنل مدیریت/گراف سه‌بعدی، UX واقعی iPhone/Android، تأیید نهایی owner، و دیپلوی/پایش تولید. پوستهٔ wizard پایان محصول محسوب نمی‌شود.
-- **مرزبندی:** انتشار یا اتصال SMS حقیقی انجام نشده؛ قوانین مثالی ۱۴/۲۴/۸ به‌طور hardcode جدید وارد موتور نشده‌اند؛ TNA و VPS بدون تغییر.
+## Implementation plan recorded on October 29
 
+Every relevant PR should update the applicable requirement with its actual status and QA evidence. The first implementation slice was an independent wishlist and a progressively guided flow on existing components, followed by recording failed attempts and introducing verifiable rules, then meaningful instructor comparison and schedule optimization. The example values 14/24/8 remain UX examples until their policy is verified.
 
-### تحویل مرحلهٔ اتصال سبد به گروه (۲۰۲۶/۱۰/۲۹)
+## Historical implementation evidence
 
-- کد مرحلهٔ ۵ دانشجو اکنون از درس‌های علاقه‌مندی به گروه‌های ارائه‌شده هدایت می‌کند؛ ترتیب سبد، نسبت درس‌های دارای گروه/بدون گروه و امکان بازگشت به سبد مشخص است. تصمیم Eligibility همچنان با سرور است و filter فقط نمایش را تغییر می‌دهد.
-- در گیت onboarding، سبد خالی به گروه و برنامهٔ بدون گروه به صف ثبت جلو نمی‌رود. استقلال سبد و برنامهٔ نهایی حفظ شده است.
-- **باز:** کیفیت استاد، بهینه‌ساز روزهای حضور، تست واقعی موبایل و ضوابط رسمی دانشگاه. متن در OWN-067 ثبت و QA شاخه جداگانه گزارش می‌شود.
+**First P0 slice, October 29, 2026:** The development branch implemented the seven-step `StudentJourneyStepper` with confirmation, Back, and progress stored by account and term; a low-density starting view; the independent `wishlist` route listing reviewable chart courses with reordering and room for dozens of credits; the separate `/api/student/wishlist` endpoint and catalog, without changing the final plan; reconstructed pass/fail history and the ability to pass after a failed attempt; the demo simulator; and Persian help.
+
+The recorded gate tied all 337 text/source files to the branch revision. Frozen Bun installation, TypeScript, 405 tests across 73 files, build, and isolated API smoke all exited successfully. Remaining work at that date included instructor quality and broader optimization, authoritative verification of the failed-prerequisite exception, general-education charts, a complete admin rebuild and 3D graph, real iPhone/Android UX testing, owner acceptance, and production deployment and monitoring. No live SMS or release was performed; no new 14/24/8 rules were hard-coded, and no other repository or VPS was changed.
+
+**Wishlist-to-offerings slice, October 29, 2026:** Step five links desired courses to actual offerings, shows wishlist order and coverage, and lets the student return to the wishlist. Server eligibility remains authoritative; the filter changes only presentation. Onboarding will not advance an empty wishlist to offerings or an offering-free plan to the registration queue. The wishlist remains separate from the final plan.
+
+Instructor quality, attendance-day optimization, real mobile QA, and authoritative university rules remained open in this historical update. The decision is recorded as OWN-067; branch QA is reported separately.

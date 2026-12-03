@@ -1,13 +1,17 @@
-# یکپارچگی ذخیرهٔ پرونده و سابقهٔ دروس دانشجو — ۱ نوامبر ۲۰۲۶
+# Durable student profiles and course history
 
-در پایلوت تک‌پردازشی JSON، پاسخ موفقیت تنها پس از ثبت نسخهٔ پایدار باید بازگردد. تا قبل از اصلاح، در مسیرهای زیر اگر `db.save()` خطا می‌داد، سرور با وجود خطای HTTP، رکوردهای تازه، حذف‌شده یا ویرایش‌شده را در حافظه نگه می‌داشت. این امر می‌توانست برنامه‌ریز و ارزیابی پیش‌نیازهای بعدی را بر اساس داده‌ای اجرا کند که هرگز روی دیسک تثبیت نشده است.
+**Original record: November 1, 2026.** In the single-process JSON pilot, an operation must persist before reporting success. Before this correction, a failed `db.save()` could return an HTTP error while keeping newly created, removed, or edited records in memory. Planning and prerequisite evaluation could then use student data that never reached disk.
 
-- ایجاد اولیهٔ پروفایل در `GET /api/student/profile`؛
-- ویرایش پروفایل در `PUT /api/student/profile`؛
-- ثبت سابقهٔ یک درس (قبولی، مردودی یا غیبت) در `POST /api/student/passed-courses`؛
-- جایگزینی گروهی لیست قبولی با حفظ مردودی‌های گذشته در `POST /api/student/passed-courses/batch`؛
-- حذف یک سابقهٔ متعلق به خود دانشجو در `DELETE /api/student/passed-courses/:id`.
+## Affected operations
 
-اصلاح: در هر عملیات نسخهٔ قبل از تغییر نگه داشته و در شکست ذخیره به‌طور کامل برگردانده می‌شود؛ خطای ۵۰۰ عمومی است و مسیر خصوصی/متن exception را افشا نمی‌کند. هنگام حذف، ترتیب قبلی رکوردها نیز حفظ می‌شود. تست Supertest با دیتابیس مصنوعی و خطای عمدی دیسک، تمام پنج حالت و دست‌نخوردن سوابق دانشجوی دیگر را پوشش می‌دهد.
+- First-time profile creation: `GET /api/student/profile`.
+- Profile updates: `PUT /api/student/profile`.
+- Recording a passed, failed, or absent attempt: `POST /api/student/passed-courses`.
+- Replacing the list of passed courses while preserving prior failures: `POST /api/student/passed-courses/batch`.
+- Removing a student's own attempt: `DELETE /api/student/passed-courses/:id`.
 
-**مرز:** این تغییر هیچ مقررهٔ جدیدی دربارهٔ معارف/پیش‌نیاز/حدنصاب دانشگاه اعمال نمی‌کند؛ سامانهٔ JSON هنوز تراکنش چندپردازشی ندارد، بازگشت پس از خطای fsync بعد از rename باید در استقرار جداگانه با پشتیبان آزموده شود. دادهٔ سرور قدیمی و اتصال فعلی آن تغییر نکرده است. مطابق [سند دائمی امنیت](PERMANENT_SECURITY_POLICY_FA.md)، تغییرات حساس به تست دقیق SHA نیاز دارند.
+## Corrected behavior and limits
+
+Keep the previous state for each operation and restore it if persistence fails. A failed deletion must also restore the previous record order. Return a generic HTTP 500 without the private file path or exception details. Supertest exercises all five operations against a synthetic datastore with injected disk failures and checks that another student's records remain unchanged.
+
+This correction adds no university prerequisite, general-education rule, or threshold. The JSON datastore still does not provide multiprocess transactions. Recovery after an fsync failure following rename needs a separately staged backup exercise. The old server's data and connection were not changed. The [standing security policy](PERMANENT_SECURITY_POLICY_FA.md) requires testing sensitive changes at their exact commit. The [catalog restore contract](CATALOG_RESTORE_SAFETY_FA.md) separately covers administrator restore operations.

@@ -1,29 +1,24 @@
-# راهنمای استقرار و بازگشت امن درس‌چین
+# DarsChin deployment and rollback guide
 
-**این راهنما مجوز اجرای عملیات روی VPS فعلی نیست.** مالک صریحاً خواسته اتصال کنونی سرور و ریپو دست‌نخورده بماند و نصب جدید در برنامه‌ای مستقل و با بکاپ/تأیید جداگانه اجرا شود.
+**This is not permission to change the existing VPS.** The owner asked to preserve the current repository and server connection. Plan a separate installation and obtain authorization and a verified backup before operating on any environment.
 
-## مرجع معماری استقرار
+## Separate staging and production
 
-در راهنمای [تفکیک محیط آزمایشی و اصلی](../deploy/STAGING_AND_PRODUCTION_FA.md) قرارداد اجرای `deploy:gate` با SHA دقیق، نمونهٔ سرویس Staging و آزمون آماده‌بودن HTTP ثبت شده است:
+See [staging and production isolation](../deploy/STAGING_AND_PRODUCTION_FA.md) for the staging service, exact commit requirement, and HTTP readiness probe. Review the current script before using its preflight:
 
 ```bash
 bun run deploy:gate --target staging --sha <FULL_SHA>
 ```
 
-این دستور در حالت بررسی اولیه و بدون گزینه‌های اجرایی فقط وضعیت هدف را ارزیابی می‌کند؛ `--check` بررسی HTTP از Loopback است و به‌تنهایی استقرار یا Restart انجام نمی‌دهد. پیش از اجرا، نسخهٔ فعلی اسکریپت را بازبینی کنید و هرگز شمارهٔ پورت الگوی قدیمی را نشانهٔ وضعیت واقعی VPS ندانید.
+Without execution options, the gate inspects the target. Its `--check` option probes HTTP over loopback and does not by itself deploy or restart. Ports in examples do not prove which port a VPS uses. A successful React/Vite preview is not evidence that Express or the database is running. The full product needs a stable Node.js service, a writable persistent data path, and HTTPS.
 
-**تفاوت فرانت‌اند و API:** یک بیلد موفق React/Vite روی Vercel به معنای در دسترس بودن Express و دیتابیس نیست. محصول کامل به سرویس Node.js پایدار، مسیر نوشتنی دیتابیس، HTTPS و پروکسی معکوس نیاز دارد.
+## Prepare an authorized installation
 
-## ۱. آماده‌سازی زیرساخت، فقط پس از مجوز مالک
+- Choose an isolated Node.js-compatible host, DNS, and TLS. Use a separate service account, a least-privilege private data directory, and protected configuration. Bind to a free loopback address and port with `HOST` and `PORT` to avoid affecting other services. Verify the actual path, upstream ports, domain, and release using `deploy/` and the [shared VPS guide](VPS_SHARED_DOMAIN_FA.md).
+- Start with clean synthetic data or restore a reviewed backup. Never expose a seeded account with a predictable password.
+- Set fresh, strong instance-specific `ROOT_OWNER_MOBILE`, `ROOT_OWNER_PASSWORD`, `ROOT_OWNER_RECOVERY_KEY`, and `JWT_SECRET` before first boot. Changing the environment after database creation does not necessarily create or update the root account.
 
-- دامنه، DNS، گواهی TLS و میزبان سازگار با Node.js را تعیین کنید.
-- پورت Loopback آزاد برای سرویس انتخاب و با `PORT` و `HOST` مشخص کنید. تداخل با تکین یا سرویس دیگر مجاز نیست.
-- حساب سرویس مستقل، فایل Secret خصوصی و پوشهٔ پایدار داده با حداقل دسترسی ایجاد کنید.
-- فقط دادهٔ آزمایشی پاک یا بکاپِ بررسی‌شده را Restore کنید؛ حساب Seed با رمز قابل پیش‌بینی نباید به سرویس عمومی منتقل شود.
-- `ROOT_OWNER_MOBILE`، `ROOT_OWNER_PASSWORD`، `ROOT_OWNER_RECOVERY_KEY` و `JWT_SECRET` باید پیش از راه‌اندازی اولیه تازه، قوی و مختص همان نصب باشند. عوض‌کردن ENV بعد از ساخته‌شدن دیتابیس لزوماً Root جدید ایجاد نمی‌کند.
-- الگوهای `deploy/` و راهنمای [VPS مشترک](VPS_SHARED_DOMAIN_FA.md) را با مسیر، دامنه، پورت و نسخهٔ **واقعی** تطبیق دهید.
-
-## ۲. آزمون نسخهٔ معین پیش از نصب
+## Test the exact revision in isolation
 
 ```bash
 bun install --frozen-lockfile
@@ -31,37 +26,29 @@ bun run verify
 bun run smoke:api
 ```
 
-از دیتابیس موقت و حساب مصنوعی استفاده کنید و SHA کامل کامیت و نتیجهٔ واقعی را ثبت کنید. بستهٔ افزونه و فایل‌های تولیدی را بررسی کنید و از ورود تصادفی فایل ZIP، بکاپ یا دادهٔ واقعی به Git جلوگیری کنید. ابزار آزمون دود فقط روی سرویس ایزوله استفاده شود.
+Use a temporary database and synthetic accounts. Record the full commit and real checks. Inspect the extension package and generated files; do not accidentally commit ZIPs, backups, or real data. Only run smoke checks against an isolated service.
 
-## ۳. ساخت و راه‌اندازی کنترل‌شده
-
-پس از عبور از آزمون‌ها، ساخت را در محیط جدا انجام دهید:
+After verification, build in a separate environment:
 
 ```bash
 bun run build
 ```
 
-خروجی معتبر را زیر پوشهٔ نسخه‌دار نصب کنید. پوشهٔ دیتابیس پایدار باید با تعویض Release باقی بماند. سرویس Node.js را با `systemd` یا مدیر پردازش مناسب و در پشت Nginx/HTTPS روشن کنید؛ آن را مستقیماً روی اینترنت باز نکنید.
+Install the tested output in a versioned release directory. Keep the persistent datastore outside that directory so switching releases does not replace it. Use `systemd` or another suitable process manager, and run Node.js behind Nginx and HTTPS rather than exposing the process directly.
 
-## ۴. آزمون دود محیط Staging
+## Staging acceptance
 
-- `/api/health` باید JSON معتبر بدهد، نه HTML فرانت‌اند. شماره نسخهٔ داخل این پاسخ لزوماً شاهد SHA استقرار نیست.
-- ورود حساب مصنوعی، دسترسی مدیر، ثبت برنامهٔ آزمایشی و رد دسترسی غیرمجاز را بررسی کنید.
-- پس از Restart، پایداری وضعیت را آزمایش کنید.
-- درخواست `/api/...` ناموجود باید JSON با وضعیت ۴۰۴ برگرداند.
-- خروجی‌ها و لاگ‌ها نباید Secret یا اطلاعات دانشجو داشته باشند.
-- دانلود نسخهٔ مجاز افزونه و ممیزی دانلود خصوصی را در محدودهٔ تست بررسی کنید.
-- قبل از ثبت کاربر واقعی، بازگردانی بکاپ و بررسی امنیت/حریم خصوصی باید واقعاً موفق شده باشد.
+- `/api/health` returns JSON rather than frontend HTML. Its displayed version string does not necessarily prove the deployed commit.
+- Verify synthetic sign-in, administrative access, saving a synthetic student plan, and rejection of unauthorized requests.
+- Verify state survives restart, and unknown `/api/...` routes return a JSON 404.
+- Confirm outputs and logs contain neither secrets nor student data.
+- Check authenticated extension downloads and private download audit behavior in the authorized test scope.
+- Complete a backup restore and privacy/security review before enrolling any real account.
 
-## ۵. برنامهٔ بازگشت
+## Rollback and limits
 
-در صورت اختلال، ابتدا نوشتن را متوقف و از دادهٔ موجود بکاپ محافظت‌شده بگیرید؛ سپس به آخرین Release تأییدشده برگردید و سلامت، ورود و ذخیره را آزمایش کنید. **دیتابیس را خودکار به نسخهٔ قبلی برنگردانید**؛ ممکن است رکوردهای جدید یا ساختار متفاوت داشته باشد. مهاجرت/Restore فقط با بررسی سازگاری، بکاپ و مجوز انجام شود.
+On incident, stop writes and take a protected backup. Return the application to its last verified release, then check health, sign-in and persistence. **Do not automatically downgrade or overwrite the database.** It may contain newer records or use a different schema. Any database restore or migration needs compatibility checks, a verified backup, and approval.
 
-## محدودیت‌ها و خطرهای باقی‌مانده
+The JSON datastore is not safe with multiple independent writers; replicas require a transactional datastore. Live SMS/OTP and the legacy Educationalyar extractor need dedicated credentials or an authorized source and independent acceptance. Short downtime depends on prior preparation and a verified release; this guide makes no claim that any live server, DNS, service, or database was changed.
 
-- دیتابیس JSON با چند فرایند مستقل نویسنده ایمن نیست؛ برای مقیاس چند Replica به ذخیره‌سازی تراکنشی نیاز دارید.
-- پیامک/OTP واقعی و استخراج‌گر آموزشیار به کلید اختصاصی و آزمون منبع رسمی نیاز دارند.
-- کوتاه‌بودن زمان قطع سرویس فقط بعد از آماده‌سازی کامل زیرساخت، Secretها، بکاپ و نسخهٔ آزمایش‌شده ممکن است.
-- هیچ سرور، DNS، سرویس ابری یا دیتابیس زنده‌ای با **نوشتن این سند** تغییر نمی‌کند.
-
-**مرجع اقدامات مالک:** [چک‌لیست گام‌به‌گام](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) و [پروندهٔ امنیتی](https://github.com/mohammadrezamie/DarsChin/issues/4).
+See the [owner checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) and [security issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4).

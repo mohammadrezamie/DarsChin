@@ -1,52 +1,37 @@
-# فرم‌ساز نیازسنجی دروس و مسیر خروج از دمو به محصول واقعی
-**تاریخ ثبت تصمیم و تغییرات: ۲۴ آبان ۱۴۰۵ (۱۵ نوامبر ۲۰۲۶)**
+# Course-demand form builder and staged rollout
 
-## تصمیم مالک و هدف مرحله
-اولویت مطلق کنونی **تکمیل عملیاتی نیازسنجی دروس** است؛ تجربه مدیر شبیه فرم‌سازهای حرفه‌ای مانند Google Forms باشد، اما **چارت، مقطع، رشته، گرایش و ورودی دانشجو را از سامانهٔ دارای احراز هویت بگیرد**. هم‌زمان انتقال مرحله‌ای از دموی موقت به نسخهٔ قابل استفاده و آمادگی برای استقرار امن روی سرور مستقل مالک آغاز شود. دمو فقط برای آزمایش موقت باقی می‌ماند تا جایگزین واقعی تأیید شود؛ حذف زودهنگام یا تغییر لندینگ مجاز نیست.
+**Original decision and delivery record: November 15, 2026 (24 Aban 1405).** The owner prioritized an operational form builder with familiar controls, using the authenticated student's chart, degree, major, track, and entry cohort. The demo remains available as a temporary test surface until the real replacement is accepted; do not remove it early or change the landing page to imply readiness.
 
-## قابلیت‌های پیاده‌شده در PR این مرحله
-- **سؤال‌های سفارشی:** هر فرم حداکثر ۲۰ سؤال با پنج نوع «تک‌گزینه‌ای»، «چندگزینه‌ای چندانتخابی»، «پاسخ کوتاه»، «پاسخ تشریحی» و «امتیاز ۱ تا ۵». عنوان، راهنمای هر سؤال، اجباری/اختیاری بودن، ۲ تا ۱۵ گزینه در نوع گزینه‌ای، جابه‌جایی، حذف، تکثیر و پیش‌نمایش در پنل مدیریت.
-- **ویرایش امن پیش‌نویس:** عنوان، توضیح، بازهٔ شروع/پایان و سؤال‌ها از `PUT /api/demand/surveys/:id/draft` تنها در وضعیت `DRAFT` و بدون پاسخ قبلی. **بعد از انتشار، سؤال‌های همان نسخه قفل‌اند**؛ برای تغییرات ساختاری فرم جدید بساز.
-- **الگوی فرم:** مدیر می‌تواند فرم موجود را با عنوان، سؤال‌ها، چارت و انتخاب دروس به فرم جدید منتقل و پیش از ساخت دوباره بررسی کند؛ پاسخ‌های واقعی و هویت دانشجویان کپی نمی‌شوند. برای ورودی متفاوت باید چارت همان ورودی مجدداً انتخاب شود.
-- **پاسخ دانشجو:** کنترل‌های RTL، مناسب موبایل و کیبورد برای سؤال‌های انتخابی/متنی/امتیازی؛ سرور شناسه و نوع سؤال، متن، طول پاسخ، گزینه‌ها، پاسخ اجباری، حجم کل و جلوگیری از شناسه‌های خطرناک مثل `__proto__` را اعتبارسنجی می‌کند. فرم‌های قدیمی فاقد سؤال سفارشی همچنان معتبرند.
-- **زمان‌بندی:** فرم در صورت تنظیم `startsAt` و `endsAt` تنها در بازهٔ معتبر پذیرای پاسخ است. زمان‌بندی از سرور کنترل می‌شود؛ صرف برچسب «باز» در مدیر به معنی پذیرش خارج از بازه نیست.
-- **لینک اختصاصی فرم:** مدیر لینک `/dashboard?tab=demand&survey=<id>` را برای **دانشجوی دارای حساب و رشته/ورودی مجاز** کپی می‌کند. این لینک عمومی/ناشناس نیست؛ سرور و فهرست مجاز دانشجو تصمیم نهایی را می‌گیرند.
-- **گزارش:** شمارش گزینه‌ها و تعداد پاسخ‌های سؤال‌های تشریحی در گزارش جمعی نمایش داده می‌شود اما **هیچ متن شخصی در گزارش دارای صرف `demand.manage` منتشر نمی‌شود**. خروجی مستقل پاسخ‌های خام `answers.csv` با مجوز ویژه `demand.export`، ثبت audit و محافظت CSV در مقابل فرمول قرار دارد.
-- **دموی موقت:** API ساختگی مرورگر برای سؤال‌های سفارشی، ویرایش پیش‌نویس، کنترل اجباری بودن، خروجی جدا و تاریخ باز/بسته هماهنگ می‌شود؛ این شبیه‌ساز جایگزین آزمون سرور واقعی نیست.
+## First implementation slice
 
-## ارزیابی سطح تکمیل، بدون ادعای ۱۰۰٪ پیش از آزمون
-| بخش | وضعیت این مرحله |
-| --- | --- |
-| اتصال چارت و ورودی به نیازسنجی | از قبل پیاده‌سازی شده؛ بررسی رگرسیون ضروری |
-| ساخت و مدیریت سؤال چندنوعی | کد جدید، نیازمند گیت CI و تست مرورگر |
-| ثبت و ویرایش پاسخ دانشجو | کد API واقعی و UI جدید، نیازمند تست سرتاسری |
-| زمان شروع/پایان و ویرایش پیش‌نویس | کد جدید؛ هنوز زمان‌بندی اعلان خودکار نداریم |
-| گزارش جمعی و خروجی خصوصی سؤال‌ها | کد جدید با مجوز مستقل؛ نیازمند بازبینی حریم خصوصی |
-| لینک اشتراک فرم | فقط لینک ورود دانشجوی احراز هویت‌شده |
-| منطق شرطی شاخه‌ای، آپلود فایل، فرم کاملاً ناشناس، تم‌های سفارشی، تحلیل‌های پیشرفته، نسخه‌بندی کامل سؤال پس از انتشار، اعلان گروهی | **پیاده نشده**؛ قبل از ادعای هم‌سطحی کامل با Google Forms باید تعیین تکلیف شوند |
-| تست روی آیفون، Android، مرورگر واقعی و اینترنت ایران | **انجام‌نشده** |
-| راه‌اندازی production واقعی | **انجام‌نشده، نیازمند مجوز و استقرار مرحله‌ای** |
+- **Custom questions:** Up to 20 per survey, across single choice, multiple choice, short text, long text, and a scale from 1 to 5. The manager controls title, help text, required status, and 2–15 choices for choice questions, and can reorder, remove, duplicate, or preview questions.
+- **Draft editing:** `PUT /api/demand/surveys/:id/draft` edits title, description, scheduling and questions only while the survey is `DRAFT` and no response exists. Questions of a published revision are locked; use a new form for structural changes.
+- **Survey templates:** Managers can copy the title, questions, chart, and course choices into a proposed new form and review it before saving. Responses and student identities are not copied. For another cohort, select its chart explicitly.
+- **Student answers:** RTL controls work with mobile and keyboard input. The server validates question ID and type, text length, valid options, required answers, overall size, and dangerous identifiers such as `__proto__`. Earlier surveys without custom questions remain valid.
+- **Timing:** If `startsAt` and `endsAt` are configured, only the server-side interval permits responses. An open label in the manager interface does not override the time window.
+- **Deep link:** A manager can copy `/dashboard?tab=demand&survey=<id>` for a signed-in student in the permitted major and cohort. It is not a public or anonymous link; access is still enforced by the server.
+- **Reporting:** Aggregate reports show option counts and the number of long-text answers, not personal response text, for a manager with only `demand.manage`. A separate `answers.csv` export requires `demand.export`, is audited, and protects CSV from spreadsheet formula execution.
+- **Temporary demo:** The browser simulation covers custom questions, draft edits, required answers, separate export, and scheduling. It does not substitute for testing the actual server.
 
-## آماده‌سازی مستقل نیازپرداز و سرور مالک
-مطالعهٔ **فقط خواندنی** انجام شد: `mohammadrezamie/tnacompany/docs/operations/SMS_SYSTEM.md` و `app/Services/Sms/SmsSender.php`. در تکین از SDK نیازپرداز و الگوی متن تأییدشدهٔ سمت ارائه‌دهنده استفاده می‌شود؛ کلید و خط از تنظیمات خصوصی خوانده می‌شوند و وضعیت نامعلوم ارسال نباید کورکورانه دوباره ارسال شود.
+## What was and was not verified
 
-**درس‌چین سرویس مستقل Node دارد** و اتصال OTP و مرکز پیامک از قبل در `server/sms/service.ts` و `server/routes/sms-center.ts` موجود است. متغیرهای دو پروژه **هم‌نام نیستند**: در درس‌چین `NIAZPARDAZ_API_KEY`، `NIAZPARDAZ_SENDER_NUMBER`، `SMS_PROVIDER=niazpardaz` و `NIAZPARDAZ_SMS_OTP_APPROVED=true`، در حالی که تکین نام‌های تنظیمات Laravel دیگری دارد. **هیچ API Key، خط فرستنده، رمز یا متن محرمانهٔ تکین کپی نشود**؛ مقادیر خصوصی و اعتبارسنجی ارسال واقعی صرفاً با تأیید اپراتور و حساب مجاز انجام شود.
+The existing chart/cohort link still needed regression testing. The new builder, student answer edits, and scheduling still needed exact CI and browser or end-to-end testing. The private export required a privacy review. Automatic notices were not scheduled. Anonymous forms, file uploads, custom themes, advanced analytics, full post-publication question versioning, and group notifications had not been implemented. Conditional branching was not part of this first slice; see the [subsequent smart draft and reporting record](SMART_DEMAND_DRAFT_EDITOR_20261115_FA.md). Real iPhone/Android and network testing in Iran, and a production rollout, remained unverified.
 
-طرح اجرای مرحله‌ای:
-1. تکمیل و بازبینی فرم‌ساز با دیتابیس مصنوعی، TypeScript، تست HTTP، کنترل مرز مدیر/دانشجو و Build روی SHA دقیق؛ PR فقط پس از موفقیت merge شود.
-2. آماده‌کردن محیط **Staging مستقل** (پورت و دامنه درس‌چین جدا از تکین، checkout از SHA ثبت‌شده، `DARSCHYN_DATA_DIR` پایدار و خارج Git، حساب مالک واقعی، secretها در env خصوصی). بدون انجام هیچ تغییر فعلی در VPS.
-3. آزمون واقعی Niazpardaz با شمارهٔ آزمایشی مجاز، تأیید متن الگو، زمان انقضا و خطاهای Provider. پیش از موفقیت SMS و OTP، ثبت‌نام عمومی واقعی با اعتماد به موبایل یا اعلان موفقیت ممنوع است.
-4. آزمون فرم برای مدیر گروه و چند دانشجوی ساختگی/آزمایشی از **دو ورودی با چارت متفاوت**، کنترل تغییر پاسخ، دادهٔ خصوصی، CSV و نمایش موبایل RTL.
-5. بکاپ رمزدار، Restore آزمایشی، پایش health، سیاست خطای دیسک، امنیت، نرخ درخواست و برنامه بازگشت؛ سپس تصمیم مالک برای انتشار محدود.
-6. فقط پس از تأیید پذیرش Staging و امنیت، نسخهٔ واقعی جایگزین دموی موقت شود. دمو و لندینگ هیچ‌گاه هم‌زمان با تغییر اجباری production حذف نمی‌شوند.
+## Independent DarsChin SMS and staging
 
-### هشدار مهم دیتابیس
-مخزن فعلی از JSON پایدار تک‌فرایندی استفاده می‌کند؛ برای اجرای عمومی پرتعداد، **تست بار، قفل هم‌زمانی، بکاپ و مهاجرت تدریجی به پایگاه دادهٔ تراکنشی** باید پیش از ادعای آمادگی کامل انجام شود. دادهٔ موجود را هرگز با seed یا دیتابیس دمو جایگزین نکن.
+The original work compared a separate project's provider practices read-only. DarsChin runs its own Node service with `server/sms/service.ts` and `server/routes/sms-center.ts`. Its settings include `NIAZPARDAZ_API_KEY`, `NIAZPARDAZ_SENDER_NUMBER`, `SMS_PROVIDER=niazpardaz`, and `NIAZPARDAZ_SMS_OTP_APPROVED=true`. These are names or documented settings, not live credentials or permission to enable sending. Do not copy any credential, sender number, or private template between projects. An unknown provider result is not a reason to retry a message blindly.
 
-### معیار پذیرش
-- ساخت، ویرایش پیش‌نویس، انتشار، پاسخ لازم و غلط، ویرایش پاسخ، گزارش بدون PII، صادرات مجوزدار و ممانعت از تغییر فرم پس از انتشار واقعاً تست شوند.
-- فرم مربوط به ورودی دیگر حتی با ID دستکاری‌شده قابل مشاهده/پاسخ نباشد.
-- هیچ سناریو راز/OTP واقعی در GitHub، artifact یا مستند عمومی استفاده نکند.
-- آزمون واقعی مرورگر، Vercel/Pages و استقرار VPS مستقل هستند؛ سبز بودن CI هیچ‌کدام را ثابت نمی‌کند.
+1. Review the builder against a synthetic database. Test HTTP behavior, manager/student boundaries, TypeScript, and build at the exact revision before any approved merge.
+2. With separate authorization, prepare isolated staging with its own DarsChin port and domain, the recorded revision, a persistent private `DARSCHYN_DATA_DIR` outside Git, an authorized owner account, and secrets in private configuration. No current VPS changes are part of this work.
+3. With authorization, test Niazpardaz with an approved test number and template, including expiry and provider failure. Do not enable public registration that relies on mobile identity, or announce successful SMS/OTP, before verification.
+4. Test with a department manager and synthetic or approved test students in two cohorts with distinct charts. Cover response editing, privacy, CSV and mobile RTL.
+5. Verify encrypted backup, restore, service health, disk failures, rate limits, and rollback. The owner then decides whether to approve a limited rollout.
+6. Replace the temporary demo only after staging and security acceptance. Do not remove the demo and change the landing page in an unverified production rollout.
 
-**مرز کاری:** مخزن تکین فقط خواندنی بود؛ هیچ تغییر سرور، DNS، env، لندینگ یا حذف دمو انجام نشده است. مقررات معارف بدون تأیید مالک دست‌نخورده‌اند.
+The durable JSON datastore is single-process. Load tests, locking under concurrency, backups, and gradual migration to a transactional database are needed before claiming high-volume readiness. Do not replace existing data with a seed or demo datastore.
+
+## Acceptance
+
+Exercise create, edit, publish, required and invalid answers, editing an answer, aggregate reporting without personal data, authorized exports, and rejection of post-publication structural changes. A student from another cohort cannot read or answer a survey even with a modified ID. Do not put real secrets or OTPs in GitHub, artifacts, or public documentation. Real browser testing, Vercel/Pages previews, and VPS deployment are separate gates; a green CI result does not prove any of them.
+
+This historical work did not change another project, a server, DNS, production configuration, the landing page, or demo availability. General-education rules remain unchanged without owner approval.

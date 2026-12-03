@@ -1,30 +1,31 @@
-# اصلاح یکپارچهٔ برنامه‌ریز واقعی دانشجو: تطبیق چارت، واحد، مسیر فارغ‌التحصیلی و ذخیرهٔ امن
-**۱ نوامبر ۲۰۲۶ — دامنه: API پرونده/برنامه‌ریز و محاسبهٔ پیشرفت تحصیلی، بدون فرض آیین‌نامهٔ جدید**
+# Exact chart matching and atomic saves in the student planner
 
-## ایرادهایی که باعث پیشنهاد یا برنامهٔ اشتباه می‌شدند
+**Original record: November 1, 2026.** Scope: profile and planner APIs and academic progress calculation. This record does not establish new academic rules.
 
-- `PUT /api/student/plan` و `POST /api/student/plan/select` چارت را فقط با دانشگاه، رشته و ورودی تطبیق می‌دادند؛ اگر پیدا نمی‌شد، **اولین چارت دیتابیس** را جایگزین می‌کردند. واحد، مقطع، نسخهٔ فعال و چند چارت فعال لحاظ نمی‌شدند.
-- گزارش قابل انتخاب بودن گروه‌های برنامه در حالت قبلی فقط با **نیمسال** فیلتر می‌شد، نه واحد دانشگاهی. امکان انتخاب گروه‌های خارج از واحد صحیح یا دو گروه از یک درس در درخواست گروهی وجود داشت.
-- `PUT /api/student/plan` مسیر ذخیرهٔ یک‌جای گروه‌ها بود و در برابر سقف واحد پیکربندی‌شده می‌توانست با مسیر «انتخاب یک گروه» رفتار متفاوتی داشته باشد.
-- ایجاد برنامهٔ خالی هنگام `GET /plan` روی دیسک نوشته می‌شد؛ `POST /plan/select` حتی **پیش از ارزیابی گروه** برنامهٔ خالی می‌ساخت.
-- ذخیرهٔ سبد علاقه‌مندی، مرحلهٔ راهنمای قدم‌به‌قدم، گروه‌های منتخب و اولویت‌ها، اگر دیسک خطا می‌داد، تغییر نیمه‌کاره را در حافظه نگه می‌داشت.
-- `calculateStudentAcademicLimits` نیز از اولین چارت نامرتبط برای شمارش واحدهای تا فارغ‌التحصیلی استفاده می‌کرد و هنگامی که دانشجو گرایش را مشخص نکرده بود، می‌توانست درس‌های همهٔ گرایش‌ها را جمع بزند.
+## What failed
 
-## رفتار مورد انتظار پس از اصلاح
+- `PUT /api/student/plan` and `POST /api/student/plan/select` matched charts by university, major, and entry cohort and fell back to the first chart when no match was found. Campus, degree, active version, and duplicate active charts were not handled correctly.
+- Offering eligibility reports filtered by term but not campus. A batch request could include an offering from another campus or two groups of the same course.
+- Bulk saves could enforce the configured credit cap differently from single-group selections.
+- A read of `GET /plan` wrote an empty plan to disk. `POST /plan/select` could create an empty plan before validating the requested offering.
+- A disk failure could leave unsaved changes in memory for wishlists, guided steps, selected groups, or priorities.
+- `calculateStudentAcademicLimits` could count credits to graduation using the first unrelated chart, or count every track's courses when the student had not chosen a track.
 
-- فقط **یک چارت فعال** با تطبیق دقیق دانشگاه، واحد، مقطع، رشته و ورودی معتبر است؛ چارت اشتباه، حذف‌شده، پیش‌نویس یا چند نسخهٔ فعال، مجوز انتخاب گروه ایجاد نمی‌کند و خطای قابل فهم برمی‌گرداند.
-- انتخاب گروه فقط از همان واحد دانشگاهی، نیمسال معتبر و گزارش ارزیابی مربوط به خود دانشجو انجام می‌شود؛ گروه‌های غیرفعال و تکرار دو گروه از یک درس رد می‌شوند.
-- بروزرسانی گروهی برنامه سقف واحد موجود در تنظیمات آکادمیک را رعایت می‌کند؛ تنها فیلد صریح `isExtraUnit` ملاک خارج‌کردن واحد اضافه است، **نه حدس از نام درس**. هیچ حکم جدید معارف فعال نشده است.
-- `GET /plan` بدون نوشتن رکورد، برنامهٔ خالی اولیه را نشان می‌دهد. انتخاب گروه، تعویض گروه جایگزین، حذف گروه، ذخیرهٔ اولویت‌ها، سبد و مرحلهٔ راهنما از یک مسیر مشترک ذخیرهٔ اتمیکِ تک‌پردازشی استفاده می‌کنند. شکست ذخیره یعنی بازگرداندن دقیق دادهٔ قبلی و پاسخ عمومی ۵۰۳ بدون نشتی مسیر خصوصی.
-- شاخص واحدهای گذرانده/مانده و تشخیص ترم آخر از همان چارت فعالِ یکتا و دروس عمومی یا گرایش **واقعاً انتخاب‌شده** محاسبه می‌شوند؛ چارت نامعلوم نباید آمار ساختگی یا تأیید خودکار ترم آخر ایجاد کند.
-- API حساب دیگر مستقل باقی می‌ماند؛ نتیجهٔ این‌ها همچنان **ابزار برنامه‌ریزی** است، نه ثبت رسمی در آموزشیار.
+## Corrected contract
 
-## آزمون پذیرش
+- Require exactly one active chart that matches the university, campus, degree, major, and entry cohort. A wrong, deleted, draft, or ambiguous chart cannot authorize selecting an offering. Return an understandable error.
+- Select offerings only from the student's own campus, valid term, and evaluation. Reject inactive offerings and selecting two groups of one course.
+- Bulk saves respect the existing configured credit cap. Only explicit `isExtraUnit` determines whether a course is outside that cap; do not infer it from the course name. No new general-education rule is enabled.
+- `GET /plan` can display an empty initial plan without writing a record. Selecting an offering, switching to a fallback, removing an offering, and saving priorities, wishlists, and guided progress use the same single-process atomic save mechanism. If saving fails, restore the previous data exactly and return a generic HTTP 503 without leaking the private path.
+- Calculate completed and remaining credits and final-term status from that one matching active chart and the courses shared by all tracks or assigned to the student's selected track. Do not invent progress or confirm final-term status when the chart is unknown.
+- Keep accounts isolated. The planner does not perform official university registration.
 
-تست‌های HTTP با کاربران، واحدها، گروه‌ها، چارت‌ها و توکن‌های مصنوعی: رد گروه واحد دیگر، رد چارت ورودی دیگر، draft/چارت تکراری، رد دو گروه از یک درس، جابه‌جایی معتبر بین گروه‌های جایگزین، عدم ساخت برنامهٔ خالی روی GET، عدم ایجاد phantom plan هنگام خطای API، rollback پس از خطای `db.save()` برای گروه‌ها، اولویت‌ها، سبد و مرحلهٔ راهنما، و تفکیک کاربران.
+## Acceptance
 
-همچنین تست محاسبهٔ پیشرفت تحصیلی باید تأیید کند چارت واحد دیگر/گرایش انتخاب‌نشده/دروس خارج از چارت در شمارش وارد نمی‌شوند. تست کامل TypeScript/Vitest/Build روی SHA دقیق PR و مجدداً روی SHA Merge در `main` الزامی است.
+Use synthetic users, campuses, groups, charts, and tokens to cover rejecting another campus or cohort; rejecting a draft, duplicate active charts, or two groups of one course; changing to an allowed alternative group; confirming that a read or a failed selection leaves no phantom plan; rolling back changes to groups, priorities, the wishlist, and guided progress after `db.save()` fails; and ensuring plans are isolated by account.
 
-### مرزهای باقی‌مانده
+Progress tests must exclude a chart from another campus, courses from an unselected track, and courses outside the chart. Run TypeScript, Vitest, and the build on the exact PR commit and again on the merge commit if accepted into `main`.
 
-**قبل از اعمال قوانین معارف دانشگاه آزاد کارشناسی پیوستهٔ غیرپزشکی، مالک باید جزئیات، استثناها و چیدمان را توضیح دهد و تأیید کند.** این اصلاح صرفاً تطبیق داده و حفظ امنیت برنامه است؛ اعتبار قوانین آموزشی در نهایت به تنظیمات و تأیید دانشگاه وابسته است. کار با دیتابیس تک‌پردازشی JSON برای انتشار عمومی پرترافیک نیازمند آزمون بار و مهاجرت تراکنشی جداگانه است. اتصال سرور فعلی، کلیدها و مخزن تکین تغییر نمی‌کنند.
+## Remaining boundaries
+
+The owner must clarify and approve the scope, exceptions, and structure of Islamic Azad University's general-education rules for continuous nonmedical undergraduate degrees before enabling them. This change only aligns academic data and protects plan saves. Academic policy still depends on configuration and official university sources. A high-traffic public rollout needs separate load testing and a transactional datastore migration; the JSON database is single-process. The current server connection, credentials, and other repositories did not change.

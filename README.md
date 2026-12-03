@@ -1,98 +1,66 @@
-# درس‌چین | DarsChin
+# DarsChin | درس‌چین
 
-> **پروژه‌ای ایرانی، فارسی‌محور و متن‌باز با مجوز MIT؛ اطلاعات و سرور هر نصب مستقل و خصوصی هستند.** سورس عمومی به معنی عمومی‌بودن حساب‌ها، داده‌های دانشجویان یا دسترسی به سرور مالک نیست. برای جزئیات به [راهنمای نصب مستقل](docs/SELF_HOSTING_OPEN_SOURCE_FA.md) مراجعه کنید.
+DarsChin is a Persian-first Iranian course-planning app, released under the [MIT License](LICENSE). The source is public; accounts, student data, credentials, backups, and every installation's server remain private. See the [self-hosting guide](docs/SELF_HOSTING_OPEN_SOURCE_FA.md).
 
-**هشدار مهم امنیتی:** در تاریخچهٔ قدیمی Git و برخی ارجاع‌های درخواست‌های ادغام، داده‌های حساس وجود داشته است. فایل‌های مشکل‌دار از نسخهٔ فعلی حذف شده‌اند، اما پاک‌سازی تاریخچه و تعویض اعتبارنامه‌های احتمالیِ افشاشده هنوز نیازمند اقدامات مالک و هماهنگی پشتیبانی GitHub است. از اعتبارنامه‌های قدیمی استفاده نکنید. [پروندهٔ باز امنیتی](https://github.com/mohammadrezamie/DarsChin/issues/4)
+**Security notice:** Older Git history and some pull request references contained sensitive material. The affected files are no longer in the current tree. Historical cleanup and any necessary credential rotation still require action from the owner and GitHub Support. Do not reuse old credentials. See [the open security incident](https://github.com/mohammadrezamie/DarsChin/issues/4).
 
-## درس‌چین چیست؟
+## What DarsChin does
 
-درس‌چین دستیار دانشجویان ایرانی برای شناخت چارت رشته، بررسی سوابق و پیش‌نیازها، اولویت‌بندی دروس، مقایسهٔ گروه‌های ارائه‌شده، مدیریت آماده‌باش انتخاب واحد و ساخت برنامهٔ هفتگی است. این سامانه به مدیران مجاز هم در تنظیم چارت و نیازسنجی دروس کمک می‌کند. **درس‌چین آموزشیار نیست، ثبت رسمی واحد انجام نمی‌دهد و اعلام نیاز به معنی تضمین ارائهٔ درس نیست.**
+Students can find their curriculum, review passed courses and requirements, rank courses and sections, build a weekly schedule, and prepare a manual registration queue. Authorized administrators can maintain curricula and run course-demand surveys. **DarsChin does not submit official course registrations or guarantee that requested courses will be offered.**
 
-فناوری‌ها: **React، TypeScript و Vite** در رابط کاربری، **Node.js و Express** برای API، **Vitest** برای آزمون و افزونهٔ مرورگر برای دریافت دادهٔ ارائه‌ها از منبع مجاز. منطق تحصیلی باید مستقل از افزونه و منبع ورود داده باقی بماند.
+The frontend uses React, TypeScript, and Vite. The API uses Node.js and Express; tests use Vitest. The optional browser extension is an intake tool, not a dependency of the academic rules engine. Its legacy Educationalyar workflow is not evidence of live Me'yar support. Intake must use authorized sources, and submitted data is subject to validation and administrator review before it becomes an official offering.
 
-**نشانی دموی فرانت‌اند، وابسته به وضعیت استقرار:** https://dars-chin.vercel.app
+## Frontend demo
 
-## دموی قابل آزمایش بدون حساب
+The [frontend demo](https://dars-chin.vercel.app) depends on preview availability. The initial prototype uses synthetic examples for undergraduate Electrical Engineering at Islamic Azad University's Science and Research Branch. Demo records, accounts, instructors, seat counts, and eligibility results are not official.
 
-پایلوت اولیه برای **کارشناسی مهندسی برق دانشگاه آزاد اسلامی، واحد علوم و تحقیقات** تعریف شده است. اطلاعات درس، استاد، ظرفیت، نتایج ارزیابی و حساب‌های محیط نمایشی **ساختگی و غیررسمی** هستند.
+- `/demo`: interactive course planner.
+- `/demo/student`: student workspace with synthetic data.
+- `/demo/admin`: synthetic administrator workspace; does not grant real privileges.
 
-- `/demo/student`: محیط آزمایشی دانشجو، بدون دسترسی به حساب واقعی یا سرور اصلی.
-- `/demo/admin`: محیط آزمایشی مدیر با دادهٔ ساختگی؛ هیچ مجوز مدیریتی واقعی ایجاد نمی‌کند.
-- `/demo`: برنامه‌ریز تعاملی انتخاب واحد.
+The demo illustrates the right-to-left interface, the weekly timetable, missing or out-of-range class times, and light, dark, and system themes. See the [pilot guide](docs/PILOT_LAUNCH_FA.md). A successful frontend preview does not demonstrate a working or tested Express API.
 
-در محیط نمایشی جدول هفتگی پیوستهٔ ۷ تا ۲۰، کلاس‌های خارج از محدوده یا بدون ساعت، حالت روز/شب/سیستم و ناوبری راست‌به‌چپ قابل بررسی‌اند. جزئیات: [راهنمای پایلوت و راه‌اندازی](docs/PILOT_LAUNCH_FA.md).
+## Local development
 
-## قابلیت‌ها و مرزهای اعتماد
-
-- **آماده‌باش و برنامه‌ریز:** اولویت دروس و گروه‌های جایگزین، بررسی صلاحیت در سرور، تداخل ساعت کلاس و امتحان و حسابرسی محدودهٔ چارت/واحد/ورودی.
-- **نیازسنجی:** فرم‌های مناسب ورودی و رشته، پاسخ‌های دانشجو و گزارش‌های دارای کنترل دسترسی؛ نیازسنجی با انتخاب واحد رسمی متفاوت است.
-- **افزونهٔ آموزشیار:** جمع‌آوری اطلاعات عمومیِ قابل دسترس از صفحات مجاز. دادهٔ افزونه پس از اعتبارسنجی در **صف بررسی مدیر** قرار می‌گیرد؛ دادهٔ خام دانشجو نباید خودکار به ارائهٔ رسمی تبدیل شود.
-- **مرکز پیامک:** برای ورود، بازیابی و نیازپرداز؛ رمز سرویس پیامک فقط روی سرور خصوصی ذخیره می‌شود.
-- **کپچا:** در صورت فعال‌بودن Turnstile، توکن روی سرور بررسی می‌شود؛ در غیر این صورت کپچای SVG یک‌بارمصرفِ سمت سرور استفاده می‌شود. تیک نمایشیِ کلاینت به‌تنهایی محافظت ایجاد نمی‌کند. پیش از انتشار برای دانشجویان، دسترسی از داخل ایران و رفتار ضدربات را واقعاً امتحان کنید.
-
-راهنماهای مرتبط: [مرکز پیامک و کپچا](docs/TAKIN_REFERENCE_SMS_CAPTCHA_FA.md)، [دریافت امن اطلاعات آموزشیار](docs/EDUCATIONALYAR_IMPORT_REVIEW_FA.md)، [برنامهٔ تجربهٔ دانشجو](docs/STUDENT_GUIDED_JOURNEY_REQUIREMENTS_FA.md).
-
-## نصب محلی توسعه
-
-پیش‌نیاز: Node.js نسخهٔ ۲۲ یا جدیدتر و [Bun](https://bun.sh). فایل قفل معتبر پروژه **`bun.lock`** است. برای نصب وابستگی از فایل قفل استفاده کنید.
+Use Node.js 22 or later and [Bun](https://bun.sh). Install from the committed `bun.lock`:
 
 ```bash
 bun install --frozen-lockfile
 cp .env.example .env
-# یک JWT_SECRET تصادفی و اختصاصی در فایل خصوصی .env تعیین کنید.
+# Put a fresh JWT secret into the private local .env file.
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 bun run dev
 ```
 
-مقدار تولیدشده را فقط در فایل محلیِ رهگیری‌نشده وارد کنید؛ آن را در Git، Issue یا پیام عمومی منتشر نکنید. رمز مالک، کلید بازیابی، پیامک و CAPTCHA را برای هر نصب جداگانه و خارج از مخزن تنظیم کنید. هیچ کلید آزمایشی را در محیط واقعی استفاده نکنید.
-
-### آزمون، ساخت و بررسی API
+Keep these values out of Git, issues, and public messages. Configure separate owner, recovery, SMS, and CAPTCHA credentials for each installation. Never use test keys in production.
 
 ```bash
-bun run verify
-bun run build
-bun run smoke:api
+bun run qa:full
 bun run repo:check
 ```
 
-`bun run verify` شامل نصب قفل‌شده، TypeScript، آزمون‌های Vitest و ساخت کامل پروژه است. آزمون‌ها با رمزهای مصنوعی و دیتابیس ایزوله اجرا می‌شوند. ساخت، خروجی فرانت‌اند، افزونه و سرور را تولید می‌کند. آزمون دود API فقط برای محیط جداگانهٔ آزمایش و پس از ساخت است. **سبزشدن دموی Vercel به معنی فعال یا آزموده‌شدن API واقعی نیست.**
+`qa:full` runs the documentation and public-source checks, frozen installation, TypeScript, Vitest, production build, and the isolated API smoke test. The build produces web, extension, and server artifacts. Tests use synthetic data and throwaway credentials. See [development and QA](docs/DEVELOPMENT.md).
 
-## ساختار مخزن
+## Repository layout
 
-| پوشه | کاربرد |
+| Path | Purpose |
 | --- | --- |
-| `src/` | رابط کاربری و منطق دامنهٔ دانشجو |
-| `server/` | API، احراز هویت، امنیت، اعتبارسنجی و ذخیره‌سازی |
-| `extension/` | افزونهٔ مرورگر و فهرست فایل‌های مجاز انتشار |
-| `public/` و `assets/` | دارایی‌های عمومی |
-| `scripts/` | ابزار توسعه، آزمون و ساخت |
-| `tests/` | آزمون‌های خودکار و رگرسیون |
-| `docs/` | مستندات رسمی فارسیِ محصول و توسعه |
-| `deploy/` | الگوهای استقرار؛ نه گواه استقرار انجام‌شده |
+| `src/` | Application UI and academic domain logic |
+| `server/` | API, authentication, security, validation, and persistence |
+| `extension/` | Optional browser intake extension and public asset allowlist |
+| `public/` and `assets/` | Public assets |
+| `scripts/` and `tests/` | Build and QA tooling and regression tests |
+| `docs/` | Documentation and historical decisions |
+| `deploy/` | Deployment examples, not evidence of a live deployment |
 
-## نصب مستقل و محدودیت‌های سرور
+## Trust and deployment boundaries
 
-هر فرد می‌تواند تحت شرایط [مجوز MIT](LICENSE) یک نسخهٔ مستقل نصب کند؛ این کار هیچ مجوزی برای دسترسی به سرور یا دادهٔ مالک ایجاد نمی‌کند. `"private": true` در `package.json` تنها از انتشار ناخواستهٔ بسته در npm جلوگیری می‌کند و خصوصی‌بودن GitHub را تعیین نمی‌کند.
+Demand surveys are not enrollment. Section selection and conflicts are checked by the server, within the student's campus, cohort, and curriculum scope. Turnstile, where configured, must be verified server-side; otherwise the application uses a one-time server-generated SVG challenge. A client-side checkbox alone is not protection. Verify challenge delivery and SMS behavior in an authorized staging environment before onboarding students.
 
-برای محدودکردن API یک نصب مستقل به مالک، گزینهٔ `DARSCHYN_ACCESS_MODE=owner_only` با اعتبارنامهٔ معتبر قابل استفاده است؛ این گزینه صفحات استاتیک و دموی عمومی را مخفی نمی‌کند و در صورت نیاز باید محدودیت وب‌سرور هم اعمال شود.
+The `DARSCHYN_ACCESS_MODE=owner_only` option can restrict an installation's API but does not hide static pages or the public demo. The current JSON database is not suitable for multiple writing processes. Follow the [deployment and rollback guide](docs/DEPLOYMENT.md), [shared VPS rules](docs/VPS_SHARED_DOMAIN_FA.md), and [security policy](SECURITY.md). Do not change an existing shared server or start a second reverse proxy without separate authorization. A frontend-only GitHub Pages preview is available only after the owner enables it and its manual workflow succeeds; see the [Pages preview guide](docs/GITHUB_PAGES_PREVIEW_FA.md).
 
-در سرور اختصاصی می‌توان از فایل‌های Docker Compose و پروکسی مناسب استفاده کرد؛ **روی VPS مشترک با تکین و Nginx موجود، Caddy دوم را اجرا نکنید و اتصال فعلی سرور را تغییر ندهید.** استقرار تازه فقط پس از اجازهٔ جداگانه، آزمون، بکاپ و بررسی HTTPS مجاز است. پایگاه دادهٔ JSON فعلی برای چند پردازش نویسنده مناسب نیست.
+Do not commit real student information, completed environment files, private imports, credentials, backups, logs, or generated archives. Test the exact PR commit and verify the resulting `main` commit after merge. Report what actually ran and what remains unverified.
 
-راهنماها: [نصب مستقل و به‌روزرسانی](docs/SELF_HOSTING_OPEN_SOURCE_FA.md)، [VPS مشترک](docs/VPS_SHARED_DOMAIN_FA.md)، [استقرار و بازگشت](docs/DEPLOYMENT.md).
+## Contributing and language
 
-## امنیت و داده‌های شخصی
-
-فقط دادهٔ ساختگی یا داده‌ای را که استفاده از آن صریحاً مجاز شده است، در توسعه به‌کار ببرید. فایل `.env` تکمیل‌شده، دادهٔ دانشجو، دیتابیس محلی، خروجی آموزشیار، بکاپ، لاگ، رمز و توکن **هرگز نباید در Git قرار گیرد**. محتوای ورودی افزونه غیرقابل اعتماد است و باید در سرور اعتبارسنجی شود.
-
-درخواست‌های ادغام باید روی SHA دقیق تست شوند و پس از ادغام، `main` دوباره بررسی شود. خطاهای باقی‌مانده و مواردی که تست نشده‌اند صریح گزارش شوند؛ ادعای بی‌نقص بودن سامانه یا بسته‌شدن پروندهٔ امنیتی بدون شواهد ممنوع است.
-
-**شروع مطالعه:** [فهرست کامل مستندات](docs/INDEX.md)، [راهنمای مشارکت](CONTRIBUTING.md)، [سیاست امنیت](SECURITY.md)، [دفتر تصمیمات مالک](docs/OWNER_DECISIONS_FA.md)، [اقدامات شخصی مالک](docs/OWNER_SECURITY_ACTION_CHECKLIST_FA.md).
-
-## زبان و هویت پروژه
-
-درس‌چین محصولی **ایرانی و فارسی‌محور** است. متن تازه و ویرایش‌شدهٔ مستندات، توضیح درخواست‌های ادغام و متن‌های راهنمای کاربر باید به فارسی روان باشند. نام فایل‌ها، دستورات برنامه‌نویسی، شناسه‌ها و متن رسمی مجوز MIT برای حفظ سازگاری فنی/حقوقی تغییر داده نمی‌شوند. [استاندارد دائمی زبان فارسی](docs/PERSIAN_DOCUMENTATION_STANDARD_FA.md).
-
-
-## پیش‌نمایش رابط کاربری روی GitHub Pages
-
-پس از فعال‌سازی توسط صاحب ریپو و اجرای موفق گردش کار دستی، نسخهٔ صرفاً نمایشی درس‌چین بدون بک‌اند قابل مشاهده است. [راهنمای فارسی راه‌اندازی و محدودیت‌های امنیتی](docs/GITHUB_PAGES_PREVIEW_FA.md).
+The application and its help content remain Persian-first and right-to-left. Write new GitHub documentation, issues, pull request descriptions, and development records in English. Preserve Persian UI strings, test fixtures, and historical source material. See the [publication policy](docs/GITHUB_PUBLICATION_LANGUAGE.md), [contribution guide](CONTRIBUTING.md), [documentation index](docs/INDEX.md), and [owner decision log](docs/OWNER_DECISIONS_FA.md).

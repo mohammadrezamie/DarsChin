@@ -1,6 +1,6 @@
 # فهرست رسمی مستندات فارسی درس‌چین
 
-**درس‌چین یک محصول ایرانی و فارسی‌محور است.** متن مستندات مخزن و توضیح‌های توسعه از ۱ نوامبر ۲۰۲۶ طبق [استاندارد دائمی فارسی‌نویسی](PERSIAN_DOCUMENTATION_STANDARD_FA.md) باید فارسی باشند؛ نام قراردادها و دستورهای فنی و متن مجوز MIT تغییر نمی‌کنند.
+**Current GitHub authoring policy:** [Write new GitHub material in English](GITHUB_PUBLICATION_LANGUAGE.md). DarsChin remains Persian-first. The Persian index below preserves existing documents and historical links.
 
 **تصمیم مالک:** سورس پروژه با مجوز MIT متن‌باز است، اما داده‌ها و دسترسی سرور نصب‌کننده‌ها مستقل و خصوصی باقی می‌مانند. [راهنمای نصب و به‌روزرسانی مستقل](SELF_HOSTING_OPEN_SOURCE_FA.md).
 
@@ -13,7 +13,7 @@
 | --- | --- |
 | **تحول سراسری UI و UX: پالت فیروزه‌ای، یشمی و زعفرانی برای روز/شب، صفحهٔ اول و پنل‌ها** | [VISUAL_IDENTITY_TURQUOISE_SAFFRON_20261102_FA.md](VISUAL_IDENTITY_TURQUOISE_SAFFRON_20261102_FA.md) |
 | **آغاز امن راهنمای دانشجو بدون ساخت پروندهٔ حدسی دانشگاه و رشته** | [STUDENT_FIRST_PROFILE_EXPLICIT_ONBOARDING_20261101_FA.md](STUDENT_FIRST_PROFILE_EXPLICIT_ONBOARDING_20261101_FA.md) |
-| **الزام دائمی فارسی‌بودن مستندات و حفظ هویت ایرانی محصول** | [PERSIAN_DOCUMENTATION_STANDARD_FA.md](PERSIAN_DOCUMENTATION_STANDARD_FA.md) |
+| Previous publication policy (historical) | [PERSIAN_DOCUMENTATION_STANDARD_FA.md](PERSIAN_DOCUMENTATION_STANDARD_FA.md) |
 | **هماهنگی تداخل‌سنج دانشجو با سرور** | [PLANNER_UI_SERVER_COLLISION_PARITY_20261101_FA.md](PLANNER_UI_SERVER_COLLISION_PARITY_20261101_FA.md) |
 | **امن‌سازی صف اولویت/گروه جایگزین و جلوگیری از تأیید قانون ناقص پیش‌نیاز** | [PRIORITY_FALLBACK_COHORT_AND_FAIL_CLOSED_RULES_20261101_FA.md](PRIORITY_FALLBACK_COHORT_AND_FAIL_CLOSED_RULES_20261101_FA.md) |
 | **مسدودسازی مسیر مستقیم نشت فایل‌های اضافی افزونه/دموی آموزشیار** | [PUBLIC_STATIC_ALLOWLIST_SECURITY_20261101_FA.md](PUBLIC_STATIC_ALLOWLIST_SECURITY_20261101_FA.md) |

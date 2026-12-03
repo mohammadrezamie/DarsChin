@@ -4,7 +4,7 @@
 
 ## قبل از شروع هر نوبت
 
-ابتدا [دستورالعمل عامل‌ها](../AGENTS.md)، [دفتر تصمیمات مالک](OWNER_DECISIONS_FA.md)، [استاندارد فارسی‌نویسی](PERSIAN_DOCUMENTATION_STANDARD_FA.md) و [منشور امنیت](PERMANENT_SECURITY_POLICY_FA.md) را بخوانید. هر دستور جدید مالک باید با تاریخ، شناسهٔ پایدار، وضعیت واقعی، اولویت، وابستگی و PR/Issue مرتبط ثبت شود؛ حتی اگر پیاده‌سازی به تعویق افتاده باشد. ثبت یک برنامه در چت یا شاخهٔ ادغام‌نشده به معنی ثبت در `main` نیست.
+ابتدا [دستورالعمل عامل‌ها](../AGENTS.md)، [دفتر تصمیمات مالک](OWNER_DECISIONS_FA.md)، [GitHub publication policy](GITHUB_PUBLICATION_LANGUAGE.md) و [منشور امنیت](PERMANENT_SECURITY_POLICY_FA.md) را بخوانید. هر دستور جدید مالک باید با تاریخ، شناسهٔ پایدار، وضعیت واقعی، اولویت، وابستگی و PR/Issue مرتبط ثبت شود؛ حتی اگر پیاده‌سازی به تعویق افتاده باشد. ثبت یک برنامه در چت یا شاخهٔ ادغام‌نشده به معنی ثبت در `main` نیست.
 
 ## نصب و آزمون محلی
 
@@ -38,7 +38,7 @@ bun run qa:full
 - [ ] نتیجهٔ **واقعی** TypeScript، Vitest، Build و API روی SHA دقیق ثبت شده است.
 - [ ] تغییرات امنیت/احراز هویت/دیتابیس با آزمون منفی و خطای دیسک پوشش دارند.
 - [ ] فرانت‌اند و API جداگانه آزمایش شده‌اند؛ موفقیت Vercel جای اجرای Express نیست.
-- [ ] سند فارسی مربوطه، `README.md` و دفتر تغییرات در صورت لزوم به‌روز هستند.
+- [ ] Relevant documentation, `README.md`, and the decision log are updated in English where applicable.
 
 ## وقتی Actions در دسترس نیست
 
@@ -48,6 +48,6 @@ bun run qa:full
 
 در گزارش ۲۳ سپتامبر ۲۰۲۶، ایندکس Graphify مبتنی بر کامیت `61837f9` بوده است. این فقط **شاهد تاریخی** است؛ پیش از اتکا به تحلیل وابستگی، باید ایندکس و SHA اکنون بررسی شوند. Graphify جای آزمون اجراشده را نمی‌گیرد.
 
-## تعهد زبان
+## GitHub authoring language
 
-همهٔ متن‌های راهنما و توضیح‌های PR به فارسی نوشته شوند؛ نام فایل، دستور قابل اجرا، متن حقوقی `LICENSE` و قرارداد فنی تغییر نکند.
+New repository documentation and PR descriptions are English. The application and its UI help stay Persian. Preserve file paths, executable commands, technical contracts, and the legal `LICENSE`. See the [publication policy](GITHUB_PUBLICATION_LANGUAGE.md).

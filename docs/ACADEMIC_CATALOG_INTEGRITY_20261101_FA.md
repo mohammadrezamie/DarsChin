@@ -1,29 +1,29 @@
-# یکپارچگی و ایمنی کاتالوگ دانشگاه، واحد، نیمسال و درس — ۱ نوامبر ۲۰۲۶
+# Academic catalog integrity: universities, campuses, terms, and courses
 
-**مخاطب:** توسعه‌دهنده و مدیر سامانه؛ این سند قواعد حفظ سوابق است و هیچ مقررهٔ تحصیلی جدید، خصوصاً معارف، وضع نمی‌کند.
+**Original record: November 1, 2026.** Audience: developers and system administrators. These safeguards protect existing records; they do not establish academic or general-education rules.
 
-## خطرهای قبلی
+## What failed
 
-- درخواست‌های ساخت/ویرایش بسیاری از داده‌های پایه بدون بررسی نوع ورودی مستقیماً به `trim()` یا `Number()` می‌رفتند؛ کد درس با واحد `NaN` یا نیمسال با شمارهٔ دلخواه می‌توانست به فهرست اضافه شود.
-- عملیات ساخت/ویرایش/حذف در صورت شکست `db.save()`، وضعیت نیمه‌تمام را در حافظه حفظ می‌کردند و محاسبهٔ چارت، پیش‌نیاز و برنامهٔ دانشجو را مختل می‌کردند.
-- حذف واحد دانشگاهی بدون بررسی چارت‌ها، پرونده‌های دانشجو و ارائه‌های مرتبط انجام می‌شد.
-- حذف درس فقط سمت مقصدِ قوانین پیش‌نیازی را بررسی می‌کرد؛ درس مورد استفاده در **عبارت منبعِ تو در توی پیش‌نیاز** ممکن بود حذف شود و قانون موجود شکسته بماند.
-- گرایش انتخاب‌شده به‌عنوان علاقه‌مندی دانشجو، کدهای تکراری، سال/نیمسال تکراری و جابه‌جایی واحد مرتبط به دانشگاه دیگر به‌اندازهٔ کافی محافظت نمی‌شدند.
+- Create and edit routes sent some unvalidated values straight to `trim()` or `Number()`. Courses could therefore have `NaN` credits, and terms could have arbitrary numbers.
+- Failed `db.save()` calls could leave partial creates, edits, or deletions in memory and affect chart, prerequisite, and student-plan calculations.
+- Campus deletion did not account for related charts, student profiles, or offerings.
+- Course deletion checked only the target of prerequisite rules. Deleting a course used within a nested prerequisite expression could break the existing rule.
+- Student track interests, duplicate codes and terms, and transferring referenced campuses to another university were insufficiently protected.
 
-## اصلاحات
+## Safeguards
 
-1. **تراکنش منطقی بر پایهٔ JSON تک‌پردازشی:** ایجاد/ویرایش/حذف استان، دانشگاه، واحد، مقطع، رشته، گرایش، سال ورود، نیمسال و درس از یک `writeCatalog` مشترک استفاده می‌کند؛ بعد از اعتبارسنجی، تغییرات و یک `db.save()` ثبت می‌شوند. شکست نوشتن، snapshot کل مجموعه‌های تغییرکرده را در حافظه برمی‌گرداند و پاسخ ۵۰۳ عمومی می‌دهد.
-2. **اعتبارسنجی قطعی:** عنوان، کد و دامنهٔ طول رشته؛ سال عدد صحیح چهاررقمی؛ شمارهٔ نیمسال ۱/۲/۳؛ واحد درس محدود و متناهی و واحد عملی حداکثر برابر کل واحد؛ دسته‌بندی شناخته‌شده و `isExtraUnit` فقط Boolean. از ایجاد کدهای تکراری جلوگیری می‌شود.
-3. **حفاظت ارتباطات:** دانشگاه وابسته و واحد دارای چارت/پروفایل/ارائه/نیازسنجی/Sync Job به‌جای حذف دائمی، غیرفعال می‌شوند؛ انتقال واحد وابسته به دانشگاه دیگر بدون مهاجرت تأییدشده ممنوع است. حذف گرایشی که در `desiredTrackIds` دانشجو ثبت شده ممنوع است.
-4. **پیش‌نیازهای تو در تو:** حذف درسِ منبع یا مقصد هر عبارت قانون پیش‌نیاز/هم‌نیاز، و درس مرتبط با چارت/سوابق/صف تطبیق، رد می‌شود. هیچ قانون جدیدی اضافه نشده است.
-5. **شفافیت داده:** `isExtraUnit` هنگام ساخت درس نیز، فقط وقتی صریحاً داده شده باشد، ذخیره می‌شود؛ تشخیص استثنا از روی نام درس ممنوع است.
+1. **One logical write in the single-process JSON datastore.** Creating, editing, or deleting a province, university, campus, degree, major, track, entry year, term, or course uses the shared `writeCatalog` helper. Validate first, then save once with `db.save()`. If the save fails, restore a snapshot of all affected in-memory collections and return a generic HTTP 503.
+2. **Validate fields and reject duplicates.** Check title, code, and string length, require a four-digit whole year and term number 1, 2, or 3, require finite course credits in range with practical credits no higher than total credits, recognize the category, and accept only a Boolean for `isExtraUnit`. Reject duplicate codes.
+3. **Protect references.** Deactivate a referenced university or a campus with a chart, profile, offering, demand survey, or sync job rather than permanently deleting it. Moving a referenced campus to another university requires an approved migration. Do not delete a track recorded in a student's `desiredTrackIds`.
+4. **Protect nested prerequisites.** Reject deleting a course used as a rule target or anywhere in a prerequisite/corequisite expression, or referenced by a chart, transcript, or course-matching queue. This adds no academic rule.
+5. **Do not infer exceptions from names.** Store `isExtraUnit` on course creation only if explicitly supplied. Course names do not establish an exception.
 
-## آزمون‌های پذیرش
+## Acceptance and operational limits
 
-در `tests/academic-catalog-atomic-integrity.test.ts` با دادهٔ مصنوعی و Supertest: ورودی نامعتبر و تکراری، ایجاد و ویرایش `isExtraUnit`، شکست دیسک و rollback، حذف ممنوعِ منبع nested prerequisite، غیرفعال‌سازی امن واحد با پرونده/چارت، ممنوعیت انتقال واحد وابسته، محدودیت گرایش مورد علاقه و حفظ تک‌نیمسال جاری همراه با rollback. تست‌های سابق CRUD و کل `bun run verify` باید روی SHA PR و SHA main سبز باشند.
+`tests/academic-catalog-atomic-integrity.test.ts` uses Supertest and synthetic data for invalid and duplicate inputs; creating and editing `isExtraUnit`; disk failure and rollback; protecting nested-rule source courses; safe deactivation and rejection of moving referenced campuses; track-interest protection; and preserving exactly one current term across rollback. Existing CRUD tests and `bun run verify` must pass on the PR revision and accepted main revision.
 
-**محدودیت:** ذخیرهٔ JSON هنوز تراکنش چندپردازشی نیست؛ آرشیو داده‌های واقعی، مهاجرت ساختار و پاک‌سازی سوابق فقط با برنامهٔ جداگانه و تأیید صاحب محیط انجام می‌شود. اتصال موجود VPS و پروژهٔ تکین دست‌نخورده باقی می‌مانند. [سند دائمی امنیت](PERMANENT_SECURITY_POLICY_FA.md) و [چک‌لیست مالک](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) معتبرند.
+JSON is not a multiprocess transactional database. Real data archival, data-model migration, and record cleanup need separate plans and authorization from the environment owner. The existing VPS connection and other projects were not changed. See the [standing security policy](PERMANENT_SECURITY_POLICY_FA.md) and [owner security checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md).
 
-## سازگاری نوع واحد با پنل مدیریت
+## Campus-type compatibility
 
-رابط فعلی مدیر از `PROVINCE_UNIT`، `COMPREHENSIVE_INDEPENDENT` و `INTERNATIONAL` استفاده می‌کند. پیش‌تر TypeScript فقط سه مقدار قدیمی را می‌شناخت؛ تعریف مشترک `UnitType` و اعتبارسنجی API با گزینه‌های واقعی فرم هماهنگ شد. گزینه‌های قدیمی `INDEPENDENT_UNIT` و `SPECIAL_UNIT` برای سازگاری دادهٔ قبلی حذف نشدند. این تغییر نوع‌داده/اعتبارسنجی است، نه افزودن منوی جدید یا مقررات دانشگاهی.
+The management form uses `PROVINCE_UNIT`, `COMPREHENSIVE_INDEPENDENT`, and `INTERNATIONAL`. The shared `UnitType` and API validation were aligned with those form options; keep `INDEPENDENT_UNIT` and `SPECIAL_UNIT` for existing data. This only aligns types and validation, without adding menus or regulations.

@@ -1,44 +1,33 @@
-# پژوهش و رتبه‌بندی منابع آیین‌نامه‌ای دانشگاه آزاد — ۲۰۲۶/۱۰/۲۵
+# Islamic Azad University regulation source review
 
-> کاربر تأکید کرده **پیش‌نیاز/هم‌نیاز و حداقل واحد گذرانده‌شدهٔ هر درس برای هر رشته/ورودی متفاوت و تنظیم‌پذیر است** و نباید از او تعداد ثابت واحد کارآموزی/پروژه پرسید. دامنهٔ فاز نخست کارشناسی مهندسی برق واحد علوم و تحقیقات است، اما تنظیمات به چارت اختصاص دارند. مرجع تصمیم [OWN-022 و OWN-023](OWNER_DECISIONS_FA.md).
+**Original review: October 25, 2026.** This English edition preserves the dated findings; it does not reverify the sources or establish current regulation.
 
-## منابع بررسی‌شده و محدودیت استناد
+[Owner decisions OWN-022 and OWN-023](OWNER_DECISIONS_FA.md) require prerequisites, corequisites, and minimum completed credits to be configurable for every course by major and entry cohort. Do not ask the owner for fixed internship or project credit rules. The initial pilot scope is undergraduate Electrical Engineering at the Science and Research Branch, but the settings belong to each chart.
 
-1. **دفترچه رسمی پذیرش کارشناسی پیوسته ۱۴۰۴–۱۴۰۵ دانشگاه آزاد** (نسخه منتشرشده توسط مرکز سنجش، پذیرش و فارغ‌التحصیلی، آینهٔ PDF خارج از سایت رسمی):
-   https://irantahsil.org/wp-content/uploads/2025/08/کارشناسی-پیوسته.pdf
-   - بیان می‌کند واحدهای درسی براساس *مصوبات شورای عالی برنامه‌ریزی* تعیین و اعلام می‌شوند و رعایت ضوابط دانشگاه و واحد مربوط لازم است.
-   - **دفترچه پذیرش ≠ متن کامل آخرین آیین‌نامهٔ انتخاب واحد**؛ بر اساس آن هیچ پیش‌نیاز یا مقدار ویژهٔ کارآموزی/پروژه تعیین نمی‌کنیم. نسخه رسمی اصل PDF و اعتبار برای ورودی/نیمسال باید راستی‌آزمایی شود.
-2. **اطلاع‌رسانی روابط عمومی واحد دانشگاه آزاد بروجرد** دربارهٔ انتخاب واحد و رعایت پیش‌نیاز/هم‌نیاز مطابق چارت:
-   https://www.t.me/s/priaub?q=%23منتشر_کنید
-   - شاهد عملی تفاوت چارت‌هاست؛ مصوبهٔ جامع قابل اعمال در همهٔ واحدها نیست.
-3. **نسخهٔ قدیمی آیین‌نامهٔ آموزشی دانشگاه آزاد** روی وبلاگ روابط عمومی:
-   https://publicrelationsiau.blogfa.com/post/25/
-   - مواد تاریخی دربارهٔ نظام واحدی، دروس پایه/اصلی/تخصصی، انتخابی/الزامی، پیش‌نیاز، سنوات، مشروطی و معادلسازی موجود است.
-   - **نامعتبر برای استنتاج خودکار قانون جاری** مگر با بررسی شمارهٔ بخشنامه و تاریخ اجرا از دانشگاه آزاد. این سند قدیمی است؛ در پنل به‌عنوان «مرجع نیازمند بازبینی» قابل نگهداری است، نه وضعیت مصوب.
-4. **آیین‌نامه یکپارچه وزارت علوم ویژه دانشگاه‌های دولتی سطح ۱ و ۲**:
-   https://www.ekhtebar.ir/آییننامه-دورههای-تحصیلی-کاردانی-ک/
-   - شمول آن با آزاد **اثبات نشده**؛ قوانینش نباید بی‌مدرک برای درس‌چینِ دانشگاه آزاد استفاده شوند.
+## Sources reviewed and limits
 
-**نتیجهٔ پژوهش:** دسترسی قابل‌استناد به نسخهٔ به‌روز، جامع و دارای شمارهٔ ابلاغِ آیین‌نامهٔ آموزشی دانشگاه آزاد (برای مهندسی برق علوم و تحقیقات، ورودی ۱۴۰۳ و نیمسال جاری) از جست‌وجوی انجام‌شده حاصل نشده است. بنابراین هیچ قانون/استثنای جدیدی از منابع غیرقطعی در موتور آموزشی فعال نخواهد شد. دستیابی به متن رسمی از معاونت آموزشی/سامانهٔ ابلاغ‌ها موردنیاز است؛ پرسش از مالک فقط برای اختلاف برداشت **از متن مشخص** خواهد بود، نه فهرست درس‌های چارت.
+1. **Islamic Azad University undergraduate admissions booklet for 1404–1405**, attributed to the university's assessment, admissions, and graduation center, [PDF mirror outside the official site](https://irantahsil.org/wp-content/uploads/2025/08/کارشناسی-پیوسته.pdf). The booklet says course credits are set under Supreme Planning Council decisions and that university and campus requirements apply. It is not the latest comprehensive registration regulation; it does not establish prerequisites or internship and project thresholds. Verify the official original and applicability to the cohort and term.
+2. **Borujerd campus public-relations announcement**, [Telegram copy](https://www.t.me/s/priaub?q=%23منتشر_کنید). It instructs students to follow prerequisites and corequisites in their own chart. It illustrates how charts are used; it is not a university-wide regulation.
+3. **Older Islamic Azad University academic regulation**, [public-relations blog copy](https://publicrelationsiau.blogfa.com/post/25/). It covers historical credit, course categories, prerequisites, time limits, probation, and equivalency rules. Do not derive current behavior automatically without verifying the circular number and effective date with the university. It may be kept as a reference pending review, not labeled approved.
+4. **Ministry of Science unified regulations for tier 1 and 2 public universities**, [secondary publication](https://www.ekhtebar.ir/آییننامه-دورههای-تحصیلی-کاردانی-ک/). Applicability to Islamic Azad University was not established. Do not apply these rules to its students without evidence.
 
-## مرز داده در پنل
+The October 25 review did not establish a current, comprehensive regulation with a traceable official circular number for the Science and Research Branch Electrical Engineering 1403 entry cohort and the term under review. Obtain the applicable official text from the academic affairs office or the official circulars system before activating any new rule or exception. Ask the owner only about genuine ambiguity in a specific provision, not for individual chart entries.
 
-- **لایهٔ چارت (قابل تنظیم به دست مدیر)**: دانشگاه، واحد، مقطع، رشته، ورودی، نسخهٔ چارت، دروس چارت، هر درس با صفر یا چند پیش‌نیاز/هم‌نیاز، «همه»/«یکی کافی است»، شرط عددی حداقل واحد پاس‌شده، درس‌های اختیاری/انتساب گرایش و یادداشت.
-- **لایهٔ سیاست آموزشی عمومی**: قواعد معدل، مشروطی، سنوات، ترم آخر، استثنای مردودی و نحوهٔ شمارش واحدهای معادل/جبرانی؛ باید منبع، تاریخ اعتبار، دامنه و وضعیت تأیید داشته باشند. مقادیر نمونهٔ موجود در سورس یا تست‌ها قوانین مصوب تلقی نشوند.
-- **اولویت اجرا**: تنظیم در سطح چارت مشخص مقدم بر پیش‌فرض عمومیِ مربوط به همان *نوع تنظیم*، بدون حذف کنترل‌های امنیتی پایه. تفاوت‌های نسخه‌های چارت باید محفوظ بماند؛ مقدار «ثبت‌نشده» با مقدار «صفر / بدون شرط» اشتباه نشود.
-- **مشاهدهٔ دانشجو**: با دادهٔ خالی یا قدیمی، هیچ عبارت «مجاز قطعی» به کار نرود؛ توضیح نتیجه و علت/نسخهٔ شرط نمایش داده شود.
-- **اولویت محصولی**: تکمیل نیازسنجی چندورودی و گزارش فردی مستقل از ورود اطلاعات قطعی همهٔ قوانین؛ نیازسنجی نمی‌تواند به خاطر نامعلوم‌بودن آیین‌نامهٔ یک درس قفل شود.
+## Separate chart data from academic policy
 
-## پرسش‌های بعدی، فقط در صورت یافتن منبع جامع معتبر
+- **Chart data:** The assigned manager can configure university, campus, degree, major, cohort, chart version, courses, zero or more prerequisites and corequisites, all/any conditions, minimum passed credits, electives, track assignments, and notes.
+- **General academic policy:** GPA, probation, time limits, final term, failing-grade exceptions, and the treatment of equivalent or remedial credits need a source, effective date, scope, and approval status. Example values in source or tests are not approved rules.
+- **Precedence:** A chart-specific configuration supersedes the general default for the same setting without overriding basic security controls. Preserve version differences. Missing is not zero or no requirement.
+- **Student explanation:** Incomplete or stale data cannot establish definite eligibility. Show the explanation and relevant rule version.
+- **Independent demand workflow:** Multi-cohort demand surveys and individual reporting must not be blocked by a missing academic regulation for one course.
 
-نمونه موضوع‌هایی که *ممکن است* پس از مطالعهٔ مادهٔ مشخص ابهام داشته باشند:
-- آیا واحدهای معادلسازی‌شده و واحدهای خارج از سقف، در «حداقل واحد پاس‌شده» لحاظ می‌شوند؟
-- اگر درس مردودشده در نیمسال فعلی هم‌زمان اخذ شود، دقیقاً تحت کدام استثنا و چه محدوده‌ای مجاز می‌شود؟
-- تقدم استثناهای «ترم آخر» بر شرط حداقل واحد یا رابطهٔ هم‌نیازی چگونه است؟
-- در صورت تفاوت بخشنامهٔ جدید با چارت ورودی قدیمی، کدام سند ملاک است؟
+## Questions to revisit if an authoritative source leaves ambiguity
 
-**این‌ها سؤال قطعی خطاب به مالک نیستند** و نباید به‌صورت حدسی پاسخ داده شوند؛ پس از دستیابی به متن معتبر و تشخیص یک ابهام واقعی مطرح می‌شوند.
+- Do equivalent credits and credits outside the cap count toward the minimum completed credits?
+- When may a student enroll concurrently in a course they previously failed, and what limits apply?
+- How do final-term exceptions interact with a minimum credit requirement or a corequisite?
+- When a new circular conflicts with an older cohort's chart, which source applies?
 
-## سابقهٔ پژوهش
+These are not current questions for the owner. Ask only after obtaining the applicable authoritative text and identifying a specific ambiguity; do not guess.
 
-تاریخ مرور: ۲۰۲۶/۱۰/۲۵. وضعیت منابع: بخشی آرشیوی/ثانویه، بدون تضمین متن آخرین مصوبه؛ بازبینی حقوقی-آموزشی و تطبیق با اسناد رسمی قبل از اتکا به آن‌ها لازم است.
+**Evidence limits:** The October 25 research used secondary or archived copies for some sources. Educational and regulatory review against official originals is still required. See the [academic rules intake and approval register](ACADEMIC_RULES_INTAKE_FA.md).

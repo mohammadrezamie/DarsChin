@@ -1,4 +1,5 @@
-> **قانون دائمی و صریح مالک ــ ۱ نوامبر ۲۰۲۶:** درس‌چین یک پروژهٔ ایرانی و فارسی‌محور است. از این پس **همهٔ مستندات، راهنماهای GitHub، توضیحات PR و متن‌های تازهٔ قابل خواندن برای انسان باید به فارسی** نوشته شوند. هیچ عامل یا مشارکت‌کننده‌ای حق ایجاد سند تماماً انگلیسی ندارد. نام کد، متغیر ENV، مسیر فنی و متن رسمی `LICENSE` تغییر نمی‌کنند. قبل از نوشتن مستندات، [استاندارد زبان فارسی](docs/PERSIAN_DOCUMENTATION_STANDARD_FA.md) را بخوانید. به حریم خصوصی، دستور عدم تغییر VPS فعلی و تأیید نشدن قوانین معارف پایبند باشید.
+> **Current owner decision (December 2, 2026):** Write new GitHub documentation, PRs, issues, and development records in English. Keep the application, user-facing help, and fixtures Persian-first and RTL. Follow the [GitHub publication policy](docs/GITHUB_PUBLICATION_LANGUAGE.md). The existing Persian operational rules below still apply; this supersedes only their older GitHub publication-language instruction.
+
 
 # AGENTS.md — دستورالعمل ثابت توسعهٔ درس‌چین
 

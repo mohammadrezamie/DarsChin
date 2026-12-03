@@ -1,24 +1,24 @@
-# رفع انتساب حدسی دانشگاه و چارت به دانشجوی تازه‌وارد
+# Explicit academic profile setup for new students
 
-**تاریخ: ۱ نوامبر ۲۰۲۶ | زبان رسمی: فارسی | حوزه: آغاز مرحله‌ای پروندهٔ دانشجو**
+**Original record: November 1, 2026.** This note describes the first step of guided student onboarding. It does not establish a university regulation.
 
-## مشکل پیش از اصلاح
+## What failed
 
-در نخستین `GET /api/student/profile` برای حساب تازه، سرور **بدون آنکه دانشجو چیزی انتخاب کرده باشد** اولین دانشگاه، واحد، مقطع، رشته و ورودی موجود در دیتابیس را به نام او ثبت می‌کرد. این موضوع می‌توانست باعث نمایش چارت اشتباه، محاسبهٔ نادرست پیش‌نیاز و پیشرفت تحصیلی، و ایجاد احساس کاذب «پرونده تکمیل شده» شود. حتی خواندن صرفِ اطلاعات دانشجو باعث نوشتن در دیتابیس بود.
+On the first `GET /api/student/profile` for a new account, the server previously saved the first university, campus, degree, major, and cohort in the database without asking the student. This could show the wrong chart, miscalculate prerequisites or academic progress, and make an incomplete profile look complete. Even reading the profile caused a database write.
 
-همچنین `PUT /api/student/profile` اطلاعات نرسیده را گاهی از اولین ردیف دیتابیس پر می‌کرد و رابطهٔ واقعی دانشگاه/واحد یا مقطع/رشته را بررسی نمی‌کرد. در پنجرهٔ پرونده، گرایش مدنظر برای دانشجویی که هنوز گرایش رسمی نداشت اجباری شده بود؛ این با اختیاری‌بودن گرایش برای شروع تجربهٔ دانشجو ناسازگار بود.
+`PUT /api/student/profile` could also fill missing values from the first database row without checking that the campus belongs to the university or the major belongs to the degree. The profile dialog made a preferred track mandatory even for a student without an official track, contrary to the onboarding design.
 
-## قرارداد جدید
+## Corrected contract
 
-1. **خواندن بدون تغییر:** اگر حساب هنوز پرونده ندارد، `GET /api/student/profile` با `200` و `{profile:null,curriculum:null,needsSetup:true}` برمی‌گردد. این مسیر نه رکورد می‌سازد، نه `db.save()` می‌زند، نه اولین چارت را حدس می‌زند. پاسخ `Cache-Control: private, no-store` دارد.
-2. **آغاز مرحلهٔ اول:** داشبورد دانشجو وضعیت فقدان پرونده را یک حالت عادی Onboarding تشخیص می‌دهد، اطلاعات احتمالی حساب قبلی را پاک می‌کند و راهنمای هفت‌مرحله‌ای را روی گام اول نمایش می‌دهد. عبارت دکمه به «تکمیل پروندهٔ تحصیلی» تغییر می‌کند و ادامهٔ مراحل تا ثبت معتبر اطلاعات ممکن نیست.
-3. **ساخت فقط با انتخاب معتبر:** عملیات `PUT /api/student/profile` برای حساب تازه باید دانشگاه، واحد، مقطع، رشته، سال ورود و نیمسال معتبر داشته باشد؛ واحد حتماً متعلق به همان دانشگاه و رشته متعلق به همان مقطع باشد. مقادیر غیرفعال و شناسهٔ ناشناخته پذیرفته نمی‌شوند.
-4. **ویرایش جزئی امن:** در حسابی با پروندهٔ معتبر، هنگام ویرایش فقط معدل یا بخشی از اطلاعات، سایر مقدارهای معتبر و شمارهٔ دانشجویی موجود حفظ شوند. خطای ذخیره‌سازی، پروندهٔ جدید/ویرایش ناتمام را از حافظه بازگرداند.
-5. **گرایش اختیاری:** فردی که هنوز گرایش رسمی انتخاب نکرده، مجبور به معرفی «گرایش موردعلاقه» نیست. اگر گرایشی ارائه کند، باید فعال و متعلق به همان رشته باشد. اعلام گرایش رسمی، فقط با شناسهٔ معتبر همان رشته ثبت می‌شود.
-6. **چارت یکتا:** در پاسخ پرونده، اگر چند چارت فعال با محدودهٔ یکسان وجود دارد، سامانه حق ندارد خودسرانه اولین نسخه را انتخاب کند؛ این ابهام باید توسط مدیر رفع شود.
+1. **Read without writing.** If the account has no profile, `GET /api/student/profile` returns HTTP 200 with `{profile:null,curriculum:null,needsSetup:true}` and `Cache-Control: private, no-store`. It does not create a record, call `db.save()`, or guess a chart.
+2. **Start at step one.** The dashboard treats a missing profile as normal, clears stale state from a previous account, presents the first of the seven steps, and prompts the student to complete their academic profile. Later stages remain unavailable until valid data is saved.
+3. **Create only from valid choices.** `PUT /api/student/profile` requires the new account to supply a valid university, campus, degree, major, cohort, and term. The campus must belong to that university and the major to that degree. Unknown or inactive IDs are rejected.
+4. **Preserve unrelated fields in partial updates.** Updating GPA or other profile fields keeps existing valid values and the student number when not changed. A write failure restores the prior state in memory.
+5. **Keep the track optional.** A student who does not have an official track is not required to provide a preferred one. A submitted track must be active and belong to that major. An official track is recorded only with a valid ID in that major.
+6. **Require one chart.** If multiple active charts match the same scope, the service does not pick the first. A manager must resolve the ambiguity.
 
-## سناریوهای پذیرش
+## Acceptance and boundaries
 
-فایل `tests/student-first-profile-explicit-onboarding.test.tsx` با توکن دانشجوی مصنوعی شامل این سناریوهاست: GET بدون نوشتن، خطای خواندن برنامه پیش از تعیین پرونده، رد شناسهٔ دانشگاهی/گرایش نامعتبر، ثبت درست پرونده با گرایش اختیاری، ویرایش جزئی معدل با حفظ بقیهٔ فیلدها، rollback هنگام خطای دیسک و نمایش دکمهٔ صحیح گام اول.
+`tests/student-first-profile-explicit-onboarding.test.tsx` uses a synthetic student token to cover reads without writes, reading the plan before setup, rejecting invalid academic IDs or tracks, allowing optional tracks, preserving fields in a partial GPA update, rolling back disk errors, and rendering the correct first-step action.
 
-**مرزها:** این اصلاح قانون جدید دانشگاه آزاد یا معارف نیست و هیچ اطلاعات واقعی را مهاجرت، بازنشانی یا حذف نمی‌کند. اجرای کار روی سرور موجود و اتصال GitHub آن بدون مجوز جداگانه ممنوع است. اعتبارسنجی رسمی مقررات همچنان به تصمیم مالک و منابع مصوب نیاز دارد.
+No new Islamic Azad University or general-education rule is inferred, and no real student data is migrated, reset, or deleted. Work on the live server or its GitHub integration requires separate authorization. Official rule validation still needs authoritative sources and an owner decision.
