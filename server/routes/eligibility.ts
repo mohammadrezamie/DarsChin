@@ -122,7 +122,7 @@ eligibilityRouter.post('/evaluate', authenticate, (req: AuthenticatedRequest, re
           term,
           campus: db.campuses.find((c) => c.id === profile.campusId),
           major: db.majors.find((m) => m.id === profile.majorId),
-          tracks: db.tracks.filter((t) => t.majorId === profile.majorId),
+          tracks: db.tracks.filter((t) => t.majorId === profile.majorId && t.active),
         },
       },
     });
