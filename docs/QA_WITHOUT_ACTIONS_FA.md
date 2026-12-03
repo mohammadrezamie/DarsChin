@@ -1,21 +1,19 @@
-# اجرای مستقل گیت کیفیت درس‌چین بدون GitHub Actions
+# Run the DarsChin quality gate without GitHub Actions
 
-**ثبت شده در ۲۰۲۶/۱۰/۲۶ — وضعیت:** روش اجرایی آزمایش شده؛ اجرای نهایی هر PR باید جداگانه ثبت شود.
+**Historical baseline:** The workflow below was exercised on October 26, 2026. Record fresh results separately for every PR and exact commit.
 
-این مسیر به GitHub Actions، سرور اصلی، دیتابیس واقعی یا سرویس تکین وابسته نیست. ابزار مرجع پروژه **Bun 1.4.4**، Node.js 22+، TypeScript، Vitest، Vite و API smoke ایزوله است.
+This route does not require GitHub Actions, a production server, real data, or cross-project services. The reference toolchain is Bun 1.4.4, Node.js 22 or later, TypeScript, Vitest, Vite, and an isolated API smoke test.
 
-## تنها فرمان مورد نیاز
+## Local commands
 
-بعد از clone مخزن خصوصی و checkout دقیق SHA مورد آزمایش، در PowerShell ویندوز، macOS یا Linux:
+In a checkout of the exact SHA on Windows PowerShell, macOS, or Linux:
 
 ```sh
 bun install --frozen-lockfile
 bun run qa:full
 ```
 
-`qa:full` به‌ترتیب `bun run verify` و `bun run smoke:api` را اجرا می‌کند و اگر یکی از مرحله‌ها شکست بخورد، exit code غیرصفر می‌دهد. `verify` نسخه‌های قفل‌شده را کنترل و TypeScript، تمام Vitestها و بیلد production را اجرا می‌کند؛ runner برای آزمون‌ها credentialهای **کاملاً مصنوعی** و `DARSCHYN_DATA_DIR` ایزوله تولید می‌کند. `smoke:api` سرور ساخته‌شده را با دیتای موقت می‌آزماید.
-
-نحوهٔ ثبت نتیجهٔ قابل حسابرسی در PR:
+`qa:full` runs `bun run verify` followed by `bun run smoke:api` and exits nonzero if either fails. Verification checks the locked dependencies, TypeScript, the full Vitest suite, and the production build. The test runner supplies synthetic credentials and an isolated `DARSCHYN_DATA_DIR`. The API smoke test exercises the built server with temporary data.
 
 ```sh
 git rev-parse HEAD
@@ -24,25 +22,24 @@ bun run qa:full
 git status --short
 ```
 
-صرفاً **SHA دقیق، خروجی نهایی و وضعیت فایل‌های تغییرکرده** را گزارش کنید؛ credentialها، JWT، دادهٔ خصوصی، ENV، پوشهٔ دیتابیس موقت یا لاگ حاوی اطلاعات محرمانه را منتشر نکنید. خروجی ساخته‌شدهٔ ZIP افزونه نباید ناخواسته commit شود.
+Record the exact SHA, final result, and relevant worktree changes in the PR. Never publish credentials, JWTs, private records, environment values, temporary database files, or logs containing sensitive information. Do not accidentally commit a generated extension ZIP.
 
-## گزینهٔ ابری برای توسعه‌دهنده یا دستیار متصل
+## Isolated cloud execution
 
-از **Vercel Sandbox** برای اجرای همان `qa:full` در یک VM موقتِ جداگانه از Production استفاده کنید. در تست ۲۰۲۶/۱۰/۲۶، GitHub private از sandbox با `git clone` ساده قابل دسترسی نبود؛ دستیار از GitHub plugin، فایل‌های متن منبع را با کنترل تک‌به‌تک `git hash-object` منتقل کرد و وابستگی‌ها با `bun install --frozen-lockfile` نصب شدند. هیچ توکن GitHub/Password در sandbox قرار نگرفت. هر sandbox تازه باید **آخرین SHA** را دوباره دریافت و تأیید کند؛ یک build قدیمی Vercel شاهد اجرای SHA جدید نیست.
+A disposable Vercel Sandbox can run the same gate without connecting to production. In the 2026-10-26 trial, a plain Git clone could not access the then-private repository. The GitHub connector supplied text source files, which were checked individually using `git hash-object`; dependencies were installed with the frozen lockfile. No GitHub token or password was placed in the sandbox. Fetch and verify the current SHA in each new environment instead of reusing proof from an older deployment.
 
-**محدودیت همان اجرای اولیه:** در کپی برنامه‌ای سورس به Sandbox، سه فایل binary `woff2` منتقل نشده بودند؛ بنابراین Vite برای مسیرهای فونت سه هشدار `didn't resolve` تولید کرد، اما بیلد exit code صفر داشت. این هشدارها مربوط به محیط کپی ناقص است؛ وجود فایل‌ها در مخزن GitHub بررسی شده و مرورگرِ واقعیِ خروجی روی فونت همچنان باید آزمون شود. موفقیت تست در محیط ناقص را به‌عنوان موفقیت آزمایش همهٔ فایل‌های باینری و ویوپورت‌ها گزارش نکنید.
+Three WOFF2 binaries were missing from that partial source transfer. Vite emitted three unresolved font warnings but exited successfully. Although the binaries were separately confirmed in GitHub, the sandbox build did not verify real-browser font loading or viewport behavior.
 
-## نتایج اجرای ایزولهٔ اولیه — ۲۰۲۶/۱۰/۲۶
+## Historical evidence: October 26, 2026
 
-- اولین `bun run lint` روی PR #34 دو خطای TS2339 در `StudentDashboard.tsx` پیدا کرد؛ با تبدیل `Array.from(NodeList || [])` به `NodeListOf<HTMLButtonElement>` اصلاح شد و **TypeScript بدون خطا پاس شد**.
-- اجرای اولیهٔ Vitest شکست دو تست قدیمی CSS/صف ثبت و نیاز به credential آزمایشی JWT را آشکار کرد. دو تست/کنترل اصلاح شدند و پس از تنظیم متغیرهای **موقت** آزمایشی، `44/44` فایل و `224/224` تست Vitest پاس شدند.
-- `bun run build`: **موفق** (با هشدار فونت در محیط انتقال ناقص).
-- `bun run smoke:api`: **موفق**؛ از جمله health، JSON 404، ورود ساختگی، API خصوصی نیازسنجی، حفاظت reset در production و پایداری sync، همگی روی پوشهٔ دادهٔ موقت.
-- `bun run verify`: **موفق** شامل frozen install، TypeScript، Vitest و بیلد.
-- شواهد این مراحل مربوط به سورس PR #34 در حین رفع تست است. SHA نهایی و آخرین `qa:full` باید **در خود PR** ثبت شود.
+- The initial lint of PR #34 found two TS2339 errors in `StudentDashboard.tsx`. After correcting the list conversion, TypeScript passed.
+- The initial Vitest run exposed two older CSS and registration-queue failures, along with a missing test JWT setup. After the fixes and temporary synthetic configuration, 44 files and 224 tests passed.
+- The production build succeeded with the partial-transfer font warnings noted above.
+- The API smoke test passed health, JSON 404, synthetic sign-in, private demand-survey access, the production reset guard, and sync persistence using temporary storage.
+- The complete verification gate passed during the fixes. These are historical trial results, not final-head evidence for PR #34 or any other PR.
 
-## شرط مرج
+## Merge checks
 
-PR تنها وقتی قابل مرج است که (۱) آخرین head SHA بررسی و از `main` عقب نباشد؛ (۲) گیت کامل شامل API smoke روی همان سورس اجرا و exit code صفر داشته باشد؛ (۳) diff برای اطلاعات حساس و تغییرات خارج از scope بازبینی شود؛ (۴) تست‌های تعاملی/بصری ضروری متناسب با خطر تغییر صادقانه ثبت شوند؛ (۵) GitHub branch protection اجازه دهد. **PRهای مستقل مثل نیازسنجی #37 یا عملیات VPS #42 بدون اجرای جداگانهٔ gate خودشان از موفقیت PR #34 مجوز مرج نمی‌گیرند.**
+Check the latest head against current `main`. Require the full gate, including API smoke, on that source revision and review the diff for scope and sensitive content. Record interactive and visual verification where the change warrants it, and respect applicable branch protection. Passing a gate on PR #34 does not qualify independent PRs such as #37 or #42.
 
-گیت محلی «پاس» به معنی آماده‌بودن Production، اثبات دادهٔ آموزشی رسمی، بررسی همهٔ اندازه‌های موبایل یا حل حادثهٔ VPS نیست.
+A passing local gate alone does not establish production readiness, official academic data, coverage of every mobile viewport, or a resolved VPS incident.
