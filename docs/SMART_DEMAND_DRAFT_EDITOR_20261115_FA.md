@@ -1,77 +1,60 @@
-# ارتقای نیازسنجی به فرم‌های هوشمند و پیش‌نویس قابل اصلاح
-**تاریخ: ۲۴ آبان ۱۴۰۵ (۱۵ نوامبر ۲۰۲۶)**
+# Smart demand drafts and privacy-preserving reports
 
-## هدف
-نیازسنجی باید با ثبت واقعی دادهٔ درس‌ها توسط مدیر گروه قابل اداره باشد، نه کپی فرم Google و انتقال دستی پاسخ‌ها. در این PR دو نقطهٔ درد عملیاتی اصلاح شدند:
+**Original delivery: November 15, 2026 (24 Aban 1405).** Department managers should work with actual course data instead of copying external forms and transferring responses manually. This record follows the [first form-builder slice](DEMAND_FORM_BUILDER_PRODUCTION_20261115_FA.md); its test and rollout statuses are historical.
 
-### ۱. «پیش‌نویس قابل اصلاح» به‌جای اجبار به ساخت فرم تازه
-ویرایشگر جدید علاوه بر عنوان/توضیح/سؤال/زمان‌بندی، دروس همان چارت و گرایش، حدنصاب مستقل هر درس و نیمسال هدف را هم کنترل می‌کند. API `PUT /api/demand/surveys/:id/draft` این فیلدها را اختیاری برای مشتریان قدیمی می‌پذیرد، ولی هنگام درخواست تغییر درس، **فهرست درس‌ها و حدنصاب‌ها باید هم‌زمان** فرستاده شوند؛ درس فعال، تکرار، شناسهٔ ناشناخته، سقف صد درس، گرایش و چارت/ورودی واقعی در سرور دوباره کنترل می‌شوند.
+## Edit a draft in its existing academic scope
 
-انتخاب دانشگاه، واحد، مقطع، رشته، ورودی و چارت در پیش‌نویس موجود **ثابت** می‌ماند؛ برای هر حوزهٔ تحصیلی جدید فرم جداگانه ساخته می‌شود. پس از باز شدن یا ثبت اولین پاسخ، تغییر پرسش‌ها، دروس و حدنصاب از این endpoint با `409` ممنوع است. همهٔ تغییرات و لاگ مدیریت در یک `db.save` ثبت می‌شوند؛ در شکست ذخیره وضعیت قبلی بازگردانده می‌شود.
+The editor controls title, description, questions, schedule, selected courses, per-course minimums, and target term. `PUT /api/demand/surveys/:id/draft` accepts the new fields optionally for backward compatibility. When changing courses, submit both the selection and its minimums together. The server rechecks active courses, duplicates, unknown IDs, the 100-course limit, track, chart, and cohort.
 
-ویرایشگر سمت مرورگر دروس **همان چارت فرم درحال‌ویرایش** را مستقل از سازندهٔ فرم تازه می‌گیرد؛ پاسخ قدیمی پس از تغییر فرم نباید دورهٔ جدید را بازنویسی کند. اگر درسی از چارت حذف/غیرفعال شده باشد، قبل از ذخیره با هشدار قابل حذف است. دانشجو هیچ مجوزی برای ویرایش این مسیر ندارد.
+A draft's university, campus, degree, major, cohort, and chart cannot be changed in place. Create a separate survey for a different academic scope. After opening or receiving the first response, changes to questions, courses, and minimums through this endpoint return `409`. Save the change and management audit together with one `db.save`, restoring the previous state if the write fails.
 
-### ۲. سؤال‌های شرطی واقعی، نه مخفی‌سازی تزئینی
-ویژگی اختیاری `visibleWhen: {questionId, equals}` فقط برای سؤال‌هایی مجاز است که به یک گزینهٔ **سؤال تک‌انتخابی یا امتیازی قبلی** بستگی دارند. وابستگی به خود، سؤال بعدی، نوع سؤال ناسازگار، گزینهٔ جعلی یا چرخهٔ وابستگی نامعتبر است.
+The browser loads courses from the draft's own chart independently of new-form creation. A late response from the previous form must not overwrite the current form. Warn about courses removed or deactivated in the chart and let the manager remove them before saving. Students cannot edit drafts.
 
-- فرم‌ساز انتخاب شرط و گزینه را با کنترل‌های راهنما فراهم می‌کند.
-- در فرم دانشجو، سؤال وابسته فقط وقتی پاسخ شرط برقرار باشد دیده می‌شود. تغییر پاسخ کنترل‌کننده، **پاسخ‌های پنهان قبلی را از state پاک می‌کند**.
-- سرور حتی اگر کلاینت دستکاری شود، **پاسخ سؤال مخفی** را رد می‌کند؛ اجباری بودن سؤال فقط در شاخه‌ای بررسی می‌شود که واقعاً قابل‌مشاهده است. پاسخ بازنگری‌شده هم دوباره اعتبارسنجی می‌شود.
-- پیش‌نمایش تعاملی از همان کنترل پاسخ دانشجو استفاده می‌کند؛ ورودی‌های آن فقط محلی‌اند و در هیچ فرم دانشجویی ذخیره نمی‌شوند.
+## Conditional questions and presets
 
-### ۳. الگوی آمادهٔ نیازسنجی دانشگاهی
-با یک انتخاب، نمونهٔ سؤال‌های ساعت مطلوب، روزهای مناسب حضور، ۲ تا ۵ روز در هفته، فوریت ارائهٔ درس و **توضیح شرطی فوریت** برای مدیر فعال می‌شود. هیچ قاعدهٔ قطعی آموزشی از آن استخراج نمی‌شود؛ ترجیحات دانشجویان فقط ورودی تحلیل نیازسنجی است.
+- Optional `visibleWhen: {questionId, equals}` can reference one answer to an earlier single-choice or rating question. Reject self-references, forward references, cycles, unsupported source types, and unknown options.
+- The student sees the dependent question only when the condition is met. If the controlling answer changes, clear previously entered hidden answers from client state. The server rejects hidden answers even if submitted by a modified client and enforces required answers only for visible questions. Revalidate edited responses.
+- The interactive preview uses the same answer control as the student form but does not save preview responses. Completion counts only required questions that are visible.
+- The university survey preset covers preferred hours, preferred attendance days, two to five days per week, course urgency, and a conditional explanation of urgency. These are survey preferences, not approved academic rules.
 
-دانشجو شمارندهٔ تکمیل سؤال‌های **اجباری قابل مشاهده** را دریافت می‌کند تا تکمیل فرم‌های بلند آسان‌تر باشد.
+## Subsequent priorities
 
-## ایده‌های دارای اولویت برای ادامهٔ تبدیل دمو به محصول واقعی
-| اولویت | قابلیت | معیار واقعی |
+| Priority | Work | Acceptance |
 | --- | --- | --- |
-| P0 | آزمون سرتاسری موبایل، پروندهٔ دو ورودی و حداقل نقش‌ها | ورود واقعی، مشاهدهٔ فرم مجاز، ارسال، ویرایش و گزارش بدون نشت داده |
-| P0 | پایداری دادهٔ واقعی و Staging مستقل | پشتیبان/بازگردانی آزموده، سلامت سرویس پس از Restart، خطای دیسک و rollback |
-| P0 | مهاجرت تدریجی ذخیره‌سازی JSON تک‌فرایندی به ذخیره‌سازی تراکنشی | عدم از دست‌رفتن پاسخ در چند درخواست موازی؛ تست هم‌زمانی |
-| P1 | بانک قالب‌های قابل نسخه‌بندی و پوشش سؤالات بر حسب دانشکده | بتوان قالب را برای هر ورودی و چارت بدون جابه‌جایی پاسخ‌ها اعمال کرد |
-| P1 | مرکز تصمیم‌یار عرضهٔ درس بر اساس تقاضا و حدنصاب | پیشنهاد گروه برای **تأیید انسان**، نه ایجاد خودکار گروه |
-| P1 | اعلان‌های نیازپرداز با صف، رضایت گیرنده و عدم ارسال تکراری | عدم ارسال بدون مجوز و بدون opt-in؛ audit و سقف ارسال |
-| P1 | گزارش تجمیعی تجزیه‌شده به روز مطلوب و ساعت مطلوب | خروجی دسته‌بندی‌شده و بدون مشخصات فردی |
-| P2 | صفحه‌بندی فرم‌ها و منطق سؤال چندشاخه‌ای پیشرفته | فقط درصورت نیاز کاربر و پس از تست موبایل |
+| P0 | Real mobile journey with two cohorts and minimal roles | Sign in, see only authorized forms, submit and edit responses, and check reports for leakage. |
+| P0 | Persistent data and isolated staging | Tested backup and restore, restart health, disk failure handling, and rollback. |
+| P0 | Gradual transition from JSON to transactional storage | Concurrent requests do not lose responses. |
+| P1 | Versioned templates and department-specific question coverage | Apply a template to a chart and cohort without transferring responses. |
+| P1 | Offerings decision support based on demand and thresholds | Recommend groups for human review, never create them automatically. |
+| P1 | Queued Niazpardaz notices with recipient consent and deduplication | No unauthorized or non-opt-in sending; audit events and rate limits. |
+| P1 | Aggregate reporting by preferred day and time | Categorized output without personal identifiers. |
+| P2 | Form pagination and advanced conditional branching | Add only if needed and after mobile testing. |
 
-## مرزبندی واقعیت
-- **این PR استقرار انجام نمی‌دهد.** دمو و لندینگ فعلی تغییر اجرایی ندارند؛ سرور تکین و VPS مشترک دست‌نخورده‌اند.
-- قوانین معارف تا تأیید مالک بدون فرض رسمی باقی می‌مانند.
-- تست CI روی SHA دقیق شرط ادغام است؛ آزمون بصری گوشی، استقرار آزمایشی و ارسال واقعی نیازپرداز **جداگانه** باقی‌اند.
-- قواعد محرمانگی دست‌نخورده‌اند: خروجی متنی/شناسه دانشجویی `demand.export` و audit لازم دارد.
-- بازگشت از تغییرات نرم‌افزاری با Revert PR انجام می‌شود؛ فرم‌های قدیمی `visibleWhen` ندارند و همچنان همهٔ سؤال‌هایشان نمایش داده می‌شوند.
+No deployment, demo or landing change, VPS access, or academic-policy change was part of this work. Text and student identifiers still require `demand.export` and audit. Exact-commit CI, real phone UX, staging, and authorized SMS testing remain separate. Revert the PR to roll back the code. Older forms without `visibleWhen` still show all questions.
 
+## November 24, 2026: conditional aggregates
 
-## ادامهٔ توسعه — ۳ آذر ۱۴۰۵ (۲۴ نوامبر ۲۰۲۶)
+Count eligible respondents per question separately from all participants. Exclude stale hidden answers, unknown options, duplicate choices, and type mismatches from valid responses, and preserve the declared option order. Aggregate reports never expose free text. The additive `visibleCount` field is backward-compatible: the UI falls back to the answer count if the old response has no visibility count.
 
-در گزارش سؤال‌های شرطی، تعداد افراد مشمول هر سؤال مستقل از تعداد کل شرکت‌کنندگان محاسبه می‌شود. پاسخ قدیمی پنهان، گزینهٔ ناشناخته، انتخاب تکراری و پاسخ ناسازگار با نوع سؤال در آمار پاسخ معتبر وارد نمی‌شوند؛ ترتیب گزینه‌های تعریف‌شده حفظ می‌شود. متن آزاد همچنان در گزارش تجمیعی منتشر نمی‌شود. فیلد افزایشی `visibleCount` با نسخهٔ قبلی سازگار است؛ رابط جدید در صورت نبود این فیلد همان تعداد پاسخ را نمایش می‌دهد.
+Domain acceptance covers the branch, option order, answer types, and privacy; then run TypeScript, Vitest, and build on the exact PR revision. This read-only report change did not alter permissions, stored answers, rules, the landing page, or servers. At the point recorded, the code was on the branch and neither its gate nor deployment was verified. Revert does not require a data migration.
 
-معیار پذیرش: آزمون دامنه برای شاخهٔ شرطی، ترتیب گزینه‌ها، نوع پاسخ و محرمانگی؛ سپس گیت TypeScript، Vitest و Build روی SHA درخواست ادغام. این تغییر فقط خواندن گزارش را اصلاح می‌کند؛ مجوزها، دادهٔ ذخیره‌شده، قوانین آموزشی، لندینگ و VPS دست‌نخورده‌اند. بازگشت با Revert PR و بدون مهاجرت داده امکان‌پذیر است. وضعیت هنگام ثبت: پیاده‌سازی روی شاخه؛ اجرای گیت و استقرار هنوز تأیید نشده‌اند.
+## November 24, 2026: standalone question statistics export
 
+After PR #130 passed its gate and merged into `main` at `8bfc05b`, a follow-up added question-only CSV export in the custom-question results. `GET /api/demand/surveys/:id/questions.csv` uses the scoped aggregate-report permissions, supports `format=json` for browser handling and direct download otherwise, and sets `Cache-Control: no-store`.
 
-## خروجی مستقل آمار سؤال‌ها — ۳ آذر ۱۴۰۵
+- Include eligible and valid response counts, completion as a percentage of eligible respondents, and per-option counts and percentages of valid responses for that question. Multiple-choice percentages may total over 100%. A zero denominator is displayed as an em dash.
+- Text questions report the number of valid answers and mark the text private. Do not export names, student numbers, identifiers, or response text. The separately authorized and audited private export is unchanged.
+- The original course-statistics export is unchanged. Reuse CSV cell escaping and stale-response protections. The demo uses the same statistical helper, without uploading synthetic data to the real product.
+- HTTP coverage includes counts and percentages, zero denominators, option order, privacy, out-of-scope managers, unauthenticated requests, and direct download. The implementation and tests were on the branch when recorded; run its exact PR gate before relying on them. Roll back by reverting, without migration, policy change, or server operations.
 
-در ادامهٔ PR #130 که گیت کیفیت آن موفق و در `main` با کامیت `8bfc05b` ادغام شد، مدیر مجاز می‌تواند از بخش نتایج سؤال‌های اختصاصی CSV مستقل بگیرد. مسیر `GET /api/demand/surveys/:id/questions.csv` همان کنترل حوزهٔ گزارش تجمیعی را دارد؛ حالت `format=json` برای دریافت امن در مرورگر و حالت معمول برای دانلود مستقیم است. پاسخ دارای `Cache-Control: no-store` است.
+## November 24, 2026: offerings decision support
 
-- تعداد مشمولان، پاسخ معتبر و درصد تکمیل از مشمولان؛ شمارش هر گزینه و درصد آن از پاسخ‌دهندگان معتبر همان سؤال. در سؤال چندانتخابی مجموع درصد گزینه‌ها می‌تواند بیش از صد باشد. مخرج صفر با «—» نمایش داده می‌شود.
-- برای سؤال متنی فقط شمارش پاسخ معتبر و عبارت «متن خصوصی است»؛ بدون نام، شمارهٔ دانشجویی، شناسه یا متن پاسخ. مجوز جداگانهٔ خروجی خصوصی و ثبت رویداد آن تغییر نکرده است.
-- خروجی قبلی آمار درس‌ها دست‌نخورده است. پاک‌سازی سلول‌های CSV و محافظت از دریافت دیررس گزارش قبلی در مرورگر بازاستفاده شده است. API نمایشی از همان تابع آماری بهره می‌برد و دادهٔ ساختگی به محصول واقعی منتقل نمی‌شود.
-- آزمون‌های HTTP: شمارش و درصد، مخرج صفر، ترتیب گزینه‌ها، محرمانگی، مدیر خارج از حوزه، درخواست بدون هویت و دانلود مستقیم. وضعیت: کد و آزمون در شاخه؛ نتیجهٔ اجرای گیت باید روی SHA دقیق درخواست ادغام بررسی شود.
+After PR #131 passed and merged at `b7c60df`, a follow-up grouped courses by positive demand, meeting the suggested threshold, below threshold, and no threshold. Name/code search accepts Persian and Arabic digits and common Persian/Arabic letter variants. Managers can sort by demand count, gap (courses below threshold first), self-reported final term, or course name. A zero threshold means unset, never approval to offer, and has no progress bar.
 
-بازگشت با Revert PR؛ بدون مهاجرت داده، تغییر قانون آموزشی یا عملیات VPS.
+The tool uses only the authorized survey's aggregate report, resets filters when the report changes, and adds no personal data, permissions, API changes, automatic group creation, or academic rules. Five domain/render tests cover classification, ordering, search, thresholds, and empty results. Exact PR QA and real mobile tests remain separate. Revert requires no data or server changes.
 
+## November 26, 2026: participation statistics
 
-## تصمیم‌یار عرضهٔ درس — ۳ آذر ۱۴۰۵
+After PR #132 passed and merged at `cee0f79`, the additive `participation` field separated respondents with and without requested courses, total valid requests, and three self-reported final-term states. Duplicate course choices within one answer and IDs outside the survey do not count. Average demand uses recorded respondents only and invents no number for empty results. This is not a student-population response rate, and self-reported final term is not official graduation confirmation.
 
-پس از موفقیت گیت PR #131 و ادغام در کامیت `b7c60df`، گزارش مدیریت به تصمیم‌یار قابل جست‌وجو تبدیل می‌شود. تعداد درس‌های دارای تقاضا، رسیده به حدنصاب پیشنهادی، کمتر از حدنصاب و فاقد حدنصاب به‌صورت جداگانه نمایش داده می‌شود. جست‌وجو با نام و کد درس، ارقام فارسی و عربی و شکل رایج حروف فارسی/عربی را می‌پذیرد. مدیر می‌تواند بر اساس فراوانی تقاضا، فاصله تا حدنصاب (فقط درس‌های دارای کمبود در اولویت)، خوداظهاری ترم آخر یا نام درس مرتب کند. حدنصاب صفر به معنای تعریف‌نشده است، نه تأیید عرضه؛ نوار پیشرفت برای آن نمایش داده نمی‌شود.
-
-این ابزار فقط از گزارش تجمیعیِ احراز‌شدهٔ همان نیازسنجی استفاده می‌کند؛ هیچ دادهٔ فردی، مجوز جدید، تغییر API، تصمیم خودکار تشکیل گروه یا قانون آموزشی اضافه نشده است. فیلترها با تغییر زمینهٔ گزارش بازنشانی می‌شوند. پنج آزمون دامنه و رندر برای دسته‌بندی، ترتیب، جست‌وجو، حدنصاب و حالت خالی اضافه شده‌اند. اجرای گیت روی SHA دقیق PR و آزمون واقعی موبایل باید جداگانه تأیید شوند. بازگشت با Revert PR، بدون مهاجرت داده یا تغییر سرور.
-
-
-## تحلیل مشارکت پاسخ‌دهندگان — ۵ آذر ۱۴۰۵ (۲۶ نوامبر ۲۰۲۶)
-
-پس از تأیید گیت و ادغام PR #132 در `cee0f79`، فیلد افزایشی `participation` در گزارش موجود، دانشجویان دارای درس درخواستی و بدون درس درخواستی، مجموع تقاضاهای معتبر و سه وضعیت خوداظهاری ترم آخر را جداگانه می‌شمارد. تقاضای تکراری یک درس در یک پاسخ و شناسهٔ خارج از فرم در مجموع منظور نمی‌شوند. میانگین تقاضا فقط برای پاسخ‌دهندگان ثبت‌شده محاسبه می‌شود و در نبود پاسخ مقدار ساختگی نمایش داده نمی‌شود. این عدد نرخ مشارکت کل جامعهٔ دانشجویان نیست و خوداظهاری تأیید رسمی فارغ‌التحصیلی محسوب نمی‌شود.
-
-گزارش از همان مجوزهای حوزه‌ای استفاده می‌کند و فقط شش شمارندهٔ تجمیعی می‌افزاید؛ هیچ نام، شماره، شناسه یا متن پاسخ جدیدی صادر نمی‌شود. رابط با API قدیمی فاقد فیلد جدید سازگار است. چهار آزمون دامنه و رندر برای آمار، دادهٔ نامعتبر، فرم خالی و محدودیت معنایی اضافه شده‌اند. گیت TypeScript/Tests/Build روی SHA دقیق و آزمون موبایل واقعی همچنان شرط پذیرش مستقل هستند. بازگشت با Revert PR، بدون تغییر داده یا VPS.
+The same scoped permissions apply. The report adds six aggregate counters and no new names, student numbers, identifiers, or text. The UI also supports the old response shape. Four domain/render tests cover totals, invalid data, an empty form, and the meaning of the counts. Exact-commit TypeScript, tests, and build, and real mobile QA are separate. Revert changes neither stored data nor the VPS.
