@@ -1,16 +1,20 @@
-# کیفیت UX راهنمای انتخاب واحد و صف ثبت — ۱۴۰۵/۰۸/۱۱
+# Course-selection guidance and registration queue usability
 
-## اصلاح و منطق
-- شمارندهٔ «استاد اول انتخاب شده» تنها اشتراک **دروس انتخاب‌شدهٔ فعلی** و **گروه‌های انتخابی مجاز** را می‌شمارد. گروه‌های باقی‌مانده از درس‌های حذف‌شده، دو گروه یک درس، یا استاد نامجاز، نباید آمادگی کاذب بسازند.
-- گام‌های انتخاب درس و استاد، وضعیت را به زبان ساده توضیح می‌دهند و هرگز «انتخاب درس در درس‌چین» را «ثبت رسمی در آموزشیار» نمی‌نامند.
-- پس از انتخاب مرحلهٔ مرور، دانشجو به همان صف ثبت مشترک هدایت می‌شود.
-- هنگام ذخیرهٔ برنامه، تمام کنترل‌های کپی کد و گروه، علامت ثبت، چینش و رفتن به ویرایش قفل می‌شوند. کپی جدید بدون دادهٔ پایدار انجام نشود.
+Recorded on 1405/08/11.
 
-## پذیرش
-۱. اگر فقط گروهِ درسی حذف‌شده در برنامه مانده، شمارنده صفر باشد؛ گام به‌اشتباه باز نشود.
-۲. گروه منتخب ولی غیرمجاز شمارش نشود.
-۳. یک درس دارای استاد اول معتبر از میان دو درس، شمارنده «۱ از ۲» داشته باشد و صف فقط گروه‌های برنامه فعلی را نشان دهد.
-۴. کلیه کنترل‌های کپی/چینش/تیک در هنگام نوشتن قفل باشند؛ پس از پایان نتیجهٔ ذخیره مشخص گردد.
-۵. اجرای TypeScript، Vitest و Build روی SHA دقیق؛ بررسی بصری موبایل/دسکتاپ و انتشار مستقل GitHub Pages به‌صورت جداگانه.
+## Changes and rationale
 
-**مرزبندی:** لندینگ، دمو موقت، موتور قوانین معارف، نقش‌ها، VPS و تکین تغییر نمی‌کنند. دمو هم‌چنان فقط ابزار بررسی است؛ حذف آن موکول به دستور بعدی مالک است.
+- The primary-instructor counter counts only the intersection of **currently chosen courses** and **eligible selected groups**. Stale groups from removed courses, multiple groups for the same course, and ineligible choices must not falsely show readiness.
+- The course and instructor steps explain status plainly. Selecting a course in DarsChin is not official registration in Educationalyar.
+- The review step opens the same shared registration queue.
+- While the plan is saving, lock course and group copy, manual registration marks, reordering, and going back to edit. Do not copy from unstable data.
+
+## Acceptance
+
+1. A leftover group from a removed course counts as zero and does not unlock the next step.
+2. An ineligible selected group does not count.
+3. With one valid primary instructor across two courses, the counter is one of two and the queue shows only current plan groups.
+4. Copy, reorder, and checkmark controls are locked during writes; show the outcome when saving finishes.
+5. Run TypeScript, Vitest, and the build on the exact commit. Mobile and desktop visual review and an independent GitHub Pages publication are separate steps.
+
+**Scope:** The landing page, temporary demo, general-education rules engine, roles, VPS, and Tekin were unchanged. The demo remains only a review tool; removal requires a later owner decision.

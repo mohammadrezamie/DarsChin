@@ -1,7 +1,11 @@
-# اصلاح تجربهٔ انتخاب واحد — ۲ نوامبر ۲۰۲۶
+# Compact registration selection workflow
 
-## ایراد و راه‌حل
-ترتیب فهرست استادها از سبد علاقه‌مندی و ترتیب صف ثبت از اولویت‌های برنامه گرفته می‌شد. اکنون فهرست استادها از همان ترتیب صف پیروی می‌کند؛ درس‌های بدون انتخاب گروه حذف نمی‌شوند. در مرحلهٔ اول فقط درس انتخاب یا حذف می‌شود و دکمه‌های چینش تکراری نشان داده نمی‌شوند. در مرحلهٔ استاد، هر درس یک کارت فشردهٔ بازشونده دارد و اولین درس بدون استاد پیش‌فرض باز است. ذخیرهٔ درحال‌انجام، اقدام بعدی را موقتاً غیرفعال می‌کند و خطاها بی‌صدا بلعیده نمی‌شوند.
+November 2, 2026.
 
-## محدودیت‌ها
-قوانین آموزشی، موتور صلاحیت، نقش‌های مدیر، داده و سرور تغییر نکرده‌اند. لندینگ و دموی موقت حفظ شده‌اند. تا پیش از اجرای `bun run verify` روی SHA دقیق، بازبینی موبایل و انتشار مستقل Pages، ادعای آماده‌بودن نسخه لایو نکنید. بازگشت: Revert PR.
+## Problem and change
+
+The instructor list followed the wishlist order while the registration queue followed the plan's priorities. The instructor list now follows the same order as the queue, preserving courses without a selected group. The first step only adds or removes courses and does not repeat ordering controls. In the instructor step, each course has a compact collapsible card, and the first course without a primary instructor opens by default. Saving temporarily disables the next action, and errors are shown rather than silently ignored.
+
+## Limits
+
+Academic rules, eligibility, administrative roles, data, and server behavior were unchanged. The landing page and temporary demo were preserved. Do not claim a live-ready release before running `bun run verify` on the exact commit, reviewing mobile behavior, and independently publishing Pages. Roll back by reverting the PR.
