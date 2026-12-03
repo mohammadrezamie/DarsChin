@@ -1,12 +1,13 @@
 import React, { useMemo } from 'react';
 import { CompactMobileTimetable } from './CompactMobileTimetable';
 import { Clock3, AlertTriangle } from 'lucide-react';
+import { CLASS_WEEKDAYS, clockMinutes, normalizedClassDay } from '../domain/plan-conflicts';
 
 /** Time is continuous, not partitioned into guessed two-hour class periods. */
 export const CLASS_START_MINUTE = 7 * 60;
 export const CLASS_END_MINUTE = 20 * 60;
 export const HOUR_HEIGHT = 56;
-export const CLASS_DAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'] as const;
+export const CLASS_DAYS = CLASS_WEEKDAYS;
 
 export interface TimedClass {
   id: string;
@@ -24,17 +25,10 @@ export interface PlacedClass extends TimedClass {
   lanes: number;
 }
 
-const latinDigits = (s: string) => s.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-  .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-const dayKey = (value?: string | null) => (value || '')
-  .replace(/\u200c/g, '').replace(/\s+/g, '').replace(/پنج‌شنبه/g, 'پنجشنبه');
-export const normalizeClassDay = (value?: string | null) =>
-  CLASS_DAYS.find(day => dayKey(day) === dayKey(value));
+export const normalizeClassDay = normalizedClassDay;
 
 export function parseClassMinutes(value?: string | null): number | null {
-  if (!value || !/^\s*[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}\s*$/.test(value)) return null;
-  const [hour, minute] = latinDigits(value.trim()).split(':').map(Number);
-  return hour >= 0 && hour < 24 && minute >= 0 && minute < 60 ? hour * 60 + minute : null;
+  return clockMinutes(value ?? '');
 }
 
 export function isClassPlottable(item: TimedClass): boolean {

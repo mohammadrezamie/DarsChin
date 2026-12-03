@@ -1,6 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { detectPlanConflicts } from '../src/domain/plan-conflicts';
 import {
   CLASS_DAYS, CLASS_START_MINUTE, CLASS_END_MINUTE, HOUR_HEIGHT,
   FluidWeekTimetable, isClassPlottable, parseClassMinutes, placeTimedClasses,
@@ -49,4 +50,19 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
     for (const row of [unknown, before, late, invalid]) expect(html).toContain(row.title);
     expect(html).toContain('خارج از بازه');
   });
+  it.each([' يك شنبه ', ' يک شنبه '])('plots an imported weekday spelling %s in both timetable layouts', day => {
+    const imported = { ...a, day, start: '٠٨:٠٥', end: '۰۹:۱۵' };
+    const native = { ...b, day: 'یکشنبه', start: '08:30', end: '09:30' };
+    expect(detectPlanConflicts([imported, native].map(row => ({
+      id: row.id, courseId: row.id, dayOfWeek: row.day, startTime: row.start, endTime: row.end,
+    })))).toMatchObject([{ kind: 'CLASS', offeringIds: [imported.id, native.id] }]);
+
+    const html = renderToStaticMarkup(<FluidWeekTimetable entries={[imported]} />);
+    const selected = html.match(/<button[^>]*aria-selected="true"[^>]*>[\s\S]*?<\/button>/)?.[0];
+    expect(selected).toContain('یکشنبه');
+    expect(html).toContain(`title="${imported.title} — ${imported.start} تا ${imported.end}"`);
+    expect(html).not.toContain('aria-label="کلاس‌های بدون زمان یا خارج از محدوده"');
+    expect(placeTimedClasses([imported, native]).map(row => row.lanes)).toEqual([2, 2]);
+  });
+
 });

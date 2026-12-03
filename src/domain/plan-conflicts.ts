@@ -13,12 +13,16 @@ const toLatin = (value: string): string => value
   .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
   .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
 
-const normalizeDay = (value: string): string =>
-  value.replace(/\u200c/g, '').replace(/\s+/g, '').replace(/ي/g, 'ی').trim();
+export const CLASS_WEEKDAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'] as const;
 
-const knownDays = new Set([
-  'شنبه', 'یکشنبه', 'دوشنبه', 'سهشنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه',
-]);
+const weekdayKey = (value: string) => value
+  .replace(/\u200c|\s+/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+const weekdaysByKey = new Map(CLASS_WEEKDAYS.map(day => [weekdayKey(day), day]));
+
+/** Map accepted Persian and Arabic letter/spacing variants without guessing unknown days. */
+export function normalizedClassDay(value?: string | null) {
+  return weekdaysByKey.get(weekdayKey(value ?? ''));
+}
 
 export function clockMinutes(value: string): number | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(toLatin(value.trim()));
@@ -30,10 +34,10 @@ export function clockMinutes(value: string): number | null {
 
 /** Missing or unverified timetables are NOT silently treated as confirmed overlaps. */
 function scheduledSession(offering: ScheduleOffering) {
-  const day = normalizeDay(offering.dayOfWeek || '');
+  const day = normalizedClassDay(offering.dayOfWeek);
   const start = clockMinutes(offering.startTime || '');
   const end = clockMinutes(offering.endTime || '');
-  return knownDays.has(day) && start !== null && end !== null && end > start
+  return day && start !== null && end !== null && end > start
     ? { day, start, end } : null;
 }
 

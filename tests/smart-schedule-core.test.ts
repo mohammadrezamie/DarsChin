@@ -25,6 +25,17 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     expect(result.options[0].offerings.map(o=>o.courseId)).toEqual(['math','physics']);
     expect(result.options.every(s=>s.days.length<=2)).toBe(true);
   });
+  it('ranks imported Arabic weekday variants as the same canonical day without inventing a conflict', () => {
+    const result = suggestSmartSchedules({
+      ...base, evaluations: [
+        mk('math-arabic', 'math', 'يك شنبه', '08:00', '09:00'),
+        mk('physics-native', 'physics', 'یکشنبه', '09:00', '11:00'),
+      ],
+    });
+    expect(result.unverifiedTimeCourseIds).toEqual([]);
+    expect(result.options[0]?.days).toEqual(['یکشنبه']);
+    expect(result.options[0]?.offeringIds).toEqual(['math-arabic', 'physics-native']);
+  });
   it('اولویت استاد تعیین‌شده توسط دانشجو را در صورت مجاز بودن ترجیح می‌دهد',()=>{
     const result=suggestSmartSchedules({...base,maxDays:3,criterion:'my-teachers'});
     expect(result.options[0].offeringIds).toEqual(['math-b','physics-b']);

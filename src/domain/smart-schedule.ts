@@ -1,5 +1,5 @@
 import type { CourseEligibilityResult } from '../types';
-import { clockMinutes, detectPlanConflicts } from './plan-conflicts';
+import { CLASS_WEEKDAYS, clockMinutes, detectPlanConflicts, normalizedClassDay } from './plan-conflicts';
 import { canPrioritizeOffering, orderedChosenCourses } from './student-flow-stage';
 
 export type PresenceDays = 2 | 3 | 4 | 5;
@@ -17,13 +17,11 @@ export interface SmartScheduleOutcome {
   unverifiedTimeCourseIds: string[];
   approximate: boolean;
 }
-const DAYS = ['شنبه','یکشنبه','دوشنبه','سهشنبه','چهارشنبه','پنجشنبه','جمعه'];
-const normalizeDay = (day: string) => (day || '').replace(/\u200c/g,'').replace(/\s+/g,'').replace(/ي/g,'ی').trim();
 function session(item: CourseEligibilityResult) {
-  const day=normalizeDay(item.dayOfWeek);
+  const day=normalizedClassDay(item.dayOfWeek);
   const start=clockMinutes(item.startTime||'');
   const end=clockMinutes(item.endTime||'');
-  return DAYS.includes(day)&&start!==null&&end!==null&&end>start?{day,start,end}:null;
+  return day&&start!==null&&end!==null&&end>start?{day,start,end}:null;
 }
 function gaps(offerings: readonly CourseEligibilityResult[]) {
   const byDay = new Map<string,{start:number;end:number}[]>();
@@ -79,14 +77,14 @@ export function suggestSmartSchedules(args:{
   });
   if(result.missingCourseIds.length||result.unverifiedTimeCourseIds.length)return result;
   groups.sort((a,b)=>a.verified.length-b.verified.length);
-  type State={offerings:CourseEligibilityResult[];days:string[];penalty:number;gaps:number};
+  type State={offerings:CourseEligibilityResult[];days:Array<(typeof CLASS_WEEKDAYS)[number]>;penalty:number;gaps:number};
   let states:State[]=[{offerings:[],days:[],penalty:0,gaps:0}];
   const width=Math.max(1,Math.min(args.beamWidth??180,400));
   for(const group of groups) {
     const next:State[]=[];
     for(const state of states)for(const offering of group.verified){
-      const days=[...new Set([...state.days,normalizeDay(offering.dayOfWeek)])]
-        .sort((a,b)=>DAYS.indexOf(a)-DAYS.indexOf(b));
+      const days=[...new Set([...state.days,normalizedClassDay(offering.dayOfWeek)!])]
+        .sort((a,b)=>CLASS_WEEKDAYS.indexOf(a)-CLASS_WEEKDAYS.indexOf(b));
       if(days.length>args.maxDays)continue;
       const offerings=[...state.offerings,offering];
       if(detectPlanConflicts(offerings.map(conflictInput)).length)continue;
