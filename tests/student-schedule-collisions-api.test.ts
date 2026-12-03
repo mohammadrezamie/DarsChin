@@ -110,6 +110,15 @@ describe('server-enforced clash safety for real course plans',()=>{
     expect(bad.status).toBe(409);
     expect(bad.body.conflicts.map((row:{kind:string})=>row.kind)).toEqual(['EXAM']);
   });
+  it('ثبت برنامه را به دلیل تاریخ خراب امتحان رد نمی‌کند',async()=>{
+    db.data.courseOfferings.find(row=>row.id===syntheticPrefix+'gamma')!.examDate='1405/10/211 - 09:00';
+    const result=await authReq('put','/plan').send({selectedOfferingIds:[
+      syntheticPrefix+'alpha',syntheticPrefix+'gamma']});
+    expect(result.status).toBe(200);
+    expect(result.body.data.selectedOfferingIds).toEqual([
+      syntheticPrefix+'alpha',syntheticPrefix+'gamma',
+    ]);
+  });
   it('does not persist an empty plan when asked to remove an unselected group',async()=>{
     const result=await authReq('post','/plan/select').send({
       action:'remove',offeringId:syntheticPrefix+'alpha',

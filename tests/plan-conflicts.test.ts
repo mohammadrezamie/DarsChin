@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockMinutes, detectPlanConflicts } from '../src/domain/plan-conflicts';
+import { clockMinutes, detectPlanConflicts, normalizedExamDay } from '../src/domain/plan-conflicts';
 import type { CourseOffering } from '../src/types';
 
 const row = (id: string, courseId: string, overrides: Partial<CourseOffering> = {}): CourseOffering => ({
@@ -37,6 +37,23 @@ describe('authoritative clash engine for confirmed course selections', () => {
     const c=row('c','course-c',{ dayOfWeek:'',startTime:'',endTime:'',examDate:'۱۴۰۵/۱۰/۲۱ - ۱۱:۰۰' });
     expect(detectPlanConflicts([a,b,c])).toHaveLength(1);
     expect(detectPlanConflicts([a,c])).toEqual([]);
+  });
+  it.each(['0000/10/14', '1405/00/14', '1405/13/14', '1405/10/00', '1405/10/32',
+    '1405/10/211', '1405/10/21نامشخص', '1405/10/21/5', '1405-10-21-5'])(
+    'تاریخ نامعتبر یا ناقص را زمان قطعی امتحان نمی‌داند: %s', (examDay) => {
+      const examDate = examDay + ' - 09:00';
+      expect(normalizedExamDay(examDate)).toBeNull();
+      expect(detectPlanConflicts([
+        row('a', 'course-a', {dayOfWeek: 'شنبه', examDate}),
+        row('b', 'course-b', {dayOfWeek: 'یکشنبه', examDate}),
+      ])).toEqual([]);
+    },
+  );
+  it('تاریخ کوتاه فارسی و تاریخ خط‌تیره‌دار را همسان می‌خواند', () => {
+    expect(normalizedExamDay('۱۴۰۵/۱/۲ - ۰۹:۰۰')).toBe('1405/01/02');
+    expect(normalizedExamDay('1405-01-02')).toBe('1405/01/02');
+    expect(normalizedExamDay('١٤٠٥-١-٢-٩:٠٠')).toBe('1405/01/02');
+    expect(normalizedExamDay('2026-03-22T09:00:00')).toBe('2026/03/22');
   });
   it('does not invent a definite clash from an unannounced timetable or date-only exam', () => {
     expect(detectPlanConflicts([
