@@ -1,68 +1,64 @@
-# راهنمای بصری و تست RTL درس‌چین (پایلوت فارسی)
+# Persian pilot: visual and RTL QA guide
 
-> نسخهٔ طراحی: ۱۴۰۵/۰۸/۰۳ (۲۵ اکتبر ۲۰۲۶)؛ **وضعیت: تغییرات در `main` ثبت شده، آزمون تصویری در مرورگر و موبایل واقعی هنوز در انتظار اجراست.**
+Design record: October 25, 2026 (1405/08/03). At recording time the changes were on main; visual checks on real browsers and mobile devices were still pending.
 
-## ۱. قرارداد طراحی — زبان فارسی و راست‌به‌چپ
+## Persian design contract
 
-- تمام صفحه‌های محصول، فرم‌ها، لیست‌ها، کارت‌های مدیریتی و پیام‌ها به‌صورت راست‌به‌چپ (`lang="fa" dir="rtl"`) چیده و متن فارسی راست‌چین می‌شود. متن وسط‌چین پیش‌فرض برای عناوین، پیام خطا، فرم‌ها و گزارش‌ها مناسب نیست.
-- جهت چپ‌به‌راست **فقط برای محتوای ذاتاً LTR** مجاز است: شماره تلفن، ایمیل، URL، ساعت و رشته‌های کد. برچسب و موقعیت کنترل آن همچنان در چیدمان RTL می‌ماند.
-- فونت محصول **Vazirmatn محلی** با فایل WOFF2 موجود در مخزن است؛ لود شدن آن در ایران نباید به Google Fonts یا CDN وابسته باشد. اندازهٔ ورودی متنی موبایل باید دست‌کم ۱۶px باشد تا Safari هنگام فوکوس زوم ناخواسته نکند.
-- مقیاس بصری: کادرهای گرد ۱۲–۲۰px، فاصلهٔ قابل‌پیش‌بینی ۸/۱۲/۱۶/۲۴px، سطح سفید/سرمه‌ای متناسب با روز/شب، متون اصلی پرکنتراست و توضیحات فرعی با کنتراست مناسب.
-- کنترل‌های قابل لمس حداقل ۴۴px، **فوکوس صفحه‌کلید قابل رؤیت**، حالات غیرفعال مشخص و عدم برش متن فارسی. ترجیح کاهش حرکت سیستم (`prefers-reduced-motion`) باید در انیمیشن‌ها رعایت شود.
-- منوی موبایل از **سمت راست** وارد می‌شود، اسکرول پس‌زمینه قفل و با Escape/کلیک روی پس‌زمینه/بستن منو بسته می‌شود. فوکوس داخل منوی باز محصور می‌ماند و پس از بستن به دکمهٔ بازکننده بازمی‌گردد.
+- Product pages, forms, lists, cards, and messages use `lang="fa" dir="rtl"` with right-aligned Persian by default. Avoid center alignment as a blanket rule for headings, errors, forms, or reports.
+- LTR applies only to intrinsically LTR values such as phone numbers, emails, URLs, times, and codes. Their labels and control placement remain RTL.
+- Serve Vazirmatn from the repository's local WOFF2 assets without a Google Fonts or CDN dependency. Mobile text inputs should be at least 16 px to avoid unexpected Safari focus zoom.
+- Use 12–20 px rounding; predictable 8/12/16/24 px spacing; high-contrast main copy; and legible supporting copy on light and dark surfaces.
+- Touch controls need at least 44 px, visible focus, clear disabled states, and uncut Persian text. Respect `prefers-reduced-motion`.
+- The mobile drawer opens from the right, locks background scrolling, supports Escape, backdrop and close-button dismissal, traps focus while open, and restores focus on close.
 
-## ۲. تغییرات این مرحله
+## Historical implementation scope
 
-| بخش | تغییر کد |
+| Area | Recorded implementation |
 | --- | --- |
-| `src/index.css` | قرارداد RTL، توکن‌های سطح/مرز/سایه و رنگ روز/شب، ورودی‌ها، فوکوس، انیمیشن امن، کارت موبایل برای CRUD و کاربران |
-| صفحهٔ اصلی و Hero | عنوان سیال، CTA مستقیم دموی دانشجو و مدیریت، هدر راست‌چین، انیمیشن سازگار با reduced motion |
-| `Navbar` و منوی Landing | drawer راست، فوکوس، قفل اسکرول، ارتفاع امن موبایل |
-| انتخاب تم | روز/خودکار/شب، آیکون حالت در موبایل |
-| صفحه‌های ورود/ثبت‌نام/فراموشی رمز | عنوان و لوگو در راست، عرض/فاصلهٔ مناسب گوشی، کادر و دکمه یکدست |
-| داشبورد دانشجو | ناوبری یک‌ستونه زیر ۳۹۰px، دو‌ستونه در ۳۹۰px به بالا و عرض‌های بیشتر، دکمه‌های منعطف و راست‌چین |
-| داشبورد مدیر و CRUD | عنوان و منوی مدیریت RTL، جدول‌های داده در موبایل به کارت‌های دارای برچسب تبدیل می‌شوند |
-| جدول دسترسی کاربران | چک‌باکس دیدنی و قابل لمس، کارت‌های RTL در موبایل |
-| تقویم هفتگی | موبایل: انتخاب روز و جدول ساعتِ واقعی ۷ تا ۲۰؛ دسکتاپ: نمای هفت‌روزه، دروس بی‌زمان در فهرست جدا |
-| `src/fonts.css` | وزن‌های ۱۰۰ تا ۹۰۰ فونت Vazirmatn با WOFF2 محلی؛ بدون وابستگی شبکه یا CDN |
-| Modalهای پرونده، فایل، افزونه و رمز | نقش قابل‌دسترس و حداکثر ارتفاع `92dvh`، اسکرول داخلی و کلید بستن حداقل ۴۴px |
-| `tests/rtl-visual-design.test.tsx` | چک خودکارِ سورس برای RTL، فونت محلی، اندازهٔ ورودی، منوها، کارت‌های جدول و نمای موبایل تقویم |
+| `src/index.css` | RTL, surface/border/shadow and theme tokens, inputs, focus, reduced-motion behavior, and mobile CRUD/user cards |
+| Landing hero and navigation | Fluid heading, direct student/admin demo calls to action, RTL header, and right drawer with focus and scroll handling |
+| Theme selection | Light, system, and dark options with a mobile state icon |
+| Login, registration, recovery | Consistent forms, right-aligned headings and logo, phone-friendly widths |
+| Student workspace | Single-column navigation below 390 px and two columns at wider phone sizes, as recorded at this stage |
+| Administration and user access | RTL navigation, labeled mobile data cards, and visible touch-friendly permission controls |
+| Weekly timetable | Mobile day selection with real 07:00–20:00 grid; seven days on desktop; untimed classes listed separately |
+| `src/fonts.css` | Local Vazirmatn WOFF2 weights from 100 to 900 |
+| Record, file, extension, password dialogs | Accessible roles, internal scrolling, 92dvh maximum height, and 44 px close control |
+| `tests/rtl-visual-design.test.tsx` | Source checks for RTL, local fonts, input sizing, menu, table cards, and mobile timetable |
 
-## ۳. ماتریس بازبینی دستی در مرورگر
+## Manual browser matrix
 
-| عرض viewport | انتظار |
+| Viewport | Expected behavior |
 | --- | --- |
-| **۳۲۰px** | بدون اسکرول افقی کل صفحه؛ تب دانشجو تک‌ستونه، ورود و دمو قابل لمس، منو قابل بستن |
-| **۳۷۵px** | هدر و انتخاب تم بدون شکست، فرم شماره تماس بدون zoom ناخواسته |
-| **۳۹۰px / ۴۳۰px** | دو ستون در تب‌های دانشجو، مجوزهای مدیر قابل خواندن، CTAها بدون بریدگی |
-| **۷۶۸px** | فرم‌ها با ستون‌های منطقی؛ جدول‌های مدیریت قابل استفاده و بدون اسکرول عمودی غیرعادی |
-| **۱۰۲۴px** | سایدبار سمت راست مدیریت، ناوبری کامل و خوانا |
-| **۱۴۴۰px** | کارت‌ها و سرفصل‌ها تناسب داشته باشند؛ ستون‌ها بیش از حد پهن نشوند |
+| 320 px | No document-wide horizontal scroll; single-column student tabs, usable demo and login controls, dismissible menu |
+| 375 px | Header and theme selection fit; focusing the phone input does not unexpectedly zoom |
+| 390 / 430 px | Two-column student tabs in the recorded layout, readable admin permissions, uncut calls to action |
+| 768 px | Logical form columns and usable administration tables without abnormal vertical scrolling |
+| 1024 px | Right administration sidebar and complete, readable navigation |
+| 1440 px | Balanced cards and headings without excessively wide columns |
 
-برای **هر عرض** این حالت‌ها را بررسی کن: روز، شب، خودکار (هم سیستم روشن هم سیستم تاریک)، افزایش اندازهٔ متن مرورگر به ۲۰۰٪، زوم صفحه تا ۲۰۰٪، صفحه‌کلید فقط با Tab/Shift+Tab/Escape، prefers-reduced-motion، مرورگر Safari آیفون و Chrome اندروید.
+At each width, check light, dark, and both system themes; 200% browser text and page zoom; keyboard-only Tab, Shift+Tab, and Escape; reduced motion; iPhone Safari; and Android Chrome.
 
-### سناریوها — از مسیر اصلی دمو
+### Core demo scenarios
 
-1. `/`: منوی همبرگری در راست، لوگو/متن فارسی در راست، دکمه‌های دموی بدون ورود؛ اسکرول صفحه هنگام بازبودن منو قفل باشد.
-2. `/login`، `/register`، `/forgot-password`: برچسب‌ها و متن‌ها راست‌چین، ورودی شماره/رمز قابل استفاده، فوکوس پیدا و خطاها خوانا.
-3. `/demo/student`: هدر اکشن‌ها، همهٔ ۷ تب، نمایش داده‌های طولانی فارسی و تغییر روز/شب.
-4. `/demo/student` → **برنامهٔ هفتگی**: روزها را با تب انتخاب کن، جدول ۷–۲۰ را ببین، هم‌پوشانی کلاس‌ها و کلاس بی‌زمان مشخص باشد.
-5. `/demo/admin`: منوی بخش‌ها در راست، جست‌وجوی بخش‌ها، فرم افزودن/ویرایش و جداول کارت‌دار موبایل.
-6. `/demo/admin?tab=users`: نقش‌ها، مجوزها، چک‌باکس‌ها و تعیین محدودهٔ مدیر گروه، بدون جدول ریز و غیرقابل لمس.
-7. `/demo/admin?tab=demand` و `/demo/student` → نیازسنجی: فرم طولانی و انتخاب دروس بدون برش یا چسبیدن دکمه‌ها.
-8. `/demo`: دمو برنامه‌ریز و زمان‌بندی، تم روز/شب، کادرهای درس و پیام خطا.
-9. نماهای Modal، وضعیت خالی و loading، خطا، toast/alert و صفحهٔ مرورگر در فونت بزرگ را جدا بازبینی کن.
+1. At `/`, check the right hamburger, logo and Persian copy, demo entry without signing in, and scroll lock while the menu is open.
+2. At `/login`, `/register`, and `/forgot-password`, verify RTL labels, usable phone/password inputs, visible focus, and errors.
+3. At `/demo/student`, check actions, all seven destinations, long Persian strings, and light/dark.
+4. In the student's weekly timetable, switch days, check the 07:00–20:00 grid, overlaps, and untimed classes.
+5. At `/demo/admin`, verify the right drawer, section search, create/edit forms, and mobile data cards.
+6. At `/demo/admin?tab=users`, check roles, permissions, touchable checkboxes, and manager scope.
+7. For admin and student demand surveys, test long forms and course selection without clipping or adjacent overlapping controls.
+8. At `/demo`, check planner and scheduling cards, both themes, and error states.
+9. Review dialogs, empty and loading states, alerts, and large-font browser layouts separately.
 
-## ۴. نشانه‌گذاری باگ بصری
+## Visual issue reports
 
-هر گزارش باگ باید شامل: مسیر صفحه، عرض × ارتفاع viewport، مرورگر و نسخه، حالت تم، مرحلهٔ بازتولید، تصویر قبل/بعد (بدون اطلاعات واقعی دانشجو)، نوع مشکل (RTL/فونت/فاصله/کادر/رنگ/انیمیشن/فوکوس/overflow)، شدت P0–P3 و **Git commit SHA** نسخهٔ تست‌شده باشد.
+Record the URL path, viewport width × height, browser version, theme, reproduction, before/after screenshots without student data, category (RTL, font, spacing, frame, color, motion, focus, or overflow), P0–P3 severity, and exact commit. Example: at `/demo/admin?tab=users` in Safari dark mode at 320 × 720, a permission checkbox overflows its card (P1).
 
-نمونه: «`/demo/admin?tab=users`، ۳۲۰×۷۲۰، Safari، شب، چک‌باکس مجوزها از کادر بیرون زده، P1».
+## Recorded deployment visibility limitation
 
-## ۴.۱. محدودیت فعلی تستِ مشاهدهٔ زنده
+An unauthenticated request to the recorded [Vercel student preview](https://dars-chin-slrc0sppn-tna12.vercel.app/demo/student) reached Vercel sign-in instead of the app. That was an access boundary, not a CSS issue. Do not change deployment protection without the owner's decision. When safe access is available, repeat the viewport matrix in real browsers. Vercel READY establishes deployment completion, not public accessibility or visual acceptance.
 
-در آزمایش دسترسی بدون نشست، آدرس `https://dars-chin-slrc0sppn-tna12.vercel.app/demo/student` به **صفحهٔ ورود Vercel** منتقل شد، نه برنامه. این مانع مستقل از CSS است و تأیید تصویری روی استقرار را غیرممکن می‌کند. حفاظت استقرار را بدون تصمیم مالک محصول برندارید؛ پس از فراهم‌شدن دسترسی امن یا VPS، همهٔ عرض‌ها را مجدداً در مرورگر واقعی تست کنید. `READY` در Vercel نشان‌دهندهٔ موفقیت استقرار است، نه عمومی‌بودن یا موفقیت QA.
+## Release gate
 
-## ۵. دروازهٔ انتشار
-
-`bun run lint && bun run test && bun run build` و آزمون مرورگر در عرض‌های بالا باید روی SHA نهایی موفق شود. تغییر فایل و وجود تستِ منبع **به‌تنهایی معادل صحت بصریِ تأییدشده نیست**. استقرار Vercel که SHA قدیمی دارد، نباید نسخهٔ آخر معرفی شود. هیچ دادهٔ شخصی واقعی برای آزمون UI لازم نیست.
+Run `bun run lint && bun run test && bun run build` and the browser matrix on the exact final commit. A source change or the existence of tests alone is not visual acceptance. Do not advertise a prior Vercel commit as the latest. Real student information is not needed for UI testing.
