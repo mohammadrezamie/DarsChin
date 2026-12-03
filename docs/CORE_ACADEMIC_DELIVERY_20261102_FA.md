@@ -31,3 +31,8 @@ TypeScript، Vitest و build روی SHA دقیق PR و بعد از merge، مر�
 ## نیازمندی مستقل جدید — ۵ آذر ۱۴۰۵
 
 الگوچین مدیر گروه برای ورودی جدید، مستقل از برنامه‌ریز شخصی دانشجو، به درخواست مالک در [طرح الگوچین](ADMIN_COHORT_PATTERN_PLANNER_FA.md) و [Issue #138](https://github.com/mohammadrezamie/DarsChin/issues/138) ثبت شد. تعریف بستهٔ دروس، کمینه‌کردن روزهای حضور و کنترل تداخل همهٔ جلسات؛ وضعیت فقط طراحی و نیازمندی، نه قابلیت موجود.
+
+
+## Personal schedule ranking fix (December 2, 2026)
+
+In the “Fewest days and gaps between classes” mode, the planner ranks the schedules it finds by attendance days first, total gaps between classes second, and instructor preference third. Shorter gaps or a preferred instructor can no longer make a schedule with more attendance days rank higher. The separate instructor-first mode is unchanged. The search remains bounded and does not guarantee a global optimum. Attendance limits, conflict checks, and academic rules are unchanged. The regression tests use synthetic schedules and groups in `tests/smart-schedule-core.test.ts`.
