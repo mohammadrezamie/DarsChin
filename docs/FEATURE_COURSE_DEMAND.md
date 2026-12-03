@@ -1,89 +1,83 @@
-# طراحی و الزامات نیازسنجی هوشمند دروس درس‌چین
+# Course demand surveys: product contract and requirements
 
-> **توافق محصول — ۲۵ اکتبر ۲۰۲۶؛ محدودهٔ پایلوت:** کارشناسی مهندسی برق دانشگاه آزاد اسلامی واحد علوم و تحقیقات. برنامهٔ توسعه بر اساس درخواست مالک محصول ثبت شده است؛ جزئیات مصوبات آموزشی و چارت‌های رسمی هنوز باید یکی‌یکی تأیید شوند. داده‌های دمو ساختگی‌اند. **نیازسنجی ≠ انتخاب واحد ≠ مجوز ارائهٔ درس.**
+Product agreement, October 25, 2026. Recorded pilot scope: undergraduate electrical engineering at Islamic Azad University's Science and Research Branch. Verify official curricula and academic rules individually. Demo data is synthetic. **A demand survey is not registration and does not authorize an offering.**
 
-## ۱. هدف و مرز دو محصول
-ماژول مستقل «نیازسنجی» پیش از انتخاب واحد، تقاضای احتمالی ترم **آینده** را از دانشجویان ثبت می‌کند. «دستیار انتخاب واحد» با داده‌های ارائهٔ تأییدشدهٔ **ترم جاری/هدف** برنامه می‌چیند. ارتباط دوطرفه فقط در سطح **اطلاع‌رسانی و پیشنهاد** است:
-- به دانشجو بگو «این درس را قبلاً در نیازسنجی ترم هدف درخواست کرده‌ای/نکرده‌ای»، اما درخواست نکردن مانع انتخاب واحد **نیست**.
-- در نیازسنجی از سوابق قبول‌شده، ورودی، رشته، گرایش و چارت مرتبط استفاده کن؛ پیشنهاد «درس‌های مهم و بازکنندهٔ مسیر ترم بعد» بده، **نه حکم مجازبودن** تا مصوبه تأیید نشده است.
-- نیازسنجی شخصی جایگزین فرم‌های تکراری گوگل فرم می‌شود؛ نام و شماره/شناسهٔ دانشجویی فقط در پروندهٔ خود فرد نگهداری شده و برای پاسخ بعدی بازاستفاده می‌شود.
-- تقاضای بالاتر از «حدنصاب پیشنهادی مدیر» صرفاً **هشدار برای بررسی تشکیل گروه** است؛ هیچ گروه، ظرفیت، ساعت، استاد یا ارائه‌ای خودکار منتشر نمی‌شود.
+## Product purpose and current scope decision
 
-> **تصمیم جدید مالک در ۲۰۲۶/۱۰/۲۵ — جایگزین بخش‌های محدودکنندهٔ قدیمی این سند:** یک نیازسنجی واحد می‌تواند برای **یک، چند ورودی انتخابی، یا همهٔ ورودی‌های مجاز** باشد، حتی با چارت متفاوت. هر دانشجو فقط دروس معتبر چارت ورودی خودش را می‌بیند و درخواست می‌کند؛ گزارش مدیر باید افراد، دروس هر نفر، خوداظهاری فارغ‌التحصیلی و تفکیک ورودی را نشان دهد. **گرایش، فیلتر اجباری برای پاسخ به نیازسنجی عمومی نیست** و دانشجو می‌تواند اطلاعات گرایش خود را به‌صورت اختیاری اعلام کند. تحمیل منعِ درخواست دروس اختیاری گرایش دیگر بدون قانون آموزشی مصوب مجاز نیست. تمام بندهای «دقیقاً یک چارت/ورودی» و «فقط یک گرایش اجباری» در ادامه، صرفاً **شرح تصمیم منسوخ/قابلیت قدیمی** هستند و الزام جاری نیستند. مرجع تصمیم معتبر: [OWN-004 تا OWN-007](OWNER_DECISIONS_FA.md). پیاده‌سازی این تصمیم همچنان نیازمند تست API، کنترل دسترسی و پذیرش روی نمونه‌های چندورودی است.
+Demand surveys collect expected demand for a future term before registration. The separate registration planner helps build a schedule from verified offerings for the current or target term. The connection is informational:
 
-## ۱.۱. تفکیک الزامی ورودی و گرایش (تصمیم تکمیلی مالک محصول)
+- Show whether the student previously requested a course for the target term. Not having requested it does not prevent registration.
+- Use relevant passed courses, cohort, major, track and chart to explain courses that could unlock later work; this is not eligibility before the relevant regulation is verified.
+- Replace repetitive forms with a consistent student workflow; retain the student's name and student number in their protected account and reuse them for subsequent responses.
+- Crossing a recommended threshold alerts a manager to review whether a group might be feasible. Never publish groups, capacity, times, instructors, or offerings automatically.
 
-**ورودی ۱۴۰۲ با ورودی ۱۴۰۳ در یک دانشگاه، مقطع و رشته لزوماً چارت یکسانی ندارد.** بنابراین:
+**Superseding owner decision, October 25, 2026:** One survey may cover one cohort, several selected cohorts, or all authorized cohorts, even with different charts. Each student can see and request only valid courses from their own cohort chart. Reports include participants, courses requested by each, self-reported graduation, and a cohort breakdown. An official track is not mandatory for a general survey; students may disclose their track optionally. Do not prohibit another track's electives without approved academic rules. The original single-chart, single-cohort, or mandatory-track restrictions below are historical. [OWN-004 through OWN-007](OWNER_DECISIONS_FA.md) govern; acceptance still requires multi-cohort API, authorization and workflow tests.
 
-- هر نیازسنجیِ اجرایی به **دقیقاً یک `curriculumId` و یک `entryYearId`** تعلق دارد؛ چند ورودی با چارت متفاوت نباید در یک نیازسنجی و گزارش مخلوط شوند. برای پوشش چند ورودی، مدیر **نیازسنجی‌های مستقل** ایجاد می‌کند و می‌تواند مجموعهٔ سؤال/درس‌ها را بعداً به‌عنوان الگو کپی کند، ولی پاسخ‌ها و آمار مستقل می‌مانند.
-- مدیر گروه هنگام ساخت، اول دانشگاه/واحد/مقطع/رشته، بعد چارت و ورودی، بعد در صورت تمایل گرایش مشخص را انتخاب می‌کند؛ **فهرست دروس از انتساب‌های همان چارت** بارگذاری می‌شود، نه از فهرست دروس کل دانشگاه. اگر گرایش انتخاب نشده باشد، درس‌های اختصاصی گرایش‌های دیگر پیشنهاد نمی‌شوند.
-- دانشجو بر اساس `studentProfile` و ورودی واقعی، تنها نیازسنجیِ متعلق به همان دامنه را می‌بیند. تغییر درخواست HTTP یا ارسال شناسهٔ درسِ ورودی دیگر باید سمت سرور رد شود. تنها «ورودیِ اعلام‌شده توسط مدیر در عنوان» کافی نیست؛ **کلیدهای ساختاری** ملاک‌اند.
-- امکان انتخاب فقط یک گرایش برای یک نیازسنجی گرایشی در پایلوت؛ نیازسنجیِ مشترک برای همهٔ دانشجویان همان ورودی گرایش اختیاری دارد. وضعیت انتخاب رسمی گرایش در پروفایل تعیین‌کنندهٔ مشاهدهٔ نیازسنجی اختصاصی است.
-- خروجی مدیر برای ورودی‌های مختلف **جدا** است و نام ورودی/گرایش در عنوان و CSV مشخص می‌شود. گزارش تجمیعی چند ورودی تنها در فاز بعد با انتخاب صریح و حفظ تفکیک منتشر می‌شود.
-- **دموی قابل تست** شامل دو ورودی فرضی ۱۴۰۲ و ۱۴۰۳ با چارت و دروس متفاوت است؛ در `/demo/student` بخش نیازسنجی می‌توان ورودیِ مصنوعی را تغییر داد. این ابزار صرفاً دمو است؛ هیچ دانشجوی واقعی اجازهٔ تغییر سال ورود سروری از این مسیر ندارد.
+### Original single-cohort design, retained for context
 
-## ۲. مدیر گروه — چرخهٔ نیازسنجی
-1. مدیرِ دارای مجوز `demand.manage` فقط برای محدودهٔ اختصاص‌داده‌شده‌اش (دانشگاه/واحد/مقطع/رشته/گرایش در صورت نیاز)، یک نیازسنجی برای `targetTermId` می‌سازد. مدیر ارشد می‌تواند تمام محدوده‌ها را ببیند.
-2. عنوان، توضیحات، بازهٔ شروع/پایان به وقت منطقه، چارت/ورودی‌های هدف، گرایش‌های مرتبط، درس‌های قابل انتخاب، حدنصاب **پیشنهادی** هر درس و توضیحات حریم خصوصی تنظیم می‌شود.
-3. وضعیت‌ها: `DRAFT` (ساخت/ویرایش)، `OPEN` (دانشجو می‌بیند)، `CLOSED` (ویرایش پاسخ مسدود، گزارش محفوظ)، `ARCHIVED` (آرشیو). بازگشایی باید حسابرسی شود؛ حذف دائمی پس از داشتن پاسخ مجاز نیست.
-4. صفحهٔ مانیتورینگ: تعداد شرکت‌کنندهٔ یکتا، تقاضای هر درس، نسبت به حدنصاب پیشنهادی، دانشجویان «احتمالاً ترم آخر» **به اظهار خودشان**، تفکیک ورودی/گرایش، پیشرفت نیازسنجی و هشدارهای کیفیت داده.
-5. خروجی: CSV فارسی با UTF-8 BOM قابل باز شدن در Excel و به‌صورت امن در برابر CSV formula injection؛ **هر ردیف دانشجو × درخواست درس** شامل نام، شماره دانشجویی، ورودی، رشته، وضعیت گرایش، گرایش، خوداظهاری ترم آخر، کد/نام درس و زمان پاسخ. خروجی تجمیعی جدا؛ XLSX/PDF حرفه‌ای در فاز بعد. صادرات جزئیات شخصی نیاز به `demand.export` و ثبت Audit دارد.
-6. آستانه‌های تقاضا راهنمای ظرفیت‌سنجی‌اند، نه قواعد آموزشی یا تضمین تشکیل کلاس. مقایسهٔ چند دوره و پیش‌بینی نیاز به داده معتبر تاریخی دارد.
+Cohorts 1402 and 1403 need not share a chart even within the same university, degree and major. The original design bound each survey to exactly one `curriculumId` and `entryYearId`. It called for separate surveys for different cohorts, allowing survey choices to be copied as a template while keeping responses and aggregates separate. Managers selected university, campus, degree, major, chart and cohort, then optionally a track. The course list came from chart assignments, not the whole university catalog; track-only courses from other tracks were not recommended if no track was chosen.
 
-## ۳. دانشجو — یک پاسخ قابل اصلاح
-- هر فردِ واردشده نیازسنجی‌های **منطبق با پروفایل** را می‌بیند و تنها **یک پاسخ مؤثر** به ازای هر نیازسنجی دارد؛ ارسال مجدد جایگزین قبلی می‌شود و تعداد رأی افزایش نمی‌یابد.
-- اطلاعات پروندهٔ تحصیلیِ مورد نیاز: نام حساب، شماره دانشجویی (فیلد قابل تکمیل و قابل حفاظت)، دانشگاه/واحد/مقطع/رشته، ورودی، آیا گرایش رسماً انتخاب شده، گرایش انتخاب‌شده/درنظرگرفته‌شده، و اظهار احتمالی ترم آخر. «احتمال فارغ‌التحصیلی» **خوداظهاری** است، نه حکم قطعی موتور آموزشی.
-- انتخاب درس فقط از مجموعهٔ تعریف‌شده در نیازسنجی و چارت منطبق است؛ درس پاس‌شده یا خارج از چارت به‌صورت هشدار/نیازمند بررسی مشخص می‌شود. قواعد پیش‌نیاز، هم‌نیاز، مردودی و استثناها تنها پس از تأیید با موتور مشترک بررسی می‌شوند؛ دمو از این نظر قابل استناد نیست.
-- پیشنهادهای آگاه از مسیر وابستگی: تعداد درس‌های «مستقیم» و «غیرمستقیم» که درس مورد نظر باز می‌کند، ترم پیشنهادی، وضعیت گذرانده‌شدن و میزان تقاضای بدون افشای هویت بقیه. «امتیاز توصیه» دلیل شفاف دارد، مجوز اخذ نیست.
-- هنگام برنامه‌ریزی انتخاب واحد در ترم هدف، کنار درس برچسب «در نیازسنجی درخواست داده بودی/نداده بودی» نمایش داده شود؛ انتخاب درس به پاسخ نیازسنجی وابسته نیست.
+Server-side profile scope and structural keys, not a title label, control which surveys and requestable courses students see. The original pilot allowed one official track for a track-specific survey and an optional track for a general survey within the same cohort. It called for separate results by cohort with cohort/track in the title and CSV; a later explicitly chosen rollup would preserve the breakdown. The demo simulated cohorts 1402 and 1403; changing the synthetic cohort in `/demo/student` did not allow a real student's cohort to be changed on the server.
 
-## ۴. مدل داده و امنیت
-- `DemandSurvey`: id, title, description, targetTermId, universityId, campusId, degreeLevelId, majorId, **curriculumId (الزامی)**, **entryYearIds[] (در فاز اول دقیقاً یک ورودی)**, trackIds[] (حداکثر یک گرایش), courseIds[], recommendedMinimumByCourse{}, startsAt, endsAt, status, createdBy, createdAt, updatedAt.
-- `DemandResponse`: id, surveyId, userId, courseIds[], studentNumber (یا مرجع امن پروفایل), anticipatedGraduation (true/false/unknown), snapshot رشته/ورودی/گرایش در زمان پاسخ، updatedAt. **Unique(surveyId,userId)**؛ گزارش تاریخی باید اختلاف پروفایل امروز و زمان پاسخ را تفکیک کند.
-- `DemandManagerScope`: انتصاب رسمی مدیر به واحد/مقطع/رشته و گرایش اختیاری؛ صرف `admin.panel.access` به معنی اجازهٔ دیدن دادهٔ خصوصی همهٔ رشته‌ها نیست.
-- **پیاده‌سازی اولیهٔ کنترل دسترسی:** مدیر ارشد در بخش «کاربران و دسترسی‌ها» می‌تواند مجوزهای `demand.manage` (ساخت/مشاهدهٔ نیازسنجی محدوده) و `demand.export` (گزارش دارای شماره دانشجویی) را جدا فعال کند. سپس با فرم «دسترسی نیازسنجی مدیر گروه» از سه‌گانهٔ واحد/مقطع/رشته، یک یا چند محدوده به همان مدیر اختصاص می‌دهد. API مستقل `PUT /api/admin-management/:id/demand-scopes` فقط برای مدیر ارشد است و موارد نامعتبر یا تکراری را رد و تغییر را Audit می‌کند؛ نقش student با مجوزهای اشتباه هم مدیر نیازسنجی نمی‌شود. تست `tests/demand-manager-scopes.test.ts` نوشته شده ولی اجرای موفق آن هنوز تأیید نشده است.
-- **مرز نسخهٔ اول:** محدودهٔ مدیریت مدیرگروه در سطح واحد/مقطع/رشته تعریف می‌شود؛ در نیازسنجی، هر مجموعهٔ ورودی/چارت/گرایش مستقل است. در آینده می‌توان محدودهٔ مدیریتی را تا گرایش هم محدود کرد. تا آن زمان، انتخاب گرایش به‌تنهایی نباید این قید را دور بزند.
-- شناسایی، احراز هویت، CSRF/CORS، کنترل دامنه مجوز روی سرور، قیود حجم ورودی، جلوگیری از تزریق CSV، Audit برای دیدن/صادرات اطلاعات شناسایی‌کننده، سیاست نگهداری/حذف و بکاپ رمزگذاری‌شده؛ برای محیط واقعی، به جای JSON تک‌فرایندی، دیتابیس تراکنشی دارای قیود یکتا توصیه می‌شود.
-- گزارش دانشجو صرفاً پاسخ خودش؛ گزارش آماری برای مدیر مجاز؛ ریز دادهٔ شخصی فقط مدیر صراحتاً مجاز و طبق ضرورت عملیاتی.
-- دانشجو نمی‌تواند `userId`، وضعیت نهایی فارغ‌التحصیلی یا کلیدهای حوزهٔ مدیریتی را در درخواست جعل کند. دادهٔ پروفایل از سرور محاسبه می‌شود.
+## Manager workflow
 
-## ۵. قوانین آموزشی قابل انتقال بین حوزه‌ها (خواستهٔ مستقل محصول)
-تعریف قوانین نباید صرفاً «سراسری دانشگاه آزاد» باشد. دامنهٔ نسخه‌دار: `universityId, campusId, degreeLevelId, majorId, entryYearId?, trackId?, effectiveFromTermId?`.
-- هر دامنه یک **RuleSet** مستقل با وضعیت `DRAFT | VERIFIED | RETIRED`، منبع بخشنامه/مصوبه، تاریخ تأیید، و تاریخچه تغییرات دارد.
-- مدیر می‌تواند از RuleSet مرجع به حوزهٔ دیگر **کپی نسخهٔ پیش‌نویس** بگیرد، سپس استثناها و تفاوت ارائه/چارت را تنظیم کند؛ هیچ تغییر در مقصد، منبع را تغییر نمی‌دهد. «اشتراک یک RuleSet» در نسخه‌های آینده با رابطهٔ صریح و تاریخچهٔ نگه‌داری.
-- قوانین پیش‌نیاز منطقی AND/OR، هم‌نیاز، استثنای مردودی، حدنصاب واحد، معدل، سنوات، کارآموزی، پروژه، تابستان و ترم آخر هر کدام شناسه، منبع و تست مثال مثبت/منفی دارند.
-- **فعلاً هیچ‌یک از حدنصاب‌ها یا استثناهای مصوبه را از روی حدس تغییر نده.** سند تأیید تک‌تک قوانین: [ACADEMIC_RULES_INTAKE_FA.md](ACADEMIC_RULES_INTAKE_FA.md). تعداد وابستگی در توصیه‌ها یک معیار رتبه‌بندی قابل توضیح است، نه قانون آموزشی.
-- چارت‌ها و درس‌های عرضه‌شده توسط هر واحد دانشگاهی مستقل‌اند؛ کپی قانون نباید به‌طور ضمنی ارائهٔ درس یا اعتبار همان چارت را در مقصد ایجاد کند.
+1. A department manager with `demand.manage` creates a survey for `targetTermId` only within assigned university, campus, degree, major and applicable track scope. A super-admin can view all scopes.
+2. Set title, description, local opening and closing times, cohort/chart and track scope, eligible courses, recommended minimum demand by course and privacy instructions.
+3. States are `DRAFT` (prepare/edit), `OPEN` (visible to students), `CLOSED` (responses preserved and locked), and `ARCHIVED`. Auditing is required for reopening. Do not permanently delete a survey with responses.
+4. Monitor unique participants, demand per course versus its recommended minimum, self-reported final-term students, cohort/track breakdowns, progress and data quality.
+5. Produce a Persian, Excel-compatible UTF-8 BOM CSV with formula-injection protection, one row per student and requested course. Include name, student number, cohort, major, official track status, track, self-reported final term, course code/name and response time. Keep aggregate exports separate. Detailed exports require `demand.export` and an audit record. XLSX/PDF was a later phase.
+6. Thresholds assist capacity planning; they are neither academic rules nor guarantees. Forecasts and cross-period comparisons need reliable history.
 
-## ۵.۱. یکپارچگی چارت، گرایش و سابقهٔ نیازسنجی (بهبود پیاده‌سازی)
+## Student workflow
 
-- هنگام افزودن درس به چارت، `trackId` اگر انتخاب شده باشد **همراه انتساب درس ذخیره** و تعلق آن به رشتهٔ چارت در سرور بررسی می‌شود. تفاوت ورودی/گرایش صرفاً برچسب UI نیست.
-- گرفتن چارت برای پروندهٔ دانشجو باید **دقیقاً** با `universityId`، `campusId`، `degreeLevelId`، `majorId` و `entryYearId` و وضعیت فعال منطبق باشد؛ اگر چارت موجود نیست، `null` برگردد، نه اولین چارت نامرتبط.
-- چارت دارای هر نیازسنجی را نمی‌توان بدون بررسی حذف کرد یا ورودی و رشتهٔ آن را جابه‌جا کرد. همچنین نمی‌توان درس/گرایش مرتبط با نیازسنجی و سوابق دانشگاهی را مستقیم پاک کرد؛ دادهٔ تاریخی باید حفظ شود.
-- اگر یک درس در چند انتساب گرایشی/مشترک چارت وجود داشته باشد، حذف بدون تعیین `trackId` با پیام ابهام رد می‌شود. حذف یک انتساب، قواعد مشترک درس باقی‌مانده را از بین نمی‌برد. دمو از همین رفتار برای آزمایش استفاده می‌کند.
-- دسترسی مدیر گروه صرفاً به صفحهٔ نیازسنجیِ دامنهٔ خودش محدود می‌شود؛ مجوز `demand.manage` یا `demand.export` بدون انتصاب حوزه به معنی مجوز پنل مدیریت سراسری نیست.
-- برای رگرسیون این تصمیم‌ها، فایل‌های `tests/curriculum-demand-integrity.test.ts`، `tests/demo-track-chart-editing.test.ts`، `tests/demo-demand-manager-access.test.ts` و `tests/admin-navigation.test.tsx` به مخزن اضافه/تکمیل شدند. **این تست‌ها هنوز در یک محیط اجرای کامل تأیید نشده‌اند.**
+- A signed-in student sees only applicable surveys and has one effective response per survey. Resubmission replaces it and cannot add another vote.
+- The protected academic profile supplies account name, student number, university, campus, degree, major, cohort, track declaration or preference, and possible final term. Anticipated graduation is self-reported, not a binding determination.
+- Restrict selection to the survey's allowed courses in the applicable chart. Mark completed or out-of-chart courses for review. Prerequisite, corequisite, unsuccessful-attempt and exception rules require approval before use in the shared engine; demo data is not authoritative.
+- Explain recommendation scores using direct and indirect courses unlocked, suggested term, completion status and aggregate demand without identifying other students. These recommendations are not permission to enroll.
+- Show a previously-requested/not-requested indicator in term planning without making it a prerequisite for selection.
 
-## ۶. نقشهٔ اجرا و پذیرش
-| مرحله | خروجی | وضعیت |
+## Data and access
+
+- `DemandSurvey` records identity, title/description, target term, academic scope, course choices, thresholds, start/end, state, author and timestamps. The original one-cohort schema required `curriculumId`, one entry in `entryYearIds[]` and at most one `trackIds[]`; the later scope decision supersedes those product restrictions.
+- `DemandResponse` records the survey, account, course IDs, student number or secure reference, anticipated graduation, profile scope snapshot and update time. Enforce uniqueness on `(surveyId,userId)`; distinguish the response snapshot from the current profile.
+- `DemandManagerScope` binds a manager to their assigned academic scope. General `admin.panel.access` never authorizes other departments' private data.
+- The recorded initial model separates `demand.manage` from `demand.export`. Only super-admins may update assigned department scopes via `PUT /api/admin-management/:id/demand-scopes`. Reject duplicates and invalid scope choices and audit changes. Incorrectly granted permissions do not turn a student into a survey manager. At recording time `tests/demand-manager-scopes.test.ts` had been written but not confirmed passing.
+- Initially, manager scope is campus/degree/major; survey chart/cohort/track scoping is separate. Track selection cannot bypass manager scope. A narrower optional manager track scope is later work.
+- Require authentication, CSRF/CORS controls, server-side scope checks, input bounds, safe spreadsheet exports, audit access/export of identifying data, retention and deletion policy, and encrypted backups. A transactional datastore with uniqueness constraints is recommended for live use instead of single-process JSON.
+- Students see their own response only. Authorized managers see appropriate aggregates; individually identifying data requires explicit permission and operational need.
+- Derive profile data on the server; ignore attempts to supply a different account identity, final graduation status or administrative scope.
+
+## Separate request: versioned academic rules by scope
+
+Use `universityId, campusId, degreeLevelId, majorId, entryYearId?, trackId?, effectiveFromTermId?` instead of assuming rules apply throughout the university system. Maintain scoped rule sets with `DRAFT | VERIFIED | RETIRED`, an official source, approval date and change history.
+
+Copying a reference set into another scope creates an independent draft; changes never propagate back without an explicit relationship and auditable history. AND/OR prerequisites, corequisites, failed-course exceptions, credit and GPA thresholds, enrollment duration, internships, projects, summer and final term need IDs, approved sources and positive/negative tests. Cross-scope copying does not authorize an offering or a chart at the destination. Do not guess rules or thresholds: use [the academic rules intake](ACADEMIC_RULES_INTAKE_FA.md). Dependency counts explain ranking, not academic law.
+
+### Academic scope and historical integrity
+
+- Persist an assignment's `trackId` and verify on the server that it belongs to the chart's major.
+- Match the student's active chart exactly by university, campus, degree, major and cohort. Return `null` instead of guessing when no match exists.
+- Do not silently invalidate survey history by deleting linked charts, courses or tracks, or moving a chart to another cohort or major.
+- Where shared and track-specific course assignments coexist, require explicit track context for deletion. Removing one assignment must preserve rules for a remaining shared assignment. The demo exercises the same behavior.
+- Scoped survey rights do not grant global administration. At recording time the related tests in `tests/curriculum-demand-integrity.test.ts`, `tests/demo-track-chart-editing.test.ts`, `tests/demo-demand-manager-access.test.ts` and `tests/admin-navigation.test.tsx` were not yet verified in a complete run.
+
+## Recorded delivery stages and acceptance
+
+| Stage | Deliverable | Status at recording |
 | --- | --- | --- |
-| D0 | ثبت درخواست، مرز محصول، داده/مجوز/حریم خصوصی، قواعد حوزه‌ای و کپی نسخه‌دار | مستند شده |
-| D1 | مدل و API حداقلی ایجاد/بازکردن/بستن نیازسنجی، تک‌پاسخ دانشجو، آمار و CSV مدیر | در حال توسعه |
-| D2 | پنل دانشجو و مدیر در `/demo/student` و `/demo/admin` با دادهٔ ساختگی | در حال توسعه |
-| D3 | ارتباط غیرمسدودکننده با انتخاب واحد + امتیاز وابستگی‌های مستقیم/غیرمستقیم | در حال توسعه |
-| D4 | راهنمای پیشنهاد معتبر بر پایهٔ سوابق و قواعد **تأییدشده**، اعلان و پیگیری حدنصاب | منتظر تصویب قوانین و داده |
-| D5 | RuleSet حوزه‌ای، کپی پیش‌نویس، نسخه‌بندی، اعتبارسنجی مصوبات و مجوز مدیر گروه | طراحی و پیاده‌سازی مرحله‌ای |
-| D6 | خروجی Excel/PDF، تاریخچهٔ نیازسنجی، ابزار مقایسه و نظارت در مقیاس دانشگاه | آینده |
+| D0 | Requirements, academic scope, data, permission, privacy and versioned copying | Documented |
+| D1 | Minimum create/open/close API, single student response, manager counts and CSV | In development |
+| D2 | Synthetic student and manager demos | In development |
+| D3 | Nonblocking registration link and dependency scoring | In development |
+| D4 | Verified guidance, notifications, and threshold tracking | Waiting for policy and data |
+| D5 | Scoped rule sets, draft copy, versions, rules and manager authorization | Phased design and implementation |
+| D6 | Excel/PDF, survey history, comparison and scaled monitoring | Future |
 
-**کنترل عملیاتی VPS:** در production بازنشانی مستقیم به seed غیرفعال است؛ تست دود `scripts/smoke-api.cjs` علاوه بر مسیرهای دمو، خصوصی‌بودن API نیازسنجی، ممنوعیت reset و fingerprint کامیت نصب‌شده را بررسی می‌کند. سرویس واقعی نباید به فایل seed و حساب‌های نمونه متکی باشد.
+Production must not reset to seed data. `scripts/smoke-api.cjs` checks the demo paths, private survey API, disabled production reset and install-commit fingerprint. A real service must not depend on seed files or demo accounts.
 
-**معیار پذیرش D1:** عدم رؤیت نیازسنجی نامنطبق، جلوگیری از تکرار رأی، حفظ پاسخ در بستن، حفظ حوزه و مجوز مدیر، فایل امن و قابل استفادهٔ CSV با تفکیک ریز/تجمیعی، بدون انتشار خودکار گروه، تست موبایل و اسکرین‌خوان، تست/Build و دیپلوی مستقل.
+D1 requires enforced student/manager scope, no duplicate votes, closed response retention, safe separated detailed/aggregate CSV, no automatic section publication, mobile and assistive-technology checks, tests/build and separate deployment verification.
 
-## ۷. سؤال‌های جلسهٔ تأیید مقررات (هر بار فقط یکی)
-از [ACADEMIC_RULES_INTAKE_FA.md](ACADEMIC_RULES_INTAKE_FA.md) به ترتیب شروع شود. پاسخ مدیر و منبع رسمی به‌عنوان تصمیم ثبت شود؛ تنها پس از تأیید صریح روی رفتار موتور اعمال گردد. فهرست کامل سؤال‌ها نباید یک‌جا به کاربر تحمیل شود.
-
-**نکته مهم:** متن قدیمی این فایل درباره «تأیید قطعی پیش‌نیاز ریاضی ۲ / ریاضی ۱ و استثنای مردودی» ادعایی فراتر از تصمیم ثبت‌شده داشت؛ تا دریافت تأیید جدید، آنها نمونهٔ فرضی‌اند و وارد منطق نیازسنجی نمی‌شوند.
-
+Use [academic rules intake](ACADEMIC_RULES_INTAKE_FA.md) for rule decisions, one question at a time. Record an authorized source and approval before any engine behavior change. Older wording overclaimed confirmation for the Calculus I/II prerequisite and failed-course exception; those remain hypothetical examples until separately approved.
 
 ## Publication revalidates the academic catalog
 
