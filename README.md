@@ -1,6 +1,8 @@
-# DarsChin | درس‌چین
+# DarsChin
 
 DarsChin is a Persian-first Iranian course-planning app, released under the [MIT License](LICENSE). The source is public; accounts, student data, credentials, backups, and every installation's server remain private. See the [self-hosting guide](docs/SELF_HOSTING_OPEN_SOURCE_FA.md).
+
+[Try the student demo](https://dars-chin.vercel.app/demo/student) · [Browse documentation](docs/START_HERE.md) · [Contribute](CONTRIBUTING.md)
 
 **Security notice:** Older Git history and some pull request references contained sensitive material. The affected files are no longer in the current tree. Historical cleanup and any necessary credential rotation still require action from the owner and GitHub Support. Do not reuse old credentials. See [the open security incident](https://github.com/mohammadrezamie/DarsChin/issues/4).
 
@@ -14,9 +16,9 @@ The frontend uses React, TypeScript, and Vite. The API uses Node.js and Express;
 
 The [frontend demo](https://dars-chin.vercel.app) depends on preview availability. The initial prototype uses synthetic examples for undergraduate Electrical Engineering at Islamic Azad University's Science and Research Branch. Demo records, accounts, instructors, seat counts, and eligibility results are not official.
 
-- `/demo`: interactive course planner.
-- `/demo/student`: student workspace with synthetic data.
-- `/demo/admin`: synthetic administrator workspace; does not grant real privileges.
+- [Sample planner](https://dars-chin.vercel.app/demo): try an interactive course plan.
+- [Student workspace](https://dars-chin.vercel.app/demo/student): work with synthetic data.
+- [Administrator workspace](https://dars-chin.vercel.app/demo/admin): explore simulated tools without real privileges.
 
 The demo illustrates the right-to-left interface, the weekly timetable, missing or out-of-range class times, and light, dark, and system themes. See the [pilot guide](docs/PILOT_LAUNCH_FA.md). A successful frontend preview does not demonstrate a working or tested Express API.
 
@@ -63,4 +65,4 @@ Do not commit real student information, completed environment files, private imp
 
 ## Contributing and language
 
-The application and its help content remain Persian-first and right-to-left. Write new GitHub documentation, issues, pull request descriptions, and development records in English. Preserve Persian UI strings, test fixtures, and historical source material. See the [publication policy](docs/GITHUB_PUBLICATION_LANGUAGE.md), [contribution guide](CONTRIBUTING.md), [documentation index](docs/INDEX.md), and [owner decision log](docs/OWNER_DECISIONS_FA.md).
+The application and its help content remain Persian-first and right-to-left. Write new GitHub documentation, issues, pull request descriptions, and development records in English. Preserve Persian UI strings, test fixtures, and historical source material. See the [publication policy](docs/GITHUB_PUBLICATION_LANGUAGE.md), [contribution guide](CONTRIBUTING.md), [documentation guide](docs/START_HERE.md), and [owner decision log](docs/OWNER_DECISIONS_FA.md).
