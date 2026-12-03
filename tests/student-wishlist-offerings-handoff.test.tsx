@@ -54,6 +54,21 @@ describe('wishlist-to-offerings student handoff', () => {
     expect(html).not.toContain('درس physics');
   });
 
+  it('does not offer per-group or bulk copy when source codes are missing', () => {
+    const valid = {...sample('valid'), rawCourseCode: '410100', groupCode: '01'};
+    const incomplete = {...sample('incomplete'), rawCourseCode: undefined};
+    const render = (selected: string[]) => renderToStaticMarkup(<OfferingsList
+      evaluations={[valid, incomplete]} selectedOfferingIds={selected}
+      onToggleScheduleOffering={()=>{}} onOpenProfileModal={()=>{}} />);
+    const html = render([valid.offeringId, incomplete.offeringId]);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="کپی کد درس incomplete، گروه 01"/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="کپی کد درس valid، گروه 01"/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="کپی کد گروه‌های انتخاب‌شده"/);
+    expect(render([valid.offeringId])).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="کپی کد گروه‌های انتخاب‌شده"/);
+    expect(render([valid.offeringId, 'off-stale'])).toMatch(/<button[^>]*disabled=""[^>]*aria-label="کپی کد گروه‌های انتخاب‌شده"/);
+    expect(html).toContain('role="status"');
+  });
+
   it('does not advance from an empty wishlist or empty selected schedule to the queue', () => {
     const props = {
       busy:false,hasProfile:true,hasCurriculum:true,academicLimits:null,profile:null,
