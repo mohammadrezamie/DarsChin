@@ -52,7 +52,12 @@ export function normalizedExamDay(raw?: string | null): string | null {
 function scheduledExam(offering: ScheduleOffering) {
   const text = toLatin((offering.examDate || '').trim()).replace(/\s+/g, ' ');
   const date = normalizedExamDay(text);
-  const time = /(?:^|[\s\-–،])(\d{1,2}:\d{2})(?=$|[\s\-–،])/.exec(text)?.[1];
+  const hasLocalTimestampSeparator = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T/.test(text);
+  // Only a local, minute-precision start is comparable to timetable clock text.
+  // Do not guess the local meaning of an offset or round nonzero seconds down.
+  const time = hasLocalTimestampSeparator
+    ? /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T(\d{2}:\d{2})(?::00)?$/.exec(text)?.[1]
+    : /(?:^|[\s\-–،])(\d{1,2}:\d{2})(?=$|[\s\-–،])/.exec(text)?.[1];
   const minute = time ? clockMinutes(time) : null;
   return date && minute !== null ? { date, minute } : null;
 }

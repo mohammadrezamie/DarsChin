@@ -39,3 +39,7 @@ Cover 0/50/100 against valid combination ranges; overlaps and missing times; few
 ## Malformed exam dates in the student planner
 
 An exam date is not a valid comparison key if it has a three-digit day, is joined to another field, or has a month or day outside the basic range. For example, the planner does not truncate day 211 to 21 and reject a schedule on that basis. A malformed date does not mean there is no conflict; confirm the date against an authoritative source. This checks format and basic ranges, not calendar type or leap years. Valid exams on the same day still produce a warning, and a confirmed identical start time still blocks the schedule. Regression coverage exercises both the shared conflict engine and the real plan-save endpoint in a local test.
+
+## Local timestamp exam starts
+
+The planner and plan-save API compare a clearly recorded same-day exam start across the standard timetable string and a local date/time joined by `T` (for example, `1405-10-21T09:00:00`). The time is a local clock value, not a calendar conversion. Zoned timestamps, nonzero seconds, invalid times, or extra qualifiers are not inferred to be an exact minute-level match. Same-day warnings remain available where the day itself is valid. The smart planner excludes confirmed clashes, and the server also rejects them before saving.

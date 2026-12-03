@@ -110,6 +110,14 @@ describe('server-enforced clash safety for real course plans',()=>{
     expect(bad.status).toBe(409);
     expect(bad.body.conflicts.map((row:{kind:string})=>row.kind)).toEqual(['EXAM']);
   });
+  it('rejects a confirmed exam clash across local ISO and Persian timetable formats',async()=>{
+    db.data.courseOfferings.find(row=>row.id===syntheticPrefix+'gamma')!.examDate='1405-10-21T09:00:00';
+    const result=await authReq('put','/plan').send({selectedOfferingIds:[
+      syntheticPrefix+'alpha',syntheticPrefix+'gamma']});
+    expect(result.status).toBe(409);
+    expect(result.body.conflicts.map((row:{kind:string})=>row.kind)).toEqual(['EXAM']);
+    expect(db.studentPlans).toHaveLength(0);
+  });
   it('ثبت برنامه را به دلیل تاریخ خراب امتحان رد نمی‌کند',async()=>{
     db.data.courseOfferings.find(row=>row.id===syntheticPrefix+'gamma')!.examDate='1405/10/211 - 09:00';
     const result=await authReq('put','/plan').send({selectedOfferingIds:[
