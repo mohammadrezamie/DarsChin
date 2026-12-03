@@ -56,6 +56,57 @@ export function normalizePersianText(text: string | undefined | null): string {
     .toLowerCase();
 }
 
+/** Parse one delimited file without turning quoted cell content into new columns or rows. */
+function parseDelimitedRows(input: string): string[][] | null {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let separator: string | undefined;
+  let state: 'plain' | 'quoted' | 'afterQuote' = 'plain';
+
+  const finishField = () => {
+    row.push(state === 'afterQuote' ? field.trim() : field.trim().replace(/^'|'$/g, ''));
+    field = '';
+    state = 'plain';
+  };
+  const finishRow = () => {
+    finishField();
+    if (row.some(Boolean)) rows.push(row);
+    row = [];
+  };
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (state === 'quoted') {
+      if (char === '"' && input[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (char === '"') {
+        state = 'afterQuote';
+      } else {
+        field += char;
+      }
+    } else if (char === '\r' || char === '\n') {
+      finishRow();
+      if (char === '\r' && input[i + 1] === '\n') i++;
+    } else if (char === separator || (!separator && (char === ',' || char === ';' || char === '\t'))) {
+      separator ??= char;
+      finishField();
+    } else if (state === 'afterQuote') {
+      if (char !== ' ') return null;
+    } else if (char === '"' && field.trim() === '') {
+      field = '';
+      state = 'quoted';
+    } else {
+      field += char;
+    }
+  }
+
+  if (state === 'quoted') return null;
+  finishRow();
+  return rows;
+}
+
 /**
  * Parses raw text (CSV, TSV, or JSON) into structured offering objects
  */
@@ -93,14 +144,9 @@ export function parseRawInput(rawContent: any): RawExtractedOffering[] {
       }
     }
 
-    // Parse CSV / TSV / line by line text
-    const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    if (lines.length === 0) return [];
-
-    const delimiter = lines[0].includes('\t') ? '\t' : lines[0].includes(',') ? ',' : ';';
-    const rows = lines.map((line) => line.split(delimiter).map((c) => c.trim().replace(/^["']|["']$/g, '')));
-
-    if (rows.length === 0) return [];
+    // Fail the whole file if malformed quotes make its record boundaries ambiguous.
+    const rows = parseDelimitedRows(trimmed);
+    if (!rows?.length) return [];
 
     // Check if first row is header
     const firstRow = rows[0];
@@ -152,7 +198,9 @@ export function parseRawInput(rawContent: any): RawExtractedOffering[] {
         // Preserve the exact source digits in the raw preview; normalization to
         // ASCII happens later when publishing a validated offering.
         const timeRange = hasHeader ? field('time') : (row[5] || '');
-        const range = /([0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2})\s*[-–—]\s*([0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2})/.exec(timeRange);
+        // The current import model can represent only one meeting. A partial
+        // match would silently drop additional meetings or uncertainty notes.
+        const range = /^([0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2})\s*[-–—]\s*([0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2})$/.exec(timeRange);
         return {
           courseCode: code,
           courseName: name || code,

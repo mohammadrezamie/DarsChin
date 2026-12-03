@@ -2,7 +2,7 @@
 // DARSCHYN (درس‌چین) - Course Offerings, Section Selection & Priority Planning
 // ============================================================================
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -27,6 +27,14 @@ import {
 } from 'lucide-react';
 import { CourseCategory, EligibilityStatus, CourseEligibilityResult } from '../types';
 import { basketOfferingCoverage, orderedBasketOfferings } from '../domain/student-offering-basket';
+import { copyTextWithFallback } from '../utils/clipboard';
+
+function offeringCopyCode(section: Pick<CourseEligibilityResult, 'rawCourseCode' | 'groupCode'>): string | null {
+  const course = section.rawCourseCode?.trim();
+  const group = section.groupCode?.trim();
+  if (!course || course === '---' || /^DEMO[-_]/i.test(course) || !group || group === '---') return null;
+  return course + '_' + group;
+}
 
 interface OfferingsListProps {
   evaluations: CourseEligibilityResult[];
@@ -56,7 +64,10 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'BLOCKED' | 'ALREADY_PASSED' | 'NEEDS_REVIEW'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [expandedCourseIds, setExpandedCourseIds] = useState<Record<string, boolean>>({});
-  const [isCopyModalOpen, setCopyModalOpen] = useState(false);
+  const copyRequest = useRef(0);
+  const [copyNotice, setCopyNotice] = useState<{
+    codes: string; offeringId: string | null; copied: boolean;
+  } | null>(null);
   const [basketOnly, setBasketOnly] = useState(initiallyShowWishlist && wishlistCourseIds.length > 0);
 
   // Group evaluations by course
@@ -175,6 +186,20 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
   };
 
   const selectedOfferingsList = evaluations.filter((e) => selectedOfferingIds.includes(e.offeringId));
+  const selectedCodes = selectedOfferingsList.map(offeringCopyCode);
+  const canCopySelected = selectedCodes.length > 0 &&
+    selectedCodes.length === selectedOfferingIds.length && selectedCodes.every(Boolean);
+  const bulkCode = canCopySelected ? selectedCodes.join('\n') : '';
+  const activeNotice = copyNotice && (copyNotice.offeringId === null
+    ? copyNotice.codes === bulkCode
+    : evaluations.some(item => item.offeringId === copyNotice.offeringId &&
+      offeringCopyCode(item) === copyNotice.codes)) ? copyNotice : null;
+  async function copyOfferingCodes(codes: string, offeringId: string | null) {
+    const currentRequest = ++copyRequest.current;
+    setCopyNotice(null);
+    const copied = await copyTextWithFallback(codes);
+    if (currentRequest === copyRequest.current) setCopyNotice({codes, offeringId, copied});
+  }
 
   return (
     <div className="space-y-4">
@@ -231,19 +256,36 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
 
             {selectedOfferingIds.length > 0 && (
               <button
-                onClick={() => {
-    const codes = selectedOfferingsList.map(o => o.rawCourseCode + '_' + o.groupCode).join('\n');
-    navigator.clipboard.writeText(codes).then(() => {
-      alert('کد دروس کپی شد.');
-    });
-  }}
-                className="flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white rounded-xl shadow-xs transition-all shrink-0"
+                type="button"
+                disabled={!canCopySelected}
+                aria-label="کپی کد گروه‌های انتخاب‌شده"
+                onClick={() => { if (bulkCode) void copyOfferingCodes(bulkCode, null); }}
+                className="flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white rounded-xl shadow-xs transition-all shrink-0 disabled:opacity-50"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>کپی برای آموزشیار ({selectedOfferingIds.length})</span>
               </button>
             )}
           </div>
+          {selectedOfferingIds.length > 0 && !canCopySelected && (
+            <p className="text-xs text-slate-600 dark:text-slate-300">کد ارائهٔ بعضی گروه‌های انتخاب‌شده در دسترس نیست.</p>
+          )}
+          <p role="status" className="text-xs text-slate-600 dark:text-slate-300">
+            {activeNotice && (activeNotice.copied
+              ? 'کد گروه‌ها کپی شد.'
+              : 'کپی خودکار ممکن نیست؛ کد زیر را دستی کپی کن.')}
+          </p>
+          {activeNotice && !activeNotice.copied && (
+            <textarea
+              aria-label="کد برای کپی دستی"
+              dir="ltr"
+              readOnly
+              rows={Math.min(5, activeNotice.codes.split('\n').length)}
+              value={activeNotice.codes}
+              onFocus={(event) => event.currentTarget.select()}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            />
+          )}
         </div>
 
         {/* Status Filter Pills */}
@@ -387,6 +429,7 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
                       {grp.sections.map((section, sIdx) => {
                         const isSelected = selectedOfferingIds.includes(section.offeringId);
                         const isSelectable = section.canSelect;
+                        const clipboardCode = offeringCopyCode(section);
 
                         return (
                           <div
@@ -415,13 +458,15 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
                               <div>
                                 <div className="flex items-center gap-2">
                                   <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      navigator.clipboard.writeText(section.rawCourseCode + '_' + section.groupCode);
-                                      alert('کد درس کپی شد.');
+                                    type="button"
+                                    disabled={!clipboardCode}
+                                    aria-label={`کپی کد ${section.courseName}، گروه ${section.groupCode}`}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      if (clipboardCode) void copyOfferingCodes(clipboardCode, section.offeringId);
                                     }}
-                                    className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md text-slate-400 hover:text-teal-700 transition-colors"
-                                    title="کپی کد درس"
+                                    className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md text-slate-400 hover:text-teal-700 transition-colors disabled:opacity-50"
+                                    title={clipboardCode ? 'کپی کد درس' : 'کد ارائه در دسترس نیست'}
                                   >
                                     <Copy className="w-3.5 h-3.5" />
                                   </button>
@@ -503,8 +548,6 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
         )}
       </div>
 
-      {/* Copy for Educationalyar Modal */}
-      
     </div>
   );
 };

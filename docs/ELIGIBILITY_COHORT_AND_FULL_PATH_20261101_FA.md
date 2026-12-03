@@ -17,3 +17,8 @@
 تست HTTP با کاربران مصنوعی، رد چارت ورودی دیگر، رد واحد/مقطع نامنطبق، رد draft و چند چارت فعال، حذف ارائهٔ واحد دیگر و نیمسال نامعتبر؛ تست مستقل اولویت مسیر تا فارغ‌التحصیلی، حذف دروس گذرانده از تاثیر زنجیره و عدم استفاده از ترم فرضی.
 
 تا دریافت توضیح و تأیید صریح مالک، **هیچ قانون جدید مربوط به معارف دانشگاه آزاد برای کارشناسی پیوستهٔ رشته‌های غیرپزشکی** اعمال نشده است. تغییرات صرفاً دربارهٔ انتخاب دقیق چارت و نمایش شاخص‌های موجود است؛ محتوا/مقررات واقعی چارت همچنان نیازمند تأیید آموزشی است.
+
+
+## Active curriculum paths in recommendations
+
+Recommendation rankings use prerequisite paths through active catalog courses and active assignments in the selected curriculum. An inactive course or assignment does not count toward priority and does not connect the recommendation to later courses through a stale rule. Fully active paths and the treatment of previously passed courses are unchanged. This corrects recommendation evidence only; it does not change eligibility, academic rules, or official registration.
