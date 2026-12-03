@@ -81,6 +81,45 @@ describe('authenticated import preview can never publish offerings', () => {
     expect(db.importRecords.some(record => record.batchId === response.body.data.batch.id)).toBe(true);
   });
 
+  it('keeps quoted delimiters and line breaks in their source import fields', async () => {
+    const before = db.courseOfferings.map(o => o.id);
+    const header = ['code','course name','group','instructor','day','start','end','capacity'];
+    const instructor = 'مدرس نمونه, گروه "الف"\nدانشکده';
+    for (const delimiter of [',', ';', '\t']) {
+      const field = (value: string) => '"' + value.replaceAll('"', '""') + '"';
+      const payload = '\uFEFF' + header.map(field).join(delimiter) + '\r\n' +
+        [code, courseName, '91', instructor, 'شنبه', '۰۸:۰۰', '۱۰:۰۰', '۳۰']
+          .map(field).join(delimiter);
+      const response = await request(app).post('/api/imports/process')
+        .set('Authorization', authHeader).send({ payload, termId, campusId });
+      expect(response.status).toBe(200);
+      madeBatchIds.push(response.body.data.batch.id);
+      expect(response.body.data.records).toHaveLength(1);
+      expect(response.body.data.records[0].rawData).toMatchObject({
+        courseCode: code, courseName, group: '91', instructor, day: 'شنبه',
+        startTime: '۰۸:۰۰', endTime: '۱۰:۰۰', capacity: 30,
+      });
+      expect(response.body.data.requiresReview).toBe(true);
+      expect(response.body.data.createdOfferingsCount).toBe(0);
+    }
+    expect(db.courseOfferings.map(o => o.id)).toEqual(before);
+  });
+
+  it('rejects malformed delimited files without staging their valid prefix', async () => {
+    const goodPrefix = 'code,name,group,instructor,day,start,end,capacity\n' +
+      [code,courseName,'01','مدرس نمونه','شنبه','08:00','10:00','30'].join(',');
+    const beforeBatches = [...db.importBatches];
+    const beforeRecords = [...db.importRecords];
+    for (const badRow of ['"unclosed,course', '"value"x,course']) {
+      const response = await request(app).post('/api/imports/process')
+        .set('Authorization', authHeader).send({ payload: goodPrefix + '\n' + badRow, termId, campusId });
+      if (response.status === 200) madeBatchIds.push(response.body.data.batch.id);
+      expect(response.status).toBe(400);
+      expect(db.importBatches).toEqual(beforeBatches);
+      expect(db.importRecords).toEqual(beforeRecords);
+    }
+  });
+
   it('rolls back unsaved import records and never exposes persistence paths', async () => {
     const marker = 'SYNTHETIC_PRIVATE_PATH:/etc/darschyn/runtime.env';
     const beforeBatches = [...db.importBatches];
