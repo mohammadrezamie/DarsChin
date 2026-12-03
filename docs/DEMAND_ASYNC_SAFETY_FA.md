@@ -1,61 +1,48 @@
-# ایزوله‌سازی درخواست‌های ناهم‌زمان نیازسنجی و امنیت تغییر نقش
+# Demand workspace isolation across requests, surveys, and accounts
 
-**تاریخ:** ۲۰۲۶/۱۰/۲۶  
-**دامنه:** پنل نیازسنجی دانشجو و مدیر؛ فقط مخزن درس‌چین.  
-**قانون:** اطلاعات دانشجویی و گزارش شخصی مدیر نباید به context جدید «منتقل» شوند یا توسط یک درخواست قدیمی بازنویسی شوند.
+**Original delivery: October 26, 2026.** This is a DarsChin-only record for the student and manager demand workspaces. Neither private student information nor a manager report may carry over to a different context, or be replaced by an old response. The test evidence below is historical.
 
-## باگ‌های کشف‌شده
-1. پاسخ HTTP قدیمیِ فهرست فرم‌ها ممکن بود بعد از درخواست جدید برسد و فهرست/انتخاب فرم و گزارش مرتبط را قدیمی کند.
-2. جابه‌جایی بین فرم‌ها ممکن بود تا دریافت پاسخ جدید، انتخاب‌های دانشجو یا آمار فرم قبلی را روی صفحه نگه دارد.
-3. تغییر چارت ممکن بود روابط پیش‌نیاز متعلق به چارت قبلی را برای چارت جدید معتبر نشان دهد.
-4. **مرز هویت/نقش**: اجرای پاک‌سازی در `useEffect` بعد از نخستین render است؛ تغییر نقش، شناسهٔ حساب یا مجوز/محدودهٔ مدیریتی باید *پیش از نخستین render فضای کاری* آن را از نو mount کند.
-5. هنگام بازنشانی نقش، پیش‌فرض انتخاب ترم و چارت نباید از مقدار stale محبوس در closure تابع refresh پیروی کند.
+## Original failures
 
-## قرارداد اجرایی
-- `createRequestEpoch()` تمام refreshهای قدیمی را بعد از آغاز refresh جدید یا unmount نامعتبر می‌کند.
-- در جابه‌جایی فرم، علاوه بر پاک‌سازی effect، کلید `demandDetailKey(role, surveyId, revision)` **در همان render** بررسی می‌شود؛ فقط پاسخ با کلید settled یکسان و وضعیت `ready` اجازهٔ نمایش گزارش، انتخاب درس، شماره دانشجویی و خوداظهاری ترم آخر را می‌دهد. در غیر این صورت فقط وضعیت بارگذاری/خطا و فرم غیرفعال نمایش داده می‌شوند.
-- بارگذاری ناموفق detail حالت `error` و کنترل retry دارد و ذخیرهٔ پاسخ بدون detail موفق مجاز نیست.
-- شناسهٔ چارت بارگذاری‌شده با شناسهٔ چارت مورد نیاز برابر باشد؛ در غیر این صورت فهرست شروط معتبر شناخته نمی‌شود.
-- پوستهٔ `DemandWorkspace` با کلید مبتنی بر role، user ID، roles، permissions و demandScopes، component داخلی را **با تغییر principal از نو mount** می‌کند. این کار جایگزین مجوزسنجی سرور نیست.
-- پاک‌سازی role، تمام draft، شماره دانشجویی، وضعیت ترم آخر و آمار/چارت قدیمی را صفر می‌کند؛ `refresh(true)` پس از پاک‌سازی، ترم و چارت پیش‌فرض را از دادهٔ جدید بازمی‌یابد.
-- سیاست‌های دانشگاه، اطلاعات اکانت واقعی، API permission checks، محیط استقرار و مخزن تکین تغییر نمی‌کنند.
+1. An old survey-list response could arrive after a newer request and restore stale choices or reports.
+2. Switching surveys could leave the previous student's choices or manager statistics visible while the next response was pending.
+3. Changing the chart could make prerequisite relationships from the previous chart look valid.
+4. Cleanup in `useEffect` happens after the initial render. A change of role, user ID, permissions, or manager scope must reset the workspace before that context's first render.
+5. The term and chart selected after a role reset must be based on the new response, not an earlier refresh closure.
 
-## شواهد و محدودیت
-- روی **فایل‌های متن دقیق دریافت‌شده از GitHub** در محیط ایزولهٔ Vercel Sandbox با Vitest واقعی، `tests/demand-workspace-races.test.ts` با **۱۰/۱۰ آزمون موفق** اجرا شد (۶ آزمون اولیه + ۲ مرزبندی هویت/پاک‌سازی پیش‌فرض‌ها + ۲ آزمون جدید key معتبر فرم در render). رفتار تابع `isCurrentDemandDetail` برای تعویض فرم، role، revision و حالت خطا به‌صورت واقعی اجرا شد؛ آزمون UI/مرورگر کامل هنوز باقی است.
-- TSX فایل تغییرکرده با TypeScript `transpileModule` بدون خطای نحوی تبدیل شد. این **جایگزین `tsc` جامع یا تست تعامل واقعی مرورگر نیست**.
-- برای ادغام: اجرای `bun run qa:full` روی SHA همین شاخه، بررسی مرورگری تغییر نقش سریع، بازگشت آفلاین/خطای شبکه، اصلاح احتمالی ترم/چارت با دادهٔ واقعی فقط در محیط مجاز و عدم مخلوط شدن دادهٔ مدیر/دانشجو لازم است.
-- دامنهٔ Preview Vercel با سقف انتشار روزانه مواجه شد؛ این تغییر ادعای deploy جدید یا VPS ندارد.
+## Client isolation contract
 
-## راهنمای تست دستی با دادهٔ ساختگی
-1. در دموی دانشجو نیازسنجی اول را انتخاب کن، پاسخ را ببین و بلافاصله فرم دوم را انتخاب کن. پیش از جواب API دوم، پاسخ اول نباید قابل ذخیره یا نشان‌داده‌شدن به‌عنوان جواب فرم دوم باشد.
-2. در نقش مدیر بین دو گزارش سریع جابه‌جا شو؛ گزارش و نمودار فرم اول نباید روی فرم دوم باقی بماند.
-3. نقش مدیر/دانشجو و هویت آزمایشی را تغییر بده؛ فرم‌ها، شماره دانشجویی، دروس انتخابی و آمار سابق نباید حتی به‌طور موقت زیر هویت جدید ظاهر شوند.
-4. ارتباط را قطع کن: وضعیت خطا و retry، بدون فعال شدن دکمهٔ ذخیره با دادهٔ مانده از فرم قدیمی.
+- `createRequestEpoch()` makes older refreshes invalid when a new one starts or the component unmounts.
+- On survey change, check `demandDetailKey(role, surveyId, revision)` during render as well as running effect cleanup. Show the report, course choices, student number, and self-reported final-term status only when the settled key matches and the detail is `ready`. Otherwise show loading or error, with the form disabled.
+- A failed detail load has an `error` state and retry. Do not allow submission without a successful current detail load.
+- Accept chart conditions only when the loaded chart matches the required chart. For refreshes of the same chart, use `loadedChartRevision` too; an equal ID alone cannot validate a stale revision. Until the refresh completes, indicate that the relationships have not loaded.
+- Key the inner `DemandWorkspace` by role, user ID, roles, permissions, and `demandScopes`. The remount separates identities before rendering. It does not replace server authorization.
+- Changing role clears the draft, student number, final-term flag, old report, and old chart. Use `refresh(true)` to determine the default chart and term from new data. Do not change university policy or server permissions.
 
-## تکمیل P0: راستی‌آزمایی جواب دریافت/ذخیره و جلوگیری از تأییدیهٔ قدیمی — ۲۰۲۶/۱۰/۲۶
+## Validate responses and invalidate stale operations
 
-- موفقیت HTTP دیگر به معنی قبول مستقیم پاسخ نیست. تابع مستقل `isDemandResponseForContext` قبل از نمایش پاسخِ GET و قبول تأییدیهٔ PUT، `userId`، `surveyId`، `studentNumber`، وضعیت خوداظهاری و یکتایی/عضویت همهٔ `courseIds` در فرم انتخاب‌شده را بررسی می‌کند؛ نبود جواب (`null`) فقط برای کاربر احرازشده و شناسهٔ فرم معتبر مجاز است. هیچ قانون رسمی دانشگاه در این تابع تعریف نشده است.
-- `submit` فقط روی فرم `OPEN` و detail معتبر و در نبود ذخیرهٔ هم‌زمان اجرا می‌شود؛ یک epoch و کلید فعلی فرم هنگام بازگشت درخواست کنترل می‌کنند تا پاسخ دیررس، پیام موفقیت یا دادهٔ فرم دیگر را به پنل فعلی وارد نکند. با unmount، epoch ذخیره نامعتبر می‌شود.
-- شکست تطبیق، پیام خوانا و حالت محافظه‌کارانه دارد: کاربر به بارگیری دوباره هدایت می‌شود؛ دادهٔ خصوصی جعلی/متعلق به فرم دیگر نمایش داده نمی‌شود.
-- پرونده‌های مرتبط: `src/utils/demand-response-context.ts`، `src/components/DemandWorkspace.tsx`، `tests/demand-response-context.test.ts` و `tests/demand-workspace-races.test.ts`.
-- **شواهد واقعی scoped:** فایل‌های منبع در Sandbox ایزوله با `git hash-object` و SHA دقیق GitHub برابر شدند؛ strict TypeScript برای helperها و تایپ‌ها و ۱۹/۱۹ آزمون واقعی Vitest (۱۰ قدیمی + ۷ جدید) موفق بود. اجرای scoped لزوماً تضمین `bun run qa:full`، مرورگر و سرور عملیاتی نیست. هیچ دادهٔ واقعی، VPS یا مخزن شرکت تغییر نکرد.
+HTTP success does not prove a response belongs to the current context. Before showing a GET response or accepting a PUT result, `isDemandResponseForContext` verifies `userId`, `surveyId`, `studentNumber`, declared final-term status, and that `courseIds` are unique and belong to that form. `null` is valid only for the authenticated user and a valid form. No university rule is encoded here.
 
-- **ایمنی قطع ارتباط حین بازخوانی:** آغاز هر refresh پیش از هر `await`، کلید اعتبار جزئیات را نامعتبر و epoch تأییدیهٔ ذخیره را باطل می‌کند. اگر دریافت فهرست شکست بخورد، جواب قبلی هرگز همچنان قابل ویرایش یا ذخیره نیست. تست یازدهم مسابقه‌های ناهم‌زمان، ترتیب invalidation پیش از network را بررسی می‌کند.
+Allow `submit` only for an `OPEN` survey with current details and no concurrent save. Record its request generation and detail key; drop late success and data for another form. Unmount invalidates the save generation. A mismatch displays a readable error, requires a fresh load, and never shows alleged private data from another survey.
 
-## سخت‌گیری نهایی برای گزارش مدیر و بارگذاری مجدد چارت (۲۰۲۶/۱۰/۲۶)
+Invalidate the report and detail key, save confirmation, and CSV export generation synchronously before awaiting a list refresh. If the list request fails, previously loaded responses remain non-editable and cannot be submitted. The eleventh asynchronous-race test checks invalidation before network activity.
 
-- پس از آغاز بازخوانی، پاسخ و گزارش قبلی بلافاصله در حالت نامعتبر قرار می‌گیرند؛ همین بازخوانی epoch تأیید ذخیره و epoch خروجی CSV را هم باطل می‌کند. در خطای شبکه دکمهٔ پاسخ‌دادن با دیتای قدیمی فعال نمی‌ماند.
-- روابط درسی هنگام بازخوانی *همان چارت* هم با `loadedChartRevision` مجدداً بررسی می‌شوند. شناسهٔ چارت یکسان به‌تنهایی برای معتبر دانستن اطلاعات نسخهٔ قدیمی کافی نیست؛ قبل از پایان دریافت، UI می‌گوید روابط هنوز بارگذاری نشده‌اند.
-- خروجی **محرمانهٔ CSV ریز دانشجو** فقط بعد از بارگیری موفق گزارش مجاز است. تأیید دانلودِ دیررس اگر کاربر فرم/حساب/دامنه دسترسی را تغییر دهد نادیده گرفته می‌شود و هیچ `Blob` یا فایل دانلودی ایجاد نمی‌کند. زمان آزادسازی `Blob URL` کمی به‌تعویق افتاده تا مرورگرهایی مانند Safari فرصت آغاز دانلود داشته باشند. کنترل مجوز واقعی همچنان بر عهدهٔ سرور است.
-- **شواهد:** تست‌های محدود در Sandbox با Vitest واقعی **۱۹/۱۹** پاس و strict TypeScript helper/انواع نیز پاس؛ TSX تغییرکرده با TypeScript `transpileModule` بدون خطای syntax کامپایل شد. Blobهای دقیق بررسی‌شده با SHA گیت‌هاب تطبیق داشتند. هنوز **full-app tsc, full qa:full, browser testing, merge و انتشار اصلی** ادعا نمی‌شود.
+Private row-level CSV export requires a successfully loaded report and server permission. A late export after the survey, account, or access scope changes creates neither a `Blob` nor a download. Delay releasing the `Blob URL` briefly so browsers such as Safari can start a valid download. These UI safeguards do not replace server authorization.
 
-## گیت جامع روی منبع دقیق، رفع اشکال TypeScript (۲۰۲۶/۱۰/۲۶)
+Implementation references: `src/utils/demand-response-context.ts`, `src/components/DemandWorkspace.tsx`, `tests/demand-response-context.test.ts`, and `tests/demand-workspace-races.test.ts`.
 
-برخلاف آزمون‌های محدود قبلی، تمام ۲۸۶ Blob مخزن روی SHA پایهٔ `707fc8368a4bbc70a7db1e80d4155b030b5fd8f7` در Sandbox مجزا با `git hash-object` تطبیق داده شدند. نخستین اجرای QA کامل یک نقص مستقل از نیازسنجی کشف کرد: بسته‌های تایپ React در `package.json` و `bun.lock` ثبت نشده بودند؛ سه خطای TypeScript در `AppErrorBoundary` و یک خطای تست مربوط به constructor تولید می‌شد. با افزودن نسخه‌های قفل‌شدهٔ `@types/react@19.3.0` و `@types/react-dom@19.3.0`، اجرای بعدی `bun run qa:full` با **exit 0** و **۲۷۸/۲۷۸ تست در ۵۰ فایل**، چک TypeScript، بیلد کامل افزونه/فرانت/Express و smoke API مصنوعی موفق شد. SHAهای فایل package و lock آپلودشده به GitHub با نسخهٔ آزمایش‌شده مساوی بود. **تحقق CI/استقرار یا تست واقعی Safari/سرویس VPS از این شواهد استنتاج نمی‌شود.**
+## Manual acceptance with synthetic data
 
-## تست Chromium با دادهٔ مصنوعی و صفحهٔ واقعی (۲۰۲۶/۱۰/۲۶)
+1. In the student demo, open a survey with an answer and switch immediately to another. The old answer must not appear or remain actionable as the new response while the request is pending.
+2. Switch between two manager reports quickly. Old charts and counts must not appear under the new survey.
+3. Switch between manager and student roles and different test identities. Earlier surveys, student number, selections, and statistics must not render under the new identity even briefly.
+4. Disconnect during refresh. Show retry or error; never re-enable saving old survey data.
 
-- پس از گذر کامل `qa:full`، مرورگر Chromium headless با Playwright در **همان Sandbox ایزوله** روی نسخهٔ `dist` اجرا شد؛ این دسترسی به نسخهٔ واقعی دانشجویان نیست.
-- مسیر مدیر در `/demo/admin` از منوی مدیریت به نیازسنجی رفت، و یک فرم پیش‌نویس را باز کرد؛ در صفحهٔ دانشجو `/demo/student` دکمهٔ نیازسنجی از disabled به enabled تغییر کرد و فضای فرم باز شد. سوئیچ فرم نیازسنجی مدیر نیز قابل انجام بود.
-- پیمایش افقی ناخواسته در عرض‌های **۳۲۰، ۳۶۰، ۳۹۰، ۴۳۰، ۷۶۸ و ۱۴۴۰ پیکسل** برای نیازسنجی دانشجو/مدیر مشاهده نشد (overflow: 0) و رویدادهای `pageerror` صفر بودند.
-- **محدودیت واقعی:** ارسال پاسخ با حساب واقعی، اتصال شبکهٔ دانشگاه، Safari/iPhone واقعی، آزمون نفوذ و مجوزهای دیتابیس عملیاتی اجرا نشده‌اند. این اجرای مرورگر همراه تست واحد/Integration است، نه جایگزین ممیزی امنیت و پذیرش UAT.
+## Historical QA evidence
+
+- The first scoped run used the exact GitHub source in an isolated Vercel Sandbox. `tests/demand-workspace-races.test.ts` passed 10/10 tests (six initial, two covering identity/default reset, and two covering the render-time key). The run exercised `isCurrentDemandDetail` for changes in survey, role, and revision, and the error path. TypeScript `transpileModule` found no TSX syntax errors; it did not substitute for full `tsc` or browser interaction.
+- Later scoped evidence reported 19/19 Vitest tests and strict TypeScript for helpers and types. Files matched GitHub blobs using `git hash-object`. The original record does not reconcile the reported total with its earlier breakdown. Scoped verification alone did not establish full-app QA, browser behavior, a merge, or deployment. Preview publishing reached a Vercel quota.
+- A separate complete gate matched all 286 Git blobs at base `707fc8368a4bbc70a7db1e80d4155b030b5fd8f7` using `git hash-object`. The first run exposed missing React types in `package.json` and `bun.lock`, with three `AppErrorBoundary` TypeScript errors and one constructor-related test error. After pinning `@types/react@19.3.0` and `@types/react-dom@19.3.0`, `bun run qa:full` exited 0 with 278/278 tests in 50 files, TypeScript, extension/frontend/Express builds, and synthetic API smoke. Uploaded package and lockfile hashes matched the versions tested. This does not establish a successful production CI run or deployment.
+- After that gate, headless Chromium and Playwright tested the real `dist` pages with synthetic data in the same isolated Sandbox. Via `/demo/admin`, a manager opened a draft and switched surveys; via `/demo/student`, the demand button became enabled and its form opened. Both workspaces had no horizontal overflow or `pageerror` at 320, 360, 390, 430, 768, and 1440 px.
+
+Full acceptance still requires the exact source gate, rapid role switches in a browser, offline/error recovery, and valid chart/term updates in an authorized environment. The historical tests did not submit with real accounts, use the university network, test Safari on iPhone, conduct penetration testing, or verify operational database permissions. No live data, VPS, deployment, or other repository was changed.

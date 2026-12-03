@@ -1,33 +1,31 @@
-# P0 — ابطال نشست‌های قدیمی پس از تغییر یا بازیابی رمز عبور
+# P0: Revoke older sessions after password changes and recovery
 
-**تاریخ:** ۱۴۰۵/۰۸/۰۶ (۲۰۲۶/۱۰/۲۸)  
-**دامنه:** فقط ریپوی `mohammadrezamie/DarsChin`، بدون تغییر VPS یا سایر مخازن.
+**Original delivery: October 28, 2026 (1405/08/06).** This dated record covers `mohammadrezamie/DarsChin` only. It does not describe the current logout contract or attest to production deployment.
 
-## ایراد تأییدشده
+## Verified problem
 
-در نسخهٔ پیشین `server/middleware/auth.ts` توکن‌های JWT تا هفت روز اعتبار داشتند و تنها امضا/انقضا و وجود کاربر بررسی می‌شد. تغییر رمز با `/api/auth/change-password` و بازیابی با OTP از طریق `/api/auth/recover-password` رمز ذخیره‌شده را تغییر می‌داد، اما **JWT دزدیده‌شدهٔ قبلی همچنان مجاز بود**. برای استفادهٔ واقعی دانشجویان این ریسک قابل قبول نیست.
+The prior `server/middleware/auth.ts` accepted JWTs for up to seven days based on the token's signature, expiration, and whether the user existed. Changing a password via `/api/auth/change-password` or recovering it via OTP at `/api/auth/recover-password` updated the saved password, but a stolen earlier token still worked.
 
-## رفتار جدید
+## Password-change contract
 
-- فیلد اختیاری `User.sessionVersion` در JSON ذخیره می‌شود. نسخهٔ غایب در داده‌های قدیمی معادل صفر است.
-- تولید JWT، `sv` را از **رکورد معتبر همان کاربر در دیتابیس** می‌گیرد، نه از دادهٔ دلخواه درخواست.
-- Middleware هر درخواست احرازشده را در مقابل نسخهٔ ذخیره‌شده کنترل می‌کند؛ مقدار `sv` دست‌کاری‌شده، نامعتبر یا متفاوت، **401** است.
-- هنگام تغییر موفق رمز، نسخه افزایش می‌یابد و **پس از ذخیرهٔ دیتابیس**، توکن تازه در پاسخ داده می‌شود. `AuthContext` مرورگر فعلی را با همان توکن به‌روز نگه می‌دارد؛ سایر دستگاه‌ها و توکن‌های قدیمی بسته می‌شوند.
-- هنگام بازیابی با OTP معتبر، افزایش نسخه همهٔ نشست‌های قبلی را باطل می‌کند؛ کاربر باید با رمز جدید وارد شود. OTP یک‌بارمصرف باقی می‌ماند.
-- JWTهای قدیمیِ فاقد `sv` تنها **تا نخستین تغییر رمز** برای حساب‌هایی با نسخهٔ صفر معتبرند. پس از نخستین تعویض، حتی توکن قدیمی بدون `sv` دیگر معتبر نیست. این سازگاری، اجبار به خروج ناگهانی تمام کاربران صرفاً در زمان انتشار را برطرف می‌کند.
+- Persist optional `User.sessionVersion` in JSON. A legacy record without a version uses zero.
+- Set the JWT's `sv` claim from the trusted database record of the same user, never from request data.
+- Compare the token version with the stored version on each authenticated request. Invalid, tampered, or mismatched values return HTTP 401.
+- On successful password change, increment the version and issue a new token only after the save succeeds. `AuthContext` updates the current browser with the new token; older tokens and other device sessions are revoked.
+- On recovery with a valid OTP, increment the version to revoke all older sessions. Require sign-in with the new password. The OTP remains single-use.
+- A legacy JWT without `sv` is accepted only while the account's version is zero. After the first password change or recovery, it no longer works. This preserves existing sessions at rollout without trusting them after rotation.
 
-## آزمون‌های واقعی
+## Historical test evidence
 
-- فایل `tests/auth-session-revocation.test.ts` سه آزمون API با `express`/`supertest` دارد: تغییر رمز و صدور توکن جدید، بازیابی OTP و رد تکرار، و رد توکن جعلی/قدیمی بعد از نخستین rotation.
-- Vercel Sandbox ایزوله با **کد تطبیق‌داده‌شده با SHA ریپو**: `bun run qa:full` با نصب frozen lock، TypeScript، **۶۰ فایل و ۳۲۷ تست Vitest**، بیلد React/Vite/Express/افزونه و API smoke مصنوعی **exit 0**.
-- **۳۰۱ فایل غیر‌باینری با Git blob SHA برابر شدند**. فایل‌های باینری/ZIP در این ممیزی متنی ادعا نشده‌اند.
-- تست دستی با سخت‌افزار iPhone/Safari و تأیید انتشار روی VPS انجام نشده و پیش‌نیاز پذیرش عملیاتی باقی است.
+- `tests/auth-session-revocation.test.ts` exercised three API cases with `express` and `supertest`: password change and new token, single-use OTP recovery, and rejection of forged or old tokens after the first rotation.
+- Source in an isolated Vercel Sandbox matched the repository revision. `bun run qa:full` exited successfully with a frozen install, TypeScript, 327 Vitest tests in 60 files, React/Vite/Express and extension builds, and isolated API smoke.
+- Git blob hashes matched for 301 non-binary files. Binary files and ZIPs were outside that audit.
+- Real iPhone/Safari testing and VPS release verification were not done.
 
-## محدودیت‌ها و اقدامات باقی‌مانده
+## Limits of this delivery
 
-- خروج عادی `/api/auth/logout` همچنان **حذف محلی توکن** است، نه لیست ابطال مستقل هر دستگاه. برای «خروج از همهٔ دستگاه‌ها» می‌توان API آگاهانهٔ افزایش نسخهٔ نشست را به‌صورت قابلیت جدا اضافه کرد. این PR عمداً رفتار کلی logout را تغییر نمی‌دهد.
-- `sessionVersion` در دیتابیس JSON فقط برای **تک‌فرایند** معتبر است؛ برای مقیاس چند instance باید دیتابیس تراکنشی مشترک و سیاست مدیریت session/refresh token طراحی شود.
-- حفاظت در برابر سرقت توکن همچنان نیازمند TLS، جلوگیری از XSS، کنترل ذخیره‌سازی مرورگر و حداقل‌سازی زمان اعتبار JWT است. باطل‌شدن پس از تغییر رمز به تنهایی امنیت کامل حساب را تضمین نمی‌کند.
-- خطاهای پایگاه داده، صحت پیامک واقعی، خطای VPS، استقرار و مسیر proxy مستقل بررسی می‌شوند. هیچ دادهٔ واقعی، کلید خصوصی یا مخزن دیگری تغییر نکرد.
+At the time, ordinary `/api/auth/logout` only removed the local token. The password-change PR did not change ordinary logout or implement per-device revocation. A deliberate all-device logout through version increment was a separate proposal, not part of this delivery.
 
-**معیار پذیرش:** پس از تغییر یا بازیابی رمز، یک درخواست واقعی با توکن قبلی باید 401 باشد؛ بعد از تغییر رمز توکن تازهٔ همین مرورگر باید 200 بگیرد؛ بعد از بازیابی نیز ورود دوباره لازم است.
+The JSON implementation is single-process. Multiple application instances need a shared transactional datastore and session/refresh-token design. Revoking tokens after password rotation does not replace TLS, XSS mitigation, careful browser storage, or limiting token lifetime. Database failures, actual SMS, proxy and server behavior, and deployment require separate verification. No real data, private key, VPS, or other repository changed.
+
+**Acceptance:** An authenticated request using a previous token must get 401 after password change or recovery. A newly issued token after a password change should get 200 in the current browser. Recovery requires signing in again.
