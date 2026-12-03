@@ -1,56 +1,44 @@
-# معماری درس‌چین
+# DarsChin architecture
 
-## مرز محصول
+## Product boundary
 
-درس‌چین یک **سامانهٔ وب برای برنامه‌ریزی درسی دانشجو** است؛ افزونهٔ کروم تنها یک ابزار اختیاری برای جمع‌آوری اطلاعات ارائه‌های آموزشیار محسوب می‌شود و نباید با محصول اصلی اشتباه گرفته شود.
+DarsChin is a web application for student course planning. The Chrome extension is an optional historical way to collect Educationalyar offering data, not the application itself. The architecture is provider-independent and does not attest to a live Educationalyar or Me'yar integration.
 
-## لایه‌های معماری
+## Layers
 
-1. **رابط کاربری:** صفحات React، محیط دانشجو و مدیر، فرم‌ها، برنامهٔ هفتگی، صف اولویت و آماده‌باش.
-2. **API:** مسیرهای Express با احراز هویت و کنترل مجوز و مالکیت داده در سرور.
-3. **منطق دامنه:** قوانین آموزشی تأییدشده، ارزیابی صلاحیت، تداخل زمانی، محدودیت واحد و پیشنهاد دروس؛ مستقل از منبع داده.
-4. **درگاه‌های دریافت:** افزونهٔ آموزشیار، API رسمیِ مجاز در آینده و واردسازی پرونده‌های تأییدشده.
-5. **اعتبارسنجی و تطبیق:** بررسی ساختار، عادی‌سازی کدها و ساعت‌ها، حذف تکرارها، ثبت منبع و تطبیق دادهٔ کامل.
-6. **ذخیره‌سازی:** حساب‌ها، چارت و سوابق آموزشی، گروه‌ها، صف همگام‌سازی و سوابق ممیزی.
+1. **User interface:** React pages for students and administrators, forms, weekly schedules, priorities, and the manual registration queue.
+2. **API:** Express routes enforce authentication, authorization, scope, and ownership on the server.
+3. **Domain:** Verified academic policy, eligibility, conflicts, credit limits, and recommendations are independent of the source of the offering data.
+4. **Source adapters:** The legacy Educationalyar extension, approved file imports, and a future official API only where authorized.
+5. **Validation and reconciliation:** Validate structure, normalize codes and times, detect duplicates, retain provenance, and reconcile a complete dataset.
+6. **Persistence:** Accounts, curricula, academic history, offerings, sync staging, and audit records.
 
-## مسیر درست گردش داده
+## Data flow
 
 ```text
-آموزشیار یا منبع مجاز
-         ↓
-درگاه اختصاصی دریافت
-         ↓
-اعتبارسنجی ← عادی‌سازی ← تشخیص تکرار
-         ↓
-کار همگام‌سازی و بخش‌های ورودی
-         ↓
-تطبیق مجموعهٔ کامل
-         ↓
-صف واردسازی و بررسی مدیر
-         ↓
-کنترل منبع، درس و مجوزها
-         ↓
-انتشار با تأیید و ممیزی مجزا
-         ↓
-گروه‌های ارائه‌شدهٔ معتبر
-         ↓
-صلاحیت آموزشی + تداخل برنامه
-         ↓
-پیشنهادها و آماده‌باش دانشجو
+Authorized provider or approved file
+  → Source adapter
+  → Validation, normalization, and duplicate checks
+  → Sync job and input chunks
+  → Reconciliation of a complete dataset
+  → Import queue and manager review
+  → Verify source, course match, and permission
+  → Separately approved and audited publication
+  → Confirmed offerings
+  → Eligibility and scheduling-conflict checks
+  → Recommendations and manual registration checklist
 ```
 
-**نکتهٔ وضعیت:** در نسخهٔ مورد بررسی، دریافت دادهٔ افزونه فقط تا **صف بررسی مدیر** انجام می‌شود. مسیر انتشار خودکارِ دادهٔ دانشجو به ارائهٔ رسمی **مجاز یا فعال نیست**؛ مراحل بعدی نباید بدون مجوز مالک و آزمون، این مرز را بشکنند.
+This is the separation of responsibilities, not a claim that every link is live. Extension input in the implementation described here stops at the manager review queue. Never publish student-source records automatically as official offerings. Any later publication workflow needs separate authorization and testing.
 
-## قواعد قطعی معماری
+## Invariants
 
-- دادهٔ خام افزونهٔ دانشجو هرگز مستقیماً `courseOfferings` معتبر را تغییر ندهد.
-- منطق آموزشی در درگاه دریافت، UI یا افزونه تکثیر نشود؛ موتور دامنه و اعتبارسنجی سرور مرجع هستند.
-- همگام‌سازی ناقص یا ناموفق نباید گروه‌های دیده‌نشده را غیرفعال کند.
-- ارسال مجدد دادهٔ کامل یکسان باید نتیجهٔ تکرارپذیر و بدون رکورد تکراری بدهد.
-- هر کار و Snapshot فقط برای صاحب مجاز خود قابل مشاهده و تغییر باشد و پس از Restart تاریخچهٔ صحیح بماند.
-- رمزها و دادهٔ خصوصی در فایل محیطی محافظت‌شده باشند؛ هیچ دادهٔ واقعی در سورس، خروجی خطا، لاگ یا دمو قرار نگیرد.
-- پاسخ HTTP موفق به‌تنهایی به معنی درست‌بودن استخراج از سامانهٔ بیرونی نیست.
+- Student extension payloads never directly modify trusted `courseOfferings`.
+- Do not duplicate academic rules in an adapter, the client, or the extension. The domain logic and server validation are authoritative.
+- Failed or incomplete sync must not deactivate offerings absent from that input.
+- Repeating the same complete input must not create duplicates.
+- A job and its snapshot are available only to an authorized owner, and history must remain correct after restart.
+- Keep secrets and private data protected. Do not put real student records in source, error messages, logs, or demos.
+- An HTTP success does not prove that extraction from an external service is correct.
 
-## محدودیت‌های موجود
-
-در نسخه‌های قدیمی، برخی مسیرهای همگام‌سازی از دادهٔ دانشجو مستقیماً برای گروه‌های مشترک استفاده می‌کردند. اصلاحات بعدی آن مسیر را به صف `AWAITING_REVIEW` محدود کرده‌اند. سوابق تاریخی `RECONCILED` لزوماً تأیید انسانی را نشان نمی‌دهند. **برای درستی دادهٔ واقعی آموزشیار هنوز باید بر مبنای نسخهٔ جاری و نمونهٔ واقعیِ مجاز آزمون جداگانه اجرا شود.** سبزشدن CI یا فرانت‌اند Vercel به معنی آزمون اتصال زنده نیست. برای وضعیت امروز به [فهرست اسناد](INDEX.md)، [سیاست بررسی دادهٔ آموزشیار](EDUCATIONALYAR_IMPORT_REVIEW_FA.md) و [گزارش‌های تست](QA_WITHOUT_ACTIONS_FA.md) مراجعه کنید.
+Historical sync paths could previously promote student data into shared offerings. They were restricted to `AWAITING_REVIEW`; older `RECONCILED` states do not necessarily reflect human approval. A live provider claim requires a separate authorized raw-source test on the current revision. Green CI or a Vercel frontend preview does not establish that. See the [documentation index](INDEX.md), [import review guide](EDUCATIONALYAR_IMPORT_REVIEW_FA.md), and [local QA guide](QA_WITHOUT_ACTIONS_FA.md).

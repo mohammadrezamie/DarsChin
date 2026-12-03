@@ -1,55 +1,43 @@
-# پیکربندی امن ENV درس‌چین — نسخهٔ متن‌باز (۱۴۰۵/۰۸/۱۰)
+# Safe environment configuration for self-hosted DarsChin
 
-**هدف:** سورس اصلی همین ریپوی عمومی است؛ تنظیمات و داده‌های هر نصب خصوصی و مستقل‌اند. هیچ‌کس برای اجرای درس‌چین روی سرور خودش به رمز، شمارهٔ مالک، کلید پیامک یا دیتابیس سرور اصلی نیاز ندارد.
+**Original guidance: 1405/08/10.** The public repository contains the source. Configuration, credentials, and data are private to each installation. A self-hosted instance does not need the original owner's number, credentials, SMS keys, or database.
 
-## فایل‌های نمونه و فایل‌های واقعی
+## Templates and private configuration
 
-- `.env.example` — الگوی اجرای محلی با Bun/Node.
-- `deploy/.env.vps.example` — الگوی Docker Compose؛ از آن روی سرور خودتان فایل **خصوصی** `deploy/.env.vps` بسازید.
-- `deploy/.env.staging.example` — الگوی systemd/Node برای محیط تست؛ نمونه را در مسیری خصوصی مانند `/etc/darschyn/staging.env` کپی کنید.
+- `.env.example`: local Bun/Node template.
+- `deploy/.env.vps.example`: Docker Compose template. Create a private `deploy/.env.vps` on your own server.
+- `deploy/.env.staging.example`: systemd/Node staging template. Use a private destination such as `/etc/darschyn/staging.env`.
 
-سه الگوی بالا **عمداً هیچ رمز، موبایل، دامنه، ایمیل، کلید سرویس یا SHA استقرار پرشده‌ای ندارند**. تمام فیلدهای حساس باید **فقط در فایل خصوصی همان سرور** تنظیم شوند. مقدار نمونهٔ `false` یا `log` برای سوئیچ‌ها، «کلید/هویت» نیست و به‌عنوان پیش‌فرضِ فاقد ارسال واقعی باقی مانده است.
+The templates do not fill in credentials, owner phone numbers, domains, email addresses, service keys, or a release commit. Keep real values only in protected configuration for that installation. Values like `false` and `log` are safe switches, not account details. `git pull` updates tracked templates, not an operator's private `deploy/.env.vps`. Never overwrite an existing environment file with the sample. Do not change a running instance, volume, or container without authorized access and a verified backup.
 
-**مهم برای VPS فعلی:** `git pull` فایل‌های نمونه را به‌روز می‌کند، نه فایل خصوصیِ از قبل موجود `deploy/.env.vps`. تا وقتی به سرور دسترسی و بکاپ معتبر ندارید، فایل خصوصی واقعی، حجم داده و کانتینر را تغییر ندهید. هرگز فایل نمونهٔ خالی را روی فایل واقعی کپی نکنید.
+## Settings
 
-## توضیح متغیرها
+| Name | Purpose |
+| --- | --- |
+| `JWT_SECRET` | Private session signing key. Use at least 32 random bytes. Rotation invalidates older sessions. |
+| `ROOT_OWNER_MOBILE` | That installation's owner phone number, in `09xxxxxxxxx` format. |
+| `ROOT_OWNER_PASSWORD` | A strong, unique root password. Changing the environment alone does not replace the password hash in an existing database. |
+| `ROOT_OWNER_RECOVERY_KEY` | A separate strong recovery key, not the login password. Keep only on the server. |
+| `DARSCHYN_ACCESS_MODE` | `owner_only` restricts the API to the owner; `multiuser` supports student accounts. This does not hide static pages or demos. |
+| `DARSCHYN_REQUIRE_EXISTING_DB` | `false` for verified first provisioning only. After backup and restore checks, use `true` so a missing database does not cause creation of an empty replacement. |
+| `DARSCHYN_REGISTRATION_OTP_REQUIRED` | Requires verification of the student's number. Enable for real registrations only with an approved, tested SMS service. |
+| `SMS_PROVIDER` | `log` does not send actual messages. A real provider needs separate configuration. |
+| `NIAZPARDAZ_API_KEY` | Private SMS provider credential. Keep out of Git. |
+| `NIAZPARDAZ_SENDER_NUMBER` | Verified sender for this installation only. |
+| `NIAZPARDAZ_SMS_OTP_APPROVED` | Set `true` only after provider approval of the OTP template and a live test. The safe default is `false`. |
+| `TURNSTILE_ENABLED` | `true` with valid domain-specific keys; otherwise the application uses its verified image CAPTCHA flow. |
+| `TURNSTILE_SITE_KEY` | Public widget key. Leave it empty in a generic template so each instance supplies its own. |
+| `TURNSTILE_SECRET_KEY` | Private server-side key; never put it in Git or the client. |
+| `TURNSTILE_ALLOWED_HOSTNAMES` | Comma-separated hostnames to accept during CAPTCHA verification. |
+| `DARSCHYN_DOMAIN` | Actual site domain for a deployment with its own Caddy proxy. |
+| `ACME_CONTACT_EMAIL` | HTTPS certificate contact email for that Caddy proxy. |
+| `DARSCHYN_LOCAL_PORT` | Internal port with a shared Nginx VPS. Check the real upstream and port availability before changes. |
+| `DARSCHYN_RELEASE_SHA` | Exact tested commit, normally 40 hexadecimal characters, to compare against deployment health evidence. |
+| `NODE_ENV`, `HOST`, `PORT` | Node runtime and bind settings for systemd or staging. |
+| `DARSCHYN_DATA_DIR` | Persistent database directory outside Git and the release. Docker uses `/app/data` on a separate volume. |
 
-| متغیر | کاربرد و روش تنظیم |
-|---|---|
-| `JWT_SECRET` | کلید خصوصی امضای نشست‌ها؛ حداقل ۳۲ بایت تصادفی. تغییر آن نشست‌های قبلی را باطل می‌کند. |
-| `ROOT_OWNER_MOBILE` | شمارهٔ صاحب نصب، در قالب `09xxxxxxxxx`؛ متعلق به سرور همان نصب. |
-| `ROOT_OWNER_PASSWORD` | رمز قوی و یکتای مدیر اصلی؛ در نصبِ دارای دیتابیس موجود، تغییر ENV به‌تنهایی هش ذخیره‌شده را عوض نمی‌کند. |
-| `ROOT_OWNER_RECOVERY_KEY` | کلید بازیابی مستقل و قوی، متفاوت با رمز ورود؛ فقط روی سرور. |
-| `DARSCHYN_ACCESS_MODE` | `owner_only` برای API مخصوص مالک یا `multiuser` برای حساب‌های دانشجویان. به‌تنهایی صفحات و دموهای استاتیک را مخفی نمی‌کند. |
-| `DARSCHYN_REQUIRE_EXISTING_DB` | `false` فقط برای نصب اولیهٔ تأییدشده؛ بعد از بکاپ و آزمون بازگردانی `true` تا نبود دیتابیس موجب ساخت نسخهٔ خالی نشود. |
-| `DARSCHYN_REGISTRATION_OTP_REQUIRED` | الزام تأیید مالکیت شمارهٔ دانشجو؛ برای ثبت‌نام واقعی با سرویس پیامکِ تأیید و تست‌شده `true` شود. |
-| `SMS_PROVIDER` | `log` یعنی ارسال واقعی پیامک **انجام نمی‌شود**؛ برای سرویس واقعی نیازمند پیکربندی مجزاست. |
-| `NIAZPARDAZ_API_KEY` | کلید خصوصی سرویس پیامک نیازپرداز؛ در Git قرار نگیرد. |
-| `NIAZPARDAZ_SENDER_NUMBER` | خط/شمارهٔ فرستندهٔ تأییدشدهٔ همان نصب. |
-| `NIAZPARDAZ_SMS_OTP_APPROVED` | `true` فقط بعد از تأیید متن OTP توسط ارائه‌دهنده و آزمون واقعی؛ پیش‌فرض امن `false`. |
-| `TURNSTILE_ENABLED` | `true` با کلیدهای معتبر دامنهٔ نصب؛ `false` از کپچای تصویریِ اعتبارسنجی‌شدهٔ خود سامانه استفاده می‌کند. |
-| `TURNSTILE_SITE_KEY` | کلید عمومی ویجت Turnstile، ولی در قالب نمونه خالی می‌ماند تا هر سرور کلید خودش را بگذارد. |
-| `TURNSTILE_SECRET_KEY` | کلید خصوصی تأیید سمت سرور؛ هرگز داخل کلاینت یا Git قرار نگیرد. |
-| `TURNSTILE_ALLOWED_HOSTNAMES` | دامنه‌های مجاز واقعی برای بررسی کپچا (با کاما جدا شوند). |
-| `DARSCHYN_DOMAIN` | دامنهٔ واقعی سایت، فقط برای نصب با پراکسی Caddy اختصاصی. |
-| `ACME_CONTACT_EMAIL` | ایمیل دریافت اعلان گواهی HTTPS برای Caddy اختصاصی. |
-| `DARSCHYN_LOCAL_PORT` | پورت داخلی روی VPS مشترک با Nginx؛ قبل از تغییر باید upstream واقعی و اشغال‌نبودن پورت بررسی شود. |
-| `DARSCHYN_RELEASE_SHA` | شناسهٔ Commit دقیقِ نسخهٔ تست‌شده (معمولاً ۴۰ نویسهٔ hex) برای مقایسهٔ سلامت استقرار. |
-| `NODE_ENV`, `HOST`, `PORT` | تنظیمات اجرای Node و آدرس/پورت شنود در استقرار systemd/staging. |
-| `DARSCHYN_DATA_DIR` | پوشهٔ دائمی دیتابیس **بیرون از Git و پوشهٔ Release**. برای Docker مسیر کانتینر `/app/data` و Volume جداگانه است. |
+On a shared Nginx VPS, the `darschin` service should work with blank `DARSCHYN_DOMAIN` and `ACME_CONTACT_EMAIL`. Set them only for the dedicated Caddy installation. Use an isolated private environment file and backups, restrict the file to the service account (for example `chmod 600`), and keep the shared installation on its localhost-only Compose profile and existing proxy. Do not reset a live database or volume because an operator has lost access.
 
-**نکتهٔ Compose:** در VPS مشترک با Nginx، تنظیمات خالیِ `DARSCHYN_DOMAIN` و `ACME_CONTACT_EMAIL` نباید اجرای فقط سرویس `darschin` را متوقف کنند؛ تنها نصب اختصاصی Caddy باید این دو را با مقادیر خصوصی واقعی پر کند.
+A credential previously exposed in Git history must still be rotated or revoked by the authorized owner. Changing HEAD or clearing a sample does not remove historical Git data or old PRs. `bun run repo:public-check` checks current tracked sensitive paths, known token patterns, private settings accidentally populated in the three templates, and tracked extension ZIPs without printing matched values. It cannot certify history, forks, old PRs, or a live server.
 
-## حداقل اقدامات امن برای هر نصب مستقل
-
-1. سرور مستقل، فایل ENV خصوصی و بکاپ مستقل داشته باشید؛ هیچ کلیدی را از نویسنده یا از مخزن عمومی کپی نکنید.
-2. فایل واقعی ENV را در Git ثبت نکنید. روی لینوکس دسترسی فایل را به حساب سرویس محدود کنید (مانند `chmod 600`).
-3. برای سرور اشتراکیِ دارای Nginx، **Caddy همراه نمونهٔ اختصاصی را اجرا نکنید**. از Compose مخصوص localhost و پراکسی موجود استفاده کنید.
-4. روی سرور اصلیِ فعلی، تا بازگشت دسترسی اپراتور **چیزی را ریست یا جایگزین نکنید**. مخصوصاً ENV نمونهٔ خالی، دیتابیس و volume.
-5. کلیدهای مربوط به دیتابیس که سابقاً در تاریخچهٔ Git قرار داشتند، همچنان باید در محیط واقعی تعویض یا باطل شوند. حذف متن از HEAD یا نمونهٔ ENV، Git history و PRهای قدیمی را پاک نمی‌کند.
-
-## کنترل خودکار در CI
-
-`bun run repo:public-check` اکنون نام فایل‌های حساس، امضاهای شناخته‌شدهٔ توکن در متن، **مقادیر پرشدهٔ متغیرهای خصوصی در سه ENV نمونه** و آرشیوهای ZIP ردیابی‌شدهٔ افزونه را بررسی می‌کند. در گزارش، مقدار محرمانه چاپ نمی‌شود. بررسی حاضر جایگزین اسکن تمام تاریخچهٔ Git، فورک‌ها و PRهای قدیمی یا بازبینی سرور واقعی نیست.
-
-مراجعه: [راهنمای نصب متن‌باز](SELF_HOSTING_OPEN_SOURCE_FA.md)، [امنیت](SECURITY.md)، [حادثهٔ تاریخچهٔ Git](PUBLIC_REPOSITORY_READINESS_20261101_FA.md).
+See the [self-hosting guide](SELF_HOSTING_OPEN_SOURCE_FA.md), [security guide](SECURITY.md), and [historical public-repository readiness record](PUBLIC_REPOSITORY_READINESS_20261101_FA.md).
