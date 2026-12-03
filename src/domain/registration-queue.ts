@@ -182,7 +182,8 @@ export function buildRegistrationQueue(input: {
       dependencyNames: [...(dependencies.get(id) || [])].map(dep => names.get(dep) || dep),
       dependencyCourseIds: [...(dependencies.get(id) || [])],
       warnings: [...new Set(problems)],
-      ready: !hasCycle && !blocked && !problems.some(text =>
+      // Only the unresolved cycle and courses that depend on it stay locked.
+      ready: !remaining.has(id) && !blocked && !problems.some(text =>
         !text.startsWith('کد از کاتالوگ/تطبیق')),
     };
   });
