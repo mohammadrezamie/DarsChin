@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const maintained = [
   'README.md',
+  'SECURITY.md',
+  'docs/SECURITY.md',
   'docs/START_HERE.md',
   'docs/PILOT_LAUNCH_FA.md',
   'docs/DEPLOYMENT.md',

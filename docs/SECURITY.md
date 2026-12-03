@@ -1,118 +1,61 @@
-# سیاست امنیت و داده‌های نمایشی درس‌چین
+# DarsChin security and demo data controls
 
-**نمایشی‌بودن یک نصب به معنی امنیت آن برای استفادهٔ واقعی نیست.** این سند محدودیت‌ها و اصلاحات انجام‌شده در تاریخ‌های مشخص را توضیح می‌دهد؛ گواه امنیت کامل، پاکی تاریخچهٔ Git یا آماده‌بودن VPS نیست.
+A synthetic demo is not an installation approved for real use. This guide documents controls and historical changes; it does not certify a VPS, prove that all controls are deployed, or close the historical Git incident. Report issues through the [private disclosure policy](../SECURITY.md#reporting-vulnerabilities-privately).
 
-## رمزها و کنترل نسخه
+## Credentials and version control
 
-- پیش از راه‌اندازی API، یک `JWT_SECRET` تازه و پرآنتروپی در فایل محیطی خصوصی و رهگیری‌نشده لازم است.
-- فایل `.env` تکمیل‌شده، توکن JWT، کلید سرویس پیامک، رمز/هش رمز، کلید بازیابی، OTP، خروجی واقعی دادهٔ دانشجو و لاگ حساس را هرگز وارد Git نکنید.
-- دیتابیس قدیمی `data/darschyn-db.json` و برخی اسکریپت‌های سابق ممکن است در تاریخچهٔ قدیمی کامیت و PR باقی باشند؛ پاک‌کردن فایل در `main` یا اضافه‌کردن `.gitignore` آن تاریخچه را پاک نمی‌کند. [پروندهٔ امنیتی شمارهٔ ۴](https://github.com/mohammadrezamie/DarsChin/issues/4).
-- حساب‌های ساختگی و رمزهای ثابت موجود در Fixtureهای دمو مجوز ورود واقعی نیستند. هیچ دادهٔ Seed را به حساب کاربر تولیدی تبدیل نکنید.
-- محتویات تاریخچهٔ حساس را در توضیح PR، Issue، تست یا مستندات عمومی دوباره منتشر نکنید.
+- Set a fresh high-entropy `JWT_SECRET` in a private, untracked environment file. Never commit populated environment files, tokens, SMS keys, passwords or hashes, recovery values, OTPs, real student data, or sensitive logs.
+- Removing tracked data from `main` or adding `.gitignore` does not remove earlier commits, pull request references, or copies. See [issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4). Never repeat sensitive material as evidence in public.
+- Synthetic fixtures and demo accounts are not credentials for real use. Do not migrate seed accounts or sample data into real student accounts.
+- Review authenticated administrator responses and backups for private data and challenge, recovery, or token values. [PR #8](https://github.com/mohammadrezamie/DarsChin/pull/8) records an earlier response redaction change; its isolated test results do not verify any live deployment.
 
-## خروجی‌های مدیر و پشتیبان
+## Gate before onboarding real students
 
-پاسخ همهٔ APIهای احرازشده ــ به‌ویژه `GET /api/admin/users` و دانلود بکاپ ــ باید از نظر اطلاعات بازیابی، OTP، CAPTCHA، توکن و دادهٔ شخصی بازبینی شوند. [PR شمارهٔ ۸](https://github.com/mohammadrezamie/DarsChin/pull/8) بخشی از فیلدهای بازیابی/چالش را در نسخهٔ مربوط حذف کرد. آزمون Bun آن زمان به معنی تست استقرار واقعی نیست.
+1. Use a dedicated service identity, private secret store, HTTPS, and a reverse proxy. Keep Node's listener off the public network.
+2. Put persistent data outside the source checkout and Git.
+3. Verify root identity, assigned roles, scope, and negative cross-account authorization on the authorized backend.
+4. Verify production rejects debug credentials, default accounts, and mock OTP. Test approved SMS/OTP delivery, failure, and throttling separately.
+5. Prove restore in an isolated location. On the named commit, verify restart persistence, access, rollback, and dependency review with real test evidence.
+6. Keep personal identifiers and sensitive values out of the written evidence. See [deployment and rollback](DEPLOYMENT.md).
 
-## گیت راه‌اندازی با دانشجوی واقعی
+## Guest CAPTCHA
 
-1. حساب سرویس جدا و Secret خصوصی، HTTPS و پروکسی معکوس بسازید؛ پورت Node مستقیماً عمومی نشود.
-2. دادهٔ پایدار را بیرون پوشهٔ سورس و خارج از Git قرار دهید.
-3. Root، نقش‌ها، حوزهٔ دسترسی و جلوگیری از ارتقای مجوز را روی Backend واقعی بررسی کنید.
-4. مسیرهای Debug، حساب‌های پیش‌فرض و OTP Mock در Production باید غیرفعال یا با اعتبارسنجی بسته باشند.
-5. ارسال پیامک/OTP و مسیرهای شکست و محدودسازی درخواست را با سرویس واقعی تست کنید.
-6. بکاپ را با Restore در پوشهٔ غیرتولیدی اثبات کنید.
-7. وابستگی‌ها و هشدارهای امنیتی را آگاهانه بررسی و بدون ارتقای کورکورانه آزمون کنید.
-8. دسترسی افقی، دوام داده و بازگشت به نسخهٔ قبلی را روی SHA واقعی امتحان کنید.
+With `TURNSTILE_ENABLED=true`, Express verifies the token server-side, checks the operation and allowed hostname, and rejects a missing token or failed verification. In local SVG mode, sign-in and registration have short-lived single-use, action-specific challenges with attempt limits; the OTP-start path uses its own challenge. A checkbox or rendered image alone does not validate a request. Render the SVG using an image element rather than injecting untrusted markup.
 
-گزارش مسئولانهٔ آسیب‌پذیری باید محرمانه و بدون شناسه‌های واقعی دانشجو باشد. [سیاست گزارش خصوصی](../SECURITY.md) را بخوانید.
+The single-process JSON store and local challenge handling do not replace shared rate limiting, a WAF, or a suitable multi-instance service. Verify accessibility, local and hosted CAPTCHA, network reachability, and authorized SMS before onboarding; see [CAPTCHA acceptance](CAPTCHA_PRODUCTION_ACCEPTANCE_FA.md).
 
-## CAPTCHA مهمان
+## Historical control record
 
-- وقتی `TURNSTILE_ENABLED=true` است، سرور Express باید توکن Cloudflare Siteverify، هدف عملیات و دامنهٔ مجاز را بررسی کند؛ نبود توکن یا خطای سرویس به معنی رد درخواست است.
-- وقتی `TURNSTILE_ENABLED=false` است، ورود و ثبت‌نام عمومی از CAPTCHA تصویری محلی SVG با شناسهٔ محدود به زمان، تعداد تلاش، هدف عملیات و یک‌بارمصرف‌بودن استفاده می‌کنند. آغاز OTP پیامکی در این حالت نیز چالش اختصاصی دارد.
-- نمایش SVG یا تیک «من ربات نیستم» تأیید انسانی نیست؛ تأیید باید برای **هر درخواست** در سرور انجام شود. هیچ پرچم کلاینتی یا حالت fail-open کافی نیست.
-- دیتابیس JSON تک‌پردازشی و تولید CAPTCHA عمومی جای WAF، محدودسازی اشتراکی و سرویس ضدربات مقیاس‌پذیر را نمی‌گیرد. دسترسی از ایران، دسترس‌پذیری غیرتصویری، کیفیت محدودسازی و SMS باید پیش از دعوت دانشجوی واقعی آزموده شوند.
-- آزمون سورس و Build به‌تنهایی اثبات محیط عملیاتی نیست؛ [چک‌لیست پذیرش CAPTCHA](CAPTCHA_PRODUCTION_ACCEPTANCE_FA.md) را ملاک بگیرید.
+These notes preserve earlier implementation decisions and test boundaries. Verify the current code and exact commit before relying on any behavior.
 
-## ثبت تاریخی اصلاحات امنیتی
+### October 26 and 28, 2026: challenge verification and session revocation
 
-### ۲۶ اکتبر ــ پذیرش CAPTCHA واقعی
+Earlier work added server-side Turnstile or local SVG verification and left SMS and reachability from Iran for separate field testing. Password reset or authenticated password change increments the stored `sessionVersion` to invalidate older JWTs; the initiating browser receives a new token. Legacy tokens without the version claim follow the compatibility path only for accounts whose session version has not changed. The work did not verify a multi-server or iPhone deployment. See [the session record](AUTH_SESSION_REVOCATION_FA.md).
 
-مسیرهای عمومی نباید با Checkbox نمایشی باز شوند. در حالت Turnstile، بررسی توکن، Action و Hostname سمت سرور انجام می‌شود؛ در حالت محلی، چالش SVG یک‌بارمصرفِ مختص عمل استفاده می‌شود. تصویر به‌صورت `img` نمایش داده شود، نه تزریق HTML خام. دسترسی داخل ایران و سرویس پیامک در همان زمان هنوز نیازمند آزمون میدانی بودند.
+### November 1, 2026: independent installation
 
-### ۲۸ اکتبر ــ ابطال نشست بعد از تغییر رمز
+Public source does not grant access to the owner's server or data. `owner_only` restricts protected APIs to the authenticated root and blocks new registration; it does not hide static assets or the demo. Apply an independent reverse-proxy access boundary if the whole hostname must be private. Deliberately configure `DARSCHYN_REQUIRE_EXISTING_DB` and `DARSCHYN_REGISTRATION_OTP_REQUIRED`. See [self-hosting](SELF_HOSTING_OPEN_SOURCE_FA.md).
 
-هر JWT با مقدار پایدار `sessionVersion` حساب مرتبط شد. بازیابی رمز با OTP یا تغییر رمزِ احرازشده، این نسخه را افزایش می‌دهد تا توکن‌های قبلی بی‌اعتبار شوند. برای مرورگرِ تغییر‌دهنده، توکن تازه صادر می‌شود. توکن‌های قدیمیِ فاقد Claim نسخه فقط برای حسابی که هنوز نسخهٔ نشستش تغییر نکرده است مطابق رفتار سازگاری قبلی بررسی می‌شوند. [شرح فنی](AUTH_SESSION_REVOCATION_FA.md). این اصلاح به معنی تأیید نصب واقعی چندسروره یا آیفون نیست.
+Changing the root password in an environment file does not replace an existing stored verifier. Follow the authorized offline procedure in that guide: stop all writers, verify the unique root, protect a backup, and rotate the stored verifier and session version. This report did not perform that operation. SMS keys, deployment tokens, and other credentials require separate owner action.
 
-### ۱ نوامبر ــ متن‌بازبودن سورس و نصب خصوصی
+### Related durable controls
 
-هر شخص می‌تواند از مخزن عمومی یک نسخهٔ مستقل نصب کند؛ این امر به سرور یا دادهٔ مالک دسترسی نمی‌دهد. `DARSCHYN_ACCESS_MODE=owner_only` با توکن Root معتبر ثبت‌نام جدید را می‌بندد و APIهای محافظت‌شده را به مالک محدود می‌کند؛ حالت `multiuser` برای نصب مستقل مجاز است. این کنترل صفحات استاتیک یا دموی SPA را پنهان نمی‌کند؛ برای خصوصی‌کردن کامل سایت، محدودسازی در پروکسی لازم است. متغیرهای `DARSCHYN_REQUIRE_EXISTING_DB` و `DARSCHYN_REGISTRATION_OTP_REQUIRED` باید در ENV هر نصب آگاهانه تنظیم شوند. [راهنمای نصب مستقل](SELF_HOSTING_OPEN_SOURCE_FA.md).
+| Area | Historical control or requirement |
+| --- | --- |
+| Environment templates and artifacts | Example files exclude credentials and operational contacts. Current-source and archive checks are not Git history cleanup. See [environment configuration](ENV_CONFIGURATION_FA.md). |
+| Delegated administrator identity | Normalize mobile numbers, reject duplicates and weak passwords, invalidate old sessions after sensitive changes, and roll back failed writes. |
+| Evaluation and internal errors | Validate identifier arrays before evaluating and return generic HTTP 500 responses without raw exceptions, paths, stack traces, or student records. Test with synthetic sensitive-looking values only. |
+| Sync history | Root can inspect across scopes. Delegated administrators see only their own jobs or those in explicit authorized scopes. Restrict raw reconciliation errors to root. |
+| Authentication throttling | Bound failed-attempt tracking by retention and size. Process-local tracking is not a replacement for shared rate limiting or CAPTCHA. Guest OTP requests for missing/inactive accounts must not disclose account presence, send an SMS for a fake challenge, or allow it to issue a token. The historical response design did not eliminate all timing side channels. |
+| Retired authentication tooling | Executable legacy scripts were removed from the then-current tree and guarded against restoration. Old commits, pull requests, and forks are separate; rotate exposed credentials independently. |
+| Import staging and support | Roll back import batches, import records, support messages, or state changes on failed storage. Use random UUIDs for message and ticket records, private no-store responses, and redacted failures. These single-writer JSON guarantees do not apply to multiple writers. |
+| Backups and global administration | Backup and restore require verified root rather than a delegated backup permission. The global student directory and final-semester override remain root-only until full scoped controls are available. Audit without recording private free text and roll back on failed storage. This does not define an academic rule. |
+| OTP and audit durability | Persist challenge state before sending. Consume OTP and store its audit together before issuing a token. Storage failure must not consume an in-memory code or issue an unaudited token. |
+| Sign-in and public assets | Keep unknown, inactive, and incorrect-password login responses indistinguishable at the interface. Do not open real registration without verified phone ownership. Keep server bundles, maps, and environment files outside public serving paths. |
+| Extension ZIP and private downloads | Build the ZIP only from `extension/public-files.json`, without unlisted files or symlinks. Require durable audit logging before private export delivery. See the [static asset allowlist record](PUBLIC_STATIC_ALLOWLIST_SECURITY_20261101_FA.md). |
 
-### تعویض آفلاین رمز Root احتمالیِ افشاشده
+## Open owner-side actions
 
-در نصب موجود، تغییر فایل ENV به‌تنهایی رمز ذخیره‌شده در دیتابیس را عوض نمی‌کند. از دستورالعمل بازیابیِ آفلاین [راهنمای نصب مستقل](SELF_HOSTING_OPEN_SOURCE_FA.md) استفاده شود: فرایند Node متوقف، هویت Root یکتا تأیید، بکاپ خصوصی گرفته و Verifier و `sessionVersion` تغییر کنند. این متن به معنی انجام آن روی VPS مالک نیست؛ کلیدهای پیامک، توکن‌های استقرار و سایر سرویس‌ها باید جداگانه توسط صاحبشان ابطال/تعویض شوند.
+Historical Git cleanup, a potential Support case, rulesets, secret scanning, and credential rotation need independent evidence and, where appropriate, the owner's authorization. Track them using the [owner security checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) and [issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4). This guide does not change settings or close any work.
 
-### پاک‌سازی الگوهای ENV و آرشیو افزونه
-
-سه فایل نمونهٔ `.env.example` نباید رمز، شمارهٔ مالک، کلید بازیابی، SMS/Turnstile، دامنهٔ واقعی یا اطلاعات تماس عملیاتی داشته باشند. فایل واقعی `.env` خصوصی و خارج Git بماند. گیت CI فایل‌های نمونه و آرشیو رهگیری‌شده را از نظر دادهٔ خصوصی بررسی می‌کند؛ **تاریخچهٔ قدیمی را پاک نمی‌کند**. [مرجع تنظیمات محیطی](ENV_CONFIGURATION_FA.md).
-
-### صحت هویت مدیر تفویض‌شده
-
-ساخت و ویرایش حساب مدیریت باید شمارهٔ همراه ایران را یکسان‌سازی کند، تکرار سراسری شماره/مجوز و رمز ضعیف را رد کند، نشست قدیمی را بعد از تغییر اطلاعات حساس بی‌اعتبار سازد و در شکست ذخیره رکورد را به حالت قبلی برگرداند. هیچ تغییر خودکاری روی حساب واقعی مستقر انجام نمی‌شود.
-
-### حذف پیام خطای داخلی و محدودیت ارزیابی صلاحیت
-
-پاسخ HTTP ۵۰۰ نباید Exception خام، مسیر فایل، Stack یا رکورد دانشجو را به کلاینت برگرداند. ارزیابی صلاحیت فقط آرایه‌های شناسهٔ معتبر و محدود را پیش از اجرای موتور می‌پذیرد. آزمون‌ها از Exception دارای مسیر خصوصیِ **ساختگی** استفاده می‌کنند. این اصلاح کلید تاریخی را ابطال نمی‌کند.
-
-### حریم خصوصی تاریخچهٔ همگام‌سازی
-
-`GET /api/sync/jobs` نباید فهرست همهٔ کارهای دانشجویان را صرف داشتن `admin.panel.access` در اختیار مدیر تفویض‌شده بگذارد. Root معتبر امکان مشاهدهٔ سراسری دارد؛ مدیر تفویض‌شده فقط کارهای خودش یا دانشجویان حوزهٔ صریح `demandScopes` مطابق دانشگاه/واحد/مقطع/رشته را می‌بیند. خطاهای خام تطبیق فقط در حوزهٔ Root نمایش داده شوند. مدیر بدون حوزه مجوز دیدن دادهٔ فرد دیگر ندارد.
-
-### محدودیت حافظه در ورود ناموفق
-
-ردیاب تلاش ناموفق به تعداد و زمان محدود شد؛ شماره‌های ناشناس نمی‌توانند حافظهٔ فرآیند را بی‌نهایت پر کنند. محدودسازی IP و CAPTCHA همچنان لازم‌اند. قفل پنج‌دقیقه‌ای شماره و پاک‌سازی رکوردهای قدیمی، جای Rate Limiter مشترک برای نصب چندپردازشی را نمی‌گیرد.
-
-### جلوگیری از شناسایی شمارهٔ حساب از طریق OTP
-
-در ارسال OTP ورود یا بازیابی، شمارهٔ ناموجود/غیرفعال نباید با پاسخ مشخص ۴۰۴/۴۰۳ حضور حساب را افشا کند. پس از CAPTCHA و Rate Limit، پاسخ ظاهراً هم‌شکل با چالش ساختگیِ **بدون ارسال پیامک و بدون امکان صدور توکن** تولید می‌شود. نرخ ارسال مجدد یک دقیقه، انقضای دو دقیقه و سقف صف ثبت‌شدهٔ ۴۰۹۶ رکورد در گزارش مربوط ثبت شده‌اند. این راهکار همهٔ کانال‌های جانبیِ زمان‌بندی را حذف نمی‌کند.
-
-### حذف اسکریپت‌های احراز هویت قدیمی از نسخهٔ جاری
-
-۲۲ فایل اجراییِ بازنشستهٔ `scripts/legacy/` که بعضی مقدار ثابت احراز هویت داشتند از HEAD فعلی کنار گذاشته شدند. ابزار بررسی سورس از بازگرداندن فایل اجرایی به آن پوشه جلوگیری می‌کند. فایل‌های تاریخی Git، PRهای قدیمی و فورک‌های دیگر همچنان ممکن است دادهٔ قبلی داشته باشند؛ کلید معتبر باید جداگانه تعویض شود.
-
-### اتمیک‌بودن نمایش واردسازی و خطا
-
-ساخت `importBatches` و `importRecords` باید در شکست `db.save()` به وضعیت حافظهٔ پیشین برگردد و پیام عمومی بدون مسیر فایل/دادهٔ شخصی باشد. این تضمین فقط برای یک پردازش JSON است؛ چند نویسندهٔ مستقل نیازمند دیتابیس تراکنشی‌اند.
-
-### نسخهٔ پشتیبان کامل فقط با Root
-
-فایل بکاپ JSON حتی بعد از حذف هش رمز و کلید پیامک ممکن است دادهٔ هویتی دانشجویان داشته باشد. مسیرهای `GET /api/admin/backup` و `POST /api/admin/restore` باید Root واقعی را با `requireSuperAdmin` کنترل کنند؛ مجوز تفویض‌شدهٔ `backup.manage` به‌تنهایی کافی نیست. آزمون مجوز منفی و مثبت ضروری است.
-
-### فهرست سراسری دانشجویان و Override ترم آخر فقط Root
-
-مجوز عمومی `student-management.read` نباید به تمام نام‌ها و شماره‌ها و پروفایل‌ها دسترسی بدهد. تا وجود مدل حوزه‌بندی کامل، عملیات سراسری و تغییر Override ترم آخر فقط برای Root تأییدشده مجاز است. Audit پیش از ذخیره و بدون یادداشت آزاد خصوصی ثبت می‌شود و در شکست ذخیره همراه تغییر پروفایل برمی‌گردد. این اصلاح قانون معارف جدید وضع نمی‌کند.
-
-### جداسازی تیکت پشتیبانی و ذخیرهٔ امن
-
-شناسهٔ پیام/تیکت و گزارش خطا با UUID تصادفی تولید شود تا درخواست‌های هم‌میلی‌ثانیه تداخل نداشته باشند. پاسخ خصوصی `Cache-Control: no-store` داشته باشد. ثبت پیام و تغییر وضعیت در شکست دیتابیس باید بدون نشت متن خطا قابل بازگشت باشد. تست‌ها دسترسی دانشجوی دیگر، خطای دیسک و برخورد زمان را پوشش دهند.
-
-### ثبت یک‌بارمصرف OTP و دوام Audit
-
-مصرف OTP و ثبت Audit آن باید با **یک ذخیره** انجام شود؛ اگر نوشتن شکست خورد، OTP در حافظه هم مصرف‌شده تلقی نشود و JWT بدون ثبت پایدار صادر نشود. صدور OTP تازه پیش از ذخیرهٔ ایمن Challenge نباید SMS بفرستد. این تضمین هم برای JSON تک‌پردازشی است.
-
-### ورود، ثبت‌نام و محافظت از فایل سرور
-
-نتیجهٔ ناشناس/غیرفعال/رمز غلط در ورود با پاسخ عمومی مشابه و محاسبهٔ bcrypt غیرمعتبر کنترل شود. ثبت‌نام Production هنگام نبود مالکیت شماره با OTP تأییدشده باید بسته بماند. وب‌سرور خصوصی نباید `dist/server.cjs`، Source Map و فایل محیطی را از پوشهٔ عمومی به دانلود بگذارد؛ قراردادن Bundle خصوصی خارج Webroot در طراحی استقرار نیز توصیه می‌شود.
-
-### فهرست مجاز ZIP، دانلودهای خصوصی و خطاهای عمومی
-
-ZIP افزونه فقط از `extension/public-files.json` ساخته شود؛ فایل‌های اضافی و symlinkها وارد آرشیو نشوند. دانلود بکاپ/Excel خصوصی باید پس از ثبت پایدار Audit صادر شود. لاگِ Exception عمومی متن/Stack/مسیر خصوصی را منعکس نکند. [گزارش فنی](PUBLIC_STATIC_ALLOWLIST_SECURITY_20261101_FA.md) برای رفع نشت مستقل مسیر مستقیم HTTP `/extension-files` و `/mock-portal-static` نیز اجرا شده است.
-
-## وضعیت واقعیِ باقی‌مانده
-
-هیچ‌یک از موارد بالا به‌تنهایی ادعای **امنیت نهایی یا اجرای تغییر روی VPS موجود** نیست. پاک‌سازی کامل تاریخچهٔ عمومی، پروندهٔ GitHub Support، Ruleset، Secret Scanning و تعویض اعتبارنامه‌ها در [چک‌لیست مالک](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) و [Issue شمارهٔ ۴](https://github.com/mohammadrezamie/DarsChin/issues/4) باز مانده‌اند.
-
-## سیاست فارسی‌نویسی
-
-تمام توضیحات امنیتی و راهنماهای جدید به فارسی نوشته شوند؛ نام کلیدهای فنی، مسیرهای API و تنظیمات GitHub به همان شکل واقعی باقی بمانند. [استاندارد زبان](PERSIAN_DOCUMENTATION_STANDARD_FA.md).
+Write new GitHub security documentation in English under the [current publication policy](GITHUB_PUBLICATION_LANGUAGE.md). The [earlier Persian-only authoring policy](PERSIAN_DOCUMENTATION_STANDARD_FA.md) is historical; the Persian application and existing genuine fixtures are unchanged.
