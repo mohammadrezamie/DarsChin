@@ -1,25 +1,31 @@
-# دورهٔ آزمایشی، UX دانشجو و بازگردانی لندینگ — ۲ نوامبر ۲۰۲۶
+# Temporary demo, student UX, and landing rollback
 
-## تصمیم مالک
-- دمو **فقط ابزار موقتی بازبینی و تست** برای صاحب پروژه است؛ درس‌چین در وضعیت نهایی نباید دمو را به‌عنوان قابلیت عمومی همیشگی معرفی کند.
-- تا زمان اعلام صریح مالک، لینک‌ها و داده‌های **کاملاً ساختگی** دانشجو و مدیر در GitHub Pages و نسخه‌های کنونی حفظ شوند. **حذف دمو اکنون ممنوع است**، چون برای دیباگ همهٔ بخش‌ها ضروری است.
-- طراحی لندینگ قبل از تغییرات رنگی PR شمارهٔ ۱۱۷ مورد پسند مالک بوده است؛ لایهٔ تهاجمی بنفش/صورتی و تغییرات Hero همان PR به طراحی فیروزه‌ای/یشمی قبلی برگردانده شده؛ عملکرد جدید انتخاب درس/استاد/صف ثبت باقی بماند.
-- UX و user-friendly بودن بر تغییر سلیقه‌ای رنگ اولویت دارد؛ هر اصلاح باید به مسئلهٔ واقعی کاربر، تست و معیار پذیرش مشخص متصل شود.
+November 2, 2026.
 
-## امکان غیرفعال‌کردن دمو **در آینده**
-پرچم Vite به نام `VITE_PUBLIC_DEMO` به‌صورت پیش‌فرض روشن می‌ماند. پس از تصمیم صریح مالک برای بازنشستگی دمو، در فرایند **ساخت** نسخهٔ عمومی مقدار `VITE_PUBLIC_DEMO=false` را تنظیم کنید. در این حالت لینک‌های ورود به دمو از لندینگ و مسیرهای نمایشی `/demo`، `/demo/student`، `/demo/admin` از مسیریاب عمومی حذف می‌شوند؛ Hero به ثبت‌نام می‌رود. خروجی مستقل GitHub Pages با `VITE_STATIC_PREVIEW=true` حتی در آن حالت برای تستِ صرفاً ساختگی فعال می‌ماند، مگر مالک بعداً خلاف آن را بخواهد.
+## Owner decisions
 
-**توجه:** مخفی‌کردن لینک/مسیر در فرانت‌اند سازوکار احراز هویت نیست. فایل‌های JS استاتیک ممکن است همچنان شامل کد دمو باشند؛ برای حذف کامل از محصول باید بعداً بستهٔ جدا، تفکیک بیلد و تست منع دسترسی انجام شود. فعال‌سازی/غیرفعال‌سازی این پرچم در سرور واقعی بدون اجازه ممنوع است.
+- The demo is a **temporary review and testing tool** for the owner, not a permanent public feature of the finished product.
+- Preserve the completely synthetic student and administrator demo links and data in GitHub Pages and existing builds until the owner explicitly decides otherwise. Do not remove the demo while it is needed for debugging.
+- The owner preferred the landing design before the color changes in PR #117. Revert that PR's strong purple/pink treatment and hero changes to the earlier turquoise/jade presentation while retaining its course, instructor, and registration queue behavior. This is a dated design decision, not a claim about the current palette.
+- Prioritize usability over subjective color changes. Tie each change to a real user problem, a test, and explicit acceptance.
 
-## اصلاح UX این مرحله
-- وضعیت پیشرفت واقعی دانشجو هنگام بازگشت به جلسه یا رفرش، تعیین‌کنندهٔ شروع مرحلهٔ انتخاب درس یا استاد است.
-- پس از انتخاب استاد اول و دریافت دوبارهٔ وضعیت از سرور، UI نباید دانشجو را ناخواسته به مرحلهٔ انتخاب درس برگرداند.
-- حساب یا نیمسال جدید نباید مرحلهٔ قبلی دانشجوی دیگر را به ارث ببرد.
-- متن مرحله اول صریحاً فقط انتخاب خودِ درس را می‌خواهد؛ معرفی استاد و گروه در مرحلهٔ دوم باقی است.
-- مسیر و منطق قوانین، سوابق درسی، اطلاعات فردی، VPS و مخزن تکین تغییر نمی‌کنند.
+## Future demo retirement
 
-## چک‌لیست آزمون پذیرش قبل از اعلام پایان
-۱. بازکردن لندینگ روی آیفون/دسکتاپ و مقایسه با نسخه قبل از تغییرات ناخواستهٔ PR ۱۱۷؛ در ابزار فعلی امکان تضمین مشاهدهٔ گرافیکی وجود ندارد.
-۲. باز کردن نمونهٔ دانشجو بدون ورود، انتخاب درس، ورود به مرحله استاد، تغییر گروه اول، مرتب‌کردن جایگزین، کپی کد، بازگشت به مراحل و بارگذاری مجدد.
-۳. اطمینان از حفظ داده‌های حساب قبلی، جلوگیری از ارسال دادهٔ دمو به API تولید و حفظ عدم نمایش مدیریت برای دانشجوی واقعی.
-۴. اجرای تست TypeScript، Vitest و بیلد روی SHA دقیق تغییرات؛ تأیید نسخهٔ لایو جدا از CI و ادغام است.
+The Vite build flag `VITE_PUBLIC_DEMO` stays enabled by default. After the owner's explicit decision to retire the demo, set `VITE_PUBLIC_DEMO=false` at build time for the public app. That removes public demo links and the `/demo`, `/demo/student`, and `/demo/admin` routes; the hero leads to registration instead. The independent Pages build with `VITE_STATIC_PREVIEW=true` remains a synthetic-only test site unless the owner explicitly changes that scope.
+
+Front-end route hiding is not authentication. Static JavaScript can still contain demo code. Complete removal from the product requires separate packaging and builds plus tests that the retired surface cannot be accessed. Do not toggle this flag on the live service without authorization.
+
+## Student UX changes recorded here
+
+- Resume course or instructor selection from the actual student's progress after returning or refreshing.
+- After selecting the primary instructor, a server refresh must not send the student back to course selection.
+- A different account or term must not inherit the previous student's step.
+- The first step clearly asks for courses only. Instructor and group choices belong to step two.
+- The change does not modify academic rules, transcripts, personal information, the VPS, or the Tekin repository.
+
+## Acceptance checklist
+
+1. Compare iPhone and desktop landing layouts to the pre-PR #117 version. Visual confirmation was not available at recording time.
+2. Open the student demo without signing in; choose courses, enter instructor selection, change the primary group, reorder an alternative, copy a code, go back, and refresh.
+3. Preserve the previous account's data, prevent demo data from reaching the production API, and keep administrator controls hidden for real students.
+4. Run TypeScript, Vitest, and build checks on the exact commit. Verify the live deployment independently of CI and the merge.
