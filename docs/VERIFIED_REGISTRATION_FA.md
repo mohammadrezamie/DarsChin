@@ -1,46 +1,39 @@
-# P0 — تأیید مالکیت شمارهٔ موبایل هنگام ثبت‌نام واقعی
+# P0: Mobile ownership verification during real registration
 
-**ثبت در GitHub:** ۲۷ اکتبر ۲۰۲۶  
-**محدوده:** فقط مخزن درس‌چین؛ هیچ سرویس تولید، مخزن تکین، پنل SMS واقعی یا DNS تغییر نکرده است.
+Recorded October 27, 2026. Scope: DarsChin only. No production service, Tekin repository, real SMS control panel, or DNS changed.
 
-## انگیزه
+## Why this matters
 
-CAPTCHA لزوماً ثابت نمی‌کند که دانشجو مالک شمارهٔ موبایل واردشده است. در نسخهٔ قبلی، یک نفر می‌توانست شمارهٔ دیگری را وارد کند و رمز تعیین کند. این ویژگی پیش از پذیرش ثبت‌نام عمومی باید با OTP واقعی و تأیید سمت سرور حل شود.
+CAPTCHA alone does not establish that a student owns the submitted mobile number. The previous registration flow allowed someone to enter another person's number and set a password. Public registration needs a real OTP flow verified by the server before acceptance.
 
-## جریان جدید
+## Registration flow
 
-این ویژگی با `DARSCHYN_REGISTRATION_OTP_REQUIRED=true` فعال می‌شود؛ در محیط‌های آزمایشی می‌توان آن را موقتاً `false` گذاشت تا ورود دانشجوی دمو بدون ارسال پیامک باقی بماند، اما **false برای ثبت‌نام عمومی تأییدشده نیست**.
+`DARSCHYN_REGISTRATION_OTP_REQUIRED=true` enables the documented flow. An isolated demo may keep it false to avoid sending SMS, but false is not acceptance for public registration.
 
-1. فرم ثبت‌نام از `GET /api/security/challenge` تنظیمات عمومی `registrationOtpRequired` را می‌خواند؛ در صورت خطا فرم را بی‌صدا دور نمی‌زند.
-2. در حالت فعال، کاربر ابتدا شماره و CAPTCHA با اقدام `otp` را حل می‌کند و از `POST /api/auth/otp/send` با `purpose=registration` یک چالش مخصوص همان شماره می‌گیرد. برای شمارهٔ قبلاً ثبت‌شده، درخواست رد می‌شود.
-3. OTP شش‌رقمی فقط **دو دقیقه** اعتبار دارد؛ هش bcrypt آن در پایگاه دادهٔ موقتی ثبت می‌شود و جواب خام به مرورگر نمی‌رسد. درخواست‌های زیادی از یک اتصال و دفعات مجاز تلاش با گیت‌های موجود محدودند.
-4. کاربر کد پیامک، نام، رمز و CAPTCHA مجزای اقدام `register` را وارد می‌کند. سرور OTP را فقط در صورتی که `id + mobile + purpose=registration + code + expiry` مطابقت داشته باشند قبول می‌کند.
-5. OTP همراه ایجاد حساب جدید یک‌بار مصرف می‌شود؛ زمان `mobileVerifiedAt` تنها وقتی ثبت می‌شود که این مرحله واقعاً پاس شده باشد. OTP ورود یا بازیابی نمی‌تواند جای OTP ثبت‌نام مصرف شود و endpoint عمومی `/otp/verify` کد ثبت‌نام را مصرف نمی‌کند.
-6. در خطای ارسال SMS، timeout، کد منقضی یا پیکربندی نامعتبر، ثبت‌نام امن متوقف می‌ماند و پیام روشن به کاربر می‌دهد. پس از تغییر شماره، OTP قبلی در UI قابل استفاده نیست. دمو بدون flag از مسیر ثبت‌نام موجود استفاده می‌کند و به‌اشتباه `mobileVerifiedAt` دریافت نمی‌کند.
+1. Registration reads the public `registrationOtpRequired` setting from `GET /api/security/challenge`. A fetch error must not silently bypass verification.
+2. When enabled, the user submits a mobile number and an `otp` CAPTCHA to `POST /api/auth/otp/send` with `purpose=registration`. The challenge is specific to that number. A previously registered number is rejected.
+3. The six-digit OTP lasts two minutes. Persist its bcrypt hash in the temporary challenge store and never return the raw answer to the browser. Existing gates limit requests and attempts.
+4. The user submits the SMS code, name, password, and a separate `register` CAPTCHA. The server requires matching challenge ID, mobile number, registration purpose, OTP, and expiration.
+5. The OTP is consumed once with account creation. Record `mobileVerifiedAt` only after successful verification. Login and recovery codes do not qualify; generic `/otp/verify` does not consume registration codes.
+6. SMS failures, timeouts, expiry, and invalid configurations stop registration with clear feedback. Changing the mobile number invalidates the displayed OTP. The demo path does not falsely mark an unverified number verified.
 
-## گیت اصلی پیامک / تولید واقعی
+## SMS and production acceptance
 
-- `SMS_PROVIDER=niazpardaz` و فرستنده، API key اختصاصی درس‌چین، الگوی مورد تأیید سرویس‌دهنده و `NIAZPARDAZ_SMS_OTP_APPROVED=true` باید واقعاً بررسی و در secret store پروژه تنظیم شده باشند. از هیچ کلید یا رمز دیگرِ ریپوها استفاده نکنید.
-- `SMS_PROVIDER=log` در `NODE_ENV=production` **تحویل واقعی پیامک نیست** و باید ۵۰۳ برگرداند. حالت آزمایشی با رمز OTP ساختگی فقط در تست ایزوله مجاز است.
-- نمونه تنظیمات `deploy/.env.vps.example` و `deploy/.env.staging.example` حاوی flag صریح false به‌عنوان حالت پیش از راه‌اندازی‌اند. قبل از عمومی‌شدن سامانه این وضعیت باید با تست ارسال/دریافت واقعی و انتخاب صریح مالک به true تغییر کند.
-- محیط تعاملی Vercel بدون Express نمی‌تواند تأییدیهٔ واقعی صادر کند. API همان‌مبدأ و TLS نیز قبل از انتشار لازم‌اند.
+- Verify the DarsChin-specific Niazpardaz sender, credentials, approved OTP template, `SMS_PROVIDER=niazpardaz`, and `NIAZPARDAZ_SMS_OTP_APPROVED=true` in the project secret store. Never reuse another repository's credentials.
+- `SMS_PROVIDER=log` under `NODE_ENV=production` is not actual delivery and must return HTTP 503. Synthetic OTPs are for isolated tests only.
+- The recorded `deploy/.env.vps.example` and `deploy/.env.staging.example` use false as an initial, unaccepted state. Public registration needs an explicit owner decision and successful end-to-end SMS send and receipt before enabling the flag.
+- A Vercel frontend without Express cannot issue a real verification. Same-origin API routing and TLS are required before launch.
 
-## برنامهٔ تست
+## Test plan and limits
 
-- پوشش `tests/verified-mobile-registration.test.ts`: بدون OTP، کد اشتباه، عدم تطبیق شماره، انقضا، مصرف دوباره، جلوگیری از مصرف از طریق endpoint دیگر، log-mode غیرفعال production و سازگاری با مسیر دمو.
-- گیت کامل: `bun run qa:full` همراه نصب frozen-lock، TypeScript، Vitest، بیلد فرانت/بک/افزونه و API smoke روی دیتابیس ساختگی.
-- آزمون مرورگری در چند اندازه با حالت OTP فعال و غیرفعال، خطای شبکه و برگشت به فرم قبلی لازم است. **تست نرم‌افزاری ارسال SMS به معنی ارسال واقعی نیست**.
+- `tests/verified-mobile-registration.test.ts` covers missing and wrong codes, mobile mismatch, expiry, reuse, alternate-route consumption, production log-mode rejection, and the demo path.
+- Execute `bun run qa:full` with locked dependencies, TypeScript, Vitest, frontend/backend/extension builds, and isolated synthetic API smoke. Test multiple browser widths with OTP enabled and disabled, a network failure, and returning to the earlier form step.
+- The recorded JSON store is single-process. Multiple instances require atomic consumption and a shared or transactional database.
+- The recorded anti-abuse limits are IP-based; tune university-network and CGNAT behavior only after real testing.
+- Software tests do not prove that the carrier delivered a message. Real student sign-in stays unaccepted until actual SMS, domain, and VPS/service checks pass. Use only synthetic numbers and passwords in ordinary tests. This document does not authorize deployment or changes elsewhere.
 
-## محدودیت‌های شفاف
+## Recorded branch QA, October 27
 
-- این نسخه هنوز یک JSON datastore تک‌فرایندی با چالش‌های موقتی است؛ برای چند instance مصرف اتمیک و shared store/transactional DB لازم خواهد بود.
-- anti-abuse موجود IPمحور است؛ نرخ‌های شبکهٔ دانشگاه یا پشت CGNAT باید پس از تست واقعی تنظیم شوند.
-- بدون ارسال واقعی SMS و پذیرش دامنه/خدمات VPS، قابلیت «ورود دانشجوی واقعی» تأییدشده محسوب نمی‌شود. این تغییر مجوز اجرای deploy یا ویرایش مخزن دیگری نیست.
-
-**اصل غیرقابل نقض:** فقط `mohammadrezamie/DarsChin` قابل نوشتن است و هیچ آزمونی از شماره یا رمز واقعی استفاده نمی‌کند.
-
-## شواهد اجرای QA روی شاخه (۲۰۲۶/۱۰/۲۷)
-
-- **گیت کامل واقعی:** Vercel Sandbox ایزوله با منبع اصلیِ DarsChin و `bun install --frozen-lockfile`، `bun run qa:full`: **۵۷ فایل Vitest / ۳۱۵ تست PASS، TypeScript و build فرانت/Express/افزونه و API smoke PASS، exit 0**. باگ regex موبایل هنگام تست مرورگر کشف شد و پس از استخراج helper مشترک و افزودن سه تست جدید، گیت از ابتدا دوباره اجرا و پاس شد.
-- **Chromium/Playwright:** فرم `/register` در ۳۲۰، ۳۶۰، ۳۹۰، ۴۳۰، ۷۶۸ و ۱۴۴۰ پیکسل، ورود به مرحلهٔ درخواست کد، نمایش فیلد SMS و CAPTCHA مرحلهٔ نهایی، برگشت به مرحلهٔ اول با تغییر شماره، بدون خطای JavaScript و بدون overflow افقی **۶/۶ PASS**. **پاسخ ارسال SMS برای این آزمون صرفاً mock مرورگری بوده است**؛ اعتبارسنجی سروری با کد هش‌شده و عمر/هدف محدود در تست‌های واقعی Vitest بررسی شده، نه با ارسال پیامک واقعی.
-- **شفافیت وضعیت:** این شواهد مربوط به شاخه و Sandbox است، نه استقرار روی VPS یا تحویل پیامک توسط اپراتور. ادغام و آزمون پایداری بعدی باید با SHA همان شاخه ثبت شوند.
+- An isolated Vercel Sandbox used exact DarsChin source and frozen Bun install. `bun run qa:full` passed 315 tests in 57 files, TypeScript, frontend/Express/extension builds, and API smoke. Browser testing found a mobile number validation bug; the shared helper and three new tests were checked in a full successful rerun.
+- Chromium/Playwright at 320/360/390/430/768/1440 px passed all six checks: opening the code request, showing the SMS and final CAPTCHA fields, returning to the first step after a number change, no horizontal overflow, and no JavaScript errors. SMS sending was mocked in-browser. Vitest exercised server-side hash, expiry and purpose validation without actual SMS delivery.
+- This evidence concerns the branch and sandbox only. Record integration and durability verification at the relevant exact SHA; this was not VPS deployment or proof of carrier delivery.
