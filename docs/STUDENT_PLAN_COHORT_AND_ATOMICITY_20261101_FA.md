@@ -29,3 +29,7 @@ Progress tests must exclude a chart from another campus, courses from an unselec
 ## Remaining boundaries
 
 The owner must clarify and approve the scope, exceptions, and structure of Islamic Azad University's general-education rules for continuous nonmedical undergraduate degrees before enabling them. This change only aligns academic data and protects plan saves. Academic policy still depends on configuration and official university sources. A high-traffic public rollout needs separate load testing and a transactional datastore migration; the JSON database is single-process. The current server connection, credentials, and other repositories did not change.
+
+## Archived-term protection
+
+The current plan, selected groups, priorities, wishlist, and guided progress use the student's explicitly selected term only while it is active. If that term becomes inactive, current planner actions return a conflict and leave the stored plan and profile unchanged; they never silently move the student to another term. If no term was chosen, the existing current-term fallback considers only active terms. Archived records are not deleted or rewritten, and the student can explicitly change to an active term in the academic profile.

@@ -84,6 +84,40 @@ describe('real student term/chart-scoped planning and durable writes',()=>{
     expect(response.headers['cache-control']).toContain('no-store');
   });
 
+  it('does not alter a saved plan when its explicit term is inactive',async()=>{
+    expect((await post('/plan/select').send({offeringId,action:'add'})).status).toBe(200);
+    const stored=structuredClone(db.studentPlans);
+    db.data.academicTerms=[
+      {...db.academicTerms.find(term=>term.id===termId)!,active:false,isCurrent:false},
+      {...db.academicTerms.find(term=>term.id===termId)!,id:'synthetic-next-active',active:true,isCurrent:true},
+    ];
+    const spy=vi.spyOn(db,'save');
+    const responses=await Promise.all([
+      get('/plan'),
+      put('/plan').send({coursePriorities:[courseId]}),
+      post('/plan/select').send({offeringId,action:'remove'}),
+      put('/wishlist').send({courseIds:[courseId]}),
+      put('/journey').send({step:5}),
+      put('/profile').send({currentTermId:termId}),
+    ]);
+    expect(responses.map(response=>response.status)).toEqual([409,409,409,409,409,400]);
+    expect(db.studentPlans).toEqual(stored);
+    expect(db.studentProfiles[0].currentTermId).toBe(termId);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('uses the active current term only when there is no explicit term',async()=>{
+    const fixture=db.academicTerms.find(term=>term.id===termId)!;
+    db.data.academicTerms=[
+      {...fixture,id:'synthetic-inactive-current',active:false,isCurrent:true},
+      {...fixture,active:true,isCurrent:true},
+    ];
+    db.studentProfiles[0].currentTermId=null;
+    expect((await put('/wishlist').send({courseIds:[courseId]})).status).toBe(200);
+    expect(db.studentPlans.map(plan=>plan.termId)).toEqual([termId]);
+    expect((await get('/plan')).body.data.termId).toBe(termId);
+  });
+
   it('denies selecting another campus or a wrong entry year, without leaving a plan',async()=>{
     const foreign=await post('/plan/select').send({offeringId:foreignId,action:'add'});
     expect(foreign.status).toBe(403);

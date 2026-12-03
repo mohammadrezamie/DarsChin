@@ -308,8 +308,12 @@ studentRouter.delete('/passed-courses/:id', authenticate, (req: AuthenticatedReq
 // never counted as registered offerings, and cannot bypass academic eligibility.
 function currentStudentTerm(userId: string): string | null {
   const profile = db.studentProfiles.find(row => row.userId === userId);
-  const termId = profile?.currentTermId || db.academicTerms.find(term => term.isCurrent)?.id;
-  return termId && db.academicTerms.some(term => term.id === termId) ? termId : null;
+  if (profile?.currentTermId) {
+    // Do not redirect an explicitly chosen but stale term to another plan.
+    return db.academicTerms.some(term => term.id === profile.currentTermId && term.active)
+      ? profile.currentTermId : null;
+  }
+  return db.academicTerms.find(term => term.isCurrent && term.active)?.id ?? null;
 }
 function curriculumForStudent(userId: string) {
   const profile = db.studentProfiles.find(row => row.userId === userId);
