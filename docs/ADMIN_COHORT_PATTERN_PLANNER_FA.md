@@ -1,56 +1,54 @@
-# الگوچین هوشمند مدیر گروه — ۵ آذر ۱۴۰۵
+# Department cohort timetable planner
 
-**تصمیم مالک OWN-COHORT-PATTERN-022؛ اولویت پیشنهادی P0؛ وضعیت: موتور مستقل اولیه و آزمون‌های آن روی شاخهٔ توسعه ثبت شده‌اند؛ UI، API و پذیرش هنوز تکمیل نشده‌اند.** [پیگیری اجرا در Issue #138](https://github.com/mohammadrezamie/DarsChin/issues/138).
+Recorded on 5 Azar 1405. Owner decision OWN-COHORT-PATTERN-022; proposed P0. The independent solver and tests were on the development branch at recording time. UI, API and acceptance remained incomplete. Track implementation in [issue #138](https://github.com/mohammadrezamie/DarsChin/issues/138).
 
-## هدف و تفاوت با برنامه‌ریز فردی
+## Goal and separation from personal planning
 
-مدیر گروه بتواند برای ورودی جدید، دروس لازم را تعریف یا از چارت معتبر انتخاب کند، زمان‌ها و گروه‌های ممکن را مشخص کند و یک یا چند الگوی کامل و بدون تداخل با کمترین روز حضور بسازد. الگو برنامهٔ پیشنهادی یک جمع است؛ نه برنامهٔ فردی، نه تغییر خودکار چارت و نه ثبت قطعی انتخاب واحد در معیار. امکان استفاده برای ورودی‌های دیگر بعداً قابل توسعه است.
+A department manager should be able to define or select required courses from a valid curriculum chart, add potential times and groups, and generate one or more complete, conflict-free timetable patterns with minimal physical attendance days. This is a recommended cohort timetable, not a personal plan, an automatic chart update, or official registration in Me'yar. Later cohorts can be considered separately.
 
-در `main` بررسی‌شده (`ae2cce4bf7b75ebbf4675d27344e3f5847a0d774`)، موتور `src/domain/smart-schedule.ts` و رابط `SmartScheduleBuilder.tsx` برای برنامهٔ فردی از گروه‌های واجد صلاحیت استفاده می‌کنند. جست‌وجوی محدود فعلی با امتیاز وزنی، سقف ۲ تا ۵ روز و یک جلسه برای هر گروه، اثبات کمینهٔ قطعی برای الگوچینی گروهی نیست. ابزار مدیریت چارت و کنترل تداخل موجود قابل استفاده‌اند اما این ماژول مستقل پیدا نشد.
+The reviewed main commit `ae2cce4bf7b75ebbf4675d27344e3f5847a0d774` had a personal planner in `src/domain/smart-schedule.ts` and `SmartScheduleBuilder.tsx`. Its bounded weighted search, two-to-five-day cap, and one session per offering did not prove a global minimum for a cohort. Existing academic scope and clash machinery can be reused where appropriate, but the reviewed tree did not yet contain the separate workbench.
 
-## جریان پیشنهادی مدیر
+## Proposed manager flow
 
-۱. تعیین دانشگاه، واحد، مقطع، رشته، ورودی، نسخهٔ چارت، نیمسال هدف و گرایش در صورت کاربرد؛ هیچ انتخاب حدسی.
-۲. تعریف بستهٔ دروس لازم از کاتالوگ/چارت مجاز، گروه‌های موجود و گزینه‌های زمانی پیشنهادی. زمان‌های فرضی به‌روشنی از ارائهٔ تأییدشده تفکیک شوند. امکان تعریف الگوی جدید یا کپی الگوی قبلی به پیش‌نویس با بازاعتبارسنجی کامل.
-۳. برای هر درس: گروه، استاد، ظرفیت در صورت معلوم‌بودن، روز و ساعت تمام جلسات حضوری/مجازی، تاریخ و ساعت امتحان در صورت اعلام؛ قفل‌کردن گزینه‌های غیرقابل تغییر.
-۴. محاسبهٔ الگو، نمایش جدول هفتگی، تعداد روزهای حضور، تعداد روزهای آموزشی شامل مجازی، مجموع فاصله بین کلاس‌ها، واحدها و وضعیت کامل‌بودن اطلاعات.
-۵. نمایش چند گزینهٔ معتبر مرتب‌شده، امکان تغییر دستی یا قفل گروه و محاسبهٔ دوباره. اگر هیچ چیدمان کامل پیدا نشد، درس‌های ناسازگار و دلیل محدودیت را توضیح دهید؛ هیچ درس لازم بدون تأیید مدیر حذف نشود.
-۶. ذخیره پیش‌نویس، پیش‌نمایش و بررسی انسانی، سپس انتشار پیشنهادی برای دانشجویان همان ورودی در صورت مجوز. انتشار اختیاری و نسخه‌دار؛ برنامهٔ شخصی دانشجو با آن بازنویسی نشود.
+1. Explicitly choose university, campus, degree, major, cohort, chart version, term, and track where applicable. Do not guess missing selections.
+2. Select all required courses from the allowed chart/catalog, available groups, and proposed times. Clearly distinguish hypotheses from confirmed offerings. A copied pattern is a draft and must be fully revalidated.
+3. For each course record group, instructor, capacity if known, all physical/online sessions, and exam timing when published. Allow locking fixed choices.
+4. Calculate and display the weekly pattern, physical days, all teaching days including online, total gaps, credits, and completeness.
+5. Present ranked valid alternatives; allow manual editing, locking, and recalculation. If no complete pattern is found, explain the conflicting courses or limiting constraints rather than silently dropping a required course.
+6. Save a draft and preview it for human review. Only if authorized, optionally publish a versioned pattern for that cohort. Never overwrite students' plans.
 
-## قیود و بهینه‌سازی
+## Constraints and optimization
 
-- از هر درس لازم یک بستهٔ کامل انتخاب شود. گروه‌های جایگزین یک درس گزینهٔ جایگزین‌اند و هم‌زمان در یک الگو قرار نمی‌گیرند؛ جلسه‌های مکمل الزامی یک گروه همگی باید لحاظ شوند.
-- تداخل حضوری با حضوری، حضوری با مجازی و مجازی با مجازی در زمان هم‌پوشان بررسی شود. زمان لب‌به‌لب طبق قرارداد کنونی تداخل محرز نیست؛ زمان جابه‌جایی/آماده‌سازی در صورت تأیید به‌عنوان قید قابل تنظیم.
-- تاریخ و ساعت شروع یکسان امتحان طبق گیت موجود تداخل قطعی است؛ امتحان هم‌روز با ساعت متفاوت هشدار است تا اطلاعات طول امتحان معتبر در دسترس باشد. همهٔ جلسات و بازه‌های معتبر امتحان در مدل توسعه‌یافته بررسی شوند. فقدان داده نباید با «بدون تداخل تأییدشده» اشتباه شود.
-- اولویت اول: کمترین تعداد روز حضور فیزیکی. در صورت برابری، به‌صورت پیشنهادی کمترین روز آموزشی و کمترین فاصلهٔ بین جلسات؛ رتبه‌بندی قطعی و معیار نهایی قابل تنظیم و نیازمند پذیرش مالک است. روز مجازی جدا از حضور فیزیکی شمارش شود؛ اگر نوع جلسه نامشخص است معیار حضور قطعی نیست.
-- برخلاف سقف برنامه‌ریز فردی، الگوچین باید در صورت امکان یک‌روزه را هم بررسی کند و به بازهٔ ۲ تا ۵ محدود نباشد. روزهای مجاز را مدیر تعیین کند.
-- الگوریتم پیشنهادی: بررسی افزایشی تعداد روزها یا جست‌وجوی دقیق با کران و توقف محدود؛ تنها پس از اثبات عدم امکان در همهٔ تعداد روزهای پایین‌تر برچسب «کمینهٔ قطعی» مجاز است. در جست‌وجوی قطع‌شده، بهترین جواب یافت‌شده با برچسب تقریبی، نه ادعای عدم امکان.
-- الگوی چندگانه، ظرفیت مشترک گروه‌ها را دوباره خرج نکند؛ ظرفیت مجهول رزرو یا ظرفیت قطعی محسوب نمی‌شود. تخصیص دانشجو به الگو، سهمیه و شیوهٔ کنترل ظرفیت در مرحلهٔ جدا با تأیید مالک تعریف شود.
+- Select one complete group per required course. A group's required companion sessions all count; mutually exclusive groups are not combined.
+- Evaluate all overlapping physical and online sessions. Adjacent intervals do not overlap under the current contract; travel or setup time would be a configurable constraint only if approved.
+- Identical exam start times on the same day are confirmed conflicts. Different starts on that day prompt a warning if reliable lengths are unavailable. Check every valid session and exam interval. Incomplete information never establishes verified absence of conflicts.
+- First minimize physical attendance days. For ties, fewer teaching days and smaller gaps are proposed; final policy and configurable ranking require owner acceptance. Count online days independently; unknown mode weakens the physical-day result.
+- Unlike the personal planner, test one-day arrangements when feasible. The manager sets allowed days.
+- Search by increasing day count or use bounded exact search. Claim a proven minimum only after every lower count is ruled out. A cutoff returns the best observed approximate answer, not proof of impossibility.
+- Multiple patterns cannot spend shared capacity twice. Unknown capacity is not a reservation. Cohort allocation, quota, and shared-capacity policy need separate owner decisions.
 
-## معماری و امنیت پیشنهادی
+## Proposed architecture and safety
 
-موتور خالص مستقل از React و حساب دانشجو، ورودی شامل قیود زمانی و گروه‌های مجاز، خروجی شامل جواب‌ها، علت ناممکن‌بودن یا محدودیت جست‌وجو. بازاستفاده از نرمال‌سازی `plan-conflicts.ts` و اسکوپ `curriculum-scope.ts` پس از تعمیم کنترل جلسات چندگانه؛ قوانین دانشجویی موجود و سازگاری نسخهٔ داده بدون تأیید تغییر نکنند.
+Keep the pure solver independent of React and student accounts. Inputs are allowed groups and timing constraints. Outputs carry choices, impossibility evidence, or search limits. Reuse normalization in `plan-conflicts.ts` and `curriculum-scope.ts` after generalizing multi-session handling. Do not change student rules or data compatibility without approval.
 
-مدل پیشنهادی الگو با شناسه، محدودهٔ دقیق چارت/ورودی/نیمسال، نسخه، وضعیت پیش‌نویس/منتشر/آرشیو، گزینه‌های گروه و منشأ زمان، قفل‌ها، نتیجهٔ اعتبارسنجی و زمان آخرین بررسی. پیشنهادهای قدیمی بعد از تغییر گروه، ظرفیت یا چارت نیازمند بازاعتبارسنجی‌اند. کنترل نقش و محدوده سمت سرور؛ دانشجو فقط الگوی منتشرشدهٔ مجاز خود را ببیند. عملیات نوشتن اتمیک، کنترل نسخه برای ویرایش هم‌زمان، ثبت Audit و آزمون بازگشت خطای دیسک. از دادهٔ هویتی دانشجویان برای ساخت الگو استفاده نشود. هیچ درخواست خودکار به معیار ارسال نشود.
+The proposed versioned pattern stores exact chart/cohort/term scope, draft/published/archived state, group options and provenance, locks, validation result, and last-check timestamp. Revalidate after groups, capacity, or chart change. Enforce server-side roles and scope; students may only see authorized published patterns. Make writes atomic, manage concurrent edits via versions, audit, and test rollback after disk errors. Do not use student identity data to generate patterns or send automatic requests to Me'yar.
 
-## فازها و معیار پذیرش
+## Phases and acceptance
 
-| فاز | خروجی |
+| Phase | Deliverable |
 | --- | --- |
-| P0 | مدل ورودی و قیود، آزمون موتور جست‌وجو، ورودی چندجلسه‌ای پس از طراحی و تأیید، عدم حذف درس، کمینهٔ قابل اثبات یا نتیجهٔ تقریبی |
-| P0 | رابط فارسی RTL مدیر گروه؛ انتخاب چارت/ورودی، تعریف درس و گزینه، قفل، پیش‌نمایش هفتگی و ویرایش دستی |
-| P1 | ذخیره و انتشار نسخه‌دار با مجوز محدوده، بازاعتبارسنجی، نمایش فقط به دانشجویان مجاز، آزمون دوام |
-| P1 | چند الگو برای یک ورودی و کنترل ظرفیت مشترک؛ مدل تخصیص فقط بعد از تصمیم مالک |
+| P0 | Input and constraint model; tested pure solver, approved multi-session design, complete course set, proven or approximate minimum labeled correctly |
+| P0 | Persian RTL manager workflow: choose chart/cohort, configure groups and locks, preview weekly schedule, and edit manually |
+| P1 | Versioned persistence and scoped optional publication, revalidation, authorized student display, durability tests |
+| P1 | Multiple patterns and shared capacity without multiple allocation; allocation rules follow owner decision |
 
-نمونهٔ تست مصنوعی: سه درس با گزینه‌های شنبه/یکشنبه که امکان جمع‌شدن در یک روز دارند؛ الگوی یک‌روزه بر دو روزه مقدم باشد. بسته‌ای با کلاس مجازی هم‌زمان با حضوری رد شود؛ زمان لب‌به‌لب معتبر، زمان ناقص نامطمئن، امتحان هم‌ساعت متعارض، گزینهٔ جایگزین قابل انتخاب و جلسهٔ دوم خارج از روز اول بررسی شود. جست‌وجوی محدود بدون جواب با عدم امکان اثبات‌شده متفاوت است. تغییر اسکوپ، گروه حذف‌شده و درخواست دستکاری‌شده باید رد شوند. آزمون مرورگر موبایل و دسکتاپ در هر دو تم و گیت SHA دقیق پیش از ادغام پیاده‌سازی الزامی است.
+Synthetic cases: prefer a feasible one-day schedule to two days, reject physical/online overlaps, tolerate back-to-back sessions, mark missing times uncertain, reject identical exam starts, consider alternatives and second-day sessions, distinguish a bounded no-result from a proven impossibility, reject scope changes, removed groups, and modified requests. Require exact-commit quality gates and mobile/desktop browser checks in both themes before merging implementation.
 
-**مرز این PR:** ثبت نیازمندی، طراحی پیشنهادی و موتور مستقل اولیه؛ بدون UI، API، تغییر مجوز، قواعد آموزشی، داده، سرور یا استقرار. 
+**Historical PR boundary:** requirements, proposed architecture, and initial pure solver only; no UI or API, permission or academic rule change, data, server, or deployment work.
 
+## Initial solver checkpoint
 
-## موتور اولیه — ادامهٔ توسعه
-
-`src/domain/cohort-pattern.ts` و `tests/cohort-pattern.test.ts` اکنون روی شاخه موجودند. موتور خالص با سقف جست‌وجو، حفظ تمام دروس، انتخاب یک گروه کامل برای هر درس، قفل گروه، چند جلسهٔ حضوری و آنلاین، تشخیص تداخل کلاس و امتحان شناخته‌شده، و اولویت واژگانی تعداد روز حضور/روز آموزشی/فاصله پیاده شده است. خروجی optimal فقط نسبت به ورودی و تداخل شناخته‌شده است؛ اطلاعات ناقص امتحان هشدار مستقل دارد. وضعیت‌های approximate و undetermined از impossible جدا هستند. هفت آزمون نوشته شده‌اند و هنوز نتیجهٔ اجرای آن‌ها تأیید نشده است. ورودی این موتور صرفاً قرارداد داخلی اولیه است؛ اعتبارسنجی ورودی API، منشأ نوع جلسه و اعتبار تقویم رسمی، ظرفیت، اسکوپ، ذخیره و UI هنوز نیازمند توسعه‌اند. هیچ تغییر در موتور دانشجو انجام نشده است.
-
+`src/domain/cohort-pattern.ts` and `tests/cohort-pattern.test.ts` were on the branch. The pure solver bounds search, preserves every course, chooses one complete group per course, honors locked groups, models multiple physical and online sessions, checks known class/exam conflicts, and compares attendance days, teaching days, and gaps lexicographically. Optimality applies only to supplied verified constraints. Missing exam information gives a separate warning. Approximate and undetermined are separate from impossible. Seven tests had been written but their execution was not yet confirmed at the time. The internal input was not a public API contract; validation, source and calendar verification, capacity, scope, persistence, and UI remained open. The student planner was unchanged.
 
 ## Confirmed exam overlap with a partial timetable
 
