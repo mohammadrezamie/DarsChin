@@ -1,62 +1,62 @@
-# پروندهٔ تکمیل و تأیید قوانین آموزشی دانشگاه آزاد
+# Islamic Azad University academic rules intake
 
-> **مهم: در انتظار توضیح و تأیید مستقیم مالک محصول.** این سند یک فرم ثبت تصمیم در مخزن است، نه مرجع رسمی آیین‌نامه و نه مجوز تغییر کد.
+**Status: awaiting direct product owner clarification and approval.** This is a repository decision record and intake form. It is not an official regulation or permission to change the engine.
 
-## اصلاح روش جمع‌آوری اطلاعات — تأیید مالک، ۲۰۲۶/۱۰/۲۵
+## How to collect academic information
 
-**تصمیم معتبر و جدید [OWN-022 و OWN-023](OWNER_DECISIONS_FA.md):** برای هر درس (از جمله کارآموزی و پروژه) مقدار حداقل واحد پاس‌شده، فهرست نامحدود پیش‌نیازها/هم‌نیازها و ترکیب شرایط **به‌شکل دادهٔ قابل‌ویرایش در پنل همان چارت** (دانشگاه/واحد/مقطع/رشته/ورودی/نسخه) تعریف می‌شود. **دریافت تک‌تک این اعداد از مالک، وظیفهٔ دستیار نیست؛ مالک/مدیر بعداً در پنل تنظیم می‌کند.** هیچ شرط عددی درس یا رابطهٔ آموزشی خاصی نباید در سورس، مقدار پیش‌فرض اجباری یا پیاده‌سازی مشترک همهٔ ورودی‌ها جاسازی شود. بدون دادهٔ تأییدشده، وضعیت «نیازمند تنظیم/بازبینی» است، نه ادعای مجازبودن قطعی.
+[Owner decisions OWN-022 and OWN-023](OWNER_DECISIONS_FA.md), approved October 25, 2026: configure each course's minimum completed credits, prerequisites and corequisites without an artificial list limit, and compound conditions as editable data in the chart's own administration panel. This applies to internships and projects as well. A chart is scoped to the university, campus, degree, major, entry cohort, and version. The owner or a manager enters chart data later; do not ask the owner to supply every individual value. Do not hard-code specific course thresholds or relationships, supply them as mandatory defaults, or apply them across cohorts. Without verified data, report that configuration or review is needed, not definite eligibility.
 
-### فقط چه زمانی از مالک سؤال آموزشی بپرسیم؟
+### When to ask the owner
 
-ابتدا آیین‌نامهٔ جامع معتبر، بخشنامه‌ها، دامنهٔ ورودی و تاریخ اجرا را از **مرجع رسمی و قابل ردیابی** بررسی کنیم. اگر ابهامی دربارهٔ **معنای عام قانون و ترتیب اعمال استثناها** باقی ماند که از روی اسناد حل نشود، سؤال کوتاه و مشخص با ماده/منبع و مثال مرزی بپرسیم؛ مثلاً ملاک محاسبهٔ واحد قبولیِ معادلسازی‌شده یا تقدم استثنای ترم آخر بر شرط مستقل حداقل واحد، **تنها پس از بررسی نسخهٔ جاری سند**. از کاربر تعداد واحد پروژه/کارآموزی یا فهرست پیش‌نیاز یک درس را نپرسیم.
+First check the current authoritative regulation and applicable circulars, including affected cohorts and effective dates. Ask a short question only if those sources leave genuine ambiguity about how a rule or competing exceptions apply. Cite the provision and give a boundary example, such as whether transferred credits count toward completed credits or whether a final-term exception overrides a separate minimum. Do not ask for internship or project credit counts or for the prerequisite list of a specific course.
 
-آنچه در مخزن تحت نام «تأیید مالک» قبلاً ثبت شده، اگر صراحتاً مربوط به دادهٔ یک چارت نبود نباید به سایر ورودی‌ها تعمیم یابد. متن‌های قدیمیِ «ابتدا از مالک مقدار هر درس را بپرس» با این تصمیم جایگزین شده‌اند. پژوهش اولیه و حدود اطمینان منابع: [ACADEMIC_REGULATION_RESEARCH_FA.md](ACADEMIC_REGULATION_RESEARCH_FA.md).
+Do not extend an existing owner decision to other cohorts without establishing its scope. The previous direction to ask the owner for every course value is superseded. See [the dated source review and its evidence limits](ACADEMIC_REGULATION_RESEARCH_FA.md).
 
-## روند تکمیل در جلسه آینده
+## Approval workflow
 
-برای هر قانون ابتدا متن دقیق، منبع معتبر (آیین‌نامه/بخشنامه و تاریخ/شماره آن، تصویر یا لینک معتبر در صورت وجود)، دامنه اجرا (واحد دانشگاهی، مقطع، ورودی، رشته، سال، نیمسال)، مثال مثبت و منفی و استثناها را ثبت می‌کنیم. سپس مالک محصول وضعیت را «تأیید شده» اعلام می‌کند و فقط بعد از آن تست و تغییر کد انجام می‌شود.
+For each rule, record the exact language, official source and date or circular number (link or image when available), scope (university campus, degree, cohort, major, year, and term), one allowed and one disallowed example, and any exceptions. The owner must mark the rule approved before adding tests and changing implementation.
 
-**تا آن زمان:** قوانین فعلی بدون تغییر باقی می‌مانند. هیچ آستانه یا استثنایی از روی حدس، تجربه شخصی، رشته دیگر یا اطلاعات اینترنتی وارد موتور تصمیم‌گیری نمی‌شود. نمونه‌های قبلی موجود در MASTER_PROMPT.md صرفاً سابقه پروژه‌اند و جای جلسه جامع تأیید را نمی‌گیرند.
+Until then, keep current rules unchanged. Do not add thresholds or exceptions based on guesses, personal experience, another program, or unverified web information. Earlier examples in [the project history](MASTER_PROMPT.md) do not replace formal review.
 
-## دفتر تصمیمات قوانین
+## Decision register
 
-| شناسه | موضوع | جزئیات مورد نیاز | منبع رسمی | وضعیت | تاریخ تأیید |
+| ID | Topic | Required detail | Official source | Status | Approval date |
 | --- | --- | --- | --- | --- | --- |
-| IAU-01 | حداقل/حداکثر واحد ترم عادی | مقطع، شرط معدل، حداقل، سقف | در انتظار | در انتظار تأیید | — |
-| IAU-02 | معدل مجاز برای افزایش سقف واحد | معدل ترم قبل یا کل، عملگر مقایسه، استثنا | در انتظار | در انتظار تأیید | — |
-| IAU-03 | حداقل/حداکثر واحد ترم تابستان | مقطع و تبصره‌ها | در انتظار | در انتظار تأیید | — |
-| IAU-04 | شرایط ترم آخر | تعریف ترم آخر، تعداد واحد باقیمانده، استثنا | در انتظار | در انتظار تأیید | — |
-| IAU-05 | پیش‌نیاز | نحوه قبولی، مردودی، حذف، نمره، ترم هم‌زمان | در انتظار | در انتظار تأیید | — |
-| IAU-06 | هم‌نیاز | تعریف و ترتیب اخذ، قاعده انتخاب هم‌زمان | در انتظار | در انتظار تأیید | — |
-| IAU-07 | دروس افتاده و استثناهای اخذ هم‌زمان | شرط دقیق، استثنای رشته/مقطع/نیمسال | در انتظار | در انتظار تأیید | — |
-| IAU-08 | اخذ مجدد درس قبول‌شده | ممنوعیت یا مجوزهای خاص | در انتظار | در انتظار تأیید | — |
-| IAU-09 | دروس خارج از سقف واحد | نوع درس، تصویب و تنظیمات مدیر | در انتظار | در انتظار تأیید | — |
-| IAU-10 | تداخل زمانی کلاس و امتحان | ملاک مجازبودن و قواعد تصمیم | در انتظار | در انتظار تأیید | — |
-| IAU-11 | چارت، ورودی، گرایش و تغییر رشته | تقدم چارت، معادلسازی، محدودیت‌ها | در انتظار | در انتظار تأیید | — |
-| IAU-12 | وضعیت آموزشی/مشروطی/سنوات | شرایط دقیق و اثر آن بر انتخاب واحد | در انتظار | در انتظار تأیید | — |
-| IAU-13 | کارآموزی، پروژه و دروس عملی | قوانین ویژه، ساعات، مراحل | در انتظار | در انتظار تأیید | — |
-| IAU-14 | آیین‌نامه‌ها و استثناهای محلی | تفاوت دستورالعمل رسمی و تصمیم واحد | در انتظار | در انتظار تأیید | — |
+| IAU-01 | Normal-term credit limits | Degree, GPA condition, minimum, maximum | Pending | Awaiting approval | — |
+| IAU-02 | GPA needed to raise the credit cap | Prior-term or cumulative GPA, comparison, exceptions | Pending | Awaiting approval | — |
+| IAU-03 | Summer-term credit limits | Degree and exceptions | Pending | Awaiting approval | — |
+| IAU-04 | Final-term eligibility | Definition, remaining credits, exceptions | Pending | Awaiting approval | — |
+| IAU-05 | Prerequisites | Pass, failure, withdrawal, grade, concurrent term | Pending | Awaiting approval | — |
+| IAU-06 | Corequisites | Definition, enrollment order, concurrent enrollment | Pending | Awaiting approval | — |
+| IAU-07 | Failed courses and concurrent-enrollment exceptions | Exact condition; exceptions by major, degree, and term | Pending | Awaiting approval | — |
+| IAU-08 | Retaking a passed course | Prohibition or exceptional permissions | Pending | Awaiting approval | — |
+| IAU-09 | Courses outside the credit cap | Course type, approval, administrator settings | Pending | Awaiting approval | — |
+| IAU-10 | Class and exam overlaps | Eligibility criteria and decision rules | Pending | Awaiting approval | — |
+| IAU-11 | Chart, cohort, track, and change of major | Chart precedence, transfer equivalency, restrictions | Pending | Awaiting approval | — |
+| IAU-12 | Academic standing, probation, and time limits | Exact criteria and enrollment effect | Pending | Awaiting approval | — |
+| IAU-13 | Internship, project, and practical courses | Special rules, hours, and stages | Pending | Awaiting approval | — |
+| IAU-14 | Local regulations and exceptions | Distinction between official regulation and campus decision | Pending | Awaiting approval | — |
 
-## الگوی ثبت یک قانون جدید یا اصلاحی
+## Template for adding or changing a rule
 
-- **شناسه و عنوان:** IAU-XX / …
-- **عبارت دقیق قانون به زبان ساده:** …
-- **متن یا مستند معتبر و تاریخ اعتبار:** …
-- **مقطع / رشته / ورودی / دانشگاه / نیمسال:** …
-- **ورودی‌های لازم برای تصمیم:** …
-- **فرمول یا الگوریتم تصمیم:** …
-- **مثال مجاز:** …
-- **مثال غیرمجاز:** …
-- **استثنا و اولویت تداخل قوانین:** …
-- **رفتار هنگام کمبود داده:** «نامشخص» یا وضعیت مورد تأیید، نه نتیجه‌گیری قطعی
-- **تصمیم مالک محصول + تاریخ:** در انتظار
-- **لینک Issue، PR و تست پس از تأیید:** …
+- **ID and title:** IAU-XX / …
+- **Exact rule in plain language:** …
+- **Authoritative text or reference and effective date:** …
+- **Degree / major / cohort / university / term:** …
+- **Required inputs:** …
+- **Decision formula or algorithm:** …
+- **Allowed example:** …
+- **Disallowed example:** …
+- **Exceptions and precedence:** …
+- **Missing data behavior:** Unknown or another approved status, not a definite result.
+- **Owner decision and date:** Pending.
+- **Issue, PR, and tests after approval:** …
 
-## پیوند به پیاده‌سازی
+## Implementation references
 
-- قوانین و موتور محاسبه: `src/domain/academic-policy.ts` و `src/domain/eligibility-engine.ts`
-- تنظیمات: `server/db/database.ts` و `server/routes/eligibility.ts`
-- تست‌ها: `tests/academic-iaurules.test.ts` و `tests/engine.test.ts`
-- سند توافق‌های قبلی: `MASTER_PROMPT.md`
+- Policy and evaluation: `src/domain/academic-policy.ts` and `src/domain/eligibility-engine.ts`.
+- Configuration and API: `server/db/database.ts` and `server/routes/eligibility.ts`.
+- Tests: `tests/academic-iaurules.test.ts` and `tests/engine.test.ts`.
+- Prior decisions and examples: [project history](MASTER_PROMPT.md).
 
-هر PR تغییر قوانین باید شناسه IAU-XX، منبع، تاریخ تأیید، آزمایش موارد مرزی، تأثیر بر دانشجویان و راه برگشت را داشته باشد. نبود تأیید یعنی ممنوعیت تغییر، حتی وقتی کد فعلی اشکال ظاهری دارد.
+Every rule-changing PR must specify the IAU-XX identifier, source, approval date, boundary-case tests, effect on students, and rollback. Without approval, leave the rule unchanged even if current behavior appears wrong.
