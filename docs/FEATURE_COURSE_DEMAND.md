@@ -83,3 +83,8 @@
 از [ACADEMIC_RULES_INTAKE_FA.md](ACADEMIC_RULES_INTAKE_FA.md) به ترتیب شروع شود. پاسخ مدیر و منبع رسمی به‌عنوان تصمیم ثبت شود؛ تنها پس از تأیید صریح روی رفتار موتور اعمال گردد. فهرست کامل سؤال‌ها نباید یک‌جا به کاربر تحمیل شود.
 
 **نکته مهم:** متن قدیمی این فایل درباره «تأیید قطعی پیش‌نیاز ریاضی ۲ / ریاضی ۱ و استثنای مردودی» ادعایی فراتر از تصمیم ثبت‌شده داشت؛ تا دریافت تأیید جدید، آنها نمونهٔ فرضی‌اند و وارد منطق نیازسنجی نمی‌شوند.
+
+
+## Publication revalidates the academic catalog
+
+Managers can prepare a survey draft before its curriculum is active. Opening or reopening the survey rechecks the exact active curriculum, its cohort and track, the target term, and the course assignments and catalog entries. A stale selection returns a conflict before creating an audit entry or changing what students can see. Existing surveys can still be closed or archived when their catalog changes. This does not change survey answers, registration, or academic rules.
