@@ -11,6 +11,9 @@ const maintained = [
   'docs/DEPLOYMENT.md',
   'docs/QA_WITHOUT_ACTIONS_FA.md',
   'docs/SELF_HOSTING_OPEN_SOURCE_FA.md',
+  'docs/PRODUCT_GUIDE_FA.md',
+  'docs/PROJECT_STATUS.md',
+  'docs/CHANGELOG.md',
 ];
 
 const prose = (source: string) => source.replace(/^```[^\n]*?\n[\s\S]*?^```[^\n]*$/gm, '');

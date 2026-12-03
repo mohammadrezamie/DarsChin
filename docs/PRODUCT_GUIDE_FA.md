@@ -1,77 +1,56 @@
-# راهنمای محصول درس‌چین — مرجع توسعه
+# DarsChin product guide
 
-> وضعیت: دمو / در حال توسعه. این سند معرفی قابلیت‌ها و مرزهای محصول است، نه تأیید قوانین دانشگاه یا آمادگی انتشار عمومی.
+DarsChin is a Persian-first academic planning assistant. It helps students understand course requirements, compare sections, and prepare a weekly plan and manual registration queue. It is not an official registration service, an official university record, or a replacement for the university portal. The public demo uses synthetic data.
 
-## درس‌چین چیست؟
+## Users and entry points
 
-درس‌چین یک دستیار فارسی‌زبان برنامه‌ریزی تحصیلی و انتخاب واحد برای دانشجویان دانشگاه آزاد اسلامی است؛ نه سامانه رسمی ثبت‌نام یا جایگزین آموزشیار. هدف آن کمک به فهم پیش‌نیازها و هم‌نیازها، بررسی وضعیت دروس، مقایسه گروه‌ها و زمان‌بندی هفتگی و تصمیم‌گیری آگاهانه‌تر است.
+- Visitors can explore the landing page and demo or open the separate sign-in and registration screens.
+- Students use their profile and course history to review offerings and eligibility reasons, set priorities, plan schedules, and request support.
+- Authorized administrators manage scoped university, campus, major, curriculum, course, term, offering, reporting, and account data.
+- Scoped department staff use course-demand surveys for planning only. Demand does not reserve seats, create sections automatically, or register students. See the [course-demand contract](FEATURE_COURSE_DEMAND.md).
 
-**وب‌سایت محصول اصلی است.** افزونه مرورگر صرفاً یکی از راه‌های مجاز واردکردن داده از آموزشیار است. وابستگی به افزونه یا نحوه نمایش صفحات آموزشیار نباید وارد موتور قوانین آموزشی شود.
+The website is the product. The optional browser extension is one authorized data-intake route, not part of the academic eligibility engine. Legacy Educationalyar intake does not establish a current integration with Me’yar.
 
-## کاربران و مسیرها
+## What the frontend demo can prove
 
-- بازدیدکننده: آشنایی با قابلیت‌ها در لندینگ؛ ورود و ثبت‌نام.
-- دانشجو: پروفایل و سوابق درسی؛ مشاهده دروس و ارائه‌ها؛ بررسی وضعیت و دلایل مجاز/غیرمجاز بودن؛ فهرست اولویت‌ها؛ ساخت و بازبینی جدول هفتگی؛ ثبت بازخورد و پشتیبانی.
-- مدیر مجاز: مدیریت داده‌های دانشگاه، واحد، رشته، چارت، درس، ترم، ارائه، گزارش‌ها و کاربران با مجوزهای نقش‌محور.
-- مدیر گروه/مسئول نیازسنجی: برآورد تقاضای دروس **صرفاً به‌عنوان قابلیت برنامه‌ریزی‌شده**؛ اجرای این قابلیت نیازمند تأیید جداگانه دامنه و قوانین است.
+| Area | Evidence to look for |
+| --- | --- |
+| Landing page and sample planner | The [demo routes](../README.md#frontend-demo) can demonstrate sample data, collision UI, and browser-local persistence. |
+| Sign-in, registration, and recovery | Inspect the React and Express paths and run isolated server tests. A frontend preview does not verify a live login or SMS provider. |
+| Student advising and planning | Test with a synthetic academic profile and authenticated API; do not present the result as an official university decision. |
+| Administration, surveys, and imports | Verify scoped permissions, data, and persistence on an authorized environment. Do not infer availability from a visible menu. |
+| Official regulations and institutional sources | Require documented sources and approval through [academic rules intake](ACADEMIC_RULES_INTAKE_FA.md). |
 
-## قابلیت‌ها و سطح اطمینان فعلی
+The earlier product report listed demand surveys as design work and many backend paths as unverified. That is historical, not a current feature status. Consult the exact SHA, [the status and evidence record](PROJECT_STATUS.md), and current pull requests.
 
-| حوزه | وضعیت کد | آیا روی Vercel فعلی انتهابه‌انتها عملیاتی است؟ |
-| --- | --- | --- |
-| معرفی محصول و دموهای تعاملی لندینگ | پیاده‌سازی‌شده | لندینگ قابل مشاهده؛ مثال‌ها فرضی‌اند |
-| محیط تست برنامه‌ریز بدون حساب | مسیر `/demo`، داده ساختگی، شناسایی تداخل ساعت، ذخیره LocalStorage | قابل تست در مرورگر روی Vercel پس از Preview؛ **بدون API و بدون اجرای قوانین تحصیلی** |
-| ورود، ثبت‌نام، بازیابی رمز | مسیرهای فرانت‌اند و Express موجود | **خیر**؛ API دائمی به Vercel متصل نیست |
-| داشبورد دانشجو، برنامه‌ریز و اولویت‌بندی | کامپوننت‌های پیاده‌سازی‌شده | **خیر**؛ به API و داده نیاز دارند |
-| مدیریت دانشگاه/چارت/ارائه‌ها و نقش‌ها | مسیرها و صفحات موجود | **خیر**؛ به API و دیتابیس نیاز دارد |
-| همگام‌سازی مرحله‌ای و تطبیق داده | در کد و تست‌های محلی موجود | **خیر**؛ منبع واقعی آموزشیار و API مستقر نیازمند آزمون‌اند |
-| نیازسنجی انتخاب دروس ترم آینده | مشخصات اولیه در FEATURE_COURSE_DEMAND.md | **طراحی؛ نه قابلیت منتشرشده** |
-| قوانین آموزشی دقیق دانشگاه آزاد | بخش‌هایی در کد و مستندات قدیمی | **در انتظار جلسه با مالک محصول و ثبت شواهد** |
+## Product boundaries
 
-«وجود در کد» معادل اعتبارسنجی علمی یا عملیاتی بودن روی سرویس عمومی نیست.
+1. Keep eligibility logic independently testable and separate from the UI and extension.
+2. Check source and approval status before changing academic rules, including prerequisites, corequisites, and exceptions.
+3. Incomplete or invalid sync data must not disable or corrupt existing offerings.
+4. Show reasons and data limitations instead of presenting recommendations as official approval.
+5. Enforce authorization and private-data boundaries on the server.
+6. Keep public demos separate from real accounts and identifying data.
 
-## اصولی که نباید نقض شوند
+## Implementation map
 
-1. موتور بررسی مجازبودن درس باید یکتا، قابل آزمایش و مستقل از UI و افزونه باشد.
-2. قبل از تغییر هر قانون درسی، وضعیت تأیید آن در ACADEMIC_RULES_INTAKE_FA.md بررسی شود.
-3. دادهٔ ناتمام یا نامعتبر همگام‌سازی نباید ارائه‌های قبلی را تخریب یا غیرفعال کند.
-4. محاسبات و نتایج باید همراه دلیل و محدودیت داده نمایش داده شوند، نه به شکل تأیید رسمی دانشگاه.
-5. احراز هویت، مجوزها و دادهٔ حساس در سرور کنترل می‌شوند، نه صرفاً مرورگر.
-6. دموهای عمومی از کاربران واقعی و اطلاعات شناسایی دانشجویان جدا نگه داشته شوند.
+- Public pages and sections: `src/pages/`, `src/pages/landing-sections/`.
+- Dashboard and planning UI: `src/components/`; domain logic: `src/domain/`.
+- API client: `src/utils/api.ts`; server routes and authentication: `server/routes/`, `server/middleware/`.
+- Store: `server/db/database.ts`. The local JSON backend is not suitable for multiple writers or multiple app instances.
+- Intake: `server/sync/` and `extension/`; tests: `tests/`.
+- Related reading: [architecture](ARCHITECTURE.md), [owner scope and requirements](MASTER_PROMPT.md), and [historical Vercel plan](VERCEL_FULLSTACK_PLAN_FA.md).
 
-## نقشه فایل‌های مرتبط
+## Development and RTL contract
 
-- صفحات عمومی: `src/pages/` و `src/pages/landing-sections/`
-- داشبورد و برنامه‌ریزی: `src/components/`
-- منطق برنامه‌ریزی: `src/domain/`
-- ارتباط با API: `src/utils/api.ts`
-- API و احراز هویت: `server/routes/`, `server/middleware/`
-- پایگاه داده فعلی: `server/db/database.ts` (JSON محلی؛ مناسب استقرار چندنمونه‌ای نیست)
-- همگام‌سازی: `server/sync/` و `extension/`
-- تست: `tests/`
-- قواعد و محدوده اختیارات توسعه: `MASTER_PROMPT.md`
-- وضعیت فنی و ریسک‌های انتشار: `VERCEL_FULLSTACK_PLAN_FA.md`
+Use the current [contribution guide](../CONTRIBUTING.md) and [GitHub publication policy](GITHUB_PUBLICATION_LANGUAGE.md). Document the user path, actual test evidence, any academic effect, and unverified assumptions in a reviewed PR. An October 25, 2026 note described direct changes to `main` for small tasks and cleanup of finished branches. That historical workflow does not override current branch and review requirements.
 
-## چگونه برای ادامه توسعه استفاده شود؟
+The interface stays Persian and RTL. Mobile navigation opens from the right, with the menu button on the right. Theme controls offer light, system, and dark modes, use a compact mobile variant, and preserve the preference through `ThemeContext`. Drawers must close via Escape and a visible button. Admin navigation has a separate right-side mobile drawer and a desktop navigation bar; visibility is not a substitute for server authorization. The historical RTL test is `tests/rtl-mobile-navigation.test.ts`; its presence is not a record of browser or CI execution.
 
-عامل یا همکار توسعه پیش از تغییر دامنه/قابلیت، این سند، ARCHITECTURE.md، MASTER_PROMPT.md و اسناد قوانین را بخواند. در هر PR باید مشخص کند چه مسیر کاربری بهتر شده، چه چیزی تست شده، آیا قانون دانشگاهی تغییر کرده و کدام بخش هنوز فرضی است.
+## Historical intake note: October 25, 2026
 
-
-## استاندارد رابط راست‌به‌چپ و جریان توسعه (۲۵ اکتبر ۲۰۲۶)
-
-- بنا به تصمیم مالک محصول، **توسعه‌های کوچک و مستقلِ جدید تا جای ممکن مستقیماً روی `main`** ثبت می‌شوند. ایجاد شاخه‌های متعدد و رهاکردن شاخه پس از ادغام ممنوع است. PRهای موجودِ دارای تغییرات بزرگ و تست‌نشده، صرفاً برای کاهش ریسک نگهداری می‌شوند تا پس از راستی‌آزمایی بدون از‌دست‌دادن کار، در `main` تجمیع و شاخه‌های تمام‌شده پاک شوند.
-- زبان اصلی رابط فارسی و جهت `rtl` است. **دکمه همبرگری روی موبایل در سمت راست هدر** قرار دارد و کشوی ناوبری نیز از راست ظاهر می‌شود؛ این قاعده هم برای صفحه اصلی و هم داشبورد اعمال شده است.
-- دکمهٔ تغییر نمایش در هدر همیشه دیده می‌شود. روی موبایل گزینه‌های «روز / خودکار / شب» در انتخاب‌گر کم‌حجم و روی نمایشگرهای بزرگ در کلیدهای تصویری قرار دارند. ترجیح کاربر از `ThemeContext` ذخیره می‌شود.
-- منو باید با Escape و دکمهٔ بستن بسته شود؛ بخش‌های مدیریتی فقط برای نقش/مجوز مجاز نمایان می‌شوند. این قاعده جایگزین مجوزهای سروری نمی‌شود.
-- **پنل مدیریت هم کشوی جداگانهٔ «بخش‌های مدیریت» از سمت راست موبایل دارد.** نوار شلوغ تب‌های مدیریتی روی گوشی مخفی شده و فهرست گروه‌بندی‌شدهٔ قابل لمس جای آن را گرفته است. در دسکتاپ، نوار ناوبری مدیریتی همچنان موجود است.
-- تستِ قرارداد ناوبری در `tests/rtl-mobile-navigation.test.ts` ثبت شده است؛ **اجرای CI، بیلد نهایی و کنترل مرورگر روی دستگاه واقعی هنوز تأیید نشده** و ثبت کد در `main` به معنی استقرار موفق نیست.
-
-
-## گردش ایمن ورود اطلاعات آموزشیار روی main (۲۵ اکتبر ۲۰۲۶)
-
-- مسیرهای `POST /api/imports/process` و `POST /api/sync/jobs/:jobId/snapshots` داده‌های کاربر یا افزونه را **فقط به صف بررسی مدیر** منتقل می‌کنند؛ هیچ‌کدام حق ساخت یا تغییر مستقیم گروه‌های ارائه‌شدهٔ عمومی را ندارند.
-- تطبیق با کد یکتای فعال و عنوان هماهنگ انجام می‌شود. اطلاعات ناقص، کد ناشناخته، کدهای وابسته به ورودی/گرایش و جدول‌های متناقض برای بررسی دستی علامت‌گذاری می‌شوند.
-- تأیید یا رد نگاشت کد درس در پنل مدیریت با دلیل و حسابرسی ذخیره می‌شود، ولی هنوز **انتشار گروه توسط مدیر پیاده‌سازی نشده است**.
-- نتیجهٔ همگام‌سازی افزونه `AWAITING_REVIEW` است. درخواست نهایی تکراری فقط برای همان داده با اثرانگشت SHA-256 پذیرفته می‌شود. خروجی فاقد تعداد ثبت‌نامی معتبر با `enrolledCountKnown: false` نمایش داده می‌شود.
-- تست‌های تازه در `tests/import-matching-review.test.ts`، `tests/import-staging-security.test.ts` و `tests/sync-review-staging.test.ts` روی `main` ثبت شده‌اند؛ هنوز اجرای معتبر `npm run verify`/تست موبایل/Build و استقرار بر بستر Vercel مشاهده نشده است.
-- جزئیات و موارد باقی‌مانده: [EDUCATIONALYAR_IMPORT_REVIEW_FA.md](EDUCATIONALYAR_IMPORT_REVIEW_FA.md).
+- `POST /api/imports/process` and `POST /api/sync/jobs/:jobId/snapshots` staged input for review, not direct writes to publicly offered sections.
+- Unique active codes and matching titles were used for initial reconciliation. Unknown, incomplete, track/cohort-dependent, or inconsistent rows went to review.
+- An administrator’s decision to accept or reject a course-code match was recorded with a reason and an audit log; the report did not verify administrative publication of groups.
+- The extension reported `AWAITING_REVIEW`. Repeated final submissions were accepted only with the same SHA-256 fingerprint. Unverified enrollment remained `enrolledCountKnown: false`.
+- The report referenced `tests/import-matching-review.test.ts`, `tests/import-staging-security.test.ts`, and `tests/sync-reconciliation.test.ts`. Verify present behavior on the exact current source rather than inferring it from this record.

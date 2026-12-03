@@ -1,31 +1,35 @@
-# تاریخچهٔ تغییرات درس‌چین
+# DarsChin changelog
 
-این سند تکمیل‌کنندهٔ تاریخچهٔ Commitها و PRهاست؛ جای آن‌ها را نمی‌گیرد. تغییرات جدید با متن فارسی، تاریخ، SHA/PR و وضعیت واقعی آزمون ثبت شوند.
+This record supplements Git commits and pull requests. Write new entries in English with a date, a commit or PR link, and the actual verification status. Follow the [current publication language policy](GITHUB_PUBLICATION_LANGUAGE.md); keep dated historical decisions intact.
 
-## ۱ نوامبر ۲۰۲۶ — سیاست دائمی فارسی‌نویسی مستندات
+## December 3, 2026: recent merged changes
 
-- با دستور صریح مالک، زبان رسمی و پایدار متن مستندات GitHub، README، راهنمای مشارکت، امنیت، استقرار و قالب PR فارسی شد.
-- [استاندارد زبان فارسی و هویت ایرانی](PERSIAN_DOCUMENTATION_STANDARD_FA.md) به‌عنوان مرجع دائمی ثبت شد. نام‌های فنی، فرمان‌ها و متن اصلی مجوز MIT تغییر نمی‌کنند.
-- این تغییر صرفاً متن و مستندات است و ادعای نصب جدید، رفع ریسک‌های باقی‌ماندهٔ امنیت یا اعمال قانون دانشگاهی ایجاد نمی‌کند.
+- [#198](https://github.com/mohammadrezamie/DarsChin/pull/198): clarified the English self-hosting guide and added offline link and anchor checks for six maintained documentation pages. No VPS or credential operation was performed.
+- [#197](https://github.com/mohammadrezamie/DarsChin/pull/197): made the root README and documentation entry points easier to navigate, translated the pilot guide, and verified the linked demo routes.
+- [#196](https://github.com/mohammadrezamie/DarsChin/pull/196): prevented duplicate credit counts on repeated group selection and excluded inactive groups from the active term's credit limit.
+- [#195](https://github.com/mohammadrezamie/DarsChin/pull/195): prevented selected-group removals that would invalidate a retained course's current requirement.
+- [#194](https://github.com/mohammadrezamie/DarsChin/pull/194): grouped equivalent exam dates and corrected student calendar exports without inventing start times or durations.
 
-## ۲۴ اکتبر ۲۰۲۶ — یکپارچه‌سازی تاریخی شاخهٔ توسعه
+These changes were merged and passed their cited PR and main checks. This section is not a release announcement or live institutional verification.
 
-- طراحی صفحهٔ اصلی و پایش همگام‌سازی مدیر، اصلاح مسیر ورود، حفظ سابقهٔ همگام‌سازی و بررسی ترتیب بخش‌ها به ابزار توسعهٔ تأییدشده منتقل شدند.
-- استخراج‌گر کروم تا بررسی دادهٔ واقعی سامانهٔ آموزشیار تغییر داده نشد و وضعیت‌های دریافت، تطبیق و شکست از هم تفکیک شدند.
-- عادی‌سازی شمارهٔ همراه OTP، انواع داده، اعتبارسنجی، پایداری آزمون‌های بازیابی رمز و تولید فایل‌ها اصلاح شدند.
-- نصب قفل‌شده با Bun، بررسی TypeScript، آزمون‌ها، ساخت وب/افزونه/سرور و دود سلامت Express با دادهٔ ایزوله در آن مرحله انجام شدند.
-- **در آن گزارش هیچ استقرار Production یا تأیید زندهٔ آموزشیار انجام نشده بود.**
+## November 1, 2026: previous Persian authoring decision
 
-## یادداشت تاریخیِ پیش از انتشار — اصلاح سلامت و جریان توسعه
+At the time, the owner designated Persian for GitHub documentation, including the README, contribution, security, deployment, and PR templates. The [previous language standard](PERSIAN_DOCUMENTATION_STANDARD_FA.md) preserves that decision. Technical identifiers, commands, and the original MIT text were not altered. The newer English GitHub policy supersedes it only for repository authoring; the product remains Persian-first. The older documentation change did not deploy new code, close remaining security actions, or introduce academic policies.
 
-- نتیجهٔ ورود از ساختار `success` خوانده شد و مسیر دانشجو/مدیر تفکیک شد.
-- رکوردهای کار و Snapshot همگام‌سازی در ساختار دیتابیس ماندگار شدند.
-- دستورالعمل عامل‌ها، وضعیت محصول، سطوح توسعه، معماری و طرح نیازسنجی ثبت شدند.
-- کنترل تعداد و حجم بخش‌های همگام‌سازی، ارسال مجدد یکسان، رد تعارض شناسه و بررسی تکمیل مجموعه اضافه شدند.
-- تطبیق اطلاعات تو در توی افزونه با کد/نام درس دقیق، ظرفیت/ساعت قابل اعتبارسنجی و شناسهٔ منبع پایدار تدوین شد.
-- گزارش‌های خطا و بخش پایش مدیر از نمایش وضعیت «دریافت‌شده» به تمایز موفق/ناموفق ارتقا یافت.
-- بعضی تست‌ها در زمان تهیهٔ این گزارش تاریخی هنوز اجرا نشده بودند. **این جمله وضعیت امروزی CI نیست**؛ برای نتیجهٔ جاری از Runهای SHA مشخص GitHub استفاده کنید.
+## October 24, 2026: historical integration
 
-## مرجع وضعیت تازه
+- Moved landing, admin sync monitoring, sign-in routing, history preservation, and section ordering to the verified development toolchain.
+- Kept the Chrome extractor unchanged pending a real authorized Educationalyar sample; separated received, reconciled, and failed states.
+- Improved OTP mobile normalization, data types, validation, reset test determinism, and build output.
+- Ran Bun locked installation, TypeScript, tests, web/extension/server builds, and isolated Express health smoke in that environment. No production deployment or live Educationalyar acceptance was recorded.
 
-آخرین تصمیم‌های مالک و PRهای جدید به ترتیب در [دفتر تصمیمات](OWNER_DECISIONS_FA.md) و [فهرست مستندات](INDEX.md) ثبت می‌شوند. پروندهٔ حساس تاریخی [Issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) تا تکمیل اقدام‌های مالک باز می‌ماند.
+## Earlier pre-release notes
+
+- Read the structured `success` sign-in result and routed students and administrators separately.
+- Persisted sync jobs and snapshots.
+- Added agent guidance, product status, development levels, architecture, and demand design.
+- Validated sync chunk bounds and sizes, identical retries, identifier conflicts, and completion.
+- Designed nested extension matching with exact course code/name, verifiable capacity/time, and stable source identifiers.
+- Distinguished successful and unsuccessful states in admin monitoring instead of showing only “received.” Some tests had not run when these notes were recorded.
+
+For current evidence, see the [project status checklist](PROJECT_STATUS.md) and [documentation guide](START_HERE.md). The [historical security incident](https://github.com/mohammadrezamie/DarsChin/issues/4) remains separate.

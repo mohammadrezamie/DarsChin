@@ -20,6 +20,8 @@ Use this English guide for current repository navigation. The [historical docume
 
 ## Find the relevant product contract
 
+The [product guide](PRODUCT_GUIDE_FA.md) explains what the demo can prove and where to find the application code.
+
 | Area | Reference |
 | --- | --- |
 | Student plan and manual registration | [Guided journey](STUDENT_GUIDED_JOURNEY_REQUIREMENTS_FA.md), [cohort scope and persistence](STUDENT_PLAN_COHORT_AND_ATOMICITY_20261101_FA.md), and [manual registration](REGISTRATION_QUEUE_UX_FA.md) |
@@ -29,4 +31,4 @@ Use this English guide for current repository navigation. The [historical docume
 
 ## Tell current evidence from history
 
-Check [open issues](https://github.com/mohammadrezamie/DarsChin/issues), [pull requests](https://github.com/mohammadrezamie/DarsChin/pulls), and [Actions](https://github.com/mohammadrezamie/DarsChin/actions) for live status. Use [the stable-release tracking issue](https://github.com/mohammadrezamie/DarsChin/issues/150) for release gates, not as evidence that a stable release is available. Link exact commits when reporting test, build, or deployment evidence. Frontend availability does not verify the production API, real integrations, or institutional data.
+Start with the [project evidence checklist](PROJECT_STATUS.md#check-current-evidence) and [changelog](CHANGELOG.md). Check [open issues](https://github.com/mohammadrezamie/DarsChin/issues), [pull requests](https://github.com/mohammadrezamie/DarsChin/pulls), and [Actions](https://github.com/mohammadrezamie/DarsChin/actions) for live status. Use [the stable-release tracking issue](https://github.com/mohammadrezamie/DarsChin/issues/150) for release gates, not as evidence that a stable release is available. Link exact commits when reporting test, build, or deployment evidence. Frontend availability does not verify the production API, real integrations, or institutional data.
