@@ -1,24 +1,20 @@
-# حفاظت یکپارچگی همگام‌سازی آموزشیار و صف بررسی مدیر — ۱ نوامبر ۲۰۲۶
+# Atomic legacy sync and manager review staging
 
-**حوزه:** واردسازی اطلاعات افزونه /api/sync؛ رفع وضعیت نیمه‌تمام در خطای دیسک، کنترل حجم درخواست‌های ورودی، حفظ مرز «پیشنهاد دانشجو ≠ ارائهٔ رسمی تأییدشده».
+**Original record: November 1, 2026.** This describes the historical Educationalyar extension's `/api/sync` workflow. It is not evidence that Educationalyar or Me'yar is connected live. The corrections prevent partial persistence and cap incoming data while keeping student submissions separate from confirmed offerings.
 
-## مشکل قبلی
+## Original failure
 
-همگام‌سازی یک کار `RUNNING` ایجاد می‌کند، بخش‌های خام (snapshot) را دریافت و پس از آخرین بخش، گروه‌های تشخیص‌داده‌شده را به صف `importBatches/importRecords` برای بررسی مدیر منتقل می‌کند. این فرآیند چند مرتبه جداگانه `db.save()` داشت. در صورت خطای نوشتن یا تبدیل داده، وضعیت کار، بخش‌های خصوصی، صف واردسازی و اطلاعات روی دیسک می‌توانستند از هم جدا شوند. درخواست دوبارهٔ کاربر ممکن بود همان داده را نامطمئن پردازش کند یا به کار تمام‌شدهٔ غیرپایدار برسد.
+Sync creates a `RUNNING` job, receives raw chunks, and converts detected offerings into `importBatches` and `importRecords` for manager review after the final chunk. Several separate `db.save()` calls could leave job state, private raw snapshots, the review queue, and disk data out of sync when writing or conversion failed. Retrying could process the same data unreliably or encounter a completed job that was not durable.
 
-## تغییرات واقعی
+## Corrected behavior
 
-- **یک ثبت اتمیک تک‌پردازشی برای هر عملیات منطقی:** ساخت Sync Job، درج Chunk غیرنهایی، دریافت Chunk نهایی + تبدیل/صف‌بندی + حذف دادهٔ خام، و نهایی‌سازی مجدد Chunk ثبت‌شده. در هیچ‌کدام پیش از یک `db.save()` نهایی، پاسخ موفقیت داده نمی‌شود.
-- **Rollback کامل وضعیت حافظه پس از شکست ذخیره:** وضعیت Job و شمارنده‌ها، `syncSnapshots`، `importBatches` و `importRecords` به حالت قبلی بازمی‌گردند؛ API عمومی فقط ۵۰۳ بدون متن exception/مسیر دیتابیس برمی‌گرداند. خطای محتوایی واقعی (مثل زمان‌بندی نامعتبر) بعد از ثبت پایدار به‌صورت `FAILED` و ۴۲۲ نشان داده می‌شود.
-- **تکرارپذیری:** دریافت دوبارهٔ بخش نهایی و یکسان پس از خطای دیسک فقط یک صف بررسی می‌سازد. از وضعیت `AWAITING_REVIEW` اطلاعات خام به ارائهٔ عمومی منتشر نمی‌شود؛ انتشار همچنان باید توسط مدیر مجاز و کنترل‌های جداگانه صورت گیرد.
-- **جلوگیری از انباشت:** در هر کار حداکثر ۶۴ Chunk و مجموع حداکثر ۸٬۰۰۰٬۰۰۰ بایت رکورد خام؛ هم‌زمان حداکثر ۱۰ Job نیمه‌تمام برای هر کاربر. این سقف‌ها پیش از نوشتن بررسی و با پاسخ ۴۱۳/۴۲۹ اعلام می‌شوند. رکوردهای بیش از ظرفیت باید در کارهای مستقل، پس از بررسی وضعیت قبلی، ارسال شوند. برای صف کارهای نیمه‌تمام نیازمند پاک‌سازی مدیریتی امن و جداگانه است؛ دادهٔ دانشجو بدون اجازه پاک نمی‌شود.
+- Each logical operation saves once in the single-process datastore: create a job, append an intermediate chunk, receive and convert the final chunk while removing raw data, or retry finalization of an already stored chunk. The API never reports success before the final `db.save()`.
+- A persistence failure restores in-memory job status and counters, `syncSnapshots`, `importBatches`, and `importRecords`. The public response is HTTP 503 with no exception details or database path. Invalid content, such as invalid scheduling data, is durably marked `FAILED` before HTTP 422 is returned.
+- Retrying the identical final chunk after a disk failure creates only one review batch. `AWAITING_REVIEW` does not publish an offering; publication still requires an authorized manager and separate checks.
+- Each job accepts at most 64 chunks and 8,000,000 bytes of raw records. Each user may have at most ten unfinished jobs at once. The API checks before writing and returns HTTP 413 or 429 as applicable. Split larger batches into separate jobs only after reviewing the previous status. Unfinished-job cleanup requires a separate authorized policy; do not silently delete student data.
 
-## آزمون پذیرش قابل‌تکرار
+## Acceptance checks and boundaries
 
-`tests/sync-atomic-persistence.test.ts`: خطای دیسک روی ساخت Job، درج Chunk غیرنهایی، ذخیرهٔ مرحلهٔ نهاییِ درست یا نامعتبر، نهایی‌سازی دوبارهٔ Chunk موجود، حذف دادهٔ خام و ساخت یک صف بررسی بدون ارائهٔ رسمی؛ عدم نشت متن Secret ساختگی؛ محدودیت تعداد Chunk، مجموع ۸MB و شمار کارهای نیمه‌تمام. آزمون‌های پیشین `tests/sync-review-staging.test.ts` و `tests/sync-validation.test.ts` نیز باید سبز بمانند.
+`tests/sync-atomic-persistence.test.ts` covers disk failure during job creation, intermediate writes, valid and invalid finalization, repeated finalization, removal of raw data, staging one batch without publishing an offering, non-disclosure of a synthetic secret, and the chunk, byte, and unfinished-job limits. `tests/sync-review-staging.test.ts` and `tests/sync-validation.test.ts` must also pass.
 
-## محدوده و ریسک‌های باز
-
-- DB فعلی فایل JSON تک‌پردازشی است؛ Transaction سمت DB در چند Node، Crash پس از commit و تراکنش بین پردازش‌ها با این اصلاح تضمین نمی‌شود. در مقیاس عمومی، PostgreSQL/SQLite با سیاست معماری مناسب و قفل/صف مشترک موردنیاز است.
-- این تغییر به سرویس واقعی آموزشیار، کد رسمی دانشگاه، سیاست‌های معارف یا سرور قبلی متصل نمی‌شود و دادهٔ هیچ دانشجوی واقعی را پردازش نمی‌کند.
-- اتصال فعلی VPS و GitHub، سیاست پاک‌سازی تاریخچه و مخزن تکین بدون تغییر باقی مانده‌اند. کارهای شخصی مالک در [چک‌لیست دائمی](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) ثبت‌اند.
+This does not guarantee transactions across Nodes or processes, or recovery after a crash following commit. Public scale requires a suitable transactional datastore and shared locking or queueing. The historical work did not connect a real university service, enable general-education rules, or use real student data. Existing VPS and GitHub connections, history cleanup policy, and other repositories were unchanged. Owner-only actions remain in the [security checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md).
