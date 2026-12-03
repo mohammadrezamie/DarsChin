@@ -1,39 +1,33 @@
-# شیوه همکاری تیم روی GitHub و Vercel
+# Collaborating on DarsChin through GitHub and Vercel
 
-## اولین کار در هر نوبت: ثبت درخواست‌های مالک
+## Record owner decisions first
 
-هر دستور، پلن، اولویت، گزارش باگ و تغییر تصمیم مالک را **در همان مخزن درس‌چین** با تاریخ و وضعیت در [دفتر تصمیم‌ها](OWNER_DECISIONS_FA.md) ثبت کن؛ اگر نیاز است سند اختصاصی بساز و از [فهرست اسناد](INDEX.md) لینک بده. [AGENTS.md](../AGENTS.md) قرارداد ثابت این کار است. تغییر دستور قبلی باید به‌صورت «جایگزین‌شده» ثبت شود، نه اینکه سابقه پاک شود. در گزارش آخر، وضعیت شاخه/PR در برابر ادغام واقعی `main` را روشن کن.
+Record each owner request, plan, priority, defect, and change of direction in the DarsChin repository with its date and status in the [decision log](OWNER_DECISIONS_FA.md). Create a dedicated document for work that needs one and link it from the [documentation index](INDEX.md). [AGENTS.md](../AGENTS.md) governs this practice. Mark replaced decisions as superseded rather than erasing them. When reporting, distinguish a branch or pull request from changes actually merged to main.
 
-## شاخه‌ها
+## Branch roles
 
-- `main`: کد پذیرفته‌شده؛ Vercel آن را به Production متصل کرده است. Push مستقیم ممنوع در فرایند تیمی.
-- `develop`: نمای نمایشی قابل مشاهده برای بررسی و گزارش باگ؛ فقط پس از تست وارد شود.
-- `feat/*`, `fix/*`, `docs/*`: تغییر مستقل هر نفر. PR برای Review باز شود؛ کار ناتمام Draft بماند.
+- `main` holds accepted code and is connected to Vercel production. Do not push directly under the team workflow.
+- `develop` is the documented demonstration and review branch; test changes before adding them there.
+- `feat/*`, `fix/*`, and `docs/*` are individual work branches. Open a PR for review and keep unfinished work in draft.
 
-## آیا Commit همکار Vercel را به‌روز می‌کند؟
+## Vercel and collaborator commits
 
-بله، Vercel با GitHub یکپارچه است: Push به هر شاخهٔ غیر Production معمولاً Preview می‌سازد؛ Merge/Push به `main` نسخه Production را به‌روز می‌کند. **ولی** در ریپوی خصوصی، نویسنده Commit باید در Vercel مجاز و حساب Vercel او به Git متصل باشد؛ وگرنه Deployment می‌تواند Block شود. بنابراین دسترسی Write در GitHub به‌تنهایی تضمین Deploy نیست.
+In the documented Git integration, pushes to non-production branches normally create previews, while merging or pushing to main can update production. GitHub write access by itself does not guarantee deployment: in the private-repository workflow documented at the time, the commit author needed appropriate Vercel access and a linked Git identity, or deployment could be blocked.
 
-هنگام بررسی ۲۰۲۶/۱۰/۲۵، تیم Vercel متصل فقط **یک عضو با نقش Owner** داشت. اگر همکاران Commit کنند، قبل از اینکه به انتشار اتکا شود باید دسترسی و پلن تیم Vercel بازبینی شود.
+On October 25, 2026 the connected Vercel team had one member with the Owner role. This is historical evidence. Verify current teammate access, plan, and deployment settings before relying on a teammate's commit to deploy; do not infer them from this record.
 
-## الگوی PR
+## Recorded integration workflow
 
-1. شاخه را از `develop` به‌روز بگیر.
-2. یک تغییر مشخص را پیاده کن؛ با داده واقعی دانشجویان کار نکن.
-3. `bun run verify` و برای API، `bun run smoke:api`؛ خروجی و Commit دقیق در PR.
-4. نوع تغییر مشخص باشد: «UI»، «Backend»، «Data»، «Academic Policy».
-5. هیچ قانون دانشگاهی بدون ثبت تأیید در `ACADEMIC_RULES_INTAKE_FA.md` تغییر نکند.
-6. مرورگر، موبایل، خطاها و لینک Preview را در PR درج کن.
-7. بعد از بازبینی Merge به `develop`؛ ارتقا به `main` با PR جدا و تصمیم انتشار.
+The team guide originally documented feature reviews through `develop`, then a separate promotion PR and release decision for `main`. Confirm the intended base before branching; do not retarget an existing PR based on this historical pattern.
 
-## گزارش باگ از نسخه زنده
+1. Update from the intended integration base.
+2. Make one scoped change without touching real student data.
+3. Run `bun run verify` and, for API work, `bun run smoke:api`; record the exact commit and results.
+4. Identify whether the change is UI, backend, data, or academic policy.
+5. Do not change university rules without recording approval in [the academic rules intake](ACADEMIC_RULES_INTAKE_FA.md).
+6. Record browser/mobile checks, errors, and the preview link in the PR.
+7. Merge only after review and the checks for the exact target. Distinguish the review merge from any release decision.
 
-- URL کامل Preview + شماره Commit
-- تاریخ، مرورگر و اندازه صفحه
-- اطلاعات غیرشخصی درباره حساب یا سناریوی آزمایشی
-- مراحل بازتولید: ۱، ۲، ۳
-- رفتار مورد انتظار و رفتار واقعی
-- متن پیام خطا، Screenshot بدون شماره موبایل/توکن
-- فراوانی و شدت مشکل
+## Reporting a live or preview defect
 
-از Issues در مخزن استفاده کن. **هیچ رمز، کوکی، JWT، فایل دانشگاهی یا مشخصات واقعی افراد را داخل Issue نگذار.**
+Record the complete URL and commit, date, browser, viewport, non-identifying testing context, reproduction steps, expected and actual behavior, a redacted error message or screenshot, frequency, and severity. Use repository issues. Never publish passwords, cookies, JWTs, university files, or real personal information.
