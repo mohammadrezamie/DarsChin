@@ -1,39 +1,38 @@
-# فوتر رسمی درس‌چین و قواعد چینش فارسی
+# DarsChin official footer and Persian layout rules
 
-**تصمیم قطعی مالک در ۲۰۲۶/۱۰/۲۶:** [OWN-031 و OWN-032](OWNER_DECISIONS_FA.md).
+Owner decisions [OWN-031 and OWN-032](OWNER_DECISIONS_FA.md), October 26, 2026.
 
-## مشخصات برند و حقوق
-- محصول: **درس‌چین**، یکی از پروژه‌های **شرکت تکین نوآوران آینده**.
-- آدرس سایت شرکت: **https://tnacompany.ir/**؛ لینک فوتر با نام واضح، دسترس‌پذیر و `https` و بازشدن در زبانهٔ جدید با `rel="noopener noreferrer"`.
-- متن حقوق پیشنهادی و مصوب برای نمایش: **«کلیهٔ حقوق مادی و معنوی سامانهٔ درس‌چین متعلق به شرکت تکین نوآوران آینده است.»**
-- درج نشانهٔ © و سال جاری، ترجیحاً سال فارسی متناسب با تاریخ مراجعه‌کننده. © به‌تنهایی به معنی ثبت رسمی علامت تجاری نیست و نباید چنین ادعایی اضافه شود.
-- **هیچ تغییری در سایت یا مخزن شرکت تکین** تا درخواست جداگانهٔ مالک انجام نمی‌شود. معرفی رابطهٔ محصول صرفاً در درس‌چین منتشر می‌شود.
-- بدون تأیید اسناد رسمی، شماره ثبت شرکت، نشانهٔ «®»، عبارت «ثبت‌شده»، «دارای مجوز رسمی دانشگاه» یا هر گونه وانمودسازی تأیید دانشگاه درج نشود.
+## Branding and attribution
 
-## استفاده و نمایش
-- یک کامپوننت `src/components/SiteFooter.tsx` روی تمام مسیرها: لندینگ، دمو، صفحهٔ دانشجو، پنل مدیریت، صفحات ورود و بازیابی و ... .
-- از تکرار عنصر معنایی `footer` در هر صفحه جلوگیری شود؛ توضیحات فنی محلی دمو در قالب متن/aside جدا باقی می‌مانند.
-- فوتر در موبایل **وسط‌چین** و خوانا و در نمایشگر عریض متوازن باشد. فارسی RTL می‌ماند؛ آدرس اینترنت و کد انگلیسی LTR فقط در متن مربوط.
-- لینک باید بدون وابستگی به سرور تولیدی و در نسخهٔ دمو نیز کار کند.
+- DarsChin is a project of Tekin Novavaran Ayandeh. The footer links the company name to [its HTTPS website](https://tnacompany.ir/) in a new tab using `rel="noopener noreferrer"`.
+- The approved display text states that all material and intellectual rights in DarsChin belong to Tekin Novavaran Ayandeh. Keep that text Persian in the product.
+- Display © and the current year, preferably the Solar Hijri year appropriate for the visitor. The copyright symbol does not claim trademark registration.
+- This decision applies to the DarsChin product only. The company site and repository remain unchanged unless the owner makes a separate request.
+- Do not add a company registration number, registered-mark symbol, university license, or suggestion of university endorsement without official evidence.
 
-## اصلاح باگ عمومی CSS
-- قاعدهٔ `.darschin-page :where(h1, h2, h3, h4, p) { text-align: right; }` به دلیل تحمیل اجباری راست‌چینی به محتوای عمداً وسط‌چین، باید حذف شود. جهت کلی سند `rtl` و راست‌چین‌بودن **پیش‌فرض** باقی می‌ماند اما `text-center`/چینش موردی محترم شمرده می‌شود.
-- استفاده از `dir=ltr` برای کد، شماره تلفن، نشانی وب و زمان به‌معنای چپ‌چین‌کردن متن فارسی نیست.
+## Component and layout
 
-## معیار پذیرش
-1. فوتر در تمامی مسیرها دقیقاً یک بار و با لینک درست `tnacompany.ir` دیده شود؛ اطلاعات ساختگی یا تکین نامرتبط درج نشود.
-2. متن حقوق درست، سال به‌روز و سازگاری با دارک و لایت.
-3. صفحه‌های نمایشی عمدیِ وسط‌چین (Hero، پیام حالت خالی، بخش CTA) دیگر از قاعدهٔ CSS مجبور به راست‌چین نشوند؛ متن‌های طولانی فارسی در فرم و جدول همچنان راست‌به‌چپ بمانند.
-4. تست‌های SSR و بررسی CSS و QA موبایل ۳۲۰/۳۹۰/۴۳۰، قبل از ادغام روی همان SHA اجرا شوند؛ از وضعیت بررسی‌نشده ادعای تست پاس‌شده نشود.
+- Use one `src/components/SiteFooter.tsx` across the landing page, demo, student and administration workspaces, login, and password recovery.
+- Avoid duplicate semantic footers. Local demo notes can remain separate in text or an aside.
+- The mobile footer is centered and readable; wide layouts should stay balanced. Persian remains RTL. Only an inherently left-to-right value such as a URL or code uses LTR.
+- The company link must work in the demo independently of the DarsChin production backend.
+- Remove forced right alignment from `.darschin-page :where(h1, h2, h3, h4, p)`. Keep RTL and right alignment as defaults, while preserving intentional centering and component-specific alignment.
+- Using `dir=ltr` for a code, phone number, URL, or clock value does not make surrounding Persian copy left-aligned.
 
-**وضعیت اولیه:** تصمیم روی `main` ثبت شده؛ تغییر کد در شاخه و PR مستقل برای جلوگیری از تداخل با PRهای توسعهٔ نیازسنجی انجام می‌شود.
+## Acceptance
 
-## اجرای نهایی طرح روی نسخهٔ جدید — ۲۰۲۶/۱۰/۲۸
+1. A single correct footer appears on every route, with no fabricated or unrelated company claims.
+2. Check attribution copy, dynamic year, and both themes.
+3. Intentional centering for the hero, empty states, and calls to action works while Persian tables and forms remain RTL.
+4. Execute SSR, CSS, and mobile 320/390/430 px QA on the exact candidate before merging. Do not equate an unrun check with a pass.
 
-- فوتر مشترک `SiteFooter` به پوستهٔ اصلی React منتقل شد؛ لندینگ، دموهای دانشجو/مدیریت، صفحهٔ راهنما، ورود/ثبت‌نام/بازیابی و میز کارهای واقعی دقیقاً یک فوتر حقوقی دارند. توضیح اختصاصی هر دمو در `aside role=note` باقی است.
-- نمایش متن مالکیت مطابق مصوبهٔ اولیه، نام شرکت و پیوند HTTPS به `tnacompany.ir` با `noopener noreferrer` و © سال شمسی پویا اجرا شد. هیچ شماره‌ثبت/مجوزی جعل نشده است.
-- فوتر در صفحات دارای داک پایین موبایل به‌اندازهٔ `pb-28` فاصلهٔ امن می‌گیرد و متن پشت داک پنهان نمی‌شود؛ در دسکتاپ همان فاصلهٔ معمول باقی است.
-- قاعدهٔ CSS که تمام تیترها/پاراگراف‌ها را به‌زور راست‌چین می‌کرد برداشته شد، درحالی‌که پیش‌فرض راست‌به‌چپ سایت حفظ شد.
-- **گیت اجراشده روی فایل‌های GitHub:** ۳۲۷ فایل غیرباینری دقیقاً با hash موردانتظار شاخهٔ `94466ca576d0feb858a4bc2cec7d31e81543e31e` تطبیق داشتند؛ ZIP افزونه تولیدی از hash audit مستثنا بود. `bun run qa:full` شامل نصب قفل‌شده، TypeScript، ۳۵۴ تست/۶۵ فایل، Vite+Express build و API smoke با `exit 0` پاس شد.
-- **تست واقعی مرورگر Chromium:** ۷۰ بازدید خودکار روی ۷ مسیر × عرض‌های ۳۲۰/۳۹۰/۴۳۰/۷۶۸/۱۴۴۰ × حالت روشن/تیره. یک فوتر درست، متن حقوق، لینک شرکت، رنگ تم، نبود overflow افقی و `pageerror` همه پاس شدند. فاصلهٔ پایین دمو دانشجو در ۳۹۰px برابر ۱۱۲px و دسکتاپ ۲۴px اندازه‌گیری شد.
-- **محدودیت صریح:** تست Safari/iPhone فیزیکی و استقرار زندهٔ سرور انجام نشد. مرج GitHub، جایگزین انتشار VPS نیست؛ سایر مخازن دست‌نخورده‌اند.
+Initial status: the owner decision was recorded on main; implementation used a separate review branch to avoid overlapping course-demand work.
+
+## Recorded implementation, October 28, 2026
+
+- `SiteFooter` was moved into the React shell so the landing, demo, guide, authentication, and real workspaces display exactly one footer. Demo-specific information remains in an `aside role=note`.
+- The approved Persian attribution, accessible HTTPS company link, and dynamic Solar Hijri copyright year were implemented without invented registration or license details.
+- Routes with the mobile dock add `pb-28` to prevent overlap; desktop spacing remains unchanged. The forced right-alignment rule was removed without losing the Persian RTL default.
+- Source provenance: 327 nonbinary files matched the GitHub hashes at `94466ca576d0feb858a4bc2cec7d31e81543e31e`; the generated extension ZIP was excluded from that audit. Full QA passed, including 354 tests in 65 files, TypeScript, Vite and Express builds, and API smoke.
+- Chromium completed 70 visits: seven routes at 320/390/430/768/1440 px in two themes. A single footer, attribution, company link, theme colors, no horizontal overflow, and no page errors all passed. Student demo bottom spacing was 112 px at 390 px and 24 px on desktop.
+- Physical Safari/iPhone and live VPS were not tested. A GitHub merge does not publish to the VPS; other repositories were unchanged.

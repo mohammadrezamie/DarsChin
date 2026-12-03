@@ -1,28 +1,27 @@
-# UI/UX اول: بازطراحی کاربردی صف سریع انتخاب واحد
+# Mobile-first redesign of the manual registration queue
 
-**تاریخ:** ۱۴۰۵/۰۸/۰۶ / ۲۰۲۶/۱۰/۲۸  
-**مخزن قابل‌تغییر:** فقط `mohammadrezamie/DarsChin`
+October 28, 2026 (1405/08/06). Write scope: `mohammadrezamie/DarsChin` only.
 
-## اولویت قطعی مالک
+## Owner priority
 
-مالک بارها تأکید کرده توسعه باید به شکل متوازن در **فرانت‌اند، بک‌اند، UI و UX** جلو برود، با **اولویت تجربه و ظاهر پرفکت و واقعی دانشجو روی موبایل، سپس دسکتاپ**؛ توسعهٔ پی‌درپیِ امنیت و زیرساخت، جایگزین این اولویت نیست. هدف، سامانهٔ خوش‌ساخت و قابل‌استفاده و آمادهٔ جذب دانشجوست. از این پس هر نوبت «ادامه بده» باید ابتدا نقص قابل‌مشاهدهٔ UI/UX یا مسیر واقعی استفاده را در صورت وجود شناسایی و اصلاح کند؛ تغییر بک‌اند با همان مسیر مرتبط و تست شود. این سند دستورهای فنی قبلیِ امنیت/حریم خصوصی را لغو نمی‌کند، فقط **ترتیب اجرای توسعه** را روشن می‌کند.
+Balance frontend, backend, UI, and UX development, with a polished real student workflow on mobile first and desktop next. Repeated infrastructure or security work cannot replace product usability. When continuing development, fix an observable UX or user-flow defect where possible, and couple backend changes to the flow they support. Existing security and privacy constraints still apply.
 
-## مسئلهٔ مشاهده‌شده در «صف ثبت»
+## Observed problem
 
-قبل از این تغییر، هر درس چهار دکمهٔ دائمیِ «بالا»، «پایین»، «کپی» و «ثبت شد» داشت. در عرض گوشی، دکمه‌ها به ردیف دوم می‌رفتند و ارتفاع لیست بی‌جهت زیاد می‌شد. تمایز عمل غالب (کپی سریع هنگام انتخاب واحد) و عمل مدیریتی (ویرایش ترتیب) ضعیف بود. کم‌کردن ارتفاع با بریدن نام کامل درس/استاد هم قابل‌قبول نیست.
+Each row always showed up, down, copy, and mark-done controls. On phones the actions wrapped and made the list needlessly tall. Quick copying and editing order competed visually. Cutting full course or instructor names to save space was not acceptable.
 
-## طرح انجام‌شده
+## Implemented design
 
-- **حالت پیش‌فرض = ثبت سریع:** روی هر ردیف فقط دکمهٔ کپی کد و علامت انجام ثبت، با اندازهٔ لمس حداقل ۴۴ پیکسل، قرار دارند.
-- **حالت چیدمان مستقل:** دکمهٔ «چیدمان» در سربرگ فقط وقتی بیش از یک درس وجود دارد فعال است؛ با ورود به آن، دکمه‌های حرکت بالا/پایین به‌جای کپی/تیک ظاهر می‌شوند. دکمهٔ «اتمام چیدمان» خروج روشن دارد، `aria-pressed` و `aria-controls` برای دسترس‌پذیری استفاده می‌شود. ذخیرهٔ ترتیب همچنان از callback موجود و سرور انجام می‌شود، بدون ثبت موفقیت جعلی.
-- نام کامل درس **بدون line-clamp یا ellipsis** و استاد، روز/ساعت، گروه و کد در خط متای زیر همان ردیف قرار می‌گیرند. اگر نام بلند باشد به‌طور طبیعی می‌شکند، نه اینکه بی‌صدا مخفی شود.
-- کدهای ساختگی DEMO، پیش‌نیاز نامعتبر، خواندن قوانین و سوابق دانشجو و محافظت از کپی غیرمجاز بدون تغییر و همچنان fail closed هستند. جزئیات شماره گروه و اخطارها قابل بازکردن‌اند، نه اینکه دکمهٔ پنجم دائمی به ردیف کوچک اضافه شود.
-- هیچ API جدید، قانون دانشگاهی جدید یا تغییر مخزن دیگری برای این UI لازم نبود.
+- In the default fast-registration mode, show copy and manual mark-done actions with touch targets of at least 44 px.
+- Provide a separate reorder mode for queues with multiple courses. Move controls replace copy and marking, and an explicit finish action exits. Use `aria-pressed` and `aria-controls`. Existing callbacks and server results determine save success.
+- Keep course names in full without line clamp or ellipsis; allow natural wrapping. Show instructor, day/time, group, and code in the row metadata.
+- Preserve fail-closed handling for synthetic DEMO codes, unverified academic conditions, and incomplete rule or student-history loading. Group details and warnings remain expandable rather than another permanent button.
+- This UI change required no new API, academic policy, or other repository.
 
-## آزمون اجراشده و شرط پذیرش
+## Recorded verification and limits
 
-- بازسازی واقعی برنامه در Sandbox از فایل‌های GitHub؛ `bun run qa:full` روی نسخهٔ ترکیبی با کد جدید **exit 0**: `bun install --frozen-lockfile`، TypeScript، **۳۲۷ تست در ۶۰ فایل**، build افزونه/Vite/Express و API smoke مصنوعی موفق.
-- آزمون **Chromium واقعی** روی بیلد production و `/demo/student` با حداقل دو درس در عرض‌های **۳۲۰، ۳۶۰، ۳۹۰، ۴۳۰، ۷۶۸، ۱۴۴۰ پیکسل**: کپی/تیک در هر ردیف، نداشتن کنترل اضافهٔ چیدمان در حالت عادی، ورود و خروج از چیدمان، ظاهرشدن کنترل‌های بالا/پایین، دسترسی بدون overflow افقیِ کل صفحه و صفر خطای JS همگی موفق شدند.
-- تجربهٔ Safari/iOS واقعی، تست دانشجوی واقعی، مجوز و کد ارائهٔ واقعی و استقرار روی VPS هنوز جداگانه لازم‌اند. هیچ تست حقیقی آموزشیار انجام نشد.
+- A sandbox checkout built from GitHub source passed `bun run qa:full`: frozen install, TypeScript, 327 tests in 60 files, extension/Vite/Express builds, and synthetic API smoke.
+- Chromium tested the production build at `/demo/student` with at least two courses at 320/360/390/430/768/1440 px. Row copy/mark actions, hidden reorder controls in normal mode, entry and exit, visible up/down controls in reorder mode, zero document-wide overflow, and no JS errors passed.
+- Real Safari/iOS, real students, actual permissions and offering codes, and VPS deployment needed independent checks. No live Educationalyar test was executed.
 
-**بخش بعدی:** استمرار پرداخت رابط دانشجو و پنل مدیریت، یکپارچه‌سازی ناوبری/فونت/تم در ۳۲۰ تا دسکتاپ، تست مشاهده‌پذیر قبل و بعد و اصلاح API مرتبط با همان مسیر تجربه. تغییرات امنیت و ذخیره‌سازی نگه داشته می‌شوند اما نباید همهٔ دورهای توسعه را به خود اختصاص دهند.
+Next: continue student and administration UI refinement, unify navigation/font/theme across mobile and desktop, document visible before/after checks, and improve APIs only as needed for those flows. Keep existing security and persistence work protected without allowing it to displace all product development.
