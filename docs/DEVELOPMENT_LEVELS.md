@@ -1,42 +1,51 @@
-# مراحل رشد و بلوغ درس‌چین
+# DarsChin development and maturity levels
 
-این سطوح **نقشهٔ قابلیت‌ها** هستند، نه ادعای انجام‌شدن همهٔ آن‌ها. قابلیت موجود را بدون تصمیم، آزمون و ثبت تغییر حذف نکنید. جزئیات وضعیت واقعی در اسناد مرتبط و تست‌های SHA مشخص است.
+These levels map desired capabilities, not completion claims. Do not remove existing functionality without a decision, tests, and a change record. Use related documentation and tests on the exact commit to establish actual status.
 
-## سطح صفر: سلامت مخزن و آزمون تکرارپذیر
-**هدف:** سورس مرجع واحد برای وب و افزونه، نصب وابستگی قفل‌شده، دیتابیس تست جدا، CI قابل اعتماد و نبود رمز واقعی در دادهٔ آزمایشی.
+## Level 0: Repository health and repeatable testing
 
-**پذیرش:** نسخهٔ تمیز مخزن از آزمون‌های لازم عبور کند یا هر شکست در Issue قابل بازتولید ثبت شود.
+Keep a single source of truth for the website and extension, locked dependencies, an isolated test database, reliable CI, and no real credentials in fixtures. Accept only when a clean checkout passes the required checks or a reproducible failure has been recorded in an issue.
 
-## سطح یک: موتور سیاست آموزشی
-**هدف:** پیش‌نیاز، هم‌نیاز، استثنای مصوب مردودی، سقف واحد و ترم آخر با قوانین و چارت قابل تنظیم توسط مدیر پیاده شوند؛ از نام درس برای حدس استثنا استفاده نشود. مقادیر ۱۲ تا ۲۰ واحد عادی، افزایش احتمالی سقف پس از معدل **ترم قبل** بالاتر از ۱۷ و دامنهٔ ۲ تا ۲۴ واحد ترم آخر فقط در حدود مقررات **تأییدشدهٔ مالک** استفاده شوند.
+## Level 1: Academic policy engine
 
-**پذیرش:** هر قانون، آزمون مثبت و منفی و مرجع مصوب داشته باشد. قواعد معارف هنوز در انتظار توضیح و تأیید مالک هستند.
+Prerequisites, corequisites, formally approved exceptions for failed courses, credit caps, and final-semester rules must come from administrator-configurable rules and curricula. Never infer exceptions from course names. Only use the recorded normal 12–20 credit range, a possible increase after **prior-term** GPA above 17, and the 2–24 credit final-semester range where owner-verified rules authorize them. Acceptance requires positive and negative tests and an approved source for every rule. General Islamic studies rules still await owner clarification and approval.
 
-## سطح دو: احراز هویت و مجوز
-نشست امن، ورود نقش‌محور، کنترل مجوز سمت سرور، بازیابی/OTP سازگار و ممنوعیت ارتقای دسترسی از راه فرم عمومی. پذیرش با تست منفی و مثبت مسیرها.
+## Level 2: Authentication and authorization
 
-## سطح سه: محیط دانشجو
-پروندهٔ تحصیلی، سوابق، دلایل مجاز/ممنوع بودن درس، صف اولویت با کپی فقط کد درس، گروه‌های جایگزین، برنامهٔ هفتگی و تداخل‌سنج. پذیرش با آزمون API و رابط، حفظ شناسهٔ درس/گروه و ترتیب پس از جابه‌جایی.
+Provide secure sessions, role-aware sign-in, server-side authorization, safe recovery and OTP flows, and no public-form privilege escalation. Require positive and negative route tests.
 
-## سطح چهار: مدیریت
-ویرایش چارت، پیش‌نیازها، ارائه‌ها، پیکربندی علمی، کاربران و مجوزها از پنل با اعتبارسنجی و گزارش ممیزی؛ فقط مدیر مجاز به اطلاعات مدیریتی دسترسی داشته باشد.
+## Level 3: Student workspace
 
-## سطح پنج: تجربهٔ عمومی محصول
-صفحهٔ اصلی واکنش‌گرا، ورود/ثبت‌نام روشن، انیمیشن سازگار با کاهش حرکت، دکمهٔ دانلود افزونهٔ نسخه‌دار و توضیح توانایی‌های **واقعی** بدون آمار ساختگی. پذیرش با آزمون دسترس‌پذیری و نمایشگرهای مختلف.
+Provide academic records and history, reasons for eligibility, a priority queue with course-code-only copy, alternative groups, a weekly timetable, and clashes. Test the API and interface and preserve course/group identities and order when rearranging choices.
 
-## سطح شش: افزونهٔ آموزشیار
-خواندن دروس ارائه‌شده با تشخیص جست‌وجو، صفحه‌بندی، دریافت دسته‌ای، عادی‌سازی، تشخیص تکرار و حداقل مجوز دامنه. نبود نشانی `localhost` ثابت در نسخهٔ انتشار؛ آزمون دادهٔ نمونه و جداگانه آزمون منبع زندهٔ مجاز.
+## Level 4: Administration
 
-## سطح هفت: همگام‌سازی و تطبیق
-بررسی مالکیت، ترتیب بخش‌ها، حجم، ساختار، هویت پایدار گروه، ارسال مجدد بدون تکرار و حفظ دادهٔ فعلی هنگام شکست. **دادهٔ افزونه نخست به صف بررسی مدیر می‌رود، نه انتشار خودکار.** سابقه باید پس از راه‌اندازی مجدد حفظ شود.
+Support management of curricula, dependencies, offerings, academic configuration, users and access through validated, audited flows. Only authorized administrators see administrative information.
 
-## سطح هشت: ورود خودکار دادهٔ مجاز
-چند درگاه ورودی مجاز با مسیر مشترک بررسی و عادی‌سازی، ثبت منبع و زمان، گزارش خطا و امکان جایگزینی بارگذاری دستی فقط در صورت دسترسی قانونی و قابل اعتماد.
+## Level 5: Public product experience
 
-## سطح نه: امنیت و آمادگی استقرار
-اعتبارسنجی محیط، محدودسازی درخواست، لاگ امن، بکاپ و آزمون بازگردانی، راهبرد مهاجرت، HTTPS، سلامت و برنامهٔ بازگشت. پذیرش فقط پس از تمرین واقعی روی محیط ایزوله، نه صرف مستندات.
+Provide a responsive landing page, clear sign-in and registration, motion that respects reduced-motion preferences, versioned extension downloads, and honest capability descriptions without fabricated metrics. Verify accessibility and different display sizes.
 
-## سطح ده: API رسمی و مقیاس‌پذیری
-افزودن درگاه رسمی مستقل از موتور علمی، ذخیره‌سازی تراکنشی چندکاربره و پایش کارایی/تازگی داده‌ها. پذیرش با قرارداد نسخه‌دار، مشاهده‌پذیری و مهاجرت آزمایش‌شده.
+## Level 6: Educationalyar extension
 
-**اصل همیشگی:** ایرانی‌بودن تجربه و فارسی‌بودن مستندات، امنیت داده و تأیید مقررات آموزشی باید در همهٔ سطوح رعایت شود.
+Read available classes with search detection, pagination, batching, normalization, deduplication, and minimal domain permissions. Published builds must not hardcode `localhost`. Test with fixtures and separately with an explicitly authorized live source.
+
+## Level 7: Synchronization and matching
+
+Validate ownership, part order, size, structure, and stable group identity. Retries must be idempotent and failures preserve current records. Extension imports enter review rather than publishing automatically. Retain history after restart.
+
+## Level 8: Authorized automated data intake
+
+Support authorized sources through shared review and normalization, record source and time, report errors, and add an alternative to manual uploads only when access is lawful and reliable.
+
+## Level 9: Security and deployment readiness
+
+Validate the environment, rate-limit requests, log safely, test backup and restore, and plan migration, HTTPS, health checks, and rollback. Require a real rehearsal in an isolated environment, not just documentation.
+
+## Level 10: Official API and scalability
+
+Separate the official provider from the academic engine, provide transactional multi-user storage, and monitor performance and data freshness. Require a versioned contract, observability, and a tested migration.
+
+## Standing scope
+
+Maintain a Persian-first Iranian product experience, protect data, and verify academic rules at all levels. This roadmap originally called for Persian repository documentation; the [later GitHub publication policy](GITHUB_PUBLICATION_LANGUAGE.md) supersedes that part for new GitHub writing, not the application.
