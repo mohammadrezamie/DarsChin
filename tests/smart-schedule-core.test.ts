@@ -56,6 +56,14 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     ]});
     expect(collision.options).toEqual([]);
   });
+  it('excludes a conflicting local ISO exam and keeps a later alternative',()=>{
+    const result=suggestSmartSchedules({...base,evaluations:[
+      mk('math-a','math','شنبه','08:00','10:00','۱۴۰۵/۱۱/۱۰ - ۰۸:۰۰'),
+      mk('physics-a','physics','یکشنبه','09:00','11:00','1405-11-10T08:00:00'),
+      mk('physics-b','physics','یکشنبه','09:00','11:00','1405-11-10T08:01'),
+    ]});
+    expect(result.options.map(option=>option.offeringIds)).toEqual([['math-a','physics-b']]);
+  });
   it('برنامه ناقص و زمان نامعتبر را به عنوان برنامه قطعی معرفی نمی‌کند',()=>{
     const unknown=suggestSmartSchedules({...base,evaluations:[mk('math-a','math','','',''),p1]});
     expect(unknown.options).toEqual([]);
