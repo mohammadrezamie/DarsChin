@@ -26,6 +26,11 @@ The owner directed that newly authored GitHub documentation, issues, PRs, and de
 
 ۶. فقط خلاصهٔ **غیرحساس** ثبت کنید. شماره شخصی، رمز، کلید، دادهٔ دانشجوی واقعی و اسناد محرمانه نباید در GitHub قرار بگیرد. اگر هنوز فایل در PR است، در گزارش عبارت «روی شاخه، هنوز نه در main» را صریح بگویید.
 
+## OWN-AUTO-DEV-20261202: Automated DarsChin development (December 2, 2026)
+
+- The owner asked for automated development to continue in this repository. Independent changes should follow open v1.0 priorities, be reviewed on a separate branch, and be tested locally. This request does not authorize deployment, changes to academic regulations, or changes to the shared server.
+- First step under the [student planner acceptance criteria (#153)](https://github.com/mohammadrezamie/DarsChin/issues/153): correct the ranking of the “Fewest days” mode. See [the planner behavior](CORE_ACADEMIC_DELIVERY_20261102_FA.md#personal-schedule-ranking-fix-december-2-2026). Status as recorded: review branch only; not merged or deployed.
+
 ## OWN-DEMAND-OPS-017 — تقویت گیت عملیاتی نیازسنجی (۵ آذر ۱۴۰۵)
 
 - درخواست مالک: ادامهٔ قدرتمند توسعه. انتخاب فنی: اولویت P0 صحت و دوام چرخهٔ نیازسنجی روی سرور ساخته‌شده، هم‌زمان با بررسی PR #133.

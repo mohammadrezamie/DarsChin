@@ -35,3 +35,8 @@
 آزمون‌های ۰/۵۰/۱۰۰ با دامنهٔ واقعیِ ترکیب‌های معتبر؛ تداخل و ساعت خالی؛ رأی کمتر از ۳؛ عدم نشت رتبه بین دروس؛ عدم نمایش جعلی دادهٔ واقعی؛ اعمال اتمیک و رد درخواست دستکاری‌شده سمت سرور؛ گوشی ۳۲۰/۳۹۰/۴۳۰، حالت روشن/تاریک. این‌ها **معیار پذیرش** هستند؛ صرف نوشتن تست بدون اجرای آن به‌معنای قبولی نیست.
 
 **وضعیت:** source در PR پیش‌نویس [#37](https://github.com/mohammadrezamie/DarsChin/pull/37)؛ تست Local Gate روی SHA نهایی هنوز اجرا نشده است.
+
+
+## Malformed exam dates in the student planner
+
+An exam date is not a valid comparison key if it has a three-digit day, is joined to another field, or has a month or day outside the basic range. For example, the planner does not truncate day 211 to 21 and reject a schedule on that basis. A malformed date does not mean there is no conflict; confirm the date against an authoritative source. This checks format and basic ranges, not calendar type or leap years. Valid exams on the same day still produce a warning, and a confirmed identical start time still blocks the schedule. Regression coverage exercises both the shared conflict engine and the real plan-save endpoint in a local test.

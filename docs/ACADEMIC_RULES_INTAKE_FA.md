@@ -60,3 +60,7 @@ Until then, keep current rules unchanged. Do not add thresholds or exceptions ba
 - Prior decisions and examples: [project history](MASTER_PROMPT.md).
 
 Every rule-changing PR must specify the IAU-XX identifier, source, approval date, boundary-case tests, effect on students, and rollback. Without approval, leave the rule unchanged even if current behavior appears wrong.
+
+## Consistent earned credits across curriculum progress, transcripts, and eligibility
+
+Curriculum progress uses the same existing criteria as the transcript and eligibility check to determine whether a course attempt counts as passed. If a record is marked as passed but contains a grade below the system’s existing minimum, its credits do not count toward curriculum progress. Older records without a grade still count as before when they are not marked as failed or absent. No passing threshold, academic regulation, or exception has been added. Regression tests compare the real transcript and eligibility routes using synthetic data.

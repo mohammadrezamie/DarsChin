@@ -27,11 +27,29 @@ export interface CurriculumDependencyAnalysis {
   valid: boolean;
 }
 
-function sourcesOf(node: AcademicRuleNode, optional = false): { id: string; optional: boolean }[] {
-  if (node.type === 'COURSE') return node.courseId ? [{ id: node.courseId, optional }] : [];
-  if (node.type !== 'GROUP') return [];
-  const nestedChoice = optional || node.operator === 'OR';
-  return (node.operands || []).flatMap(child => sourcesOf(child, nestedChoice));
+type RuleSource = { id: string; optional: boolean };
+
+/** Saved rules may predate validation. Do not rank from a partial expression. */
+export function readDependencySources(
+  node: unknown, optional = false, depth = 0,
+): RuleSource[] | null {
+  if (!node || typeof node !== 'object' || depth > 64) return null;
+  const expression = node as Partial<AcademicRuleNode>;
+  if (expression.type === 'COURSE') {
+    return typeof expression.courseId === 'string' && expression.courseId.trim()
+      ? [{ id: expression.courseId, optional }] : null;
+  }
+  if (expression.type !== 'GROUP' ||
+      (expression.operator !== 'AND' && expression.operator !== 'OR') ||
+      !Array.isArray(expression.operands) || !expression.operands.length) return null;
+
+  const sources: RuleSource[] = [];
+  for (const child of expression.operands) {
+    const branch = readDependencySources(child, optional || expression.operator === 'OR', depth + 1);
+    if (!branch) return null;
+    sources.push(...branch);
+  }
+  return sources;
 }
 
 /**
@@ -60,7 +78,12 @@ export function analyzeCurriculumDependencies(
       continue;
     }
     const kind = rule.relationshipType as DependencyEdge['kind'];
-    for (const source of sourcesOf(rule.expression)) {
+    const sources = readDependencySources(rule.expression);
+    if (!sources) {
+      errors.push('ساختار یکی از قوانین پیش‌نیاز یا هم‌نیاز نامعتبر است؛ قانون را بررسی کنید.');
+      continue;
+    }
+    for (const source of sources) {
       if (!allowed.has(source.id)) {
         errors.push('پیش‌نیاز یا هم‌نیازی در چارت انتخابی وجود ندارد.');
         continue;

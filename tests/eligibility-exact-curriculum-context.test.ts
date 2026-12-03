@@ -3,12 +3,14 @@ import express from 'express';
 import request from 'supertest';
 import { db, type DatabaseSchema } from '../server/db/database';
 import { eligibilityRouter } from '../server/routes/eligibility';
+import { studentRouter } from '../server/routes/student';
 import { generateToken } from '../server/middleware/auth';
-import type { StudentAcademicProfile, User } from '../src/types';
+import type { CourseAttemptStatus, StudentAcademicProfile, User } from '../src/types';
 
 const app = express();
 app.use(express.json());
 app.use('/api/eligibility', eligibilityRouter);
+app.use('/api/student', studentRouter);
 
 const userId = 'synthetic-exact-chart-student';
 let previous: DatabaseSchema;
@@ -98,5 +100,36 @@ describe('student-specific curriculum and campus isolation', () => {
   it('rejects a stale term ID rather than silently falling back to a sample term', async () => {
     db.studentProfiles[0].currentTermId = 'synthetic-missing-term';
     expect((await evaluate()).status).toBe(400);
+  });
+});
+
+
+describe('هماهنگی قبولی درس در کارنامه و پیشرفت چارت', () => {
+  const cases: { label: string; status?: CourseAttemptStatus; grade?: number; earned: boolean }[] = [
+    {label:'برچسب قبول با نمرهٔ زیر حد فعلی',status:'PASSED',grade:9.75,earned:false},
+    {label:'قبولی در مرز نمرهٔ فعلی',status:'PASSED',grade:10,earned:true},
+    {label:'قبولی بدون نمرهٔ ثبت‌شده',status:'PASSED',earned:true},
+    {label:'رکورد قدیمی بدون وضعیت یا نمره',earned:true},
+    {label:'مردودی با نمرهٔ متناقض',status:'FAILED',grade:18,earned:false},
+    {label:'غیبت با نمرهٔ متناقض',status:'ABSENT',grade:18,earned:false},
+  ];
+  it.each(cases)('$label', async ({status, grade, earned}) => {
+    const profile = db.studentProfiles[0];
+    const offering = db.courseOfferings.find(row => row.active && row.termId === profile.currentTermId &&
+      row.campusId === profile.campusId && db.curriculumCourses.some(link => link.curriculumId === db.curricula[0].id &&
+        link.courseId === row.courseId && link.active !== false && !link.trackId));
+    if (!offering) throw new Error('Missing synthetic on-chart offering');
+    const course = db.courses.find(row => row.id === offering.courseId && row.active);
+    if (!course?.units) throw new Error('Missing active synthetic course with units');
+    db.studentPassedCourses.push({id:'synthetic-attempt',userId,courseId:course.id,grade,status,passedAt:''});
+    const history = await request(app).get('/api/student/passed-courses').set('Authorization', auth);
+    const result = await evaluate();
+    expect(history.status).toBe(200);
+    expect(result.status).toBe(200);
+    const expectedUnits = earned ? course.units : 0;
+    expect(history.body.data.totalUnits).toBe(expectedUnits);
+    expect(result.body.data.academicLimits.passedUnits).toBe(expectedUnits);
+    const group = result.body.data.report.results.find((row: {offeringId: string}) => row.offeringId === offering.id);
+    expect(group?.overallStatus === 'ALREADY_PASSED').toBe(earned);
   });
 });
