@@ -1,66 +1,64 @@
 import * as jalaali from 'jalaali-js';
+import { normalizedExamDay, normalizedExamStart } from '../domain/plan-conflicts';
+import type { CourseEligibilityResult } from '../types';
 
 export function jalaliToGregorian(jy: number, jm: number, jd: number): [number, number, number] {
   const { gy, gm, gd } = jalaali.toGregorian(jy, jm, jd);
   return [gy, gm, gd];
 }
 
-function pad(num: number): string {
-  return num.toString().padStart(2, '0');
+const pad = (value: number) => value.toString().padStart(2, '0');
+
+export function calendarExam(raw?: string | null) {
+  const day = normalizedExamDay(raw);
+  if (!day) return null;
+  const [year, month, date] = day.split('/').map(Number);
+  let gregorian: [number, number, number];
+  if (year >= 1300 && year < 1500) {
+    if (!jalaali.isValidJalaaliDate(year, month, date)) return null;
+    gregorian = jalaliToGregorian(year, month, date);
+  } else if (year >= 1900 && year < 2200) {
+    // ISO-format calendar feeds may supply a modern Gregorian date instead.
+    const normalized = new Date(Date.UTC(year, month - 1, date));
+    if (normalized.getUTCMonth() !== month - 1 || normalized.getUTCDate() !== date) return null;
+    gregorian = [year, month, date];
+  } else {
+    return null;
+  }
+  const [gy, gm, gd] = gregorian;
+  return { day, gregorianDay: `${gy}${pad(gm)}${pad(gd)}`, start: normalizedExamStart(raw)?.minute ?? null };
 }
 
-export function generateExamsICS(courses: any[]): string {
-  let ics = 'BEGIN:VCALENDAR\r\n';
-  ics += 'VERSION:2.0\r\n';
-  ics += 'PRODID:-//Darschyn//Exam Schedule//FA\r\n';
-  ics += 'CALSCALE:GREGORIAN\r\n';
+const escapeText = (value: string) => value
+  .replace(/\\/g, '\\\\')
+  .replace(/\r\n|\r|\n/g, '\\n')
+  .replace(/([,;])/g, '\\$1');
+
+type ExportExam = Pick<CourseEligibilityResult, 'offeringId' | 'courseId' | 'courseName' | 'examDate' | 'instructor'>;
+
+export function generateExamsICS(courses: readonly ExportExam[]): string {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Darschyn//Exam Schedule//FA', 'CALSCALE:GREGORIAN'];
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
   for (const course of courses) {
-    if (!course.examDate) continue;
+    const exam = calendarExam(course.examDate);
+    if (!exam) continue;
 
-    // Try to parse examDate (e.g., "1403/10/24", "1403/10/24 10:00")
-    const dateMatch = course.examDate.match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/);
-    if (!dateMatch) continue;
+    const start = exam.start === null ? null
+      : exam.gregorianDay + 'T' + pad(Math.floor(exam.start / 60)) + pad(exam.start % 60) + '00';
 
-    const jy = parseInt(dateMatch[1], 10);
-    const jm = parseInt(dateMatch[2], 10);
-    const jd = parseInt(dateMatch[3], 10);
-
-    const [gy, gm, gd] = jalaliToGregorian(jy, jm, jd);
-
-    // See if there's a time part (e.g. 08:30)
-    let startHour = '08';
-    let startMin = '00';
-    let endHour = '10';
-    let endMin = '00';
-
-    const timeMatch = course.examDate.match(/(\d{1,2}):(\d{2})/);
-    if (timeMatch) {
-      startHour = pad(parseInt(timeMatch[1], 10));
-      startMin = pad(parseInt(timeMatch[2], 10));
-      // Assume 2 hour exam
-      endHour = pad((parseInt(startHour, 10) + 2) % 24);
-      endMin = startMin;
-    }
-
-    const dtStart = `${gy}${pad(gm)}${pad(gd)}T${startHour}${startMin}00`;
-    const dtEnd = `${gy}${pad(gm)}${pad(gd)}T${endHour}${endMin}00`;
-    const dtStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-
-    const uid = `${course.offeringId || course.courseId}-${dtStart}@darschyn.local`;
-
-    ics += 'BEGIN:VEVENT\r\n';
-    ics += `UID:${uid}\r\n`;
-    ics += `DTSTAMP:${dtStamp}\r\n`;
-    ics += `DTSTART;TZID=Asia/Tehran:${dtStart}\r\n`;
-    ics += `DTEND;TZID=Asia/Tehran:${dtEnd}\r\n`;
-    ics += `SUMMARY:امتحان ${course.courseName}\r\n`;
-    ics += `DESCRIPTION:تاریخ امتحان: ${course.examDate} - استاد: ${course.instructor || 'نامشخص'}\r\n`;
-    ics += 'END:VEVENT\r\n';
+    lines.push('BEGIN:VEVENT',
+      `UID:${escapeText(course.offeringId || course.courseId)}-${exam.gregorianDay}@darschyn.local`,
+      `DTSTAMP:${dtStamp}`,
+      start ? `DTSTART;TZID=Asia/Tehran:${start}` : `DTSTART;VALUE=DATE:${exam.gregorianDay}`,
+      `SUMMARY:${escapeText(`امتحان ${course.courseName}`)}`,
+      `DESCRIPTION:${escapeText(`تاریخ امتحان: ${course.examDate} - استاد: ${course.instructor || 'نامشخص'}${start ? '' : ' - ساعت امتحان نامشخص است.'}`)}`);
+    // Date-only reminders are not a claim that the exam occupies the whole day.
+    if (!start) lines.push('TRANSP:TRANSPARENT');
+    lines.push('END:VEVENT');
   }
 
-  ics += 'END:VCALENDAR\r\n';
-  return ics;
+  return [...lines, 'END:VCALENDAR', ''].join('\r\n');
 }
 
 export function downloadICSFile(filename: string, content: string) {

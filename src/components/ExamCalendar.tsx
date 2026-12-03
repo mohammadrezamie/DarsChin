@@ -1,30 +1,29 @@
 import React from 'react';
 import { Calendar as CalendarIcon, AlertTriangle, Clock } from 'lucide-react';
 import { CourseEligibilityResult } from '../types';
+import { calendarExam } from '../utils/calendar';
 
 interface ExamCalendarProps {
   selectedItems: CourseEligibilityResult[];
 }
 
 export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => {
-  // Group by date
-  const examGroups: Record<string, CourseEligibilityResult[]> = {};
+  const examGroups = new Map<string, { day: string; items: { item: CourseEligibilityResult; start: number | null }[] }>();
   const noExam: CourseEligibilityResult[] = [];
 
-  selectedItems.forEach(item => {
-    if (!item.examDate || item.examDate.trim() === '' || item.examDate.includes('نامشخص')) {
+  for (const item of selectedItems) {
+    const exam = calendarExam(item.examDate);
+    if (!exam) {
       noExam.push(item);
-      return;
+      continue;
     }
-    const parts = item.examDate.split(' - ');
-    const datePart = parts[0].trim();
-    if (!examGroups[datePart]) {
-      examGroups[datePart] = [];
-    }
-    examGroups[datePart].push(item);
-  });
+    const group = examGroups.get(exam.gregorianDay) ?? { day: exam.day, items: [] };
+    group.items.push({ item, start: exam.start });
+    examGroups.set(exam.gregorianDay, group);
+  }
 
-  const sortedDates = Object.keys(examGroups).sort(); // Lexicographical sort works for YYYY/MM/DD
+  const sortedDates = [...examGroups.keys()].sort();
+  const formatClockPart = new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format;
 
   if (selectedItems.length === 0) return null;
 
@@ -48,19 +47,12 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
         <div className="text-xs text-slate-500 py-4 text-center">هیچ درسی انتخاب نشده است.</div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-2">
-          {sortedDates.map((date, idx) => {
-            const items = examGroups[date];
-            // Sort items in a day by time if possible
-            items.sort((a, b) => {
-               const ta = a.examDate!.split(' - ')[1] || '';
-               const tb = b.examDate!.split(' - ')[1] || '';
-               return ta.localeCompare(tb);
-            });
-
+          {sortedDates.map(key => {
+            const { day, items } = examGroups.get(key)!;
+            items.sort((a, b) => (a.start ?? 1440) - (b.start ?? 1440));
             const isCluster = items.length > 1;
-            
             return (
-              <div key={idx} className={`relative p-4 rounded-2xl border transition-all ${isCluster ? 'border-amber-300 dark:border-amber-700/60 bg-amber-50/40 dark:bg-amber-950/20 shadow-sm' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40'}`}>
+              <div key={key} className={`relative p-4 rounded-2xl border transition-all ${isCluster ? 'border-amber-300 dark:border-amber-700/60 bg-amber-50/40 dark:bg-amber-950/20 shadow-sm' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40'}`}>
                 {isCluster && (
                   <div className="absolute top-0 right-4 -translate-y-1/2 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
                     <AlertTriangle className="w-3 h-3" />
@@ -68,11 +60,12 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
                   </div>
                 )}
                 <div className="text-[13px] font-black text-slate-800 dark:text-slate-200 mb-3 border-b border-slate-200/80 dark:border-slate-700/80 pb-2">
-                  {date}
+                  {day}
                 </div>
                 <div className="space-y-3">
-                  {items.map(item => {
-                     const timePart = item.examDate!.split(' - ')[1]?.trim() || 'نامشخص';
+                  {items.map(({ item, start }) => {
+                     const timePart = start === null ? 'نامشخص'
+                       : formatClockPart(Math.floor(start / 60)) + ':' + formatClockPart(start % 60);
                      return (
                        <div key={item.offeringId} className="flex flex-col gap-1.5 bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/50 shadow-xs">
                          <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">{item.courseName}</span>

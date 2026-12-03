@@ -1,0 +1,62 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { ExamCalendar } from '../src/components/ExamCalendar';
+import type { CourseEligibilityResult } from '../src/types';
+import { generateExamsICS } from '../src/utils/calendar';
+
+const event = (id: string, examDate: string): CourseEligibilityResult => ({
+  offeringId: id, courseId: id, courseName: 'Synthetic ' + id, courseCode: 'SYN-' + id,
+  groupCode: id, instructor: 'Synthetic instructor', units: 2, category: 'تخصصی',
+  dayOfWeek: 'شنبه', startTime: '09:00', endTime: '10:00', examDate,
+  capacity: 30, enrolledCount: 0, overallStatus: 'AVAILABLE', canSelect: true,
+  isEligible: true, primaryReason: '', allReasons: [], missingPrerequisites: [], missingCorequisites: [],
+});
+
+describe('student exam calendar and downloadable ICS', () => {
+  it('groups equivalent Persian and local timestamp dates, sorts by minutes, and separates invalid dates', () => {
+    const html = renderToStaticMarkup(<ExamCalendar selectedItems={[
+      event('Later', '1405-1-21T11:00:00'),
+      event('Earlier', '۱۴۰۵/۰۱/۲۱ - ۹:۰۰'),
+      event('Unknown time', '1405/01/21'),
+      event('Invalid', '1405/01/211 - 09:00'),
+    ]} />);
+    expect(html).toContain('فشرده (3 امتحان)');
+    expect(html).toContain('ساعت ۰۹:۰۰');
+    expect(html).toContain('ساعت ۱۱:۰۰');
+    expect(html.indexOf('Synthetic Earlier')).toBeLessThan(html.indexOf('Synthetic Later'));
+    expect(html.indexOf('Synthetic Later')).toBeLessThan(html.indexOf('Synthetic Unknown time'));
+    expect(html.indexOf('دروس بدون تاریخ امتحان مشخص')).toBeLessThan(html.indexOf('Synthetic Invalid'));
+    expect(html).not.toContain('1405/01/211');
+  });
+
+  it('exports equivalent dates and verified times without inventing unknown clocks or exam lengths', () => {
+    const calendar = generateExamsICS([
+      event('Persian', '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰'),
+      event('ISO', '1405-01-21T23:30:00'),
+      event('Date only', '1405/01/21'),
+      event('Invalid', '1405/13/01'),
+      event('Overflow', '1405/01/211 - 09:00'),
+    ]);
+    expect(calendar).toContain('DTSTART;TZID=Asia/Tehran:20260410T090000');
+    expect(calendar).toContain('DTSTART;TZID=Asia/Tehran:20260410T233000');
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
+    expect(calendar).not.toContain('DTEND');
+    expect(calendar).not.toContain('Synthetic Invalid');
+    expect(calendar).not.toContain('Synthetic Overflow');
+    expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(3);
+  });
+  it('keeps date-only reminders transparent and rejects impossible calendar dates', () => {
+    const calendar = generateExamsICS([
+      event('Gregorian', '2026-04-10T08:30:00'),
+      event('Unknown offset', '1405-01-21T09:00+03:30'),
+      event('Invalid Gregorian', '2026-02-29T08:30:00'),
+      event('Invalid Jalali', '1405/07/31'),
+    ]);
+    expect(calendar).toContain('DTSTART;TZID=Asia/Tehran:20260410T083000');
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
+    expect(calendar).toContain('TRANSP:TRANSPARENT');
+    expect(calendar).not.toContain('DTSTART;TZID=Asia/Tehran:20260410T090000');
+    expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+  });
+});
