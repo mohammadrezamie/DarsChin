@@ -1,35 +1,36 @@
-# فهرست متمرکز کاربران، جست‌وجو و خروجی Excel مدیر ارشد
+# Centralized user directory, search, and Excel export for the super administrator
 
-**۲۰۲۶/۱۰/۲۸ — گام اجرایی خواستهٔ مالک**  
-مخزن: فقط `mohammadrezamie/DarsChin`. هیچ عملیات نوشتنی روی تکین، سایر مخازن، DNS، VPS یا شماره‌های واقعی انجام نشده.
+**October 28, 2026 — owner-requested implementation step.**
 
-## نیاز عملیاتی
+Scope: `mohammadrezamie/DarsChin` only. This change did not write to other repositories, DNS, VPS infrastructure, or real telephone numbers.
 
-- روت اصلی باید کاربرها را با نام، موبایل و شمارهٔ دانشجویی جست‌وجو کند؛ دادهٔ دانشجو و مدیر را جدا و بدون درخواست شناسهٔ داخلی مدیریت کند.
-- مدیر تفویض‌شده فقط مدیرهایی را می‌بیند که API مجاز به نمایش آن‌هاست؛ پنل دانشجو هرگز نام مدیرها، مجوزها یا مسیر خروجی را نمایش نمی‌دهد.
-- روت با فیلتر نقش می‌تواند فایل **XLSX واقعی** شامل نام، موبایل، شماره دانشجویی، نقش، وضعیت تأیید موبایل و نام مجوزها را برای گزارش اداری دریافت کند. فایل پسورد، recoveryKey، OTP یا توکن ندارد.
-- خروجی در سرویس با `requireSuperAdmin` محافظت و درخواست با نقش نامعتبر رد می‌شود. `Cache-Control: private, no-store` و رویداد ممیزی `USER_DIRECTORY_EXPORTED` با فقط نقش/تعداد/قالب ثبت می‌شود، **نه محتوای کاربران**. سقف محافظتی ۲۰ هزار ردیف است.
-- فایل Office Open XML با `adm-zip` موجود در پروژه ساخته می‌شود؛ سلول‌ها از نوع `inlineStr` هستند و محتوای XML پاک‌سازی می‌شود، نه فرمول Excel. متن فارسی، چیدمان راست‌به‌چپ و قالب `.xlsx` است.
-- در نمای روت، جست‌وجوی فوری با نام/موبایل/شماره دانشجویی و فیلتر student/admin/super-admin اضافه شده؛ برای کاربران غیرروت امکان تغییر نقش حذف شده تا رابط به عملیات غیرمجاز دعوت نکند.
+## Operational requirements
 
-## گیت واقعی و محدودیت‌ها
+- The super administrator must be able to search by name, mobile number, or student number and manage students and administrators separately without entering internal identifiers.
+- Delegated administrators see only the administrators the API authorizes them to view. The student workspace never shows administrator names, permissions, or the export route.
+- The super administrator can filter by role and download a genuine **XLSX file** for administrative reporting. It includes name, mobile number, student number, role, mobile verification status, and permission names. It excludes passwords, recovery keys, OTPs, and tokens.
+- The service guards the export with `requireSuperAdmin` and rejects unauthorized roles. It uses `Cache-Control: private, no-store` and records `USER_DIRECTORY_EXPORTED` with role, record count, and format only, **not user content**. The safety limit is 20,000 rows.
+- The existing `adm-zip` dependency creates Office Open XML. Cell values are sanitized XML `inlineStr` text, not Excel formulas. The Persian workbook is right-to-left and uses the `.xlsx` format.
+- The super administrator view added instant search by name, mobile number, or student number and a student/admin/super-admin role filter. Role editing was removed for non-root users so the UI would not suggest an unauthorized operation.
 
-- آزمون ایزوله `tests/admin-user-excel.test.ts` چهار سناریو را واقعاً اجرا کرد: ساخت ZIP/OOXML بدون formula، رد خروجی بیش از سقف، رد دسترسی مهمان/مدیر عادی و رد فیلتر غیرمجاز، خروجی نقش دانشجو و ثبت audit؛ **۴/۴ پاس**.
-- TypeScript روی Sandbox بازیابی‌شده با فایل‌های منطبق با SHA برای بخش‌های مرتبط **exit 0** و build React/Express/افزونه **exit 0** شد.
-- این **معادل گیت کامل آخرین SHA main نیست**: Sandbox از snapshot قدیمی‌تر بازسازی شد و تمامی فایل‌های ۳۰۰+ نسخهٔ جدید همگام نشده‌اند؛ بنابراین PR باید تا `bun run qa:full` کامل روی SHA نهایی و تست مرورگر/UI، **Draft و unmerged** بماند.
-- فایل OOXML از نظر ساختار در تست Vitest بررسی شده، ولی آزمون بازکردن فایل روی Excel واقعی/Numbers یا Safari/iPhone هنوز انجام نشده است.
-- رابط جست‌وجو روی مجموعهٔ دریافتی کار می‌کند و pagination سمت سرور/ایندکس دیتابیس برای ده‌ها هزار کاربر هنوز پیاده نشده؛ ۲۰ هزار ردیف محدودیت موقت و نیازمند طراحی مقیاس است.
+## Historical verification and limitations
 
-## خط قرمز حریم خصوصی
+- The isolated `tests/admin-user-excel.test.ts` suite passed **4/4**: formula-free ZIP/OOXML generation, rejection above the cap, denial for guests and ordinary administrators and for unauthorized filters, and student-role output with an audit record.
+- TypeScript exited 0 in the restored sandbox with matching hashes for the relevant files. The React, Express, and extension build also exited 0.
+- This was **not a full gate on the latest main SHA at the time**. The sandbox was restored from an older snapshot and did not include all 300-plus files of the newer revision. At this checkpoint the PR was to remain draft and unmerged until `bun run qa:full` and browser/UI verification on the final SHA.
+- Vitest checked the OOXML structure. Opening the workbook in Excel or Numbers and Safari/iPhone testing were not done.
+- Search worked on the received dataset. Server-side pagination and database indexes for tens of thousands of users were not implemented. The 20,000-row temporary limit was not a scalability solution.
 
-خروجی Excel امکان «ارسال پیامک دسته‌جمعی» نیست. پیش از ارسال اخبار، بازاریابی یا اطلاع‌رسانی به دانشجویان باید هدف پردازش شماره‌ها، مجوزهای داخلی، رضایت/حق انصراف در صورت لزوم، قالب پیام، rate limit و ثبت نتیجهٔ ارسال مشخص و تأیید شود. هیچ انتقال خودکار شماره‌ها به سرویس بیرونی در این تغییر وجود ندارد.
+## Privacy boundary
 
-**مراحل باقی‌مانده:** اجرای کامل QA روی کد فعلی، تست مرورگر موبایل/دسکتاپ، بازبینی permissionهای ایجاد/ارتقای مدیر، pagination امن و تجربهٔ صفر‌تا‌صد مدیریت بدون شناسهٔ خام. چارت معارف نیز طبق تصمیم OWN-055 منتظر گفت‌وگو و منبع معتبر مالک می‌ماند.
+Excel export is not a bulk-SMS feature. Before sending news, marketing, or other student notifications, define and approve the purpose for using phone numbers, internal authorization, consent and opt-out where applicable, message template, rate limits, and delivery logging. This change did not automatically transfer numbers to an outside provider.
 
-## تکمیل جریان روت واحد و تجربهٔ جدول — ۲۰۲۶/۱۰/۲۹
+**Remaining work at this checkpoint:** Run full QA on current code; check desktop and mobile browsers; review the permissions to create and promote administrators; add safe pagination; and validate management workflows without raw IDs. The General Islamic Studies curriculum remained subject to owner clarification and a credible source under OWN-055.
 
-- API تغییر نقش `/api/admin/users/:id/role` دیگر **هیچ درخواست ایجاد `super-admin` دوم** را نمی‌پذیرد و حساب رزروشدهٔ `usr-super` را با **شناسهٔ ثابت** محافظت می‌کند، نه با شمارهٔ موبایل هاردکدشده.
-- API دوم `/api/admin-management` نیز از ایجاد/ارتقای روت دوم و تغییر هویت روت اصلی جلوگیری می‌کند. ایجاد مدیر معمولی از UUID یکتا استفاده می‌کند تا برخورد شناسه در درخواست‌های هم‌زمان کم شود. APIهای حساس همچنان سروری محافظت می‌شوند.
-- پنل مدیریت روت دارای **جست‌وجوی نام، موبایل، شمارهٔ دانشجویی؛ فیلتر نقش؛ صفحه‌بندی ۲۵/۵۰/۱۰۰ ردیفی** و کنترل Download Excel است. فیلتر و صفحه‌بندی محلی برای پایلوت است؛ paging سمت سرور برای داده‌های انبوه هنوز باید پیاده شود.
-- **تست واقعی:** روی ۳۲۸ فایل غیرباینری با hash دقیق GitHub، `bun run qa:full` برابر **۳۵۸/۳۵۸ تست در ۶۵ فایل، TypeScript، build، API smoke exit 0**. سناریوهای تازهٔ تلاش ساخت روت دوم، تغییر روت و ارتقای مدیریتی غیرمجاز پوشش داده شده‌اند. در Chromium با دادهٔ کاملاً synthetic و پاسخ API mock، جدول روت در **۳۲۰/۳۶۰/۳۹۰/۴۳۰/۷۶۸/۱۴۴۰**، جست‌وجوی شماره دانشجویی، کنترل‌های صفحه‌بندی، نبود گزینهٔ ارتقای روت دوم، نبود overflow و خطای مرورگر قبول شد.
-- **مرز شفاف:** تست UI از Mock API و JWT ساختگی برای نمایش UI استفاده کرد و جایگزین آزمون ورود واقعی/مجوز واقعی نیست. مجوز واقعی Excel با Supertest و فایل OOXML ایزوله تأیید شد. بازکردن Excel روی Office/Numbers، Safari فیزیکی، بار واقعی، VPS و انتشار همچنان بررسی مستقل می‌خواهد.
+## Single-root workflow and table follow-up — October 29, 2026
+
+- The role-change API at `/api/admin/users/:id/role` no longer accepts a request to create a second `super-admin`. It protects the reserved `usr-super` account by its stable identifier, not a hard-coded mobile number.
+- `/api/admin-management` also prevents creating or promoting a second root administrator and changing the original root identity. Ordinary administrators get distinct UUIDs to reduce collisions in concurrent requests. Sensitive endpoints remain guarded on the server.
+- The root directory includes name, mobile number, and student-number lookup; a role filter; local 25/50/100-row pagination; and a Download Excel control. Local filtering and pagination served the pilot; large datasets still require server-side paging.
+- **Verification:** 328 nonbinary files matched their GitHub hashes. `bun run qa:full` passed **358/358 tests in 65 files**, as well as TypeScript, build, and API smoke checks. New cases covered attempted second-root creation, root edits, and unauthorized administrative promotion. Chromium ran with synthetic data and mocked API responses at 320, 360, 390, 430, 768, and 1440 px. Student-number search, pagination controls, absence of a second-root promotion option, and no overflow or browser errors were verified.
+- **Acceptance boundary:** The UI check used mocked API responses and a synthetic JWT; it did not verify real sign-in or production authorization. Supertest and the isolated OOXML artifact verified the actual Excel authorization path. Opening a workbook in Office/Numbers, physical Safari testing, production load, VPS operation, and release still needed independent checks.
