@@ -263,3 +263,70 @@ describe('credit ceiling uses the resulting active-term groups', () => {
     );
   });
 });
+
+describe('eligibility uses only active tracks in the current major', () => {
+  const archivedId = syntheticPrefix + 'archived-track';
+  const currentId = syntheticPrefix + 'current-track';
+  const unrelatedId = syntheticPrefix + 'unrelated-track';
+
+  const seedTracks = () => {
+    const profile = db.data.studentProfiles[0];
+    db.data.tracks = [
+      { id: archivedId, majorId: profile.majorId, name: 'Archived track', code: 'OLD', active: false },
+      { id: currentId, majorId: profile.majorId, name: 'Current track', code: 'NEW', active: true },
+      { id: unrelatedId, majorId: 'unrelated-major', name: 'Unrelated track', code: 'OTHER', active: true },
+    ];
+    db.data.curriculumCourses.find(row => row.courseId === syntheticPrefix + 'beta')!.trackId = archivedId;
+    db.data.curriculumCourses.find(row => row.courseId === syntheticPrefix + 'gamma')!.trackId = currentId;
+    return profile;
+  };
+
+  const evaluate = () => request(app).post('/api/eligibility/evaluate')
+    .set('Authorization', auth).send({});
+  const statusFor = (report: { offeringId: string; overallStatus: string }[], id: string) =>
+    report.find(row => row.offeringId === syntheticPrefix + id)?.overallStatus;
+
+  it('does not make archived-track groups available during undeclared-track exploration', async () => {
+    seedTracks();
+    const response = await evaluate();
+    expect(response.status).toBe(200);
+    const results = response.body.data.report.results;
+    expect(statusFor(results, 'beta-alternative')).toBe('NOT_IN_CURRICULUM');
+    expect(statusFor(results, 'gamma')).toBe('AVAILABLE');
+  });
+
+  it('does not silently replace a stale official track, while keeping common courses available', async () => {
+    const profile = seedTracks();
+    profile.isTrackSelected = true;
+    profile.selectedTrackId = archivedId;
+    const response = await evaluate();
+    expect(response.status).toBe(200);
+    const data = response.body.data;
+    expect(statusFor(data.report.results, 'alpha')).toBe('AVAILABLE');
+    expect(statusFor(data.report.results, 'beta-alternative')).toBe('NOT_IN_CURRICULUM');
+    expect(statusFor(data.report.results, 'gamma')).toBe('NOT_IN_CURRICULUM');
+    expect(data.context.profile.selectedTrackId).toBe(archivedId);
+    expect(data.context.tracks.map((row: { id: string }) => row.id)).toEqual([currentId]);
+    const single = await authReq('post', '/plan/select').send({
+      action: 'add', offeringId: syntheticPrefix + 'beta-alternative',
+    });
+    expect(single.status).toBe(400);
+    const bulk = await authReq('put', '/plan').send({
+      selectedOfferingIds: [syntheticPrefix + 'beta-alternative'],
+    });
+    expect(bulk.status).toBe(400);
+    expect(db.studentPlans).toHaveLength(0);
+  });
+
+  it('allows chosen active tracks but ignores stale desired tracks and active tracks from other majors', async () => {
+    const profile = seedTracks();
+    db.data.curriculumCourses.find(row => row.courseId === syntheticPrefix + 'alpha')!.trackId = unrelatedId;
+    profile.desiredTrackIds = [archivedId, currentId, unrelatedId];
+    const response = await evaluate();
+    expect(response.status).toBe(200);
+    const results = response.body.data.report.results;
+    expect(statusFor(results, 'alpha')).toBe('NOT_IN_CURRICULUM');
+    expect(statusFor(results, 'beta-alternative')).toBe('NOT_IN_CURRICULUM');
+    expect(statusFor(results, 'gamma')).toBe('AVAILABLE');
+  });
+});

@@ -65,7 +65,8 @@ export function evaluateStudentEligibility(
   );
 
   const coursesMap = new Map<string, Course>(allCourses.map((c) => [c.id, c]));
-  const tracksMap = new Map<string, Track>(tracks.map((t) => [t.id, t]));
+  const activeTracks = tracks.filter(track => track.active && track.majorId === studentProfile.majorId);
+  const tracksMap = new Map<string, Track>(activeTracks.map(track => [track.id, track]));
 
   // Resolve planned course IDs from either course IDs or offering IDs in the current semester
   const plannedCourseIdsSet = new Set<string>();
@@ -87,17 +88,17 @@ export function evaluateStudentEligibility(
     }
   }
 
-  // Determine active track context
-  const isTrackOfficiallySelected = studentProfile.isTrackSelected && !!studentProfile.selectedTrackId;
-  let targetTrackIds: string[] = isTrackOfficiallySelected
-    ? [studentProfile.selectedTrackId!]
-    : studentProfile.desiredTrackIds && studentProfile.desiredTrackIds.length > 0
-    ? studentProfile.desiredTrackIds
-    : tracks.filter((t) => t.majorId === studentProfile.majorId).map((t) => t.id);
-  
-  if (targetTrackIds.length === 0) {
-    targetTrackIds = ['generic'];
-  }
+  // Match the profile write guard: an archived or unrelated saved track must
+  // not authorize its electives or rules, and must not silently switch the student
+  // to a different track. Common curriculum rows still apply.
+  const isTrackOfficiallySelected = studentProfile.isTrackSelected;
+  const requested = isTrackOfficiallySelected
+    ? (studentProfile.selectedTrackId ? [studentProfile.selectedTrackId] : [])
+    : studentProfile.desiredTrackIds?.length
+      ? studentProfile.desiredTrackIds
+      : activeTracks.map(track => track.id);
+  const validTrackIds = [...new Set(requested.filter(id => tracksMap.has(id)))];
+  const targetTrackIds: Array<string | null> = validTrackIds.length ? validTrackIds : [null];
 
   const results: CourseEligibilityResult[] = [];
   let eligibleCount = 0;
@@ -207,7 +208,7 @@ export function evaluateStudentEligibility(
     const trackBreakdowns: TrackEligibilityBreakdown[] = [];
 
     for (const trackId of targetTrackIds) {
-      const trackObj = tracksMap.get(trackId);
+      const trackObj = trackId === null ? undefined : tracksMap.get(trackId);
       const trackName = trackObj ? trackObj.name : 'گرایش عمومی';
 
       // Check if course is valid for this track
@@ -217,7 +218,7 @@ export function evaluateStudentEligibility(
 
       if (!validForTrack) {
         trackBreakdowns.push({
-          trackId,
+          trackId: trackId ?? 'generic',
           trackName,
           status: 'NOT_IN_CURRICULUM',
           isEligible: false,
@@ -350,7 +351,7 @@ export function evaluateStudentEligibility(
       }
 
       trackBreakdowns.push({
-        trackId,
+        trackId: trackId ?? 'generic',
         trackName,
         status: trackStatus,
         isEligible: trackStatus === 'AVAILABLE',
