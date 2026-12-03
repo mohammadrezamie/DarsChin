@@ -17,3 +17,7 @@
 - چیدمان اولویت‌ها و صف وابستگی همنیازها مستقل‌اند: تغییر صرفِ رتبه، علامت گروه ثابت را حذف نمی‌کند؛ قفل تقدم هم‌نیاز فقط با علامت معتبر همان گروه باز می‌شود.
 - پیشرفت فقط `sessionStorage` همین مرورگر است؛ ادعای ثبت واقعی، همگام‌سازی میان دستگاه‌ها یا وضعیت رسمی دانشگاه ندارد. برای همهٔ کاربران، احتمالاً نیاز است گروه‌های قبلاً علامت‌خورده را **یک‌بار دوباره تأیید کنند**.
 - تست: `tests/registration-progress.test.ts` و `tests/registration-quick-ui.test.tsx`. QA واقعی روی گوشی/آموزشیار همچنان باقی است.
+
+## Isolate unresolved corequisite chains
+
+A circular corequisite chain must not disable manual quick copy for unrelated, otherwise eligible courses. The queue still flags that it contains an unresolved rule and keeps both the cycle and all courses that depend on it unavailable for quick copy. This does not change eligibility, waive dependencies, or submit registration.

@@ -85,6 +85,26 @@ describe('whole-curriculum prerequisite impact — not only next semester', () =
     expect(missingTarget.valid).toBe(false);
   });
 
+  it('reports malformed stored prerequisite expressions without ranking or throwing', () => {
+    const malformed: unknown[] = [
+      null, {type:'GROUP',operator:'AND',operands:[]},
+      {type:'GROUP',operator:'XOR',operands:[course('A')]},
+      {type:'GROUP',operator:'OR',operands:[course('A'),null]},
+      {type:'GROUP',operator:'AND',operands:{courseId:'A'}},
+      {type:'COURSE',courseId:' '},
+    ];
+    for (const expression of malformed) {
+      const bad = rule('bad',expression as AcademicRuleNode,'B');
+      const result = analyzeCurriculumDependencies('chart-A',['A','B'],[bad]);
+      expect(result.valid).toBe(false);
+      expect(result.edges).toEqual([]);
+      expect(result.insights).toEqual([]);
+      expect(result.errors.join(' ')).toContain('ساختار');
+    }
+    const ignored = rule('foreign',null as unknown as AcademicRuleNode,'B','PREREQUISITE','chart-B');
+    expect(analyzeCurriculumDependencies('chart-A',['A','B'],[ignored]).valid).toBe(true);
+  });
+
   it('marks OR branches as possible influence and deduplicates equal edges', () => {
     const choice: AcademicRuleNode = {
       type:'GROUP',operator:'OR',operands:[course('A'),course('B')],

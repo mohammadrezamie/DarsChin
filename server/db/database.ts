@@ -449,13 +449,13 @@ this.isInitialized = true;
     const relevantCourses = this.courses.filter((c) => currCourseIds.has(c.id));
     const totalCurriculumUnits = relevantCourses.reduce((sum, c) => sum + (c.units || 0), 0);
 
-    // Passed courses for this user (excluding failed or absent attempts)
+    // مانند کارنامه و موتور صلاحیت، برچسب قبولی به‌تنهایی نمرهٔ زیر حد را معتبر نمی‌کند.
     const passed = this.studentPassedCourses.filter(
       (sp) =>
         sp.userId === userId &&
         sp.status !== 'FAILED' &&
         sp.status !== 'ABSENT' &&
-        (sp.status === 'PASSED' || sp.grade === undefined || sp.grade >= 10)
+        (sp.grade === undefined || sp.grade >= 10)
     );
     const passedCourseIds = new Set(passed.map((p) => p.courseId));
     const passedUnits = relevantCourses

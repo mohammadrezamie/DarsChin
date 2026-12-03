@@ -246,3 +246,59 @@ describe('نیازسنجی واقعی با فرم‌ساز سفارشی و حر�
     expect(response.body.data.answers).toEqual({});
   });
 });
+
+describe('course demand publication eligibility', () => {
+  const changeStatus = (id: string, status: 'OPEN' | 'CLOSED') =>
+    request(app).put('/api/demand/surveys/' + id + '/status')
+      .set('Authorization', manager).send({status});
+
+  const studentCanSee = async (id: string) => {
+    const list = await request(app).get('/api/demand/surveys').set('Authorization', student);
+    expect(list.status).toBe(200);
+    return list.body.data.some((survey: {id: string}) => survey.id === id);
+  };
+
+  it('lets managers prepare a survey on a draft chart but blocks publication until activation', async () => {
+    chart.status = 'draft';
+    const created = await create();
+    expect(created.status).toBe(201);
+    const id = created.body.data.id;
+    const auditCount = db.auditLogs.length;
+    expect((await changeStatus(id, 'OPEN')).status).toBe(409);
+    expect(db.demandSurveys.find(survey => survey.id === id)?.status).toBe('DRAFT');
+    expect(db.auditLogs).toHaveLength(auditCount);
+    expect(await studentCanSee(id)).toBe(false);
+
+    chart.status = 'active';
+    expect((await changeStatus(id, 'OPEN')).status).toBe(200);
+    expect(await studentCanSee(id)).toBe(true);
+  });
+
+  it.each(['course', 'assignment', 'term'] as const)('rejects publication when the selected %s is no longer available', async (kind) => {
+    const created = await create();
+    expect(created.status).toBe(201);
+    const id = created.body.data.id;
+    if (kind === 'course') db.courses.find(row => row.id === courseId)!.active = false;
+    if (kind === 'assignment') db.curriculumCourses.find(row => row.id === 'synthetic-form-assignment')!.active = false;
+    if (kind === 'term') db.data.academicTerms = db.academicTerms.filter(row => row.id !== termId);
+    const auditCount = db.auditLogs.length;
+    expect((await changeStatus(id, 'OPEN')).status).toBe(409);
+    expect(db.demandSurveys.find(survey => survey.id === id)?.status).toBe('DRAFT');
+    expect(db.auditLogs).toHaveLength(auditCount);
+    expect(await studentCanSee(id)).toBe(false);
+  });
+
+  it('can close an open survey but cannot reopen it after its curriculum is archived', async () => {
+    const created = await create();
+    expect(created.status).toBe(201);
+    const id = created.body.data.id;
+    expect((await changeStatus(id, 'OPEN')).status).toBe(200);
+    chart.status = 'archived';
+    expect((await changeStatus(id, 'CLOSED')).status).toBe(200);
+    const auditCount = db.auditLogs.length;
+    expect((await changeStatus(id, 'OPEN')).status).toBe(409);
+    expect(db.demandSurveys.find(survey => survey.id === id)?.status).toBe('CLOSED');
+    expect(db.auditLogs).toHaveLength(auditCount);
+    expect(await studentCanSee(id)).toBe(false);
+  });
+});

@@ -78,6 +78,24 @@ describe('manual Educationalyar registration priority queue',()=>{
     expect(queue.steps).toHaveLength(3);
     expect(queue.steps.find(s=>s.courseId==='diff')?.warnings.join(' ')).toContain('چرخه');
   });
+  it('keeps independent courses actionable when another dependency chain contains a cycle',()=>{
+    const reverse=rule('COREQUISITE','math2',{type:'COURSE',courseId:'diff'});
+    const downstream=rule('COREQUISITE','controls',{type:'COURSE',courseId:'diff'});
+    const controls=row('controls','کنترل','510044');
+    const data=input([coreq,reverse,downstream]);
+    const queue=buildRegistrationQueue({
+      ...data,
+      evaluations:[diff,math,physics,controls].map((item,i)=>({...item,rawCourseCode:String(510041+i)})),
+      selectedOfferingIds:[...data.selectedOfferingIds,'off-controls'],
+    });
+    expect(queue.hasCycle).toBe(true);
+    expect(queue.hasUnresolvedRules).toBe(true);
+    expect(queue.steps.map(step=>[step.courseId,step.ready])).toEqual([
+      ['physics',true],['diff',false],['math2',false],['controls',false],
+    ]);
+    expect(queue.steps[0].warnings).toEqual([]);
+    expect(queue.steps.find(step=>step.courseId==='controls')?.dependencyCourseIds).toEqual(['diff']);
+  });
   it('does not advertise synthetic DEMO codes as ready even when an offering is AVAILABLE',()=>{
     for(const code of ['DEMO-101','demo_test']) {
       const result=buildRegistrationQueue({
