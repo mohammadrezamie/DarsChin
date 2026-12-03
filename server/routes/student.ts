@@ -573,8 +573,48 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
     if (!plan.selectedOfferingIds.includes(offeringId)) {
       return res.json({ success: true, action: 'removed', selectedOfferingIds: plan.selectedOfferingIds });
     }
+    const remainingIds = plan.selectedOfferingIds.filter(id => id !== offeringId);
+    if (remainingIds.length > 0) {
+      const scope = curriculumForStudent(userId);
+      const selectedIds = new Set(plan.selectedOfferingIds);
+      const selectedCurrentOfferings = db.courseOfferings.filter(row =>
+        row.active && row.termId === currentTermId && row.campusId === profile.campusId && selectedIds.has(row.id)
+      );
+      // Compare only current, scoped selections. Removing stale selections must
+      // still work, even if a chart no longer exists or a dependent was already blocked.
+      if (scope && selectedCurrentOfferings.length > 1 && selectedCurrentOfferings.some(row => row.id === offeringId)) {
+        const evaluate = (ids: string[]) => evaluateStudentEligibility({
+          studentProfile: profile,
+          curriculum: scope.chart,
+          curriculumCourses: db.curriculumCourses,
+          allCourses: db.courses,
+          tracks: db.tracks,
+          academicRules: db.academicRules,
+          allowFinalSemesterPrerequisiteOverride: profile.isFinalSemesterOverride === true &&
+            db.academicSettings.finalSemesterRuleEnabled,
+          passedCourses: db.studentPassedCourses.filter(row => row.userId === userId),
+          currentOfferings: selectedCurrentOfferings,
+          plannedOfferingIdsInSameTerm: ids,
+        }).results;
+        const eligibleBefore = new Set(evaluate(plan.selectedOfferingIds)
+          .filter(row => row.canSelect && row.isEligible && row.overallStatus === 'AVAILABLE')
+          .map(row => row.offeringId));
+        const retained = new Set(remainingIds);
+        const invalidIds = evaluate(remainingIds)
+          .filter(row => retained.has(row.offeringId) && eligibleBefore.has(row.offeringId) &&
+            (row.overallStatus === 'BLOCKED_COREQUISITE' || row.overallStatus === 'BLOCKED_PREREQUISITE'))
+          .map(row => row.offeringId);
+        if (invalidIds.length > 0) {
+          return res.status(409).json({
+            success: false,
+            error: 'حذف این گروه شرط اخذ هم‌زمانِ یک یا چند درس باقی‌مانده را نقض می‌کند. ابتدا درس وابسته را از برنامه بردارید.',
+            invalidIds,
+          });
+        }
+      }
+    }
     const saved = saveStudentPlan(userId, currentTermId, draft => {
-      draft.selectedOfferingIds = draft.selectedOfferingIds.filter(id => id !== offeringId);
+      draft.selectedOfferingIds = remainingIds;
       draft.updatedAt = new Date().toISOString();
     });
     if (!saved) return res.status(503).json({ success: false, error: 'حذف گروه در برنامه ذخیره نشد.' });

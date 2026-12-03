@@ -135,3 +135,77 @@ describe('server-enforced clash safety for real course plans',()=>{
     expect(db.studentPlans).toHaveLength(0);
   });
 });
+
+describe('removing a group from an academically valid plan', () => {
+  const withRequiredCompanion = (relationshipType: 'COREQUISITE' | 'PREREQUISITE' = 'COREQUISITE') => {
+    db.data.academicRules = [{
+      id: syntheticPrefix + 'pair', curriculumId: chartId, targetCourseId: syntheticPrefix + 'beta',
+      relationshipType, expression: { type: 'COURSE', courseId: syntheticPrefix + 'alpha' },
+    }];
+    if (relationshipType === 'PREREQUISITE') {
+      db.data.studentPassedCourses = [{
+        id: syntheticPrefix + 'failed-alpha', userId, courseId: syntheticPrefix + 'alpha',
+        status: 'FAILED', grade: 8, passedAt: new Date().toISOString(),
+      }];
+    }
+  };
+  const savePair = () => authReq('put', '/plan').send({
+    selectedOfferingIds: [syntheticPrefix + 'alpha', syntheticPrefix + 'beta-alternative'],
+  });
+  const remove = (id: string) => authReq('post', '/plan/select').send({
+    action: 'remove', offeringId: syntheticPrefix + id,
+  });
+
+  it.each(['COREQUISITE', 'PREREQUISITE'] as const)(
+    'rejects removal of a companion currently satisfying a %s and preserves both groups',
+    async (ruleType) => {
+      withRequiredCompanion(ruleType);
+      expect((await savePair()).status).toBe(200);
+      const original = JSON.stringify(db.studentPlans);
+      const rejected = await remove('alpha');
+      expect(rejected.status).toBe(409);
+      expect(rejected.body.invalidIds).toEqual([syntheticPrefix + 'beta-alternative']);
+      expect(JSON.stringify(db.studentPlans)).toBe(original);
+      expect((await remove('beta-alternative')).status).toBe(200);
+      expect((await remove('alpha')).body.selectedOfferingIds).toEqual([]);
+    },
+  );
+
+  it('lets the student remove a companion that has since been passed', async () => {
+    withRequiredCompanion();
+    expect((await savePair()).status).toBe(200);
+    db.data.studentPassedCourses = [{
+      id: syntheticPrefix + 'passed-alpha', userId, courseId: syntheticPrefix + 'alpha',
+      status: 'PASSED', grade: 15, passedAt: new Date().toISOString(),
+    }];
+    const response = await remove('alpha');
+    expect(response.status).toBe(200);
+    expect(response.body.selectedOfferingIds).toEqual([syntheticPrefix + 'beta-alternative']);
+  });
+
+  it('permits cleanup when a selected companion has become inactive', async () => {
+    withRequiredCompanion();
+    expect((await savePair()).status).toBe(200);
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.active = false;
+    const response = await remove('alpha');
+    expect(response.status).toBe(200);
+    expect(response.body.selectedOfferingIds).toEqual([syntheticPrefix + 'beta-alternative']);
+  });
+  it('lets the student remove one alternative when a selected OR companion still satisfies the rule', async () => {
+    withRequiredCompanion();
+    db.data.academicRules[0].expression = {
+      type: 'GROUP', operator: 'OR', operands: [
+        { type: 'COURSE', courseId: syntheticPrefix + 'alpha' },
+        { type: 'COURSE', courseId: syntheticPrefix + 'gamma' },
+      ],
+    };
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'gamma')!.examDate = undefined;
+    expect((await authReq('put', '/plan').send({
+      selectedOfferingIds: ['alpha', 'beta-alternative', 'gamma'].map(id => syntheticPrefix + id),
+    })).status).toBe(200);
+    const response = await remove('alpha');
+    expect(response.status).toBe(200);
+    expect(response.body.selectedOfferingIds).toEqual(['beta-alternative', 'gamma'].map(id => syntheticPrefix + id));
+  });
+
+});
