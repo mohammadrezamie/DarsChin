@@ -10,6 +10,7 @@ import { StudentAcademicProfile, StudentPassedCourse, StudentPlan } from '../../
 import { evaluateStudentEligibility } from '../../src/domain/eligibility-engine';
 import { detectPlanConflicts } from '../../src/domain/plan-conflicts';
 import { validate } from '../middleware/validate';
+import { resolveActiveStudentTerm } from '../utils/student-term';
 import { updateProfileSchema, addPassedCourseSchema, batchPassedCoursesSchema, updatePlanSchema, planSelectSchema, updateWishlistSchema, updateJourneySchema } from '../schemas/student';
 
 export const studentRouter = Router();
@@ -308,12 +309,7 @@ studentRouter.delete('/passed-courses/:id', authenticate, (req: AuthenticatedReq
 // never counted as registered offerings, and cannot bypass academic eligibility.
 function currentStudentTerm(userId: string): string | null {
   const profile = db.studentProfiles.find(row => row.userId === userId);
-  if (profile?.currentTermId) {
-    // Do not redirect an explicitly chosen but stale term to another plan.
-    return db.academicTerms.some(term => term.id === profile.currentTermId && term.active)
-      ? profile.currentTermId : null;
-  }
-  return db.academicTerms.find(term => term.isCurrent && term.active)?.id ?? null;
+  return resolveActiveStudentTerm(profile?.currentTermId, db.academicTerms)?.id ?? null;
 }
 function curriculumForStudent(userId: string) {
   const profile = db.studentProfiles.find(row => row.userId === userId);

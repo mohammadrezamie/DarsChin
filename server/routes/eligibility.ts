@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth';
+import { resolveActiveStudentTerm } from '../utils/student-term';
 import { evaluateStudentEligibility } from '../../src/domain/eligibility-engine';
 import { generateCourseRecommendations } from '../../src/domain/recommendation-engine';
 
@@ -64,12 +65,12 @@ eligibilityRouter.post('/evaluate', authenticate, (req: AuthenticatedRequest, re
     const curriculum = curricula[0];
 
     // Filter relevant offerings for the term and campus
-    const currentTermId = profile.currentTermId || db.academicTerms.find((t) => t.isCurrent)?.id;
-    if (!currentTermId || !db.academicTerms.some((term) => term.id === currentTermId)) {
-      return res.status(400).json({ success: false, error: 'نیمسال معتبر برای پروندهٔ شما ثبت نشده است.' });
+    const term = resolveActiveStudentTerm(profile.currentTermId, db.academicTerms);
+    if (!term) {
+      return res.status(400).json({ success: false, error: 'نیمسال فعال برای پروندهٔ شما ثبت نشده است.' });
     }
     const relevantOfferings = db.courseOfferings.filter(
-      (o) => o.termId === currentTermId && o.campusId === profile.campusId && o.active
+      (o) => o.termId === term.id && o.campusId === profile.campusId && o.active
     );
 
 
@@ -118,7 +119,7 @@ eligibilityRouter.post('/evaluate', authenticate, (req: AuthenticatedRequest, re
           profile,
           curriculum,
           academicLimits,
-          term: db.academicTerms.find((t) => t.id === currentTermId),
+          term,
           campus: db.campuses.find((c) => c.id === profile.campusId),
           major: db.majors.find((m) => m.id === profile.majorId),
           tracks: db.tracks.filter((t) => t.majorId === profile.majorId),

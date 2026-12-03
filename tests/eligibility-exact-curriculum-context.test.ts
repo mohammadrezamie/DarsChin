@@ -97,6 +97,35 @@ describe('student-specific curriculum and campus isolation', () => {
       o.offeringId === 'synthetic-foreign-campus-offering')).toBe(false);
   });
 
+  it('does not present archived-term offerings as eligible even when a new current term exists', async () => {
+    const term = db.academicTerms[0];
+    db.data.academicTerms = [
+      { ...term, active: false, isCurrent: false },
+      { ...term, id: 'synthetic-new-current-term', active: true, isCurrent: true },
+    ];
+    const result = await evaluate();
+    expect(result.status).toBe(400);
+    expect(result.headers['cache-control']).toBe('no-store');
+    expect(result.body.data).toBeUndefined();
+    const planner = await request(app).get('/api/student/plan').set('Authorization', auth);
+    expect(planner.status).toBe(409);
+  });
+
+  it('uses the same active fallback term in evaluations and the current planner', async () => {
+    const term = db.academicTerms[0];
+    db.studentProfiles[0].currentTermId = null;
+    db.data.academicTerms = [
+      { ...term, id: 'synthetic-inactive-current', active: false, isCurrent: true },
+      { ...term, active: true, isCurrent: true },
+    ];
+    const result = await evaluate();
+    const planner = await request(app).get('/api/student/plan').set('Authorization', auth);
+    expect(result.status).toBe(200);
+    expect(planner.status).toBe(200);
+    expect(result.body.data.context.term.id).toBe(term.id);
+    expect(result.body.data.context.term.id).toBe(planner.body.data.termId);
+  });
+
   it('rejects a stale term ID rather than silently falling back to a sample term', async () => {
     db.studentProfiles[0].currentTermId = 'synthetic-missing-term';
     expect((await evaluate()).status).toBe(400);

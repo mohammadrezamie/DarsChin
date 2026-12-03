@@ -23,3 +23,7 @@ No new Islamic Azad University general-education rules for continuous nonmedical
 ## Active curriculum paths in recommendations
 
 Recommendation rankings use prerequisite paths through active catalog courses and active assignments in the selected curriculum. An inactive course or assignment does not count toward priority and does not connect the recommendation to later courses through a stale rule. Fully active paths and the treatment of previously passed courses are unchanged. This corrects recommendation evidence only; it does not change eligibility, academic rules, or official registration.
+
+## An active term is required for eligibility and planning
+
+Eligibility reports and the current planner resolve the same active term. An explicitly selected missing or archived term does not generate an offering report and never silently falls back to another term. If the student has no explicit term, both flows look only for a term that is current and active. This does not change recommendation ranking, academic rules, or official registration.
