@@ -48,9 +48,9 @@ export function normalizedExamDay(raw?: string | null): string | null {
   return year + '/' + month.padStart(2, '0') + '/' + day.padStart(2, '0');
 }
 
-/** Only reject a known identical exam start; same-day different times remain warnings in the UI. */
-function scheduledExam(offering: ScheduleOffering) {
-  const text = toLatin((offering.examDate || '').trim()).replace(/\s+/g, ' ');
+/** Read the announced local exam start without guessing a clock when none is comparable. */
+export function normalizedExamStart(raw?: string | null): { date: string; minute: number } | null {
+  const text = toLatin((raw || '').trim()).replace(/\s+/g, ' ');
   const date = normalizedExamDay(text);
   const hasLocalTimestampSeparator = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T/.test(text);
   // Only a local, minute-precision start is comparable to timetable clock text.
@@ -80,7 +80,7 @@ export function detectPlanConflicts(offerings: ScheduleOffering[]): PlanConflict
           description: 'دو کلاس انتخاب‌شده در یک روز و ساعت هم‌پوشانی دارند.',
         });
       }
-      const aExam = scheduledExam(a), bExam = scheduledExam(b);
+      const aExam = normalizedExamStart(a.examDate), bExam = normalizedExamStart(b.examDate);
       if (aExam && bExam && aExam.date === bExam.date &&
           aExam.minute === bExam.minute) {
         conflicts.push({
