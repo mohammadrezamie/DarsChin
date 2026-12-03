@@ -13,7 +13,6 @@
     "docs/CHANGELOG.md",
     "docs/CORE_ACADEMIC_DELIVERY_20261102_FA.md",
     "docs/DEVELOPMENT.md",
-    "docs/DEVELOPMENT_LEVELS.md",
     "docs/DURABLE_DATABASE_GATE_FA.md",
     "docs/EDUCATIONALYAR_IMPORT_REVIEW_FA.md",
     "docs/EDUCATIONALYAR_REGISTRATION_FA.md",
@@ -40,7 +39,6 @@
     "docs/REGISTRATION_QUEUE_MOBILE_UX_20261028_FA.md",
     "docs/REPOSITORY_AUDIT.md",
     "docs/REPOSITORY_MAINTENANCE.md",
-    "docs/REPOSITORY_STRUCTURE_FA.md",
     "docs/ROOT_REGISTRATION_IDENTITY_GATE_FA.md",
     "docs/RTL_VISUAL_QA_FA.md",
     "docs/SECURITY.md",
@@ -57,7 +55,6 @@
     "docs/VERIFIED_REGISTRATION_FA.md",
     "docs/VISUAL_IDENTITY_TURQUOISE_SAFFRON_20261102_FA.md",
     "docs/VPS_SHARED_DOMAIN_FA.md",
-    "extension/README.md",
-    "scripts/legacy/README.md"
+    "extension/README.md"
   ]
 }

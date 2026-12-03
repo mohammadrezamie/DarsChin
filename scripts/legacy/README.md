@@ -1,7 +1,7 @@
-# اسکریپت‌های قدیمیِ بازنشسته ــ بازیابی و اجرا ممنوع
+# Retired scripts: do not restore or execute
 
-در نسخه‌های قدیمی پروژه ۲۲ اسکریپت یک‌بارمصرف وجود داشت که برخی از آن‌ها اطلاعات احراز هویت را به‌شکل ثابت در کد نگه می‌داشتند یا مقادیر حساس را چاپ می‌کردند. این فایل‌های اجرایی از درخت سورس فعلی کنار گذاشته شده‌اند و **دیگر ابزار رسمی ساخت، آزمون، استقرار یا بازیابی نیستند**.
+Earlier versions contained 22 one-off scripts. Some embedded authentication information or printed sensitive values. Their executable files were removed from current source and are no longer supported for build, test, deployment, or recovery.
 
-ممکن است در کامیت‌ها و ارجاع‌های PR قدیمی، نسخهٔ این فایل‌ها باقی مانده باشد. حذف از `main` به‌تنهایی تاریخچه را پاک نمی‌کند و کلید افشاشده را بی‌اعتبار نمی‌سازد.
+Old commits and pull request refs may still contain copies. Removing a file from `main` does not erase the history or invalidate a disclosed credential.
 
-**ممنوع است:** اجرای دوبارهٔ اسکریپت تاریخی، برگرداندن رمزهای قبلی یا انتشار آن‌ها در Issue و مستندات. به‌جای آن از آزمون‌های ساختگیِ نگهداری‌شده در `tests/` و اعتبارنامه‌های تازه و خصوصی برای هر نصب استفاده کنید. رسیدگی تاریخی در [Issue شمارهٔ ۴](https://github.com/mohammadrezamie/DarsChin/issues/4) پیگیری می‌شود.
+Do not run the historical scripts, restore old credentials, or publish them in issues or documentation. Use the maintained synthetic tests in [the test directory](../../tests/) and fresh private credentials for each installation. [Issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) tracks historical remediation.

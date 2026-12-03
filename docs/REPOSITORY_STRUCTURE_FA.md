@@ -1,48 +1,46 @@
-# ساختار و نظافت مخزن درس‌چین
+# DarsChin repository structure and upkeep
 
-## اصل
-مخزن باید هم برای توسعهٔ مرحله‌ای و هم نصب سریع VPS قابل خواندن باشد؛ بدون وابستگی به ریپوی تکین. تغییرات در `main` ثبت می‌شوند؛ شاخه‌های آزمایشی تنها در صورت ضرورت کوتاه‌مدت و پس از ادغام قابل حذف‌اند.
+The repository supports incremental development and isolated VPS installation without depending on Tekin. Changes land on `main` through review. Short-lived experimental branches can be removed after integration when appropriate.
 
-## پوشه‌های مرجع
+## Authoritative directories
 
-| مسیر | مسئولیت |
+| Path | Responsibility |
 | --- | --- |
-| `src/components/` و `src/pages/` | UI فارسی React، فرم‌ها، موبایل، پنل‌ها |
-| `src/domain/` | منطق خالص انتخاب واحد، نیازسنجی، چارت و پیشنهاد |
-| `src/demo/` | داده و API مصنوعی در حافظه/مرورگر؛ بدون احراز هویت یا ارسال پیام واقعی |
-| `server/routes/` | API احراز هویت، دانشجو، مدیر، نیازسنجی، پیامک |
-| `server/auth/`, `server/security/`, `server/sms/` | حفاظت حساب، Turnstile و فرستندهٔ مرکزی نیازپرداز |
-| `server/db/` | داده و migration حافظه/JSON؛ آماده‌سازی برای دیتابیس رابطه‌ای در مقیاس دانشگاه |
-| `extension/` و `mock-educational-system/` | افزونه و شبیه‌ساز آموزشیار؛ مستقل از هسته |
-| `tests/` | تست‌های واحد/یکپارچگی/رگرسیون |
-| `scripts/` | دستورهای **فعال** نصب، ساخت و smoke؛ `scripts/legacy/` آرشیو ابزار یک‌باره |
-| `deploy/`، `compose.yaml` و `Dockerfile` | VPS، پراکسی، TLS، env خصوصی و پایداری داده |
-| `docs/` | تصمیم‌ها، قوانین تأییدنشده، امنیت، گزارش و برنامهٔ توسعه |
+| `src/components/`, `src/pages/` | Persian React interface, forms, mobile experience, and workspaces |
+| `src/domain/` | Pure scheduling, surveys, curriculum, and recommendation logic |
+| `src/demo/` | Synthetic browser data and API without real authentication or outbound messaging |
+| `server/routes/` | Authentication, student and admin access, surveys, and messaging APIs |
+| `server/auth/`, `server/security/`, `server/sms/` | Account protections, Turnstile, and the central Niazpardaz sender |
+| `server/db/` | In-memory and JSON storage and migrations; university-scale relational storage is separate work |
+| `extension/`, `mock-educational-system/` | Extension and Educationalyar simulator, separate from the core |
+| `tests/` | Unit, integration, and regression tests |
+| `scripts/` | Active install, build, and smoke commands; [retired scripts](../scripts/legacy/README.md) are not runnable tools |
+| `deploy/`, `compose.yaml`, `Dockerfile` | VPS, proxy, TLS, private environment, and durable storage |
+| `docs/` | Decisions, unverified rules, security, reports, and development plans |
 
-## پاک‌سازی انجام‌شده
+## Recorded cleanup
 
-- ۲۲ اسکریپت پراکندهٔ `fix_*`، `test_*`، `update_*` و ابزارهای یک‌باره با **حفظ باینری/محتوا و تاریخچه** به `scripts/legacy/` منتقل شدند؛ هیچ ابزار فعالی که در `package.json` ثبت شده نبود. آرشیو «قابل اجرا در production» نیست.
-- دستورهای رسمی فقط `bun run dev`، `bun run verify`، `bun run test`، `bun run lint`، `bun run build` و `bun run smoke:api` هستند. **آرشیو برای مستندسازی تاریخی است، نه اجرای تصادفی.**
-- `src/components/AdminSmsCenter.tsx`، `src/components/GuestHumanCheck.tsx`، `server/sms/service.ts` و `server/security/turnstile.ts` در شاخه‌های مسئولیت جدا قرار گرفتند.
-- یک تست استاتیک مستقل برای بازنگشتن `fix_*` و `test_*` به ریشه اضافه شد.
+- Twenty-two scattered `fix_*`, `test_*`, `update_*`, and other one-off scripts were initially moved to `scripts/legacy/` with their contents and history preserved. None were active in `package.json`; the archive was never a production runbook. See the later removal below.
+- The recorded active commands were `bun run dev`, `bun run verify`, `bun run test`, `bun run lint`, `bun run build`, and `bun run smoke:api`. For the complete current set, use `package.json`.
+- `src/components/AdminSmsCenter.tsx`, `src/components/GuestHumanCheck.tsx`, `server/sms/service.ts`, and `server/security/turnstile.ts` were separated by responsibility.
+- A static check guards against reintroducing root-level `fix_*` and `test_*` scripts.
 
-## بدهی‌های باقی‌مانده که نباید بی‌محابا حذف شوند
+## Risks that require deliberate changes
 
-- **`data/darschyn-db.json` قبلاً در Git ردیابی شده است.** صرف وجود `.gitignore` آن را از تاریخچه حذف نمی‌کند. قبل از untrack باید هر نصب احتمالی را بررسی و نسخهٔ سالم را به مسیر پایدار خارج checkout منتقل کرد. حذف مستقیم فایل در Git ممکن است هنگام deploy نادرست دیتای زنده را پاک کند. هیچ دادهٔ واقعی دانشجو نباید به Git برگردد؛ ارزیابی مهاجرت/چرخش اسرار سابق لازم است.
-- ZIP افزونه در ریشه از مسیر قدیمی آمده و تولید نسخهٔ جدید توسط `scripts/package-extension.cjs` انجام می‌شود. قبل از انتقال یا حذف آن، مرجع دانلود/بیلد را تست کن.
-- چند پیش‌نویس PR قدیمی باقی‌اند. تغییرات مهم روی main جداگانه آورده شده‌اند؛ ادغام دسته‌جمعی بدون diff review و CI انجام نشود.
-- انتقال پایگاه‌دادهٔ تک‌فرایندی به پایگاه‌دادهٔ تراکنشی، با قید یکتا روی نیازسنجی و مجوزها، مرحلهٔ قبل از توسعه برای همهٔ دانشگاه است.
+- `data/darschyn-db.json` was previously tracked. Ignoring it does not remove history. Verify installations and move valid data to durable storage outside the checkout before changing tracking; a poorly configured deployment could delete live data otherwise. Never recommit real student data. Review migration and prior credential rotation separately.
+- The root extension ZIP is a legacy download path. `scripts/package-extension.cjs` builds new artifacts. Verify build and download references before moving or removing the ZIP.
+- Review old draft PRs separately. Never merge them in bulk without reviewing their diffs and running checks. Some important changes landed separately on main.
+- Move from single-process storage to a transactional database with uniqueness guarantees before scaling surveys and permissions to the whole university.
 
-## کنترل هر تغییر
+## Checks for each change
 
-1. مطمئن شو پوشهٔ مسئولیت صحیح انتخاب شده و secret/data/ZIP جدید ناخواسته commit نشده است.
-2. `bun run repo:check` را اجرا کن (فقط ساختار، نه تست اجرایی)؛ سپس `bun run verify` و تست مرورگر.
-3. نصب VPS همیشه از SHA مشخص و با پشتیبان/rollback جدا برای درس‌چین باشد.
-4. از ریپوی تکین فقط الگوی مستند خوانده شده؛ نوشته، commit، secret یا تغییر در تکین ممنوع است.
+1. Place work in the appropriate directory and avoid committing new secrets, runtime data, or unexpected ZIP artifacts.
+2. Run `bun run repo:check` for layout, `bun run verify` for code, and the browser tests appropriate to the change.
+3. VPS installation must use an exact SHA and its own DarsChin backup and rollback, separate from other systems.
+4. Only documented patterns were read from Tekin. Do not write to that repository or reuse its secrets.
 
+## Public source cleanup, November 1, 2026
 
-## پاک‌سازی فوری سورس عمومی — ۱ نوامبر ۲۰۲۶
+The 22 obsolete executables were removed from `scripts/legacy/` because some contained hardcoded credentials or printed sensitive environment values. Supported tools remain in `scripts/` and `tests/`. `bun run repo:public-check` prevents executable files from returning to the retired directory. Its README is the only notice that remains.
 
-۲۲ اسکریپت اجراییِ منسوخ از `scripts/legacy/` حذف شدند؛ چند فایل رمزهای ثابت و دستور چاپ رمز محیط را در خود داشتند. مسیرهای فعال تست و ساخت در `scripts/` و `tests/` باقی‌اند. گیت `repo:public-check` از بازگرداندن فایل اجرایی به `scripts/legacy/` جلوگیری می‌کند. `scripts/legacy/README.md` تنها اطلاعیهٔ باقی‌مانده است.
-
-این کار صرفاً حذف از HEAD است، **نه پاک‌شدن تاریخچهٔ Git، PR refs، Forkها یا نسخ قدیمی**؛ اعتبارنامه‌های مرتبط با فایل‌های منتشرشده باید باطل/تعویض شوند و تاریخچه جداگانه رسیدگی شود.
+Removing files from HEAD does not purge Git history, pull request refs, forks, or existing copies. Revoke or rotate credentials associated with the published files separately from history remediation.
