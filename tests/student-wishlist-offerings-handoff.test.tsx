@@ -94,6 +94,9 @@ describe('wishlist-to-offerings student handoff', () => {
     expect(file).toContain('basketOfferingCoverage');
     expect(file).toContain('orderedBasketOfferings');
     expect(file).toContain('onToggleScheduleOffering');
+    expect(file).toContain('aria-label="کد برای کپی دستی"');
+    expect(file).toContain('value={activeNotice.codes}');
+    expect(file).toContain('currentRequest === copyRequest.current');
     expect(source('src/components/StudentDashboard.tsx')).toContain('handleToggleScheduleOffering');
   });
 });
