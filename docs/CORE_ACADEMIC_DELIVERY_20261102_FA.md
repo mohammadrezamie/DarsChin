@@ -1,37 +1,37 @@
-# وضعیت واقعی قابلیت‌های اصلی درس‌چین — ۲ نوامبر ۲۰۲۶
+# DarsChin core academic capabilities: recorded delivery status
 
-## درخواست مالک و اولویت جدید
+November 2, 2026.
 
-درخواست صریح: به‌جای اصلاحات کوچک تکراری، **مدیریت چارت دانشگاه/مقطع/رشته/ورودی، جریان درس→استاد، برنامه‌ساز با کمترین روز/زمان و استاد بهتر، برنامه‌ریزی تا فارغ‌التحصیلی** در اولویت باشند.
+The owner prioritized chart administration by university, degree, major and cohort; course-to-instructor selection; compact scheduling with instructor preferences; and planning across the path to graduation over repetitive minor fixes.
 
-### آنچه قبل از این تغییر واقعاً در کد بوده
-- فرم ساخت چارت برای دانشگاه، واحد، مقطع، رشته و ورودی؛ جداول اتصال درس و پیش/هم‌نیاز در پنل مدیریت و API دارای مجوز. **فعال‌سازی مشخص در همان صفحه ناقص بود**؛ یک پیش‌نویس ساخته می‌شد اما مسیر انتشار کاربرپسند نبود.
-- انتخاب ابتدا درس، سپس استاد و گروه‌های جایگزین و صف مشترک: پیاده شده، نیازمند آزمون مرورگری و شفاف‌سازی باقی‌مانده.
-- موتور پیشنهاد شفاف بر اساس **تمام زنجیرهٔ دروس وابسته تا پایان چارت** در `src/domain/recommendation-engine.ts` وجود دارد، اما این **به معنای ساخت نقشهٔ جامع ترم‌به‌ترم تا فارغ‌التحصیلی نیست**.
-- رتبه‌بندی معلمان `src/domain/teacher-ratings.ts` فقط دادهٔ مصنوعی مرورگر را دارد؛ اتصال امتیاز واقعی استادان و سازوکار اطمینان/حریم خصوصی **تکمیل نشده**.
-- برنامه‌ساز خودکار برای سقف ۲/۳/۴/۵ روز **وجود نداشت**.
+## What existed before the change
 
-### تغییر جدید این PR
-۱. ایجاد موتور جستجوی محدود و قطعی `src/domain/smart-schedule.ts` بر مبنای گروه‌های واجد صلاحیت، زمان کلاس معتبر، تداخل کلاس و شروع امتحان، سقف روزهای حضور و ترجیح استاد خود دانشجو؛ برای سرعت موبایل تعداد حالت‌ها محدود است و هیچ نتیجه‌ای **اثبات عدم امکان قطعی** نیست.
-۲. رابط ساخت ۲ تا ۵ روزه در **مرحله دوم همان گردش درس→استاد و صف مشترک**؛ پیش‌نمایش قابل فهم و **دکمه تأیید مجزا**. ذخیرهٔ یکجای پیشنهاد در API واقعی برنامه با کنترل کامل سرور انجام می‌شود؛ هیچ ثبت خودکار آموزشیار رخ نمی‌دهد. انتخاب‌های سابق خارج از سبد بی‌اجازه حذف نمی‌شوند؛ اگر مانع ترکیب شوند، سرور کل پیشنهاد را رد می‌کند.
-۳. در مدیریت چارت، نشان دادن تعداد درس‌ها و روابط و دکمهٔ انتشار پیش‌نویس پس از تأیید مدیر. سرور انتشار بدون درس فعال و وجود چارت فعال دیگر در همان دانشگاه/واحد/مقطع/رشته/ورودی را رد می‌کند و در خطای ذخیره، تغییر وضعیت را برمی‌گرداند.
-۴. تست الگوریتم، یکپارچگی API انتشار، و تست حفظ اطلاعات؛ لندینگ، دمو و سرور مستقر فعلی تغییر نمی‌کنند.
+- The administration panel and authorized API could create draft charts by university, campus, degree, major and cohort and manage course and prerequisite/corequisite assignments. The on-page publishing flow was incomplete.
+- Course-first selection, instructor and fallback groups, and the shared manual registration queue existed and needed browser validation and clearer guidance.
+- `src/domain/recommendation-engine.ts` ranked courses using the full dependency chain, but this was not yet a semester-by-semester graduation plan.
+- `src/domain/teacher-ratings.ts` used synthetic browser data only. Real instructor data, validation and privacy mechanisms were incomplete.
+- The two-to-five-day automated scheduler did not yet exist.
 
-### کارهای باقیمانده (P0/P1، **انجام‌شده تلقی نشوند**)
-- **P0:** تکمیل و آزمون سرتاسری پنل مدیریت چارت: فیلترهای آبشاری دقیق واحد/دانشکده/رشته/مقطع/گرایش/ورودی، مدیریت پیش‌نیاز و چارت، نشر/آرشیو/نسخه، بررسی موبایل، داده‌های ایرانی واقعی.
-- **P0:** نقشهٔ درسی ترم‌به‌ترم و مسیر کل فارغ‌التحصیلی بر اساس تمام چارت؛ اطلاعات پاس‌شده، شرایط هر ترم و قواعد رسمی اثبات‌شده.
-- **P1:** نظام اعتبارسنجی واقعی «بهترین استاد» با امتیازهای معنادار و شناسهٔ ثابت مدرس؛ تا آن زمان فقط ترجیح خود دانشجو مبناست و نباید رتبهٔ ساختگی نمایش داده شود.
-- **P1:** توسعه جستجوی دقیق‌تر از beam محدود برای ترکیب‌های حجیم، جلسات چندروزه و درس‌های هم‌نیاز وابسته؛ اجتناب از وعدهٔ «بهینهٔ جهانی».
-- **P0 مستقل:** تصمیم‌گیری مالک درباره «چارت معارف دانشگاه آزاد برای کارشناسی پیوستهٔ رشته‌های غیرپزشکی»؛ **قبل از توضیح و تأیید هیچ قاعدهٔ جدیدی اعمال نشود**.
+## Recorded change
 
-### گیت کیفیت
-TypeScript، Vitest و build روی SHA دقیق PR و بعد از merge، مرورگر واقعی موبایل و تست دسترسی/آزمون دمو؛ انتشار Pages/Vercel مستقل. نسخهٔ دمو فعلاً صرفاً برای مالک روشن می‌ماند و دائمی نیست.
+1. The deterministic bounded search in `src/domain/smart-schedule.ts` uses eligible groups, verified class times, class and confirmed exam-start conflicts, an attendance-day cap and the student's own instructor preferences. It caps states to keep mobile responsive; a limited search does not prove impossibility.
+2. The student can preview and explicitly confirm a two-to-five-day suggestion from the instructor stage in the shared workflow. The plan API saves it together after server checks. No registration is submitted to Educationalyar. Existing sections outside the basket are not silently deleted; if they conflict, the complete proposal is rejected.
+3. Chart administration shows counts for courses and relationships and allows explicit publication of a draft. The server rejects publishing without active courses or when another active chart exists for the same university, campus, degree, major and cohort; save failure restores the prior state.
+4. Algorithm, publication API integration and data preservation are covered. Landing, demo and the existing server were unchanged.
 
+## Open P0/P1 work at recording time
 
-## نیازمندی مستقل جدید — ۵ آذر ۱۴۰۵
+- **P0:** Complete end-to-end chart management: exact campus/faculty/major/degree/track/cohort filtering, prerequisites, publication, archive, versions, mobile checks and valid Iranian data.
+- **P0:** Build a semester-by-semester path from the full chart, passed credits, term constraints and verified official rules.
+- **P1:** Verify real instructor identity and published ratings. Use only a student's own preference until then; do not make up ratings.
+- **P1:** Improve large searches and support multi-day and corequisite-linked groups. Do not claim global optimality.
+- **Independent P0:** Await owner clarification and formal approval before enabling any new Islamic Azad University general-education rules for continuous nonmedical undergraduate degrees.
 
-الگوچین مدیر گروه برای ورودی جدید، مستقل از برنامه‌ریز شخصی دانشجو، به درخواست مالک در [طرح الگوچین](ADMIN_COHORT_PATTERN_PLANNER_FA.md) و [Issue #138](https://github.com/mohammadrezamie/DarsChin/issues/138) ثبت شد. تعریف بستهٔ دروس، کمینه‌کردن روزهای حضور و کنترل تداخل همهٔ جلسات؛ وضعیت فقط طراحی و نیازمندی، نه قابلیت موجود.
+Run TypeScript, Vitest and build on the exact PR and merge commits; check real mobile browsers, access and demo behavior. Verify Pages/Vercel independently. At recording time the demo remained a temporary owner tool.
 
+## Separate department planning requirement
+
+On 5 Azar 1405, [the cohort pattern design](ADMIN_COHORT_PATTERN_PLANNER_FA.md) and [issue #138](https://github.com/mohammadrezamie/DarsChin/issues/138) recorded the owner's request for a separate department planner: required courses, minimal physical attendance days, and clashes across all sessions. At this checkpoint it was a requirement, not a shipped feature.
 
 ## Personal schedule ranking fix (December 2, 2026)
 

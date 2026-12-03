@@ -1,23 +1,24 @@
-# انطباق چارت دانشجو و اهمیت دروس باقی‌مانده — ۱ نوامبر ۲۰۲۶
+# Exact student curriculum and future-course significance
 
-## ایراد و دامنهٔ اصلاح
+November 1, 2026.
 
-پیش‌تر ارزیابی در صورت نیافتن چارت با دانشگاه/رشته/ورودی، به اولین چارت موجود در دیتابیس رجوع می‌کرد؛ تفاوت واحد و مقطع و نسخهٔ پیش‌نویس نیز در تطبیق اولیه لحاظ نمی‌شد. این باعث امکان تحلیل بر اساس چارت **دانشجوی دیگر** می‌شد. ارائه‌های درسی نیز فقط با نیمسال پالایش می‌شدند و نه واحد دانشجو. موتور پیشنهاد به‌صورت پیش‌فرض دانشجو را «ترم سوم» فرض می‌کرد، حتی اگر چنین داده‌ای در پرونده وجود نداشت.
+## Problem and scope
 
-## رفتار اصلاح‌شده
+When university, major and cohort matching failed, evaluation could fall back to the first chart. Campus, degree and draft status were not part of the initial check. That could apply a different student's chart. Offerings were filtered only by term, not campus, and recommendations assumed semester three even when the profile did not provide it.
 
-- API فقط **یک چارت فعال** را می‌پذیرد که دانشگاه، واحد، مقطع، رشته و ورودی آن دقیقاً با پروفایل منطبق باشد. صفر نتیجه یعنی پیام قابل‌فهم برای تکمیل/اصلاح چارت؛ بیش از یک چارت فعال یعنی خطای تعارض و لزوم تعیین نسخهٔ معتبر. هیچ انتخاب دلخواه از اولین رکورد یا اعمال چارت پیش‌نویس وجود ندارد.
-- درس‌های ارائه‌شده تنها از همان نیمسال معتبر و همان واحد دانشگاهی دانشجو بررسی می‌شوند؛ نیمسال نمونهٔ ثابت جایگزین دادهٔ نامعتبر نمی‌شود.
-- خروجی ارزیابی خصوصی با `Cache-Control: no-store` محافظت می‌شود.
-- اهمیت دروس همچنان از زنجیرهٔ پیش‌نیاز **تا پایان چارت** محاسبه می‌شود، اما دروس پاس‌شدهٔ قطعی از شمار «دروس آینده» کسر می‌شوند؛ وضعیت FAILED/ABSENT یا نمرهٔ مردودی به‌عنوان پاس‌شده فرض نمی‌شود.
-- دیگر بدون اطلاعات معتبر، موقعیت «ترم سوم» به دانشجو نسبت داده نمی‌شود. رتبه‌بندی فقط نشانهٔ تحلیلی برای برنامه‌ریزی است و حکم مجوز انتخاب واحد دانشگاه نیست.
+## Corrected behavior
 
-## مرزها و تست پذیرش
+- Require exactly one active chart matching university, campus, degree, major and cohort. No match prompts a profile/chart correction; competing active charts require the valid version to be resolved. Never choose the first record or use a draft.
+- Evaluate only offerings for the student's own campus and valid term. Do not substitute a fixed synthetic term for invalid data.
+- Protect private evaluation results with `Cache-Control: no-store`.
+- Measure significance over prerequisite paths across the full chart while excluding confirmed passed courses from the future-course count. Failed, absent, or below-pass grades are not completed courses.
+- Do not infer the student's semester without valid information. Ranking is analytic guidance, not university registration permission.
 
-تست HTTP با کاربران مصنوعی، رد چارت ورودی دیگر، رد واحد/مقطع نامنطبق، رد draft و چند چارت فعال، حذف ارائهٔ واحد دیگر و نیمسال نامعتبر؛ تست مستقل اولویت مسیر تا فارغ‌التحصیلی، حذف دروس گذرانده از تاثیر زنجیره و عدم استفاده از ترم فرضی.
+## Acceptance and boundaries
 
-تا دریافت توضیح و تأیید صریح مالک، **هیچ قانون جدید مربوط به معارف دانشگاه آزاد برای کارشناسی پیوستهٔ رشته‌های غیرپزشکی** اعمال نشده است. تغییرات صرفاً دربارهٔ انتخاب دقیق چارت و نمایش شاخص‌های موجود است؛ محتوا/مقررات واقعی چارت همچنان نیازمند تأیید آموزشی است.
+Use HTTP tests with synthetic accounts to cover other cohorts, wrong campus or degree, drafts, competing active charts, other-campus offerings, and invalid terms. Independently test dependencies across the path to graduation, exclusion of passed courses from their impact, and lack of an assumed semester.
 
+No new Islamic Azad University general-education rules for continuous nonmedical undergraduate degrees apply without explicit owner clarification and approval. This change only addresses correct chart matching and existing analytic indicators. The actual standards and chart content still require academic verification.
 
 ## Active curriculum paths in recommendations
 
