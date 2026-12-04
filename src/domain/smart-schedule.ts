@@ -1,5 +1,5 @@
 import type { CourseEligibilityResult } from '../types';
-import { CLASS_WEEKDAYS, clockMinutes, detectPlanConflicts, normalizedClassDay } from './plan-conflicts';
+import { CLASS_WEEKDAYS, clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamStart } from './plan-conflicts';
 import { canPrioritizeOffering, orderedChosenCourses } from './student-flow-stage';
 
 export type PresenceDays = 2 | 3 | 4 | 5;
@@ -7,6 +7,7 @@ export type ScheduleCriterion = 'fewest-days' | 'my-teachers';
 export interface SmartScheduleOption {
   offeringIds: string[];
   offerings: CourseEligibilityResult[];
+  unverifiedExamOfferingIds: string[];
   days: string[];
   gapsMinutes: number;
   preferencePenalty: number;
@@ -109,6 +110,11 @@ export function suggestSmartSchedules(args:{
     const key=s.offeringIds.join('|');
     if(unique.has(key))return false;
     unique.add(key);return true;
-  }).slice(0,3);
+  }).slice(0,3).map(option => ({
+    ...option,
+    unverifiedExamOfferingIds: option.offerings
+      .filter(offering => !normalizedExamStart(offering.examDate))
+      .map(offering => offering.offeringId),
+  }));
   return result;
 }

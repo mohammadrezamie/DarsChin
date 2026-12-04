@@ -90,3 +90,20 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     expect(suggestSmartSchedules({...props,maxDays:3}).options).toHaveLength(1);
   });
 });
+
+describe('exam coverage of each student schedule suggestion', () => {
+  it('identifies only the suggested groups whose exam start cannot be compared', () => {
+    const result = suggestSmartSchedules({
+      ...base, evaluations: [
+        mk('known', 'math', 'شنبه', '08:00', '10:00', '۱۴۰۵/۰۱/۲۱ - ۰۸:۰۰'),
+        mk('date-only', 'physics', 'شنبه', '10:00', '12:00', '2026-04-10'),
+        mk('valid-local', 'physics', 'شنبه', '10:00', '12:00', '2026-04-10T09:00:00'),
+        mk('invalid', 'physics', 'یکشنبه', '10:00', '12:00', '2026-02-31T09:00'),
+      ],
+    });
+    const suggestions = new Map(result.options.map(option => [option.offeringIds[1], option.unverifiedExamOfferingIds]));
+    expect(suggestions.get('date-only')).toEqual(['date-only']);
+    expect(suggestions.get('invalid')).toEqual(['invalid']);
+    expect(suggestions.get('valid-local')).toEqual([]);
+  });
+});

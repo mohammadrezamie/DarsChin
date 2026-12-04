@@ -104,8 +104,16 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         <ol className="mt-2 space-y-1 text-[11px] leading-6 text-slate-700 dark:text-slate-200">
           {option.offerings.map(o=><li key={o.offeringId}>
             {o.courseName} — {o.instructor||'استاد نامشخص'}، گروه {o.groupCode}، {o.dayOfWeek} {o.startTime} تا {o.endTime}
+            {option.unverifiedExamOfferingIds.includes(o.offeringId) && (
+              <span className="block font-semibold text-amber-900 dark:text-amber-200">زمان شروع امتحان قابل بررسی نیست.</span>
+            )}
           </li>)}
         </ol>
+        {option.unverifiedExamOfferingIds.length > 0 && (
+          <p className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+            نبود تداخل امتحان‌های مشخص‌شده تأیید نشده است؛ زمان رسمی آن‌ها را جداگانه بررسی کن.
+          </p>
+        )}
         <button type="button" disabled={busy||applying} onClick={()=>void apply(option.offeringIds)}
           className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-3 text-xs font-black text-white disabled:opacity-50">
           <CheckCircle2 className="h-4 w-4"/> اعمال این ترکیب در برنامه من
