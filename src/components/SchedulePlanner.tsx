@@ -338,6 +338,9 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   };
 
   const totalConflictsCount = lectureConflicts.length + examConflicts.length;
+  const printableCount = activePlannerTab === 'priorities' ? plannedCourses.length : selectedOfferings.length;
+  const printViewLabel = activePlannerTab === 'exams' ? 'تقویم امتحانات'
+    : activePlannerTab === 'timetable' ? 'جدول هفتگی' : 'اولویت دروس';
 
   return (
     <div className="space-y-5" id="schedule-planner-container">
@@ -387,12 +390,15 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
             <button
               id="btnPrintSchedule"
-              onClick={() => window.print()}
-              className="px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-xl transition-colors text-xs flex items-center gap-1.5 font-semibold"
-              title="چاپ برنامه و تقویم امتحانات (PDF)"
+              type="button"
+              disabled={printableCount === 0}
+              onClick={() => { if (printableCount > 0) window.print(); }}
+              className="px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-xl transition-colors text-xs flex items-center gap-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label={`چاپ ${printViewLabel}`}
+              title={`چاپ ${printViewLabel} (PDF)`}
             >
-              <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">چاپ برنامه</span>
+              <Printer className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden sm:inline">چاپ {printViewLabel}</span>
             </button>
 
             <button
@@ -885,18 +891,24 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
               ساعت کلاس‌ها دقیقه‌ای و آزاد است. در موبایل روز موردنظر را انتخاب کن؛ در نمایشگر بزرگ همهٔ روزهای هفته را یک‌جا می‌بینی.
             </p>
           </div>
-          <FluidWeekTimetable
-            entries={selectedOfferings.map(item => ({
-              id: item.offeringId,
-              title: item.courseName,
-              day: item.dayOfWeek,
-              start: item.startTime,
-              end: item.endTime,
-              subtitle: `گروه ${item.groupCode} · ${item.instructor || 'استاد نامشخص'}`,
-              conflict: (conflictMap.get(item.offeringId) || []).some(message => message.includes('کلاسی')),
-            }))}
-            onRemove={onToggleScheduleOffering}
-          />
+          {selectedOfferings.length === 0 ? (
+            <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-7 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+              هنوز گروهی به برنامه اضافه نشده است. برای دیدن جدول هفتگی، ابتدا گروه‌های موردنظر را به برنامه اضافه کن.
+            </p>
+          ) : (
+            <FluidWeekTimetable
+              entries={selectedOfferings.map(item => ({
+                id: item.offeringId,
+                title: item.courseName,
+                day: item.dayOfWeek,
+                start: item.startTime,
+                end: item.endTime,
+                subtitle: `گروه ${item.groupCode} · ${item.instructor || 'استاد نامشخص'}`,
+                conflict: (conflictMap.get(item.offeringId) || []).some(message => message.includes('کلاسی')),
+              }))}
+              onRemove={onToggleScheduleOffering}
+            />
+          )}
         </div>
       )}
 

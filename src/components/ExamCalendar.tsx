@@ -25,8 +25,6 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
   const sortedDates = [...examGroups.keys()].sort();
   const formatClockPart = new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format;
 
-  if (selectedItems.length === 0) return null;
-
   return (
     <div className="bg-liquid-glass rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
       <div className="flex items-center gap-3">
@@ -43,9 +41,13 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
           </div>
       </div>
 
-      {sortedDates.length === 0 && noExam.length === 0 ? (
-        <div className="text-xs text-slate-500 py-4 text-center">هیچ درسی انتخاب نشده است.</div>
-      ) : (
+      {selectedItems.length === 0 && (
+        <p className="text-sm leading-7 text-slate-700 dark:text-slate-200">
+          برای نمایش تقویم امتحانات، ابتدا گروه‌های موردنظر را به برنامه اضافه کن.
+        </p>
+      )}
+
+      {sortedDates.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-2">
           {sortedDates.map(key => {
             const { day, items } = examGroups.get(key)!;
