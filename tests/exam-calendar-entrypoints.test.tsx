@@ -47,6 +47,25 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(calendar).not.toContain('Synthetic Overflow');
     expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(3);
   });
+  it('round-trips long bilingual calendar fields without splitting UTF-8 characters', () => {
+    const title = 'آزمایشگاه معماری کامپیوتر؛ Computer Architecture, Lab 🧪 '.repeat(3).trim();
+    const instructor = 'نام خانوادگی, Family;Name' + '\n' + 'گروه دوم';
+    const raw = '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰';
+    const calendar = generateExamsICS([{ ...event('long-local-title', raw), courseName: title, instructor }]);
+    const lines = calendar.split('\r\n');
+    expect(lines.filter(line => line.startsWith(' ')).length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    }
+    const unfolded = calendar.replace(/\r\n[ \t]/g, '');
+    const unescape = (line: string) => line.replace(/\\([nN,;\\])/g, (_, value: string) =>
+      value.toLowerCase() === 'n' ? '\n' : value);
+    const properties = unfolded.split('\r\n');
+    expect(unescape(properties.find(line => line.startsWith('SUMMARY:')) ?? '')).toBe(`SUMMARY:امتحان ${title}`);
+    expect(unescape(properties.find(line => line.startsWith('DESCRIPTION:')) ?? '')).toBe(`DESCRIPTION:تاریخ امتحان: ${raw} - استاد: ${instructor}`);
+    expect(properties).toContain('DTSTART;TZID=Asia/Tehran:20260410T090000');
+  });
+
   it('keeps date-only reminders transparent and rejects impossible calendar dates', () => {
     const calendar = generateExamsICS([
       event('Gregorian', '2026-04-10T08:30:00'),
