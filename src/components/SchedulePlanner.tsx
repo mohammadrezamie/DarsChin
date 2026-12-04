@@ -35,7 +35,10 @@ import { ExamCalendar } from './ExamCalendar';
 import { FluidWeekTimetable } from './FluidWeekTimetable';
 import { generateExamsICS, downloadICSFile } from '../utils/calendar';
 import { copyTextWithFallback } from '../utils/clipboard';
-import { detectPlanConflicts, normalizedExamDate, normalizedExamDay } from '../domain/plan-conflicts';
+import { clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamDate, normalizedExamDay } from '../domain/plan-conflicts';
+
+const formatClock = (minutes: number) =>
+  [Math.floor(minutes / 60), minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
 
 export interface PlannedCourseCardData {
   courseId: string;
@@ -144,12 +147,17 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
       const right = lookup.get(collision.offeringIds[1]);
       if (!left || !right) continue;
       if (collision.kind === 'CLASS') {
-        lConflicts.push({
-          offering1: left.courseName, offering2: right.courseName,
-          day: left.dayOfWeek, time: `${left.startTime}-${left.endTime}`,
-        });
-        note(left.offeringId, `تداخل ساعت کلاسی با درس «${right.courseName}» (${left.dayOfWeek} ساعت ${left.startTime} تا ${left.endTime})`);
-        note(right.offeringId, `تداخل ساعت کلاسی با درس «${left.courseName}» (${right.dayOfWeek} ساعت ${right.startTime} تا ${right.endTime})`);
+        const day = normalizedClassDay(left.dayOfWeek);
+        const leftStart = clockMinutes(left.startTime || '');
+        const rightStart = clockMinutes(right.startTime || '');
+        const leftEnd = clockMinutes(left.endTime || '');
+        const rightEnd = clockMinutes(right.endTime || '');
+        if (!day || leftStart === null || rightStart === null || leftEnd === null || rightEnd === null) continue;
+        const start = formatClock(Math.max(leftStart, rightStart));
+        const end = formatClock(Math.min(leftEnd, rightEnd));
+        lConflicts.push({ offering1: left.courseName, offering2: right.courseName, day, time: `${start}–${end}` });
+        note(left.offeringId, `تداخل ساعت کلاسی با درس «${right.courseName}» (${day} ساعت ${start} تا ${end})`);
+        note(right.offeringId, `تداخل ساعت کلاسی با درس «${left.courseName}» (${day} ساعت ${start} تا ${end})`);
       } else {
         const date = normalizedExamDay(left.examDate) || '';
         exactExamPairs.add(pairKey(left.offeringId, right.offeringId));
@@ -531,7 +539,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
           <ul className="text-xs space-y-1 pr-6 list-disc text-rose-800 dark:text-rose-300">
             {lectureConflicts.map((lc, idx) => (
               <li key={`lc-${idx}`}>
-                <strong>تداخل کلاسی:</strong> درس «{lc.offering1}» با درس «{lc.offering2}» در روز {lc.day} ساعت {lc.time}
+                <strong>تداخل کلاسی:</strong> درس «{lc.offering1}» با درس «{lc.offering2}» در روز {lc.day} ساعت <bdi dir="ltr">{lc.time}</bdi>
               </li>
             ))}
             {examConflicts.map((ec, idx) => (
