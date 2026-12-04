@@ -16,6 +16,7 @@ const maintained = [
   'docs/PRODUCT_GUIDE_FA.md',
   'docs/PROJECT_STATUS.md',
   'docs/CHANGELOG.md',
+  'docs/ADMIN_GRAPH_MOBILE_PRODUCT_REDESIGN_FA.md',
 ];
 
 const prose = (source: string) => source.replace(/^```[^\n]*?\n[\s\S]*?^```[^\n]*$/gm, '');
