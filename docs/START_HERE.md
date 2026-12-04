@@ -14,7 +14,7 @@ Use this English guide for current repository navigation. The [historical docume
 | --- | --- |
 | Run locally | [Local setup](../README.md#local-development) and [environment configuration](ENV_CONFIGURATION_FA.md) |
 | Contribute | [Contribution rules](../CONTRIBUTING.md), [development guide](DEVELOPMENT.md), [PR template](../.github/PULL_REQUEST_TEMPLATE.md), and [publication language](GITHUB_PUBLICATION_LANGUAGE.md) |
-| Understand the code | [Architecture](ARCHITECTURE.md) and [repository layout](REPOSITORY_STRUCTURE_FA.md) |
+| Understand the code | [Architecture](ARCHITECTURE.md), [repository layout](REPOSITORY_STRUCTURE_FA.md), and [historical design decisions](MODERN_ARCHITECTURE_TNA_INSPIRED_FA.md) |
 | Verify a change | [Local QA without Actions](QA_WITHOUT_ACTIONS_FA.md) and [repository maintenance](REPOSITORY_MAINTENANCE.md) |
 | Deploy an authorized installation | [Deployment and rollback](DEPLOYMENT.md), [self-hosting context](SELF_HOSTING_OPEN_SOURCE_FA.md), and [security policy](../SECURITY.md) |
 
