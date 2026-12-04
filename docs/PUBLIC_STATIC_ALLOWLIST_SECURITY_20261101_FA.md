@@ -1,17 +1,23 @@
-# مسدودسازی دانلود مستقیم فایل‌های غیرمجاز افزونه و محیط آزمایشی — ۱ نوامبر ۲۰۲۶
+# Public extension and demo assets: November 1, 2026 allowlist record
 
-**اصلاح امنیتی P0 در محیط Public، بدون تغییر در VPS موجود**
+**Historical security change, November 1, 2026.** This record describes the DarsChin application boundary introduced at the time. It does not certify current deployment, repository history, or any live server.
 
-## مشکل
+## Why the boundaries differ
 
-نسخهٔ قبلی ZIP افزونه را فقط با فهرست `extension/public-files.json` می‌ساخت، ولی همان سرور دو مسیر `/extension-files` و `/mock-portal-static` را با `express.static(...)` روی **کل پوشه** باز گذاشته بود. اگر در مسیر نصب نسخهٔ جدید فایل ناخواستهٔ `private.key`، `database.json`، نسخهٔ پشتیبان، خروجی build یا فایل حساس مشابه وجود داشت، HTTP مستقیم می‌توانست آن را خارج از ZIP و بدون احراز هویت ارسال کند. `dotfiles:'deny'` جلوی `private.key` یا `backup.json` را نمی‌گیرد؛ پس اتکا به آن کافی نیست.
+A download archive allowlist is not a public HTTP route allowlist. The old ZIP builder selected approved entries, while the application's static serving configuration exposed directory contents more broadly. Merely denying dotfiles does not distinguish an approved browser asset from a backup, private configuration, or server build output.
 
-## قرارداد جدید
+## DarsChin's recorded contract
 
-- **افزونه:** فقط همان نام‌هایی که به شکل صریح در `extension/public-files.json` ثبت شده‌اند، از `/extension-files/<file>` قابل دریافت‌اند. خود `public-files.json`، فایل‌های تازه/اضافی، dotfileها، فایل‌های پشتیبان و لینک‌های غیرمجاز پاسخ `404` می‌گیرند.
-- **دموی سامانهٔ آموزشی:** فقط `index.html` و نشانی ریشهٔ دموی قبلی `/mock-portal-static/` مجاز است. فایل‌های مجاور مجوز انتشار نمی‌گیرند.
-- **فرار از مسیر:** gate مستقل با بررسی مسیر واقعی filesystem، نوع فایل و symlinkهای واسط (مانند `icons` یا `fonts`) فقط فایل Regular داخل ریشهٔ حقیقی مجاز را عبور می‌دهد.
-- **ZIP مستقل:** منطق تولید ZIP در Backend و اسکریپت انتشار نیز symlink واسطِ خارج‌شونده از ریشه را رد می‌کند.
-- **تست:** در `tests/approved-static-asset-gates.test.ts` درخواست‌های واقعی HTTP به فایل‌های مجاز، `private.key`، `.env`، `database.json`، فایل‌های اضافی در fonts/icons، symlink به بیرون و صفحهٔ مجاز محیط آزمایشی اجرا می‌شوند. تست منبع تضمین می‌کند هر دو guard واقعاً در `server.ts` قبل از static نصب شده باشند.
+| Surface | Intended public content |
+| --- | --- |
+| Extension assets | Only regular files explicitly listed in `extension/public-files.json`. The manifest of allowed filenames is not itself a public extension asset. Unlisted entries are not served. |
+| Mock portal | Only the intended synthetic demo page and its supported root URL. Neighboring files are not implicitly public. |
+| Archive generation | Use the explicit public asset list, and reject links that resolve outside the approved extension root. Packaging and direct delivery have separate enforcement. |
 
-**محدودیت‌ها:** این کار دسترسیِ فعلی به تاریخچهٔ PR/GitHub refs یا فایل‌هایی که قبلاً منتشر شده‌اند را پس نمی‌گیرد. جابه‌جایی سرور، اعتبارنامه‌های قدیمی و بررسی Secret Scanning/Rulesets همچنان در [چک‌لیست مالک](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) و [Issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) باز است. به سرور فعلی یا اتصال فعلی GitHub دست نزنید.
+The historical implementation checked canonical file location and type against the approved root. Files outside that scope, including through intermediate links, do not become public merely because they are reachable on disk. Preserve that boundary when adding assets; never copy private configuration, backups, logs, or operational data into a published directory or delivery archive.
+
+## Verification and limits
+
+The [static-asset gate tests](../tests/approved-static-asset-gates.test.ts) exercise approved content, refused synthetic extras, and wiring of the defensive checks in the Express application. These tests run against disposable fixtures and do not inspect a live server. Review public-source integrity and the built asset list separately from application tests.
+
+This work did not revoke previously published files, sanitize historical Git or PR references, rotate credentials, or change hosting or repository settings. Public builds and a passing test suite do not resolve those separate owner actions. See the [security controls](SECURITY.md), [owner checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md), and [DarsChin issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4).

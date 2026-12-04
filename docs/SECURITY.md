@@ -52,7 +52,7 @@ Changing the root password in an environment file does not replace an existing s
 | Backups and global administration | Backup and restore require verified root rather than a delegated backup permission. The global student directory and final-semester override remain root-only until full scoped controls are available. Audit without recording private free text and roll back on failed storage. This does not define an academic rule. |
 | OTP and audit durability | Persist challenge state before sending. Consume OTP and store its audit together before issuing a token. Storage failure must not consume an in-memory code or issue an unaudited token. |
 | Sign-in and public assets | Keep unknown, inactive, and incorrect-password login responses indistinguishable at the interface. Do not open real registration without verified phone ownership. Keep server bundles, maps, and environment files outside public serving paths. |
-| Extension ZIP and private downloads | Build the ZIP only from `extension/public-files.json`, without unlisted files or symlinks. Require durable audit logging before private export delivery. See the [static asset allowlist record](PUBLIC_STATIC_ALLOWLIST_SECURITY_20261101_FA.md). |
+| Extension ZIP and private downloads | Build the ZIP only from `extension/public-files.json`, without unlisted files or symlinks. Require durable audit logging before private export delivery. Direct asset routes have their own gate; a correct ZIP does not verify public HTTP. See the [dated allowlist evidence](PUBLIC_STATIC_ALLOWLIST_SECURITY_20261101_FA.md#verification-and-limits). |
 
 ## Open owner-side actions
 
