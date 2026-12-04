@@ -1,32 +1,11 @@
-import * as jalaali from 'jalaali-js';
-import { normalizedExamDay, normalizedExamStart } from '../domain/plan-conflicts';
+import { normalizedExamDate, normalizedExamStart } from '../domain/plan-conflicts';
 import type { CourseEligibilityResult } from '../types';
-
-export function jalaliToGregorian(jy: number, jm: number, jd: number): [number, number, number] {
-  const { gy, gm, gd } = jalaali.toGregorian(jy, jm, jd);
-  return [gy, gm, gd];
-}
 
 const pad = (value: number) => value.toString().padStart(2, '0');
 
 export function calendarExam(raw?: string | null) {
-  const day = normalizedExamDay(raw);
-  if (!day) return null;
-  const [year, month, date] = day.split('/').map(Number);
-  let gregorian: [number, number, number];
-  if (year >= 1300 && year < 1500) {
-    if (!jalaali.isValidJalaaliDate(year, month, date)) return null;
-    gregorian = jalaliToGregorian(year, month, date);
-  } else if (year >= 1900 && year < 2200) {
-    // ISO-format calendar feeds may supply a modern Gregorian date instead.
-    const normalized = new Date(Date.UTC(year, month - 1, date));
-    if (normalized.getUTCMonth() !== month - 1 || normalized.getUTCDate() !== date) return null;
-    gregorian = [year, month, date];
-  } else {
-    return null;
-  }
-  const [gy, gm, gd] = gregorian;
-  return { day, gregorianDay: `${gy}${pad(gm)}${pad(gd)}`, start: normalizedExamStart(raw)?.minute ?? null };
+  const date = normalizedExamDate(raw);
+  return date ? { ...date, start: normalizedExamStart(raw)?.minute ?? null } : null;
 }
 
 const escapeText = (value: string) => value

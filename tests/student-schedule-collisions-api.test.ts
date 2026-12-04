@@ -132,6 +132,32 @@ describe('server-enforced clash safety for real course plans',()=>{
     expect(result.body.conflicts.map((row:{kind:string})=>row.kind)).toEqual(['EXAM']);
     expect(db.studentPlans).toHaveLength(0);
   });
+  it('rejects the same physical exam start across Jalali and Gregorian calendars', async () => {
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.examDate = '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰';
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'gamma')!.examDate = '2026-04-10T09:00:00';
+    const selectedOfferingIds = [syntheticPrefix + 'alpha', syntheticPrefix + 'gamma'];
+    const bulk = await authReq('put', '/plan').send({ selectedOfferingIds });
+    expect(bulk.status).toBe(409);
+    expect(bulk.body.conflicts.map((row: { kind: string }) => row.kind)).toEqual(['EXAM']);
+    expect(db.studentPlans).toHaveLength(0);
+
+    expect((await authReq('post', '/plan/select').send({ action: 'add', offeringId: selectedOfferingIds[0] })).status).toBe(200);
+    const snapshot = JSON.stringify(db.studentPlans);
+    const single = await authReq('post', '/plan/select').send({ action: 'add', offeringId: selectedOfferingIds[1] });
+    expect(single.status).toBe(409);
+    expect(single.body.conflicts.map((row: { kind: string }) => row.kind)).toEqual(['EXAM']);
+    expect(JSON.stringify(db.studentPlans)).toBe(snapshot);
+  });
+
+  it('keeps different exam start times on the same physical day selectable', async () => {
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.examDate = '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰';
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'gamma')!.examDate = '2026-04-10T09:30:00';
+    const selectedOfferingIds = [syntheticPrefix + 'alpha', syntheticPrefix + 'gamma'];
+    const bulk = await authReq('put', '/plan').send({ selectedOfferingIds });
+    expect(bulk.status).toBe(200);
+    expect(bulk.body.data.selectedOfferingIds).toEqual(selectedOfferingIds);
+  });
+
   it('ثبت برنامه را به دلیل تاریخ خراب امتحان رد نمی‌کند',async()=>{
     db.data.courseOfferings.find(row=>row.id===syntheticPrefix+'gamma')!.examDate='1405/10/211 - 09:00';
     const result=await authReq('put','/plan').send({selectedOfferingIds:[

@@ -35,7 +35,7 @@ import { ExamCalendar } from './ExamCalendar';
 import { FluidWeekTimetable } from './FluidWeekTimetable';
 import { generateExamsICS, downloadICSFile } from '../utils/calendar';
 import { copyTextWithFallback } from '../utils/clipboard';
-import { detectPlanConflicts, normalizedExamDay } from '../domain/plan-conflicts';
+import { detectPlanConflicts, normalizedExamDate, normalizedExamDay } from '../domain/plan-conflicts';
 
 export interface PlannedCourseCardData {
   courseId: string;
@@ -136,6 +136,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
     };
     const pairKey = (a: string, b: string) => [a, b].sort().join('|');
     const exactExamPairs = new Set<string>();
+    const examDates = new Map(selectedOfferings.map(row => [row.offeringId, normalizedExamDate(row.examDate)]));
     for (const collision of detectPlanConflicts(source)) {
       const left = lookup.get(collision.offeringIds[0]);
       const right = lookup.get(collision.offeringIds[1]);
@@ -162,9 +163,10 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
       for (let j = i + 1; j < selectedOfferings.length; j++) {
         const left = selectedOfferings[i], right = selectedOfferings[j];
         if (left.courseId === right.courseId) continue;
-        const date = normalizedExamDay(left.examDate);
-        if (!date || date !== normalizedExamDay(right.examDate) ||
+        const leftDate = examDates.get(left.offeringId);
+        if (!leftDate || leftDate.gregorianDay !== examDates.get(right.offeringId)?.gregorianDay ||
             exactExamPairs.has(pairKey(left.offeringId, right.offeringId))) continue;
+        const date = leftDate.day;
         eConflicts.push({
           offering1: left.courseName, offering2: right.courseName,
           date, type: 'sameday',

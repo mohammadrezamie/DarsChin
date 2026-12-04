@@ -1,3 +1,4 @@
+import * as jalaali from 'jalaali-js';
 import type { CourseOffering } from '../types';
 
 export type ScheduleOffering = Pick<CourseOffering, 'id' | 'courseId' | 'dayOfWeek' | 'startTime' | 'endTime' | 'examDate'>;
@@ -41,7 +42,7 @@ function scheduledSession(offering: ScheduleOffering) {
     ? { day, start, end } : null;
 }
 
-/** Consistent public date-key normalization for UI warnings and server blocking. */
+/** Normalize the announced date text while retaining its source calendar for display. */
 export function normalizedExamDay(raw?: string | null): string | null {
   const text = toLatin((raw || '').trim());
   const match = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?=$|[\s–،,]|-(?=\s|\d{1,2}:|$)|T\d)/.exec(text);
@@ -52,10 +53,28 @@ export function normalizedExamDay(raw?: string | null): string | null {
   return year + '/' + month.padStart(2, '0') + '/' + day.padStart(2, '0');
 }
 
+/** Validate an announced calendar date and return its comparable Gregorian day. */
+export function normalizedExamDate(raw?: string | null): { day: string; gregorianDay: string } | null {
+  const day = normalizedExamDay(raw);
+  if (!day) return null;
+  const [year, month, date] = day.split('/').map(Number);
+  const pad = (value: number) => value.toString().padStart(2, '0');
+  if (year >= 1300 && year < 1500) {
+    if (!jalaali.isValidJalaaliDate(year, month, date)) return null;
+    const { gy, gm, gd } = jalaali.toGregorian(year, month, date);
+    return { day, gregorianDay: `${gy}${pad(gm)}${pad(gd)}` };
+  }
+  if (year >= 1900 && year < 2200) {
+    const normalized = new Date(Date.UTC(year, month - 1, date));
+    if (normalized.getUTCMonth() + 1 !== month || normalized.getUTCDate() !== date) return null;
+    return { day, gregorianDay: `${year}${pad(month)}${pad(date)}` };
+  }
+  return null;
+}
+
 /** Read the announced local exam start without guessing a clock when none is comparable. */
 export function normalizedExamStart(raw?: string | null): { date: string; minute: number } | null {
   const text = toLatin((raw || '').trim()).replace(/\s+/g, ' ');
-  const date = normalizedExamDay(text);
   const hasLocalTimestampSeparator = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T/.test(text);
   // Only a local, minute-precision start is comparable to timetable clock text.
   // Do not guess the local meaning of an offset or round nonzero seconds down.
@@ -63,6 +82,7 @@ export function normalizedExamStart(raw?: string | null): { date: string; minute
     ? /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T(\d{2}:\d{2})(?::00)?$/.exec(text)?.[1]
     : /(?:^|[\s\-–،])(\d{1,2}:\d{2})(?=$|[\s\-–،])/.exec(text)?.[1];
   const minute = time ? clockMinutes(time) : null;
+  const date = minute === null ? null : normalizedExamDate(text)?.gregorianDay;
   return date && minute !== null ? { date, minute } : null;
 }
 
@@ -72,11 +92,14 @@ export function normalizedExamStart(raw?: string | null): { date: string; minute
  */
 export function detectPlanConflicts(offerings: ScheduleOffering[]): PlanConflict[] {
   const conflicts: PlanConflict[] = [];
-  for (let first = 0; first < offerings.length; first++) {
-    for (let second = first + 1; second < offerings.length; second++) {
-      const a = offerings[first], b = offerings[second];
+  const scheduled = offerings.map(offering => ({
+    offering, session: scheduledSession(offering), exam: normalizedExamStart(offering.examDate),
+  }));
+  for (let first = 0; first < scheduled.length; first++) {
+    for (let second = first + 1; second < scheduled.length; second++) {
+      const { offering: a, session: aSession, exam: aExam } = scheduled[first];
+      const { offering: b, session: bSession, exam: bExam } = scheduled[second];
       if (a.courseId === b.courseId) continue; // duplicate sections are validated separately
-      const aSession = scheduledSession(a), bSession = scheduledSession(b);
       if (aSession && bSession && aSession.day === bSession.day &&
           aSession.start < bSession.end && bSession.start < aSession.end) {
         conflicts.push({
@@ -84,7 +107,6 @@ export function detectPlanConflicts(offerings: ScheduleOffering[]): PlanConflict
           description: 'دو کلاس انتخاب‌شده در یک روز و ساعت هم‌پوشانی دارند.',
         });
       }
-      const aExam = normalizedExamStart(a.examDate), bExam = normalizedExamStart(b.examDate);
       if (aExam && bExam && aExam.date === bExam.date &&
           aExam.minute === bExam.minute) {
         conflicts.push({
