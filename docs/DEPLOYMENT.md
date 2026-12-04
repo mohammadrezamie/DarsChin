@@ -10,7 +10,7 @@ See [staging and production isolation](../deploy/STAGING_AND_PRODUCTION_FA.md) f
 bun run deploy:gate --target staging --sha <FULL_SHA>
 ```
 
-Without execution options, the gate inspects the target. Its `--check` option probes HTTP over loopback and does not by itself deploy or restart. Ports in examples do not prove which port a VPS uses. A successful React/Vite preview is not evidence that Express or the database is running. The full product needs a stable Node.js service, a writable persistent data path, and HTTPS.
+Without execution options, the gate inspects the target. Its `--check` option probes HTTP over loopback and does not by itself deploy or restart. Ports in examples do not prove which port a VPS uses. A successful React/Vite preview is not evidence that Express or the database is running. The [October 26 deployment record](SHARED_VPS_GITHUB_OPERATIONS_2026-10-26_FA.md#what-was-observed) shows why a tested package, installer exit message, and healthy service are separate checks. The full product needs a stable Node.js service, a writable persistent data path, and HTTPS.
 
 ## Prepare an authorized installation
 

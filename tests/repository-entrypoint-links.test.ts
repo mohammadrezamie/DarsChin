@@ -14,6 +14,7 @@ const maintained = [
   'docs/PERSIAN_DOCUMENTATION_STANDARD_FA.md',
   'docs/PILOT_LAUNCH_FA.md',
   'docs/DEPLOYMENT.md',
+  'docs/SHARED_VPS_GITHUB_OPERATIONS_2026-10-26_FA.md',
   'docs/QA_WITHOUT_ACTIONS_FA.md',
   'docs/SELF_HOSTING_OPEN_SOURCE_FA.md',
   'docs/PRODUCT_GUIDE_FA.md',
