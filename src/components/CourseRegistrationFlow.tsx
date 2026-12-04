@@ -55,7 +55,11 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
   });
   const unlisted = evaluations.filter(item => selectedOfferingIds.includes(item.offeringId) &&
     !wishlistCourseIds.includes(item.courseId));
-  const firstPendingId = courseGroups.find(course => !course.primary)?.courseId || courseGroups[0]?.courseId;
+  // Prefer a course the student can act on now, while preserving the saved
+  // ordering and any course they explicitly chose to open or close.
+  const pendingCourses = courseGroups.filter(course => !course.primary || !canPrioritizeOffering(course.primary));
+  const firstPendingId = pendingCourses.find(course => course.offerings.some(canPrioritizeOffering))?.courseId
+    ?? pendingCourses[0]?.courseId ?? courseGroups[0]?.courseId;
   const openCourseId = expandedCourseId === null ? firstPendingId : expandedCourseId;
 
   return <section dir="rtl" aria-label="انتخاب درس و صف ثبت یکپارچه" className="dc-registration-flow space-y-4">

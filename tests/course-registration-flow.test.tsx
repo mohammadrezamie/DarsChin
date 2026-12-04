@@ -61,3 +61,26 @@ describe('انتخاب درس قبل از استاد و صف ثبت مشترک',
     expect(moveAlternative(['p2'], 'missing', 1)).toEqual(['p2']);
   });
 });
+
+describe('first actionable teacher choice', () => {
+  const alternate = { ...section, offeringId: 'phys-new', courseId: 'physics',
+    courseName: 'Synthetic physics', instructor: 'Synthetic replacement' };
+  const old = { ...alternate, offeringId: 'phys-old', canSelect: false,
+    isEligible: false, overallStatus: 'NEEDS_REVIEW' } as CourseEligibilityResult;
+
+  it('opens the course whose saved primary needs replacement rather than the already-ready first row', () => {
+    const html = renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences"
+      wishlistCourseIds={['math', 'physics']} selectedOfferingIds={['offer-m1', 'phys-old']}
+      evaluations={[section, old, alternate]} />);
+    expect(html.match(/<button[^>]*aria-expanded="true"[^>]*aria-controls="course-teachers-physics"/)).not.toBeNull();
+    expect(html).toContain('Synthetic replacement');
+    expect(html).toContain('استاد اول قبلی فعلاً مجاز نیست');
+  });
+
+  it('opens a usable choice before an earlier course with no groups and preserves their display order', () => {
+    const html = renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences"
+      wishlistCourseIds={['unoffered', 'physics']} evaluations={[alternate]} />);
+    expect(html.indexOf('course-teachers-unoffered')).toBeLessThan(html.indexOf('course-teachers-physics'));
+    expect(html.match(/<button[^>]*aria-expanded="true"[^>]*aria-controls="course-teachers-physics"/)).not.toBeNull();
+  });
+});
