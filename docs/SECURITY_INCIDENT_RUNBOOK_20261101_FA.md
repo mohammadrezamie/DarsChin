@@ -1,44 +1,25 @@
-# پیگیری سه‌گانهٔ امنیت مخزن عمومی درس‌چین — ۱ نوامبر ۲۰۲۶
+# Public repository incident runbook: November 1, 2026
 
-> **طبقه‌بندی:** این سند عمومی است. هیچ رمز، بازیابی، شمارهٔ دانشجو، هش، توکن یا محتوای دیتابیس حساس نباید به آن، به Issues یا به PRها اضافه شود. مخزن Public است، اما پروندهٔ افشای تاریخی هنوز بسته نشده است.
+**Historical checkpoint with current verification boundaries.** The repository is public; this does not establish that the previously reported exposure has been resolved. Never publish passwords, credential verifiers, recovery values, tokens, student identifiers, raw snapshots, private logs, or pointers that would make sensitive historical copies easier to find. Start with the [repository security policy](../SECURITY.md) for private reporting.
 
-## ۱) ارجاعات تاریخی GitHub و پاک‌سازی افشا
+## 1. Historical references and publication scope
 
-- در بازبینی امروز `main` در آغاز روی `8bec8d0` قرار داشت و دیتابیس runtime قبلی و اسکریپت‌های اجرایی `scripts/legacy` در Tree فعلی آن نبودند.
-- ۲۲ شاخهٔ باقی‌ماندهٔ غیر از main از طریق Compare API با `main` بررسی شدند؛ همه از تاریخچهٔ بازسازی‌شدهٔ مشترک منشعب‌اند. **این فقط بررسی ancestry است** و جایگزین اسکن محتوای همهٔ Git objects یا GitHub PR refs نیست.
-- GitHub metadata برای **۷ PR بسته و ادغام‌نشدهٔ قدیمی**: #27، #28، #29، #37، #42، #56 و #71 هنوز قابل دریافت است؛ وجود آن‌ها **اثبات حذف دادهٔ تاریخی نیست**. وضعیت cached diff و refهای داخلی باید توسط GitHub بررسی شود.
-- تاریخچهٔ معمولِ شاخه‌ها قبلاً بازسازی شده، اما هنوز نمی‌توان گفت `refs/pull/*`، forkها، cacheها و cloneهای مستقل عاری از دادهٔ حساس هستند.
+The November review confirmed removal from the then-current source tree and compared 22 other ordinary branch tips with the rebuilt ancestry. That was an ancestry check, not a content audit of every Git object. Metadata for seven closed, unmerged historical pull requests still existed. A normal branch replacement does not verify removal from internal pull-request refs, cached views, forks, or independent copies.
 
-**اقدام مالک در GitHub Support** (فقط پس از بررسی وضعیت واقعی و تهیهٔ شواهد امن):
-1. در [GitHub Support](https://support.github.com/) درخواست **Removing sensitive data from a repository / purge historical PR references and cached views** باز کنید؛ Repo: `mohammadrezamie/DarsChin`.
-2. توضیح دهید فایل دیتابیس عملیاتی و اسکریپت‌های رمزدار، به‌طور ناخواسته در تاریخچهٔ عمومی قدیم وجود داشته‌اند؛ فقط نام مسیرها و شناسهٔ PRها را بدهید، **نه مقادیر یا عکس رکوردها**.
-3. هفت PR فوق را به‌عنوان موارد شناخته‌شده معرفی کنید و درخواست بررسی PRهای دیگر، cache و آرشیوهای مرتبط را بدهید. تعداد واقعی affected PR را GitHub تأیید کند.
-4. اگر Support درخواست **First Changed Commit(s)** یا گزارش `git-filter-repo` داد، تنها خروجی واقعی بازنویسی را از یک محیط امن فراهم کنید. **SHA یا گزارش ساختگی نسازید.**
-5. صرفاً بعد از تأیید Support و ممیزی forkها/cloneها، وضعیت حادثه را بسته اعلام کنید. حذف PR cache ممکن است نمایش diffهای قدیمی را هم از بین ببرد.
+If a fresh private audit identifies a remaining GitHub-controlled surface, the owner can review [GitHub's sensitive-data removal guidance](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository). Support outreach requires explicit owner authorization and already-reviewed, minimal evidence. Never invent a rewritten commit identifier or submit secret values or screenshots. See the [history and backlog record](PUBLIC_HISTORY_RECOVERY_20261101_FA.md) for the distinction between discarded old code and retained design intent.
 
-مرجع: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
+## 2. Live credentials and sessions
 
-## ۲) Credential و نشست‌های عملیاتی
+The review did not verify live revocation or rotation. The authorized operator must independently identify affected credentials and sessions. Assess passwords/recovery verifiers, signing keys, SMS/OTP and challenge provider credentials without copying their values into GitHub. A password reset is not proof every old token is invalid; verify the current revocation design and authentic session behavior separately in an authorized environment.
 
-وضعیت: **تعویض/ابطال روی سرور انجام نشده است**. این کار بدون دسترسی و تصمیم مالک نصب زنده قابل تأیید نیست.
+Protect and test backups outside Git before a live change. A new approved installation should use separate private configuration and fresh credentials, not retired source snapshots. The period's code work addressed rollback on failed authentication storage and generic error responses; synthetic failure tests did not rotate anything on a real host.
 
-- رمز Root و recovery verifier، کلید امضای JWT، کلید سرویس SMS/OTP، Turnstile و هر کلید دیگری که واقعاً افشا شده یا استفاده شده است باید در محیط اپراتور ارزیابی و در صورت لزوم rotate/revoke شود.
-- Reset رمز تنها به‌تنهایی JWTهای قدیمی را باطل نمی‌کند، مگر `sessionVersion` افزایش یابد یا `JWT_SECRET` تعویض شود؛ طبق برنامهٔ استقرار تازه، DB، ENV و sessionهای جدید بسازید.
-- قبل از اقدام روی VPS: بکاپ رمزنگاری‌شده و تأییدشدهٔ خارج از Git، بررسی وابستگی سرویس‌ها، و تصمیم برای نصب تازه. هیچ دستور حذف یا اتصال مجدد روی سرور فعلی خودکار اجرا نشده است.
-- تغییر کد این مرحله: هنگام شکست ذخیرهٔ ثبت‌نام/تغییر رمز/OTP recovery، بازگردانی امن state در حافظه و بازگشت 500 بدون افشای error؛ تست‌های تخریبی فقط روی دیتای مصنوعی.
+## 3. Repository configuration
 
-## ۳) تنظیمات حفاظتی GitHub
+The historical ruleset query returned an empty list, and branch-protection details were not available to the integration. That did not prove the absence of every protection, then or now. Verify actual protections and exact required checks from an authorized account before relying on them. Review least-privilege workflow permissions, pull-request and force-push controls, scanning/push protection, and private vulnerability reporting as distinct settings. The existence of a policy file does not configure them.
 
-- `GET /rulesets` در زمان بررسی **آرایهٔ خالی** برگرداند. جزئیات branch protection به دلیل محدودیت دسترسی Integration قابل خواندن نبود؛ بنابراین وجود یا عدم وجود دیگر انواع protection قطعی تأیید نشده است.
-- اتصال موجود اجازهٔ **نوشتن Settings/Ruleset و چرخش Secrets** نمی‌دهد. تغییرات لازم باید از حساب مالک GitHub اعمال شوند.
-- از Repository → **Settings → Rules → Rulesets**، برای `main` محافظ فعال بسازید: الزام PR، الزام status check با نام دقیق **`Typecheck / Tests / Build`**، ممنوعیت force-push و deletion و منع bypass ناخواسته. در حالت کم‌مصرف CI، به اجبار `up-to-date` بودن هر شاخه فکر کنید چون rerun اضافی ایجاد می‌کند.
-- از Settings → **Advanced Security**، امکان Secret scanning، Push protection و Private vulnerability reporting را طبق دسترسی حساب روشن/بازبینی کنید؛ فقط وجود فایل SECURITY.md این تنظیمات را فعال نمی‌کند.
-- workflow فعلی از `permissions: contents: read` استفاده می‌کند و Checkout اعتبارنامه را persist نمی‌کند. حتماً تست روی SHA دقیق PR قبل از Merge و روی main پس از Merge بررسی شود.
+Maintainers can use [GitHub ruleset documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) and [private reporting documentation](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) for an approved review. No settings, remotes, deployments, or other repositories were changed by this documentation update.
 
-مراجع:
-- https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository
-- https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository
+## Closure evidence
 
-## مرز پایان کار
-
-**کد و تست سبز ≠ پاک‌شدن کامل افشای گذشته ≠ ایمن‌بودن استقرار زنده.** برای خاتمهٔ پروندهٔ Public، شواهد GitHub Support، وضعیت نهایی Credentialها و حفاظت شاخه‌ها را به‌صورت جداگانه ثبت کنید. اتصال سرور فعلی، دیتابیس تولید، داده‌های تکین، قوانین معارف و PRهای تاریخی را تغییر ندهید.
+Track branch/reference verification, authorized revocation, actual settings, and deployment checks separately in the [owner checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md). Keep incident details in private channels. A clean candidate or green CI is not evidence that historical copies are gone or that a live installation is secure. This archive does not close an incident or authorize a server operation.
