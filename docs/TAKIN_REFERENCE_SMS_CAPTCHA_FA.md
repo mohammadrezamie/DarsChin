@@ -1,51 +1,25 @@
-# تطبیق درس‌چین با الگوهای تکین — فقط خواندنی
+# DarsChin SMS and human verification: October 25–26, 2026 design record
 
-> مرجع: `mohammadrezamie/tnacompany`، بررسی ۲۵ اکتبر ۲۰۲۶. **در مخزن تکین هیچ تغییر یا نوشته‌ای انجام نشده است.** این مستند فقط تصمیم‌ها و ارتباط آنها با کد **درس‌چین** را ثبت می‌کند. رمزها، API Key، شماره‌های واقعی، محتوای مکاتبات یا داده‌های کاربران تکین منتقل نشده‌اند.
+**Historical design record, not a production acceptance report.** The October comparison was read-only. DarsChin adopted general defensive patterns, not shared code, accounts, credentials, configuration, or data. No other repository was changed or is needed to operate DarsChin.
 
-## ۱. منشأ ایده‌ها
+## DarsChin boundaries
 
-| بررسی صرفاً خواندنی از تکین | تصمیم در درس‌چین |
+| Area | Historical decision |
 | --- | --- |
-| `docs/operations/SMS_SYSTEM.md` و `app/Services/Sms/SmsSender.php` | «نیازپرداز» ارائه‌دهندهٔ **پیامک** است، نه موتور نیازسنجی؛ یک فرستندهٔ واحد و دو حالت log / real |
-| `app/Services/Sms/SmsOtpService.php` | OTP با هش/انقضا، محدودیت تلاش و پاک‌شدن چالش تحویل‌داده‌نشده؛ کد یا متن خصوصی در تاریخچه ثبت نشود |
-| `app/Filament/Pages/SmsCenter.php` و `app/Support/Sms/SmsSettings.php` | مرکز مستقل مدیریت پیامک با وضعیت آمادگی، منبع تنظیمات و تغییرات Audit؛ **کلید API فقط از محیط سرور** |
-| `app/Services/Sms/Templates/SmsTemplateRenderer.php` | قالب کنترل‌شده با `{code}`، جلوگیری از متغیر ناشناخته/لینک و ضرورت تأیید الگو در ارائه‌دهنده |
-| `modules/Surveys` و `app/Http/Controllers/SurveyController.php` | دورهٔ باز/بستهٔ فرم و ثبت یکتای پاسخ؛ نیازسنجی رشته/ورودی/گرایش درس‌چین همچنان ماژول متفاوت و حوزه‌محور است |
-| `config/captcha.php` | الگوی کپچای محلی و رنگ‌های روز/شب؛ برای چک «من ربات نیستم» یکپارچه‌سازی اختیاری Turnstile در درس‌چین |
+| SMS delivery | Use one provider adapter in `server/sms/service.ts` with separate log and real-delivery modes. Niazpardaz is an SMS provider, not the course-demand module. Keep sender configuration private, mask delivery identifiers, and never store a code or API key in delivery history. |
+| OTP lifecycle | Hash challenges and bound expiry and attempts. A failed delivery must not leave a usable challenge. A provider acceptance receipt alone does not establish handset delivery. |
+| SMS administration | The SMS Center is separate from course-demand surveys. The original implementation recorded scoped administration, readiness, a bounded delivery history and auditable changes. Server configuration and credentials do not belong in responses or the UI. |
+| Approved templates | Use approved templates with the controlled `{code}` placeholder; reject unsupported variables and do not assume provider approval or delivery. |
+| Course-demand surveys | Preserve a separate chart/cohort-scoped workflow and explicit opening/closing, independent of messaging configuration. |
 
-**عمداً منتقل نشده:** کد PHP/Laravel، جداول تکین، شماره واقعی گیرندگان، تنظیمات حقیقی حساب نیازپرداز، الگوهای محرمانه، احراز هویت یا هر تنظیمی که دو پروژه را به هم وابسته کند.
+## Challenge and recovery design
 
-## ۲. معماری مرکز پیامک درس‌چین
+The guest login, registration and recovery interfaces were designed to require a server-verified challenge. The October 26 clarification made the local SVG challenge mandatory when Turnstile is explicitly disabled in configuration. For a configured and authorized Turnstile deployment, verification is server-side and checks the expected hostname and action. The local challenge is request-action-specific, single-use, time-limited, and bounded by attempt count. Provider errors never make a form automatically accepted.
 
-- `server/sms/service.ts`: فرستندهٔ واحد از طریق SDK موجود Node (`niazpardazsms`) و مدل log/real؛ تاریخچهٔ وضعیت‌ها (`LOGGED`, `ACCEPTED`, `FAILED`, `NOT_CONFIGURED`, `UNCERTAIN`) با **شماره ماسک‌شده + هش**؛ بدون OTP و بدون API Key.
-- `server/routes/otp.ts`: همین فرستنده برای OTP ورود و بازیابی؛ کد پیش از ارسال هش می‌شود و هنگام خطای ارسال، چالش معتبر باقی نمی‌ماند.
-- `server/routes/sms-center.ts`: مدیریت مجوزدار `sms.manage` برای تنظیم قالب، فرستنده و حالت ارسال و مشاهدهٔ ۲۰۰ ردیف وضعیت اخیر. کلید هرگز در پاسخ/ Audit / پنل نیست.
-- `src/components/AdminSmsCenter.tsx`: بخش «مرکز پیامک نیازپرداز» در مدیریت و نمونهٔ مرورگری آن؛ همزمان با بخش نیازسنجی ولی **مجزا**.
-- `NIAZPARDAZ_API_KEY`, `NIAZPARDAZ_SENDER_NUMBER`، `SMS_PROVIDER` و `NIAZPARDAZ_SMS_OTP_APPROVED` فقط از env خصوصی VPS خوانده می‌شوند؛ **هیچ مقدار واقعی را در گیت‌هاب قرار نده**.
+The old recovery-key form in the login modal was replaced with a link to the supported `/forgot-password` flow. Verified phone OTP is separate from the human-verification challenge; a browser-side challenge success is not a password reset authorization.
 
-### ایمنی روشن‌کردن ارسال واقعی
+## What was not verified
 
-1. با `SMS_PROVIDER=log` شروع کن. در محیط production حالت log **پیامک نمی‌فرستد و OTP را موفق جا نمی‌زند**.
-2. در حساب شخصی نیازپردازِ درس‌چین الگوی واقعیِ حاوی `{code}` را با متن و اعتبار درست تأیید کن؛ **تأیید خودکار فرض نمی‌شود**.
-3. فقط پس از تأیید، مقادیر محرمانهٔ API Key، خط و `NIAZPARDAZ_SMS_OTP_APPROVED=true` را در env خصوصی VPS قرار بده.
-4. وضعیت «آمادگی تحویل واقعی» را در مرکز پیامک بررسی کن و یک OTP با شمارهٔ **شخصی آزمایشی خودت** ارسال و دریافت کن. نمایش وضعیت `ACCEPTED` به معنی تضمین تحویل دستگاه نیست.
-5. خطاها، نامشخص‌بودن نتیجه و ارسال تکراری باید پیش از راه‌اندازی برای دانشجویان واقعی تست شوند. queue، retry زمان‌بندی‌شده، کنترل روزانه و صف مستقل در فاز بعد از تست سرور تکمیل شوند؛ فعلاً اینها را قابلیت تمام‌شده ندان.
+The initial source review did not prove a successful build, real SMS delivery, deployed credentials, or live browser/provider reachability from Iran. Production must not send real SMS in log mode or treat that mode as successful delivery. Enabling real delivery requires an authorized operator, independently approved provider templates, private configuration, and controlled acceptance. Test credentials belong only in disposable environments. Retry queues and additional delivery controls discussed at the time were proposals, not verified deployed features.
 
-## ۳. «من ربات نیستم» برای فرم‌های عمومی
-
-- `server/security/turnstile.ts` به‌صورت **اختیاری** Siteverify واقعی، `action` و hostname را بررسی می‌کند؛ به قطع اتصال سرویس‌دهنده یا توکن جعلی اجازهٔ عبور نمی‌دهد.
-- `src/components/GuestHumanCheck.tsx` در ورود، ثبت‌نام، مدال ورود و درخواست OTP بازیابی استفاده می‌شود.
-- مسیر قدیمی «بازیابی با کلید» در مدال ورود با لینک روشن به `/forgot-password` جایگزین شد؛ فقط فرآیند معتبر OTP شمارهٔ موبایل اجازهٔ تغییر رمز دارد. پنل مدال دیگر فرم بازیابیِ ظاهراً فعال ولی ناسازگار با API ندارد.
-- در صورت `TURNSTILE_ENABLED=false`، برای **ورود و ثبت‌نام مهمان نیز همان کپچای SVG محلی** نمایش داده می‌شود. شناسه/پاسخ با فرمت کنترل‌شده به بک‌اند ارسال می‌شود؛ پاسخ معتبر فقط یک‌بار قابل استفاده است، در انقضا یا پنج تلاش ناموفق رد می‌شود و در حالت غیرفعال‌بودن Turnstile هیچ مسیر پذیرش خودکار وجود ندارد. OTP بازیابی همچنان با شناسه و پاسخ مجزای خود کنترل می‌شود.
-- تنظیم `TURNSTILE_ENABLED=true` نیازمند کلید عمومی، کلید خصوصی و `TURNSTILE_ALLOWED_HOSTNAMES` دقیق دامنه است. توکن در هر درخواست توسط بک‌اند کنترل می‌شود؛ تأیید مرورگر به‌تنهایی کافی نیست.
-- چون کاربران در ایران هستند، **بارگذاری چالش در اینترنت ایران و ارتباط Siteverify از VPS باید جداگانه تست شود**. اگر در ایران کار نکرد، بدون دورزدن امنیت به کپچای محلی برگرد یا ارائه‌دهندهٔ جایگزین را پس از بررسی حریم خصوصی انتخاب کن.
-- کلید تست ارائه‌دهنده فقط در محیط تستِ کنترل‌شده؛ هرگز در production. خطا یا قطع اینترنت نباید به پذیرش خودکار فرم بینجامد.
-
-## ۴. محدودیت‌ها
-
-این مرحله کد و تست را ثبت می‌کند، اما **بیلد و تست اجرایی آن هنوز تأیید نشده است**. اتصال واقعی حساب پیامک و صدور کلید Turnstile توسط مالک سرویس و آزمایش روی VPS باقی است. برای داده‌های واقعی دانشگاه، JSON تک‌فرایندی و استقرار آزمایشی باید مجدداً از نظر امنیت/بکاپ تأیید شوند.
-
-
-## تصمیم اجرایی جدید — ۲۰۲۶/۱۰/۲۶
-
-اولویت جدید «کارکرد واقعی قبل از زیبایی» است. در درس‌چین بدون Turnstile کلیددار، چالش تصویری **اجباری و سمت سرور** اجرا می‌شود و به اقدام ورود/ثبت‌نام/OTP وابسته است؛ در حالت Turnstile، پاسخ با Siteverify و hostname/action معتبر می‌شود. **هیچ عملیاتی در مخزن تکین یا سایر مخازن مجاز نیست**؛ این سند صرفاً مرجع مقایسهٔ خواندنی است. تست و چک‌لیست اجرا در [CAPTCHA_PRODUCTION_ACCEPTANCE_FA.md](CAPTCHA_PRODUCTION_ACCEPTANCE_FA.md) نگهداری می‌شوند. یادداشت قدیمی «بیلد هنوز تأیید نشده» مربوط به وضعیت پیش از اجرای گیت جدید است.
+Use the [current environment guide](ENV_CONFIGURATION_FA.md), [CAPTCHA acceptance checklist](CAPTCHA_PRODUCTION_ACCEPTANCE_FA.md), and [security controls](SECURITY.md) for a new authorized review. This dated record does not change settings, send a message, or authorize a production test.
