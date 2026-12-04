@@ -6,6 +6,7 @@ import { suggestSmartSchedules, type PresenceDays, type ScheduleCriterion } from
 interface Props {
   chosenCourseIds: string[];
   coursePriorities: string[];
+  selectedOfferingIds: string[];
   evaluations: CourseEligibilityResult[];
   offeringPriorities: Record<string,string[]>;
   busy: boolean;
@@ -26,7 +27,7 @@ export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: bo
 
 /** A suggestion is a local preview until the student explicitly confirms it. */
 export const SmartScheduleBuilder: React.FC<Props> = ({
-  chosenCourseIds,coursePriorities,evaluations,offeringPriorities,busy,onApply,
+  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,onApply,
 }) => {
   const [maxDays,setMaxDays]=useState<PresenceDays>(3);
   const [criterion,setCriterion]=useState<ScheduleCriterion>('fewest-days');
@@ -34,8 +35,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
   const [applying,setApplying]=useState(false);
   const [feedback,setFeedback]=useState('');
   const results=useMemo(()=>show?suggestSmartSchedules({
-    chosenCourseIds,coursePriorities,evaluations,offeringPriorities,maxDays,criterion,
-  }):null,[show,chosenCourseIds,coursePriorities,evaluations,offeringPriorities,maxDays,criterion]);
+    chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion,
+  }):null,[show,chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion]);
   const apply=async(ids:string[])=>{
     if(busy||applying)return;
     setFeedback('');setApplying(true);

@@ -67,6 +67,22 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     ]});
     expect(collision.options).toEqual([]);
   });
+  it('offers only groups compatible with saved classes outside the wishlist', () => {
+    const saved = mk('kept', 'project', 'شنبه', '09:00', '10:00', '۱۴۰۵/۱۱/۱۰ - ۰۸:۰۰');
+    const replaced = mk('previous-math', 'math', 'دوشنبه', '10:00', '12:00');
+    const badClass = mk('class-clash', 'math', 'شنبه', '08:30', '09:30');
+    const badExam = mk('exam-clash', 'math', 'یکشنبه', '08:00', '09:30', '1405-11-10T08:00:00');
+    const safe = mk('safe', 'math', 'دوشنبه', '10:00', '12:00', '1405-11-10T08:01:00');
+    const result = suggestSmartSchedules({
+      ...base, chosenCourseIds: ['math'], coursePriorities: [], offeringPriorities: {},
+      evaluations: [saved, replaced, badClass, badExam, safe],
+      selectedOfferingIds: ['kept', 'previous-math'],
+    });
+    expect(result.options.map(option => option.offeringIds)).toEqual([['previous-math'], ['safe']]);
+    expect(result.missingCourseIds).toEqual([]);
+    expect(result.unverifiedTimeCourseIds).toEqual([]);
+  });
+
   it('excludes a conflicting local ISO exam and keeps a later alternative',()=>{
     const result=suggestSmartSchedules({...base,evaluations:[
       mk('math-a','math','شنبه','08:00','10:00','۱۴۰۵/۱۱/۱۰ - ۰۸:۰۰'),

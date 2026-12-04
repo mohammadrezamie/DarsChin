@@ -59,11 +59,17 @@ export function suggestSmartSchedules(args:{
   offeringPriorities:Readonly<Record<string,string[]>>;
   maxDays:PresenceDays;
   criterion:ScheduleCriterion;
+  selectedOfferingIds?:readonly string[];
   beamWidth?:number;
 }):SmartScheduleOutcome {
   const chosen=orderedChosenCourses(args.chosenCourseIds,args.coursePriorities);
   const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],approximate:false};
   if(!chosen.length)return result;
+  const chosenIds = new Set(chosen);
+  const selectedIds = new Set(args.selectedOfferingIds);
+  // Applying a suggestion retains saved offerings outside the wishlist.
+  const retained = args.evaluations.filter(row => selectedIds.has(row.offeringId) && !chosenIds.has(row.courseId))
+    .map(conflictInput);
   const groups=chosen.map(courseId=>{
     const eligible=args.evaluations.filter(o=>o.courseId===courseId&&canPrioritizeOffering(o));
     const verified=eligible.filter(o=>session(o)!==null);
@@ -73,8 +79,12 @@ export function suggestSmartSchedules(args:{
     const preference=(o:CourseEligibilityResult)=>{
       const i=ranks.indexOf(o.offeringId);return i>=0?i:ranks.length?ranks.length+1:0;
     };
-    verified.sort((a,b)=>preference(a)-preference(b)||a.offeringId.localeCompare(b.offeringId));
-    return {courseId,verified,preference};
+    const compatible = verified.filter(row => {
+      const proposed = conflictInput(row);
+      return retained.every(saved => detectPlanConflicts([saved, proposed]).length === 0);
+    });
+    compatible.sort((a,b)=>preference(a)-preference(b)||a.offeringId.localeCompare(b.offeringId));
+    return {courseId,verified:compatible,preference};
   });
   if(result.missingCourseIds.length||result.unverifiedTimeCourseIds.length)return result;
   groups.sort((a,b)=>a.verified.length-b.verified.length);

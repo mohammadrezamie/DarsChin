@@ -198,7 +198,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         })}
       </div>
       {onApplySuggestedSchedule && <SmartScheduleBuilder chosenCourseIds={wishlistCourseIds} coursePriorities={coursePriorities}
-        evaluations={evaluations} offeringPriorities={offeringPriorities} busy={busy}
+        evaluations={evaluations} offeringPriorities={offeringPriorities} selectedOfferingIds={selectedOfferingIds} busy={busy}
         onApply={onApplySuggestedSchedule}/>}
       <div className="dc-flow-queue-heading flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-black text-indigo-950 dark:text-indigo-100">
         <Zap className="h-5 w-5 text-indigo-600 dark:text-indigo-300"/> همان اولویت‌ها در صف آمادهٔ ثبت
