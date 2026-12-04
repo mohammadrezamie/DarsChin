@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { basketOfferingCoverage, orderedBasketOfferings } from '../src/domain/student-offering-basket';
 import { OfferingsList } from '../src/components/OfferingsList';
+import { StudentWishlistBuilder } from '../src/components/StudentWishlistBuilder';
 import { StudentJourneyStepper } from '../src/components/StudentJourneyStepper';
 import type { CourseEligibilityResult } from '../src/types';
 
@@ -98,5 +99,21 @@ describe('wishlist-to-offerings student handoff', () => {
     expect(file).toContain('value={activeNotice.codes}');
     expect(file).toContain('currentRequest === copyRequest.current');
     expect(source('src/components/StudentDashboard.tsx')).toContain('handleToggleScheduleOffering');
+  });
+});
+
+describe('student wishlist catalog scope', () => {
+  it('does not present saved IDs as outdated before the current chart catalog has loaded', () => {
+    const html = renderToStaticMarkup(<StudentWishlistBuilder curriculumId="test-chart"
+      wishlistCourseIds={['saved-course']} evaluations={[]} recommendations={[]} onSave={async () => true} />);
+    expect(html.includes('در حال دریافت درس‌های چارت')).toBe(true);
+    expect(html.includes('پاک‌کردن موارد نامعتبر')).toBe(false);
+  });
+
+  it('does not offer cleanup without an active chart', () => {
+    const html = renderToStaticMarkup(<StudentWishlistBuilder curriculumId={null}
+      wishlistCourseIds={['saved-course']} evaluations={[]} recommendations={[]} onSave={async () => true} />);
+    expect(html.includes('ابتدا پرونده و چارت تحصیلی خود را تکمیل کن')).toBe(true);
+    expect(html.includes('پاک‌کردن موارد نامعتبر')).toBe(false);
   });
 });

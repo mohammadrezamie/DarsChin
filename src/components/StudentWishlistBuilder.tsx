@@ -12,6 +12,8 @@ interface BasketCourse {
   suggestedSemester?: number;
 }
 
+const emptyCatalog: readonly BasketCourse[] = [];
+
 interface Props {
   curriculumId: string | null;
   wishlistCourseIds: string[];
@@ -27,33 +29,40 @@ interface Props {
 export const StudentWishlistBuilder: React.FC<Props> = ({
   curriculumId, wishlistCourseIds, evaluations, recommendations, onSave, courseFirst = false, onSavingChange,
 }) => {
-  const [catalog, setCatalog] = useState<BasketCourse[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [catalogResult, setCatalogResult] = useState<{ chartId: string; courses?: BasketCourse[]; error?: string } | null>(null);
   const [saveError, setSaveError] = useState('');
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     let active = true;
-    if (!curriculumId) { setCatalog([]); setError('ابتدا پرونده و چارت تحصیلی خود را تکمیل کن.'); return; }
-    setLoading(true);
-    setError('');
+    setCatalogResult(null);
+    if (!curriculumId) return;
     void apiRequest<BasketCourse[]>('/api/student/wishlist/catalog')
       .then(response => {
         if (!active) return;
-        if (response.success && Array.isArray(response.data)) setCatalog(response.data);
-        else { setCatalog([]); setError(response.error || 'فهرست دروس چارت در دسترس نیست.'); }
+        if (response.success && Array.isArray(response.data)) {
+          setCatalogResult({ chartId: curriculumId, courses: response.data });
+        } else {
+          setCatalogResult({ chartId: curriculumId, error: response.error || 'فهرست دروس چارت در دسترس نیست.' });
+        }
       })
-      .catch(() => { if (active) setError('اتصال برای دریافت درس‌های چارت برقرار نشد.'); })
-      .finally(() => { if (active) setLoading(false); });
+      .catch(() => {
+        if (active) setCatalogResult({ chartId: curriculumId, error: 'اتصال برای دریافت درس‌های چارت برقرار نشد.' });
+      });
     return () => { active = false; };
   }, [curriculumId]);
+
+  const currentCatalog = catalogResult?.chartId === curriculumId ? catalogResult : null;
+  const catalog = currentCatalog?.courses ?? emptyCatalog;
+  const loading = Boolean(curriculumId && !currentCatalog);
+  const error = !curriculumId ? 'ابتدا پرونده و چارت تحصیلی خود را تکمیل کن.' : currentCatalog?.error;
 
   const byId = useMemo(() => new Map(catalog.map(c => [c.id, c])), [catalog]);
   const offered = useMemo(() => new Set(evaluations.map(e => e.courseId)), [evaluations]);
   const recByCourse = useMemo(() => new Map(recommendations.map(r => [r.courseId, r])), [recommendations]);
   const selected = wishlistCourseIds.map(id => byId.get(id)).filter((c): c is BasketCourse => !!c);
-  const outdatedIds = wishlistCourseIds.filter(id => !byId.has(id));
+  const outdatedIds = currentCatalog?.courses ? wishlistCourseIds.filter(id => !byId.has(id)) : [];
+  const editsDisabled = saving || !currentCatalog?.courses || outdatedIds.length > 0;
   const totalUnits = selected.reduce((n, c) => n + c.units, 0);
   const normalized = search.trim().toLocaleLowerCase('fa');
   const available = catalog.filter(c => !wishlistCourseIds.includes(c.id) &&
@@ -63,7 +72,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
       a.name.localeCompare(b.name, 'fa'));
 
   const mutate = async (ids: string[]) => {
-    if (saving || loading || error) return;
+    if (saving || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
     setSaveError('');
     setSaving(true);
     onSavingChange?.(true);
@@ -101,7 +110,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
       {!loading && !error && outdatedIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-          <p>{outdatedIds.length.toLocaleString('fa-IR')} درس سبد متعلق به چارت فعلی نیست یا قبلاً پاس شده؛ هیچ‌چیز خودکار پاک نشده است.</p>
+          <p>{outdatedIds.length.toLocaleString('fa-IR')} درس سبد متعلق به چارت فعلی نیست یا قبلاً پاس شده؛ هیچ‌چیز خودکار پاک نشده است. برای ویرایش سبد، اول این موارد را پاک کن.</p>
           <button type="button" disabled={saving} onClick={() => void mutate(selected.map(item => item.id))}
             className="min-h-11 rounded-xl border border-amber-400 px-3 font-bold focus-visible:ring-2 focus-visible:ring-amber-500">
             پاک‌کردن موارد نامعتبر
@@ -130,12 +139,12 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
                     {!offered.has(c.id) ? ' · گروه ارائه‌شده یافت نشد' : ''}
                   </div>
                 </div>
-                <button type="button" disabled={saving || loading} onClick={() => void mutate([...wishlistCourseIds, c.id])}
+                <button type="button" disabled={editsDisabled} onClick={() => void mutate([...wishlistCourseIds, c.id])}
                   aria-label={'افزودن ' + c.name + ' به سبد'}
                   className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"><Plus className="h-5 w-5" aria-hidden="true" /></button>
               </div>;
             })}
-            {!loading && !available.length && <p className="p-4 text-xs text-slate-500">درسی با این نام پیدا نشد یا همه به سبد افزوده شده‌اند.</p>}
+            {currentCatalog?.courses && !available.length && <p className="p-4 text-xs text-slate-500">درسی با این نام پیدا نشد یا همه به سبد افزوده شده‌اند.</p>}
           </div>
         </div>
         <div className="min-w-0 rounded-2xl border border-emerald-200 bg-white p-3 dark:border-emerald-950 dark:bg-slate-900">
@@ -150,19 +159,19 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
                   <div className="text-xs text-slate-600 dark:text-slate-400">{c.units.toLocaleString('fa-IR')} واحد</div>
                 </div>
                 {!courseFirst && <>
-                <button type="button" disabled={saving || index === 0} aria-label={'بالابردن اولویت ' + c.name}
+                <button type="button" disabled={editsDisabled || index === 0} aria-label={'بالابردن اولویت ' + c.name}
                   onClick={() => { const ids = [...wishlistCourseIds]; [ids[index-1], ids[index]] = [ids[index], ids[index-1]]; void mutate(ids); }}
                   className="grid min-h-11 min-w-9 place-items-center rounded-lg hover:bg-white disabled:opacity-30 dark:hover:bg-slate-800"><ArrowUp size={17} /></button>
-                <button type="button" disabled={saving || index === selected.length - 1} aria-label={'پایین‌بردن اولویت ' + c.name}
+                <button type="button" disabled={editsDisabled || index === selected.length - 1} aria-label={'پایین‌بردن اولویت ' + c.name}
                   onClick={() => { const ids = [...wishlistCourseIds]; [ids[index], ids[index+1]] = [ids[index+1], ids[index]]; void mutate(ids); }}
                   className="grid min-h-11 min-w-9 place-items-center rounded-lg hover:bg-white disabled:opacity-30 dark:hover:bg-slate-800"><ArrowDown size={17} /></button>
                 </>}
-                <button type="button" disabled={saving} aria-label={'حذف ' + c.name + ' از سبد'}
+                <button type="button" disabled={editsDisabled} aria-label={'حذف ' + c.name + ' از سبد'}
                   onClick={() => void mutate(wishlistCourseIds.filter(id => id !== c.id))}
                   className="grid min-h-11 min-w-9 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950/40"><Trash2 size={17} /></button>
               </div>
             ))}
-            {!selected.length && <p className="p-4 text-xs leading-7 text-slate-500">هنوز درسی اضافه نکرده‌ای. از فهرست کناری شروع کن؛ این کار هیچ درسی را در آموزشیار ثبت نمی‌کند.</p>}
+            {currentCatalog?.courses && !selected.length && <p className="p-4 text-xs leading-7 text-slate-500">هنوز درسی اضافه نکرده‌ای. از فهرست کناری شروع کن؛ این کار هیچ درسی را در آموزشیار ثبت نمی‌کند.</p>}
           </div>
         </div>
       </div>
