@@ -9,6 +9,8 @@ const maintained = [
   'SECURITY.md',
   'docs/SECURITY.md',
   'docs/START_HERE.md',
+  'docs/GITHUB_PUBLICATION_LANGUAGE.md',
+  'docs/PERSIAN_DOCUMENTATION_STANDARD_FA.md',
   'docs/PILOT_LAUNCH_FA.md',
   'docs/DEPLOYMENT.md',
   'docs/QA_WITHOUT_ACTIONS_FA.md',

@@ -1,45 +1,21 @@
-> **Historical policy:** This November 2026 document records the previous GitHub publication rules. The [December 2 English publication policy](GITHUB_PUBLICATION_LANGUAGE.md) supersedes them for newly authored GitHub material. The application remains Persian-first.
+# November 2026 Persian publication policy (historical)
 
-# استاندارد دائمی فارسی‌نویسی و هویت ایرانی درس‌چین
+**Archived owner decision, November 1, 2026.** The [December 2 English publication policy](GITHUB_PUBLICATION_LANGUAGE.md) supersedes this document for current GitHub authoring. DarsChin remains Persian-first and right-to-left. This file stays at its original path so old links keep working.
 
-**تاریخ تصویب: ۱ نوامبر ۲۰۲۶ | دستور صریح مالک | لازم‌الاجرا برای همهٔ مشارکت‌کنندگان، دستیارها، عامل‌های خودکار و PRهای آینده**
+## What the November policy required
 
-## اصل تصمیم
+The owner originally required standard, readable Persian prose in official GitHub material. The scope included new and edited repository docs, installation and security guides, contributor and PR templates, development reports, product and UX guides, and tool guides under `scripts/`. A filename ending in `_FA` was never evidence that a document had been translated. The former requirement to translate remaining English documents into Persian is **retired**, not a current migration task.
 
-**درس‌چین پروژه‌ای ایرانی است؛ زبان اصلی و ماندگار مستندات رسمی GitHub آن فارسی معیار، روان و راست‌به‌چپ است.** از این پس مستندات جدید، توضیح‌های جدید فایل‌های موجود، متن الگوی PR، راهنمای نصب، سیاست امنیتی، راهنمای مشارکت، گزارش توسعه، مستند محصول و مستندات تجربهٔ کاربری نباید به انگلیسی نوشته شوند.
+## What the November policy preserved
 
-این تصمیم شامل مستندات پوشه‌های ریشه، `docs/`، `deploy/`، `extension/`، `.github/` و راهنمای ابزارهای داخل `scripts/` است؛ **صرف وجود پسوند `_FA` برای فارسی‌بودن کافی نیست**. هر بار که سندی ویرایش می‌شود، متنِ قابل‌خواندنِ همان بخش باید فارسی و هماهنگ با باقی اسناد شود.
+- Keep API routes, functions, variables, schemas, filenames, CLI commands, URLs, environment variables, input formats, test output, and GitHub identifiers unchanged. Display technical literals in code formatting where helpful.
+- Keep the original [MIT license](../LICENSE) unchanged. Explanatory documentation was allowed separately.
+- Preserve historical quotes, machine output, and source references where needed. Keep existing document paths to avoid breaking links, regardless of the prose language.
+- Preserve a Persian-first RTL product. The historic decision did not rule out approved English UI with matching LTR layout. It did not approve any language feature by itself.
+- Do not infer universal academic rules from sample data or wording changes. University-specific requirements need authoritative sources, applicability details, and owner confirmation before changing the planner.
 
-## مواردی که باید دقیقاً حفظ شوند
+## Editorial safeguards in the original review
 
-- **کد برنامه و قراردادهای فنی:** نام توابع، متغیرها، API routeها، schemaها، نام فایل‌ها، دستورات خط فرمان، نشانی URL، Environment Variable، فرمت دادهٔ ورودی، خروجی آزمون و شناسه‌های GitHub به‌خاطر ترجمه تغییر نکنند. در متن فارسی داخل backtick بیایند.
-- **مجوز حقوقی `LICENSE`:** متن اصلی مجوز MIT برای اعتبار حقوقی به زبان اصلی باقی بماند؛ می‌توان راهنمای فارسی توضیحی خارج از فایل مجوز افزود اما متن مجوز را بازنویسی نکرد.
-- **نقل‌قول تاریخی/خروجی ماشین/اسناد بیرونی:** متن اصلی در صورت نیاز به استناد، داخل بلوک نقل‌قول یا کد حفظ شود؛ در همان سند شرح فارسی قابل‌فهم داشته باشد. لازم نیست URI و نام برند/کتابخانه به فارسی بازنویسی شوند.
-- **نام فایل‌های مستندات موجود:** برای جلوگیری از شکست لینک‌ها لزوماً تغییر نمی‌کنند؛ نام انگلیسی مسیر با محتوای فارسی مغایرتی ندارد. فایل جدید باید نام فنیِ قابل فهم و در صورت مناسب پسوند `_FA` داشته باشد.
-- **رابط چندزبانهٔ محصول:** اصل فارسی‌محوری به معنی حذف پشتیبانی زبان انگلیسیِ مورد تأیید نیست. فارسی و RTL پیش‌فرض تجربهٔ ایرانی هستند؛ در زبان انگلیسی چیدمان LTR و منوی مربوطه مطابق تنظیمات اجرا شود.
-- **مقررات آموزشی ایران:** بدون منابع رسمی، توضیح جزئیات و تأیید مالک، هیچ قانون قطعی دربارهٔ معارف دانشگاه آزاد کارشناسی پیوستهٔ غیرپزشکی ساخته نشود. فارسی‌کردن سند هیچ مجوزی برای تغییر نتیجهٔ موتور آموزشی نیست.
+Use clear terms; label historical decisions and evidence by date and keep those distinct from current claims. Preserve headings, tables, links, warnings, acceptance criteria, steps, and command examples when translating. Reviewers checked that documentation and owner decisions agreed and that links in the historical index did not break. They also checked that PR descriptions identified the exact revision, tests, merge status, and gaps instead of claiming unverified results. Never copy student identities, credentials, or confidential incident material into public prose.
 
-## اصول نگارش
-
-1. از فارسی معیار طبیعی و اصطلاحات روشن استفاده کنید. برای اصطلاح تخصصی در اولین کاربرد، معادل فارسی و در صورت نیاز نام رایج انگلیسی را داخل پرانتز بیاورید؛ در ادامه معادل فارسی کافی است.
-2. ترتیب‌های زمانی، تاریخ تصمیم و نسبت منسوخ/فعال بودن را دقیق نگه دارید؛ اسناد قدیمی را با ادعای امروز بازنویسی نکنید. اگر سند به زمان گذشته مربوط است، «گزارش تاریخی ــ تاریخ ...» درج کنید.
-3. سرفصل‌ها، جدول‌ها، لینک‌های داخلی، هشدارهای امنیتی، چک‌لیست پذیرش، مراحل و نمونه دستورها حفظ شوند؛ ترجمه نباید متن فنی را خلاصهٔ گمراه‌کننده کند.
-4. فایل‌ها و توضیح درخواست ادغام باید محدودیت، آزمون اجراشده، نسخهٔ دقیق، تغییر روی `main` و کارهای انجام‌نشده را به فارسی صریح بیان کنند؛ از ادعای تأیید اجرای تست یا استقرار بدون شاهد پرهیز کنید.
-5. در فارسی‌نویسی، فاصله/نیم‌فاصله، نشانه‌گذاری، اعداد، جهت راست‌به‌چپ و نمایش مسیرهای لاتین را کنترل کنید؛ نمایش قطعه‌کد و commandها LTR و دست‌نخورده بماند.
-6. هیچ دادهٔ هویتی دانشجو، رمز، کلید، توکن، گزارش محرمانه یا محتوای تاریخی حساس برای ترجمه به اسناد عمومی کپی نشود.
-
-## کنترل کیفیت برای هر PR
-
-- [ ] توضیحات PR و متن‌های جدید/ویرایش‌شدهٔ Markdown فارسی‌اند.
-- [ ] لینک‌های فهرست `docs/INDEX.md` و ارجاع‌ها نشکسته‌اند.
-- [ ] متن اصلی `LICENSE`، دستورات، کدها و قراردادهای API تغییر نکرده‌اند.
-- [ ] گزارش‌های تاریخی برچسب زمانی دارند و وضعیت قدیمی را با امروز اشتباه نمی‌گیرند.
-- [ ] مستندات فنی و دفتر تصمیمات با هم سازگارند.
-- [ ] تغییرات محصول و امنیت جداگانه تست و روی SHA دقیق بررسی شده‌اند.
-- [ ] محتوای فارسی از دادهٔ خصوصی و اعتبارنامهٔ واقعی پاک است.
-
-## پاسخ به متن انگلیسی قدیمی
-
-وقتی سند تاریخی یا گزارش قبلی هنوز انگلیسی است، همان سند را در یک PR بازبینی و فارسی کنید، بدون حذف اطلاعات مهم یا ساختن ادعای موفقیت تازه. **هیچ مشارکت‌کننده‌ای مجاز نیست دوباره یک سند رسمیِ تماماً انگلیسی ایجاد کند.** برای ثبت موارد باقی‌مانده، یک Issue یا فهرست غیرحساس در دفتر تصمیم‌ها به‌روز شود؛ تا زمانی که پوشش اسناد کامل نشده، ادعای «صد درصد فارسی‌شده» مجاز نیست.
-
-مرجع تصمیم مالک: [دفتر تصمیمات](OWNER_DECISIONS_FA.md). سایر قواعد: [دستورالعمل عامل‌ها](../AGENTS.md)، [امنیت دائمی](PERMANENT_SECURITY_POLICY_FA.md)، [فهرست مستندات](INDEX.md).
+The [current publication policy](GITHUB_PUBLICATION_LANGUAGE.md) and [documentation guide](START_HERE.md) are the place to start today. The [historical decision log](OWNER_DECISIONS_FA.md) and [historical index](INDEX.md) remain available for provenance.
