@@ -354,15 +354,20 @@ function saveStudentPlan(userId: string, termId: string, change: (plan: StudentP
   }
 }
 
-studentRouter.get('/wishlist/catalog', authenticate, (req: AuthenticatedRequest, res) => {
-  const scope = curriculumForStudent(req.user!.id);
-  if (!scope) return res.status(409).json({ success: false, error: 'برای مشاهدهٔ سبد، ابتدا پرونده و چارت تحصیلی معتبر خود را تکمیل کنید.' });
-  const passed = new Set(db.studentPassedCourses.filter(item => item.userId === req.user!.id &&
+// Read and write must use the same nonbinding wishlist catalog. Track rows
+// must belong to an active track in the student's own major; an invalid
+// official track does not silently select a replacement.
+function wishlistCatalogFor(scope: NonNullable<ReturnType<typeof curriculumForStudent>>) {
+  const { profile, chart } = scope;
+  const activeTrackIds = new Set(db.tracks.filter(track => track.active && track.majorId === profile.majorId)
+    .map(track => track.id));
+  const passed = new Set(db.studentPassedCourses.filter(item => item.userId === profile.userId &&
     item.status !== 'FAILED' && item.status !== 'ABSENT' &&
     (item.grade === undefined || item.grade >= 10)).map(item => item.courseId));
   const courses = db.curriculumCourses.filter(cc =>
-    cc.curriculumId === scope.chart.id && cc.active !== false &&
-    (!cc.trackId || !scope.profile.selectedTrackId || cc.trackId === scope.profile.selectedTrackId))
+    cc.curriculumId === chart.id && cc.active !== false &&
+    (!cc.trackId || (activeTrackIds.has(cc.trackId) &&
+      (!profile.isTrackSelected || cc.trackId === profile.selectedTrackId))))
     .map(cc => {
       const course = db.courses.find(c => c.id === cc.courseId && c.active);
       return course && !passed.has(course.id)
@@ -370,26 +375,25 @@ studentRouter.get('/wishlist/catalog', authenticate, (req: AuthenticatedRequest,
             category: course.category, suggestedSemester: cc.suggestedSemester } : null;
     })
     .filter((course): course is NonNullable<typeof course> => course !== null);
-  const unique = [...new Map(courses.map(c => [c.id, c])).values()];
-  unique.sort((a, b) => Number(a.suggestedSemester || 0) - Number(b.suggestedSemester || 0) ||
+  return new Map(courses.map(course => [course.id, course]));
+}
+
+studentRouter.get('/wishlist/catalog', authenticate, (req: AuthenticatedRequest, res) => {
+  const scope = curriculumForStudent(req.user!.id);
+  if (!scope) return res.status(409).json({ success: false, error: 'برای مشاهدهٔ سبد، ابتدا پرونده و چارت تحصیلی معتبر خود را تکمیل کنید.' });
+  const catalog = [...wishlistCatalogFor(scope).values()];
+  catalog.sort((a, b) => Number(a.suggestedSemester || 0) - Number(b.suggestedSemester || 0) ||
     a.name.localeCompare(b.name, 'fa'));
   res.setHeader('Cache-Control', 'private, no-store');
-  res.json({ success: true, data: unique });
+  res.json({ success: true, data: catalog });
 });
 
 studentRouter.put('/wishlist', authenticate, validate(updateWishlistSchema), (req: AuthenticatedRequest, res) => {
   const scope = curriculumForStudent(req.user!.id);
   if (!scope) return res.status(409).json({ success: false, error: 'چارت آموزشی معتبر برای حساب پیدا نشد.' });
   const courseIds: string[] = req.body.courseIds;
-  const eligibleCatalog = new Set(db.curriculumCourses.filter(cc =>
-    cc.curriculumId === scope.chart.id && cc.active !== false &&
-    (!cc.trackId || !scope.profile.selectedTrackId || cc.trackId === scope.profile.selectedTrackId) &&
-    db.courses.some(course => course.id === cc.courseId && course.active)
-  ).map(cc => cc.courseId));
-  const passed = new Set(db.studentPassedCourses.filter(item => item.userId === req.user!.id &&
-    item.status !== 'FAILED' && item.status !== 'ABSENT' &&
-    (item.grade === undefined || item.grade >= 10)).map(item => item.courseId));
-  if (courseIds.some(id => !eligibleCatalog.has(id) || passed.has(id))) {
+  const catalog = wishlistCatalogFor(scope);
+  if (courseIds.some(id => !catalog.has(id))) {
     return res.status(400).json({ success: false, error: 'سبد فقط می‌تواند شامل درس‌های گذرانده‌نشدهٔ چارت همین حساب باشد.' });
   }
   const termId = currentStudentTerm(req.user!.id);

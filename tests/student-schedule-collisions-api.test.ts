@@ -370,3 +370,73 @@ describe('eligibility uses only active tracks in the current major', () => {
     expect(statusFor(results, 'gamma')).toBe('AVAILABLE');
   });
 });
+
+describe('student wishlist catalog and save agree about available courses', () => {
+  const a = syntheticPrefix + 'alpha';
+  const b = syntheticPrefix + 'beta';
+  const c = syntheticPrefix + 'gamma';
+  const wishlist = (courseIds: string[]) => authReq('put', '/wishlist').send({courseIds});
+  const catalogIds = async () => {
+    const response = await request(app).get('/api/student/wishlist/catalog').set('Authorization', auth);
+    expect(response.status).toBe(200);
+    return response.body.data.map((course: {id: string}) => course.id);
+  };
+
+  it('rejects a completed course already excluded from the authenticated catalog without replacing a saved wishlist', async () => {
+    expect((await wishlist([a])).status).toBe(200);
+    const record = await authReq('post', '/passed-courses').send({courseId: b, grade: 17});
+    expect(record.status).toBe(200);
+    expect(await catalogIds()).not.toContain(b);
+    const snapshot = JSON.stringify(db.studentPlans);
+    expect((await wishlist([a, b])).status).toBe(400);
+    expect(JSON.stringify(db.studentPlans)).toBe(snapshot);
+  });
+
+  it('omits archived and unrelated track links while retaining common and active-major exploration', async () => {
+    const profile = db.studentProfiles[0];
+    const archived = syntheticPrefix + 'wishlist-archived-track';
+    const unrelated = syntheticPrefix + 'wishlist-other-major';
+    const active = syntheticPrefix + 'wishlist-active-track';
+    db.data.tracks = [
+      {id: archived, majorId: profile.majorId, code:'ARCHIVED', name:'Archived', active:false},
+      {id: unrelated, majorId:'other-major', code:'OTHER', name:'Unrelated', active:true},
+      {id: active, majorId:profile.majorId, code:'ACTIVE', name:'Active', active:true},
+    ];
+    const link = (id: string) => db.curriculumCourses.find(row => row.courseId === id)!;
+    link(b).trackId = archived;
+    link(c).trackId = unrelated;
+    const ids = await catalogIds();
+    expect(ids).toContain(a);
+    expect(ids).not.toContain(b);
+    expect(ids).not.toContain(c);
+    expect((await wishlist([b])).status).toBe(400);
+    expect((await wishlist([c])).status).toBe(400);
+    expect(db.studentPlans).toHaveLength(0);
+
+    link(c).trackId = active;
+    expect(await catalogIds()).toContain(c);
+    expect((await wishlist([a, c])).status).toBe(200);
+
+    profile.isTrackSelected = true;
+    profile.selectedTrackId = archived;
+    expect(await catalogIds()).toContain(a);
+    expect(await catalogIds()).not.toContain(b);
+    expect(await catalogIds()).not.toContain(c);
+    const snapshot = JSON.stringify(db.studentPlans);
+    expect((await wishlist([b])).status).toBe(400);
+    expect(JSON.stringify(db.studentPlans)).toBe(snapshot);
+    expect(profile.selectedTrackId).toBe(archived);
+  });
+});
+
+it('rejects a wishlist containing the saved archived track before persisting any change', async () => {
+  const profile = db.studentProfiles[0];
+  const archived = syntheticPrefix + 'archived-wishlist-direct';
+  const courseId = syntheticPrefix + 'beta';
+  db.data.tracks = [{id: archived, majorId: profile.majorId, code:'ARCHIVED', name:'Archived', active:false}];
+  db.curriculumCourses.find(row => row.courseId === courseId)!.trackId = archived;
+  profile.isTrackSelected = true;
+  profile.selectedTrackId = archived;
+  expect((await authReq('put', '/wishlist').send({courseIds:[courseId]})).status).toBe(400);
+  expect(db.studentPlans).toHaveLength(0);
+});
