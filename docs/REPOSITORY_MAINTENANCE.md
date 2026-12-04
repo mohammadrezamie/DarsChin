@@ -22,7 +22,7 @@ Follow the [deployment and rollback guide](DEPLOYMENT.md): verify the exact SHA,
 - [Issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) tracks possible data and credentials in old Git history, pull request refs and cached copies, and separate credential rotation.
 - [Historical PR #1](https://github.com/mohammadrezamie/DarsChin/pull/1) covered early UX and sync changes. A live Educationalyar source still needs verification independent of sample data.
 - [PR #8](https://github.com/mohammadrezamie/DarsChin/pull/8) records a historical fix for confidentiality of administrative exports.
-- Remove duplicate-looking or generated files only after tracing build, publication, and dependency references.
+- Remove duplicate-looking or generated files only after tracing build, publication, and dependency references. The [November public-source audit](PUBLIC_REPOSITORY_READINESS_20261101_FA.md#keep-the-evidence-scoped) distinguishes current-tree checks from historical cleanup.
 
 ## GitHub settings and artifacts
 
