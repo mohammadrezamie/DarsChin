@@ -66,3 +66,21 @@ describe('planner UI and API must agree about real scheduling conflicts',()=>{
     expect(html(rows)).not.toContain('تداخل دقیق زمان امتحان');
   });
 });
+
+it('retains the confirmed class clash on each affected row outside the visual time grid', () => {
+  const rows = [
+    offering('early-a', 'early-a', { startTime: '06:20', endTime: '06:55' }),
+    offering('early-b', 'early-b', { startTime: '06:35', endTime: '07:05' }),
+    offering('unknown', 'unknown', { startTime: '', endTime: '' }),
+  ];
+  const output = renderToStaticMarkup(<SchedulePlanner evaluations={rows}
+    selectedOfferingIds={rows.map(row => row.offeringId)} onToggleScheduleOffering={() => {}}
+    onClearSchedule={() => {}} hidePriorityTab />);
+  const outside = output.match(/<section aria-label="کلاس‌های بدون زمان یا خارج از محدوده"[\s\S]*?<\/section>/)?.[0] ?? '';
+  expect(Boolean(outside)).toBe(true);
+  expect(outside.includes('درس early-a')).toBe(true);
+  expect(outside.includes('درس early-b')).toBe(true);
+  expect(outside.includes('درس unknown')).toBe(true);
+  expect(outside.match(/دارای تداخل کلاسی/g)).toHaveLength(2);
+  expect(outside.split('درس unknown')[1]?.includes('دارای تداخل کلاسی')).toBe(false);
+});

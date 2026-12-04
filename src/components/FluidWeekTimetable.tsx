@@ -162,6 +162,11 @@ export const FluidWeekTimetable: React.FC<{
                 <div className="min-w-0">
                   <strong className="block truncate text-slate-900 dark:text-white">{item.title}</strong>
                   <span className="text-slate-600 dark:text-slate-300">{item.day || 'روز نامشخص'} · {item.start || '؟'} تا {item.end || '؟'}</span>
+                  {item.conflict && (
+                    <span className="mt-1 flex items-center gap-1 font-semibold text-rose-800 dark:text-rose-200">
+                      <AlertTriangle aria-hidden="true" className="h-3 w-3 shrink-0" /> دارای تداخل کلاسی
+                    </span>
+                  )}
                 </div>
                 {onRemove && <button type="button" onClick={() => onRemove(item.id)} className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 dark:text-rose-300">حذف</button>}
               </div>
