@@ -30,6 +30,18 @@ describe('planner UI and API must agree about real scheduling conflicts',()=>{
     })))).toHaveLength(1);
     expect(html(rows)).toContain('تداخل ساعت کلاسی');
   });
+  it('reports only the shared class time, whichever offering is listed first', () => {
+    const first = offering('a', 'a', { dayOfWeek: ' سهشنبه ', startTime: '۰۹:۰۰', endTime: '۱۰:۳۰' });
+    const second = offering('b', 'b', { dayOfWeek: 'سه‌شنبه', startTime: '09:20', endTime: '11:00' });
+    for (const rows of [[first, second], [second, first]]) {
+      const banner = html(rows).match(/<strong>تداخل کلاسی:<\/strong>[^<]+<bdi[^>]*>[^<]+<\/bdi>/)?.[0] ?? '';
+      expect(banner).toContain('سه‌شنبه');
+      expect(banner).toContain('09:20–10:30');
+      expect(banner).not.toContain('09:00');
+      expect(banner).not.toContain('11:00');
+    }
+  });
+
   it('distinguishes same-day exam warnings from verified same-start-time collisions',()=>{
     const first=offering('a','a',{dayOfWeek:'',startTime:'',endTime:'',examDate:'۱۴۰۵/۱/۲۱ - ۰۹:۰۰'});
     const other=offering('b','b',{dayOfWeek:'',startTime:'',endTime:'',examDate:'1405/01/21 - 11:00'});
