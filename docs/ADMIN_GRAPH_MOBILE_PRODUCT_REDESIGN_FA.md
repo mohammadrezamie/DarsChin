@@ -1,102 +1,59 @@
-# بازطراحی اساسی درس‌چین: تجربهٔ اپ‌مانند دانشجو و مدیریت خصوصیِ بصری
+# Admin workspace and visual dependency design
 
-**تاریخ تصمیم مالک: ۲۰۲۶/۱۰/۲۸ — اولویت P0 محصول**  
-**وضعیت:** این سند طراحی و معیار پذیرش است. تنها مواردی که زیر «تغییرات اجراشده» آمده‌اند در این شاخه کدنویسی شده‌اند؛ **بازنویسی همهٔ پنل‌ها و نقشهٔ گرافیکی هنوز ادعای انجام ندارند**. فقط مخزن DarsChin قابل تغییر است؛ تمام ریپوهای دیگر از جمله تکین **فقط خواندنی** هستند.
+**Record date:** October 28–29, 2026. The owner set this work as a P0 product priority. This document preserves the design and the verification reported on those dates. It is not a current status report or approval to deploy, edit another repository, use real student data, or change academic policy. For present behavior, start with the [product guide](PRODUCT_GUIDE_FA.md) and [current evidence checklist](PROJECT_STATUS.md#check-current-evidence).
 
-## ۱. تفکیک قطعی مخاطب و هویت
+## Audience, access, and data boundaries
 
-مخاطب لندینگ و دمو عمومی **فقط دانشجو** است. هیچ نام، کارت، اسکرین‌شات، لینک، FAQ یا فهرست قابلیت‌های پنل مدیریت در بازاریابی عمومی وجود ندارد. محیط مدیر «محصول عمومی جدا» نیست؛ بخشی از همان حساب کاربری است که **فقط با نقش/مجوز سروری** نمایان می‌شود.
+The October design called for student-facing landing pages and a private administrative workspace within the same product. Real administrative navigation requires a server-authorized role or permission. Public or synthetic previews do not grant access to a real workspace.
 
-- همهٔ حساب‌ها، حتی حساب مدیر، به میز کار دانشجو دسترسی دارند. تنها حساب‌های صریحاً مجاز، گزینهٔ «ورود به مدیریت» در ناوبری خصوصی دارند.
-- یک هویت رزروشدهٔ `super-admin` (root) طبق `root-identity.ts` و قرارداد قبلی وجود دارد. روت مجوز واگذاری مدیریتی دارد، اما مدیر عادی **نباید** روت تازه بسازد، خودش را ارتقا دهد یا اختیارات فراتر از حق واگذاری به دیگری بدهد.
-- مدیر می‌تواند نقش‌ها و مجوزهای تفویض‌شده را **با رابط انسانی و کنترل سمت سرور** مشاهده کند. `admin.panel.access` به‌تنهایی مجوز دانلود اطلاعات نیازسنجی خصوصی نیست؛ محدودهٔ سازمانی و `demand.export` باید جداگانه احراز شوند.
-- `/admin` و هر مسیر جدید مدیریت باید در کلاینت و **تمام APIهای حساس** مجوزسنجی شود. مخفی‌بودن لینک یا `noindex` هیچ‌وقت کنترل امنیت نیست. محیط `/demo/admin` عمومی دیگر نباید در CTA و منوی دانشجو ظاهر شود و باید پیش از رندر واقعی به نشست مدیر محدود شود.
-- سیاست پیامک: شمارهٔ تماس برای پیامک مهم سامانه تنها با **هدف، رضایت/مبنای معتبر، دامنهٔ مخاطبان، زمان ارسال، ثبت audit، لغو دریافت در صورت لزوم و محدودیت نرخ** قابل استفاده است؛ خروجی کلی شماره‌ها نباید در اختیار مدیرهای تفویضی/فاقد مجوز ویژه باشد.
+- An administrator may also use the student workspace. The management entry point appears only for accounts with the required authorization.
+- The reserved root identity is defined in `root-identity.ts`. Delegated administrators cannot create root accounts, promote themselves, or grant powers they do not possess.
+- `admin.panel.access` alone does not authorize private demand exports. Verify the authorized organizational scope and `demand.export` separately.
+- Check access on `/admin` navigation and every protected API. Hiding a link or marking a page `noindex` is not access control. The `/demo/admin` restrictions in the dated tests below describe that particular branch, not every current synthetic preview.
+- Design any notification use of phone numbers around a defined purpose, authority or consent, audience and timing, audit, applicable opt-out, and rate limits. Do not expose a bulk list to delegated operators without explicit permission.
 
-## ۲. معماری رابط — موبایل یک «اپ»، دسکتاپ یک میز کار
+## Product design
 
-### موبایل (۳۲۰ تا ۷۶۷px)
-- صفحهٔ اول دانشجو خلاصهٔ کارهای امروز و اقدام‌های اصلی است، نه کپی باریک‌شدهٔ دسکتاپ. نوار پایین ثابت (۴ یا ۵ مقصد)، عنوان بخش، نمایش وضعیت و دکمهٔ «بیشتر»؛ پنجره‌های کوتاه، انتخاب سریع و تعامل یک‌دستی.
-- هدر فشرده، safe-area روی iPhone، دکمه‌های قابل لمس، پشتیبانی از کم‌حرکتی، کیبورد و حالت تاریک/روشن؛ صورت مسئلهٔ واقعی انتخاب واحد را با پیمایش کم حل کند.
-- **PWA به‌صورت تدریجی:** manifest مستقل، نام/آیکون فارسی و `display: standalone` برای تجربهٔ Home Screen. **بدون Service Worker ذخیره‌ساز دادهٔ حساس** تا سیاست offline/cache/خروج حساب امن طراحی شود. آیکون‌های PNG و تأیید نصب Safari/Android یک گیت QA مستقل‌اند؛ صرف manifest ادعای نصب کامل نیست.
-- هر بخش شرح کوتاه «این بخش چه‌کار می‌کند؟»، مثال، اقدام بعدی و لینک مرکز راهنما دارد. UX راهنما روی صفحه باقی می‌ماند و مزاحم کار اصلی نمی‌شود.
+### Student-first mobile workspace
 
-### دسکتاپ و نمایشگر بزرگ
-- هدر/ناوبری متناسب با عرض، محتوای چندستونه، عرض خوانای متن، sidebar نقش‌محور؛ همان داده و همان API، ولی آرایش و الگوی کار مخصوص صفحهٔ بزرگ. «تلویزیون»/بزرگ‌نمایی/کیبورد با breakpoint و تراکم هماهنگ آزموده شود.
-- تم مینیمال و جذاب ولی قابل خواندن؛ صفحهٔ دانشجو و مدیر هویت بصری مشترکِ برند اما **کاربرد و ساختار جداگانه** دارند.
+For 320–767 px, design a short path to the student's next action rather than shrinking the desktop interface. Use compact headers, a bottom bar with four or five destinations and a More control, sufficiently large targets, iPhone safe areas, reduced motion, keyboard support, and readable light/dark modes. Each section should explain what it does, provide a synthetic example, and link to the next action or help.
 
-## ۳. طراحی مجدد پنل مدیریت از پایهٔ گردش کار
+Introduce PWA behavior in stages: independent manifest, Persian name and icon, and standalone layout. Do not introduce a service worker that caches sensitive data without an approved offline, cache, and logout policy. Device-level Safari/iOS and Android acceptance and icon checks remain separate from reading the manifest.
 
-اصل: مدیر هرگز نباید شناسهٔ دیتابیس (`provinceId`, `curriculumId` و ...) را از حفظ تایپ کند. این شناسه‌ها **در مدل** باقی می‌مانند؛ UI با انتخاب نام، جست‌وجو و رابطهٔ دادهٔ معتبر کار می‌کند.
+### Desktop and large screens
 
-مسیر پیشنهادی:
-1. صفحهٔ آغازین مدیر: سلامت سرویس، نیازسنجی فعال، خطاهای قابل اقدام، تغییرات اخیر و دسترسی سریع به کارهای واقعی (نه جدول بزرگی از IDها).
-2. سلسله‌مراتب: دانشگاه/واحد → دانشکده/رشته → مقطع → ورودی/گرایش (در صورت وجود) → چارت → دروس/گروه‌ها → قوانین و نیازسنجی. با breadcrumb و انتخاب‌گر قابل جست‌وجو.
-3. کاربران: جدول امن با نام، شمارهٔ موبایل، شمارهٔ دانشجویی **در صورت ثبت در پروفایل**، ورود و وضعیت احراز شماره، نقش‌ها، دسترسی و محدوده؛ جست‌وجو/فیلتر/صفحه‌بندی server-side با audit دسترسی به اطلاعات شخصی.
-4. خروجی Excel/XLSX: فیلتر نقش/مجوز/دانشکده/ورودی/وضعیت، **فقط مجوزدار**، با CSV/XLSX امن در برابر Formula Injection، بدون پسورد/توکن و با audit و محدودیت اندازه. خروجی دارای ستون‌های مشخص و عنوان‌های فارسی. طراحی مجوز خروجی و سیاست داده قبل از فعال‌سازی عمومی تأیید شود.
-5. پیامک: **هیچ ارسال خودکار یا انتقال شماره به سرویس دیگر پیش از رضایت و تست انجام نشود**. ابزار انتخاب مخاطب، پیش‌نمایش، امکان لغو و سابقهٔ ارسال لازم است.
-6. روت مدیران و حوزه‌ها را اداره می‌کند؛ مدیرهای تفویضی فقط در محدودهٔ ثبت‌شده کار می‌کنند.
+Use a readable multi-column layout and role-aware navigation with the same underlying data and API, but do not rely on the mobile arrangement. Test large displays, zoom, keyboard usage, breakpoints, and density. Keep the student and manager experiences distinct within a shared brand.
 
-## ۴. ویرایشگر بصری زنجیرهٔ پیش‌نیاز/هم‌نیاز
+### Administrative workflows
 
-نیاز مالک: تجربه‌ای مانند نقشهٔ ذهنی/Flowchart، اتصال باکس‌ها، نه واردکردن مجموعه‌ای از شناسه‌ها و فرم‌های پیچیده.
+- Start with service health, active surveys, actionable errors, and recent changes, not tables of database IDs.
+- Navigate by university and campus, then faculty or major, degree, entry cohort or track, curriculum, course/group, rule, and demand. Use searchable labeled controls and breadcrumbs; identifiers remain an implementation detail.
+- The user directory requires server-side scope, sorting and filtering, pagination, and access audit. Student numbers appear only when present and authorized. Export filters may include role, campus, cohort, and status; enforce authorization, size limits, safe CSV/XLSX cells, and audit. Never export passwords or tokens.
+- Separate SMS consent and testing from directory features. No automatic delivery or transfer of numbers before approval; plan recipient selection, preview, cancellation, and audit.
+- Root manages delegated officials and their scopes. Delegates operate only within their recorded assignment.
 
-- پیشنهاد اولیهٔ قابل‌تست: `@xyflow/react` (React Flow) برای node/edge و پن/زوم/کیبورد، همراه `elkjs` برای چیدمان اتوماتیک سلسله‌مراتبی. مرجع: https://reactflow.dev/learn/customization/handles و https://xyflow.com/labs/react-flow-playground
-- هر درس یک Node با عنوان، کد، واحد و سطح اهمیت؛ اتصال **فلش پیوسته** از پیش‌نیاز به درس هدف و **خط‌چین** برای هم‌نیاز. رنگ و ضخامت تنها نشانهٔ رابطه نباشند: توضیح متنی/Legend و دسترسی‌پذیری لازم است.
-- روی موبایل ابتدا فهرست زنجیره و انتخاب‌گر سادهٔ قابل لمس، با حالت نقشهٔ بزرگ‌شوندهٔ اختیاری؛ صفحه‌های کوچک محل مناسب کشیدن گراف سه‌بعدی نیستند.
-- افزودن/حذف Edge ابتدا در **پیش‌نویس**، بررسی چرخه، ارجاع درس ناموجود، scope چارت، محدودیت‌های درس و کنترل دسترسی سمت سرور؛ سپس انتشار با نسخه، زمان، و audit. همنیاز می‌تواند چرخهٔ معتبر داشته باشد؛ نباید با الگوریتم گراف پیش‌نیاز اشتباه شود.
-- **سه‌بعدی اختیاری** برای مرور/نمایش، نه فرم اصلی ورود اطلاعات؛ به‌ویژه برای WCAG، کارایی تلفن و ویرایش دقیق، نسخهٔ دوبعدی اولویت پایه است. استفاده از 3D مجوز حذف دسترسی کیبورد یا قابلیت کار در دستگاه ضعیف نیست.
+See [administrator workspace](ADMIN_MAJOR_WORKSPACE_FA.md) and the [administrator directory and Excel export record](ADMIN_USER_DIRECTORY_XLSX_FA.md) for related material.
 
-### اولویت درس‌ها تا پایان دوره
+## Visual dependency editor
 
-برای هر چارت، وابستگی‌های پیش‌نیازی را گراف جهت‌دار بدون چرخه می‌گیریم؛ نه فقط ترم آینده. شاخص پیشنهادی هر درس شامل «تعداد تمام درس‌های پایین‌دستیِ یکتا»، «طولانی‌ترین زنجیرهٔ بعدی»، «تعداد مسیرهای وابستگی» (با سقف برای جلوگیری از انفجار) و وزن واحدها/اجباری‌بودن پس از تأیید است. درس پیش‌نیاز یک درسِ محوری ممکن است رتبهٔ بالاتری از درسی بگیرد که صرفاً چند اتصال مستقیم دارد.
+The owner asked for a workflow like a flowchart, not a form that requires memorizing IDs. The design proposed [React Flow connection handles](https://reactflow.dev/learn/customization/handles), its [playground](https://xyflow.com/labs/react-flow-playground), and `elkjs` automatic layout; the proposal itself is not dependency adoption evidence.
 
-- جلوگیری از **دوباره‌شماری** در مسیرهای منشعب و جمع‌شونده الزامی است؛ گراف OR/AND و هم‌نیاز باید مدل جداگانه‌ای داشته باشد. شکست در چرخه/خطای داده باید واضح نشان داده شود و خروجی جعلی تولید نکند.
-- این رتبه «پیشنهاد برنامه‌ریزی» است، **نه مجوز قطعی اخذ یا ارزش علمی آن درس**. شرایط واقعی دانشجو، دروس گذرانده، ظرفیت، تداخل و قوانین آموزش اولویت مجزا دارند.
-- ابتدا تست‌های زنجیرهٔ بلند، چندشاخه، چندمسیره، چرخه، هم‌نیاز، درس بی‌ارتباط، و چند چارت مستقل؛ سپس اتصال به رابط پیشنهاد درس.
+- Represent each course as a node with name, code, credits, and optional importance. Show prerequisites as directed solid arrows and corequisites with dashed lines. Include a legend and textual equivalent; do not rely solely on color or line width.
+- On mobile, retain a simple list and accessible source/target selection; expansion to a larger map can be optional. Two-dimensional keyboard-accessible editing is the baseline. Optional 3D is a visualization, not a requirement for editing.
+- Stage edge edits in a draft. Validate course existence, curriculum scope, authority, and prerequisite cycles on the server before publishing an audited, timestamped version. Reciprocal corequisites and prerequisite cycles are different cases; do not apply one rule to both.
+- Structural prioritization can consider unique downstream courses, longest chain, a bounded dependency path count, and approved weighting. Deduplicate shared descendants in branching graphs; keep AND/OR and corequisite semantics separate. Test long chains, overlapping paths, cycles, unrelated courses, and multiple curricula.
+- A structural score is an advisory scheduling aid, not academic value, institutional approval, or evidence of eligibility. Transcripts, capacity, scheduling conflicts, and verified policies still decide the student's options.
 
-## ۵. راهنما و آموزش درون‌محصول
+Student help covers profile setup, eligibility, conflicts, quick-copy, priorities, demand, and common questions. Manager help belongs in the private workspace. It covers chart and rule workflows, imports, drafts, and reviews. Keep inline help dismissible, reopenable, keyboard accessible, and based on synthetic examples. Update frequently asked questions from verified support patterns.
 
-- **راهنمای کلی دانشجو**: شروع، ساخت پروفایل، بررسی درس‌ها، تداخل‌سنج، صف کپی، اولویت‌بندی، نیازسنجی، مقررات و سؤال متداول؛ همیشه از نوار «بیشتر» قابل پیدا کردن.
-- **راهنمای مدیر فقط در پنل مدیر**: مجموعه‌داده، ثبت چارت، گراف قوانین، پیشنهاد و انتشار پیش‌نویس، واردکردن ارائه‌ها، نیازسنجی، نقش‌ها، پیامک و گزارش. لینک‌های عمومی نباید این اطلاعات را تبلیغ کنند.
-- **راهنمای هر بخش**: قابل‌بستن و دوباره‌بازشدن، پاسخ «اینجا چه کاری انجام می‌شود؟»، مثال واقعی اما دادهٔ مصنوعی و لینک به صفحهٔ مرجع. سازگار با صفحه‌خوان و viewport.
-- FAQ بر اساس خطاهای رایج کاربران واقعی و دادهٔ پشتیبانی به‌روزرسانی شود، نه ادعاهای ساختگی.
+## Dated implementation and acceptance evidence
 
-## ۶. وضعیت و معیار Done
+| Revision or date | What was reported | Verification and limits |
+| --- | --- | --- |
+| October 28: student landing and help | Removed administrative promotion from `DashboardShowcaseSection`, `Landing`, `PlannerDemo`, and the student demo on that branch. At that point `/demo/admin` checked `adminWorkspaceAccess`. Added searchable Persian help, seven inline student guides, admin-tab help, local icon, manifest, mobile metadata, and help links. | 322 non-ZIP source files matched sandbox hashes. Frozen Bun install, typecheck, build, API smoke and 340 tests in 63 files passed after two UI issues were corrected. Chromium tested four routes at 320/360/390/430/768/1440 px (24 checks), without overflow or page errors. Signed-out access to the admin demo redirected on that snapshot. No authenticated live admin, hardware PWA, real data, or VPS verification. |
+| October 28: read-only dependency analysis | `feat/admin-dependency-insights-map-20261028` added `analyzeCurriculumDependencies`, a 2D read-only chart, selection and legend controls, and Persian explanations for AND/OR rather than raw JSON. Advisory display scoring used 6 per unique downstream course and 10 per longest-chain step, capped at 100. | 324 non-ZIP files matched; 349 tests in 64 files, typecheck, full build and API smoke passed. Chromium verified six widths, a synthetic five-course/four-edge graph including a dashed corequisite, and course selection. This did not test a real admin account or persist edits. |
+| October 29: visual connection workshop | The admin rules flow gained a visual prerequisite/corequisite workshop, followed by analytical and advanced AND/OR views. Desktop drag from source to target, sequential mobile/keyboard selection, zoom, search, and server-authorized save were described. The server uses `prerequisite.manage` and validation against invalid duplicates and cycles. API work was [PR #61](https://github.com/mohammadrezamie/DarsChin/pull/61); UI was [PR #62](https://github.com/mohammadrezamie/DarsChin/pull/62). | 328 text files matched the reported #62 head. Frozen install, TypeScript, 373 tests in 68 files, production build and API smoke exited zero. Real drag/drop and touch QA, broader admin UX, Safari/iOS installation, version history, undo/redo, and 3D were not accepted by that record. |
 
-**تغییرات این شاخه:** حذف معرفی عمومی و CTA دمو مدیر، محافظ دسترسی `/demo/admin`، و مبانی PWA موبایل؛ تست/مرج باید جداگانه ثبت شود.
+Keep real phone and student numbers out of this graph workflow. Root-only audited Excel export and notification consent are separate requirements. For further development, record exact-SHA RTL, mobile, desktop, keyboard, and authorization checks, plus what was not run. `bun run qa:full` or a static preview alone cannot certify actual account access or deployment.
 
-**باقی‌ماندهٔ عمده:** طراحی و پیاده‌سازی UI جدید مدیریت، graph editor دوبعدی و نمایش سه‌بعدی اختیاری، امتیاز گراف سراسری، فیلتر/Excel، UX کامل هر بخش، راهنمای درون‌صفحه و تأیید نصب PWA روی دستگاه واقعی. هیچ‌کدام صرفاً با ثبت این سند «انجام‌شده» محسوب نمی‌شوند.
-
-**گیت اجرا:** تست RTL موبایل در ۳۲۰/۳۶۰/۳۹۰/۴۳۰ و دسکتاپ/تلویزیون؛ `bun run qa:full`، تست Chromium برای عدم نمایش مدیریت عمومی و حالت دانشجو/مدیر واقعی، ثبت SHA و مرج صرفاً پس از سبزبودن. استقرار VPS، شماره‌های واقعی، قوانین رسمی معارف بدون تأیید و هر مخزن غیر درس‌چین خارج از محدوده است.
-
-## ۷. گفت‌وگوی بعدی: چارت معارف
-
-مالک اشاره کرد چارت معارف برای کارشناسی پیوستهٔ غیرپزشکی دانشگاه آزاد الگوی مشترک دارد. **این هنوز یک دادهٔ حقوقی/آموزشی تأییدشده نیست و نباید به‌صورت قانون سراسری در موتور اخذ اعمال شود.** در ادامه از مالک باید فهرست رسمی دروس، تعداد واحد، ترتیب/پیش‌نیاز، استثناهای سال ورود، ترم و چارت مرجع را بگیریم و سپس با سند معتبر بررسی کنیم. این مورد در بک‌لاگ ثبت می‌شود تا فراموش نشود.
-
-
-## گیت اجرایی این نوبت — ۲۰۲۶/۱۰/۲۸
-
-- **کد اعمال‌شده:** حذف پنل مدیریت و CTA عمومی آن از `DashboardShowcaseSection`، `Landing`، `PlannerDemo` و دمو دانشجویی؛ محدودشدن `/demo/admin` به نشست مجاز `adminWorkspaceAccess`؛ افزودن `/help` فارسیِ جست‌وجوپذیر، ۷ راهنمای درون‌صفحهٔ دانشجو و راهنمای متناسب با تب مدیریت؛ اضافه‌شدن PWA manifest، آیکون محلی و metadata موبایل؛ لینک راهنما در هدر و More موبایل.
-- **منبع تست:** همهٔ **۳۲۲ فایل غیر ZIP** از درخت شاخه با `git hash-object` در Vercel Sandbox انطباق داشتند؛ تنها ZIP افزونه از ممیزی فایل باینری کنار گذاشته شد. سپس `bun run qa:full` با `bun install --frozen-lockfile` و TypeScript و build و API smoke **exit 0**، **۶۳ فایل / ۳۴۰ تست Vitest** پاس شد. در اجرای اول دو خطای UI از جمله تراکم ستون‌های موبایل شناسایی و اصلاح شد؛ گیت کامل دوباره اجرا شد.
-- **آزمون Chromium واقعی (build ایزولهٔ `vite preview`):** روی `/`، `/demo`، `/demo/student` و `/help` در ۳۲۰/۳۶۰/۳۹۰/۴۳۰/۷۶۸/۱۴۴۰: **۲۴ بررسی بدون `pageerror` و بدون overflow**؛ نه متن تبلیغاتی مدیریت و نه لینک دمو مدیر مشاهده شد. بازکردن مستقیم `/demo/admin` با حساب خارج از سیستم به `/login` هدایت شد. جست‌وجوی راهنما و FAQ، manifest `standalone` نیز پاس شدند.
-- **مرز پذیرش:** شواهد Chromium مخصوص نسخهٔ استاتیک/دموی آزمایشگاهی‌اند؛ تست حقیقی مدیر در Express/HTTPS، iPhone/Safari/Android PWA، دادهٔ واقعی، و استقرار VPS اجرا نشده‌اند. هیچ ادعایی برای اجرای گراف سه‌بعدی، Excel یا بازنویسی کامل مدیریت نداریم.
-
-## مرحلهٔ عملیاتی جدید — تحلیل و نقشهٔ پیش‌نیازها (۲۰۲۶/۱۰/۲۸)
-
-اولین تکهٔ اجرایی برای گراف در شاخهٔ `feat/admin-dependency-insights-map-20261028` اضافه شد:
-- موتور مستقل `analyzeCurriculumDependencies` با قرارداد دقیق هر چارت و وابستگی‌های پیش‌نیازیِ جهت‌دار؛ محاسبهٔ عمق و تعداد **درس‌های یکتای** آینده در کل دوره، نه فقط ترم بعد.
-- پیش‌نیاز به‌شکل فلش و هم‌نیاز به‌شکل خط‌چین در نمای **دوبعدی، فقط خواندنی**؛ کنترل انتخاب چارت، انتخاب درس برای تمرکز، فهرست متنی رابطه‌ها، هشدار OR و چرخه/دادهٔ نامعتبر.
-- حذف JSON خام از کارت‌های فعلی قوانین و شرح فارسی AND/OR برای مدیر.
-- شاخص ساختاری با وزن ۶ برای هر درس پایین‌دستی یکتا و ۱۰ برای هر گام طولانی‌ترین زنجیره، با سقف نمایشی ۱۰۰؛ **آماری/پیشنهادی** است، نه معیار رسمی، و باید بعداً با مدل دروس گذرانده، زمان‌بندی و مجوز اخذ ترکیب شود.
-- گراف هنوز هیچ داده‌ای را از UI ذخیره/ویرایش نمی‌کند. **ویرایشگر تصویری با اتصال فلش، چک خطا در پیش‌نویس، تاریخچهٔ نسخه، undo/redo، چیدمان خودکار و 3D اختیاری** در مراحل آینده باقی است؛ در طراحی آن نباید نقش/مجوز و API موجود از دست برود.
-- **گیت اجرایی:** منبع تمام ۳۲۴ فایل غیر ZIP مطابق SHA گیت‌هاب در Sandbox بود؛ `bun run qa:full`، TypeScript، ۳۴۹ تست در ۶۴ فایل، بیلد کامل و API smoke با exit 0 موفق شد. Chromium واقعی روی *کامپوننت مستقل با دادهٔ مصنوعی* در ۶ عرض ۳۲۰ تا ۱۴۴۰ بدون overflow/pageerror؛ SVG با ۵ درس، چهار اتصال و یک هم‌نیاز خط‌چین و انتخاب درس پاس شد. این تأیید مستقلِ UI است، نه تست end-to-end روی حساب واقعی مدیر/دادهٔ اصلی. پس از تغییر کد باید گیت روی SHA نهایی تکرار شود.
-
-
-## اجرای کارگاه اتصال بصری — ۲۰۲۶/۱۰/۲۹
-
-- مسیر واقعی مدیر در صفحهٔ قوانین: **کارگاه اتصال درس‌ها** (پیش‌نیاز/هم‌نیازِ ساده)، سپس نمای تحلیلی قدیم و ویرایشگر پیشرفتهٔ AND/OR. قابلیت راه‌اندازی گره‌ها با کشیدن source روی target در دسکتاپ یا انتخاب متوالی دو گره در موبایل/کیبورد، زوم و جست‌وجوی نام/کد در UI پیاده‌سازی شده است.
-- سرور نقش authoritative را نگه می‌دارد؛ ذخیره فقط با تأیید نهایی و احراز هویت + مجوز prerequisite.manage ممکن است. تحلیل کل گراف از تکرارهای ساده و مرکب و چرخه جلوگیری می‌کند. وابسته به اصلاح API در PR #61؛ کد UI در PR #62.
-- **گیت آزمایشگاهی:** تطبیق ۳۲۸ فایل متنی SHA-برابر با سرشاخهٔ PR #62، نصب frozen Bun، TypeScript، **۳۷۳ تست در ۶۸ فایل**، بیلد تولیدی و API smoke با exit 0. موارد باز: QA واقعی drag/drop و لمس در مرورگر، UX مدیریت بقیهٔ entityها، Safari/iOS نصب‌شده، نسخه‌بندی/undo/redo و قابلیت 3D؛ هیچ‌کدام completed اعلام نشده‌اند.
-- **امنیت داده:** شماره موبایل/دانشجویی در این کارگاه استفاده یا صادر نمی‌شود. خروجی XLSX به مجوز روت و audit محدود است. ارسال پیامک نیازمند رضایت و محدودیت هدف/نگهداری و کنترل مقررات است.
-- **معارف دانشگاه آزاد:** هنوز به توضیح و تأیید جزئیات/استثناهای مالک نیاز داریم؛ موتور قانون آموزشی را بی‌سند تغییر ندهیم.
+The owner's note about a common general-education pattern for non-medical undergraduate programs is a research item, not a validated global rule. Obtain authoritative course lists, credits, sequencing, cohort exceptions, and approval through [academic rules intake](ACADEMIC_RULES_INTAKE_FA.md) before any policy change.
