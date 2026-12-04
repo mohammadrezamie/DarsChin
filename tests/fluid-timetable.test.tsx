@@ -37,6 +37,20 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
     expect(sequential.top).toBeCloseTo(130 / 60 * HOUR_HEIGHT);
   });
 
+  it('gives editable desktop timetable users removal controls outside clipped short blocks', () => {
+    const entries = [{ ...a, subtitle: 'گروه ۱' }, { ...b, subtitle: 'گروه ۲' }, c];
+    const html = renderToStaticMarkup(<FluidWeekTimetable entries={entries} onRemove={() => {}} />);
+    const actions = html.match(/<details[^>]*>[\s\S]*?<\/details>/g)?.find(block =>
+      block.includes('حذف کلاس‌های کوتاه از برنامه'));
+    expect(actions ?? '').toContain(`aria-label="حذف ${b.title} از برنامه"`);
+    expect(actions ?? '').toContain(`aria-label="حذف ${c.title} از برنامه"`);
+    expect(actions ?? '').toContain('گروه ۲');
+    expect(actions ?? '').not.toContain(`aria-label="حذف ${a.title} از برنامه"`);
+    expect(html).toContain(`aria-label="حذف ${a.title} از برنامه"`);
+    expect(renderToStaticMarkup(<FluidWeekTimetable entries={entries} />))
+      .not.toContain('حذف کلاس‌های کوتاه از برنامه');
+  });
+
   it('keeps undated, incomplete and out-of-range classes visible outside the grid', () => {
     const unknown = { id: 'unknown', title: 'پروژه', day: 'نامشخص', start: '', end: '' };
     const before = { id: 'before', title: 'کلاس زودهنگام', day: 'شنبه', start: '06:30', end: '08:30' };
