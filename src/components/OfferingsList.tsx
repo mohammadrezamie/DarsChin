@@ -3,6 +3,7 @@
 // ============================================================================
 
 import React, { useState, useMemo, useRef } from 'react';
+import { catalogSearchKey } from '../utils/catalog-search';
 import {
   CheckCircle2,
   XCircle,
@@ -116,14 +117,15 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
   const relevantGroups = useMemo(() => orderedBasketOfferings(groupedCourses, wishlistCourseIds, basketOnly),
     [groupedCourses, wishlistCourseIds, basketOnly]);
 
+  const searchKeys = useMemo(() => new Map(relevantGroups.map(group => [group.courseId, [
+    group.courseName, group.courseCode, ...group.sections.map(section => section.instructor || ''),
+  ].map(catalogSearchKey)])), [relevantGroups]);
+
   // Filtered grouped courses; basket filtering never modifies eligibility.
   const filteredGroups = useMemo(() => {
+    const query = catalogSearchKey(searchQuery);
     return relevantGroups.filter((grp) => {
-      const matchesSearch =
-        !searchQuery.trim() ||
-        grp.courseName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        grp.courseCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        grp.sections.some((s) => (s.instructor || '').toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesSearch = !query || searchKeys.get(grp.courseId)?.some(key => key.includes(query));
 
       let matchesStatus = false;
       if (statusFilter === 'ALL') {
@@ -142,7 +144,7 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
 
       return matchesSearch && matchesStatus && matchesCat;
     });
-  }, [relevantGroups, searchQuery, statusFilter, categoryFilter]);
+  }, [relevantGroups, searchKeys, searchQuery, statusFilter, categoryFilter]);
 
   const toggleCourseExpand = (cId: string) => {
     setExpandedCourseIds((prev) => ({ ...prev, [cId]: !prev[cId] }));
