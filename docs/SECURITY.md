@@ -30,7 +30,7 @@ These notes preserve earlier implementation decisions and test boundaries. Verif
 
 ### October 26 and 28, 2026: challenge verification and session revocation
 
-Earlier work added server-side Turnstile or local SVG verification and left SMS and reachability from Iran for separate field testing. Password reset or authenticated password change increments the stored `sessionVersion` to invalidate older JWTs; the initiating browser receives a new token. Legacy tokens without the version claim follow the compatibility path only for accounts whose session version has not changed. The work did not verify a multi-server or iPhone deployment. See [the session record](AUTH_SESSION_REVOCATION_FA.md).
+Earlier work added server-side Turnstile or local SVG verification and left SMS and reachability from Iran for separate field testing. Password reset or authenticated password change increments the stored `sessionVersion` to invalidate older JWTs; the initiating browser receives a new token. Legacy tokens without the version claim follow the compatibility path only for accounts whose session version has not changed. The work did not verify a multi-server or iPhone deployment. See [the SMS and challenge design record](TAKIN_REFERENCE_SMS_CAPTCHA_FA.md) for historical configuration and acceptance boundaries, and [the session record](AUTH_SESSION_REVOCATION_FA.md) for revocation.
 
 ### November 1, 2026: independent installation
 
