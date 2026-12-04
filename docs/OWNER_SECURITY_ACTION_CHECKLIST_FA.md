@@ -1,122 +1,43 @@
-# دستورکار شخصی مالک درس‌چین — کارهای باقی‌ماندهٔ امنیت و عمومی‌سازی
+# DarsChin owner security checklist
 
-**مرجع دائمیِ قابل‌بازیابی | ایجاد: ۱ نوامبر ۲۰۲۶ | وضعیت: اقدام‌های مالک انجام‌شده تلقی نمی‌شوند مگر شاهد تأیید ثبت شده باشد**
+**Created November 1, 2026.** This is an operator checklist, not proof of completion or permission to change anything. Verify the current repository and [incident tracking issue](https://github.com/mohammadrezamie/DarsChin/issues/4) first. Record confirmed, outstanding, and unverified items separately. Do not copy secret values, student identifiers, private files, raw logs, or unredacted screenshots into GitHub or ordinary chat.
 
-> این سند برای زمانی ساخته شده که مالک بپرسد «من دقیقاً باید چه کار کنم؟»، «امنیت عمومی‌سازی چی شد؟» یا «از کجا شروع کنم؟». دستیار/توسعه‌دهنده باید **همین فایل را دوباره بخواند**، وضعیت واقعی GitHub را دوباره چک کند و راهنما را **به همین ترتیب، مرحله‌به‌مرحله و متناسب با موبایل/دسکتاپ** ارائه کند. فهرست را خلاصه یا بازنویسی مبهم نکند. **هیچ رمز، توکن، شمارهٔ دانشجو، مقدار ENV، دادهٔ خصوصی یا اسکرین‌شات حاوی Secret در این مخزن Public، Issue یا چت عادی منتشر نشود.**
+Start with the [repository security policy](../SECURITY.md), [historical runbook](SECURITY_INCIDENT_RUNBOOK_20261101_FA.md), and [technical audit](SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md). Keep the existing server, database, integration and neighboring services unchanged unless an authorized operator approves a distinct plan.
 
-**مخزن:** https://github.com/mohammadrezamie/DarsChin  
-**پروندهٔ پیگیری (باز):** https://github.com/mohammadrezamie/DarsChin/issues/4  
-**سیاست توسعهٔ امن:** [PERMANENT_SECURITY_POLICY_FA.md](PERMANENT_SECURITY_POLICY_FA.md)  
-**ممیزی فنی:** [SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md](SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md)  
-**پروندهٔ تاریخچه:** [SECURITY_INCIDENT_RUNBOOK_20261101_FA.md](SECURITY_INCIDENT_RUNBOOK_20261101_FA.md)
+## 1. Review protections and access
 
-## شیوهٔ استفاده و ثبت پیشرفت
+- [ ] Verify actual branch rules for `main` from the owner account. Assess requiring PRs and the current exact CI check, blocking unauthorized direct pushes, force pushes and deletion, and minimizing bypasses. Select the actual recent green check, not a guessed job label.
+- [ ] Review the practical effect of approval requirements and up-to-date branch settings before enabling them, especially for a single-owner repo or limited CI. Verify positive enforcement through a harmless review and settings evidence; never test by force-pushing to main.
+- [ ] Verify secret scanning, push protection, Dependabot alerts/security updates and private vulnerability reporting where supported. The checked-in Dependabot file and security policy do not prove account settings. Check the private reporting form without submitting a fabricated report.
+- [ ] Review collaborators, apps, deploy keys, webhooks, workflow permissions and credential inventories with least privilege. Keep the existing server integration unchanged at this stage and record only non-sensitive status.
+- [ ] Record the target, actual control state, check name, test outcome and date. The historical API returned an empty ruleset list and did not verify branch protection. That is not current evidence. If settings are missing on mobile, use the browser's desktop view and confirm current labels.
 
-- کادرهای `[ ]` **کارِ باز** هستند؛ هیچ دستیار نباید بدون مشاهدهٔ شواهد و تأیید کاربر تیک بزند یا ادعای اجرای عملیاتی کند.
-- ابتدا موارد **P0 امنیت تاریخی و حساب GitHub**؛ سپس **P0 اعتبارنامه‌های افشاشده و نشست‌ها**؛ بعد **P1 استقرار جدید و تست میدانی**. برای جلوگیری از تداخل، قدم‌های هر بخش را به ترتیب انجام بده.
-- اگر گزینه‌ای در GitHub موبایل پیدا نشد، از مرورگر گوشی گزینهٔ **Request Desktop Website / درخواست سایت دسکتاپ** را بزن و دوباره مسیر `Settings` را باز کن. برچسب گزینه‌ها ممکن است با UI و پلن تغییر کنند.
-- پس از هر مورد، فقط مدرک **غیرحساس** نگه دار: نام تنظیم، وضعیت روشن/خاموش، تاریخ، شمارهٔ تیکت/PR و نتیجهٔ تست، نه مقدار توکن. اگر لازم شد، مالک صرفاً وضعیت را در گفت‌وگو تأیید کند تا سند در PR بعدی به‌روزرسانی شود.
-- **قانون همیشگی:** به اتصال فعلی VPS به ریپو، تنظیمات سرور فعلی، ریپوی تکین و داده‌های واقعی دست نزنید. نصب تازه و حذف سرویس/دادهٔ قدیمی فقط در پروژهٔ استقرار جداگانه با اجازهٔ صریح و بکاپ.
+See [GitHub ruleset guidance](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
 
-## فاز ۱ — بستن مسیر آلودگی جدید در GitHub (P0، قبل از مشارکت دیگران)
+## 2. Verify historical publication scope
 
-### ۱.۱ ساخت Ruleset محافظ شاخهٔ main
+- [ ] Identify remaining GitHub-controlled historical exposure privately and use [GitHub's sensitive-data guidance](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository). Support contact is an owner action or requires explicit authorization. Share only necessary, reviewed non-secret evidence; never invent commit/rewrite records.
+- [ ] Confirm which internal references and cached views were checked. Review published artifacts, archives, forks and independent copies separately. Deleting a branch or seeing a clean current checkout does not prove historical content is gone.
+- [ ] Keep ticket references and evidence private if they disclose sensitive locations. Record what the owner or GitHub verified and note any surfaces outside their control.
+- [ ] Do not rewrite refs, force-push, mass-delete branches/PRs, change the existing remote, or operate on a live dataset without a separately approved backup and recovery plan.
 
-- [ ] وارد حساب **مالک** GitHub در https://github.com/mohammadrezamie/DarsChin شو.
-- [ ] روی `Settings` مخزن بزن (در گوشی شاید داخل منوی `...` یا حالت Desktop باشد).
-- [ ] به `Rules → Rulesets` برو، `New ruleset → New branch ruleset` را بزن؛ نام پیشنهادی: `Protect main - mandatory CI`.
-- [ ] `Enforcement status` را `Active` قرار بده، نه `Evaluate` یا `Disabled`.
-- [ ] در `Target branches` دقیقاً `Default branch` یا `main` را انتخاب کن؛ روی تمامی شاخه‌ها یا PRهای درحال‌کار تصادفاً اعمال نکن.
-- [ ] `Require a pull request before merging` را روشن کن. اگر بررسی‌کنندهٔ مستقل هنوز نداری، **الزام تعداد Approval** را طوری تنظیم کن که صاحب تنها مخزن قفل نشود؛ حفاظت تست نباید دور زده شود.
-- [ ] `Require status checks to pass` را روشن و check واقعی **`Typecheck / Tests / Build`** را از یک Run سبز اخیر انتخاب کن؛ اسم check را دستی و اشتباه وارد نکن. **Require branches to be up to date before merging** اختیاری است؛ اگر باعث اجرای بی‌مورد Actions می‌شود، برای کم‌مصرف بودن CI ارزیابی و فقط در صورت نیاز فعال کن.
-- [ ] `Block force pushes` و `Restrict deletions` را فعال کن؛ برای مدیر و اپ‌های دارای دسترسی، bypass عمومی/غیرضروری ایجاد نکن.
-- [ ] `Create/Save ruleset` را بزن. در صفحهٔ قواعد بررسی کن نام قانون، وضعیت **Active** و target **main** دیده می‌شود.
-- [ ] **تست پذیرش:** یک PR آزمایشی بی‌خطر از شاخهٔ جدا باز کن و بررسی کن قبل از سبز شدن check امکان Merge ندارد؛ امکان Push مستقیم بدون PR/Force Push به main نباید برای بازیگران غیرمجاز برقرار باشد. برای آزمودن قوانین **به main واقعی Force Push نکن**؛ از UI قواعد و رویدادهای PR شاهد بگیر.
-- [ ] **مدرک پایان:** تاریخ و عنوان Ruleset، check دقیق و نتیجهٔ آزمون بدون عکس حاوی Secrets.
+## 3. Revoke exposed credentials and sessions
 
-**وضعیت در آخرین بازرسی:** `GET /rulesets` آرایهٔ خالی برگرداند؛ API محافظت شاخه برای اتصال حاضر `403 Resource not accessible by integration` داد. این‌ها به معنی «تنظیم شده» نیستند.
+- [ ] Prioritize clearly exposed, still-active credentials; do not wait for unrelated audit work. Identify affected owners, consumers and permissions in a private inventory outside Git. Review root/recovery values, signing keys, SMS/OTP/challenge, GitHub and deployment credentials.
+- [ ] Use the authoritative issuer/operator to revoke or rotate affected values, keep replacements unique, and account for legitimate consumers and sign-in disruption. Do not automate changes to the existing server connection from this checklist.
+- [ ] Verify old credentials and sessions cannot be used and replacement credentials work in the appropriate authorized environment. A password change is not by itself proof that all old sessions are invalid. Keep only dates and verified outcomes, never secret values.
+- [ ] If personal records may have been exposed, have the responsible owner assess scope, handling and any notification obligations privately.
 
-### ۱.۲ اسکن و دریافت محرمانهٔ گزارش آسیب‌پذیری
+## 4. Prepare a separate installation only after approval
 
-- [ ] در همان ریپو به `Settings → Advanced Security` یا `Settings → Security & analysis / Code security and analysis` (بسته به رابط) برو.
-- [ ] گزینهٔ **Secret scanning** را در صورت ارائه برای مخزن روشن کن؛ **Push protection** را هم برای جلوگیری از انتشار Secretهای جدید فعال کن. اگر فعال‌شدن هر کدام به تنظیم حساب/مالکیت یا پلن بستگی دارد، آن را به‌عنوان مانع با متن غیرحساس ثبت کن.
-- [ ] **Dependabot alerts** و **Dependabot security updates** را بررسی و مطابق قابلیت حساب روشن کن. در خود سورس، `.github/dependabot.yml` PRهای هفتگی محدود برای Bun و GitHub Actions ایجاد می‌کند؛ این فایل به معنی روشن بودن تمام هشدارهای حساب نیست.
-- [ ] بخش **Private vulnerability reporting** را فعال کن تا آسیب‌پذیری‌های واقعی به‌جای Issue عمومی در `Security → Advisories → Report a vulnerability` خصوصی گزارش شوند.
-- [ ] در `Security` ریپو، هشدارهای **Secret scanning / Dependabot** را بدون کپی مقدار Secret بازبینی کن. اگر هشدار نشان‌دهندهٔ اعتبارنامهٔ معتبر است، اول مرحلهٔ چرخش فاز ۳ را اجرا کن.
-- [ ] **تست پذیرش:** وضعیت هر گزینه را از صفحهٔ تنظیمات تأیید کن و در صورت امکان فرم گزارش خصوصی را **بدون ارسال گزارش ساختگی** باز کن.
-- [ ] **مدرک پایان:** نام گزینه‌ها، وضعیت فعال، تاریخ و مواردی که UI ارائه نکرد.
+- [ ] Protect a backup outside Git and rehearse restore in isolation. Use independent staging, synthetic data and separate private configuration. Keep existing application and database connections untouched.
+- [ ] Verify exact release, HTTPS, proxy and loopback isolation, private logs, durable data and rollback. Use the documented missing-volume guard after verified initialization. Do not run multiple independent writers against the single-file JSON store.
+- [ ] Exercise test data, mobile/desktop onboarding, OTP and human verification, scoped access, session revocation, restart, backup and restore, and a matching health/release result. A frontend preview does not qualify the backend. See [deployment and rollback](DEPLOYMENT.md) and [self-hosting](SELF_HOSTING_OPEN_SOURCE_FA.md).
+- [ ] Any review of retiring the old installation or moving its integration requires a separate owner decision after staging acceptance. No automatic cleanup or cutover follows from documenting this checklist.
 
-### ۱.۳ دسترسی‌ها و ابزارهای خودکار
+## 5. Maintain evidence
 
-- [ ] `Settings → Collaborators / Collaborators and teams`: فقط افراد واقعاً موردنیاز و با حداقل نقش حضور داشته باشند؛ دسترسی‌های قدیمی را بازبینی کن.
-- [ ] `Settings → Deploy keys`، `Webhooks`، `Actions → General`، `Secrets and variables` و نصب‌های **GitHub Apps / OAuth Apps** را **فقط بررسی** کن؛ کلید/وبهوک مرتبط با سرور فعلی را در این مرحله تغییر نده.
-- [ ] برای همهٔ credentialهای با احتمال افشا، کاربرد و مالک سرویس را در یک **دفتر خصوصیِ خارج از GitHub** ثبت کن؛ هیچ مقدار محرمانه‌ای در سند عمومی قرار نگیرد.
-- [ ] **تست پذیرش:** فهرست نام دسترسی‌های مجاز و موارد مشکوک، بدون token value، آماده باشد.
-- [ ] **مدرک پایان:** تأیید شخصی مالک؛ تغییر واقعی اتصال فعلی به بعد موکول شده است.
+- [ ] Check the exact PR commit and resulting main commit. Review dependency and secret alerts periodically, and test changes with synthetic data before authorized deployment.
+- [ ] Review private data downloads, delegated access, new extension versions and external integrations for boundary, failure, and retention behavior. Unverified academic policies still require separate source and owner approval.
 
-## فاز ۲ — پاک‌سازی آثار تاریخیِ ریپوی Public (P0، با GitHub Support)
-
-### ۲.۱ ایجاد تیکت واقعی
-
-- [ ] به https://support.github.com/ برو و با **حساب مالک همین مخزن** وارد شو.
-- [ ] گزینهٔ مربوط به `Remove sensitive data from a repository` / `Sensitive data in Git history` را پیدا کن. اگر عنوان فرق داشت، از بخش `Repository` یا `Security` یک تیکت خصوصی باز کن.
-- [ ] متن پیشنهادی **فاقد اطلاعات محرمانه**:
-
-> Subject: Request to remove sensitive historical PR refs/cached content from public repository  
-> Repository: `mohammadrezamie/DarsChin`  
-> This repository changed from private to public. Its earlier history inadvertently included runtime database material and legacy scripts that might contain credentials. The maintained default branch was reconstructed and no longer tracks the problematic runtime files, but old pull-request commits, cached diffs/views and refs may still expose historical content. Please guide us through identifying affected refs and removing cached sensitive content safely. Known old PRs for investigation include #27, #28, #29, #37, #42, #56 and #71; this list is not exhaustive. Please tell us which evidence, first-changed commit IDs or `git-filter-repo` output you need, and how to handle pull-request refs, release archives, forks and caches. We will rotate any affected credentials separately. Please avoid publishing sensitive contents in public issues.
-
-- [ ] **خود متن دیتابیس، رمزها، توکن‌ها یا تصویر اطلاعات کاربران را ضمیمه نکن**؛ اگر پشتیبانی درخواست شواهد کرد، فقط از کانال خصوصی مشخص‌شدهٔ آن‌ها و با حداقل دادهٔ لازم اقدام کن.
-- [ ] شمارهٔ تیکت، تاریخ و پاسخ پشتیبانی را **بدون دادهٔ حساس** در یادداشت خصوصی/Issue عمومیِ پاک ثبت کن.
-- [ ] اگر درخواست کردند، first-changed commit و خروجی واقعی `git-filter-repo` را در محیط امن تهیه کن؛ SHA یا گزارش ساختگی نفرست. از Support تأیید بگیر که چه refهایی را خودشان پاک می‌کنند.
-- [ ] **تست پذیرش:** تأیید صریح Support از وضعیت refs/cached PR views؛ بررسی release assets، آرشیوها، forkهای شناخته‌شده و cloneهایی که خارج از کنترل GitHub‌اند. **حذف از main، Squash و پاک‌کردن Branch به‌تنهایی کافی نیستند.**
-- [ ] **مدرک پایان:** شمارهٔ تیکت، پاسخ نهایی و دامنهٔ بررسی؛ اگر cloneهای ثالث یا forkها خارج از کنترل باقی‌اند، ریسک باقیمانده را بنویس و حادثه را بی‌دلیل نبند.
-
-مرجع رسمی: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
-
-### ۲.۲ اقدامات ممنوع در این فاز
-
-- [ ] **Force Push، ری‌بیس دسته‌جمعی، حذف تمام PRها/شاخه‌ها یا تغییر remote اتصال قدیمی VPS ممنوع است** مگر با برنامهٔ مورد تأیید Support، بکاپ و اجازهٔ صریح مالک.
-- [ ] روی سرور یا فایل‌های واقعیِ کاربران پاک‌سازی خودکار اجرا نکن؛ این فاز مربوط به ارجاع‌های عمومی GitHub است.
-
-## فاز ۳ — چرخش/ابطال اعتبارنامه‌های احتمالیِ افشاشده (P0)
-
-**این مرحله به حساب سرویس‌ها و محیط عملیاتی دسترسی می‌خواهد؛ با ابزار فعلی ChatGPT قابل تأیید نیست. رمز واقعی را در مخزن/چت قرار نده. اگر افشای زندهٔ کلید را تأیید کردی، ابطال فوری آن را بر کارهای کم‌اهمیت مقدم کن.**
-
-- [ ] در یک جدول **خصوصی خارج از Git** فقط نام، محل استفاده، صاحب سرویس، آخرین وضعیت و تاریخ تعویض را بنویس: `ROOT_OWNER_PASSWORD`، `ROOT_OWNER_RECOVERY_KEY`، `JWT_SECRET`، API پیامک/OTP، Turnstile، GitHub PAT/SSH Deploy Key، توکن سرویس استقرار و هر کلید محیطی دیگری که در Git قدیمی دیده شده.
-- [ ] هر اعتبارنامه‌ای که **واقعاً در تاریخچهٔ Public بوده و هنوز معتبر است** را افشاشده فرض کن؛ از پنل رسمی **صادرکنندهٔ همان کلید** revoke کن و کلید جدیدِ منحصر‌به‌فرد بساز. **نام کلید را نگه دار، نه مقدارش.**
-- [ ] رمز Root و Recovery را قوی و مستقل انتخاب کن؛ JWT باید حداقل ۳۲ بایت تصادفی باشد و با هیچ رمز دیگری یکسان نباشد. کد Production با رمزهای پیش‌فرض یا `MOCK_OTP_CODE` شروع نمی‌شود.
-- [ ] اگر `JWT_SECRET` فعلی افشا شده است، تعویض آن تمام JWTهای قبلی را نامعتبر می‌کند؛ برای خروج کاربران/اعلام اختلال ورود از پیش برنامه‌ریزی کن. اگر کلیدی با سرویس دیگری مشترک بوده، همان سرویس را نیز بررسی کن.
-- [ ] توکن‌های مخزن، رمز SMS/OTP و Turnstile را از سرویس تولیدکنندهٔ هر کدام تعویض/ابطال کن؛ سپس مصرف‌کنندگان واقعی را در برنامهٔ استقرار تازه هماهنگ کن. **در این مرحله به اتصال قدیمی VPS به ریپو دست نزن.**
-- [ ] در صورت احتمال افشای اطلاعات واقعی دانشجویان، دامنهٔ افشا، مسئول رسیدگی و الزامات قانونی اطلاع‌رسانی را **خصوصی** بررسی کن.
-- [ ] **تست پذیرش:** سرویس مربوطه کلید قدیمی را دیگر قبول نکند؛ کلید جدید در محل امن کار کند؛ نشست‌های قدیمی در زمان مجاز باطل شده باشند.
-- [ ] **مدرک پایان:** فقط تاریخ تعویض/ابطال، نام سرویس و نتیجهٔ آزمون، هرگز مقدار Secret.
-
-## فاز ۴ — استقرار تازه و جدا از اتصال فعلی (P1، بعد از فازهای P0 و مجوز جداگانه)
-
-- [ ] پیش از هر حذف، از دادهٔ ارزشمند فعلی یک بکاپ **رمزنگاری‌شده و خارج از Git** تهیه و قابلیت Restore آن را در محیط ایزوله امتحان کن.
-- [ ] یک محیط staging مستقل از production، با Secretهای تازه و داده‌های صرفاً آزمایشی تعریف کن؛ GitHub connection قدیمی را تا تصمیم جداگانه نگه دار.
-- [ ] `NODE_ENV=production`، HTTPS، DNS و reverse proxy صحیح، `HOST=127.0.0.1` برای Backend، عدم دسترسی مستقیم اینترنت به پورت برنامه، تنظیم CIDR و Trust Proxy، WAF/Rate Limit در لبه و لاگ بدون Secrets را بررسی کن.
-- [ ] اول یک‌بار دیتابیس پایدار خارج از Git را با دسترسی حداقلی بساز؛ **پس از اولین بوت و آزمون Restore** `DARSCHYN_REQUIRE_EXISTING_DB=true` را فعال کن تا Mount مفقود به دیتابیس خالی تبدیل نشود. JSON DB تک‌پردازشی است؛ چند replica بدون مهاجرت تراکنشی فعال نکن.
-- [ ] OTP ثبت‌نام با سرویس SMS واقعی، کپچای امن، مالکیت شمارهٔ موبایل، ابطال نشست، جداسازی دانشجو/مدیر و عدم نمایش بکاپ/اطلاعات افراد دیگر را در staging تست کن. Production نباید از OTP Mock یا کاربران Seed واقعی استفاده کند.
-- [ ] روی SHA مشخص: `bun run verify`، `bun run smoke:api`، تست build، restart، Restore، مشاهدهٔ health و تست دستی موبایل/دسکتاپ و مسیرهای onboarding را اجرا کن. موفقیت Vercel Frontend به‌معنی درست‌بودن Backend نیست.
-- [ ] روش Backup، مانیتورینگ، نسخه‌بندی Release، Rollback، CI کم‌مصرف و عدم Merge بدون تست را ثبت کن.
-- [ ] **فقط پس از پذیرش کامل و اجازهٔ مالک** وضعیت اتصال قدیمی سرور/حذف نسخهٔ قبلی را تعیین کن؛ اجرای این تصمیم به هیچ دستیار خودکار واگذار نیست.
-
-## فاز ۵ — بهره‌برداری و امنیتِ همیشه‌فعال (مداوم)
-
-- [ ] هر PR باید از آخرین `main` تمیز بیاید، منشور [امنیت دائمی](PERMANENT_SECURITY_POLICY_FA.md) را رعایت کند، روی **SHA دقیق** تست `Typecheck / Tests / Build` سبز داشته باشد و سپس روی `main` تأیید شود؛ PR قدیمی/تاریخچهٔ حساس را Merge نکن.
-- [ ] هشدارهای Dependabot و Secret Scanning را در یک بازهٔ منظم بررسی کن، اما وابستگی را بدون تست و Rollback مستقیماً روی VPS آپدیت نکن.
-- [ ] هر دسترسی جدید مدیر، دانلود دادهٔ خصوصی، نسخهٔ جدید افزونه یا اتصال سوم‌شخص را با سناریوی دسترسی غیرمجاز، نشت داده و خطای ذخیره‌سازی تست کن.
-- [ ] وضعیت پروندهٔ [Issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) را تا تکمیل شواهد فازهای ۱ تا ۳ **باز** نگه دار.
-- [ ] قوانین واقعی معارف دانشگاه آزاد برای کارشناسی پیوستهٔ غیرپزشکی باید فقط پس از توضیح جزئیات، استثناها و چیدمان توسط مالک، تصویب و وارد موتور شوند.
-
-## پاسخ استاندارد دستیار وقتی مالک پرسید «حالا دقیقاً من چه کار کنم؟»
-
-1. **اول** نسخهٔ این فایل، Issue #4 و Rulesets فعلی GitHub را بخوان و وضعیت «انجام شده/باز/نامعلوم» هر مورد را صریح و بدون حدس بگو.
-2. **بعد** تنها مرحلهٔ بعدیِ انجام‌نشده را انتخاب و با مسیر دقیق UI (موبایل و دسکتاپ)، نام گزینه‌ها، مقادیر پیشنهادی، دکمهٔ Save و روش تأیید توضیح بده؛ اطلاعاتی که قبلاً تأیید شده دوباره از مالک نپرس.
-3. وقتی مالک گفت مرحله را انجام داده، تا حد ابزار موجود آن را راستی‌آزمایی کن و فقط با **شاهد** بخش مربوط به آن را در سند با PR ثبت کن؛ اگر دسترسی نبود، «تأییدشده توسط مالک، راستی‌آزمایی مستقل نشده» ثبت کن.
-4. سپس سراغ مرحلهٔ بعدی برو؛ همهٔ ۴ فاز را یک‌باره روی کاربر نریز مگر کاربر **فهرست کامل** خواسته باشد.
-5. هیچ‌گاه به جای اقدام مالک در GitHub Support، Rotation یا VPS ادعای موفقیت نکن؛ تغییر سرور فعلی بدون مجوز صریح ممنوع است.
-
-**معیار بسته‌شدن حادثه:** تنظیمات حفاظتی GitHub واقعاً فعال و آزمایش شده + تأیید پاک‌سازی متناسب از Support + تعویض/ابطال credentialهای در معرض خطر توسط صاحبان سرویس و مستندشدن ریسک‌های باقیمانده. **CI سبز به‌تنهایی برای خاتمه کافی نیست.**
+When reporting status, distinguish directly verified, owner-reported, and unknown. Give the next step with current UI labels rather than restating the whole list unless requested. **Do not close the incident without independent evidence for repository protections, qualified historical remediation, and revocation where applicable.** A passing CI run does not satisfy those conditions.
