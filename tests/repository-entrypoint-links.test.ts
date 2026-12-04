@@ -8,6 +8,8 @@ const maintained = [
   'README.md',
   'extension/README.md',
   'SECURITY.md',
+  'docs/SECURITY_INCIDENT_RUNBOOK_20261101_FA.md',
+  'docs/PUBLIC_HISTORY_RECOVERY_20261101_FA.md',
   'docs/SECURITY.md',
   'docs/GUEST_API_ABUSE_STARTUP_GATE_FA.md',
   'docs/REPOSITORY_MAINTENANCE.md',

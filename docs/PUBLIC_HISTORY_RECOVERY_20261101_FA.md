@@ -1,37 +1,29 @@
-# بازسازی تاریخچهٔ عمومی درس‌چین و حفظ بک‌لاگ — ۱ نوامبر ۲۰۲۶
+# Public history recovery and backlog preservation: November 1, 2026
 
-## تصمیم مالک و مرزبندی
+**Historical DarsChin decision.** The owner chose to keep the repository public under MIT. An eventual clean installation was to use fresh private credentials and independently managed data. That did not authorize a change to the existing host, checkout, or connections. Use [the current deployment guide](DEPLOYMENT.md) for a separately approved installation.
 
-مخزن اصلی `mohammadrezamie/DarsChin` باید Public و MIT باقی بماند. با توجه به افشای دیتابیس قدیمی و اسکریپت‌های حاوی رمز، مالک اعلام کرده استقرار آتی را از ابتدا با دیتابیس و رمزهای **کاملاً تازه** انجام می‌دهد. هیچ اقدامی روی سرور فعلی/اتصال کنونی آن انجام نشده و نباید برنامهٔ جدید با `git pull` روی Checkout قدیمی مستقر شود. پس از پاک‌سازی تاریخچه، باید روی سرور **clone تازه** با بکاپ/مهاجرت مورد تأیید اپراتور انجام شود.
+## What the repository recovery established
 
-## برنامهٔ نجات تاریخچهٔ Git
+The historical reconstruction preserved a reviewed source snapshot while replacing the old parent history for normal branch tips. It changed commit identities and compatibility with older clones. Removed operational files were not moved back into the new source tree. This process did **not** establish removal from internal pull-request references, caches, forks, independent clones, or all Git objects. Do not recover data or executable operational tools from old snapshots. Follow the [incident runbook](SECURITY_INCIDENT_RUNBOOK_20261101_FA.md) for current evidence and authorization boundaries.
 
-در نسخهٔ اصلی، اسکریپت‌های محرمانه و فایل دیتابیس از HEAD حذف شده‌اند؛ ولی تاریخچهٔ قدیمی این فایل‌ها را نگه می‌داشت. نخستین Commit مخزن تنها README داشت و بدون فایل دیتابیس/اسکریپت بود؛ بنابراین از آن به‌عنوان والدِ ایمنِ Snapshot جدید سورس استفاده شد. هر شاخهٔ قدیمی باید به Snapshot مستقل با والدِ پاک و بدون فایل `data/darschyn-db.json` یا ابزار اجرایی `scripts/legacy/` منتقل شود. این اقدام تاریخچهٔ توسعهٔ قبلی و SHAهای آن را **قطع می‌کند** و رفتار Pull در Cloneهای قدیمی تغییر می‌کند؛ داکیومنت‌ها و کد نسخهٔ اصلی در Tree جدید حفظ می‌شوند.
+## Backlog themes are not merge candidates
 
-**بسیار مهم:** بازنویسی شاخه‌ها به‌تنهایی اطلاعات را از `refs/pull/*`، کش‌های GitHub، Forkها و Cloneهای قدیمی پاک نمی‌کند. بعد از اتمامِ بازنویسی شاخه‌ها و بازبینی refها، حذف کش/ارجاعات PR توسط GitHub Support طبق [دستورالعمل رسمی GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) لازم است؛ امکان انجام آن از طریق مجوز محدود اتصال ChatGPT وجود ندارد. هیچ ادعایی دربارهٔ باطل‌شدن رمز/نشست قدیمی بدون اجرای واقعی چرخش اعتبارنامه روی سرویس زنده وجود ندارد.
+Preserve non-sensitive design intent independently of old code, branch names and release claims. Before reusing any idea, compare it with current main and current owner priorities.
 
-## بک‌لاگ مستقل از کدِ قدیمی PRها
-
-این موارد **درخواست‌های باز** هستند، نه قابلیت‌هایی که الزاماً Merge شده باشند. هر جزء فقط پس از مقایسه با `main` تازه، بازنویسی امن و تست مستقل قابل بازیابی است:
-
-| PR قدیمی | موضوع قابل بازیابی |
+| Historical area | What may still merit independent review |
 | --- | --- |
-| #71 | یکپارچگی Root-only مدیریت مدیران، اعتبار ذخیرهٔ صف دانشجو و UI مربوط |
-| #56 | اعتبارسنجی فایل‌های بکاپ، جلوگیری از انتشار دادهٔ ذخیره‌نشده، بازیابی ایمن |
-| #42 | گیت استقرار روی VPS مشترک، تطبیق سلامت PID و SHA |
-| #37 | پایلوت نیازسنجی چند ورودی، قوانین قابل‌ویرایش چارت، تحلیل وابستگی طول مسیر |
-| #29 | پژوهش مقررات آموزشی، پیش‌نویس چارت، تطبیق آموزشیار و امتیازدهی **صرفاً دمو** |
-| #28 | فضای کار اپ‌مانند موبایل، ذخیرهٔ قابل‌اطمینان برنامه، کنترل API staging |
-| #27 | ناوبری پنل مدیریت، نسخهٔ موبایل/RTL، تاب‌آوری CRUD و حالت روشن/تاریک |
+| Account administration and plan controls | Root-only administration boundaries and valid, durable student plan operations. |
+| Backup workflows | Safe validation, persistence and isolated restore acceptance. |
+| Shared hosting | Exact-release and process/health verification without changing neighboring services. |
+| Cohort demand and curriculum | Scoped demand reports, editable dependencies, and verified curriculum sources. |
+| Legacy portal and demo | Optional format matching and clearly synthetic demonstrations, not verified integration. |
+| Student and admin mobile UX | Navigation, responsive controls, recoverable forms, theme coverage, and real-device acceptance. |
 
-**اصل قطعی:** هیچ قانون مربوط به «چارت معارف دانشگاه آزاد برای کارشناسی پیوستهٔ رشته‌های غیرپزشکی» بدون توضیح کامل و تأیید صریح مالک در موتور اعمال نشود.
+These were historical backlog themes, not proof of implementation, current open status, or pending merges. New academic behavior still requires verified source, scope and owner approval.
 
-## مراحل باقی‌ماندهٔ حادثه
+## Boundaries for any new recovery work
 
-1. بررسی همهٔ Branchهای مستقل و Tags برای نبود ancestry آلوده. PRهای قدیمی به دلیل ارجاعات داخلی GitHub ممکن است همچنان Source قدیمی را نشان دهند.
-2. هماهنگی با GitHub Support برای حذف PR refs/cache پس از بازنویسی لازم؛ Forkها و Cloneهای دیگر قابل حذف از سوی ما نیستند.
-3. همهٔ رمزهای/کلیدهای احتمالی افشاشده (از جمله Root، نشست‌ها و حساب‌های تاریخی) در نصب‌های زنده باید باطل یا تعویض شوند. نصب تازه صرفاً از ENV خصوصی جدید و DB نو استفاده کند.
-4. تنظیم محافظت شاخهٔ `main` پس از پاک‌سازی با Check الزامی. سطح مدیریت GitHub از طریق اتصال حاضر در دسترس نیست.
-5. پس از اتمام حادثه، توسعهٔ محصول طبق اولویت و تست واقعی موبایل پیگیری شود.
-
-این سند نه حاوی رمز است و نه دادهٔ شخصی، و نباید هیچ نمونهٔ قدیمی را به ریپو برگرداند.
+- Verify refs, provenance and known publication surfaces independently. Ordinary branch history, cached views, forks and copies have different evidence.
+- Keep secrets out of issues, logs and support material. Revocation and credential rotation are separate authorized operator actions, not effects of a source change.
+- Do not change visibility, rewrite history, force-push, reconnect a host, or reuse a deployment checkout on the strength of this archive. Review backups, dependencies, open reviews and rollback before any authorized migration.
+- Keep legitimate code and backlog review separate from private recovery evidence. See [the dated readiness audit](PUBLIC_REPOSITORY_READINESS_20261101_FA.md) and [repository maintenance](REPOSITORY_MAINTENANCE.md).

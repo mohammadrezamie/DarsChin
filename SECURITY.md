@@ -25,7 +25,7 @@ If a live credential has been exposed, the service owner should revoke or rotate
 
 ## Historical incident
 
-Affected database and script files were removed from the current `main` tree. Earlier commits, PR references, caches, copies, forks, and any exposed credentials may still exist. Follow the [incident runbook](docs/SECURITY_INCIDENT_RUNBOOK_20261101_FA.md) and [open issue](https://github.com/mohammadrezamie/DarsChin/issues/4).
+Affected database and script files were removed from the current `main` tree. Earlier commits, PR references, caches, copies, forks, and any exposed credentials may still exist. Follow the [incident runbook and closure evidence](docs/SECURITY_INCIDENT_RUNBOOK_20261101_FA.md#closure-evidence) and [open issue](https://github.com/mohammadrezamie/DarsChin/issues/4).
 
 ## Supported versions
 
