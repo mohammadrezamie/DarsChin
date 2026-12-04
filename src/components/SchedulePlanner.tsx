@@ -118,6 +118,10 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
     return evaluations.filter((e) => selectedOfferingIds.includes(e.offeringId));
   }, [evaluations, selectedOfferingIds]);
 
+  const exportableExamCount = useMemo(() => selectedOfferings
+    .filter(offering => normalizedExamDate(offering.examDate) !== null).length, [selectedOfferings]);
+  const omittedExamCount = selectedOfferings.length - exportableExamCount;
+
   // UI and API use exactly the same confirmed clash engine. Unknown class
   // times are not conflicts; same-day non-overlapping exams remain warnings.
   const { lectureConflicts, examConflicts, conflictMap } = useMemo(() => {
@@ -326,7 +330,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
 
   const handleExportExams = () => {
-    if (selectedOfferings.length === 0) return;
+    if (exportableExamCount === 0) return;
     const icsContent = generateExamsICS(selectedOfferings);
     downloadICSFile(`darschyn-exams-${Date.now()}.ics`, icsContent);
   };
@@ -391,8 +395,11 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
             <button
               id="btnExportICS"
+              type="button"
+              disabled={exportableExamCount === 0}
+              aria-describedby={omittedExamCount > 0 ? 'exam-export-coverage' : undefined}
               onClick={handleExportExams}
-              className="px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-xl transition-colors text-xs flex items-center gap-1.5 font-semibold"
+              className="px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-xl transition-colors text-xs flex items-center gap-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               title="دانلود تقویم امتحانات (ICS)"
             >
               <Download className="w-4 h-4" />
@@ -411,6 +418,14 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             )}
           </div>
         </div>
+        {omittedExamCount > 0 && (
+          <p id="exam-export-coverage" className="text-xs leading-5 text-amber-900 dark:text-amber-200 print:hidden" aria-live="polite">
+            {exportableExamCount === 0
+              ? 'برای درس‌های انتخاب‌شده هیچ تاریخ معتبری برای خروجی تقویم وجود ندارد.'
+              : `${omittedExamCount.toLocaleString('fa-IR')} درس بدون تاریخ معتبر در فایل تقویم قرار نمی‌گیرد.`}
+          </p>
+        )}
+
 
         {/* Units Capacity Status & Progress Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800">
