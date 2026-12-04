@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ExamCalendar } from '../src/components/ExamCalendar';
+import { SchedulePlanner } from '../src/components/SchedulePlanner';
 import type { CourseEligibilityResult } from '../src/types';
 import { generateExamsICS } from '../src/utils/calendar';
 
@@ -58,5 +59,33 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(calendar).toContain('TRANSP:TRANSPARENT');
     expect(calendar).not.toContain('DTSTART;TZID=Asia/Tehran:20260410T090000');
     expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+  });
+});
+
+const planner = (rows: CourseEligibilityResult[]) => renderToStaticMarkup(
+  <SchedulePlanner evaluations={rows} selectedOfferingIds={rows.map(row => row.offeringId)}
+    onToggleScheduleOffering={() => {}} onClearSchedule={() => {}} />,
+);
+const exportButton = (html: string) => html.match(/<button[^>]*id="btnExportICS"[^>]*>/)?.[0];
+
+describe('student planner exam calendar download', () => {
+  it('disables an empty download and explains that selected exams have no usable date', () => {
+    const html = planner([event('invalid', '1405/07/31'), event('unknown', '')]);
+    expect(exportButton(html)).toContain('disabled');
+    expect(html).toContain('هیچ تاریخ معتبری برای خروجی تقویم وجود ندارد');
+  });
+
+  it('keeps a date-only calendar exportable while explaining omitted selections', () => {
+    const html = planner([event('valid-date-only', '1405/01/21'), event('invalid', '2026-02-31')]);
+    expect(exportButton(html)).toBeDefined();
+    expect(exportButton(html)).not.toContain('disabled=""');
+    expect(html).toContain('درس بدون تاریخ معتبر در فایل تقویم قرار نمی‌گیرد');
+  });
+
+  it('does not imply missing dates for an empty student plan', () => {
+    const html = planner([]);
+    expect(exportButton(html)).toContain('disabled');
+    expect(html).not.toContain('هیچ تاریخ معتبری');
+    expect(html).not.toContain('درس بدون تاریخ معتبر');
   });
 });
