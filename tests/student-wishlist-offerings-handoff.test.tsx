@@ -117,3 +117,15 @@ describe('student wishlist catalog scope', () => {
     expect(html.includes('پاک‌کردن موارد نامعتبر')).toBe(false);
   });
 });
+
+it('uses distinct counts and accessible status controls for blocked, passed and review courses', () => {
+  const html = renderToStaticMarkup(<OfferingsList evaluations={[
+    sample('eligible'), sample('blocked', 'BLOCKED_PREREQUISITE'),
+    sample('corequisite', 'BLOCKED_COREQUISITE'), sample('passed', 'ALREADY_PASSED'),
+    sample('review', 'NEEDS_REVIEW'), sample('outside-chart', 'NOT_IN_CURRICULUM'),
+  ]} selectedOfferingIds={[]} onToggleScheduleOffering={() => {}} onOpenProfileModal={() => {}} />);
+  expect(html).toMatch(/aria-pressed="true"[^>]*>همه دروس \(6\)/);
+  expect(html).toMatch(/aria-pressed="false"[^>]*>دارای پیش‌نیاز یا هم‌نیاز \(2\)/);
+  expect(html).toMatch(/aria-pressed="false"[^>]*>نیازمند بررسی \(2\)/);
+  expect(html).toMatch(/aria-pressed="false"[^>]*>قبلاً پاس‌شده \(1\)/);
+});

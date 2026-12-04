@@ -121,30 +121,31 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
     group.courseName, group.courseCode, ...group.sections.map(section => section.instructor || ''),
   ].map(catalogSearchKey)])), [relevantGroups]);
 
-  // Filtered grouped courses; basket filtering never modifies eligibility.
+  // The same classification drives counts and filtering; it never changes
+  // a section's authoritative eligibility.
+  const { statusByCourse, statusCounts } = useMemo(() => {
+    const statusByCourse = new Map<string, Exclude<typeof statusFilter, 'ALL'>>();
+    const statusCounts = { AVAILABLE: 0, BLOCKED: 0, ALREADY_PASSED: 0, NEEDS_REVIEW: 0 };
+    for (const group of relevantGroups) {
+      const status = group.overallStatus;
+      const bucket = status === 'AVAILABLE' && group.sections.some(section => section.canSelect)
+        ? 'AVAILABLE'
+        : status === 'BLOCKED_PREREQUISITE' || status === 'BLOCKED_COREQUISITE' ? 'BLOCKED'
+        : status === 'ALREADY_PASSED' ? 'ALREADY_PASSED'
+        : 'NEEDS_REVIEW';
+      statusByCourse.set(group.courseId, bucket);
+      statusCounts[bucket] += 1;
+    }
+    return { statusByCourse, statusCounts };
+  }, [relevantGroups]);
+
   const filteredGroups = useMemo(() => {
     const query = catalogSearchKey(searchQuery);
-    return relevantGroups.filter((grp) => {
-      const matchesSearch = !query || searchKeys.get(grp.courseId)?.some(key => key.includes(query));
-
-      let matchesStatus = false;
-      if (statusFilter === 'ALL') {
-        matchesStatus = true;
-      } else if (statusFilter === 'AVAILABLE') {
-        matchesStatus = grp.overallStatus === 'AVAILABLE' && grp.sections.some((s) => s.canSelect);
-      } else if (statusFilter === 'ALREADY_PASSED') {
-        matchesStatus = grp.overallStatus === 'ALREADY_PASSED';
-      } else if (statusFilter === 'NEEDS_REVIEW') {
-        matchesStatus = grp.overallStatus === 'NEEDS_REVIEW';
-      } else if (statusFilter === 'BLOCKED') {
-        matchesStatus = grp.overallStatus.startsWith('BLOCKED') || grp.sections.every((s) => !s.canSelect);
-      }
-
-      const matchesCat = categoryFilter === 'ALL' || grp.category === categoryFilter;
-
-      return matchesSearch && matchesStatus && matchesCat;
-    });
-  }, [relevantGroups, searchKeys, searchQuery, statusFilter, categoryFilter]);
+    return relevantGroups.filter(group =>
+      (!query || searchKeys.get(group.courseId)?.some(key => key.includes(query))) &&
+      (statusFilter === 'ALL' || statusByCourse.get(group.courseId) === statusFilter) &&
+      (categoryFilter === 'ALL' || group.category === categoryFilter));
+  }, [relevantGroups, searchKeys, searchQuery, statusByCourse, statusFilter, categoryFilter]);
 
   const toggleCourseExpand = (cId: string) => {
     setExpandedCourseIds((prev) => ({ ...prev, [cId]: !prev[cId] }));
@@ -164,7 +165,7 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
             <XCircle className="w-3.5 h-3.5" />
-            غیرقابل اخذ (عدم رعایت پیش‌نیاز)
+            غیرقابل اخذ (عدم رعایت {status === 'BLOCKED_COREQUISITE' ? 'هم‌نیاز' : 'پیش‌نیاز'})
           </span>
         );
       case 'ALREADY_PASSED':
@@ -296,6 +297,8 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
             فیلتر وضعیت اخذ:
           </span>
           <button
+            type="button"
+            aria-pressed={statusFilter === 'ALL'}
             onClick={() => setStatusFilter('ALL')}
             className={`min-h-9 px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
               statusFilter === 'ALL'
@@ -306,6 +309,8 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
             همه دروس ({relevantGroups.length})
           </button>
           <button
+            type="button"
+            aria-pressed={statusFilter === 'AVAILABLE'}
             onClick={() => setStatusFilter('AVAILABLE')}
             className={`min-h-9 px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
               statusFilter === 'AVAILABLE'
@@ -313,9 +318,11 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
                 : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
             }`}
           >
-            قابل اخذ ({relevantGroups.filter((g) => g.overallStatus === 'AVAILABLE').length})
+            قابل اخذ ({statusCounts.AVAILABLE})
           </button>
           <button
+            type="button"
+            aria-pressed={statusFilter === 'BLOCKED'}
             onClick={() => setStatusFilter('BLOCKED')}
             className={`min-h-9 px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
               statusFilter === 'BLOCKED'
@@ -323,9 +330,11 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
                 : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100'
             }`}
           >
-            دارای پیش‌نیاز ({relevantGroups.filter((g) => g.overallStatus.startsWith('BLOCKED')).length})
+            دارای پیش‌نیاز یا هم‌نیاز ({statusCounts.BLOCKED})
           </button>
           <button
+            type="button"
+            aria-pressed={statusFilter === 'ALREADY_PASSED'}
             onClick={() => setStatusFilter('ALREADY_PASSED')}
             className={`min-h-9 px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
               statusFilter === 'ALREADY_PASSED'
@@ -333,7 +342,19 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
             }`}
           >
-            قبلاً پاس‌شده ({relevantGroups.filter((g) => g.overallStatus === 'ALREADY_PASSED').length})
+            قبلاً پاس‌شده ({statusCounts.ALREADY_PASSED})
+          </button>
+          <button
+            type="button"
+            aria-pressed={statusFilter === 'NEEDS_REVIEW'}
+            onClick={() => setStatusFilter('NEEDS_REVIEW')}
+            className={`min-h-9 px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
+              statusFilter === 'NEEDS_REVIEW'
+                ? 'bg-amber-800 text-white shadow-xs'
+                : 'bg-amber-50 text-amber-900 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200'
+            }`}
+          >
+            نیازمند بررسی ({statusCounts.NEEDS_REVIEW})
           </button>
         </div>
       </div>
@@ -409,7 +430,7 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2.5 self-end sm:self-center">
-                    {getStatusBadge(grp.overallStatus)}
+                    {getStatusBadge(statusByCourse.get(grp.courseId) === 'NEEDS_REVIEW' ? 'NEEDS_REVIEW' : grp.overallStatus)}
                     <button
                       onClick={() => toggleCourseExpand(grp.courseId)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
