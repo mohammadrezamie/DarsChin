@@ -8,6 +8,7 @@ export const CLASS_START_MINUTE = 7 * 60;
 export const CLASS_END_MINUTE = 20 * 60;
 export const HOUR_HEIGHT = 56;
 export const CLASS_DAYS = CLASS_WEEKDAYS;
+const MIN_INLINE_REMOVE_HEIGHT = 86;
 
 export interface TimedClass {
   id: string;
@@ -87,6 +88,7 @@ export const FluidWeekTimetable: React.FC<{
   onRemove?: (id: string) => void;
 }> = ({ entries, onRemove }) => {
   const placed = useMemo(() => placeTimedClasses(entries), [entries]);
+  const compactBlocks = placed.filter(item => item.height <= MIN_INLINE_REMOVE_HEIGHT);
   const unscheduled = entries.filter(item => !isClassPlottable(item));
   const canvasHeight = (CLASS_END_MINUTE - CLASS_START_MINUTE) / 60 * HOUR_HEIGHT;
   return (
@@ -105,6 +107,27 @@ export const FluidWeekTimetable: React.FC<{
         hourHeight={HOUR_HEIGHT}
         onRemove={onRemove}
       />
+
+      {onRemove && compactBlocks.length > 0 && (
+        <details className="hidden rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 md:block">
+          <summary className="cursor-pointer rounded text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+            حذف کلاس‌های کوتاه از برنامه
+          </summary>
+          <ul className="mt-2 grid gap-2 lg:grid-cols-2">
+            {compactBlocks.map(item => (
+              <li key={item.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs dark:bg-slate-800">
+                <div className="min-w-0">
+                  <strong className="block">{item.title}</strong>
+                  <span>{normalizeClassDay(item.day)} · <bdi dir="ltr">{item.start}–{item.end}</bdi>{item.subtitle && ` · ${item.subtitle}`}</span>
+                </div>
+                <button type="button" onClick={() => onRemove(item.id)}
+                  className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300"
+                  aria-label={`حذف ${item.title} از برنامه`}>حذف</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {/* Desktop: all seven days on a continuous exact-minute ruler. */}
       <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block"
@@ -140,7 +163,7 @@ export const FluidWeekTimetable: React.FC<{
                     <div className="truncate font-extrabold">{item.title}</div>
                     {item.height > 35 && <div dir="ltr" className="mt-0.5 text-right font-mono text-[10px]">{item.start}–{item.end}</div>}
                     {item.height > 60 && item.subtitle && <div className="mt-0.5 truncate text-[10px] opacity-80">{item.subtitle}</div>}
-                    {onRemove && item.height > 86 && <button type="button" onClick={() => onRemove(item.id)}
+                    {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" onClick={() => onRemove(item.id)}
                       className="mt-1 rounded bg-white/70 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800"
                       aria-label={`حذف ${item.title} از برنامه`}>حذف</button>}
                   </div>
