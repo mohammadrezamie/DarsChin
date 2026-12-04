@@ -10,6 +10,7 @@ const maintained = [
   'SECURITY.md',
   'docs/SECURITY.md',
   'docs/START_HERE.md',
+  'docs/MODERN_ARCHITECTURE_TNA_INSPIRED_FA.md',
   'docs/UX_LIVE_DEMO_FEEDBACK_FA.md',
   'docs/GITHUB_PUBLICATION_LANGUAGE.md',
   'docs/PERSIAN_DOCUMENTATION_STANDARD_FA.md',
