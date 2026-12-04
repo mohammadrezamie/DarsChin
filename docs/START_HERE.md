@@ -27,7 +27,7 @@ The [product guide](PRODUCT_GUIDE_FA.md) explains what the demo can prove and wh
 | Student plan and manual registration | [Guided journey](STUDENT_GUIDED_JOURNEY_REQUIREMENTS_FA.md), [cohort scope and persistence](STUDENT_PLAN_COHORT_AND_ATOMICITY_20261101_FA.md), and [manual registration](REGISTRATION_QUEUE_UX_FA.md) |
 | Academic rules and chart data | [Rule intake](ACADEMIC_RULES_INTAKE_FA.md) and [curriculum source and import constraints](MINISTRY_CURRICULUM_SOURCE_AND_IMPORT_FA.md) |
 | Department admin and demand surveys | [Admin workspace](ADMIN_MAJOR_WORKSPACE_FA.md), [dependency design archive](ADMIN_GRAPH_MOBILE_PRODUCT_REDESIGN_FA.md), [cohort planning](ADMIN_COHORT_PATTERN_PLANNER_FA.md), and [course demand](FEATURE_COURSE_DEMAND.md) |
-| Ingestion and historical integrations | [Sync architecture](ARCHITECTURE.md), [Educationalyar import review](EDUCATIONALYAR_IMPORT_REVIEW_FA.md), and [Me’yar readiness issue](https://github.com/mohammadrezamie/DarsChin/issues/159). Legacy extension work does not verify a live Me’yar connection. |
+| Ingestion and historical integrations | [Extension install and export](../extension/README.md), [sync architecture](ARCHITECTURE.md), [Educationalyar import review](EDUCATIONALYAR_IMPORT_REVIEW_FA.md), and [Me’yar readiness issue](https://github.com/mohammadrezamie/DarsChin/issues/159). Legacy extension work does not verify a live Me’yar connection. |
 
 ## Tell current evidence from history
 
