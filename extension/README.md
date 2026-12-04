@@ -1,29 +1,19 @@
-# راهنمای فارسی نصب افزونهٔ مرورگر درس‌چین
+# Optional DarsChin browser import companion
 
-افزونه رسمی درس‌چین به شما امکان می‌دهد بدون نیاز به کپی دستی، لیست دروس ارائه‌شده ترم را با یک کلیک از سامانه آموزشی دانشگاه (نظیر آموزشیار یا گلستان) استخراج کرده و به صورت فایل استاندارد JSON جهت بررسی وضعیت پیش‌نیازها وارد سامانه درس‌چین نمایید.
+This unpacked Chromium extension was built for the legacy Educationalyar offering workflow. It is not required for DarsChin planning and has not established compatibility with Me'yar, Golestan, or any live university portal. It does not enroll students or replace their university's official registration process.
 
----
+## Load an unpacked build
 
-## مراحل نصب در مرورگر گوگل کروم، مایکروسافت اج یا بریو (ویندوز / مک / لینوکس):
+1. Build the [repository](https://github.com/mohammadrezamie/DarsChin#local-development) with `bun run build` and extract the generated `darschyn-chrome-extension-v*.zip` to a new folder. Use a package you built or trust; do not load an unknown archive.
+2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, enable **Developer mode**, and choose **Load unpacked**.
+3. Choose the extracted folder containing `manifest.json`. The current manifest name is **Darschyn Educationalyar Extension**; the popup remains Persian.
+4. Disable or remove this unpacked extension when you no longer need it. This guide does not certify browser-store publication or every Chromium variant.
 
-1. مرورگر **Chrome** یا **Edge** را باز کنید.
-2. در نوار آدرس عبارت `chrome://extensions` (یا `edge://extensions`) را وارد کرده و Enter بزنید.
-3. در گوشه بالا سمت راست صفحه افزونه‌ها، گزینه **حالت توسعه‌دهنده (Developer mode)** را فعال کنید.
-4. روی دکمه **بارگذاری افزونهٔ بازشده (Load unpacked)** کلیک نمایید.
-5. پوشه `extension` موجود در پروژه درس‌چین را انتخاب کنید.
-6. افزونه درس‌چین با نام **«درس‌چین - افزونه استخراج دروس ارائه‌شده»** در نوار ابزار مرورگر شما اضافه خواهد شد.
+## Export and review offerings
 
----
+1. Use only a compatible offering page you are authorized to read. The manifest declares content scripts and host access for the listed Islamic Azad University domains; those permissions do not prove compatibility or authorize data collection.
+2. Open the extension popup, start extraction, and review the result. If no compatible offering table is found, stop rather than assuming an empty or complete term.
+3. Use the JSON export and inspect it before sharing. Only send authorized offerings through the configured intake workflow. Keep reports, exports, credentials and any personal information out of public GitHub issues, pull requests, and logs.
+4. An upload or a sync receipt is not a trusted catalog update. Staged data needs authorized review and approval. The optional popup sync points to a local development API; it is not the public frontend or a supported Me'yar connection. Do not enter live credentials to test the demo.
 
-## نحوه استفاده:
-
-1. به صفحه دروس ارائه‌شده در سامانه دانشگاه مراجعه کنید (یا از صفحه شبیه‌ساز آموزشیار در سامانه استفاده نمایید).
-2. روی آیکون افزونه درس‌چین در بالای مرورگر کلیک کنید.
-3. دکمه **«استخراج دروس از صفحه»** را بزنید.
-4. خروجی را بررسی کرده و روی **«دانلود فایل JSON»** کلیک کنید.
-5. در سامانه وب درس‌چین، به منوی **«دریافت دروس ارائه‌شده»** رفته و فایل را بارگذاری کنید.
-
----
-
-## امنیت و حریم خصوصی:
-این افزونه به هیچ‌وجه کلمه عبور، نمرات خصوصی، یا اطلاعات حساس کاربر را ذخیره نکرده و هیچ‌گونه ثبت‌نام یا تغییری در سامانه دانشگاه انجام نمی‌دهد. فقط اطلاعات عمومی جدول دروس ارائه‌شده خوانده می‌شود.
+See the [repository architecture](https://github.com/mohammadrezamie/DarsChin/blob/main/docs/ARCHITECTURE.md) for staging and trust boundaries, or use the [synthetic frontend demo](https://github.com/mohammadrezamie/DarsChin#frontend-demo) to evaluate planning without a university account.
