@@ -9,6 +9,8 @@ const maintained = [
   'extension/README.md',
   'SECURITY.md',
   'docs/SECURITY.md',
+  'docs/REPOSITORY_MAINTENANCE.md',
+  'docs/PUBLIC_REPOSITORY_READINESS_20261101_FA.md',
   'docs/PUBLIC_STATIC_ALLOWLIST_SECURITY_20261101_FA.md',
   'docs/TAKIN_REFERENCE_SMS_CAPTCHA_FA.md',
   'docs/START_HERE.md',
