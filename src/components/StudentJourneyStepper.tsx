@@ -69,7 +69,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
       </p>}
       {step === 2 && <div className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs leading-7 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100">
         <div className="flex flex-wrap gap-x-4 gap-y-1 font-bold">
-          <span>نیمسال: {academicLimits?.isSummer ? 'تابستان' : 'عادی'}</span>
+          <span>نیمسال: {academicLimits?.isSummer === true ? 'تابستان' : academicLimits?.isSummer === false ? 'عادی' : 'هنوز تأیید نشده'}</span>
           <span>معدل قبلی: {typeof profile?.previousTermGpa === 'number' ? profile.previousTermGpa.toLocaleString('fa-IR') : 'هنوز ثبت نشده'}</span>
           <span>سقف مؤثر: {typeof limit === 'number' ? limit.toLocaleString('fa-IR') + ' واحد' : 'نیازمند دریافت از سامانه'}</span>
         </div>

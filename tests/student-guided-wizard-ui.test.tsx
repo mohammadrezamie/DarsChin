@@ -34,6 +34,12 @@ describe('guided seven-step student workflow', () => {
     expect(html).not.toContain('۲۴ واحد می‌توانی');
   });
 
+  it('does not present an unknown term as normal before the eligibility report', () => {
+    const html = wizard(2);
+    expect(html.includes('نیمسال: هنوز تأیید نشده')).toBe(true);
+    expect(html.includes('نیمسال: عادی')).toBe(false);
+  });
+
   it('allows an interest basket separate from registration, reachable by a student-only URL', () => {
     const html = renderToStaticMarkup(<StudentWishlistBuilder curriculumId={null}
       wishlistCourseIds={[]} evaluations={[]} recommendations={[]} onSave={async () => true}/>);
