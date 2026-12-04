@@ -56,6 +56,6 @@ Changing the root password in an environment file does not replace an existing s
 
 ## Open owner-side actions
 
-Historical Git cleanup, a potential Support case, rulesets, secret scanning, and credential rotation need independent evidence and, where appropriate, the owner's authorization. Track them using the [owner security checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) and [issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4). This guide does not change settings or close any work.
+Historical Git cleanup, a potential Support case, rulesets, secret scanning, and credential rotation need independent evidence and, where appropriate, the owner's authorization. Track them using the [owner security checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md#1-review-protections-and-access) and [issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4). This guide does not change settings or close any work.
 
 Write new GitHub security documentation in English under the [current publication policy](GITHUB_PUBLICATION_LANGUAGE.md). The [earlier Persian-only authoring policy](PERSIAN_DOCUMENTATION_STANDARD_FA.md) is historical; the Persian application and existing genuine fixtures are unchanged.
