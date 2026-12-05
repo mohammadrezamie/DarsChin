@@ -439,9 +439,8 @@ curriculumRouter.post('/:id/courses', authenticate, requirePermission('curriculu
   const curriculumId = req.params.id;
   const { courseId, trackId, suggestedSemester = 1, classification = 'MAJOR_REQUIRED', categoryOverride } = req.body;
   const curriculum = db.curricula.find(c => c.id === curriculumId);
-  if (!curriculum || curriculum.status === 'archived') {
-    return res.status(404).json({ success: false, error: 'چارت معتبر و فعال یافت نشد.' });
-  }
+  if (!curriculum) return res.status(404).json({success:false,error:'چارت یافت نشد.'});
+  if(curriculum.status!=='draft')return res.status(409).json({success:false,error:'دروس نسخهٔ منتشرشده یا آرشیوشده قابل تغییر نیستند؛ پیش‌نویس جدید بسازید.'});
   if (typeof courseId !== 'string' || !db.courses.some(c => c.id === courseId && c.active)) {
     return res.status(400).json({ success: false, error: 'درس فعال و معتبر انتخاب کنید.' });
   }
@@ -476,7 +475,11 @@ curriculumRouter.post('/:id/courses', authenticate, requirePermission('curriculu
   };
 
   db.curriculumCourses.push(newEntry);
-  db.save();
+  try{db.save();}
+  catch{
+    db.curriculumCourses.pop();
+    return res.status(503).json({success:false,error:'انتساب درس ذخیره نشد؛ دوباره تلاش کنید.'});
+  }
   res.json({ success: true, data: newEntry });
 });
 
@@ -484,7 +487,7 @@ curriculumRouter.post('/:id/courses', authenticate, requirePermission('curriculu
 curriculumRouter.delete('/:id/courses/:courseId', authenticate, requirePermission('curriculum.manage'), (req, res) => {
   const chart=db.curricula.find(item=>item.id===req.params.id);
   if(!chart)return res.status(404).json({success:false,error:'چارت یافت نشد.'});
-  if(chart.status==='archived')return res.status(409).json({success:false,error:'دروس چارت آرشیوشده قابل حذف نیستند.'});
+  if(chart.status!=='draft')return res.status(409).json({success:false,error:'دروس نسخهٔ منتشرشده یا آرشیوشده قابل حذف نیستند؛ پیش‌نویس جدید بسازید.'});
   const matches = db.curriculumCourses.filter(
     cc => cc.curriculumId === req.params.id && cc.courseId === req.params.courseId
   );
@@ -556,10 +559,9 @@ curriculumRouter.post('/rules', authenticate, requirePermission('prerequisite.ma
     notes,
   } = req.body;
 
-  const chart = db.curricula.find(item => item.id === curriculumId && item.status !== 'archived');
-  if (!chart) {
-    return res.status(404).json({ success: false, error: 'چارت انتخابی یافت نشد یا بایگانی شده است.' });
-  }
+  const chart = db.curricula.find(item => item.id === curriculumId);
+  if (!chart) return res.status(404).json({success:false,error:'چارت انتخابی یافت نشد.'});
+  if(chart.status!=='draft')return res.status(409).json({success:false,error:'قوانین نسخهٔ منتشرشده یا آرشیوشده قابل تغییر نیستند؛ پیش‌نویس جدید بسازید.'});
   // Relationships must remain inside their chart/cohort, not be accepted
   // merely because a course exists somewhere in the global catalogue.
   if ((majorId && majorId !== chart.majorId) ||
@@ -632,7 +634,7 @@ curriculumRouter.delete('/rules/:ruleId', authenticate, requirePermission('prere
   const idx = db.data.academicRules.findIndex((r) => r.id === req.params.ruleId);
   if (idx === -1) return res.status(404).json({ success: false, error: 'قانون یافت نشد.' });
   const chart=db.curricula.find(item=>item.id===db.academicRules[idx].curriculumId);
-  if(!chart||chart.status==='archived')return res.status(409).json({success:false,error:'قوانین چارت آرشیوشده یا نامعتبر قابل حذف نیستند.'});
+  if(!chart||chart.status!=='draft')return res.status(409).json({success:false,error:'قوانین نسخهٔ منتشرشده، آرشیوشده یا نامعتبر قابل حذف نیستند.'});
   const before=db.data.academicRules;
   db.data.academicRules=before.filter((_,index)=>index!==idx);
   try{db.save();}
