@@ -755,3 +755,7 @@ The owner directed that newly authored GitHub documentation, issues, PRs, and de
 ## تکمیل OWN-CURRICULUM-SOURCE-025 — بازبینی دوم
 - مالک تأکید کرد نمونه‌های برق صرفاً برای یادگیری ساختارند؛ طول دوره، تعداد ترم، رشته، مقطع، گرایش، ورودی، دانشگاه و آیین‌نامه متغیرند. ضمایم و یادداشت‌های تعارض/استثنا در سند مرجع ثبت شدند. هیچ عدد یا قاعدهٔ آموزشی از نمونه‌ها فعال نشد.
 - قرارداد مستقل اولیهٔ برنامهٔ پیشنهادی با دوره‌های قابل تنظیم و آزمون‌ها در PR #144 افزوده شد؛ اتصال به محصول، بررسی سهمیه و CI هنوز کامل نیستند.
+
+## Development continuation — December 5, 2026
+
+The owner requested continued development. The previous integration gate passed all 18 jobs on commit `595a9330`, but main advanced independently to `ab680b8aa5633f81275386c15a3dd6eb0e36c690`. The engineering choice is to port discrete, reviewed fixes onto current main rather than overwrite newer student-planner work. The first port protects curriculum assignment and prerequisite integrity; see [curriculum source architecture](MINISTRY_CURRICULUM_SOURCE_AND_IMPORT_FA.md) and issues #140, #141 and #152. Status: implemented on a short-lived review branch, pending a fresh gate. No production deployment or main modification is authorized by this record. New GitHub prose follows the December 2 English publication policy.

@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, requireAdmin, requirePermission, type AuthenticatedRequest } from '../middleware/auth';
 import { extractSourceCourseIds } from '../../src/utils/academic';
+import { rulesBlockingAssignmentRemoval } from '../../src/domain/curriculum-rule-scope';
 import { analyzeCurriculumDependencies } from '../../src/domain/course-dependency-insights';
 import { validate } from '../middleware/validate';
 import { createAcademicRuleSchema } from '../schemas/academic-rule';
@@ -349,15 +350,18 @@ curriculumRouter.delete('/:id/courses/:courseId', authenticate, requirePermissio
     cc => cc.curriculumId === req.params.id && cc.courseId === req.params.courseId
   );
   if (!matches.length) return res.status(404).json({ success: false, error: 'درس در این چارت یافت نشد.' });
-  const selectedTrack = typeof req.query.trackId === 'string' ? req.query.trackId : null;
-  if (!selectedTrack && matches.length > 1) {
+  const rawTrack=req.query.trackId;
+  if(rawTrack!==undefined&&typeof rawTrack!=='string')return res.status(400).json({success:false,error:'پارامتر گرایش مبهم است.'});
+  // An empty string explicitly selects common courses; omitted is legacy unique-only selection.
+  const selectedTrack=typeof rawTrack==='string'?rawTrack:undefined;
+  if (selectedTrack===undefined && matches.length > 1) {
     return res.status(409).json({
       success: false, error: 'این درس برای بیش از یک گرایش ثبت شده؛ گرایش را با trackId مشخص کنید تا درس اشتباه حذف نشود.',
     });
   }
-  const assignment = selectedTrack
-    ? matches.find(cc => cc.trackId === selectedTrack)
-    : matches[0];
+  const scoped=selectedTrack===undefined?matches:matches.filter(cc=>(cc.trackId||'')===selectedTrack);
+  if(scoped.length>1)return res.status(409).json({success:false,error:'انتساب تکراری در همین دامنه نیازمند بازبینی است.'});
+  const assignment=scoped[0];
   if (!assignment) return res.status(404).json({ success: false, error: 'این درس برای گرایش انتخاب‌شده ثبت نشده است.' });
 
   if (db.demandSurveys.some(s => s.curriculumId === req.params.id && s.courseIds.includes(req.params.courseId))) {
@@ -366,19 +370,16 @@ curriculumRouter.delete('/:id/courses/:courseId', authenticate, requirePermissio
       error: 'این درس در نیازسنجی ثبت شده است و حذف آن می‌تواند گزارش تاریخی مدیر گروه را تخریب کند.',
     });
   }
-  db.data.curriculumCourses = db.curriculumCourses.filter(cc => cc.id !== assignment.id);
-  // Keep shared prerequisite rules if the same course remains in another track.
-  const stillAssigned = db.curriculumCourses.some(cc =>
-    cc.curriculumId === req.params.id && cc.courseId === req.params.courseId
-  );
-  if (!stillAssigned) {
-    db.data.academicRules = db.data.academicRules.filter(
-      rule => !(rule.curriculumId === req.params.id &&
-        (rule.targetCourseId === req.params.courseId ||
-         extractSourceCourseIds(rule.expression).includes(req.params.courseId)))
-    );
+  const before=db.data.curriculumCourses;
+  const remaining=before.filter(cc=>cc.id!==assignment.id);
+  if(rulesBlockingAssignmentRemoval(remaining,db.academicRules,req.params.id,req.params.courseId).length){
+    return res.status(409).json({success:false,error:'حذف این انتساب یکی از پیش‌نیازها یا هم‌نیازهای همان دامنه را نامعتبر می‌کند؛ ابتدا قوانین را بازبینی کنید.'});
   }
-  db.save();
+  db.data.curriculumCourses=remaining;
+  try{db.save();}catch{
+    db.data.curriculumCourses=before;
+    return res.status(503).json({success:false,error:'حذف انتساب ذخیره نشد؛ دوباره تلاش کنید.'});
+  }
   res.json({ success: true, message: 'انتساب درس به چارت/گرایش حذف شد.' });
 });
 

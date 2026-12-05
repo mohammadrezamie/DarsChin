@@ -152,3 +152,7 @@
 
 ### پیشرفت کد در بازبینی دوم
 `src/domain/study-plan-draft.ts` قرارداد اولیهٔ مستقل با دوره‌های شناسه‌دار عادی/تابستان/سایر، برنامهٔ غایب یا ناقص، ردیف درس و گروه انتخاب، و اعتبارسنجی ساختاری محدوده است. `tests/study-plan-draft.test.ts` ده حالت آزمون (شامل پنج تعداد دورهٔ مصنوعی) دارد. این موتور هنوز به DB/API/UI یا قوانین سهمیه و سنوات متصل نیست؛ ورودی واقعی باید سمت سرور اعتبارسنجی و اسکوپ شود. نتیجهٔ CI هنوز تأیید نشده است.
+
+## Assignment deletion safety — December 5, 2026
+
+The accepted main snapshot `ab680b8aa5633f81275386c15a3dd6eb0e36c690` still cascaded rule removal on the last course assignment. This port of the previously tested integration-branch guard makes common and exact-track deletion explicit, checks affected prerequisite and corequisite references before mutation, preserves rules, and restores in-memory assignments on a failed write. The browser-only demo uses the same reference check. Four regression cases cover shared versus track scope, ambiguous query input, write failure, and demo behavior. Existing survey protection remains intact. Full published-version immutability, version-specific credits, historical rule migration, and live deployment remain separate work. The previous integration branch is 152 commits behind main and is not being merged wholesale. No real student data or production settings are used. This new PR requires its own gate.
