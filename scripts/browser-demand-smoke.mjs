@@ -149,8 +149,14 @@ try{
   stage='scoped manager opens real form';
   const admin=manager.page;
   await admin.goto(origin+'/admin?tab=demand');
+  stage='manager refreshed session and scope';
+  const self=await api(manager.token,'/api/auth/me');
+  assert(self.permissions.includes('demand.manage'));
+  assert(self.demandScopes.some(row=>row.campusId===scope.campusId&&row.degreeLevelId===scope.degreeLevelId&&row.majorId===scope.majorId));
   await admin.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}).waitFor();
+  stage='manager selects draft';
   await admin.getByRole('button',{name:new RegExp(title)}).click();
+  stage='manager opens draft';
   await admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).click();
   await admin.getByRole('button',{name:'بستن نیازسنجی',exact:true}).waitFor();
   assert(!(await api(other.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
