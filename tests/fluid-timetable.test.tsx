@@ -76,6 +76,38 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
     expect(grid).toContain('focus-visible:');
   });
 
+  it('makes the selected mobile day panel keyboard reachable even when its agenda is empty', () => {
+    const offGrid = { ...a, day: '', start: '', end: '' };
+    for (const entries of [[offGrid], [a]]) {
+      const html = renderToStaticMarkup(<FluidWeekTimetable entries={entries} />);
+      const panel = html.match(/<div[^>]*role="tabpanel"[^>]*>/)?.[0] ?? '';
+      expect(panel).toContain('tabindex="0"');
+      expect(panel).toContain('focus-visible:');
+      const selectedTab = html.match(/<button[^>]*aria-selected="true"[^>]*>/)?.[0] ?? '';
+      const id = selectedTab.match(/ id="([^"]+)"/)?.[1];
+      expect(id).toBeTruthy();
+      expect(panel).toContain(`aria-labelledby="${id}"`);
+    }
+  });
+
+  it('identifies off-grid removal targets and associates their distinct group context', () => {
+    const unknown = { ...a, id: 'outside-1', day: '', start: '', end: '', subtitle: 'گروه ۱' };
+    const late = { ...a, id: 'outside-2', day: 'جمعه', start: '20:00', end: '21:00', subtitle: 'گروه ۲' };
+    const html = renderToStaticMarkup(<FluidWeekTimetable entries={[unknown, late]} onRemove={() => {}} />);
+    const section = html.match(/<section aria-label="کلاس‌های بدون زمان یا خارج از محدوده"[\s\S]*?<\/section>/)?.[0] ?? '';
+    const buttons = [...section.matchAll(/<button[^>]*>/g)].map(result => result[0]);
+    expect(buttons).toHaveLength(2);
+    const descriptions = buttons.map(button => button.match(/ aria-describedby="([^"]+)"/)?.[1]);
+    expect(new Set(descriptions).size).toBe(2);
+    for (const [index, button] of buttons.entries()) {
+      expect(button).toContain(`aria-label="حذف ${a.title} از برنامه"`);
+      expect(section).toContain(`id="${descriptions[index]}"`);
+    }
+    expect(section).toContain('گروه ۱');
+    expect(section).toContain('گروه ۲');
+    expect(renderToStaticMarkup(<FluidWeekTimetable entries={[unknown, late]} />)).not.toContain('aria-describedby=');
+  });
+
   it('keeps undated, incomplete and out-of-range classes visible outside the grid', () => {
     const unknown = { id: 'unknown', title: 'پروژه', day: 'نامشخص', start: '', end: '' };
     const before = { id: 'before', title: 'کلاس زودهنگام', day: 'شنبه', start: '06:30', end: '08:30' };
