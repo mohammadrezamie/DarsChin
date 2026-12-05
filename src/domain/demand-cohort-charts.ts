@@ -96,28 +96,33 @@ export function demandChoicesMatchCohortCharts(
 
 export type DemandAudienceScope = Scope;
 type AudienceChart = Chart & Pick<Curriculum, 'name' | 'version'>;
+type AudienceCourse = Pick<Course,'id'|'code'|'name'>;
 type AudienceOption = {
   entryYearId: string; year: number | null;
   chartId: string | null; chartName: string | null; chartVersion: string | null;
   status: 'ready' | 'no-courses' | 'ambiguous' | 'unavailable'; courseCount: number | null;
+  courses: AudienceCourse[];
 };
 
 /** Read-only catalog preview, never a count of eligible people. */
 export function previewDemandAudience(
   scope: DemandAudienceScope, curricula: readonly AudienceChart[], years: readonly EntryYear[],
   assignments: readonly (DemandAssignment & {curriculumId:string})[],
-  courses: readonly Pick<Course,'id'|'active'>[], availableTrackIds: ReadonlySet<string>,
+  courses: readonly (AudienceCourse & Pick<Course,'active'>)[], availableTrackIds: ReadonlySet<string>,
 ): {cohorts: AudienceOption[]} {
   const matching=curricula.filter(c=>c.universityId===scope.universityId&&c.campusId===scope.campusId&&
     c.degreeLevelId===scope.degreeLevelId&&c.majorId===scope.majorId);
   const cohorts:AudienceOption[]=[];
   const validCourses=uniqueActiveDemandCourses(courses);
+  const catalog=new Map(courses.filter(course=>validCourses.get(course.id)===true)
+    .map(({id,code,name})=>[id,{id,code,name}]));
+  const collator=new Intl.Collator('fa',{numeric:true});
   for(const entryYearId of new Set(matching.map(c=>c.entryYearId))){
     const yearRows=years.filter(y=>y.id===entryYearId);
     const year=yearRows.length===1?yearRows[0].year:null;
     const active=matching.filter(c=>c.entryYearId===entryYearId&&c.status==='active');
     const unresolved=(status:'ambiguous'|'unavailable')=>cohorts.push({
-      entryYearId,year,chartId:null,chartName:null,chartVersion:null,status,courseCount:null,
+      entryYearId,year,chartId:null,chartName:null,chartVersion:null,status,courseCount:null,courses:[],
     });
     if(active.length>1){unresolved('ambiguous');continue;}
     const chart=active[0];
@@ -125,9 +130,11 @@ export function previewDemandAudience(
     const binding=resolveDemandCohortCharts(scope,[{entryYearId,curriculumId:chart.id}],curricula,years,true);
     if(binding.ok===false){unresolved('unavailable');continue;}
     const allowed=demandChartCourseIds(assignments,chart.id,[],availableTrackIds);
-    const courseCount=[...allowed].filter(course=>validCourses.get(course)===true).length;
+    const options=[...allowed].flatMap(id=>{const course=catalog.get(id);return course?[course]:[];})
+      .sort((a,b)=>collator.compare(a.name,b.name)||collator.compare(a.code,b.code)||(a.id<b.id?-1:a.id>b.id?1:0));
+    const courseCount=options.length;
     cohorts.push({entryYearId,year,chartId:chart.id,chartName:chart.name,chartVersion:chart.version,
-      status:courseCount?'ready':'no-courses',courseCount});
+      status:courseCount?'ready':'no-courses',courseCount,courses:options});
   }
   cohorts.sort((a,b)=>(b.year??-Infinity)-(a.year??-Infinity)||a.entryYearId.localeCompare(b.entryYearId));
   return {cohorts};
