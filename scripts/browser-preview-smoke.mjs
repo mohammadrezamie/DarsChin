@@ -270,6 +270,17 @@ try{
   }
   await reportCounts('۱۴۰۳',firstName,removedName);
   await screenshot('05e-manager-demand-report');
+  const dependencyPanel=page.getByRole('region',{name:'تحلیل وابستگی دروس'});
+  await visible(dependencyPanel.getByText(/نسخه چارت:.*فقط قوانین و دروس مشترک/),'Manager sees exact shared dependency scope');
+  const dependencyTable=dependencyPanel.getByRole('table');
+  await visible(dependencyTable,'Manager sees scoped structural dependency rows');
+  const dependencyRow=dependencyTable.getByRole('row').filter({has:page.getByRole('rowheader',{name:firstName,exact:true})});
+  const dependencyCells=(await dependencyRow.getByRole('cell').allTextContents()).map(s=>s.replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x06F0)));
+  assert.equal(dependencyCells[0],'1');
+  assert.deepEqual(dependencyCells.slice(2),['0','0','0']);
+  report.checks.push('Synthetic corequisite does not create prerequisite-chain counts');
+  await layout('Demand structural dependencies');
+  await screenshot('05j-demand-dependencies');
   const planner=page.getByRole('region',{name:'برنامه‌ریزی ظرفیت گروه‌های درسی'});
   await visible(planner,'Manager can plan a capacity scenario');
   const capacityInput=planner.getByRole('textbox',{name:'ظرفیت هر گروه',exact:true});
