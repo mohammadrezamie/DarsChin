@@ -79,7 +79,8 @@ export function StudentEquivalencePanel({userId,sourceId,studentName,onClose,dem
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;controller.abort();};
   },[endpoint,sourceId,targetId,revision,demo]);
-  const ready=!demo&&!loading&&!busy&&!!context&&!!targetId&&context.target?.id===targetId;
+  const hasTarget=!demo&&!loading&&!!context&&!!targetId&&context.target?.id===targetId;
+  const ready=hasTarget&&!busy;
   const changeTarget=(id:string)=>{setLoading(true);setTargetId(id);setProposals([]);setPreview(null);setNotice('');};
   const changeMapping=(sourceAttemptId:string,targetCourseId:string)=>{
     setPreview(null);setNotice('');
@@ -122,7 +123,7 @@ export function StudentEquivalencePanel({userId,sourceId,studentName,onClose,dem
       <button type="button" disabled={busy} onClick={onClose} className="min-h-11 rounded-xl border border-slate-300 px-3 text-xs dark:border-slate-700">بستن</button></div>
     <p className="text-xs leading-7">این بررسی برای پیشنهادهای یک‌به‌یک دروس مشترک است. سوابق ثبت‌شده لزوماً تأیید رسمی دانشگاه نیستند. هیچ واحدی اعطا نمی‌شود و پرونده تحصیلی تغییر نمی‌کند.</p>
     {demo?<p role="status" className="text-xs">بررسی واقعی معادل‌سازی در دمو غیرفعال است.</p>:<>
-      <button type="button" disabled={busy||loading} onClick={()=>{setPreview(null);setProposals([]);setLoading(true);setRevision(n=>n+1);setNotice('');}}
+      <button type="button" disabled={busy||loading} onClick={()=>{setPreview(null);setProposals([]);setLoading(true);if(!context)setTargetId('');setRevision(n=>n+1);setNotice('');}}
         className="min-h-11 rounded-xl border border-slate-300 px-3 text-xs dark:border-slate-700">تازه‌سازی سوابق و تاریخچه</button>
       {loading&&<p role="status" className="text-xs">در حال دریافت سوابق…</p>}
       {context&&<>
@@ -132,7 +133,7 @@ export function StudentEquivalencePanel({userId,sourceId,studentName,onClose,dem
             <option value="">انتخاب چارت مقصد</option>{context.targets.map(chart=><option key={chart.id} value={chart.id}>{chartLabel(chart)}</option>)}
           </select>
         </label>
-        {ready&&<div className="space-y-2">
+        {hasTarget&&<div className="space-y-2">
           <h4 className="text-xs font-bold">سوابق و تطبیق پیشنهادی ({proposals.length} پیشنهاد)</h4>
           {!context.attempts.length&&<p className="text-xs">سابقهٔ درسی ثبت نشده است.</p>}
           {context.attempts.map((attempt,index)=><div key={attempt.id+'-'+index} className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2 dark:border-slate-700">
