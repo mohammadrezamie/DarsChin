@@ -2,7 +2,7 @@
 // DARSCHYN (درس‌چین) - Admin Stats, Backup & Reset Routes
 // ============================================================================
 
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { createHash, randomUUID } from 'node:crypto';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { reviewCourseEquivalence } from '../../src/domain/course-equivalence-review';
@@ -12,7 +12,7 @@ import { db } from '../db/database';
 import { InvalidCatalogBackupError } from '../db/catalog-restore';
 import { authenticate, requireAdmin, requirePermission, requireSuperAdmin } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { updateRoleSchema, updateAcademicSettingsSchema, overrideFinalSemesterSchema, correctStudentScopeSchema, courseEquivalenceReviewSchema } from '../schemas/admin';
+import { updateRoleSchema, updateAcademicSettingsSchema, overrideFinalSemesterSchema, correctStudentScopeSchema, courseEquivalenceReviewSchema, recordEquivalenceReviewSchema } from '../schemas/admin';
 
 export const adminRouter = Router();
 
@@ -282,8 +282,8 @@ adminRouter.get('/students-overview', authenticate, requireSuperAdmin, (req, res
   }
 });
 
-// Read-only proposal screening. No endpoint grants credit or migrates a profile.
-adminRouter.post('/students/:userId/equivalence-preview',authenticate,requireSuperAdmin,validate(courseEquivalenceReviewSchema),(req,res)=>{
+// Screening and referral recording never grant credit or migrate a profile.
+function handleEquivalenceReview(req:Request,res:Response,record:boolean){
   res.setHeader('Cache-Control','private, no-store');
   const userId=req.params.userId;
   const profiles=db.studentProfiles.filter(profile=>profile.userId===userId);
@@ -299,8 +299,44 @@ adminRouter.post('/students/:userId/equivalence-preview',authenticate,requireSup
   }
   const result=reviewCourseEquivalence({profile,source:sources[0],target:targets[0],assignments:db.curriculumCourses,
     courses:db.courses,attempts:db.studentPassedCourses,proposals:req.body.proposals});
-  return res.json({success:true,data:result});
-});
+  const actorId=(req as import('../middleware/auth').AuthenticatedRequest).user!.id;
+  // Bind the review to the exact profile, published versions, proposed mappings,
+  // recorded attempts and catalogue definitions. A changed input requires a new review.
+  const byId=<T extends {id:string}>(rows:readonly T[])=>[...rows].sort((a,b)=>a.id.localeCompare(b.id));
+  const assignments=db.curriculumCourses.filter(row=>row.curriculumId===sources[0].id||row.curriculumId===targets[0].id);
+  const ownAttempts=db.studentPassedCourses.filter(row=>row.userId===userId);
+  const relevantIds=new Set([...assignments.map(row=>row.courseId),...ownAttempts.map(row=>row.courseId)]);
+  const proposals=[...req.body.proposals].sort((a,b)=>a.sourceAttemptId.localeCompare(b.sourceAttemptId)||a.targetCourseId.localeCompare(b.targetCourseId));
+  const plan=createHash('sha256').update(JSON.stringify([actorId,userId,profile,sources[0],targets[0],
+    byId(assignments),byId(ownAttempts),byId(db.courses.filter(course=>relevantIds.has(course.id))),proposals])).digest('hex');
+  if(!record)return res.json({success:true,data:{...result,plan}});
+  // Only fully reviewable explicit proposals may be recorded for referral.
+  // This is a review history, not formal academic approval or a transcript entry.
+  if(req.body.expectedPlan!==plan||!result.rows.length||result.reviewableCount!==result.rows.length){
+    return res.status(409).json({success:false,error:'پیشنهادها نیازمند بررسی یا پیش‌نمایش تازه هستند؛ ثبت ارجاع مجاز نیست.'});
+  }
+  const auditId='audit-equivalence-referral-'+plan;
+  if(db.auditLogs.some(row=>row.id===auditId)){
+    return res.status(409).json({success:false,error:'این پیش‌نمایش قبلاً ثبت شده است.'});
+  }
+  const createdAt=new Date().toISOString();
+  try{
+    db.commitAcademicAudit({
+      id:auditId,adminId:actorId,action:'COURSE_EQUIVALENCE_REVIEW_RECORDED',
+      entityType:'StudentAcademicProfile',entityId:userId,createdAt,
+      details:JSON.stringify({sourceCurriculumId:sources[0].id,sourceVersion:sources[0].version,
+        targetCurriculumId:targets[0].id,targetVersion:targets[0].version,
+        disposition:req.body.disposition,plan,proposals,creditsGranted:0}),
+    });
+  }catch{
+    return res.status(503).json({success:false,error:'ثبت نتیجهٔ بررسی تأیید نشد؛ وضعیت تاریخچه را بررسی کنید.'});
+  }
+  return res.json({success:true,data:{reviewId:auditId,disposition:req.body.disposition,creditsGranted:0,requiresHumanApproval:true}});
+}
+adminRouter.post('/students/:userId/equivalence-preview',authenticate,requireSuperAdmin,
+  validate(courseEquivalenceReviewSchema),(req,res)=>handleEquivalenceReview(req,res,false));
+adminRouter.post('/students/:userId/equivalence-review',authenticate,requireSuperAdmin,
+  validate(recordEquivalenceReviewSchema),(req,res)=>handleEquivalenceReview(req,res,true));
 
 // Root-reviewed correction of erroneous initial affiliation, not an academic transfer.
 adminRouter.post('/students/:userId/scope-correction',authenticate,requireSuperAdmin,validate(correctStudentScopeSchema),(req,res)=>{
