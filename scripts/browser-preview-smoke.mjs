@@ -72,6 +72,21 @@ try{
   await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Public demo entry');
   await layout('Landing');
   await screenshot('01-landing');
+  // Exercise explicit theme selection, storage persistence and reset.
+  const selectTheme=async(mode)=>{
+    if(mobile)await page.getByRole('combobox',{name:'انتخاب حالت نمایش'}).selectOption(mode);
+    else await page.getByRole('button',{name:mode==='dark'?'حالت شب':'حالت روز',exact:true}).click();
+    await page.waitForFunction(value=>document.documentElement.classList.contains('dark')===(value==='dark'),mode);
+  };
+  await selectTheme('dark');
+  await layout('Dark landing');
+  await screenshot('01b-landing-dark');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Landing after reload');
+  await page.waitForFunction(()=>document.documentElement.classList.contains('dark')&&localStorage.getItem('darschyn_theme_mode')==='dark');
+  report.checks.push('Dark theme persists after reload');
+  await selectTheme('light');
+  report.checks.push('Explicit light theme restored');
   if(mobile){
     await page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true}).click();
     await visible(page.getByRole('dialog',{name:'منوی اصلی صفحه'}),'Mobile landing navigation opens');
@@ -113,6 +128,27 @@ try{
   }else await visible(page.getByRole('complementary',{name:'ناوبری دسکتاپ مدیریت'}),'Admin desktop navigation');
   await layout('Admin workspace');
   await screenshot('05-admin');
+  // Open the two synthetic common surveys through the real admin UI.
+  await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
+  await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Admin demand workspace');
+  for(const year of ['۱۴۰۳','۱۴۰۲']){
+    await page.getByRole('button',{name:new RegExp('نیازسنجی آزمایشی برق ورودی '+year)}).click();
+    await page.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).click();
+    await visible(page.getByRole('button',{name:'بستن نیازسنجی',exact:true}),'Opened synthetic common survey '+year);
+  }
+  await screenshot('05b-admin-demand');
+  await page.goto(base+'#/demo/student?tab=demand',{waitUntil:'domcontentloaded'});
+  await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Student demand workspace');
+  const cohort=page.getByRole('combobox',{name:'انتخاب ورودی آزمایشی'});
+  await visible(cohort,'Static preview cohort selector');
+  await visible(page.getByRole('button',{name:/نیازسنجی آزمایشی برق ورودی ۱۴۰۳/}),'Student sees matching 1403 survey');
+  assert.equal(await page.getByRole('button',{name:/نیازسنجی آزمایشی برق ورودی ۱۴۰۲/}).count(),0,'Foreign cohort survey visible');
+  await cohort.selectOption('demo-entry-1402');
+  await visible(page.getByRole('button',{name:/نیازسنجی آزمایشی برق ورودی ۱۴۰۲/}),'Student sees matching 1402 survey after switch');
+  await page.getByRole('button',{name:/نیازسنجی آزمایشی برق ورودی ۱۴۰۳/}).waitFor({state:'detached'});
+  report.checks.push('Foreign cohort survey excluded on both versions');
+  await layout('Student demand workspace');
+  await screenshot('05c-student-demand');
   await page.goto(base+'#/admin',{waitUntil:'domcontentloaded'});
   await page.waitForURL(/#\/login(?:\?|$)/);
   await visible(page.getByRole('heading',{name:'فقط می‌خواهی سایت را امتحان کنی؟'}),'Anonymous real admin route redirects to login');
