@@ -122,7 +122,8 @@ demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {
     (scopeStudent(req,s) && isOpen(s)) ||
     // Ownership authorizes historical reads, not edits or other students' responses.
     ownsResponse(req,s));
-  return res.json({ success: true, data: list });
+  // The flag is computed for this requester, never persisted or accepted as input.
+  return res.json({ success: true, data: list.map(s=>({...s,canRespond:scopeStudent(req,s)&&isOpen(s)})) });
 });
 
 demandRouter.post('/surveys', (req: AuthenticatedRequest, res) => {
