@@ -12,7 +12,7 @@ import { db } from '../db/database';
 import { InvalidCatalogBackupError } from '../db/catalog-restore';
 import { authenticate, requireAdmin, requirePermission, requireSuperAdmin } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { updateRoleSchema, updateAcademicSettingsSchema, overrideFinalSemesterSchema, correctStudentScopeSchema, courseEquivalenceReviewSchema, recordEquivalenceReviewSchema } from '../schemas/admin';
+import { updateRoleSchema, updateAcademicSettingsSchema, overrideFinalSemesterSchema, correctStudentScopeSchema, courseEquivalenceReviewSchema, recordEquivalenceReviewSchema, equivalenceAuditDetailsSchema } from '../schemas/admin';
 
 export const adminRouter = Router();
 
@@ -280,6 +280,63 @@ adminRouter.get('/students-overview', authenticate, requireSuperAdmin, (req, res
   } catch (err: any) {
     res.status(500).json({ success: false, error: 'عملیات در حال حاضر قابل انجام نیست؛ لطفاً بعداً دوباره تلاش کنید.' });
   }
+});
+
+// Read-only context for the root review workspace. Never return raw audit details,
+ // credentials, unrelated students' attempts, or unscoped course catalogues.
+adminRouter.get('/students/:userId/equivalence-context',authenticate,requireSuperAdmin,(req,res)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  const userId=req.params.userId;
+  const profiles=db.studentProfiles.filter(profile=>profile.userId===userId);
+  if(!db.users.some(user=>user.id===userId&&user.roles.includes('student'))||!profiles.length)
+    return res.status(404).json({success:false,error:'پروندهٔ دانشجو یافت نشد.'});
+  if(profiles.length!==1)return res.status(409).json({success:false,error:'پروندهٔ یکتا نیست.'});
+  const profile=profiles[0];
+  const sources=studentCurriculumCandidates(profile,db.curricula);
+  if(!profile.curriculumId||sources.length!==1)return res.status(409).json({success:false,error:'نسخهٔ مبدأ تثبیت‌شده و معتبر لازم است.'});
+  const source=sources[0];
+  const active=db.curricula.filter(chart=>chart.status==='active');
+  const targets=active.filter(chart=>chart.id!==source.id&&
+    active.filter(other=>sameCurriculumScope(other,chart)).length===1&&
+    db.curricula.filter(other=>other.id===chart.id).length===1);
+  const targetId=req.query.targetCurriculumId;
+  if(targetId!==undefined&&(typeof targetId!=='string'||!targetId.trim()||targetId.length>150))
+    return res.status(400).json({success:false,error:'شناسهٔ مقصد معتبر نیست.'});
+  const target=targets.find(chart=>chart.id===targetId);
+  if(targetId!==undefined&&!target)return res.status(409).json({success:false,error:'چارت مقصد فعال و یکتا نیست.'});
+  const chartSummary=(chart:typeof source)=>({id:chart.id,name:chart.name,version:chart.version,status:chart.status,
+    universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,
+    majorId:chart.majorId,entryYearId:chart.entryYearId});
+  const commonIds=(id:string)=>new Set(db.curriculumCourses.filter(row=>row.curriculumId===id&&row.active!==false&&!row.trackId).map(row=>row.courseId));
+  const sourceCommon=commonIds(source.id);
+  const targetCommon=target?commonIds(target.id):new Set<string>();
+  const courseSummary=(course:typeof db.courses[number])=>({id:course.id,code:course.code,name:course.name,
+    units:course.units,practicalUnits:course.practicalUnits??0,category:course.category,isExtraUnit:!!course.isExtraUnit,active:course.active});
+  const courses=new Map(db.courses.map(course=>[course.id,course]));
+  const attempts=db.studentPassedCourses.filter(attempt=>attempt.userId===userId).map(attempt=>{
+    const course=courses.get(attempt.courseId);
+    return {id:attempt.id,courseId:attempt.courseId,grade:attempt.grade??null,status:attempt.status??null,
+      passedAt:attempt.passedAt,sourceCommon:sourceCommon.has(attempt.courseId),course:course?courseSummary(course):null};
+  });
+  const auditRows=db.auditLogs.filter(row=>row.entityId===userId&&row.entityType==='StudentAcademicProfile'&&
+    row.action==='COURSE_EQUIVALENCE_REVIEW_RECORDED').sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id));
+  const history=[];
+  let invalidHistoryCount=0;
+  for(const audit of auditRows){
+    try{
+      const parsed=equivalenceAuditDetailsSchema.safeParse(JSON.parse(audit.details||''));
+      if(!parsed.success){invalidHistoryCount++;continue;}
+      if(history.length<100){
+        const {plan,...review}=parsed.data;
+        history.push({id:audit.id,createdAt:audit.createdAt,...review});
+      }
+    }catch{invalidHistoryCount++;}
+  }
+  return res.json({success:true,data:{source:chartSummary(source),targets:targets.map(chartSummary),
+    target:target?chartSummary(target):null,attempts,
+    targetCourses:db.courses.filter(course=>targetCommon.has(course.id)&&course.active).map(courseSummary),
+    history,historyTruncated:auditRows.length-invalidHistoryCount>history.length,invalidHistoryCount,
+    creditsGranted:0,requiresHumanApproval:true}});
 });
 
 // Screening and referral recording never grant credit or migrate a profile.
