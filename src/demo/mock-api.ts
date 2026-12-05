@@ -2,7 +2,8 @@ import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
 import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '../domain/teacher-ratings';
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
-import type { CurriculumCourse } from '../types';
+import type { Curriculum, CurriculumCourse } from '../types';
+import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
 import { readDependencySources } from '../domain/course-dependency-insights';
 import { summarizeDemand, surveyAppliesToProfile, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv } from '../domain/course-demand';
 import { parseDemandQuestions, validateDemandAnswers } from '../domain/demand-form';
@@ -145,7 +146,7 @@ function initialStore(): DemoStore {
     profile: {
       userId: 'demo-student', universityId: university.id, provinceId: province.id,
       campusId: campus.id, degreeLevelId: degree.id, majorId: major.id,
-      entryYearId: entryYear.id, isTrackSelected: false, desiredTrackIds: [],
+      entryYearId: entryYear.id, curriculumId:curriculum.id, isTrackSelected: false, desiredTrackIds: [],
       currentTermId: semester.id, studentNumber: '1403123456', previousTermGpa: null, updatedAt: now(),
     },
     plan: { selectedOfferingIds: ['off-math2', 'off-physics'], coursePriorities: [], offeringPriorities: {}, wishlistCourseIds: [], journeyStep: 0 },
@@ -262,6 +263,13 @@ function bodyJson(options: RequestInit): Record<string, any> {
   try { const obj = JSON.parse(options.body); return obj && typeof obj === 'object' ? obj : {}; }
   catch { return {}; }
 }
+function demoChart(s:DemoStore):Curriculum|null{
+  const candidates=studentCurriculumCandidates(s.profile,(s.collections['/api/curriculum']||[]) as Curriculum[]);
+  return candidates.length===1?candidates[0]:null;
+}
+function demoSurveyApplies(s:DemoStore,survey:DemandSurvey):boolean{
+  return surveyAppliesToProfile(survey,s.profile)&&(!survey.curriculumId||demoChart(s)?.id===survey.curriculumId);
+}
 function currentCourses(s: DemoStore): Course[] {
   return (s.collections['/api/academic/courses'] || []) as Course[];
 }
@@ -307,7 +315,7 @@ function academicLimits(s: DemoStore): AcademicLimitInfo {
     trackRequiredRemaining: 0, electivesPassed: 0, electivesRemaining: 0,
   };
 }
-function demoEvaluation(s: DemoStore) {
+function demoEvaluation(s: DemoStore, selectedChart:Curriculum) {
   const courses = currentCourses(s);
   const offerings = currentOfferings(s);
   // In demo ALL visible offerings are previewable, regardless of university rules.
@@ -328,7 +336,7 @@ function demoEvaluation(s: DemoStore) {
   });
   return {
     report: {
-      studentId: s.profile.userId, termId: semester.id, curriculumId: curriculum.id,
+      studentId: s.profile.userId, termId: semester.id, curriculumId: selectedChart.id,
       totalOfferingsEvaluated: results.length, eligibleCount: results.length, blockedCount: 0,
       alreadyPassedCount: 0, needsReviewCount: 0, results, evaluatedAt: now(),
     },
@@ -339,7 +347,7 @@ function demoEvaluation(s: DemoStore) {
       reasons: ['پیشنهاد صرفاً نمونه؛ موتور قوانین دانشگاه اجرا نشده است.'], priority: 'MEDIUM',
     })),
     academicLimits: academicLimits(s),
-    context: { profile: s.profile, curriculum, term: semester, campus, major, tracks: [] },
+    context: { profile: s.profile, curriculum:selectedChart, term: semester, campus, major, tracks: [] },
   };
 }
 function collectionRoute(endpoint: string) {
@@ -413,11 +421,10 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   if (path === '/api/demand/surveys' && method === 'GET') {
     const studentView = typeof window !== 'undefined' && window.location.pathname === '/demo/student';
     return good(studentView ? s.demandSurveys.filter(survey =>
-      surveyAppliesToProfile(survey, s.profile) && (
-        (survey.status === 'OPEN' && (!survey.startsAt || Date.parse(survey.startsAt)<=Date.now()) &&
-          (!survey.endsAt || Date.parse(survey.endsAt)>=Date.now())) ||
-        s.demandResponses.some(response => response.userId === 'demo-student' && response.surveyId === survey.id)
-      )) : s.demandSurveys) as ApiResponse<T>;
+      (demoSurveyApplies(s,survey) && survey.status === 'OPEN' &&
+        (!survey.startsAt || Date.parse(survey.startsAt)<=Date.now()) &&
+        (!survey.endsAt || Date.parse(survey.endsAt)>=Date.now())) ||
+      s.demandResponses.some(response => response.userId === 'demo-student' && response.surveyId === survey.id)) : s.demandSurveys) as ApiResponse<T>;
   }
   if (path === '/api/demand/surveys' && method === 'POST') {
     const chart=s.collections['/api/curriculum'].find(row=>row.id===data.curriculumId);
@@ -527,7 +534,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       return good(s.demandResponses.find(x=>x.surveyId===survey.id&&x.userId==='demo-student')||null) as ApiResponse<T>;
     }
     if(operation==='response' && method==='PUT'){
-      if(survey.status!=='OPEN'||!surveyAppliesToProfile(survey,s.profile)||
+      if(survey.status!=='OPEN'||!demoSurveyApplies(s,survey)||
         (survey.startsAt&&Date.parse(survey.startsAt)>Date.now())||
         (survey.endsAt&&Date.parse(survey.endsAt)<Date.now()))
         return fail('نیازسنجی بسته، خارج از بازه یا نامنطبق است.');
@@ -586,20 +593,34 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const selectedTrackId=typeof data.selectedTrackId==='string'&&data.selectedTrackId ? data.selectedTrackId : null;
     if(selectedTrackId && (data.entryYearId!==entryYear.id ||
       !tracks.some(track=>track.id===selectedTrackId)))return fail('گرایش با ورودی آزمایشی تطابق ندارد.');
-    s.profile={...s.profile,entryYearId:data.entryYearId,isTrackSelected:!!selectedTrackId,
-      selectedTrackId,desiredTrackIds:[],updatedAt:now()};
+    // The scenario selector is deliberately separate from ordinary profile
+    // writes. Only synthetic cohorts can be selected in this local sandbox.
+    const proposed={...s.profile,entryYearId:data.entryYearId,curriculumId:undefined,
+      isTrackSelected:!!selectedTrackId,selectedTrackId,desiredTrackIds:[],updatedAt:now()};
+    const candidates=studentCurriculumCandidates(proposed,(s.collections['/api/curriculum']||[]) as Curriculum[]);
+    if(candidates.length!==1)return fail('چارت فعال و یکتای سناریوی نمونه موجود نیست.');
+    s.profile={...proposed,curriculumId:candidates[0].id};
     saveStore(s);
     return good({profile:s.profile}) as ApiResponse<T>;
   }
   if (path === '/api/student/profile') {
     if (method === 'GET') {
-      const chart=s.collections['/api/curriculum'].find(c =>
-        c.status==='active' && c.universityId===s.profile.universityId &&
-        c.campusId===s.profile.campusId && c.degreeLevelId===s.profile.degreeLevelId &&
-        c.majorId===s.profile.majorId && c.entryYearId===s.profile.entryYearId);
-      return good({ profile: s.profile, curriculum: chart || null }) as ApiResponse<T>;
+      return good({profile:s.profile,curriculum:demoChart(s)}) as ApiResponse<T>;
     }
-    if (method === 'PUT') { s.profile = { ...s.profile, ...data, userId: 'demo-student', updatedAt: now() }; saveStore(s); return good(s.profile) as ApiResponse<T>; }
+    if(method==='PUT'){
+      const editable=['universityId','campusId','degreeLevelId','majorId','entryYearId','currentTermId',
+        'isTrackSelected','selectedTrackId','desiredTrackIds','previousTermGpa'] as const;
+      const proposed:StudentAcademicProfile={...s.profile,...Object.fromEntries(editable.filter(key=>data[key]!==undefined)
+        .map(key=>[key,data[key]])),userId:'demo-student',updatedAt:now()};
+      if(s.profile.curriculumId!=null&&!sameCurriculumScope(s.profile,proposed)){
+        return fail('نسخهٔ نمونه تثبیت شده است؛ برای تعویض ورودی از انتخاب سناریوی دمو استفاده کنید.');
+      }
+      if(!proposed.curriculumId){
+        const candidates=studentCurriculumCandidates(proposed,(s.collections['/api/curriculum']||[]) as Curriculum[]);
+        if(candidates.length===1)proposed.curriculumId=candidates[0].id;
+      }
+      s.profile=proposed;saveStore(s);return good(s.profile) as ApiResponse<T>;
+    }
   }
   if (path === '/api/academic/all-meta' && method === 'GET') {
     return good({
@@ -613,13 +634,19 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       academicTerms: s.collections['/api/academic/terms'],
     }) as ApiResponse<T>;
   }
-  if (path === '/api/eligibility/evaluate' && method === 'POST') return good(demoEvaluation(s)) as ApiResponse<T>;
+  if(path==='/api/eligibility/evaluate'&&method==='POST'){
+    const selected=demoChart(s);
+    if(!selected)return fail('نسخهٔ معتبر و یکتای چارت نمونه یافت نشد.');
+    return good(demoEvaluation(s,selected)) as ApiResponse<T>;
+  }
   // Synthetic-only guided student journey, strictly local to this browser.
   // Never treat this demonstration as proof of real university eligibility.
   if (path === '/api/student/wishlist/catalog' && method === 'GET') {
     const assignments = s.collections['/api/curriculum-courses'] || [];
     const seen = new Set<string>();
-    const records = assignments.filter(cc => cc.curriculumId === (s.collections['/api/curriculum'] || []).find(x => x.entryYearId === s.profile.entryYearId)?.id)
+    const selected=demoChart(s);
+    if(!selected)return fail('نسخهٔ معتبر چارت نمونه یافت نشد.');
+    const records = assignments.filter(cc => cc.curriculumId===selected.id&&cc.active!==false)
       .map(cc => {
         const course = currentCourses(s).find(row => row.id === cc.courseId);
         return { course, cc };
