@@ -177,3 +177,43 @@ describe('academic catalogue validation and irreversible reference protection', 
   });
 
 });
+
+describe('Published course academic identity',()=>{
+  it.each(['active','archived'] as const)('protects academic fields referenced by %s charts while allowing descriptive corrections',async status=>{
+    const base=db.curricula.find(c=>c.status==='active')!;
+    const course=syntheticCourse('published-'+status);
+    db.courses.push(course);
+    const chart={...base,id:'synthetic-course-identity-'+status,status};
+    db.curricula.push(chart);
+    db.curriculumCourses.push({id:'synthetic-course-identity-row',curriculumId:chart.id,courseId:course.id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    const before=structuredClone(db.courses);
+    for(const change of [{units:3},{practicalUnits:1},{category:'عمومی'},{active:false},{isExtraUnit:true},{code:'DIFFERENT-CODE'}]){
+      expect((await put('/courses/'+course.id,change)).status).toBe(409);
+      expect(db.courses).toEqual(before);
+    }
+    const descriptive=await put('/courses/'+course.id,{name:'Corrected synthetic title',description:'Corrected description',
+      units:'2',practicalUnits:0,isExtraUnit:false});
+    expect(descriptive.status).toBe(200);
+    expect(descriptive.body.data.name).toBe('Corrected synthetic title');
+    expect(descriptive.body.data.units).toBe(2);
+  });
+  it('protects a nested prerequisite source even without an assignment row',async()=>{
+    const course=syntheticCourse('published-rule-source');
+    db.courses.push(course);
+    const chart=db.curricula.find(c=>c.status==='active')!;
+    const target=db.courses.find(c=>c.id!==course.id)!;
+    db.academicRules.push({id:'synthetic-protected-rule-source',curriculumId:chart.id,targetCourseId:target.id,
+      relationshipType:'PREREQUISITE',expression:{type:'GROUP',operator:'AND',operands:[{type:'COURSE',courseId:course.id}]}});
+    expect((await put('/courses/'+course.id,{units:4})).status).toBe(409);
+  });
+  it('allows academic changes to a course referenced only by a draft',async()=>{
+    const base=db.curricula.find(c=>c.status==='active')!;
+    const course=syntheticCourse('draft-only-course');
+    db.courses.push(course);
+    db.curricula.push({...base,id:'synthetic-draft-course-chart',status:'draft'});
+    db.curriculumCourses.push({id:'synthetic-draft-course-link',curriculumId:'synthetic-draft-course-chart',
+      courseId:course.id,classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    expect((await put('/courses/'+course.id,{units:4,practicalUnits:1})).status).toBe(200);
+  });
+});

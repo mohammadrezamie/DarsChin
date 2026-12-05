@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { publishedCourseIds, courseAcademicIdentity } from '../../src/domain/published-course-identity';
 import type { DatabaseSchema } from './database';
 import { studentCurriculumCandidates, sameCurriculumScope } from '../../src/domain/student-curriculum';
 
@@ -134,6 +135,17 @@ export function prepareCatalogRestore(current: DatabaseSchema, incoming: unknown
       !equalRows(scopedRows(current.curriculumCourses,previous.id),scopedRows(candidate.curriculumCourses,previous.id))||
       !equalRows(scopedRows(current.academicRules,previous.id),scopedRows(candidate.academicRules,previous.id))){
       throw new InvalidCatalogBackupError('بازیابی نباید شناسه، دروس یا مقررات نسخهٔ منتشرشده یا آرشیوشده را تغییر دهد؛ نسخهٔ مستقل بسازید.');
+    }
+  }
+
+  // Assignment rows alone do not freeze the shared course definitions they reference.
+  const protectedCourses=publishedCourseIds(current.curricula,current.curriculumCourses,current.academicRules);
+  const oldCourses=new Map(current.courses.map(course=>[course.id,course]));
+  const nextCourses=new Map(candidate.courses.map(course=>[course.id,course]));
+  for(const id of protectedCourses){
+    const previous=oldCourses.get(id),next=nextCourses.get(id);
+    if(!previous||!next||!equalRows(courseAcademicIdentity(previous),courseAcademicIdentity(next))){
+      throw new InvalidCatalogBackupError('بازیابی نباید مشخصات آموزشی درس وابسته به نسخهٔ منتشرشده را تغییر دهد.');
     }
   }
 
