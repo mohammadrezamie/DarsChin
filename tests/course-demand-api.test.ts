@@ -255,6 +255,41 @@ describe('department course-demand workflow',()=>{
       expect(rejected.status).toBe(404);
     }finally{profile.entryYearId=originalYear;}
   });
+  it('makes an already-open chart-bound survey read-only if its binding becomes ambiguous',async()=>{
+    const survey=db.demandSurveys.find(row=>row.id===id)!;
+    const chart=db.curricula.find(row=>row.id===survey.curriculumId)!;
+    const duplicate={...chart,campusId:'elsewhere-test-campus'};
+    const year=db.entryYears.find(row=>row.id===chart.entryYearId)!;
+    const duplicateYear={...year};
+    const originalYears=survey.entryYearIds;
+    const expected=structuredClone(db.demandResponses.find(row=>row.surveyId===id&&row.userId===userIds[1]));
+    expect(expected).toBeDefined();
+    const verifyReadOnly=async()=>{
+      const list=await request(app).get('/api/demand/surveys').set('Authorization',auth.student);
+      expect(list.body.data.find((row:{id:string})=>row.id===id)).toMatchObject({canRespond:false});
+      const saved=await request(app).get('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student);
+      expect(saved.body.data).toEqual(expected);
+      const rejected=await request(app).put('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student)
+        .send({studentNumber:'1403123456',anticipatedGraduation:'YES',courseIds:[]});
+      expect(rejected.status).toBe(404);
+      expect(db.demandResponses.find(row=>row.surveyId===id&&row.userId===userIds[1])).toEqual(expected);
+    };
+    try{
+      db.curricula.push(duplicate);
+      await verifyReadOnly();
+      db.data.curricula=db.curricula.filter(row=>row!==duplicate);
+      db.entryYears.push(duplicateYear);
+      await verifyReadOnly();
+      db.data.entryYears=db.entryYears.filter(row=>row!==duplicateYear);
+      survey.entryYearIds=[...originalYears,'unbound-cohort'];
+      await verifyReadOnly();
+    }finally{
+      db.data.curricula=db.curricula.filter(row=>row!==duplicate);
+      db.data.entryYears=db.entryYears.filter(row=>row!==duplicateYear);
+      survey.entryYearIds=originalYears;
+      Object.assign(db.demandResponses.find(row=>row.surveyId===id&&row.userId===userIds[1])!,expected);
+    }
+  });
   it('restricts reports and identity-export even for unrelated administrators',async()=>{
     const denied=await request(app).get(`/api/demand/surveys/${id}/report`).set('Authorization',auth.student);
     expect(denied.status).toBe(403);

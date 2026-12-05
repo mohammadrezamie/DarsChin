@@ -1,5 +1,7 @@
-import type { Course, Curriculum, EntryYear } from '../types';
+import type { Course, Curriculum, DemandSurvey, EntryYear, StudentAcademicProfile } from '../types';
 import { demandChartCourseIds, type DemandAssignment } from './demand-catalog';
+import { surveyAppliesToProfile } from './course-demand';
+import { studentCurriculumCandidates } from './student-curriculum';
 
 export type DemandCohortBinding = { entryYearId: string; curriculumId: string };
 type Scope = Pick<Curriculum, 'universityId' | 'campusId' | 'degreeLevelId' | 'majorId'>;
@@ -34,6 +36,25 @@ export function resolveDemandCohortCharts<T extends Chart>(
     resolved.set(binding.entryYearId,chart);
   }
   return {ok:true,chartsByCohort:resolved};
+}
+
+/**
+ * Resolve the live single-cohort audience without guessing a chart or widening
+ * a malformed stored binding. An explicit historical chart pin remains valid.
+ * Ownership of an existing response is checked separately by the caller.
+ */
+export function demandSurveyMatchesStudent(
+  survey: DemandSurvey, profile: StudentAcademicProfile, charts: readonly Curriculum[],
+  years: readonly Pick<EntryYear,'id'|'active'>[],
+): boolean {
+  if(!surveyAppliesToProfile(survey,profile))return false;
+  if(!survey.curriculumId)return true;
+  if(survey.entryYearIds.length!==1||survey.entryYearIds[0]!==profile.entryYearId)return false;
+  const cohort=years.filter(year=>year.id===profile.entryYearId);
+  if(cohort.length!==1||cohort[0].active!==true)return false;
+  if(charts.filter(chart=>chart.id===survey.curriculumId).length!==1)return false;
+  const candidates=studentCurriculumCandidates(profile,charts);
+  return candidates.length===1&&candidates[0].id===survey.curriculumId;
 }
 
 type CohortChoices = {

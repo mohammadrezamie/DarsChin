@@ -3,14 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, type AuthenticatedRequest } from '../middleware/auth';
-import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, surveyAppliesToProfile, validDemandWindow } from '../../src/domain/course-demand';
+import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, validDemandWindow } from '../../src/domain/course-demand';
 import { demandDependencyReport } from '../../src/domain/demand-dependency';
-import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
 import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
 import { demandParticipants } from '../../src/domain/demand-participants';
 import { activeDemandTrackIds } from '../../src/domain/demand-catalog';
+import { demandSurveyMatchesStudent } from '../../src/domain/demand-cohort-charts';
 
 export const demandRouter = Router();
 demandRouter.use(authenticate);
@@ -57,11 +57,7 @@ const fresh = () => new Date().toISOString();
 const failure = (res: any, code: number, error: string) => res.status(code).json({ success: false, error });
 function scopeStudent(req: AuthenticatedRequest, survey: DemandSurvey) {
   const profile = db.studentProfiles.find(x => x.userId === req.user!.id);
-  if(!profile || !surveyAppliesToProfile(survey,profile))return false;
-  // Legacy surveys without a chart ID retain their explicit cohort/track scope.
-  if(!survey.curriculumId)return true;
-  const charts=studentCurriculumCandidates(profile,db.curricula);
-  return charts.length===1 && charts[0].id===survey.curriculumId;
+  return !!profile&&demandSurveyMatchesStudent(survey,profile,db.curricula,db.entryYears);
 }
 function ownsResponse(req:AuthenticatedRequest,survey:DemandSurvey):boolean{
   return db.demandResponses.some(row=>row.surveyId===survey.id&&row.userId===req.user!.id);
