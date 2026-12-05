@@ -156,3 +156,49 @@ describe('Rule creation scope integrity',()=>{
     expect(db.academicRules).toEqual(before);
   });
 });
+
+describe('Publication revalidates existing scoped rules',()=>{
+  function fixture(){
+    db.curricula.find(c=>c.id===sourceId)!.status='archived';
+    const chart=db.curricula.find(c=>c.id===draftId)!;
+    const [a,b]=db.courses.filter(c=>c.active);
+    const tracks=['synthetic-publish-track-a','synthetic-publish-track-b'];
+    for(const id of tracks)db.tracks.push({id,majorId:chart.majorId,name:id,code:id,active:true});
+    const add=(id:string,courseId:string,trackId:string|null)=>db.curriculumCourses.push({
+      id,curriculumId:draftId,courseId,trackId,classification:trackId?'TRACK_REQUIRED':'MAJOR_REQUIRED',suggestedSemester:2,active:true,
+    });
+    const rule=(id:string,source:string,target:string,trackId:string|null)=>db.academicRules.push({
+      id,curriculumId:draftId,trackId,targetCourseId:target,relationshipType:'PREREQUISITE',expression:{type:'COURSE',courseId:source},
+    });
+    return {a,b,tracks,add,rule};
+  }
+  it('rejects a legacy common rule referencing a track-only course',async()=>{
+    const f=fixture();
+    f.add('publish-a',f.a.id,f.tracks[0]);f.add('publish-b',f.b.id,null);
+    f.rule('invalid-scope',f.a.id,f.b.id,null);
+    const before=structuredClone(db.data);
+    expect((await put({status:'active'})).status).toBe(400);
+    expect(db.data).toEqual(before);
+  });
+  it('rejects a cycle when common and exact-track rules are combined',async()=>{
+    const f=fixture();
+    f.add('publish-a',f.a.id,null);f.add('publish-b',f.b.id,null);
+    f.rule('common-edge',f.a.id,f.b.id,null);
+    f.rule('track-edge',f.b.id,f.a.id,f.tracks[0]);
+    expect((await put({status:'active'})).status).toBe(400);
+    expect(db.curricula.find(c=>c.id===draftId)?.status).toBe('draft');
+  });
+  it('permits opposite edges in independent tracks without inventing a cross-track cycle',async()=>{
+    const f=fixture();
+    f.add('publish-a',f.a.id,null);f.add('publish-b',f.b.id,null);
+    f.rule('track-a-edge',f.a.id,f.b.id,f.tracks[0]);
+    f.rule('track-b-edge',f.b.id,f.a.id,f.tracks[1]);
+    expect((await put({status:'active'})).status).toBe(200);
+  });
+  it('rejects an inactive track even if all its courses are active',async()=>{
+    const f=fixture();
+    f.add('publish-a',f.a.id,f.tracks[0]);
+    db.tracks.find(track=>track.id===f.tracks[0])!.active=false;
+    expect((await put({status:'active'})).status).toBe(400);
+  });
+});
