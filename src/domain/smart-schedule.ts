@@ -1,5 +1,6 @@
 import type { CourseEligibilityResult } from '../types';
 import { CLASS_WEEKDAYS, clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamStart } from './plan-conflicts';
+import type { PlanConflict } from './plan-conflicts';
 import { canPrioritizeOffering, orderedChosenCourses } from './student-flow-stage';
 
 export type PresenceDays = 2 | 3 | 4 | 5;
@@ -17,6 +18,7 @@ export interface SmartScheduleOutcome {
   missingCourseIds: string[];
   unverifiedTimeCourseIds: string[];
   retainedClashCourseIds: string[];
+  retainedConflicts: PlanConflict[];
   approximate: boolean;
   retainedTimingsToVerify: Array<{ offeringId: string; courseName: string; classTime: boolean; examTime: boolean }>;
 }
@@ -65,7 +67,7 @@ export function suggestSmartSchedules(args:{
   beamWidth?:number;
 }):SmartScheduleOutcome {
   const chosen=orderedChosenCourses(args.chosenCourseIds,args.coursePriorities);
-  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],retainedClashCourseIds:[],approximate:false,retainedTimingsToVerify:[]};
+  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],retainedClashCourseIds:[],retainedConflicts:[],approximate:false,retainedTimingsToVerify:[]};
   if(!chosen.length)return result;
   const chosenIds = new Set(chosen);
   const selectedIds = new Set(args.selectedOfferingIds);
@@ -78,6 +80,10 @@ export function suggestSmartSchedules(args:{
     classTime: session(row) === null,
     examTime: normalizedExamStart(row.examDate) === null,
   })).filter(item => item.classTime || item.examTime);
+  // The server saves one whole plan. Changing only wishlist groups cannot
+  // resolve a confirmed overlap between two groups that will both stay.
+  result.retainedConflicts = detectPlanConflicts(retained);
+  if (result.retainedConflicts.length > 0) return result;
   const groups=chosen.map(courseId=>{
     const eligible=args.evaluations.filter(o=>o.courseId===courseId&&canPrioritizeOffering(o));
     const verified=eligible.filter(o=>session(o)!==null);
