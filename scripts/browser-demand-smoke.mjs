@@ -1,0 +1,245 @@
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {createServer} from 'node:net';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import bcrypt from 'bcryptjs';
+
+const runtime=process.env.BROWSER_QA_ROOT;
+assert(runtime,'Set BROWSER_QA_ROOT to isolated browser tooling.');
+const {chromium}=createRequire(path.join(path.resolve(runtime),'package.json'))('playwright');
+const mode=process.env.BROWSER_VIEWPORT||'desktop';
+assert(['desktop','mobile'].includes(mode),'Unsupported viewport');
+const temporary=await mkdtemp(path.join(tmpdir(),'darschin-demand-browser-'));
+const dataDir=path.join(temporary,'data'),file=path.join(dataDir,'darschyn-db.json');
+const output=path.resolve('browser-demand-artifacts');
+await mkdir(output,{recursive:true});
+const report={viewport:mode,checks:[],pageErrorCount:0,success:false};
+const password=randomBytes(32).toString('hex');
+const env={...process.env,NODE_ENV:'production',HOST:'127.0.0.1',
+  DARSCHYN_DATA_DIR:dataDir,DARSCHYN_REQUIRE_EXISTING_DB:'false',DARSCHYN_ACCESS_MODE:'multiuser',
+  DARSCHYN_REGISTRATION_OTP_REQUIRED:'false',SMS_PROVIDER:'log',TURNSTILE_ENABLED:'false',
+  JWT_SECRET:randomBytes(32).toString('hex'),ROOT_OWNER_MOBILE:'09999999999',
+  ROOT_OWNER_PASSWORD:randomBytes(32).toString('hex'),ROOT_OWNER_RECOVERY_KEY:randomBytes(32).toString('hex')};
+delete env.NIAZPARDAZ_API_KEY;
+delete env.MOCK_OTP_CODE;
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let server,browser,stage='startup',port,origin;
+const contexts=[];
+function pass(label){report.checks.push(label);console.log('PASS: '+label);}
+const fixture=async()=>JSON.parse(await readFile(file,'utf8'));
+async function start(){
+  server=spawn(process.execPath,['dist/server.cjs'],{env:{...env,PORT:String(port)},stdio:'ignore'});
+  for(let i=0;i<80;i++){
+    if(server.exitCode!==null||server.signalCode!==null)throw Error('Isolated server stopped.');
+    try{if((await fetch(origin+'/api/health',{signal:AbortSignal.timeout(1000)})).ok)return;}catch{}
+    await delay(150);
+  }
+  throw Error('Isolated server unavailable');
+}
+async function stop(){
+  const child=server;server=null;
+  if(!child||child.exitCode!==null||child.signalCode!==null)return;
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{child.kill('SIGKILL');reject(Error('Isolated backend stop timed out'));},5000);
+    child.once('exit',()=>{clearTimeout(timer);resolve();});
+    child.once('error',()=>{clearTimeout(timer);reject(Error('Isolated backend stop failed'));});
+    child.kill('SIGTERM');
+  });
+}
+async function api(token,route,status=200,method='GET',body){
+  const res=await fetch(origin+route,{method,signal:AbortSignal.timeout(5000),
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    ...(body===undefined?{}:{body:JSON.stringify(body)})});
+  assert.equal(res.status,status);
+  if(route.startsWith('/api/demand/'))assert.match(res.headers.get('cache-control')||'',/no-store/);
+  const payload=await res.json();
+  if(status<300)assert.equal(payload.success,true);
+  return payload.data;
+}
+async function login(account){
+  const context=await browser.newContext({viewport:mode==='mobile'?{width:390,height:844}:{width:1440,height:900},
+    deviceScaleFactor:1,hasTouch:mode==='mobile',locale:'fa-IR',serviceWorkers:'block',reducedMotion:'reduce'});
+  contexts.push(context);
+  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  const page=await context.newPage();
+  page.setDefaultTimeout(20000);
+  page.on('pageerror',()=>{report.pageErrorCount++;});
+  await page.goto(origin+'/login');
+  await page.getByPlaceholder('09123456789',{exact:true}).fill(account.mobile);
+  const upcoming=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/otp/captcha/generate'&&
+    new URL(r.url()).searchParams.get('action')==='login');
+  await page.getByRole('button',{name:'ادامه',exact:true}).click();
+  const response=await upcoming;
+  assert.equal(response.status(),200);
+  const id=(await response.json()).data.id;
+  const captcha=(await fixture()).captchaChallenges.find(row=>row.id===id&&row.action==='login');
+  assert(captcha&&typeof captcha.value==='string');
+  await page.locator('input[type="password"]').fill(password);
+  await page.getByPlaceholder('کد امنیتی',{exact:true}).fill(captcha.value);
+  const posted=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/login'&&r.request().method()==='POST');
+  await page.locator('form').getByRole('button',{name:'ورود',exact:true}).click();
+  assert.equal((await posted).status(),200);
+  await page.waitForURL(account.roles.includes('admin')?/\/admin(?:\?|$)/:/\/dashboard(?:\?|$)/);
+  await page.waitForFunction(()=>!!localStorage.getItem('darschyn_auth_token'));
+  const token=await page.evaluate(()=>localStorage.getItem('darschyn_auth_token'));
+  return {page,token};
+}
+try{
+  const listener=createServer();
+  await new Promise((resolve,reject)=>{listener.once('error',reject);listener.listen(0,'127.0.0.1',resolve);});
+  port=listener.address().port;
+  await new Promise(resolve=>listener.close(resolve));
+  origin='http://127.0.0.1:'+port;
+  stage='initial server readiness';
+  await start();
+  stage='stop initial server before fixture setup';
+  await stop();
+  stage='disposable academic fixture';
+  const data=await fixture();
+  const chart=data.curricula.find(c=>c.status==='active'&&data.entryYears.some(y=>y.id===c.entryYearId&&y.active)&&
+    data.curriculumCourses.some(cc=>cc.curriculumId===c.id&&cc.active!==false&&!cc.trackId&&data.courses.some(course=>course.id===cc.courseId&&course.active)));
+  assert(chart,'Missing active synthetic chart');
+  const courseId=data.curriculumCourses.find(cc=>cc.curriculumId===chart.id&&cc.active!==false&&!cc.trackId&&
+    data.courses.some(course=>course.id===cc.courseId&&course.active)).courseId;
+  const termId=data.academicTerms.find(t=>t.active)?.id;
+  const alternateYear=data.entryYears.find(y=>y.active&&y.id!==chart.entryYearId)?.id;
+  assert(termId&&alternateYear);
+  const scope={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,
+    majorId:chart.majorId,entryYearId:chart.entryYearId};
+  const accounts=[
+    {id:'browser-demand-first',mobile:'09999999991',name:'Synthetic student one',roles:['student']},
+    {id:'browser-demand-second',mobile:'09999999992',name:'Synthetic student two',roles:['student']},
+    {id:'browser-demand-other',mobile:'09999999993',name:'Synthetic other cohort',roles:['student']},
+    {id:'browser-demand-manager',mobile:'09999999994',name:'Synthetic scoped manager',roles:['admin'],
+      permissions:['demand.manage'],demandScopes:[{campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId}]},
+  ];
+  for(const account of accounts){
+    assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
+    data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
+  }
+  await writeFile(file,JSON.stringify(data),{mode:0o600});
+  env.DARSCHYN_REQUIRE_EXISTING_DB='true';
+  await start();
+  browser=await chromium.launch({headless:true});
+  stage='independent authenticated contexts';
+  const [first,second,other,manager]=await (async()=>{
+    const result=[];
+    // Sequential login avoids global/IP CAPTCHA limits and fixture-write races.
+    for(const account of accounts)result.push(await login(account));
+    return result;
+  })();
+  pass('Four independent real browser identities authenticate');
+  stage='student profiles and manager draft';
+  const profile={...scope,currentTermId:termId,isTrackSelected:false,desiredTrackIds:[]};
+  await api(first.token,'/api/student/profile',200,'PUT',profile);
+  await api(second.token,'/api/student/profile',200,'PUT',profile);
+  await api(other.token,'/api/student/profile',200,'PUT',{...profile,entryYearId:alternateYear});
+  const title='Synthetic demand acceptance';
+  const draft=await api(manager.token,'/api/demand/surveys',201,'POST',{...scope,entryYearId:undefined,
+    curriculumId:chart.id,entryYearIds:[chart.entryYearId],targetTermId:termId,title,description:'Synthetic only',
+    trackIds:[],courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2},
+    questions:[{id:'choice',kind:'single_choice',title:'Synthetic preference',required:true,options:['Morning','Evening']}]});
+  const endpoint='/api/demand/surveys/'+encodeURIComponent(draft.id);
+  for(const student of [first,second,other])assert(!(await api(student.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
+  pass('Draft hidden from every student');
+  stage='scoped manager opens real form';
+  const admin=manager.page;
+  await admin.goto(origin+'/admin?tab=demand');
+  stage='manager refreshed session and scope';
+  const self=await api(manager.token,'/api/auth/me');
+  assert(self.permissions.includes('demand.manage'));
+  assert(self.demandScopes.some(row=>row.campusId===scope.campusId&&row.degreeLevelId===scope.degreeLevelId&&row.majorId===scope.majorId));
+  await admin.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}).waitFor();
+  stage='manager selects draft';
+  await admin.getByRole('button',{name:new RegExp(title)}).click();
+  stage='manager opens draft';
+  await admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).click();
+  await admin.getByRole('button',{name:'بستن نیازسنجی',exact:true}).waitFor();
+  assert(!(await api(other.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
+  await api(other.token,endpoint+'/response',404,'PUT',{studentNumber:'1405000003',anticipatedGraduation:'NO',courseIds:[courseId],answers:{choice:'Morning'}});
+  pass('Manager opens scoped form; other cohort cannot see or submit it');
+  stage='two independent student submissions';
+  const form=p=>p.getByRole('heading',{name:title,exact:true}).locator('..');
+  async function studentPage(student){
+    await student.page.goto(origin+'/dashboard?tab=demand');
+    await student.page.getByRole('button',{name:new RegExp(title)}).waitFor();
+    await student.page.getByRole('button',{name:new RegExp(title)}).click();
+    await student.page.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  }
+  async function submit(student,number,choice,checked){
+    const p=student.page,section=form(p);
+    await section.getByPlaceholder('شماره دانشجویی خودت').fill(number);
+    await section.getByRole('checkbox').setChecked(checked);
+    await section.getByRole('radio',{name:choice,exact:true}).check();
+    const response=p.waitForResponse(res=>new URL(res.url()).pathname===endpoint+'/response'&&res.request().method()==='PUT');
+    await section.getByRole('button',{name:'ثبت/به‌روزرسانی درخواست‌ها',exact:true}).click();
+    assert.equal((await response).status(),200);
+    await p.getByRole('status').filter({hasText:'پاسخ نیازسنجی ذخیره شد.'}).waitFor();
+  }
+  await studentPage(first);await submit(first,'1405000001','Morning',true);
+  await studentPage(second);await submit(second,'1405000002','Evening',true);
+  const firstResponse=await api(first.token,endpoint+'/response');
+  const secondResponse=await api(second.token,endpoint+'/response');
+  assert.notEqual(firstResponse.id,secondResponse.id);
+  assert.notEqual(firstResponse.userId,secondResponse.userId);
+  assert.equal(secondResponse.answers.choice,'Evening');
+  await api(first.token,endpoint+'/report',403);
+  pass('Independent student submissions and response ownership verified');
+  stage='manager aggregate privacy and counts';
+  async function verifyReport(count){
+    await admin.reload({waitUntil:'domcontentloaded'});
+    await admin.getByRole('button',{name:new RegExp(title)}).click();
+    const participants=admin.getByText('تعداد دانشجویان پاسخ‌دهنده',{exact:true}).locator('..').locator('strong');
+    await participants.filter({hasText:/^2$/}).waitFor();
+    const bar=admin.getByRole('region',{name:'تصمیم‌یار عرضهٔ درس'}).getByRole('progressbar');
+    assert.equal(await bar.getAttribute('aria-valuenow'),String(count));
+    const stats=await api(manager.token,endpoint+'/report');
+    assert.equal(stats.participantCount,2);assert.equal(stats.byCourse[0].count,count);
+    assert(!JSON.stringify(stats).includes('1405000001')&&!JSON.stringify(stats).includes('1405000002'));
+    assert.equal(await admin.getByRole('button',{name:/CSV با مشخصات دانشجویان/}).count(),0);
+    await api(manager.token,endpoint+'/export.csv?format=json',403);
+    await api(manager.token,endpoint+'/answers.csv?format=json',403);
+  }
+  await verifyReport(2);
+  pass('Manager sees exact counts without personal export permission');
+  stage='replace only own answer';
+  await studentPage(first);await submit(first,'1405000001','Evening',false);
+  assert.equal((await api(first.token,endpoint+'/response')).id,firstResponse.id);
+  assert.deepEqual(await api(second.token,endpoint+'/response'),secondResponse);
+  await verifyReport(1);
+  pass('Editing one answer does not alter the other student or duplicate totals');
+  stage='closed history and restart';
+  await admin.getByRole('button',{name:'بستن نیازسنجی',exact:true}).click();
+  await admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).waitFor();
+  await stop();await start();
+  for(const student of [first,second]){
+    await student.page.goto(origin+'/dashboard?tab=demand');
+    await student.page.getByRole('button',{name:new RegExp(title)}).click();
+    const section=form(student.page);
+    await section.getByRole('status').filter({hasText:'این فرم فقط برای مشاهده سوابق است'}).waitFor();
+    assert(await section.getByPlaceholder('شماره دانشجویی خودت').isDisabled());
+    assert(await section.getByRole('button',{name:'ثبت/به‌روزرسانی درخواست‌ها',exact:true}).isDisabled());
+    assert(await section.getByRole('checkbox').isDisabled());
+    assert.equal(await section.getByRole('checkbox').isChecked(),student===second);
+    await api(student.token,endpoint+'/response',409,'PUT',{studentNumber:'1405000001',anticipatedGraduation:'NO',courseIds:[courseId],answers:{choice:'Morning'}});
+  }
+  await verifyReport(1);
+  pass('Closed history remains reachable, immutable and persistent after server restart');
+  assert.equal(report.pageErrorCount,0);
+  report.success=true;
+  console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
+}catch{
+  // Report only a fixed stage label; do not emit credentials, response bodies,
+  // browser traces, screenshots, fixture content or authorization headers.
+  report.failedStage=stage;console.error('Demand browser check failed at: '+stage);process.exitCode=1;
+}finally{
+  for(const context of contexts)await context.close().catch(()=>{});
+  await browser?.close().catch(()=>{});
+  await stop().catch(()=>{process.exitCode=1;});
+  await rm(temporary,{recursive:true,force:true});
+  await writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
+}

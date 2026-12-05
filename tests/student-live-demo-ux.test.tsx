@@ -48,7 +48,8 @@ describe('live demo product feedback acceptance',()=>{
   });
   it('keeps gated demand, support/bugs unified, and passed-course bulk marking removed',()=>{
     const student=source('src/components/StudentDashboard.tsx');
-    expect(student).toContain("disabled={tab.id === 'demand' && !demandSurveyAvailable}");
+    expect(student).toContain("disabled={tab.id === 'demand' && !demandHistoryAccessible && !current}");
+    expect(student).toContain("activeTab === 'demand' && <DemandWorkspace");
     expect(student).toContain('<StudentHelpCenter');
     expect(student).not.toContain("activeTab === 'bugs'");
     const past=source('src/components/PassedCoursesManager.tsx');

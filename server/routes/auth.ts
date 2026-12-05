@@ -16,6 +16,18 @@ import { FailedLoginTracker } from '../security/login-attempts';
 
 export const authRouter = Router();
 
+// Return only the authenticated account's own identity and authorization
+// metadata. Authorization itself continues to use persisted server state.
+function sessionIdentity(user:User){
+  return {
+    id:user.id,mobile:user.mobile,name:user.name,roles:user.roles,
+    permissions:user.permissions||[],
+    demandScopes:user.roles.includes('admin')?(user.demandScopes||[]).map(scope=>({
+      campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId,
+    })):[],
+  };
+}
+
 // Per-mobile lockout, with bounded in-memory state for public servers.
 const failedLogins = new FailedLoginTracker();
 
@@ -274,20 +286,15 @@ authRouter.post('/login', requireGuestChallenge('login'), validate(loginSchema),
   failedLogins.delete(mobile);
 
   // Generate JWT Token
-  const token = generateToken({ id: user.id, roles: user.roles, permissions: user.permissions });
+  const token = generateToken(user);
+  res.setHeader('Cache-Control','private, no-store');
 
   res.json({
     success: true,
     message: 'ورود با موفقیت انجام شد.',
     data: {
       token,
-      user: {
-        id: user.id,
-        mobile: user.mobile,
-        name: user.name,
-        roles: user.roles,
-      permissions: user.permissions || [],
-      },
+      user:sessionIdentity(user),
     },
   });
 });
@@ -430,18 +437,9 @@ authRouter.get('/me', authenticate, (req: AuthenticatedRequest, res) => {
   }
 
   // Reading a user profile must not silently grant any privileged role.
-  const refreshedToken = generateToken({ id: user.id, roles: user.roles, permissions: user.permissions, mobile: user.mobile, name: user.name });
-  res.json({
-    success: true,
-    data: {
-      token: refreshedToken,
-
-      id: user.id,
-      mobile: user.mobile,
-      name: user.name,
-      roles: user.roles,
-    },
-  });
+  const refreshedToken = generateToken(user);
+  res.setHeader('Cache-Control','private, no-store');
+  res.json({success:true,data:{token:refreshedToken,...sessionIdentity(user)}});
 });
 
 // ----------------------------------------------------------------------------

@@ -67,6 +67,7 @@ export const StudentDashboard: React.FC = () => {
   const [recommendations, setRecommendations] = useState<CourseRecommendation[]>([]);
   const [demandCourseIds, setDemandCourseIds] = useState<string[]>([]);
   const [demandSurveyAvailable, setDemandSurveyAvailable] = useState(false);
+  const [demandHistoryAccessible,setDemandHistoryAccessible]=useState(false);
   const [selectedOfferingIds, setSelectedOfferingIds] = useState<string[]>([]);
   const [coursePriorities, setCoursePriorities] = useState<string[]>([]);
   const [offeringPriorities, setOfferingPriorities] = useState<Record<string, string[]>>({});
@@ -384,9 +385,11 @@ export const StudentDashboard: React.FC = () => {
     if (!user?.id || !user.roles.includes('student')) return;
     let mounted = true;
     const loadDemandHints = async () => {
-      const surveys = await apiRequest<{id:string;status:string}[]>('/api/demand/surveys');
-      const open = surveys.data?.find(item => item.status === 'OPEN');
+      const surveys = await apiRequest<{id:string;status:string;canRespond?:boolean}[]>('/api/demand/surveys');
+      const accessible=surveys.success&&Array.isArray(surveys.data)?surveys.data:[];
+      const open=accessible.find(item=>item.canRespond===true&&item.status==='OPEN');
       if (!mounted) return;
+      setDemandHistoryAccessible(accessible.length>0);
       setDemandSurveyAvailable(!!open);
       if (!open) { setDemandCourseIds([]); return; }
       const prior = await apiRequest<{courseIds:string[]} | null>(`/api/demand/surveys/${open.id}/response`);
@@ -398,17 +401,20 @@ export const StudentDashboard: React.FC = () => {
 
   useEffect(() => {
     if (!user?.id || !user.roles.includes('student')) return;
+    let mounted=true;
     const checkActivation = async () => {
-      const list = await apiRequest<{id:string;status:string}[]>('/api/demand/surveys');
-      setDemandSurveyAvailable(Boolean(list.success && list.data?.some(s => s.status === 'OPEN')));
+      const list=await apiRequest<{id:string;status:string;canRespond?:boolean}[]>('/api/demand/surveys');
+      if(!mounted)return;
+      const accessible=list.success&&Array.isArray(list.data)?list.data:[];
+      setDemandHistoryAccessible(accessible.length>0);
+      setDemandSurveyAvailable(accessible.some(s=>s.canRespond===true&&s.status==='OPEN'));
     };
     window.addEventListener('focus', checkActivation);
-    return () => window.removeEventListener('focus', checkActivation);
+    return () => {mounted=false;window.removeEventListener('focus', checkActivation);};
   }, [user?.id]);
 
-  useEffect(() => {
-    if (!loading && !demandSurveyAvailable && activeTab === 'demand') navigateWorkspace('offerings', true);
-  }, [loading, demandSurveyAvailable, activeTab]);
+  // A direct demand link remains usable while loading, during an outage,
+  // and after the last open survey closes. The workspace owns access checks.
 
   // Serialize plan writes: simultaneous controls must never overwrite a newer plan.
   const runPlanMutation = async (request: () => Promise<{ success: boolean; error?: string }>) => {
@@ -878,8 +884,8 @@ export const StudentDashboard: React.FC = () => {
                 type="button"
                 key={tab.id}
                 ref={element => { tabButtonsRef.current[tab.id] = element; }}
-                disabled={tab.id === 'demand' && !demandSurveyAvailable}
-                title={tab.id === 'demand' && !demandSurveyAvailable ? 'پس از بازکردن نیازسنجی توسط مدیر گروه فعال می‌شود' : undefined}
+                disabled={tab.id === 'demand' && !demandHistoryAccessible && !current}
+                title={tab.id === 'demand' && !demandHistoryAccessible ? 'پس از بازکردن فرم یا ثبت پاسخ، سوابق در دسترس خواهند بود' : undefined}
                 onClick={() => navigateWorkspace(tab.id)}
                 aria-current={current ? 'page' : undefined}
                 className={`flex min-h-11 shrink-0 items-center justify-start gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-right text-xs font-bold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${current
@@ -888,7 +894,7 @@ export const StudentDashboard: React.FC = () => {
               >
                 <TabIcon aria-hidden={true} className="h-4 w-4 shrink-0" />
                 <span>{tab.short}</span>
-                {tab.id === 'demand' && !demandSurveyAvailable && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-300">بسته</span>}
+                {tab.id === 'demand' && !demandSurveyAvailable && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-300">{demandHistoryAccessible?'سوابق':'بدون فرم فعال'}</span>}
               </button>
             );
           })}
@@ -1011,7 +1017,7 @@ export const StudentDashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === 'demand' && demandSurveyAvailable && <DemandWorkspace role="student" />}
+            {activeTab === 'demand' && <DemandWorkspace role="student" />}
             {activeTab === 'passed' && (
               <PassedCoursesManager onPassedCoursesChanged={fetchDashboardData} />
             )}
@@ -1020,7 +1026,7 @@ export const StudentDashboard: React.FC = () => {
         )}
       </section>
 
-      <StudentMobileDock active={activeTab} demandAvailable={demandSurveyAvailable} onSelect={selectMobileWorkspace} />
+      <StudentMobileDock active={activeTab} demandAvailable={demandHistoryAccessible} onSelect={selectMobileWorkspace} />
 
       <AcademicProfileModal
         isOpen={isProfileModalOpen}
