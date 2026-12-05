@@ -8,9 +8,9 @@ import { demandDependencyReport } from '../../src/domain/demand-dependency';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
-import { resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
+import { demandChoicesMatchCohortCharts, resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
 import { demandParticipants } from '../../src/domain/demand-participants';
-import { activeDemandTrackIds, demandChartCourseIds } from '../../src/domain/demand-catalog';
+import { activeDemandTrackIds } from '../../src/domain/demand-catalog';
 
 export const demandRouter = Router();
 demandRouter.use(authenticate);
@@ -91,6 +91,19 @@ type SurveyCatalogScope = Pick<DemandSurvey, 'universityId' | 'campusId' | 'degr
   'majorId' | 'targetTermId' | 'curriculumId' | 'entryYearIds' | 'trackIds' | 'courseIds' |
   'recommendedMinimumByCourse'>;
 
+function resolveStoredDemandChart(x: SurveyCatalogScope, requireActiveChart: boolean) {
+  return resolveDemandCohortCharts(x, x.curriculumId && x.entryYearIds.length === 1
+    ? [{entryYearId:x.entryYearIds[0], curriculumId:x.curriculumId}]
+    : [], db.curricula, db.entryYears, requireActiveChart);
+}
+
+// Keep the live single-cohort schema, while sharing the per-cohort course policy.
+function surveyChoicesMatchChart(x: SurveyCatalogScope, chart: ReturnType<typeof resolveStoredDemandChart>) {
+  return chart.ok === true && demandChoicesMatchCohortCharts(chart.chartsByCohort,
+    [{entryYearId:x.entryYearIds[0], courseIds:x.courseIds, recommendedMinimumByCourse:x.recommendedMinimumByCourse}],
+    db.curriculumCourses, db.courses, x.trackIds, activeDemandTrackIds(db.tracks,x.majorId));
+}
+
 // Draft preparation can use an unpublished chart; student-facing publication cannot.
 function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean): string | undefined {
   const validScope = db.universities.some(u => u.id === x.universityId && u.active) &&
@@ -106,20 +119,14 @@ function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean):
       x.trackIds.some(id => !db.tracks.some(t => t.id === id && t.majorId === x.majorId && t.active))) {
     return 'ورودی یا گرایش خارج از حوزهٔ چارت است.';
   }
-  const resolved = resolveDemandCohortCharts(x, [{entryYearId:x.entryYearIds[0], curriculumId:x.curriculumId}],
-    db.curricula, db.entryYears, requireActiveChart);
+  const resolved = resolveStoredDemandChart(x,requireActiveChart);
   if (resolved.ok === false) {
     if (resolved.reason === 'cohort-unavailable') return 'ورودی یا گرایش خارج از حوزهٔ چارت است.';
     return requireActiveChart
       ? 'انتشار فقط با چارت فعال و نیمسال معتبر همین حوزه ممکن است.'
       : 'حوزه آموزشی، نیمسال یا چارت هدف معتبر نیست.';
   }
-  const curriculum = resolved.chartsByCohort.get(x.entryYearIds[0])!;
-  const availableIds = demandChartCourseIds(db.curriculumCourses, curriculum.id, x.trackIds,
-    activeDemandTrackIds(db.tracks, curriculum.majorId));
-  if (!x.courseIds.length || new Set(x.courseIds).size !== x.courseIds.length ||
-      x.courseIds.some(id => !availableIds.has(id) || !db.courses.some(c => c.id === id && c.active)) ||
-      Object.keys(x.recommendedMinimumByCourse).some(id => !x.courseIds.includes(id))) {
+  if (!surveyChoicesMatchChart(x,resolved)) {
     return 'درس‌های نیازسنجی باید یکتا و متعلق به چارت فعال باشند.';
   }
   return undefined;
@@ -178,14 +185,9 @@ demandRouter.put('/surveys/:id/draft', (req: AuthenticatedRequest, res) => {
     const minimum=parsed.data.recommendedMinimumByCourse;
     if(!courseIds||!minimum||new Set(courseIds).size!==courseIds.length)
       return failure(res,400,'درس‌ها و حدنصاب‌ها باید با هم و بدون تکرار ارسال شوند.');
-    const chart=db.curricula.find(c=>c.id===survey.curriculumId&&c.universityId===survey.universityId&&
-      c.campusId===survey.campusId&&c.degreeLevelId===survey.degreeLevelId&&
-      c.majorId===survey.majorId&&c.entryYearId===survey.entryYearIds[0]&&c.status!=='archived');
-    if(!chart)return failure(res,409,'چارت این پیش‌نویس معتبر یا قابل استفاده نیست.');
-    const allowed=demandChartCourseIds(db.curriculumCourses,chart.id,survey.trackIds,
-      activeDemandTrackIds(db.tracks,chart.majorId));
-    if(courseIds.some(id=>!allowed.has(id)||!db.courses.some(course=>course.id===id&&course.active))||
-      Object.keys(minimum).some(id=>!courseIds.includes(id)))
+    const chart=resolveStoredDemandChart(survey,false);
+    if(chart.ok===false)return failure(res,409,'چارت این پیش‌نویس معتبر یا قابل استفاده نیست.');
+    if(!surveyChoicesMatchChart({...survey,courseIds,recommendedMinimumByCourse:minimum},chart))
       return failure(res,400,'درس‌ها یا حدنصاب‌ها با چارت و گرایش این ورودی سازگار نیستند.');
   }
   if(parsed.data.targetTermId && !db.academicTerms.some(term=>term.id===parsed.data.targetTermId))

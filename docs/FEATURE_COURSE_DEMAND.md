@@ -56,6 +56,8 @@ Managers with scoped personal-report permission can explicitly open a separate, 
 
 Demand validation rejects duplicate chart or admission-cohort records instead of selecting the first match. A chart must match the academic scope and cohort. Draft preparation may use a draft chart; publication requires an active chart. The resolver can validate a collection of explicit bindings as a unit, but this release still accepts only one cohort per survey. Student projection, historical response context and aggregate reporting across separately scoped charts must be verified before enabling multiple cohorts.
 
+Draft course edits and opening a survey use the same validated chart/choice binding. A chart conflict preserves the draft instead of writing new selections; each tested cohort binding accepts only its own active chart courses and matching thresholds. The live survey format is unchanged.
+
 ## Separate request: versioned academic rules by scope
 
 Use `universityId, campusId, degreeLevelId, majorId, entryYearId?, trackId?, effectiveFromTermId?` instead of assuming rules apply throughout the university system. Maintain scoped rule sets with `DRAFT | VERIFIED | RETIRED`, an official source, approval date and change history.

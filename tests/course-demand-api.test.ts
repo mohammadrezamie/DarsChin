@@ -101,6 +101,25 @@ describe('department course-demand workflow',()=>{
       expect(db.demandSurveys.some(row=>row.title===title)).toBe(false);
     }finally{db.data.curricula=db.curricula.filter(row=>row!==duplicate);}
   });
+  it('preserves a draft when a course edit no longer resolves a unique chart',async()=>{
+    const draft=db.demandSurveys.find(row=>row.id===id)!;
+    const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;
+    const duplicate={...chart,version:'duplicate-edit-fixture',campusId:'unrelated-test-campus'};
+    db.curricula.push(duplicate);
+    const previous=structuredClone(draft);
+    const before=db.auditLogs.length;
+    try{
+      const changed=await request(app).put('/api/demand/surveys/'+id+'/draft').set('Authorization',auth.manager)
+        .send({title:'Unauthorized ambiguous edit',description:draft.description,questions:[],
+          courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2}});
+      expect(changed.status).toBe(409);
+      expect(db.demandSurveys.find(row=>row.id===id)).toEqual(previous);
+      expect(db.auditLogs).toHaveLength(before);
+    }finally{
+      Object.assign(draft,previous);
+      db.data.curricula=db.curricula.filter(row=>row!==duplicate);
+    }
+  });
   it('compares demand-window instants rather than fractional ISO spelling', async () => {
     const chart = db.curricula.find(c => c.id === 'test-demand-curriculum')!;
     const start = '2030-10-01T10:00:00Z';
