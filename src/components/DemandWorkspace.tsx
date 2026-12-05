@@ -16,6 +16,7 @@ import { DemandComparison } from './DemandComparison';
 import { DemandCapacityPlanner } from './DemandCapacityPlanner';
 import { DemandDependencyPanel } from './DemandDependencyPanel';
 import type { DemandDependencyReport } from '../domain/demand-dependency';
+import { DemandAudiencePreview } from './DemandAudiencePreview';
 import { DemandParticipantReport } from './DemandParticipantReport';
 import { DemandParticipationReport } from './DemandParticipationReport';
 import type { DemandParticipationStats } from '../domain/course-demand';
@@ -783,6 +784,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 تعریف/فعال کند و مجوز مدیریت نیازسنجی این رشته را بدهد.
               </p>}
             </fieldset>
+            {user&&newScope.universityId&&newScope.campusId&&newScope.degreeLevelId&&newScope.majorId&&
+              <DemandAudiencePreview key={JSON.stringify([user.id,user.demandScopes,detailRevision,newScope.universityId,
+                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope}/>}
             <fieldset className="rounded-2xl border border-teal-200 p-3 dark:border-teal-900">
               <legend className="px-2 text-sm font-black text-teal-900 dark:text-teal-200">
                 ۲. انتخاب نسخهٔ چارت و گرایش

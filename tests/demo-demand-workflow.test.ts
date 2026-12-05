@@ -19,6 +19,22 @@ describe('no-account demand testing in isolated browser demo',()=>{
     const chart=await browserDemoRequest<any>('/api/curriculum/demo-curriculum/full');
     expect(chart.data?.courses?.length).toBeGreaterThan(1);
   });
+  it('compares the two synthetic admission charts only in the manager demo',async()=>{
+    const oldWindow=(globalThis as {window?:unknown}).window;
+    const endpoint='/api/demand/audience-preview?universityId=demo-university&campusId=demo-campus&degreeLevelId=demo-degree&majorId=demo-major';
+    try{
+      Object.assign(globalThis,{window:{location:{pathname:'/demo/student',hash:''}}});
+      expect((await browserDemoRequest(endpoint)).success).toBe(false);
+      Object.assign(globalThis,{window:{location:{pathname:'/demo/admin',hash:''}}});
+      const result=await browserDemoRequest<{cohorts:{year:number,courseCount:number}[]}>(endpoint);
+      expect(result.success).toBe(true);
+      expect(result.data?.cohorts.map(r=>r.year)).toEqual([1403,1402]);
+      expect(result.data?.cohorts.every(r=>r.courseCount>0)).toBe(true);
+    }finally{
+      if(oldWindow===undefined)delete (globalThis as {window?:unknown}).window;
+      else Object.assign(globalThis,{window:oldWindow});
+    }
+  });
   it('lets a student change choices without creating two votes',async()=>{
     const list=(await browserDemoRequest<any[]>('/api/demand/surveys')).data!;
     const surveyId=list[0].id as string;

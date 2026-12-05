@@ -58,6 +58,8 @@ Demand validation rejects duplicate chart or admission-cohort records instead of
 
 Draft course edits and opening a survey use the same validated chart/choice binding. A chart conflict preserves the draft instead of writing new selections; each tested cohort binding accepts only its own active chart courses and matching thresholds. The live survey format is unchanged.
 
+The manager can compare admission-cohort charts within the selected academic scope before preparing a form. This read-only preview shows the distinct active chart and the number of catalog choices for general demand; multiple active chart versions are flagged rather than selected automatically. It does not expose students, count eligibility, create a survey, or enable multi-cohort submission.
+
 ## Separate request: versioned academic rules by scope
 
 Use `universityId, campusId, degreeLevelId, majorId, entryYearId?, trackId?, effectiveFromTermId?` instead of assuming rules apply throughout the university system. Maintain scoped rule sets with `DRAFT | VERIFIED | RETIRED`, an official source, approval date and change history.

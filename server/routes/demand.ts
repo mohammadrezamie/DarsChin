@@ -8,7 +8,7 @@ import { demandDependencyReport } from '../../src/domain/demand-dependency';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
-import { demandChoicesMatchCohortCharts, resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
+import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
 import { demandParticipants } from '../../src/domain/demand-participants';
 import { activeDemandTrackIds } from '../../src/domain/demand-catalog';
 
@@ -131,6 +131,25 @@ function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean):
   }
   return undefined;
 }
+
+const audienceQuery = z.object({
+  universityId:identifier, campusId:identifier, degreeLevelId:identifier, majorId:identifier,
+}).strict();
+
+demandRouter.get('/audience-preview', (req: AuthenticatedRequest, res) => {
+  const parsed=audienceQuery.safeParse(req.query);
+  if(!parsed.success)return failure(res,400,'حوزهٔ پیش‌نمایش ورودی‌ها معتبر نیست.');
+  const scope=parsed.data;
+  if(!mayManageDemand(req,scope))
+    return failure(res,403,'پیش‌نمایش این رشته در دسترسی شما نیست.');
+  const activeScope=db.universities.some(u=>u.id===scope.universityId&&u.active)&&
+    db.campuses.some(c=>c.id===scope.campusId&&c.universityId===scope.universityId&&c.active)&&
+    db.degreeLevels.some(d=>d.id===scope.degreeLevelId&&d.active)&&
+    db.majors.some(m=>m.id===scope.majorId&&m.degreeLevelId===scope.degreeLevelId&&m.active);
+  if(!activeScope)return failure(res,400,'حوزهٔ آموزشی پیش‌نمایش فعال یا معتبر نیست.');
+  return res.json({success:true,data:previewDemandAudience(scope,db.curricula,db.entryYears,
+    db.curriculumCourses,db.courses,activeDemandTrackIds(db.tracks,scope.majorId))});
+});
 
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {
   const list = db.demandSurveys.filter(s => mayManageDemand(req, s) ||

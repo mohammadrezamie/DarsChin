@@ -1,3 +1,4 @@
+import { previewDemandAudience } from '../domain/demand-cohort-charts';
 import { demandParticipants } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
@@ -470,6 +471,18 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     return fail('درخواست ارزشیابی دمو پشتیبانی نمی‌شود.');
   }
   // Demand module is a separate local workflow, never a real academic enrollment.
+  if(path==='/api/demand/audience-preview'&&method==='GET'){
+    const managerDemo=typeof window!=='undefined'&&(
+      window.location.pathname.replace(/\/$/,'')==='/demo/admin'||
+      /^#\/demo\/admin(?:\?|$)/.test(window.location.hash || ''));
+    if(!managerDemo)return fail('پیش‌نمایش فقط در محیط مدیر نمونه در دسترس است.');
+    const args=new URL(endpoint,'https://demo.invalid').searchParams;
+    const scope={universityId:university.id,campusId:campus.id,degreeLevelId:degree.id,majorId:major.id};
+    if(Object.entries(scope).some(([field,id])=>args.get(field)!==id))return fail('حوزهٔ آزمایشی معتبر نیست.');
+    return good(previewDemandAudience(scope,s.collections['/api/curriculum'] as Curriculum[],
+      [entryYear,entryYear1402], (s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],
+      currentCourses(s),demoDemandTracks(s,scope.majorId))) as ApiResponse<T>;
+  }
   if (path === '/api/demand/surveys' && method === 'GET') {
     const studentView = typeof window !== 'undefined' && (
       window.location.pathname === '/demo/student' ||

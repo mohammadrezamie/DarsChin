@@ -120,6 +120,29 @@ describe('department course-demand workflow',()=>{
       db.data.curricula=db.curricula.filter(row=>row!==duplicate);
     }
   });
+  it('previews each authorized active cohort without publishing or returning student records',async()=>{
+    const draft=db.demandSurveys.find(row=>row.id===id)!;
+    const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;
+    const year=db.entryYears.find(row=>row.active&&row.id!==chart.entryYearId)!;
+    const second={...chart,id:'test-demand-second-preview-chart',entryYearId:year.id};
+    db.curricula.push(second);
+    const before=[db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length];
+    const query={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,majorId:chart.majorId};
+    try{
+      const get=(token:string)=>request(app).get('/api/demand/audience-preview').query(query).set('Authorization',token);
+      const response=await get(auth.manager);
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('private, no-store');
+      expect(response.body.data).toEqual({cohorts:expect.arrayContaining([
+        expect.objectContaining({entryYearId:chart.entryYearId,chartId:chart.id,status:'ready',courseCount:1}),
+        expect.objectContaining({entryYearId:year.id,chartId:second.id,status:'no-courses',courseCount:0}),
+      ])});
+      expect(response.text).not.toContain('studentNumber');
+      expect((await get(auth.student)).status).toBe(403);
+      expect((await get(auth.outsider)).status).toBe(403);
+      expect([db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length]).toEqual(before);
+    }finally{db.data.curricula=db.curricula.filter(row=>row!==second);}
+  });
   it('compares demand-window instants rather than fractional ISO spelling', async () => {
     const chart = db.curricula.find(c => c.id === 'test-demand-curriculum')!;
     const start = '2030-10-01T10:00:00Z';
