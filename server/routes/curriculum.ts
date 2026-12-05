@@ -8,7 +8,7 @@ import { db } from '../db/database';
 import { authenticate, isRootOwner, requireAdmin, requirePermission, type AuthenticatedRequest } from '../middleware/auth';
 import { extractSourceCourseIds } from '../../src/utils/academic';
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval } from '../../src/domain/curriculum-rule-scope';
-import { analyzeCurriculumDependencies } from '../../src/domain/course-dependency-insights';
+import { analyzeCurriculumDependencies, readDependencySources } from '../../src/domain/course-dependency-insights';
 import { validate } from '../middleware/validate';
 import { createAcademicRuleSchema } from '../schemas/academic-rule';
 import {
@@ -245,6 +245,27 @@ curriculumRouter.put('/:id', authenticate, requirePermission('curriculum.manage'
     const assigned=db.curriculumCourses.filter(link=>link.curriculumId===existing.id&&link.active!==false);
     if(!assigned.length || assigned.some(link=>!db.courses.some(course=>course.id===link.courseId&&course.active))) {
       return res.status(400).json({success:false,error:'چارت بدون درس فعال یا دارای درس نامعتبر قابل انتشار نیست.'});
+    }
+    const validTrack=(trackId:string|null|undefined)=>!trackId||db.tracks.some(track=>
+      track.id===trackId&&track.majorId===futureMajor&&track.active);
+    const rules=db.academicRules.filter(rule=>rule.curriculumId===existing.id);
+    // Revalidate legacy/imported relationships before publishing; course membership alone is not enough.
+    if(assigned.some(link=>!validTrack(link.trackId)) || rules.some(rule=>{
+      const allowed=ruleScopeCourseIds(assigned,existing.id,rule.trackId);
+      const sources=readDependencySources(rule.expression);
+      return !validTrack(rule.trackId)||(rule.majorId&&rule.majorId!==futureMajor)||
+        (rule.entryYearId&&rule.entryYearId!==futureYear)||!allowed.has(rule.targetCourseId)||
+        !sources?.length||sources.some(source=>!allowed.has(source.id));
+    })) {
+      return res.status(400).json({success:false,error:'گرایش، حوزه یا روابط آموزشی چارت معتبر نیست؛ قبل از انتشار بازبینی کنید.'});
+    }
+    const scopes=new Set<string|null>([null,...assigned.map(link=>link.trackId||null),...rules.map(rule=>rule.trackId||null)]);
+    for(const scope of scopes){
+      const ids=[...ruleScopeCourseIds(assigned,existing.id,scope)];
+      const applicable=rules.filter(rule=>!rule.trackId||rule.trackId===scope);
+      if(!analyzeCurriculumDependencies(existing.id,ids,applicable).valid){
+        return res.status(400).json({success:false,error:'زنجیرهٔ پیش‌نیاز یا هم‌نیاز در دامنهٔ چارت معتبر نیست؛ ابتدا قوانین را اصلاح کنید.'});
+      }
     }
     if(db.curricula.some(other=>other.id!==existing.id&&other.status==='active'&&
         other.universityId===existing.universityId&&other.campusId===existing.campusId&&
