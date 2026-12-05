@@ -4,14 +4,15 @@
 
 import { Router } from 'express';
 import { createHash, randomUUID } from 'node:crypto';
-import { sameCurriculumScope } from '../../src/domain/student-curriculum';
+import { sameCurriculumScope, studentCurriculumCandidates } from '../../src/domain/student-curriculum';
+import { reviewCourseEquivalence } from '../../src/domain/course-equivalence-review';
 import type { StudentAcademicProfile } from '../../src/types';
 import { userDirectoryXlsx } from '../utils/user-excel';
 import { db } from '../db/database';
 import { InvalidCatalogBackupError } from '../db/catalog-restore';
 import { authenticate, requireAdmin, requirePermission, requireSuperAdmin } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { updateRoleSchema, updateAcademicSettingsSchema, overrideFinalSemesterSchema, correctStudentScopeSchema } from '../schemas/admin';
+import { updateRoleSchema, updateAcademicSettingsSchema, overrideFinalSemesterSchema, correctStudentScopeSchema, courseEquivalenceReviewSchema } from '../schemas/admin';
 
 export const adminRouter = Router();
 
@@ -279,6 +280,26 @@ adminRouter.get('/students-overview', authenticate, requireSuperAdmin, (req, res
   } catch (err: any) {
     res.status(500).json({ success: false, error: 'عملیات در حال حاضر قابل انجام نیست؛ لطفاً بعداً دوباره تلاش کنید.' });
   }
+});
+
+// Read-only proposal screening. No endpoint grants credit or migrates a profile.
+adminRouter.post('/students/:userId/equivalence-preview',authenticate,requireSuperAdmin,validate(courseEquivalenceReviewSchema),(req,res)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  const userId=req.params.userId;
+  const profiles=db.studentProfiles.filter(profile=>profile.userId===userId);
+  if(!db.users.some(user=>user.id===userId&&user.roles.includes('student'))||!profiles.length)
+    return res.status(404).json({success:false,error:'پروندهٔ دانشجو یافت نشد.'});
+  if(profiles.length!==1)return res.status(409).json({success:false,error:'پروندهٔ یکتا نیست.'});
+  const profile=profiles[0];
+  const sources=studentCurriculumCandidates(profile,db.curricula);
+  const targets=db.curricula.filter(chart=>chart.id===req.body.targetCurriculumId&&chart.status==='active');
+  if(!profile.curriculumId||sources.length!==1||targets.length!==1||sources[0].id===targets[0].id||
+    db.curricula.filter(chart=>chart.status==='active'&&sameCurriculumScope(chart,targets[0])).length!==1){
+    return res.status(409).json({success:false,error:'نسخهٔ مبدأ تثبیت‌شده و مقصد فعال و یکتا باید متفاوت و معتبر باشند.'});
+  }
+  const result=reviewCourseEquivalence({profile,source:sources[0],target:targets[0],assignments:db.curriculumCourses,
+    courses:db.courses,attempts:db.studentPassedCourses,proposals:req.body.proposals});
+  return res.json({success:true,data:result});
 });
 
 // Root-reviewed correction of erroneous initial affiliation, not an academic transfer.
