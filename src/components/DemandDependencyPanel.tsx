@@ -24,7 +24,7 @@ export function DemandDependencyPanel({survey,dependency,counts,courseName,track
       <p className="text-xs font-bold break-words">نسخه چارت: {dependency.version} · {dependency.trackId?trackName(dependency.trackId):'فقط قوانین و دروس مشترک'}</p>
       {dependency.hasChoices&&<p className="text-xs leading-6 text-slate-500">گراف شامل مسیرهای انتخابی «یا» است؛ وابستگی‌ها ممکن‌اند و الزام قطعی نیستند.</p>}
       <p className="text-xs text-slate-500">ترتیب بر اساس بیشترین تعداد دروس وابسته احتمالی، سپس طول زنجیره و تعداد تقاضاست؛ تصمیم نهایی با مدیر گروه است.</p>
-      <div className="max-w-full overflow-x-auto rounded-xl border dark:border-slate-700" tabIndex={0} aria-label="جدول اهمیت ساختاری دروس">
+      <div className="w-full min-w-0 max-w-full overflow-x-auto rounded-xl border [contain:inline-size] dark:border-slate-700" tabIndex={0} aria-label="جدول اهمیت ساختاری دروس">
         <table className="w-full min-w-[560px] text-right text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800"><tr>{['درس','تقاضا','خوداظهاری ترم آخر','وابستگی مستقیم','کل دروس وابسته احتمالی','طول زنجیره'].map(h=><th key={h} scope="col" className="p-3">{h}</th>)}</tr></thead>
           <tbody>{rows.map(row=><tr key={row.courseId} className="border-t dark:border-slate-700">
