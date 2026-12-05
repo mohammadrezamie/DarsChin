@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, requireAdmin, requirePermission, type AuthenticatedRequest } from '../middleware/auth';
 import { extractSourceCourseIds } from '../../src/utils/academic';
-import { rulesBlockingAssignmentRemoval } from '../../src/domain/curriculum-rule-scope';
+import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval } from '../../src/domain/curriculum-rule-scope';
 import { analyzeCurriculumDependencies } from '../../src/domain/course-dependency-insights';
 import { validate } from '../middleware/validate';
 import { createAcademicRuleSchema } from '../schemas/academic-rule';
@@ -431,13 +431,13 @@ curriculumRouter.post('/rules', authenticate, requirePermission('prerequisite.ma
   const assignedCourseIds = [...new Set(db.curriculumCourses
     .filter(item => item.curriculumId === curriculumId && item.active !== false)
     .map(item => item.courseId))];
-  const allowedCourses = new Set(assignedCourseIds);
+  const allowedCourses = ruleScopeCourseIds(db.curriculumCourses, curriculumId, trackId);
   const sourceIds = extractSourceCourseIds(expression);
   if (!allowedCourses.has(targetCourseId) || !sourceIds.length ||
       sourceIds.some(id => !allowedCourses.has(id))) {
     return res.status(400).json({
       success: false,
-      error: 'درس هدف و همهٔ درس‌های مرتبط باید در چارت انتخابی حضور داشته باشند.',
+      error: 'درس هدف و همهٔ درس‌های مرتبط باید در بخش مشترک یا گرایش انتخابی چارت حضور داشته باشند.',
     });
   }
 
@@ -488,7 +488,11 @@ curriculumRouter.post('/rules', authenticate, requirePermission('prerequisite.ma
   };
 
   db.data.academicRules.push(newRule as any);
-  db.save();
+  try { db.save(); }
+  catch {
+    db.data.academicRules.pop();
+    return res.status(503).json({success:false,error:'قانون ذخیره نشد؛ دوباره تلاش کنید.'});
+  }
   res.json({ success: true, data: newRule });
 });
 

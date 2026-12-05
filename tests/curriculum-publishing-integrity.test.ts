@@ -23,7 +23,7 @@ beforeEach(()=>{
   db.curricula.push(draft);
   linkId='synthetic-link-publish-test';
   const u:User={id:'synthetic-publisher',mobile:'09910006987',name:'مدیر آزمایشی',
-    roles:['admin'],permissions:['curriculum.manage'],createdAt:new Date().toISOString()};
+    roles:['admin'],permissions:['curriculum.manage','prerequisite.manage'],createdAt:new Date().toISOString()};
   db.users.push(u);
   auth='Bearer '+generateToken(u);
 });
@@ -116,5 +116,43 @@ describe('Curriculum assignment removal integrity',()=>{
     expect(result.status).toBe(503);
     expect(JSON.stringify(result.body)).not.toContain('synthetic private disk path');
     expect(db.curriculumCourses).toEqual(before);
+  });
+});
+
+describe('Rule creation scope integrity',()=>{
+  function fixture(){
+    const chart=db.curricula.find(c=>c.id===draftId)!;
+    const [a,b]=db.courses.filter(c=>c.active);
+    const trackId='synthetic-rule-track', otherTrack='synthetic-other-track';
+    for(const id of [trackId,otherTrack])db.tracks.push({id,majorId:chart.majorId,name:id,code:id,active:true});
+    db.curriculumCourses.push(
+      {id:'rule-source',curriculumId:draftId,courseId:a.id,trackId,classification:'TRACK_REQUIRED',suggestedSemester:1,active:true},
+      {id:'rule-target',curriculumId:draftId,courseId:b.id,trackId:null,classification:'MAJOR_REQUIRED',suggestedSemester:2,active:true});
+    const post=(scope:string|null)=>request(app).post('/api/curriculum/rules').set('Authorization',auth).send({
+      curriculumId:draftId,trackId:scope,targetCourseId:b.id,relationshipType:'COREQUISITE',
+      expression:{type:'COURSE',courseId:a.id},
+    });
+    return {trackId,otherTrack,post};
+  }
+  it('rejects shared and unrelated-track rules but accepts an exact track using shared courses',async()=>{
+    const f=fixture(), before=structuredClone(db.academicRules);
+    expect((await f.post(null)).status).toBe(400);
+    expect((await f.post(f.otherTrack)).status).toBe(400);
+    expect(db.academicRules).toEqual(before);
+    const result=await f.post(f.trackId);
+    expect(result.status).toBe(200);
+    expect(result.body.data.trackId).toBe(f.trackId);
+  });
+  it('rejects inactive assignments and rolls back a failed write without leaking disk errors',async()=>{
+    const f=fixture(), before=structuredClone(db.academicRules);
+    const link=db.curriculumCourses.find(row=>row.id==='rule-source')!;
+    link.active=false;
+    expect((await f.post(f.trackId)).status).toBe(400);
+    link.active=true;
+    vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('synthetic private disk path');});
+    const result=await f.post(f.trackId);
+    expect(result.status).toBe(503);
+    expect(JSON.stringify(result.body)).not.toContain('synthetic private disk path');
+    expect(db.academicRules).toEqual(before);
   });
 });

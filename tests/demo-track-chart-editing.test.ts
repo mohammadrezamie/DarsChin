@@ -58,3 +58,26 @@ it('preserves a prerequisite when removing the common course would leave only a 
   expect((await browserDemoRequest(endpoint+'/math2?trackId=demo-power',{method:'DELETE'})).success).toBe(true);
   expect((await browserDemoRequest<any[]>(endpoint)).data).toHaveLength(2);
 });
+
+it('rejects shared rules referencing track-only courses and persists an exact track rule',async()=>{
+  const pilot=(await browserDemoRequest<any[]>('/api/curriculum')).data!.find(row=>row.id==='demo-curriculum');
+  const created=await browserDemoRequest<any>('/api/curriculum',{method:'POST',body:JSON.stringify({
+    ...pilot,id:undefined,name:'Synthetic scoped rule chart',version:'rule-scope-test',status:'draft',
+  })});
+  expect(created.success).toBe(true);
+  const endpoint='/api/curriculum/'+created.data.id+'/courses';
+  for(const payload of [
+    {courseId:'math2',trackId:'demo-power',classification:'TRACK_REQUIRED',suggestedSemester:2},
+    {courseId:'diff',classification:'MAJOR_REQUIRED',suggestedSemester:3},
+  ])expect((await browserDemoRequest(endpoint,{method:'POST',body:JSON.stringify(payload)})).success).toBe(true);
+  const post=(trackId:string|null)=>browserDemoRequest<any>('/api/curriculum/rules',{method:'POST',body:JSON.stringify({
+    curriculumId:created.data.id,trackId,targetCourseId:'diff',relationshipType:'COREQUISITE',
+    expression:{type:'COURSE',courseId:'math2'},
+  })});
+  expect((await post(null)).success).toBe(false);
+  expect((await post('not-a-track')).success).toBe(false);
+  const exact=await post('demo-power');
+  expect(exact.success).toBe(true);
+  expect(exact.data.trackId).toBe('demo-power');
+  expect((await browserDemoRequest(endpoint+'/math2?trackId=demo-power',{method:'DELETE'})).success).toBe(false);
+});

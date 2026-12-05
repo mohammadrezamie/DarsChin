@@ -1,7 +1,7 @@
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
 import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '../domain/teacher-ratings';
-import { rulesBlockingAssignmentRemoval } from '../domain/curriculum-rule-scope';
+import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval } from '../domain/curriculum-rule-scope';
 import type { CurriculumCourse } from '../types';
 import { extractSourceCourseIds } from '../utils/academic';
 import { createsPrerequisiteCycle } from '../domain/prerequisite-graph';
@@ -963,9 +963,15 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         !data.expression || !['COURSE', 'GROUP'].includes(data.expression.type)) {
       return fail('تعریف رابطه صرفاً برای چارت پیشنویس با درس مقصد و ساختار معتبر مجاز است.');
     }
+    if ((data.majorId && data.majorId !== chart.majorId) ||
+        (data.entryYearId && data.entryYearId !== chart.entryYearId) ||
+        (data.trackId && !(s.collections['/api/academic/tracks'] || []).some(track =>
+          track.id === data.trackId && track.majorId === chart.majorId && track.active !== false))) {
+      return fail('حوزهٔ قانون با چارت انتخابی مطابقت ندارد.');
+    }
     const sources = extractSourceCourseIds(data.expression);
-    const assigned = new Set((s.collections['/api/curriculum-courses'] || [])
-      .filter(row => row.curriculumId === chart.id).map(row => row.courseId));
+    const assigned = ruleScopeCourseIds(
+      (s.collections['/api/curriculum-courses'] || []) as CurriculumCourse[], chart.id, data.trackId);
     if (!assigned.has(data.targetCourseId) || !sources.length ||
         sources.some(source => !assigned.has(source))) {
       return fail('درس مقصد و تمام پیش‌نیازها/هم‌نیازها باید ابتدا در همین پیش‌نویس چارت ثبت شده باشند.');
@@ -977,6 +983,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       return fail('رابطه پیش‌نیاز چرخه ایجاد می‌کند.');
     }
     const row = { id: id(), curriculumId: chart.id, targetCourseId: data.targetCourseId,
+      trackId: data.trackId || null, majorId: data.majorId || null, entryYearId: data.entryYearId || null,
       relationshipType: data.relationshipType, expression: data.expression, notes: 'صرفاً آزمایشی — تأییدنشده' };
     existingRules.push(row); saveStore(s); return good(row) as ApiResponse<T>;
   }
