@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, type AuthenticatedRequest } from '../middleware/auth';
 import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, surveyAppliesToProfile, validDemandWindow } from '../../src/domain/course-demand';
+import { demandDependencyReport } from '../../src/domain/demand-dependency';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
@@ -293,7 +294,8 @@ demandRouter.get('/surveys/:id/report', (req: AuthenticatedRequest, res) => {
   const survey = getSurvey(req.params.id);
   if (!survey) return failure(res, 404, 'نیازسنجی یافت نشد.');
   if (!mayManageDemand(req, survey)) return failure(res, 403, 'گزارش این رشته در دسترسی شما نیست.');
-  return res.json({ success: true, data: summarizeDemand(survey, db.demandResponses) });
+  return res.json({ success: true, data: {...summarizeDemand(survey, db.demandResponses),
+    dependency:demandDependencyReport(survey,db.curricula,db.curriculumCourses,db.academicRules,db.tracks)} });
 });
 
 // Aggregate export for scoped managers; no student names, numbers or row-level records.
