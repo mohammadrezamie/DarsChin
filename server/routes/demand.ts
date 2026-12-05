@@ -8,6 +8,7 @@ import { demandDependencyReport } from '../../src/domain/demand-dependency';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
+import { demandParticipants } from '../../src/domain/demand-participants';
 import { activeDemandTrackIds, demandChartCourseIds } from '../../src/domain/demand-catalog';
 
 export const demandRouter = Router();
@@ -340,6 +341,35 @@ demandRouter.get('/surveys/:id/answers.csv', (req: AuthenticatedRequest, res) =>
   res.setHeader('Content-Type','text/csv; charset=utf-8');
   res.setHeader('Content-Disposition','attachment; filename="darschin-demand-answers-'+survey.id+'.csv"');
   return res.send(csv);
+});
+
+const participantQuery = z.object({
+  cohort: identifier.optional(),
+  track: identifier.optional(),
+  trackState: z.literal('undeclared').optional(),
+  page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).optional(),
+}).strict().refine(value => !(value.track && value.trackState));
+
+demandRouter.get('/surveys/:id/participants', (req: AuthenticatedRequest, res) => {
+  const survey = getSurvey(req.params.id);
+  if (!survey) return failure(res, 404, 'نیازسنجی یافت نشد.');
+  if (!mayManageDemand(req, survey, true))
+    return failure(res, 403, 'دسترسی به اطلاعات شناسایی‌کنندهٔ دانشجویان ندارید.');
+  const filter = participantQuery.safeParse(req.query);
+  if (!filter.success) return failure(res, 400, 'فیلتر گزارش دانشجویان معتبر نیست.');
+  const data = demandParticipants(survey, db.demandResponses, {
+    cohorts: new Map(db.entryYears.map(year => [year.id, String(year.year)])),
+    tracks: new Map(db.tracks.filter(track => track.majorId === survey.majorId).map(track => [track.id, track.name])),
+    courses: new Map(db.courses.map(course => [course.id, course])),
+  }, { ...filter.data, page: filter.data.page ?? 1 });
+  const auditCount = db.auditLogs.length;
+  audit(req.user!.id, 'DEMAND_PERSONAL_REPORT_VIEWED', survey.id);
+  try { db.save(); }
+  catch {
+    db.auditLogs.splice(auditCount);
+    return failure(res, 503, 'ثبت رویداد مشاهدهٔ گزارش ممکن نیست.');
+  }
+  return res.json({ success: true, data });
 });
 
 demandRouter.get('/surveys/:id/export.csv', (req: AuthenticatedRequest, res) => {

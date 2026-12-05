@@ -1,3 +1,4 @@
+import { demandParticipants } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
@@ -536,7 +537,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     };
     s.demandSurveys.push(record);saveStore(s);return good(record) as ApiResponse<T>;
   }
-  const demandRoute = path.match(/^\/api\/demand\/surveys\/([^/]+)(?:\/(response|report|status|draft|summary\.csv|questions\.csv|answers\.csv|export\.csv))?$/);
+  const demandRoute = path.match(/^\/api\/demand\/surveys\/([^/]+)(?:\/(response|report|participants|status|draft|summary\.csv|questions\.csv|answers\.csv|export\.csv))?$/);
   if (demandRoute) {
     const survey = s.demandSurveys.find(row=>row.id===demandRoute[1]);
     if(!survey)return fail('نیازسنجی نمونه یافت نشد.');
@@ -616,6 +617,23 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     if(operation==='report' && method==='GET')return good({...summarizeDemand(survey,s.demandResponses),
       dependency:demandDependencyReport(survey,s.collections['/api/curriculum'] as Curriculum[],
         (s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],(s.collections['/api/curriculum/rules']||[]) as AcademicRule[],tracks)}) as ApiResponse<T>;
+    if(operation==='participants'&&method==='GET'){
+      const managerDemo=typeof window!=='undefined'&&(
+        window.location.pathname.replace(/\/$/,'')==='/demo/admin'||
+        /^#\/demo\/admin(?:\?|$)/.test(window.location.hash));
+      if(!managerDemo)return fail('گزارش خصوصی فقط در محیط مدیر نمونه در دسترس است.');
+      const params=new URL(endpoint,'https://demo.invalid').searchParams;
+      const cohort=params.get('cohort')||undefined,track=params.get('track')||undefined;
+      const trackState=params.get('trackState');
+      const page=params.get('page')||'1';
+      if(!/^[1-9]\d{0,5}$/.test(page)||(trackState!==null&&trackState!=='undeclared')||(track&&trackState))
+        return fail('فیلتر گزارش دانشجویان معتبر نیست.');
+      return good(demandParticipants(survey,s.demandResponses,{
+        cohorts:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
+        tracks:new Map(tracks.map(track=>[track.id,track.name])),
+        courses:new Map(currentCourses(s).map(course=>[course.id,course])),
+      },{cohort,track,trackState:trackState==='undeclared'?'undeclared':undefined,page:Number(page)})) as ApiResponse<T>;
+    }
     if(operation==='summary.csv'&&method==='GET')return good({
       csv:exportDemandSummaryCsv(survey,s.demandResponses,
         new Map(currentCourses(s).map(c=>[c.id,c.name])),

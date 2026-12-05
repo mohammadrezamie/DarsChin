@@ -47,6 +47,11 @@ Server-side profile scope and structural keys, not a title label, control which 
 - Students see their own response only. Authorized managers see appropriate aggregates; individually identifying data requires explicit permission and operational need.
 - Derive profile data on the server; ignore attempts to supply a different account identity, final graduation status or administrative scope.
 
+## Private participant list
+
+Managers with scoped personal-report permission can explicitly open a separate, audited list of respondents with their requested courses. Filter by the cohort and declared track recorded at submission, including students who did not declare a track; a preference is not a declaration. Empty course selections remain visible. The aggregate report does not include these records, and the private list does not include free-text answers, account IDs or contact details. This list does not enable multi-cohort survey creation.
+
+
 ## Separate request: versioned academic rules by scope
 
 Use `universityId, campusId, degreeLevelId, majorId, entryYearId?, trackId?, effectiveFromTermId?` instead of assuming rules apply throughout the university system. Maintain scoped rule sets with `DRAFT | VERIFIED | RETIRED`, an official source, approval date and change history.

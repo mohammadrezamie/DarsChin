@@ -16,6 +16,7 @@ import { DemandComparison } from './DemandComparison';
 import { DemandCapacityPlanner } from './DemandCapacityPlanner';
 import { DemandDependencyPanel } from './DemandDependencyPanel';
 import type { DemandDependencyReport } from '../domain/demand-dependency';
+import { DemandParticipantReport } from './DemandParticipantReport';
 import { DemandParticipationReport } from './DemandParticipationReport';
 import type { DemandParticipationStats } from '../domain/course-demand';
 import { DemandQuestionFields } from './DemandQuestionFields';
@@ -1015,6 +1016,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 </button>}
             </div>
           </div>
+          {detailReady&&user&&(user.permissions?.includes('demand.export')||user.roles?.includes('super-admin'))&&
+            <DemandParticipantReport key={JSON.stringify([user.id,user.demandScopes,currentDetailKey])} surveyId={survey.id}/>}
           {survey.status==='DRAFT'&&editingSurveyId===survey.id&&<section
             aria-label="ویرایش امن فرم پیش‌نویس"
             className="space-y-3 rounded-2xl border border-violet-300 bg-violet-50/30 p-3 dark:border-violet-800 dark:bg-violet-950/20">
