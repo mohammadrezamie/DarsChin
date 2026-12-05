@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-DEMAND-ROSTER-20261205: Identifiable demand roster
+
+Owner requirement (December 5, 2026): managers must see which students requested which courses by admission cohort and official specialization, including unassigned students. P0, release-blocking. [Issue #287](https://github.com/mohammadrezamie/DarsChin/issues/287). Proposed first slice: private paginated roster and per-student course details using historical response snapshots. Pending verified CI, API/browser tests, demo parity, grouped views and filtered exports; no production deployment.
+
 ## OWN-GITHUB-PUBLICATION-20261202: English GitHub authoring
 
 The owner directed that newly authored GitHub documentation, issues, PRs, and development records be English. This updates the previous GitHub language rule without changing the Persian application, fixtures, or historical source text. The [publication policy](GITHUB_PUBLICATION_LANGUAGE.md) defines the staged migration and retained checks. Status: first transition batch proposed for review; legacy documents remain tracked for migration.

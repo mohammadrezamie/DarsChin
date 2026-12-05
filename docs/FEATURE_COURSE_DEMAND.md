@@ -102,3 +102,8 @@ For the exact cohort chart, a general survey may offer common courses and active
 ## Aggregate Excel workbook
 
 The manager report can export its currently displayed authorized aggregate as a real XLSX workbook with a scope/metadata sheet and a course statistics sheet. The file is generated locally in the browser, including the isolated demo, with numeric counts, numeric percentages, literal text cells, a frozen course header and RTL worksheets. It does not retrieve any additional records or include student identity or private text. Missing denominators and undefined threshold gaps remain blank. Refresh the report before export if current counts are needed. This first workbook does not yet include question aggregates, dependency analysis, capacity scenarios or a PDF export.
+
+
+## Identifiable student roster (December 5, 2026)
+
+Issue #287: proposed private paginated POST roster with scoped management and personal-report authority, no-store, audit before disclosure, historical profile snapshots and combined filters. Search terms stay in the request body. Explicit loading and stale-result clearing; submitted respondents only, including zero-course responses. No contact data or custom free-text answers. Pending verified API/browser tests, synthetic demo parity, grouped views, filtered exports and multi-cohort creation. Not deployed or verified.
