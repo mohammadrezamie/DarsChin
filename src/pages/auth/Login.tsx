@@ -14,7 +14,7 @@ export const Login: React.FC = () => {
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
-  const { login } = useAuth();
+  const { login,logoutWarning } = useAuth();
   const navigate = useNavigate();
 
   const handleNext = (e: React.FormEvent) => {
@@ -88,6 +88,7 @@ export const Login: React.FC = () => {
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="darschin-surface bg-white px-4 py-6 shadow-sm sm:px-8 sm:py-8 dark:bg-slate-900">
           
+          {logoutWarning&&<p role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">{logoutWarning}</p>}
           {error && (
             <div className="mb-6 p-4 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-xl text-red-600 dark:text-red-400 text-sm font-medium">
               {error}
