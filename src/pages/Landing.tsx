@@ -11,6 +11,7 @@ import { RecommendationSection } from './landing-sections/RecommendationSection'
 import { ScheduleSection } from './landing-sections/ScheduleSection';
 import { SyncSection } from './landing-sections/SyncSection';
 import { DashboardShowcaseSection } from './landing-sections/DashboardShowcaseSection';
+import { DemandShowcaseSection } from './landing-sections/DemandShowcaseSection';
 
 const Landing: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,6 +110,7 @@ const Landing: React.FC = () => {
             </div>
             <div className="space-y-1 text-sm font-bold">
               {[
+                { href: '#demand-showcase', label: 'نیازسنجی ترم آینده' },
                 { href: '#eligibility', label: 'قوانین آموزشی' },
                 { href: '#recommendations', label: 'پیشنهاد درس' },
                 { href: '#schedule', label: 'برنامه هفتگی' },
@@ -149,6 +151,7 @@ const Landing: React.FC = () => {
             </div>
           </div>
         </section>}
+        <DemandShowcaseSection />
         <EligibilitySection />
         <RecommendationSection />
         <ScheduleSection />

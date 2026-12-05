@@ -849,3 +849,33 @@ html, body, .dark body {
   .dc-auth-visual { background: var(--darschin-surface); border-color: var(--darschin-stroke); }
 }
 @media print { .dc-auth-visual { display: none; } }
+
+/* One visual family for public feature sections; status cards keep their
+ * explicit semantic colors. Decorative gradients never carry reading text. */
+.dc-landing-band { background: var(--dc-canvas); }
+.dc-section-accent { color: var(--dc-tone-ink,var(--darschin-brand)); }
+.dc-section-tag { display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px;
+  padding: .5rem .85rem; background: var(--dc-tone-soft,var(--dc-blue-soft)); color: var(--dc-tone-ink,var(--dc-blue-ink)); font-size: .8125rem; font-weight: 750; }
+.dc-landing-panel, .dc-landing-glass {
+  background: var(--darschin-surface); color: var(--darschin-text);
+  border-color: var(--darschin-stroke); box-shadow: var(--dc-glass-shadow);
+}
+.dc-landing-glass {
+  background: radial-gradient(ellipse at 8% 0%, rgb(83 160 185 / 11%), transparent 58%),
+    radial-gradient(ellipse at 100% 100%, rgb(139 108 199 / 9%), transparent 64%), var(--darschin-surface);
+}
+.dc-feature-tile { transition: transform .18s ease, box-shadow .18s ease; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dc-feature-tile:hover { transform: translateY(-3px); box-shadow: 0 16px 38px -23px var(--dc-tone-ink,var(--dc-blue-ink)); }
+}
+.dc-flow-number { display: grid; place-items: center; inline-size: 1.8rem; block-size: 1.8rem;
+  flex-shrink: 0; border-radius: 50%; color: var(--dc-tone-ink,var(--dc-blue-ink)); background: var(--dc-tone-soft,var(--dc-blue-soft)); font-weight: 800; font-size: .85rem; }
+.dc-demand-flow { position: relative; }
+.dc-hero-accent { color: var(--dc-violet-ink); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .dc-landing-glass { background: var(--darschin-surface); }
+}
+@media (forced-colors: active) {
+  .dc-section-tag, .dc-flow-number { color: CanvasText; background: Canvas; border: 1px solid CanvasText; }
+  .dc-section-accent, .dc-hero-accent { color: CanvasText; }
+}

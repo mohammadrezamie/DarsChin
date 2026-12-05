@@ -14,7 +14,7 @@ export const DashboardShowcaseSection: React.FC = () => {
   const reducedMotion = useReducedMotion();
   return (
     <section id="workspaces" dir="rtl" aria-labelledby="student-tools-title"
-      className="scroll-mt-24 overflow-hidden bg-slate-100/80 px-4 py-16 dark:bg-slate-900/50 sm:px-6 sm:py-24 lg:px-8">
+      className="dc-landing-band scroll-mt-24 overflow-hidden px-4 py-16 sm:px-6 sm:py-24 lg:px-8" data-tone="blue">
       <div className="mx-auto max-w-7xl">
         <div className="mb-9 max-w-3xl">
           <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white/80 px-3 py-1.5 text-xs font-bold text-teal-800 dark:border-teal-950 dark:bg-slate-950/80 dark:text-teal-300">
@@ -33,8 +33,8 @@ export const DashboardShowcaseSection: React.FC = () => {
               initial={reducedMotion ? false : { opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
               transition={{ delay: reducedMotion ? 0 : index * 0.05 }}
-              className="min-w-0 rounded-3xl border border-slate-200 bg-white/90 p-3 shadow-sm transition sm:p-5 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-lg hover:shadow-teal-950/5 dark:border-slate-800 dark:bg-slate-950/80">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center sm:mb-4 sm:h-12 sm:w-12 rounded-2xl bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+              data-tone={index===0?"blue":index===1?"violet":index===2?"aqua":"amber"} className="dc-landing-panel dc-feature-tile min-w-0 rounded-3xl border p-3 sm:p-5">
+              <div className="dc-workspace-icon mb-3 !h-10 !w-10 !rounded-2xl sm:mb-4 sm:!h-12 sm:!w-12">
                 <Icon className="h-6 w-6" aria-hidden="true" />
               </div>
               <h3 className="text-xs font-extrabold leading-6 text-slate-950 sm:text-base dark:text-white">{title}</h3>

@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-LANDING-VISUAL-20261206: Expressive product landing and demand entry
+
+Continue #294 / PR #295 with a first-class demand overview on the public landing page, safe links to synthetic student/manager demos only when enabled, and a consistent set of blue/violet/aqua/amber feature accents. Keep actual educational status colors independent, text live and semantic, and reduced-motion behavior intact. Capture the demand overview in both themes in the existing isolated browser suite. No new raster art or font binary is introduced; exact-head CI and owner visual review remain pending. No production deployment.
+
 ## OWN-AUTH-VISUAL-20261206: Consistent entry experience
 
 Continuation of #294 / PR #295: unify sign-in, registration and recovery with a responsive shared auth frame, real Persian wordmark, text-free original course-grid SVG, theme selector, readable opaque form surfaces, labelled fields and semantic autofill. Preserve CAPTCHA and authentication logic. Add dark login preview capture; no external image/font requests or new font binaries. No generated text, no deployment; exact-head checks and visual review pending.

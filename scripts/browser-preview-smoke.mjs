@@ -100,6 +100,13 @@ try{
   await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Public demo entry');
   await layout('Landing');
   await screenshot('01-landing');
+  const demandIntro=page.getByRole('region',{name:'قبل از شروع ترم، نیاز درسی را روشن کن.'});
+  await visible(demandIntro,'Demand overview on landing');
+  assert.match(await demandIntro.getByRole('link',{name:'آشنایی با نیازسنجی دانشجو'}).getAttribute('href'),/demo\/student\?tab=demand/);
+  assert.match(await demandIntro.getByRole('link',{name:'آشنایی با گزارش مدیر گروه'}).getAttribute('href'),/demo\/admin\?tab=demand/);
+  await demandIntro.scrollIntoViewIfNeeded();
+  await screenshot('01c-demand-overview');
+  await page.evaluate(()=>window.scrollTo(0,0));
   // Exercise explicit theme selection, storage persistence and reset.
   const selectTheme=async(mode)=>{
     if(mobile)await page.getByRole('combobox',{name:'انتخاب حالت نمایش'}).selectOption(mode);
@@ -132,6 +139,9 @@ try{
   await checkPalette('dark');
   await layout('Dark landing');
   await screenshot('01b-landing-dark');
+  await demandIntro.scrollIntoViewIfNeeded();
+  await screenshot('01d-demand-overview-dark');
+  await page.evaluate(()=>window.scrollTo(0,0));
   await page.reload({waitUntil:'domcontentloaded'});
   await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Landing after reload');
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark')&&localStorage.getItem('darschyn_theme_mode')==='dark');

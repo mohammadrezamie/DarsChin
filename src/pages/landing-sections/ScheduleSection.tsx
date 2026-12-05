@@ -82,7 +82,7 @@ export const ScheduleSection: React.FC = () => {
         </p>
       </div>
 
-      <div className="min-w-0 max-w-full rounded-3xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-200/40 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-5 lg:p-7">
+      <div className="dc-landing-panel min-w-0 max-w-full rounded-3xl border p-3 sm:p-5 lg:p-7">
         <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
             <Clock3 aria-hidden="true" className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" />

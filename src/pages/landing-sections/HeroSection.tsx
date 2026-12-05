@@ -37,9 +37,9 @@ export const HeroSection: React.FC = () => {
           </motion.div>
 
           <motion.h1 initial={heroAnimation(18)} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.06 }}
-            className="dc-display-title mb-5 max-w-2xl text-[clamp(1.9rem,7.5vw,3.65rem)] font-black leading-[1.45] tracking-tight text-slate-950 dark:text-white">
+            className="dc-display-title mb-5 max-w-2xl text-[clamp(1.9rem,7.5vw,3.65rem)] font-black leading-[1.45] text-slate-950 dark:text-white">
             انتخاب واحد را
-            <span className="mt-1 block dc-brand-text">با آگاهی برنامه‌ریزی کن</span>
+            <span className="mt-1 block dc-brand-text dc-hero-accent">با آگاهی برنامه‌ریزی کن</span>
           </motion.h1>
 
           <motion.p initial={heroAnimation(14)} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.12 }}
