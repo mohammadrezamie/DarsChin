@@ -10,6 +10,7 @@ import { publicDemoEnabled } from './config/demo-availability';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { SiteFooter } from './components/SiteFooter';
 import { adminWorkspaceAccess } from './utils/admin-navigation';
+import { demandSurveyIdFromSearch } from './utils/demand-survey-link';
 const Landing = lazy(() => import('./pages/Landing').then((module) => ({ default: module.Landing })));
 const PlannerDemo = lazy(() => import('./pages/PlannerDemo').then((module) => ({ default: module.PlannerDemo })));
 const DemoWorkspace = lazy(() => import('./pages/DemoWorkspace').then((module) => ({ default: module.DemoWorkspace })));
@@ -25,10 +26,15 @@ const PreviewRouter = import.meta.env.VITE_STATIC_PREVIEW === 'true' ? HashRoute
 
 const ProtectedRoute = ({ allowedRoles }: { allowedRoles?: string[] }) => {
   const { user, isLoading } = useAuth();
+  const location = useLocation();
 
   if (isLoading) return <div className="min-h-screen flex items-center justify-center">درحال بارگذاری...</div>;
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    // Preserve only a recognized student demand invitation, never a generic redirect.
+    const demandSurveyId = location.pathname === '/dashboard' ? demandSurveyIdFromSearch(location.search) : null;
+    return <Navigate to="/login" replace state={demandSurveyId ? { demandSurveyId } : undefined} />;
+  }
 
   if (allowedRoles && allowedRoles.length > 0) {
     const hasRole = user.roles?.some(role => allowedRoles.includes(role)) || user.roles?.includes('super-admin');

@@ -3,6 +3,7 @@ import { BarChart3, ClipboardList, Download, RefreshCw, ShieldCheck, Sparkles } 
 import { apiRequest } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { createRequestEpoch } from '../utils/request-epoch';
+import { demandSurveyIdFromSearch, demandSurveyPath } from '../utils/demand-survey-link';
 import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-context';
 import { isDemandResponseForContext } from '../utils/demand-response-context';
 import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } from '../domain/demand-form';
@@ -203,7 +204,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     setSurveys(list.data);
     // Shared form links select only a survey that THIS authenticated student can see.
     const linkedId=role==='student'&&typeof window!=='undefined'
-      ?new URLSearchParams(window.location.search).get('survey'):null;
+      ?demandSurveyIdFromSearch(window.location.search):null;
     setSelectedId(prev=>list.data.some(item=>item.id===prev)?prev:
       linkedId&&list.data.some(item=>item.id===linkedId)?linkedId:list.data[0]?.id||'');
     // The revision was already invalidated when refresh began, so the current
@@ -498,9 +499,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   };
   const shareSurvey=async(target:DemandSurvey)=>{
     if(target.status!=='OPEN'||typeof window==='undefined')return;
-    const url=new URL('/dashboard',window.location.origin);
-    url.searchParams.set('tab','demand');
-    url.searchParams.set('survey',target.id);
+    const path=demandSurveyPath(target.id);
+    if(!path){setError('لینک این فرم در دسترس نیست.');return;}
+    const url=new URL(path,window.location.origin);
     try {
       await navigator.clipboard.writeText(url.toString());
       setSuccess('لینک ورود به همین فرم کپی شد. دانشجو باید با حساب واقعی و ورودی مرتبط وارد شود.');
