@@ -231,6 +231,46 @@ describe('Catalogue restore protects referenced curriculum versions',()=>{
     }
     expect(prepareCatalogRestore(current,uploaded(current)).studentProfiles).toBe(current.studentProfiles);
   });
+  it('protects usable course choices in draft surveys from restoring an older catalogue',()=>{
+    const current=fixture();
+    Object.assign(current.curricula[0],{status:'draft',version:'draft-v1'});
+    Object.assign(current.courses[0],{active:true});
+    Object.assign(current.demandSurveys[0],{curriculumId:'chart',universityId:'u',campusId:'camp',
+      degreeLevelId:'deg',entryYearIds:['entry'],trackIds:[],status:'DRAFT'});
+    const original=structuredClone(current);
+    const assignment=current.curriculumCourses[0];
+    const otherTrack={id:'other-track',majorId:'major',name:'Synthetic alternate track',code:'ALT',active:true};
+    for(const override of [
+      {curriculumCourses:[]},
+      {curriculumCourses:[{...assignment,active:false}]},
+      {tracks:[otherTrack],curriculumCourses:[{...assignment,trackId:otherTrack.id}]},
+      {courses:[{...current.courses[0],active:false}]},
+    ]){
+      expect(()=>prepareCatalogRestore(current,{...uploaded(current),courses:current.courses,...override}))
+        .toThrow(InvalidCatalogBackupError);
+    }
+    expect(current).toEqual(original);
+
+    const exact={...uploaded(current),courses:current.courses};
+    const safe=prepareCatalogRestore(current,{...exact,curriculumCourses:[{...assignment,id:'same-scope-restored'}]});
+    expect(safe.demandSurveys).toBe(current.demandSurveys);
+    expect(safe.demandResponses).toBe(current.demandResponses);
+    expect(safe.curriculumCourses[0].id).toBe('same-scope-restored');
+  });
+
+  it('allows catalogue repair without forcing already unavailable draft choices to be valid first',()=>{
+    const current=fixture();
+    Object.assign(current.curricula[0],{status:'draft',version:'draft-v1'});
+    Object.assign(current.courses[0],{active:true});
+    Object.assign(current.demandSurveys[0],{curriculumId:'chart',universityId:'u',campusId:'camp',
+      degreeLevelId:'deg',entryYearIds:['entry'],trackIds:[],status:'DRAFT'});
+    current.curriculumCourses=[];
+    const candidate=prepareCatalogRestore(current,{...uploaded(current),courses:current.courses,
+      curriculumCourses:[{id:'restored',curriculumId:'chart',courseId:'course',active:true}]});
+    expect(candidate.curriculumCourses.map(link=>link.id)).toEqual(['restored']);
+    expect(candidate.demandSurveys).toBe(current.demandSurveys);
+  });
+
   it('preserves survey-linked chart identity and rejects archiving an open survey chart',()=>{
     const current=versioned();
     Object.assign(current.demandSurveys[0],{curriculumId:'chart',universityId:'u',campusId:'camp',

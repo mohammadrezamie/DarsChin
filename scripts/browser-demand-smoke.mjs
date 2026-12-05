@@ -60,15 +60,16 @@ async function api(token,route,status=200,method='GET',body){
   if(status<300)assert.equal(payload.success,true);
   return payload.data;
 }
-async function login(account){
+async function login(account, entryPath='/login'){
   const context=await browser.newContext({viewport:mode==='mobile'?{width:390,height:844}:{width:1440,height:900},
-    deviceScaleFactor:1,hasTouch:mode==='mobile',locale:'fa-IR',serviceWorkers:'block',reducedMotion:'reduce'});
+    deviceScaleFactor:1,hasTouch:mode==='mobile',locale:'fa-IR',timezoneId:'UTC',serviceWorkers:'block',reducedMotion:'reduce'});
   contexts.push(context);
   await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   const page=await context.newPage();
   page.setDefaultTimeout(20000);
   page.on('pageerror',()=>{report.pageErrorCount++;});
-  await page.goto(origin+'/login');
+  await page.goto(origin+entryPath);
+  await page.waitForURL(origin+'/login');
   await page.getByPlaceholder('09123456789',{exact:true}).fill(account.mobile);
   const upcoming=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/otp/captcha/generate'&&
     new URL(r.url()).searchParams.get('action')==='login');
@@ -133,14 +134,40 @@ try{
     return result;
   })();
   pass('Four independent real browser identities authenticate');
+  stage='account-free administrator demo requires sign-in outside the static preview';
+  const demoAdminRoute='/demo/admin?tab=demand';
+  const anonymous=await browser.newContext({serviceWorkers:'block'});
+  contexts.push(anonymous);
+  await anonymous.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  const anonymousPage=await anonymous.newPage();
+  await anonymousPage.goto(origin+demoAdminRoute);
+  await anonymousPage.waitForURL(origin+'/login');
+  stage='student session is redirected from hosted-style administrator demo';
+  await first.page.goto(origin+demoAdminRoute);
+  await first.page.waitForURL(origin+'/dashboard');
+  stage='existing real manager session is revalidated before the synthetic workspace';
+  const liveDemoRequests=[];
+  const trackDemoRequests=request=>{
+    const route=new URL(request.url()).pathname;
+    if(route.startsWith('/api/'))liveDemoRequests.push(route);
+  };
+  manager.page.on('request',trackDemoRequests);
+  const simulatedHeading=manager.page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true});
+  await manager.page.goto(origin+demoAdminRoute);
+  await simulatedHeading.waitFor();
+  assert.equal(manager.page.url(),origin+demoAdminRoute);
+  assert(liveDemoRequests.length>0&&liveDemoRequests.every(route=>route==='/api/auth/me'));
+  manager.page.off('request',trackDemoRequests);
+  pass('Hosted-style admin demo redirects anonymous and student sessions and opens for an authorized manager');
   stage='student profiles and manager draft';
   const profile={...scope,currentTermId:termId,isTrackSelected:false,desiredTrackIds:[]};
   await api(first.token,'/api/student/profile',200,'PUT',profile);
   await api(second.token,'/api/student/profile',200,'PUT',profile);
   await api(other.token,'/api/student/profile',200,'PUT',{...profile,entryYearId:alternateYear});
   const title='Synthetic demand acceptance';
+  const startsAt='2020-03-08T06:59:12.345Z',endsAt='2099-12-10T12:00:23.456Z';
   const draft=await api(manager.token,'/api/demand/surveys',201,'POST',{...scope,entryYearId:undefined,
-    curriculumId:chart.id,entryYearIds:[chart.entryYearId],targetTermId:termId,title,description:'Synthetic only',
+    curriculumId:chart.id,entryYearIds:[chart.entryYearId],targetTermId:termId,title,description:'Synthetic only',startsAt,endsAt,
     trackIds:[],courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2},
     questions:[{id:'choice',kind:'single_choice',title:'Synthetic preference',required:true,options:['Morning','Evening']}]});
   const endpoint='/api/demand/surveys/'+encodeURIComponent(draft.id);
@@ -156,12 +183,51 @@ try{
   await admin.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}).waitFor();
   stage='manager selects draft';
   await admin.getByRole('button',{name:new RegExp(title)}).click();
+  stage='manager draft response window roundtrip';
+  const saveDraftWindow=async edit=>{
+    await admin.getByRole('button',{name:'ویرایش سؤال‌ها و زمان‌بندی پیش‌نویس',exact:true}).click();
+    const editor=admin.getByRole('region',{name:'ویرایش امن فرم پیش‌نویس',exact:true});
+    await edit(editor);
+    const pending=admin.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/draft'&&r.request().method()==='PUT');
+    await editor.getByRole('button',{name:'ذخیره تغییرات پیش‌نویس',exact:true}).click();
+    const result=await pending;
+    assert.equal(result.status(),200);
+    await editor.waitFor({state:'hidden'});
+    const saved=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
+    return {sent:result.request().postDataJSON(),saved};
+  };
+  const unchanged=await saveDraftWindow(editor=>editor.locator('label').filter({hasText:'راهنمای فرم'}).locator('textarea').fill('Edited description'));
+  assert.equal(unchanged.saved.description,'Edited description');
+  assert.equal(unchanged.saved.startsAt,startsAt,'editing a description must preserve the exact start instant');
+  assert.equal(unchanged.saved.endsAt,endsAt,'editing a description must preserve the exact end instant');
+  assert(!Object.hasOwn(unchanged.sent,'startsAt')&&!Object.hasOwn(unchanged.sent,'endsAt'));
+  const changed=await saveDraftWindow(editor=>editor.locator('label').filter({hasText:'پایان پاسخ‌دهی'}).locator('input[type=datetime-local]').fill('2099-12-10T12:30'));
+  assert(!Object.hasOwn(changed.sent,'startsAt'));
+  assert.equal(changed.saved.startsAt,startsAt);
+  assert.equal(changed.saved.endsAt,'2099-12-10T12:30:00.000Z');
+  const cleared=await saveDraftWindow(editor=>editor.locator('label').filter({hasText:'شروع پاسخ‌دهی'}).locator('input[type=datetime-local]').fill(''));
+  assert.equal(cleared.sent.startsAt,null);
+  assert(!Object.hasOwn(cleared.sent,'endsAt'));
+  assert.equal(cleared.saved.startsAt,undefined);
+  assert.equal(cleared.saved.endsAt,changed.saved.endsAt);
+  pass('Draft editor preserves exact untouched bounds, updates one bound and explicitly clears a bound');
   stage='manager opens draft';
   await admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).click();
   await admin.getByRole('button',{name:'بستن نیازسنجی',exact:true}).waitFor();
   assert(!(await api(other.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
   await api(other.token,endpoint+'/response',404,'PUT',{studentNumber:'1405000003',anticipatedGraduation:'NO',courseIds:[courseId],answers:{choice:'Morning'}});
   pass('Manager opens scoped form; other cohort cannot see or submit it');
+  stage='signed-out student invitation';
+  const invitation='/dashboard?tab=demand&survey='+encodeURIComponent(draft.id);
+  const invited=await login(accounts[0],invitation);
+  assert.equal(invited.page.url(),origin+invitation);
+  await invited.page.getByRole('heading',{name:title,exact:true}).waitFor();
+  const invitedOther=await login(accounts[2],invitation);
+  assert.equal(invitedOther.page.url(),origin+invitation);
+  await invitedOther.page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}).waitFor();
+  assert.equal(await invitedOther.page.getByRole('heading',{name:title,exact:true}).count(),0);
+  assert(!(await api(invitedOther.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
+  pass('A real signed-out invitation survives login without revealing an out-of-scope form');
   stage='two independent student submissions';
   const form=p=>p.getByRole('heading',{name:title,exact:true}).locator('..');
   async function studentPage(student){
@@ -180,7 +246,62 @@ try{
     assert.equal((await response).status(),200);
     await p.getByRole('status').filter({hasText:'پاسخ نیازسنجی ذخیره شد.'}).waitFor();
   }
+  stage='manual refresh and form switch preserve unsaved responses unless explicitly discarded';
+  const alternateTitle='Synthetic alternate demand form';
+  const alternate=await api(manager.token,'/api/demand/surveys',201,'POST',{...scope,entryYearId:undefined,
+    curriculumId:chart.id,entryYearIds:[chart.entryYearId],targetTermId:termId,title:alternateTitle,
+    trackIds:[],courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2},questions:[]});
+  await api(manager.token,'/api/demand/surveys/'+encodeURIComponent(alternate.id)+'/status',200,'PUT',{status:'OPEN'});
+  await studentPage(first);
+  const firstForm=form(first.page);
+  const number=firstForm.getByPlaceholder('شماره دانشجویی خودت');
+  await number.fill('1405000001');
+  await firstForm.getByRole('checkbox').check();
+  await firstForm.getByRole('radio',{name:'Morning',exact:true}).check();
+  const refresh=first.page.getByRole('button',{name:'به‌روزرسانی',exact:true});
+  const confirmation=first.page.getByRole('alertdialog',{name:'تغییرات ذخیره‌نشده',exact:true});
+  const keep=confirmation.getByRole('button',{name:'ادامهٔ ویرایش',exact:true});
+  const discard=confirmation.getByRole('button',{name:'کنار گذاشتن تغییرات',exact:true});
+  const alternateButton=first.page.getByRole('button',{name:new RegExp(alternateTitle)});
+  await refresh.click();
+  await confirmation.waitFor({timeout:3000});
+  assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+  await first.page.keyboard.press('Escape');
+  await confirmation.waitFor({state:'hidden'});
+  assert.equal(await refresh.evaluate(el=>document.activeElement===el),true);
+  assert.equal(await number.inputValue(),'1405000001');
+  assert(await firstForm.getByRole('radio',{name:'Morning',exact:true}).isChecked());
+  await alternateButton.click();
+  await confirmation.waitFor();
+  await keep.click();
+  assert(await firstForm.getByRole('checkbox').isChecked());
+  assert.equal(await api(first.token,endpoint+'/response'),null);
+  await alternateButton.click();
+  await discard.click();
+  await first.page.getByRole('heading',{name:alternateTitle,exact:true}).waitFor();
+  const noDraftNumber=first.page.getByPlaceholder('شماره دانشجویی خودت');
+  await first.page.waitForFunction(()=>document.querySelector('input[placeholder="شماره دانشجویی خودت"]')?.disabled===false);
+  assert.equal(await noDraftNumber.inputValue(),'');
+  await first.page.getByRole('button',{name:new RegExp(title)}).click();
+  await firstForm.getByRole('radio',{name:'Morning',exact:true}).waitFor();
+  assert.equal(await confirmation.count(),0);
+  assert(!(await firstForm.getByRole('checkbox').isChecked()));
+  const evening=firstForm.getByRole('radio',{name:'Evening',exact:true});
+  await evening.check();
+  await refresh.click();
+  const refreshed=first.page.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/response'&&r.request().method()==='GET');
+  await discard.click();
+  assert.equal((await refreshed).status(),200);
+  await firstForm.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert(!(await evening.isChecked()));
+  pass('Unsaved responses remain on cancel; explicit discard refreshes or switches without carrying fields');
   await studentPage(first);await submit(first,'1405000001','Morning',true);
+  const reviewSaved=first.page.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/response'&&r.request().method()==='GET');
+  await refresh.click();
+  assert.equal((await reviewSaved).status(),200);
+  await firstForm.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert.equal(await confirmation.count(),0);
+  assert(await firstForm.getByRole('radio',{name:'Morning',exact:true}).isChecked());
   await studentPage(second);await submit(second,'1405000002','Evening',true);
   const firstResponse=await api(first.token,endpoint+'/response');
   const secondResponse=await api(second.token,endpoint+'/response');

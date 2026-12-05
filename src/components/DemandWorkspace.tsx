@@ -3,8 +3,10 @@ import { BarChart3, ClipboardList, Download, RefreshCw, ShieldCheck, Sparkles } 
 import { apiRequest } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { createRequestEpoch } from '../utils/request-epoch';
+import { demandSurveyIdFromSearch, demandSurveyPath } from '../utils/demand-survey-link';
+import { demandDraftWindowPatch, demandLocalMinute } from '../utils/demand-draft-window';
 import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-context';
-import { isDemandResponseForContext } from '../utils/demand-response-context';
+import { hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
 import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } from '../domain/demand-form';
 import { DemandFormBuilder } from './DemandFormBuilder';
 import { DemandCourseReport } from './DemandCourseReport';
@@ -36,6 +38,7 @@ type SurveyStats = {
   byQuestion?:{id:string;title:string;kind:string;visibleCount?:number;answeredCount:number;options:{label:string;count:number}[];textAnswersPrivate:boolean}[];
 };
 type ListedSurvey=DemandSurvey & {canRespond?:boolean};
+type SurveyNavigation = { kind:'refresh' } | { kind:'select'; surveyId:string };
 
 const demandPhaseLabels: Record<ReturnType<typeof demandWindowPhase>, string> = {
   draft:'پیش‌نویس',
@@ -96,6 +99,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [report, setReport] = useState<SurveyStats | null>(null);
   const [detailState, setDetailState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [detailRevision, setDetailRevision] = useState(0);
+  const [pendingNavigation, setPendingNavigation] = useState<{action:SurveyNavigation; key:string|null}|null>(null);
+  const reviewDraftDialog=useRef<HTMLDialogElement>(null);
+  const keepDraftButton=useRef<HTMLButtonElement>(null);
+  const navigationTrigger=useRef<HTMLButtonElement|null>(null);
   const [settledDetailKey, setSettledDetailKey] = useState<string | null>(null);
   const [loadedChartId, setLoadedChartId] = useState<string | null>(null);
   const [loadedChartRevision, setLoadedChartRevision] = useState<number | null>(null);
@@ -114,6 +121,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [editQuestions,setEditQuestions]=useState<DemandFormQuestion[]>([]);
   const [editStartsAt,setEditStartsAt]=useState('');
   const [editEndsAt,setEditEndsAt]=useState('');
+  const initialEditWindow=useRef({startsAt:'',endsAt:''});
   const [editTerm,setEditTerm]=useState('');
   const [editCourseIds,setEditCourseIds]=useState<string[]>([]);
   const [editMinimums,setEditMinimums]=useState<Record<string,number>>({});
@@ -180,6 +188,44 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }).length;
   const visibleResponse = detailReady ? myResponse : null;
   const visibleReport = detailReady ? report : null;
+  const unsavedResponse = role==='student' && detailReady && hasUnsavedDemandResponse({
+    studentNumber,anticipatedGraduation:graduation,courseIds:selectedCourses,answers,
+  },myResponse,profile?.studentNumber);
+
+  useEffect(()=>{
+    const dialog=reviewDraftDialog.current;
+    if(!pendingNavigation||!dialog)return;
+    if(pendingNavigation.key!==currentDetailKey){
+      setPendingNavigation(null);
+      return;
+    }
+    dialog.showModal();
+    keepDraftButton.current?.focus();
+    return ()=>{if(dialog.open)dialog.close();};
+  },[pendingNavigation,currentDetailKey]);
+
+  function finishReview(confirmed:boolean){
+    const pending=pendingNavigation;
+    if(reviewDraftDialog.current?.open)reviewDraftDialog.current.close();
+    setPendingNavigation(null);
+    if(confirmed&&pending&&pending.key===currentDetailKey&&!busy)continueSurveyNavigation(pending.action);
+    else navigationTrigger.current?.focus();
+  }
+
+  function continueSurveyNavigation(action:SurveyNavigation){
+    if(role==='student')setStudentNumber(visibleResponse?.studentNumber || profile?.studentNumber || '');
+    if(action.kind==='refresh')void refresh();
+    else setSelectedId(action.surveyId);
+  }
+
+  function requestSurveyNavigation(action:SurveyNavigation,button:HTMLButtonElement){
+    if(busy||pendingNavigation||(action.kind==='select'&&action.surveyId===selectedId))return;
+    if(unsavedResponse){
+      navigationTrigger.current=button;
+      setPendingNavigation({action,key:currentDetailKey});
+    }else continueSurveyNavigation(action);
+  }
+
 
   const refresh = async (resetDefaults = false) => {
     const requestVersion = refreshVersionRef.current.begin();
@@ -206,7 +252,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     setSurveys(list.data);
     // Shared form links select only a survey that THIS authenticated student can see.
     const linkedId=role==='student'&&typeof window!=='undefined'
-      ?new URLSearchParams(window.location.search).get('survey'):null;
+      ?demandSurveyIdFromSearch(window.location.search):null;
     setSelectedId(prev=>list.data.some(item=>item.id===prev)?prev:
       linkedId&&list.data.some(item=>item.id===linkedId)?linkedId:list.data[0]?.id||'');
     // The revision was already invalidated when refresh began, so the current
@@ -374,6 +420,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         return;
       }
       setMyResponse(r.data);
+      setSelectedCourses(r.data.courseIds);
+      setAnswers(r.data.answers || {});
+      setStudentNumber(r.data.studentNumber);
+      setGraduation(r.data.anticipatedGraduation);
       setSuccess('پاسخ نیازسنجی ذخیره شد. این کار انتخاب واحد یا تضمین تشکیل گروه نیست.');
     } finally{if (stillCurrent()) setBusy(false)}
   };
@@ -443,20 +493,16 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     return ()=>{active=false;};
   },[editContextKey,survey?.curriculumId]);
 
-  const asLocalInput=(value:string|undefined)=>{
-    if(!value)return '';
-    const date=new Date(value);
-    if(!Number.isFinite(date.getTime()))return '';
-    return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
-  };
   const beginDraftEdit=(target:DemandSurvey)=>{
     if(target.status!=='DRAFT')return;
     setEditingSurveyId(target.id);
     setEditTitle(target.title);
     setEditDescription(target.description);
     setEditQuestions(structuredClone(target.questions||[]));
-    setEditStartsAt(asLocalInput(target.startsAt));
-    setEditEndsAt(asLocalInput(target.endsAt));
+    const initial={startsAt:demandLocalMinute(target.startsAt),endsAt:demandLocalMinute(target.endsAt)};
+    initialEditWindow.current=initial;
+    setEditStartsAt(initial.startsAt);
+    setEditEndsAt(initial.endsAt);
     setEditTerm(target.targetTermId);
     setEditCourseIds([...target.courseIds]);
     setEditMinimums({...target.recommendedMinimumByCourse});
@@ -475,11 +521,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     catch(e){setError(e instanceof Error?e.message:'حدنصاب دروس معتبر نیست.');return;}
     const checked=parseDemandQuestions(editQuestions);
     if(!checked.ok){setError(checked.error||'سؤال‌ها معتبر نیستند.');return;}
-    const start=editStartsAt?new Date(editStartsAt):null,end=editEndsAt?new Date(editEndsAt):null;
-    if((start&&!Number.isFinite(start.getTime()))||(end&&!Number.isFinite(end.getTime()))||
-      (start&&end&&end<=start)){
-      setError('زمان‌بندی فرم معتبر نیست.');return;
-    }
+    const windowPatch=demandDraftWindowPatch(survey,initialEditWindow.current,{startsAt:editStartsAt,endsAt:editEndsAt});
+    if(!windowPatch){setError('زمان‌بندی فرم معتبر نیست.');return;}
     setBusy(true);setError('');
     try{
       const result=await apiRequest<DemandSurvey>(
@@ -489,7 +532,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             targetTermId:editTerm,
             courseIds:editCourseIds,recommendedMinimumByCourse:minimums,
             questions:checked.questions,
-            startsAt:start?start.toISOString():null,endsAt:end?end.toISOString():null,
+            ...windowPatch,
           }),
         });
       if(!result.success||!result.data){setError(result.error||'ویرایش پیش‌نویس ذخیره نشد.');return;}
@@ -501,9 +544,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   };
   const shareSurvey=async(target:DemandSurvey)=>{
     if(target.status!=='OPEN'||typeof window==='undefined')return;
-    const url=new URL('/dashboard',window.location.origin);
-    url.searchParams.set('tab','demand');
-    url.searchParams.set('survey',target.id);
+    const path=demandSurveyPath(target.id);
+    if(!path){setError('لینک این فرم در دسترس نیست.');return;}
+    const url=new URL(path,window.location.origin);
     try {
       await navigator.clipboard.writeText(url.toString());
       setSuccess('لینک ورود به همین فرم کپی شد. دانشجو باید با حساب واقعی و ورودی مرتبط وارد شود.');
@@ -645,7 +688,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   };
 
   return (
-    <div className="darschin-page min-w-0 max-w-full space-y-5" dir="rtl">
+    <div className="darschin-page space-y-5" dir="rtl">
       <div className="rounded-2xl border border-teal-200 bg-gradient-to-l from-teal-50 to-white p-5 dark:border-teal-950 dark:from-teal-950/50 dark:to-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -654,7 +697,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
               {role==='student'?'درس‌های موردنیازت را درخواست کن؛ مشخصات پرونده‌ات دوباره پرسیده نمی‌شود.':'نیازسنجی مستقل برای مدیر گروه؛ آمار تقاضا و ریزگزارش امن دانشجویان.'}
             </p>
           </div>
-          <button type="button" disabled={busy} onClick={()=>void refresh()} className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold dark:border-slate-700"><RefreshCw className="h-4 w-4"/> به‌روزرسانی</button>
+          <button type="button" disabled={busy} onClick={e=>requestSurveyNavigation({kind:'refresh'},e.currentTarget)} className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold dark:border-slate-700"><RefreshCw className="h-4 w-4"/> به‌روزرسانی</button>
         </div>
         <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
           تقاضا به‌معنی ثبت‌نام قطعی نیست. حدنصاب‌ها فقط شاخص برنامه‌ریزی‌اند؛ تشکیل کلاس یا مجازبودن درس نیاز به تأیید آموزشی دارد.
@@ -878,7 +921,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <h3 className="text-base font-black">{role==='admin'?'پایش نیازسنجی‌ها':'نیازسنجی‌ها و سوابق پاسخ'}</h3>
         {!surveys.length && <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">فعلاً نیازسنجی قابل دسترسی وجود ندارد.</p>}
-        <div className="mt-3 flex flex-wrap gap-2">{surveys.map(s=><button key={s.id} type="button" disabled={busy} onClick={()=>setSelectedId(s.id)} className={`min-h-11 rounded-xl border px-4 text-xs font-bold ${selectedId===s.id?'border-teal-700 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100':'border-slate-200 dark:border-slate-700'}`}>{s.title} · ورودی {yearLabel(s.entryYearIds[0] || curricula.find(c=>c.id===s.curriculumId)?.entryYearId || '')}{s.trackIds.length?' · گرایش '+(tracks.find(t=>t.id===s.trackIds[0])?.name || s.trackIds[0]):' · مشترک'} · {demandPhaseLabels[demandWindowPhase(s,windowClock)]}</button>)}</div>
+        <div className="mt-3 flex flex-wrap gap-2">{surveys.map(s=><button key={s.id} type="button" disabled={busy} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)} className={`min-h-11 rounded-xl border px-4 text-xs font-bold ${selectedId===s.id?'border-teal-700 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100':'border-slate-200 dark:border-slate-700'}`}>{s.title} · ورودی {yearLabel(s.entryYearIds[0] || curricula.find(c=>c.id===s.curriculumId)?.entryYearId || '')}{s.trackIds.length?' · گرایش '+(tracks.find(t=>t.id===s.trackIds[0])?.name || s.trackIds[0]):' · مشترک'} · {demandPhaseLabels[demandWindowPhase(s,windowClock)]}</button>)}</div>
       </section>
 
       {survey && role==='student' && (
@@ -932,7 +975,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       )}
 
       {survey && role==='admin' && (
-        <section className="min-w-0 max-w-full space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h3 className="text-lg font-black">{survey.title}</h3><p className="text-xs text-slate-500 dark:text-slate-400">وضعیت: {demandPhaseLabels[demandWindowPhase(survey,windowClock)]} · نیمسال: {terms.find(t=>t.id===survey.targetTermId)?.name || survey.targetTermId}</p></div>
             <div className="flex flex-wrap gap-2">
@@ -1139,6 +1182,21 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-300"><ShieldCheck className="h-4 w-4"/> گزارش ریز فقط برای مدیر دارای مجوز صادر می‌شود؛ این آمار تشکیل کلاس نیست.</p>
         </section>
       )}
+      {role==='student'&&<dialog ref={reviewDraftDialog} role="alertdialog" aria-modal="true"
+        aria-labelledby="demand-unsaved-title" aria-describedby="demand-unsaved-desc"
+        onCancel={e=>{e.preventDefault();finishReview(false);}}
+        className="darschin-dialog m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 backdrop:bg-black/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <h3 id="demand-unsaved-title" className="font-black">تغییرات ذخیره‌نشده</h3>
+        <p id="demand-unsaved-desc" className="my-3 text-sm leading-7">
+          با ادامه، تغییرات ثبت‌نشدهٔ همین فرم پاک می‌شوند. پاسخ قبلیِ ثبت‌شده تغییر نمی‌کند.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button ref={keepDraftButton} type="button" onClick={()=>finishReview(false)}
+            className="min-h-11 rounded-xl bg-teal-800 px-4 text-sm font-bold text-white">ادامهٔ ویرایش</button>
+          <button type="button" onClick={()=>finishReview(true)}
+            className="min-h-11 rounded-xl border border-rose-400 px-4 text-sm font-bold">کنار گذاشتن تغییرات</button>
+        </div>
+      </dialog>}
     </div>
   );
 };

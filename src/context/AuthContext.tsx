@@ -4,7 +4,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, UserRole } from '../types';
-import { apiRequest, getStoredToken, setStoredToken } from '../utils/api';
+import { apiRequest, getStoredToken, isHostedAdminDemoEntry, refreshHostedAdminDemoSession, setStoredToken } from '../utils/api';
 import { createRequestEpoch } from '../utils/request-epoch';
 
 interface AuthContextType {
@@ -78,7 +78,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     return null;
   });
-  const [isLoading, setIsLoading] = useState(!getStoredToken());
+  // A direct hosted admin-demo load must wait for the real session probe
+  // before the route gate can redirect or mount the simulated workspace.
+  const [isLoading, setIsLoading] = useState(() => isHostedAdminDemoEntry() || !getStoredToken());
   const [logoutWarning,setLogoutWarning]=useState('');
   const authEpoch=useRef(createRequestEpoch());
   const logoutPending=useRef(false);
@@ -89,7 +91,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const token=getStoredToken();
     if(!token){setUser(null);setIsLoading(false);return;}
     setIsLoading(true);
-    const res = await apiRequest<User & { token?: string }>('/api/auth/me');
+    const res = await (isHostedAdminDemoEntry()
+      ? refreshHostedAdminDemoSession<User & { token?: string }>()
+      : apiRequest<User & { token?: string }>('/api/auth/me'));
     if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return;
     if (res.success && res.data) {
       if (res.data.token) {
@@ -104,10 +108,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
-    // Browser-only demo pages must not refresh any existing real session.
-    // DemoAuthProvider supplies an independent synthetic identity below.
-    if (window.location.pathname === '/demo' || window.location.pathname.startsWith('/demo/') ||
-        (import.meta.env.VITE_STATIC_PREVIEW === 'true' && /^#\/demo(?:\/|$)/.test(window.location.hash))) {
+    // Public demos stay offline. Only the hosted administrator gate needs
+    // real session validation before its independent synthetic identity mounts.
+    if (!isHostedAdminDemoEntry() && (
+      window.location.pathname === '/demo' || window.location.pathname.startsWith('/demo/') ||
+      (import.meta.env.VITE_STATIC_PREVIEW === 'true' && /^#\/demo(?:\/|$)/.test(window.location.hash))
+    )) {
       setIsLoading(false);
       return;
     }

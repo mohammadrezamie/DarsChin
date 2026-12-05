@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useId,useState} from 'react';
 import type {DemandSurvey} from '../types';
 import {apiRequest} from '../utils/api';
 import {comparisonCandidates,validComparisonReport,compareDemandReports,type ComparisonReport} from '../domain/demand-comparison';
@@ -11,6 +11,7 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
 }){
   const candidates=comparisonCandidates(survey,surveys);
   const [selected,setSelected]=useState('');
+  const baselineId=useId();
   const [revision,setRevision]=useState(0);
   const [result,setResult]=useState<{key:string;report:ComparisonReport|null;error:boolean}|null>(null);
   const target=candidates.find(s=>s.id===selected);
@@ -34,17 +35,22 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
   const error=result?.key===targetKey&&result.error;
   const valid=validComparisonReport(report,survey);
   const rows=valid&&baseline?compareDemandReports(report,baseline):[];
-  return <section aria-label="مقایسه نیازسنجی‌ها" dir="rtl" className="min-w-0 max-w-full space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700 sm:p-4">
+  return <section aria-label="مقایسه نیازسنجی‌ها" dir="rtl" className="min-w-0 space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700 sm:p-4">
     <h4 className="text-sm font-black">مقایسه نیازسنجی‌ها</h4>
     <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">مقایسه مستقل فرم‌های منتشرشده همین رشته، واحد و مقطع. درصد تقاضا نسبت به پاسخ‌دهندگان همان فرم است، نه کل دانشجویان واجد شرایط. پاسخ‌دهندگان مشترک جمع نمی‌شوند. برای تازه‌سازی هر دو گزارش، ابتدا گزارش فرم جاری را به‌روزرسانی کنید.</p>
     {!candidates.length?<p className="text-xs text-slate-500">فرم منتشرشده دیگری برای مقایسه در این حوزه وجود ندارد.</p>:<>
-      <label className="block min-w-0 max-w-full text-xs font-bold">فرم مبنای مقایسه
-        <select value={target?.id||''} onChange={e=>{setResult(null);setSelected(e.target.value);}}
-          className="darschin-field mt-1 min-h-11 w-full min-w-0 max-w-full truncate">
-          <option value="">انتخاب نیازسنجی دیگر</option>
-          {candidates.map(s=><option key={s.id} value={s.id}>{surveyLabel(s)}</option>)}
-        </select>
-      </label>
+      <div>
+        <label htmlFor={baselineId} className="block text-xs font-bold">فرم مبنای مقایسه</label>
+        {/* Bound native option text painting in RTL WebKit without truncating the actual options. */}
+        <div className="mt-1 w-full min-w-0 overflow-hidden rounded-xl focus-within:ring-2 focus-within:ring-teal-600"
+          data-testid="demand-baseline-picker">
+          <select id={baselineId} value={target?.id||''} onChange={e=>{setResult(null);setSelected(e.target.value);}}
+            className="darschin-field min-h-11 w-full min-w-0 truncate">
+            <option value="">انتخاب نیازسنجی دیگر</option>
+            {candidates.map(s=><option key={s.id} value={s.id}>{surveyLabel(s)}</option>)}
+          </select>
+        </div>
+      </div>
       {target&&<button type="button" onClick={()=>{setResult(null);setRevision(n=>n+1);}}
         className="min-h-11 rounded-xl border px-3 text-xs font-bold">به‌روزرسانی گزارش مبنا</button>}
       {target&&!baseline&&!error&&<p role="status" className="text-xs">در حال دریافت گزارش فرم مبنا…</p>}
@@ -56,12 +62,12 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
           <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="break-words text-xs font-bold">{surveyLabel(target!)}</p><strong className="text-lg">{fa(baseline.participantCount)}</strong> <span className="text-xs">پاسخ‌دهنده · فرم مبنا</span></div>
         </div>
         <p className="text-xs leading-6 text-slate-500">خط تیره یعنی درس در آن فرم وجود ندارد یا تعداد پاسخ‌دهندگان صفر است. اختلاف بر حسب واحد درصد است؛ این مقایسه روند قطعی یا پیش‌بینی تشکیل کلاس نیست.</p>
-        <div className="w-full min-w-0 max-w-full overflow-x-auto rounded-xl border [contain:inline-size] dark:border-slate-700" tabIndex={0} aria-label="جدول مقایسه تقاضای دروس">
-          <table className="w-full min-w-[520px] text-right text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800"><tr>{['درس','تقاضای جاری','تقاضای مبنا','درصد جاری','درصد مبنا','اختلاف (واحد درصد)'].map(h=><th key={h} scope="col" className="p-3">{h}</th>)}</tr></thead>
+        <div className="w-full min-w-0 max-w-full overflow-x-auto rounded-xl border dark:border-slate-700" tabIndex={0} aria-label="جدول مقایسه تقاضای دروس">
+          <table className="w-full table-fixed text-right text-xs sm:min-w-[520px] sm:table-auto">
+            <thead className="bg-slate-50 dark:bg-slate-800"><tr>{['درس','تقاضای جاری','تقاضای مبنا','درصد جاری','درصد مبنا','اختلاف (واحد درصد)'].map(h=><th key={h} scope="col" className="break-words px-1 py-2 first:w-[24%] sm:p-3 sm:first:w-auto">{h}</th>)}</tr></thead>
             <tbody>{rows.map(row=><tr key={row.courseId} className="border-t dark:border-slate-700">
-              <th scope="row" className="p-3 font-bold">{courseName(row.courseId)}</th>
-              {[row.currentCount,row.baselineCount,row.currentShare,row.baselineShare,row.differencePoints].map((n,i)=><td key={i} className="p-3 tabular-nums">{display(n)}</td>)}
+              <th scope="row" className="break-words px-1 py-2 font-bold sm:p-3">{courseName(row.courseId)}</th>
+              {[row.currentCount,row.baselineCount,row.currentShare,row.baselineShare,row.differencePoints].map((n,i)=><td key={i} className="break-words px-1 py-2 tabular-nums sm:p-3">{display(n)}</td>)}
             </tr>)}</tbody>
           </table>
         </div>

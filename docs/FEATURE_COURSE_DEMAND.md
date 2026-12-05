@@ -82,3 +82,15 @@ Use [academic rules intake](ACADEMIC_RULES_INTAKE_FA.md) for rule decisions, one
 ## Publication revalidates the academic catalog
 
 Managers can prepare a survey draft before its curriculum is active. Opening or reopening the survey rechecks the exact active curriculum, its cohort and track, the target term, and the course assignments and catalog entries. A stale selection returns a conflict before creating an audit entry or changing what students can see. Existing surveys can still be closed or archived when their catalog changes. This does not change survey answers, registration, or academic rules.
+
+## Draft response-window precision
+
+The draft editor displays dates at local minute precision. Saving other fields does not overwrite unchanged times, including existing seconds or fractions. Changing one bound leaves the other untouched; clearing a populated input explicitly removes that bound. The effective start and end are validated as actual instants.
+
+## Unsaved student response navigation
+
+In the student survey workspace, refreshing or choosing another form requires confirmation when the current response has unsubmitted edits. Cancel keeps the current fields and does not send an answer. Confirm discards that local draft but does not delete or change a submitted response. Drafts are not stored across page reloads, account changes, or sessions.
+
+## Catalogue restore and survey choices
+
+Restoring a catalogue cannot remove or deactivate a currently valid course choice in an open or draft survey, including by moving its only usable assignment out of the selected track scope. A restore may repair an already unavailable choice without editing saved survey definitions or responses. This check uses the existing single-chart membership rule; it does not enable multi-cohort surveys.

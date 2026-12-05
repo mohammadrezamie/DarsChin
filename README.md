@@ -18,7 +18,8 @@ The [frontend demo](https://dars-chin.vercel.app) depends on preview availabilit
 
 - [Sample planner](https://dars-chin.vercel.app/demo): try an interactive course plan.
 - [Student workspace](https://dars-chin.vercel.app/demo/student): work with synthetic data.
-- [Administrator workspace](https://dars-chin.vercel.app/demo/admin): explore simulated tools without real privileges.
+
+The hosted administrator demo requires an authorized administrator session. To explore simulated administrator tools without a server account, use the [isolated static preview build](docs/GITHUB_PAGES_PREVIEW_FA.md#local-build). The simulated workspace grants no server privileges.
 
 The demo illustrates the right-to-left interface, the weekly timetable, missing or out-of-range class times, and light, dark, and system themes. See the [pilot guide](docs/PILOT_LAUNCH_FA.md). A successful frontend preview does not demonstrate a working or tested Express API.
 

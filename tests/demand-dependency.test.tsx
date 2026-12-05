@@ -32,6 +32,18 @@ describe('scoped structural demand dependency report',()=>{
     expect(analyze({...survey,trackIds:['power']},[chart],[...rules,bad])).toEqual({status:'unavailable',reason:'rules'});
   }
  });
+ it('keeps general elective demand outside the common dependency graph without inventing zero counts',()=>{
+  const mixed={...survey,courseIds:['a','p']};
+  const electiveAssignments=assignments.map(a=>a.courseId==='p'?{...a,classification:'TRACK_ELECTIVE' as const}:a);
+  const result=demandDependencyReport(mixed,[chart],electiveAssignments,rules,tracks);
+  expect(result.status).toBe('ready');
+  if(result.status==='ready'){
+    expect(result.unavailableCourseIds).toEqual(['p']);
+    expect(result.rows.map(row=>row.courseId)).toEqual(['a']);
+    expect(result.rows[0].downstreamIds).toEqual(['b','c']);
+  }
+  expect(demandDependencyReport(mixed,[chart],electiveAssignments,rules,tracks.map(t=>({...t,active:false}))).status).toBe('unavailable');
+ });
  it('recognizes alternative branches without treating corequisites as prerequisites',()=>{
   const result=analyze(survey,[chart],[{...rule('or','c','a'),expression:{type:'GROUP',operator:'OR',operands:[{type:'COURSE',courseId:'a'},{type:'COURSE',courseId:'b'}]}},{...rule('co','b','a'),relationshipType:'COREQUISITE'}]);
   expect(result.status).toBe('ready');

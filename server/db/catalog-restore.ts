@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { publishedCourseIds, courseAcademicIdentity } from '../../src/domain/published-course-identity';
 import type { DatabaseSchema } from './database';
+import { demandChartCourseIds } from '../../src/domain/demand-catalog';
 import { studentCurriculumCandidates, sameCurriculumScope } from '../../src/domain/student-curriculum';
 
 /**
@@ -209,6 +210,16 @@ export function prepareCatalogRestore(current: DatabaseSchema, incoming: unknown
       (survey.status==='OPEN' && next.status!=='active') ||
       (survey.status==='DRAFT' && next.status==='archived')){
       throw new InvalidCatalogBackupError('بازیابی، چارت مرتبط با نیازسنجی ثبت‌شده را نامعتبر می‌کند.');
+    }
+    // A restore may repair a stale draft, but may not turn any currently valid
+    // choice into a stale one by removing an assignment or deactivating a course.
+    if(survey.status==='DRAFT'||survey.status==='OPEN'){
+      const oldAllowed=demandChartCourseIds(current.curriculumCourses,survey.curriculumId,survey.trackIds??[]);
+      const newAllowed=demandChartCourseIds(candidate.curriculumCourses,survey.curriculumId,survey.trackIds??[]);
+      if(survey.courseIds.some(id=>oldAllowed.has(id)&&oldCourses.get(id)?.active&&
+        (!newAllowed.has(id)||!nextCourses.get(id)?.active))){
+        throw new InvalidCatalogBackupError('بازیابی نباید درس قابل انتخاب را از نیازسنجی باز یا پیش‌نویس خارج کند.');
+      }
     }
   }
 
