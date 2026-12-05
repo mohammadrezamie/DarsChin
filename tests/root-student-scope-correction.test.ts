@@ -112,7 +112,10 @@ describe('Read-only course equivalence screening',()=>{
     const propose=(proposals:object[],auth=rootAuth)=>request(app).post('/api/admin/students/'+userId+'/equivalence-preview')
       .set('Authorization',auth).send({targetCurriculumId:target.id,proposals});
     const mapping={sourceAttemptId:'eq-own',targetCourseId:next.id};
-    return {profile,source,target,old,next,other,propose,mapping};
+    const record=(expectedPlan:string,proposals:object[]=[mapping],auth=rootAuth,disposition='REFER_FOR_ACADEMIC_REVIEW')=>
+      request(app).post('/api/admin/students/'+userId+'/equivalence-review').set('Authorization',auth)
+        .send({targetCurriculumId:target.id,proposals,expectedPlan,disposition});
+    return {profile,source,target,old,next,other,propose,mapping,record};
   }
   it('screens explicit proposals without awarding credits or modifying history',async()=>{
     const f=fixture(),before=structuredClone(db.data);
@@ -161,6 +164,42 @@ describe('Read-only course equivalence screening',()=>{
     const sourceLink=db.curriculumCourses.find(row=>row.curriculumId===f.source.id&&row.courseId===f.old.id)!;
     sourceLink.trackId='synthetic-track-only';
     expect((await f.propose([f.mapping])).body.data.rows[0].issues).toContain('SOURCE_NOT_COMMON');
+  });
+  it('records a reviewed referral once without awarding credit or changing student records',async()=>{
+    const f=fixture(),before=structuredClone(db.data);
+    const p=await f.propose([f.mapping]);
+    expect(p.body.data.plan).toMatch(/^[a-f0-9]{64}$/);
+    const result=await f.record(p.body.data.plan);
+    expect(result.status).toBe(200);
+    expect(result.body.data).toMatchObject({creditsGranted:0,requiresHumanApproval:true,disposition:'REFER_FOR_ACADEMIC_REVIEW'});
+    const audit=db.auditLogs.at(-1)!;
+    expect(audit).toMatchObject({action:'COURSE_EQUIVALENCE_REVIEW_RECORDED',entityId:userId});
+    expect(JSON.parse(audit.details!)).toMatchObject({sourceCurriculumId:f.source.id,targetCurriculumId:f.target.id,proposals:[f.mapping],creditsGranted:0});
+    expect({...db.data,auditLogs:before.auditLogs}).toEqual(before);
+    expect((await f.record(p.body.data.plan)).status).toBe(409);
+    expect(db.auditLogs).toHaveLength(before.auditLogs.length+1);
+  });
+  it('requires a current preview and verified root, and cannot record blocked or empty proposals',async()=>{
+    const f=fixture();
+    const p=await f.propose([f.mapping]);
+    const before=db.auditLogs.length;
+    expect((await f.record(p.body.data.plan,[f.mapping],delegateAuth)).status).toBe(403);
+    db.studentPassedCourses.find(row=>row.id==='eq-own')!.grade=16;
+    expect((await f.record(p.body.data.plan)).status).toBe(409);
+    const empty=await f.propose([]);
+    expect((await f.record(empty.body.data.plan,[])).status).toBe(409);
+    f.next.practicalUnits=1;
+    const mismatch=await f.propose([f.mapping]);
+    expect((await f.record(mismatch.body.data.plan)).status).toBe(409);
+    expect(db.auditLogs).toHaveLength(before);
+  });
+  it('preserves data if the review audit cannot be committed',async()=>{
+    const f=fixture(),p=await f.propose([f.mapping]),before=structuredClone(db.data);
+    vi.spyOn(db,'commitAcademicAudit').mockImplementationOnce(()=>{throw Error('private storage path');});
+    const result=await f.record(p.body.data.plan);
+    expect(result.status).toBe(503);
+    expect(JSON.stringify(result.body)).not.toContain('private storage path');
+    expect(db.data).toEqual(before);
   });
   it('requires an exact stored source and unique active target; accepts historical source versions',async()=>{
     const f=fixture();
