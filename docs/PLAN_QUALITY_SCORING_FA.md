@@ -47,3 +47,5 @@ The planner and plan-save API compare a clearly recorded same-day exam start acr
 ## Empty smart-scheduler results
 
 When all explored combinations fail, the student sees guidance tied to the currently available groups and chosen day cap. Raising the cap is suggested only when a higher setting exists. At the maximum, the action is to review alternative groups or the chosen courses. If the bounded search was truncated rather than exhausted, the interface says that other options might exist. No option is applied or saved automatically.
+
+A confirmed overlap between two saved groups outside the current wishlist cannot be fixed by choosing different wishlist groups. The smart planner identifies those retained courses and withholds suggestions that could not be saved until the overlap is resolved. An unverified time is not a confirmed overlap, and a group being replaced within the wishlist is not considered retained. The attendance cap still applies only to the wishlist.

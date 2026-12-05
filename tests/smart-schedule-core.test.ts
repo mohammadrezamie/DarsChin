@@ -83,6 +83,26 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     expect(result.unverifiedTimeCourseIds).toEqual([]);
   });
 
+  it('does not offer an unsavable plan when two retained groups already conflict', () => {
+    const savedA = mk('kept-a', 'project', 'دوشنبه', '09:00', '11:00', '۱۴۰۵/۱۱/۱۰ - ۰۸:۰۰');
+    const savedB = mk('kept-b', 'seminar', 'دوشنبه', '10:00', '12:00', '1405-11-10T08:00:00');
+    const args = {
+      ...base, chosenCourseIds: ['math'], coursePriorities: [], offeringPriorities: {},
+      evaluations: [savedA, savedB, m1], selectedOfferingIds: ['kept-a', 'kept-b'],
+    };
+    const result = suggestSmartSchedules(args);
+    expect(result.options).toEqual([]);
+    expect(result.retainedClashCourseIds).toEqual([]);
+    expect(result.retainedConflicts).toMatchObject([
+      { kind: 'CLASS', offeringIds: ['kept-a', 'kept-b'] },
+      { kind: 'EXAM', offeringIds: ['kept-a', 'kept-b'] },
+    ]);
+    const previousMath = { ...savedB, courseId: 'math' };
+    const replacement = suggestSmartSchedules({ ...args, evaluations: [savedA, previousMath, m1] });
+    expect(replacement.retainedConflicts).toEqual([]);
+    expect(replacement.options.map(option => option.offeringIds)).toEqual([['math-a']]);
+  });
+
   it('identifies when every verified group for a requested course clashes with saved groups', () => {
     const saved = mk('kept', 'project', 'شنبه', '09:00', '10:00', '۱۴۰۵/۱۱/۱۰ - ۰۸:۰۰');
     const badClass = mk('class-clash', 'math', 'شنبه', '08:30', '09:30');
