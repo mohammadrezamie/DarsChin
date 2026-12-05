@@ -108,3 +108,47 @@ describe('کپی عملیاتی چارت مستقل برای ورودی تازه
     expect(JSON.stringify(answer.body)).not.toContain('synthetic-disk-failure');
   });
 });
+
+describe('Explicit same-cohort revision drafts',()=>{
+  const revision=()=>({...valid(),entryYearId:db.curricula.find(c=>c.id===sourceId)!.entryYearId,
+    version:'source-2',revision:true});
+  it('creates an independent same-cohort draft while preserving active chart, links, rules and student data',async()=>{
+    const source=structuredClone(db.curricula.find(c=>c.id===sourceId)!);
+    const links=structuredClone(db.curriculumCourses.filter(c=>c.curriculumId===sourceId));
+    const rules=structuredClone(db.academicRules.filter(c=>c.curriculumId===sourceId));
+    const profiles=structuredClone(db.studentProfiles),surveys=structuredClone(db.demandSurveys);
+    const answer=await clone(revision());
+    expect(answer.status).toBe(201);
+    const result=answer.body.data;
+    expect(result.curriculum).toMatchObject({status:'draft',entryYearId:source.entryYearId,version:'source-2'});
+    expect(result.curriculum.id).not.toBe(sourceId);
+    expect(result.copiedCourses).toBe(2);
+    expect(result.copiedRules).toBe(1);
+    expect(db.curricula.find(c=>c.id===sourceId)).toEqual(source);
+    expect(db.curriculumCourses.filter(c=>c.curriculumId===sourceId)).toEqual(links);
+    expect(db.academicRules.filter(c=>c.curriculumId===sourceId)).toEqual(rules);
+    expect(db.studentProfiles).toEqual(profiles);
+    expect(db.demandSurveys).toEqual(surveys);
+    expect(db.academicRules.find(c=>c.curriculumId===result.curriculum.id)?.entryYearId).toBe(source.entryYearId);
+  });
+  it('rejects reused version, different cohort, invalid flag and non-active source',async()=>{
+    expect((await clone({...revision(),version:' source-1 '})).status).toBe(409);
+    expect((await clone({...revision(),entryYearId:newYear})).status).toBe(400);
+    expect((await clone({...revision(),revision:'true'})).status).toBe(400);
+    db.curricula.find(c=>c.id===sourceId)!.status='archived';
+    expect((await clone(revision())).status).toBe(400);
+  });
+  it('rejects duplicate revision and unauthorized student access',async()=>{
+    expect((await clone(revision(),studentToken)).status).toBe(403);
+    expect((await clone(revision())).status).toBe(201);
+    expect((await clone(revision())).status).toBe(409);
+  });
+  it('rolls back revision creation on failed persistence',async()=>{
+    const before=structuredClone(db.data);
+    vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('synthetic-revision-disk-failure');});
+    const result=await clone(revision());
+    expect(result.status).toBe(503);
+    expect(JSON.stringify(result.body)).not.toContain('synthetic-revision-disk-failure');
+    expect(db.data).toEqual(before);
+  });
+});

@@ -119,6 +119,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
         '/api/curriculum/'+encodeURIComponent(source.id)+'/clone',{
           method:'POST',body:JSON.stringify({
             entryYearId:cloneYear,version:cloneVersion.trim(),name:cloneName.trim(),copyRules:cloneRules,
+            revision:cloneYear===source.entryYearId,
           }),
         });
       if(!result.success||!result.data?.curriculum) {
@@ -236,23 +237,24 @@ export const AdminCurriculumBuilder: React.FC = () => {
           </p>}
         </div>
 
-        {selectedChart&&<section aria-label="تکثیر چارت برای ورودی جدید"
+        {selectedChart&&<section aria-label="تکثیر چارت یا ایجاد نسخه جدید"
           className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-900 dark:bg-indigo-950/25">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="text-sm font-black text-indigo-950 dark:text-indigo-200">
-                ساخت سریع چارت مستقل برای ورودی دیگر
+                ساخت چارت مستقل یا نسخه جدید همان ورودی
               </h3>
               <p className="mt-1 text-xs leading-6 text-slate-700 dark:text-slate-300">
                 رشته و مقطع ثابت می‌مانند؛ درس‌ها و پیش‌نیازهای چارت مبدأ را
-                در پیش‌نویس جدید کپی کن، بعد برای ورودی جدید بازبینی و منتشر کن.
+                در پیش‌نویس جدید کپی کن. برای چارت فعال می‌توانی نسخهٔ جدید همان ورودی را بسازی؛
+                چارت فعلی تغییر نمی‌کند و انتشار نسخهٔ جایگزین نیازمند بررسی جداگانه است.
                 پاسخ‌های نیازسنجی و اطلاعات دانشجو کپی نمی‌شوند.
               </p>
             </div>
             <button type="button" aria-expanded={cloneOpen} onClick={()=>{
               setCloneOpen(v=>!v);setCloneYear('');setCloneName('');setCloneFeedback('');
             }} className="min-h-11 rounded-xl bg-indigo-800 px-3 text-xs font-bold text-white">
-              {cloneOpen?'بستن':'ساخت برای ورودی جدید'}
+              {cloneOpen?'بستن':'ساخت پیش‌نویس جدید'}
             </button>
           </div>
           {cloneOpen&&<div className="mt-3 grid gap-3 border-t border-indigo-200 pt-3 sm:grid-cols-2 dark:border-indigo-900">
@@ -260,10 +262,15 @@ export const AdminCurriculumBuilder: React.FC = () => {
               <select value={cloneYear} disabled={cloning} onChange={e=>setCloneYear(e.target.value)}
                 className="darschin-field mt-1 min-h-11 w-full">
                 <option value="">ورودی مقصد را انتخاب کن</option>
+                {selectedChart.status==='active'&&entryYears.some(year=>year.active&&year.id===selectedChart.entryYearId)&&
+                  <option value={selectedChart.entryYearId}>نسخه جدید همین ورودی (چارت فعال بدون تغییر)</option>}
                 {entryYears.filter(year=>year.active&&year.id!==selectedChart.entryYearId).map(year=>
                   <option key={year.id} value={year.id}>ورودی {year.year.toLocaleString('fa-IR')}</option>)}
               </select>
             </label>
+            {cloneYear===selectedChart.entryYearId&&<p className="text-xs leading-6 text-indigo-900 dark:text-indigo-200 sm:col-span-2">
+              نسخه جدید باید شماره متفاوت داشته باشد؛ با ساخت پیش‌نویس، چارت فعال و سوابق آن تغییر نمی‌کنند.
+            </p>}
             <label className="text-xs font-bold">نسخه چارت جدید
               <input className="darschin-field mt-1 min-h-11" maxLength={48} value={cloneVersion}
                 disabled={cloning} onChange={e=>setCloneVersion(e.target.value)}/>
@@ -278,7 +285,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                 onChange={e=>setCloneRules(e.target.checked)}/>
               پیش‌نیازها و هم‌نیازهای موجود را هم کپی کن (نیازمند بازبینی مدیر)
             </label>
-            <button type="button" disabled={cloning||!cloneYear||!cloneName.trim()||!cloneVersion.trim()}
+            <button type="button" disabled={cloning||!cloneYear||!cloneName.trim()||!cloneVersion.trim()||(cloneYear===selectedChart.entryYearId&&cloneVersion.trim()===selectedChart.version)}
               onClick={()=>void handleClone()} className="min-h-11 rounded-xl bg-indigo-800 px-4 text-xs font-black text-white disabled:opacity-50 sm:col-span-2">
               {cloning?'در حال ایجاد پیش‌نویس…':'کپی چارت و بازکردن پیش‌نویس جدید'}
             </button>

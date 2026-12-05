@@ -125,18 +125,18 @@ curriculumRouter.post('/', authenticate, requirePermission('curriculum.manage'),
   res.json({ success: true, data: newCurriculum });
 });
 
-// Admin: Clone a complete academic chart for another entry year.
+// Admin: Clone a complete academic chart for another entry year or an explicit same-cohort revision.
 // A clone is ALWAYS a draft: no demand surveys, student records, or course offerings
 // are carried across cohorts. A manager must review the copied regulations.
 curriculumRouter.post('/:id/clone', authenticate, requirePermission('curriculum.manage'), (req, res) => {
   const source=db.curricula.find(item=>item.id===req.params.id);
   if(!source)return res.status(404).json({success:false,error:'چارت مبدأ یافت نشد.'});
-  const {entryYearId,version,name,copyRules=true}=req.body||{};
+  const {entryYearId,version,name,copyRules=true,revision=false}=req.body||{};
   if(typeof entryYearId!=='string'||!entryYearId.trim()||
      typeof version!=='string'||!version.trim()||version.length>48||
      typeof name!=='string'||!name.trim()||name.length>150||
-     typeof copyRules!=='boolean'||Object.keys(req.body||{}).some(key=>
-       !['entryYearId','version','name','copyRules'].includes(key))) {
+     typeof copyRules!=='boolean'||typeof revision!=='boolean'||Object.keys(req.body||{}).some(key=>
+       !['entryYearId','version','name','copyRules','revision'].includes(key))) {
     return res.status(400).json({success:false,error:'ورودی، نام، نسخه یا تنظیمات کپی چارت معتبر نیست.'});
   }
   if(!db.entryYears.some(year=>year.id===entryYearId&&year.active)||
@@ -146,7 +146,14 @@ curriculumRouter.post('/:id/clone', authenticate, requirePermission('curriculum.
      !db.majors.some(major=>major.id===source.majorId&&major.degreeLevelId===source.degreeLevelId&&major.active)) {
     return res.status(400).json({success:false,error:'مقطع، رشته، واحد یا ورودی مقصد فعال و معتبر نیست.'});
   }
-  if(entryYearId===source.entryYearId)return res.status(400).json({
+  if(revision){
+    if(entryYearId!==source.entryYearId||source.status!=='active')return res.status(400).json({
+      success:false,error:'نسخهٔ جایگزین فقط از چارت فعال همان ورودی ساخته می‌شود.',
+    });
+    if(version.trim()===source.version)return res.status(409).json({
+      success:false,error:'برای نسخهٔ جایگزین، شماره نسخهٔ جدید و مستقل تعیین کنید.',
+    });
+  }else if(entryYearId===source.entryYearId)return res.status(400).json({
     success:false,error:'برای کپی مستقل، ورودی مقصد باید با مبدأ متفاوت باشد.',
   });
   if(db.curricula.some(chart=>chart.universityId===source.universityId&&chart.campusId===source.campusId&&
@@ -176,7 +183,9 @@ curriculumRouter.post('/:id/clone', authenticate, requirePermission('curriculum.
   }
   const clone:Curriculum={
     ...source,id:'curr-'+randomUUID(),entryYearId,version:version.trim(),name:name.trim(),
-    notes:'پیش‌نویس مستقل از چارت '+source.name+'؛ قوانین و دروس نیازمند بازبینی برای ورودی جدید.',
+    notes:'پیش‌نویس مستقل از چارت '+source.name+'؛ '+(revision
+      ? 'نسخهٔ پیشنهادی همان ورودی؛ چارت فعال قبلی بدون تغییر باقی می‌ماند.'
+      : 'قوانین و دروس نیازمند بازبینی برای ورودی جدید.'),
     status:'draft',createdAt:new Date().toISOString(),
   };
   const courseCopies:CurriculumCourse[]=sourceCourses.map(row=>({
