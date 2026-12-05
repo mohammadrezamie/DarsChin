@@ -217,3 +217,31 @@ describe('Published course academic identity',()=>{
     expect((await put('/courses/'+course.id,{units:4,practicalUnits:1})).status).toBe(200);
   });
 });
+
+describe('Track reference integrity',()=>{
+  it('refuses deletion when only an academic rule references the track',async()=>{
+    const chart=db.curricula.find(c=>c.status==='active')!;
+    const course=db.courses.find(c=>c.active)!;
+    const track={id:'synthetic-rule-only-track',majorId:chart.majorId,code:'RULE-ONLY',name:'Synthetic track',active:true};
+    db.tracks.push(track);
+    db.academicRules.push({id:'synthetic-track-rule',curriculumId:chart.id,trackId:track.id,
+      targetCourseId:course.id,relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:course.id}});
+    const before=structuredClone(db.tracks);
+    expect((await remove('/tracks/'+track.id)).status).toBe(409);
+    expect(db.tracks).toEqual(before);
+  });
+  it('refuses deletion of a track referenced only by a scoped course code',async()=>{
+    const major=db.majors[0];
+    const track={id:'synthetic-code-only-track',majorId:major.id,code:'CODE-ONLY',name:'Synthetic track',active:true};
+    db.tracks.push(track);
+    db.courses.push({...syntheticCourse('scoped-code-track'),courseCodes:[{code:'SYN-CODE-ALIAS',trackId:track.id}]});
+    expect((await remove('/tracks/'+track.id)).status).toBe(409);
+    expect(db.tracks.some(row=>row.id===track.id)).toBe(true);
+  });
+  it('still permits deleting an unused track',async()=>{
+    const track={id:'synthetic-unused-track',majorId:db.majors[0].id,code:'UNUSED',name:'Synthetic track',active:true};
+    db.tracks.push(track);
+    expect((await remove('/tracks/'+track.id)).status).toBe(200);
+    expect(db.tracks.some(row=>row.id===track.id)).toBe(false);
+  });
+});
