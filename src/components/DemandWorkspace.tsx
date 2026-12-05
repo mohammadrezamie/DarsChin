@@ -13,6 +13,8 @@ import { DemandFormBuilder } from './DemandFormBuilder';
 import { DemandCourseReport } from './DemandCourseReport';
 import { DemandComparison } from './DemandComparison';
 import { DemandCapacityPlanner } from './DemandCapacityPlanner';
+import { DemandDependencyPanel } from './DemandDependencyPanel';
+import type { DemandDependencyReport } from '../domain/demand-dependency';
 import { DemandParticipationReport } from './DemandParticipationReport';
 import type { DemandParticipationStats } from '../domain/course-demand';
 import { DemandQuestionFields } from './DemandQuestionFields';
@@ -30,6 +32,7 @@ import type {
 
 type Option = { id: string; name: string; active?: boolean; universityId?: string; campusId?: string; majorId?: string; degreeLevelId?: string; entryYearId?: string };
 type SurveyStats = {
+  dependency?:DemandDependencyReport;
   participantCount:number;
   participation?:DemandParticipationStats;
   byCourse:{courseId:string;count:number;threshold:number;meetsSuggestedThreshold:boolean;selfReportedFinalSemester:number}[];
@@ -1142,6 +1145,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             ...item,name:courseMap.get(item.courseId)?.name||item.courseId,
             code:courseMap.get(item.courseId)?.code||'',
           }))}/>}
+          {visibleReport&&<DemandDependencyPanel key={'dependency-panel:'+currentDetailKey} survey={survey} dependency={visibleReport.dependency}
+            counts={visibleReport.byCourse} courseName={id=>courseMap.get(id)?.name||id}
+            trackName={id=>tracks.find(t=>t.id===id)?.name||id}/>}
           {visibleReport&&<DemandCapacityPlanner key={'capacity-planner:'+currentDetailKey} survey={survey} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}/>}
           {visibleReport&&<DemandComparison key={'survey-comparison:'+currentDetailKey} survey={survey} surveys={surveys} report={visibleReport}
