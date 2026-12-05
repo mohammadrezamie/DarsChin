@@ -16,6 +16,7 @@ export interface SmartScheduleOutcome {
   options: SmartScheduleOption[];
   missingCourseIds: string[];
   unverifiedTimeCourseIds: string[];
+  retainedClashCourseIds: string[];
   approximate: boolean;
   retainedTimingsToVerify: Array<{ offeringId: string; courseName: string; classTime: boolean; examTime: boolean }>;
 }
@@ -64,7 +65,7 @@ export function suggestSmartSchedules(args:{
   beamWidth?:number;
 }):SmartScheduleOutcome {
   const chosen=orderedChosenCourses(args.chosenCourseIds,args.coursePriorities);
-  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],approximate:false,retainedTimingsToVerify:[]};
+  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],retainedClashCourseIds:[],approximate:false,retainedTimingsToVerify:[]};
   if(!chosen.length)return result;
   const chosenIds = new Set(chosen);
   const selectedIds = new Set(args.selectedOfferingIds);
@@ -90,10 +91,11 @@ export function suggestSmartSchedules(args:{
       const proposed = conflictInput(row);
       return retained.every(saved => detectPlanConflicts([saved, proposed]).length === 0);
     });
+    if (verified.length > 0 && compatible.length === 0) result.retainedClashCourseIds.push(courseId);
     compatible.sort((a,b)=>preference(a)-preference(b)||a.offeringId.localeCompare(b.offeringId));
     return {courseId,verified:compatible,preference};
   });
-  if(result.missingCourseIds.length||result.unverifiedTimeCourseIds.length)return result;
+  if(result.missingCourseIds.length||result.unverifiedTimeCourseIds.length||result.retainedClashCourseIds.length)return result;
   groups.sort((a,b)=>a.verified.length-b.verified.length);
   type State={offerings:CourseEligibilityResult[];days:Array<(typeof CLASS_WEEKDAYS)[number]>;penalty:number;gaps:number};
   let states:State[]=[{offerings:[],days:[],penalty:0,gaps:0}];

@@ -91,7 +91,14 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           {results.unverifiedTimeCourseIds.length.toLocaleString('fa-IR')} درس هم زمان معتبر ندارد.
           اول این موارد را بررسی کن تا برنامهٔ کامل ساخته شود.
         </p>}
-      {!results.options.length&&!results.missingCourseIds.length&&!results.unverifiedTimeCourseIds.length&&
+      {results.retainedClashCourseIds.length > 0 && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+          همهٔ گروه‌های دارای زمان معتبر برای این درس‌ها با گروه‌هایی که در برنامه می‌مانند تداخل قطعی دارند: {results.retainedClashCourseIds.map(id =>
+            evaluations.find(item => item.courseId === id)?.courseName || id).join('، ')}.
+          گروه‌های ذخیره‌شده یا فهرست درس‌ها را بررسی کن؛ افزایش سقف روز حضور این تداخل را رفع نمی‌کند.
+        </p>
+      )}
+      {!results.options.length&&!results.missingCourseIds.length&&!results.unverifiedTimeCourseIds.length&&!results.retainedClashCourseIds.length&&
         <p className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           {smartScheduleEmptyMessage(maxDays,results.approximate)}
         </p>}
