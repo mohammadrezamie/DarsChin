@@ -154,6 +154,7 @@ describe('Read-only course equivalence screening',()=>{
     expect(result.body.data.history).toHaveLength(1);
     expect(result.body.data.history[0]).toMatchObject({disposition:'REFER_FOR_ACADEMIC_REVIEW',proposals:[f.mapping],creditsGranted:0});
     expect(result.body.data.history[0].plan).toBeUndefined();
+    expect(JSON.stringify(result.body)).not.toContain(p.body.data.plan);
     expect(result.body.data.invalidHistoryCount).toBe(1);
     expect(JSON.stringify(result.body)).not.toContain('private raw audit content');
     expect(JSON.stringify(result.body)).not.toContain('synthetic-foreign-review');
