@@ -107,6 +107,15 @@ try{
   assert.match(typography.family,/Estedad/);
   assert.equal(typography.loaded,true,'Local Persian display font loaded');
   await screenshot('01-landing');
+  const conflictExample=page.locator('#hero').getByRole('button',{name:/الکترونیک ۱/});
+  await conflictExample.click();
+  const heroStatus=page.locator('#hero').getByRole('status');
+  await heroStatus.getByText('تداخل زمانی در برنامهٔ نمونه',{exact:true}).waitFor();
+  assert.match(await heroStatus.innerText(),/ریاضی عمومی ۲ و الکترونیک ۱/);
+  await screenshot('01e-interactive-conflict');
+  await conflictExample.click();
+  await heroStatus.getByText('بدون تداخل کلاس در دادهٔ نمونه',{exact:true}).waitFor();
+  await page.evaluate(()=>window.scrollTo(0,0));
   const demandIntro=page.getByRole('region',{name:'ابزار نیازسنجی ترم آینده'});
   await visible(demandIntro,'Demand overview on landing');
   assert.match(await demandIntro.getByRole('link',{name:'آشنایی با نیازسنجی دانشجو'}).getAttribute('href'),/demo\/student\?tab=demand/);

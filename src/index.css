@@ -1089,3 +1089,57 @@ html, body, .dark body {
 @media (forced-colors: active) {
   .dc-glass-segment[aria-pressed="true"] { background: Highlight; color: HighlightText; border: 1px solid HighlightText; box-shadow: none; }
 }
+
+/* A layered optical stage with functional, native course controls.
+ * Decorative sheets are static; the live plan remains fully readable. */
+.dc-hero-stage { isolation: isolate; }
+.dc-optical-layer {
+  position: absolute; pointer-events: none; z-index: -1;
+  border-radius: 2rem; border: 1px solid var(--dc-glass-edge);
+  box-shadow: var(--dc-glass-shadow);
+}
+.dc-optical-layer-a {
+  inset: .6rem -.55rem -.65rem .55rem;
+  background: linear-gradient(135deg,rgb(106 140 210 / 20%),rgb(131 103 191 / 8%));
+  transform: rotate(1.7deg);
+}
+.dc-optical-layer-b {
+  inset: 1.2rem .75rem -1.05rem -.65rem;
+  background: linear-gradient(145deg,rgb(66 159 175 / 14%),rgb(136 108 202 / 13%));
+  transform: rotate(-1.6deg);
+}
+.dc-hero-stage .dc-hero-preview { box-shadow: var(--dc-glass-shadow), inset 0 1px 0 var(--dc-glass-edge); }
+.dc-preview-metric { background: var(--dc-tone-soft); color: var(--dc-tone-ink); }
+.dc-preview-choice {
+  background: var(--darschin-surface); color: var(--darschin-text);
+  border-color: var(--darschin-stroke);
+  transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.dc-preview-choice[aria-pressed="true"] {
+  background: linear-gradient(155deg,var(--dc-action-reflection),transparent 65%),var(--dc-tone-soft);
+  border-color: var(--dc-control-rim); box-shadow: var(--dc-action-shadow);
+}
+.dc-preview-choice-label { background: var(--darschin-subtle); color: var(--darschin-muted); }
+.dc-preview-choice[aria-pressed="true"] .dc-preview-choice-label {
+  background: var(--darschin-surface); color: var(--dc-tone-ink);
+}
+.dc-preview-choice:focus-visible { outline: 2px solid var(--darschin-focus); outline-offset: 3px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dc-preview-choice:hover { transform: translateY(-1px); border-color: var(--darschin-focus); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dc-preview-choice:active { transform: scale(.985); }
+}
+@media (prefers-reduced-motion: reduce) { .dc-preview-choice { transition: none; transform: none; } }
+@media (max-width: 639px) {
+  .dc-optical-layer-a { inset: .5rem -.18rem -.5rem .3rem; transform: none; }
+  .dc-optical-layer-b { display: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .dc-optical-layer { display: none; }
+  .dc-preview-choice[aria-pressed="true"] { background: var(--dc-tone-soft); }
+}
+@media (forced-colors: active) {
+  .dc-optical-layer { display: none; }
+  .dc-preview-choice[aria-pressed="true"] { background: Highlight; color: HighlightText; border: 1px solid HighlightText; }
+}

@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-INTERACTIVE-HERO-20261206: Demonstrate core planning, not marketing claims
+
+PR #295 introduces layered optical artwork behind the native landing plan controls, category-tinted selections, attendance-day count and an interactive sample conflict resolved through the existing detectPlanConflicts domain engine. All sample records remain fictional; no live API, real registration, eligibility claim, generated text or external image request. Browser regression clicks a deliberately overlapping sample course, verifies the warning and removes it. Exact-head tests and visual approval pending. Demand delivery remains separate from public positioning; no production deployment.
+
 ## OWN-DISPLAY-TYPE-20261206: Local Persian display typography
 
 On PR #295, introduce the original Estedad variable WOFF2 for the wordmark and major display headings while retaining the existing local Vazirmatn reading face for forms, tables and body copy. Source: aminabedi68/Estedad at cec98500d306944a613b4622f2f8cc126be6c864, blob 9fe77153f4b5fb25a3d32219edfc09c534eec361; SIL OFL 1.1 included. No third-party font requests, no generated text, no changes to academic logic. Browser check confirms actual local font loading; improve selected theme capsule reflection. Exact-head tests and visual acceptance pending. No production deployment.
