@@ -61,6 +61,16 @@ describe('different entrance cohorts never receive each other\'s academic demand
     expect(cannotMix.success).toBe(false);
   });
 
+  it('labels owned open historical forms read-only after switching cohort',async()=>{
+    const endpoint='/api/demand/surveys/demo-demand-fall/response';
+    const payload={studentNumber:'1403123456',anticipatedGraduation:'NO',courseIds:['math2']};
+    expect((await browserDemoRequest(endpoint,{method:'PUT',body:JSON.stringify(payload)})).success).toBe(true);
+    await browserDemoRequest('/api/demo/academic-cohort',{method:'PUT',body:JSON.stringify({entryYearId:'demo-entry-1402'})});
+    const list=await browserDemoRequest<any[]>('/api/demand/surveys');
+    expect(list.data.find(row=>row.id==='demo-demand-fall')).toMatchObject({status:'OPEN',canRespond:false});
+    expect(list.data.find(row=>row.id==='demo-demand-1402').canRespond).toBe(true);
+    expect((await browserDemoRequest(endpoint,{method:'PUT',body:JSON.stringify(payload)})).success).toBe(false);
+  });
   it('rejects cross-cohort requests and keeps responses separate from the other cohort', async () => {
     await browserDemoRequest('/api/demo/academic-cohort', {
       method: 'PUT', body: JSON.stringify({ entryYearId: 'demo-entry-1402' }),
