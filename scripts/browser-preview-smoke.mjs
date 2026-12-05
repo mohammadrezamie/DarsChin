@@ -32,6 +32,15 @@ async function layout(label){
     documentWidth:document.documentElement.scrollWidth,
     direction:getComputedStyle(document.querySelector('.darschin-app-shell')||document.documentElement).direction,
   }));
+  if(metrics.documentWidth>metrics.viewport+2){
+    const offenders=await page.evaluate(()=>[...document.querySelectorAll('body *')].flatMap(element=>{
+      const rect=element.getBoundingClientRect();
+      if(!rect.width||rect.width<=document.documentElement.clientWidth+2)return [];
+      return [{tag:element.tagName,role:element.getAttribute('role'),width:Math.round(rect.width),
+        overflowX:getComputedStyle(element).overflowX}];
+    }).slice(0,30));
+    console.error('Overflow diagnostics (synthetic preview only): '+JSON.stringify(offenders));
+  }
   assert(metrics.documentWidth<=metrics.viewport+2,label+' has page-level horizontal overflow: '+JSON.stringify(metrics));
   assert.equal(metrics.direction,'rtl',label+' is not RTL');
   report.checks.push(label+' RTL and viewport fit');
@@ -339,6 +348,14 @@ try{
   assert.deepEqual(await numbers(secondComparison),['1','0','100','0','100']);
   report.checks.push('Survey comparison calculates independent demand shares and differences');
   assert.equal(await comparison.getByText(studentNumber,{exact:true}).count(),0);
+  // Keep the overflow guard at the document level and ensure each wide
+  // report is contained by its own keyboard-focusable scrolling region.
+  for(const name of ['جدول اهمیت ساختاری دروس','جدول مقایسه تقاضای دروس']){
+    const wrapper=page.locator('[aria-label="'+name+'"]');
+    assert.equal(await wrapper.count(),1);
+    const sizes=await wrapper.evaluate(node=>({width:node.clientWidth,viewport:document.documentElement.clientWidth,overflow:getComputedStyle(node).overflowX}));
+    assert(sizes.width<=sizes.viewport&&['auto','scroll'].includes(sizes.overflow),'Report scroll region exceeds viewport');
+  }
   await layout('Demand survey comparison');
   await screenshot('05h-demand-comparison');
   await baselineChoice.selectOption('');
