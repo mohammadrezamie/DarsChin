@@ -6,7 +6,7 @@ import { eligibilityRouter } from '../server/routes/eligibility';
 import { curriculumRouter } from '../server/routes/curriculum';
 import { studentRouter } from '../server/routes/student';
 import { generateToken } from '../server/middleware/auth';
-import type { CourseAttemptStatus, StudentAcademicProfile, User } from '../src/types';
+import type { CourseAttemptStatus, StudentAcademicProfile, User, Curriculum } from '../src/types';
 
 const app = express();
 app.use(express.json());
@@ -230,7 +230,7 @@ describe('End-to-end curriculum version lifecycle through authenticated APIs',()
     const source=db.curriculumCourses.find(row=>row.curriculumId===old.id&&row.active!==false&&!row.trackId&&
       db.courses.some(course=>course.id===row.courseId&&course.active));
     if(!source)throw Error('Missing active common assignment');
-    const next={...old,id:'synthetic-lifecycle-draft',version:'lifecycle-v2',status:'draft' as const};
+    const next:Curriculum={...old,id:'synthetic-lifecycle-draft',version:'lifecycle-v2',status:'draft'};
     db.curricula.push(next);
     db.curriculumCourses.push({...source,id:'synthetic-lifecycle-link',curriculumId:next.id});
     db.data.demandSurveys=[];
