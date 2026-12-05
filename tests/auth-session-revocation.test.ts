@@ -92,6 +92,33 @@ describe('P0 JWT invalidation after sensitive credential changes', () => {
     expect(db.users[0].sessionVersion).toBe(1);
   });
 
+  it('revokes all previous session versions after authenticated logout',async()=>{
+    const user=db.users[0];
+    const first=generateToken(user);
+    const second=jwt.sign({id:user.id,sv:0,nonce:'other-device'},process.env.JWT_SECRET!,{expiresIn:'1h'});
+    expect((await request(app).get('/api/private').set(bearer(second))).status).toBe(200);
+    expect((await request(app).post('/api/auth/logout')).status).toBe(401);
+    expect((await request(app).post('/api/auth/logout').set(bearer(first))).status).toBe(200);
+    expect(user.sessionVersion).toBe(1);
+    expect(db.auditLogs.at(-1)?.action).toBe('USER_LOGOUT_ALL_SESSIONS');
+    for(const old of [first,second]){
+      expect((await request(app).get('/api/private').set(bearer(old))).status).toBe(401);
+    }
+    expect((await request(app).post('/api/auth/logout').set(bearer(first))).status).toBe(401);
+    expect((await request(app).get('/api/private').set(bearer(generateToken(user)))).status).toBe(200);
+  });
+  it('does not claim revocation if logout persistence fails',async()=>{
+    const user=db.users[0],token=generateToken(user);
+    const fail=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('private storage path');});
+    try{
+      const response=await request(app).post('/api/auth/logout').set(bearer(token));
+      expect(response.status).toBe(503);
+      expect(JSON.stringify(response.body)).not.toContain('private storage path');
+      expect(user.sessionVersion).toBeUndefined();
+      expect(db.auditLogs).toHaveLength(0);
+      expect((await request(app).get('/api/private').set(bearer(token))).status).toBe(200);
+    }finally{fail.mockRestore();}
+  });
   it('accepts legacy JWTs without sv only before the first rotation and rejects malformed versions', async () => {
     const old = jwt.sign({ id: db.users[0].id, roles: ['student'] }, process.env.JWT_SECRET!, { expiresIn: '1h' });
     expect((await request(app).get('/api/private').set(bearer(old))).status).toBe(200);
