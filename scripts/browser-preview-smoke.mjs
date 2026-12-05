@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -133,6 +133,28 @@ try{
   await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Admin demand workspace');
   for(const year of ['۱۴۰۳','۱۴۰۲']){
     await page.getByRole('button',{name:new RegExp('نیازسنجی آزمایشی برق ورودی '+year)}).click();
+    if(year==='۱۴۰۲'){
+      await page.getByRole('button',{name:'ویرایش سؤال‌ها و زمان‌بندی پیش‌نویس',exact:true}).click();
+      const draft=page.getByRole('region',{name:'ویرایش امن فرم پیش‌نویس'});
+      const builder=draft.getByRole('region',{name:'فرم‌ساز سؤال‌های اختصاصی'});
+      await builder.getByRole('button',{name:'الگوی آماده نیازسنجی دانشگاهی'}).click();
+      // Scope to the known final starter question, rather than unrelated inputs.
+      const lastQuestion=builder.getByRole('article').nth(4);
+      await lastQuestion.getByRole('checkbox',{name:'پاسخ اجباری باشد'}).check();
+      await builder.getByRole('button',{name:'پیش‌نمایش سؤال‌ها',exact:true}).click();
+      const preview=builder.locator('[aria-label="پیش‌نمایش تعاملی فرم"]');
+      const reason=preview.getByRole('textbox',{name:'دلیل فوریت را توضیح دهید (اختیاری)',exact:true});
+      assert.equal(await reason.count(),0);
+      await preview.getByRole('radio',{name:'بله',exact:true}).check();
+      await visible(reason,'Draft preview reveals conditional required question');
+      await preview.getByRole('radio',{name:'خیر',exact:true}).check();
+      await reason.waitFor({state:'detached'});
+      report.checks.push('Draft preview hides conditional question when controller changes');
+      await builder.getByRole('button',{name:'بازگشت به ویرایش',exact:true}).click();
+      await draft.getByRole('button',{name:'ذخیره تغییرات پیش‌نویس',exact:true}).click();
+      await visible(page.getByRole('status').filter({hasText:'تغییرات فرم ذخیره شد.'}),'Manager saves conditional questionnaire');
+      await draft.waitFor({state:'detached'});
+    }
     await page.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).click();
     await visible(page.getByRole('button',{name:'بستن نیازسنجی',exact:true}),'Opened synthetic common survey '+year);
   }
@@ -201,12 +223,27 @@ try{
   await surveyButton('۱۴۰۲').click();
   await waitEditable();
   const secondForm=studentForm('۱۴۰۲');
-  const secondChoices=secondForm.getByRole('checkbox');
+  const secondChoices=secondForm.locator('input[type="checkbox"]:not([value])');
   assert.equal(await secondChoices.count(),4);
   const secondName=await secondChoices.nth(1).locator('..').locator('span.block').innerText();
   await secondForm.getByPlaceholder('شماره دانشجویی خودت').fill(studentNumber);
   await secondChoices.nth(1).check();
+  const questionTitle='دلیل فوریت را توضیح دهید (اختیاری)';
+  const syntheticText='SYNTHETIC-DEMAND-PRIVATE-TEXT';
+  const reason=secondForm.getByRole('textbox',{name:questionTitle,exact:true});
+  assert.equal(await reason.count(),0);
+  await secondForm.getByRole('radio',{name:'بله',exact:true}).check();
+  await visible(reason,'Published conditional question becomes visible');
+  await saveButton().click();
+  await visible(page.getByRole('alert').filter({hasText:'پاسخ سؤال اجباری'}),'Missing required conditional answer is rejected');
+  await reason.fill(syntheticText);
   await saveResponse();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await visible(surveyButton('۱۴۰۲'),'Conditional survey restored after reload');
+  await surveyButton('۱۴۰۲').click();
+  await waitEditable();
+  assert.equal(await reason.inputValue(),syntheticText);
+  report.checks.push('Conditional answer persisted with its controlling choice');
   await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
   await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Manager reopens demand reports');
   const courseCard=name=>page.getByRole('article').filter({has:page.getByRole('heading',{name,exact:true})});
@@ -222,6 +259,33 @@ try{
   await reportCounts('۱۴۰۳',firstName,removedName);
   await screenshot('05e-manager-demand-report');
   await reportCounts('۱۴۰۲',secondName,firstName);
+  const questionReport=page.getByRole('region',{name:'آمار سؤال‌های فرم'});
+  await visible(questionReport,'Manager sees aggregate questionnaire statistics');
+  const reasonCard=questionReport.getByRole('article').filter({hasText:questionTitle});
+  await visible(reasonCard.getByText('۱ پاسخ از ۱ نفر مشمول سؤال · متن پاسخ‌ها خصوصی است',{exact:true}),'Conditional denominator counts only visible answers');
+  assert.equal(await page.getByText(syntheticText,{exact:true}).count(),0);
+  const downloadPromise=page.waitForEvent('download');
+  await questionReport.getByRole('button',{name:'دریافت CSV آمار سؤال‌ها',exact:true}).click();
+  const download=await downloadPromise;
+  const csv=await readFile(await download.path(),'utf8');
+  assert(csv.includes(questionTitle),'Aggregate question CSV missing expected question');
+  assert(!csv.includes(syntheticText)&&!csv.includes(studentNumber),'Private response or identifier leaked to aggregate CSV');
+  report.checks.push('Aggregate question CSV excludes private text and student identifier');
+  await screenshot('05g-questionnaire-report');
+  await page.goto(base+'#/demo/student?tab=demand',{waitUntil:'domcontentloaded'});
+  await visible(surveyButton('۱۴۰۲'),'Student revisits conditional questionnaire');
+  await surveyButton('۱۴۰۲').click();
+  await waitEditable();
+  await secondForm.getByRole('radio',{name:'خیر',exact:true}).check();
+  await reason.waitFor({state:'detached'});
+  await secondForm.getByRole('radio',{name:'بله',exact:true}).check();
+  await visible(reason,'Previously hidden answer can be revisited');
+  assert.equal(await reason.inputValue(),'','Hidden answer was not pruned');
+  await secondForm.getByRole('radio',{name:'خیر',exact:true}).check();
+  await saveResponse();
+  await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
+  await reportCounts('۱۴۰۲',secondName,firstName);
+  await visible(reasonCard.getByText('۰ پاسخ از ۰ نفر مشمول سؤال · متن پاسخ‌ها خصوصی است',{exact:true}),'Hidden conditional answer is removed from manager statistics');
   await surveyButton('۱۴۰۳').click();
   await page.getByRole('button',{name:'بستن نیازسنجی',exact:true}).click();
   await visible(page.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}),'Manager closes first survey');
