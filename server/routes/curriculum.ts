@@ -220,6 +220,15 @@ curriculumRouter.put('/:id', authenticate, requirePermission('curriculum.manage'
     return res.status(400).json({success:false,error:'عنوان، نسخه یا وضعیت چارت معتبر نیست.'});
   }
   const existing=db.curricula[idx];
+  // Published identities must survive archival and must not be made deletable by reverting to draft.
+  if(existing.status!=='draft' && (
+    status==='draft' ||
+    (version!==undefined && version.trim()!==existing.version) ||
+    (majorId!==undefined && majorId!==existing.majorId) ||
+    (entryYearId!==undefined && entryYearId!==existing.entryYearId)
+  )){
+    return res.status(409).json({success:false,error:'شناسهٔ نسخه، رشته و ورودی چارت منتشرشده یا آرشیوشده قابل تغییر نیست؛ پیش‌نویس مستقل بسازید.'});
+  }
   // A survey owns historical cohort context; never mask its 409 integrity block
   // with a generic 400 for a newly supplied invalid major or entry year.
   if(db.demandSurveys.some(survey=>survey.curriculumId===existing.id)&&
@@ -308,14 +317,23 @@ curriculumRouter.delete('/:id', authenticate, requirePermission('curriculum.mana
       error: 'چارت دارای نیازسنجی و سابقهٔ تقاضاست. به‌جای حذف، بعد از بستن نیازسنجی آن را آرشیو کنید.',
     });
   }
-  // Only unused charts can be removed; never cascade through survey history.
-  db.curricula.splice(idx, 1);
-  
-  // Cascade delete curriculum courses and rules
-  db.data.curriculumCourses = db.curriculumCourses.filter(c => c.curriculumId !== req.params.id);
-  db.data.academicRules = db.data.academicRules.filter(c => c.curriculumId !== req.params.id);
-  
-  db.save();
+  if(db.curricula[idx].status!=='draft'){
+    return res.status(409).json({success:false,error:'حذف دائمی چارت منتشرشده یا آرشیوشده مجاز نیست.'});
+  }
+  // Only unused drafts can be removed. Restore all three collections on a failed write.
+  const before={
+    curricula:db.data.curricula,
+    curriculumCourses:db.data.curriculumCourses,
+    academicRules:db.data.academicRules,
+  };
+  db.data.curricula=before.curricula.filter(c=>c.id!==req.params.id);
+  db.data.curriculumCourses=before.curriculumCourses.filter(c=>c.curriculumId!==req.params.id);
+  db.data.academicRules=before.academicRules.filter(c=>c.curriculumId!==req.params.id);
+  try{db.save();}
+  catch{
+    Object.assign(db.data,before);
+    return res.status(503).json({success:false,error:'حذف پیش‌نویس ذخیره نشد؛ دوباره تلاش کنید.'});
+  }
   res.json({ success: true, message: 'چارت با موفقیت حذف شد.' });
 });
 
