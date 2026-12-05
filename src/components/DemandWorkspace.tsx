@@ -11,7 +11,7 @@ import { DemandCourseReport } from './DemandCourseReport';
 import { DemandParticipationReport } from './DemandParticipationReport';
 import type { DemandParticipationStats } from '../domain/course-demand';
 import { DemandQuestionFields } from './DemandQuestionFields';
-import { downstreamCourseIds } from '../domain/course-demand';
+import { demandWindowPhase, downstreamCourseIds } from '../domain/course-demand';
 import {
   changeDemandChartScope,demandChartScopeOptions,demandChartsForScope,
   demandCourseThresholds,demandEligibleCourseIds,emptyDemandChartScope,
@@ -30,6 +30,16 @@ type SurveyStats = {
   byQuestion?:{id:string;title:string;kind:string;visibleCount?:number;answeredCount:number;options:{label:string;count:number}[];textAnswersPrivate:boolean}[];
 };
 type ListedSurvey=DemandSurvey & {canRespond?:boolean};
+
+const demandPhaseLabels: Record<ReturnType<typeof demandWindowPhase>, string> = {
+  draft:'پیش‌نویس',
+  closed:'بسته',
+  archived:'آرشیو',
+  upcoming:'هنوز شروع نشده',
+  active:'در بازه پاسخ‌دهی',
+  expired:'مهلت پاسخ‌دهی تمام شده',
+  unavailable:'بازه پاسخ‌دهی نامعتبر',
+};
 
 export function studentDemandEditable(survey:ListedSurvey|undefined,now=Date.now()):boolean{
   return survey?.canRespond===true&&survey.status==='OPEN'&&
@@ -862,7 +872,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <h3 className="text-base font-black">{role==='admin'?'پایش نیازسنجی‌ها':'نیازسنجی‌ها و سوابق پاسخ'}</h3>
         {!surveys.length && <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">فعلاً نیازسنجی قابل دسترسی وجود ندارد.</p>}
-        <div className="mt-3 flex flex-wrap gap-2">{surveys.map(s=><button key={s.id} type="button" disabled={busy} onClick={()=>setSelectedId(s.id)} className={`min-h-11 rounded-xl border px-4 text-xs font-bold ${selectedId===s.id?'border-teal-700 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100':'border-slate-200 dark:border-slate-700'}`}>{s.title} · ورودی {yearLabel(s.entryYearIds[0] || curricula.find(c=>c.id===s.curriculumId)?.entryYearId || '')}{s.trackIds.length?' · گرایش '+(tracks.find(t=>t.id===s.trackIds[0])?.name || s.trackIds[0]):' · مشترک'} · {s.status==='OPEN'?'باز':s.status==='DRAFT'?'پیش‌نویس':s.status==='CLOSED'?'بسته':'آرشیو'}</button>)}</div>
+        <div className="mt-3 flex flex-wrap gap-2">{surveys.map(s=><button key={s.id} type="button" disabled={busy} onClick={()=>setSelectedId(s.id)} className={`min-h-11 rounded-xl border px-4 text-xs font-bold ${selectedId===s.id?'border-teal-700 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100':'border-slate-200 dark:border-slate-700'}`}>{s.title} · ورودی {yearLabel(s.entryYearIds[0] || curricula.find(c=>c.id===s.curriculumId)?.entryYearId || '')}{s.trackIds.length?' · گرایش '+(tracks.find(t=>t.id===s.trackIds[0])?.name || s.trackIds[0]):' · مشترک'} · {demandPhaseLabels[demandWindowPhase(s,windowClock)]}</button>)}</div>
       </section>
 
       {survey && role==='student' && (
@@ -917,7 +927,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       {survey && role==='admin' && (
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h3 className="text-lg font-black">{survey.title}</h3><p className="text-xs text-slate-500 dark:text-slate-400">وضعیت: {survey.status} · نیمسال: {terms.find(t=>t.id===survey.targetTermId)?.name || survey.targetTermId}</p></div>
+            <div><h3 className="text-lg font-black">{survey.title}</h3><p className="text-xs text-slate-500 dark:text-slate-400">وضعیت: {demandPhaseLabels[demandWindowPhase(survey,windowClock)]} · نیمسال: {terms.find(t=>t.id===survey.targetTermId)?.name || survey.targetTermId}</p></div>
             <div className="flex flex-wrap gap-2">
               {(survey.status==='DRAFT'||survey.status==='CLOSED')&&<button disabled={busy} type="button" onClick={()=>void updateStatus('OPEN')} className="min-h-11 rounded-xl bg-teal-800 px-3 text-xs font-bold text-white">بازکردن برای دانشجویان</button>}
               {survey.status==='DRAFT'&&<button disabled={busy} type="button"
