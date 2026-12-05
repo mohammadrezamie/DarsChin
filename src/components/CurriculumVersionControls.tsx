@@ -68,11 +68,11 @@ export function CurriculumVersionControls({chart,charts,hasCourses,onReplaced,de
   };
   const replace=async()=>{
     if(!replacement||!hasCourses||pendingRef.current||demo)return;
-    if(!window.confirm('نسخهٔ '+replacement.version+' آرشیو و نسخهٔ '+chart.version+' فعال شود؟ این عملیات فعلاً فقط برای ورودی بدون پروندهٔ دانشجویی و نیازسنجی باز مجاز است.'))return;
+    if(!window.confirm('نسخهٔ '+replacement.version+' آرشیو و نسخهٔ '+chart.version+' فعال شود؟ پرونده‌های موجود در نسخهٔ تثبیت‌شده خود باقی می‌مانند. همهٔ پرونده‌ها باید نسخه معتبر داشته باشند و نیازسنجی باز یا پیش‌نویس نباید وجود داشته باشد.'))return;
     if(!begin())return;
     try{
       const answer=await apiRequest<Curriculum>('/api/curriculum/'+encodeURIComponent(chart.id),{
-        method:'PUT',body:JSON.stringify({status:'active',replaceActiveId:replacement.id}),
+        method:'PUT',body:JSON.stringify({status:'active',replaceActiveId:replacement.id,retainExistingPins:true}),
       });
       if(answer.success&&answer.data?.id===chart.id&&answer.data.status==='active'&&
         sameCurriculumScope(answer.data,chart)&&answer.data.version===chart.version){
@@ -98,7 +98,7 @@ export function CurriculumVersionControls({chart,charts,hasCourses,onReplaced,de
             onClick={()=>void apply()} className="min-h-11 rounded-xl bg-indigo-800 px-4 text-xs font-bold text-white disabled:opacity-50">تأیید و تثبیت نسخه پرونده‌ها</button>
         </div>}
       </div>:replacement?<div className="space-y-3">
-        <p className="text-xs leading-6">نسخهٔ فعال: {replacement.version} · نسخهٔ پیشنهادی: {chart.version}. جایگزینی فقط با بررسی سرور و بدون تغییر پروندهٔ دانشجو انجام می‌شود.</p>
+        <p className="text-xs leading-6">نسخهٔ فعال: {replacement.version} · نسخهٔ پیشنهادی: {chart.version}. ابتدا نسخهٔ پرونده‌های قدیمی را از پنل چارت فعال تثبیت کن. جایگزینی فقط با بررسی سرور و حفظ نسخهٔ قبلی همهٔ پرونده‌ها انجام می‌شود.</p>
         <button type="button" disabled={busy||!hasCourses} onClick={()=>void replace()} className="min-h-11 rounded-xl bg-indigo-800 px-4 text-xs font-bold text-white disabled:opacity-50">جایگزینی نسخه فعال پس از بررسی</button>
       </div>:null}
     {busy&&<p role="status" className="text-xs">در حال بررسی درخواست…</p>}
