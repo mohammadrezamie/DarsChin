@@ -8,6 +8,7 @@ import { demandDependencyReport } from '../../src/domain/demand-dependency';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
+import { resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
 import { demandParticipants } from '../../src/domain/demand-participants';
 import { activeDemandTrackIds, demandChartCourseIds } from '../../src/domain/demand-catalog';
 
@@ -97,18 +98,23 @@ function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean):
     db.degreeLevels.some(d => d.id === x.degreeLevelId && d.active) &&
     db.majors.some(m => m.id === x.majorId && m.degreeLevelId === x.degreeLevelId && m.active) &&
     db.academicTerms.some(t => t.id === x.targetTermId);
-  const curriculum = db.curricula.find(c => c.id === x.curriculumId &&
-    c.universityId === x.universityId && c.campusId === x.campusId &&
-    c.degreeLevelId === x.degreeLevelId && c.majorId === x.majorId &&
-    (requireActiveChart ? c.status === 'active' : c.status !== 'archived'));
-  if (!validScope || !curriculum) return requireActiveChart
+  if (!validScope || !x.curriculumId) return requireActiveChart
     ? 'انتشار فقط با چارت فعال و نیمسال معتبر همین حوزه ممکن است.'
     : 'حوزه آموزشی، نیمسال یا چارت هدف معتبر نیست.';
-  if (x.entryYearIds.length !== 1 || x.entryYearIds[0] !== curriculum.entryYearId ||
-      !db.entryYears.some(e => e.id === curriculum.entryYearId && e.active) ||
+  // The live schema still supports one binding. Do not turn on multi-cohort writes here.
+  if (x.entryYearIds.length !== 1 ||
       x.trackIds.some(id => !db.tracks.some(t => t.id === id && t.majorId === x.majorId && t.active))) {
     return 'ورودی یا گرایش خارج از حوزهٔ چارت است.';
   }
+  const resolved = resolveDemandCohortCharts(x, [{entryYearId:x.entryYearIds[0], curriculumId:x.curriculumId}],
+    db.curricula, db.entryYears, requireActiveChart);
+  if (resolved.ok === false) {
+    if (resolved.reason === 'cohort-unavailable') return 'ورودی یا گرایش خارج از حوزهٔ چارت است.';
+    return requireActiveChart
+      ? 'انتشار فقط با چارت فعال و نیمسال معتبر همین حوزه ممکن است.'
+      : 'حوزه آموزشی، نیمسال یا چارت هدف معتبر نیست.';
+  }
+  const curriculum = resolved.chartsByCohort.get(x.entryYearIds[0])!;
   const availableIds = demandChartCourseIds(db.curriculumCourses, curriculum.id, x.trackIds,
     activeDemandTrackIds(db.tracks, curriculum.majorId));
   if (!x.courseIds.length || new Set(x.courseIds).size !== x.courseIds.length ||

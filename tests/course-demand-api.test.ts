@@ -85,6 +85,22 @@ describe('department course-demand workflow',()=>{
     expect(created.status).toBe(201);id=created.body.data.id;createdSurveyIds.push(id);
     expect(created.body.data.status).toBe('DRAFT');
   });
+  it('does not silently select one catalog row when the same requested chart identity is ambiguous',async()=>{
+    const chart=db.curricula.find(c=>c.id==='test-demand-curriculum')!;
+    const duplicate={...chart,version:'duplicate-fixture',campusId:'unrelated-test-campus'};
+    db.curricula.push(duplicate);
+    const title='Ambiguous chart fixture';
+    try{
+      const result=await request(app).post('/api/demand/surveys').set('Authorization',auth.manager).send({
+        title,targetTermId:termId,universityId:chart.universityId,campusId:chart.campusId,
+        degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,curriculumId:chart.id,
+        entryYearIds:[chart.entryYearId],courseIds:[courseId],trackIds:[],
+      });
+      if(result.status===201)createdSurveyIds.push(result.body.data.id);
+      expect(result.status).toBe(400);
+      expect(db.demandSurveys.some(row=>row.title===title)).toBe(false);
+    }finally{db.data.curricula=db.curricula.filter(row=>row!==duplicate);}
+  });
   it('compares demand-window instants rather than fractional ISO spelling', async () => {
     const chart = db.curricula.find(c => c.id === 'test-demand-curriculum')!;
     const start = '2030-10-01T10:00:00Z';

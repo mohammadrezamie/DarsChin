@@ -52,6 +52,10 @@ Server-side profile scope and structural keys, not a title label, control which 
 Managers with scoped personal-report permission can explicitly open a separate, audited list of respondents with their requested courses. Filter by the cohort and declared track recorded at submission, including students who did not declare a track; a preference is not a declaration. Empty course selections remain visible. The aggregate report does not include these records, and the private list does not include free-text answers, account IDs or contact details. This list does not enable multi-cohort survey creation.
 
 
+## Explicit chart bindings
+
+Demand validation rejects duplicate chart or admission-cohort records instead of selecting the first match. A chart must match the academic scope and cohort. Draft preparation may use a draft chart; publication requires an active chart. The resolver can validate a collection of explicit bindings as a unit, but this release still accepts only one cohort per survey. Student projection, historical response context and aggregate reporting across separately scoped charts must be verified before enabling multiple cohorts.
+
 ## Separate request: versioned academic rules by scope
 
 Use `universityId, campusId, degreeLevelId, majorId, entryYearId?, trackId?, effectiveFromTermId?` instead of assuming rules apply throughout the university system. Maintain scoped rule sets with `DRAFT | VERIFIED | RETIRED`, an official source, approval date and change history.
