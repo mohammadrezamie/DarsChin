@@ -32,6 +32,34 @@ async function layout(label){
     documentWidth:document.documentElement.scrollWidth,
     direction:getComputedStyle(document.querySelector('.darschin-app-shell')||document.documentElement).direction,
   }));
+  if(metrics.documentWidth>metrics.viewport+2){
+    report.overflowReportBoxes=await page.locator('[data-testid="demand-baseline-picker"]').evaluateAll(nodes=>nodes.map(el=>{
+      const rect=el.getBoundingClientRect();
+      return {width:Math.round(rect.width),left:Math.round(rect.left),right:Math.round(rect.right),
+        clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,overflow:getComputedStyle(el).overflowX};
+    }));
+    report.overflowGeometry=await page.evaluate(()=>{
+      const view=document.documentElement.clientWidth;
+      const round=Math.round;
+      const candidates=[...document.querySelectorAll('body *')].flatMap(el=>{
+        const box=el.getBoundingClientRect();
+        if(!box.width||!box.height)return [];
+        const style=getComputedStyle(el);
+        const overflowX=style.overflowX;
+        const outside=Math.max(0,-box.left,box.right-view);
+        const extra=overflowX==='visible'?el.scrollWidth-el.clientWidth:0;
+        if(Math.max(outside,extra)<=2)return [];
+        const clippingAncestor=(()=>{let parent=el.parentElement;while(parent){
+          if(['auto','scroll','hidden','clip'].includes(getComputedStyle(parent).overflowX))return parent.tagName;
+          parent=parent.parentElement;
+        }return null;})();
+        return [{tag:el.tagName,classes:[...el.classList].slice(0,12),left:round(box.left),right:round(box.right),
+          width:round(box.width),clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,overflowX,clippingAncestor,
+          score:round(Math.max(outside,extra))}];
+      }).sort((a,b)=>b.score-a.score).slice(0,30);
+      return {scrollX:window.scrollX,bodyWidth:document.body.scrollWidth,viewportWidth:window.visualViewport?.width??null,candidates};
+    });
+  }
   assert(metrics.documentWidth<=metrics.viewport+2,label+' has page-level horizontal overflow: '+JSON.stringify(metrics));
   assert.equal(metrics.direction,'rtl',label+' is not RTL');
   report.checks.push(label+' RTL and viewport fit');
@@ -309,6 +337,18 @@ try{
   await individual.fill('15');
   assert.deepEqual(await scenarioNumbers(),['1','1','1','15','14']);
   await layout('Demand capacity planning');
+  if(mobile){
+    const viewport=await capacityTable.locator('..').evaluate(el=>{
+      el.scrollLeft=-64;
+      if(el.scrollLeft===0)el.scrollLeft=64;
+      const moved=el.scrollLeft!==0;
+      el.scrollLeft=0;
+      return {moved,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth};
+    });
+    assert(viewport.moved&&viewport.scrollWidth>viewport.clientWidth,
+      'Mobile capacity columns are not reachable within the table');
+    report.checks.push('Wide capacity columns can be reached without moving the page');
+  }
   await screenshot('05i-demand-capacity');
   await reportCounts('۱۴۰۲',secondName,firstName);
   assert.equal(await capacityInput.inputValue(),'');
@@ -329,6 +369,17 @@ try{
   report.checks.push('Survey comparison calculates independent demand shares and differences');
   assert.equal(await comparison.getByText(studentNumber,{exact:true}).count(),0);
   await layout('Demand survey comparison');
+  if(mobile){
+    const picker=await comparison.getByTestId('demand-baseline-picker').evaluate(el=>{
+      const control=el.querySelector('select');
+      const outer=el.getBoundingClientRect(),inner=control.getBoundingClientRect();
+      return {bounds:inner.left>=outer.left-1&&inner.right<=outer.right+1,
+        overflow:getComputedStyle(el).overflowX,tabIndex:control.tabIndex};
+    });
+    assert(picker.bounds&&picker.overflow==='hidden'&&picker.tabIndex>=0,
+      'Mobile comparison picker must clip painted text without hiding the select');
+    report.checks.push('Long native option text cannot widen the report or remove keyboard access');
+  }
   if(mobile){
     const comparisonWidth=await comparison.getByLabel('جدول مقایسه تقاضای دروس',{exact:true})
       .evaluate(el=>({width:el.clientWidth,content:el.scrollWidth}));

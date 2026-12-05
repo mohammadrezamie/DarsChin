@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useId,useState} from 'react';
 import type {DemandSurvey} from '../types';
 import {apiRequest} from '../utils/api';
 import {comparisonCandidates,validComparisonReport,compareDemandReports,type ComparisonReport} from '../domain/demand-comparison';
@@ -11,6 +11,7 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
 }){
   const candidates=comparisonCandidates(survey,surveys);
   const [selected,setSelected]=useState('');
+  const baselineId=useId();
   const [revision,setRevision]=useState(0);
   const [result,setResult]=useState<{key:string;report:ComparisonReport|null;error:boolean}|null>(null);
   const target=candidates.find(s=>s.id===selected);
@@ -38,13 +39,18 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
     <h4 className="text-sm font-black">مقایسه نیازسنجی‌ها</h4>
     <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">مقایسه مستقل فرم‌های منتشرشده همین رشته، واحد و مقطع. درصد تقاضا نسبت به پاسخ‌دهندگان همان فرم است، نه کل دانشجویان واجد شرایط. پاسخ‌دهندگان مشترک جمع نمی‌شوند. برای تازه‌سازی هر دو گزارش، ابتدا گزارش فرم جاری را به‌روزرسانی کنید.</p>
     {!candidates.length?<p className="text-xs text-slate-500">فرم منتشرشده دیگری برای مقایسه در این حوزه وجود ندارد.</p>:<>
-      <label className="block text-xs font-bold">فرم مبنای مقایسه
-        <select value={target?.id||''} onChange={e=>{setResult(null);setSelected(e.target.value);}}
-          className="darschin-field mt-1 min-h-11 w-full">
-          <option value="">انتخاب نیازسنجی دیگر</option>
-          {candidates.map(s=><option key={s.id} value={s.id}>{surveyLabel(s)}</option>)}
-        </select>
-      </label>
+      <div>
+        <label htmlFor={baselineId} className="block text-xs font-bold">فرم مبنای مقایسه</label>
+        {/* Bound native option text painting in RTL WebKit without truncating the actual options. */}
+        <div className="mt-1 w-full min-w-0 overflow-hidden rounded-xl focus-within:ring-2 focus-within:ring-teal-600"
+          data-testid="demand-baseline-picker">
+          <select id={baselineId} value={target?.id||''} onChange={e=>{setResult(null);setSelected(e.target.value);}}
+            className="darschin-field min-h-11 w-full min-w-0 truncate">
+            <option value="">انتخاب نیازسنجی دیگر</option>
+            {candidates.map(s=><option key={s.id} value={s.id}>{surveyLabel(s)}</option>)}
+          </select>
+        </div>
+      </div>
       {target&&<button type="button" onClick={()=>{setResult(null);setRevision(n=>n+1);}}
         className="min-h-11 rounded-xl border px-3 text-xs font-bold">به‌روزرسانی گزارش مبنا</button>}
       {target&&!baseline&&!error&&<p role="status" className="text-xs">در حال دریافت گزارش فرم مبنا…</p>}
