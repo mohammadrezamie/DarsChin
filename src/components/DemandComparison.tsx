@@ -47,7 +47,7 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
       </label>
       {target&&<button type="button" onClick={()=>{setResult(null);setRevision(n=>n+1);}}
         className="min-h-11 rounded-xl border px-3 text-xs font-bold">به‌روزرسانی مقایسه</button>}
-      {target&&!result?.report&&!error&&<p role="status" className="text-xs">در حال دریافت گزارش فرم مبنا…</p>}
+      {target&&!baseline&&!error&&<p role="status" className="text-xs">در حال دریافت گزارش فرم مبنا…</p>}
       {error&&<p role="alert" className="text-xs text-rose-700 dark:text-rose-300">گزارش مبنا معتبر یا در دسترس نیست؛ دوباره تلاش کنید.</p>}
       {target&&!valid&&<p role="alert" className="text-xs">گزارش فرم جاری معتبر نیست؛ ابتدا آن را به‌روزرسانی کنید.</p>}
       {valid&&baseline&&<>
