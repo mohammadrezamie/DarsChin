@@ -595,8 +595,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   const toggle=(id:string)=>(ids:string[])=> ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];
   const yearLabel=(entryId:string)=>entryYears.find(y=>y.id===entryId)?.year ?? entryId;
-  const isDemoStudent = role==='student' && typeof window!=='undefined' &&
-    window.location.pathname.startsWith('/demo/');
+  const isDemoStudent = role==='student' && typeof window!=='undefined' && (
+    window.location.pathname==='/demo/student' ||
+    (import.meta.env.VITE_STATIC_PREVIEW==='true' && /^#\/demo\/student(?:\?|$)/.test(window.location.hash))
+  );
   const switchDemoEntryYear=async(entryYearId:string, selectedTrackId:string='')=>{
     if(!isDemoStudent)return;
     setBusy(true);setError('');setSuccess('');
