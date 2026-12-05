@@ -8,10 +8,14 @@ export function scenarioInteger(raw:string,min:number,max:number):number|null{
   const n=Number(normalized);
   return Number.isSafeInteger(n)&&n>=min&&n<=max?n:null;
 }
-export function demandCapacityScenario(report:ComparisonReport,capacity:number,uptake:number){
+export function demandCapacityScenario(report:ComparisonReport,capacity:number,uptake:number,overrides:ReadonlyMap<string,number>=new Map()){
   if(!Number.isSafeInteger(capacity)||capacity<1||capacity>1000||
     !Number.isSafeInteger(uptake)||uptake<0||uptake>100)return null;
   const ids=new Set<string>();
+  const offered=new Set(report.byCourse.map(row=>row.courseId));
+  for(const [id,value] of overrides){
+    if(!offered.has(id)||!Number.isSafeInteger(value)||value<1||value>1000)return null;
+  }
   if(!Number.isSafeInteger(report.participantCount)||report.participantCount<0)return null;
   const rows=[];
   for(const row of report.byCourse){
@@ -20,10 +24,11 @@ export function demandCapacityScenario(report:ComparisonReport,capacity:number,u
     ids.add(row.courseId);
     // Round up to reserve a whole seat; zero uptake always means zero seats.
     const expected=Math.floor(row.count/100)*uptake+Math.ceil((row.count%100)*uptake/100);
-    const groups=Math.ceil(expected/capacity);
-    const seats=groups*capacity;
+    const groupCapacity=overrides.get(row.courseId)??capacity;
+    const groups=Math.ceil(expected/groupCapacity);
+    const seats=groups*groupCapacity;
     if(!Number.isSafeInteger(seats))return null;
-    rows.push({courseId:row.courseId,count:row.count,expected,groups,seats,spare:seats-expected,
+    rows.push({courseId:row.courseId,count:row.count,expected,groups,seats,spare:seats-expected,groupCapacity,
       threshold:row.threshold,thresholdMet:row.threshold===0?null:row.count>=row.threshold});
   }
   rows.sort((a,b)=>b.expected-a.expected||b.count-a.count||a.courseId.localeCompare(b.courseId));

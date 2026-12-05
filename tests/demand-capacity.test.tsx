@@ -37,6 +37,19 @@ describe('explicit course capacity scenarios',()=>{
   expect(demandCapacityScenario({...report,byCourse:[report.byCourse[0],report.byCourse[0]]},30,80)).toBeNull();
   expect(demandCapacityScenario({...report,byCourse:[{...report.byCourse[0],count:101}]},30,80)).toBeNull();
  });
+ it('uses individual course capacity instead of the default only for the selected course',()=>{
+  const result=demandCapacityScenario(report,30,80,new Map([['a',20],['c',12]]))!;
+  expect(result.rows[0]).toMatchObject({courseId:'a',groupCapacity:20,expected:65,groups:4,seats:80,spare:15});
+  expect(result.rows[1]).toMatchObject({courseId:'b',groupCapacity:30,expected:8,groups:1,seats:30,spare:22});
+  expect(result.rows[2]).toMatchObject({courseId:'c',groupCapacity:12,groups:0,seats:0});
+  expect(result.totals).toEqual({expected:73,groups:5,seats:110,spare:37});
+  expect(demandCapacityScenario(report,30,80)?.rows[0].groupCapacity).toBe(30);
+ });
+ it('rejects unknown, fractional, zero and excessive override capacities without a partial plan',()=>{
+  for(const overrides of [new Map([['unknown',20]]),new Map([['a',0]]),new Map([['a',1.5]]),new Map([['a',1001]])]){
+   expect(demandCapacityScenario(report,30,80,overrides)).toBeNull();
+  }
+ });
  it('starts without invented assumptions, clearly warns, and excludes drafts',()=>{
   const render=(s:DemandSurvey)=>renderToStaticMarkup(<DemandCapacityPlanner survey={s} report={report} courseName={id=>id}/>);
   const html=render(survey);expect(html).toContain('ظرفیت هر گروه');expect(html).toContain('پیش‌بینی قطعی ثبت‌نام');expect(html).not.toContain('<table');
