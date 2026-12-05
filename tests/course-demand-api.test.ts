@@ -114,7 +114,7 @@ describe('department course-demand workflow',()=>{
     const opened=await request(app).put(`/api/demand/surveys/${id}/status`).set('Authorization',auth.manager).send({status:'OPEN'});
     expect(opened.status).toBe(200);
     const list=await request(app).get('/api/demand/surveys').set('Authorization',auth.student);
-    expect(list.body.data.some((s:{id:string})=>s.id===id)).toBe(true);
+    expect(list.body.data.find((s:{id:string})=>s.id===id)?.canRespond).toBe(true);
   });
   it('does not expose an otherwise valid survey to students from a different entrance year', async () => {
     const profile = db.studentProfiles.find(p => p.userId === userIds[1])!;
@@ -149,6 +149,22 @@ describe('department course-demand workflow',()=>{
     expect(validEdit.body.data.id).toBe(first.body.data.id);
     expect(db.demandResponses.filter(r=>r.surveyId===id&&r.userId===userIds[1])).toHaveLength(1);
     expect(db.studentProfiles.find(p=>p.userId===userIds[1])?.studentNumber).toBe('1403123456');
+  });
+  it('returns an owned former-cohort response as read-only even while the survey is open',async()=>{
+    const profile=db.studentProfiles.find(p=>p.userId===userIds[1])!;
+    const originalYear=profile.entryYearId;
+    const another=db.entryYears.find(y=>y.id!==originalYear)!;
+    try{
+      profile.entryYearId=another.id;
+      const list=await request(app).get('/api/demand/surveys').set('Authorization',auth.student);
+      expect(list.body.data.find((s:{id:string})=>s.id===id)).toMatchObject({status:'OPEN',canRespond:false});
+      const history=await request(app).get('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student);
+      expect(history.status).toBe(200);
+      expect(history.body.data.userId).toBe(userIds[1]);
+      const rejected=await request(app).put('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student)
+        .send({studentNumber:'1403123456',anticipatedGraduation:'NO',courseIds:[]});
+      expect(rejected.status).toBe(404);
+    }finally{profile.entryYearId=originalYear;}
   });
   it('restricts reports and identity-export even for unrelated administrators',async()=>{
     const denied=await request(app).get(`/api/demand/surveys/${id}/report`).set('Authorization',auth.student);

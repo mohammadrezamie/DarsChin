@@ -29,6 +29,14 @@ type SurveyStats = {
   byCourse:{courseId:string;count:number;threshold:number;meetsSuggestedThreshold:boolean;selfReportedFinalSemester:number}[];
   byQuestion?:{id:string;title:string;kind:string;visibleCount?:number;answeredCount:number;options:{label:string;count:number}[];textAnswersPrivate:boolean}[];
 };
+type ListedSurvey=DemandSurvey & {canRespond?:boolean};
+
+export function studentDemandEditable(survey:ListedSurvey|undefined,now=Date.now()):boolean{
+  return survey?.canRespond===true&&survey.status==='OPEN'&&
+    (!survey.startsAt||Date.parse(survey.startsAt)<=now)&&
+    (!survey.endsAt||Date.parse(survey.endsAt)>=now);
+}
+
 type CourseAssigned = { courseId: string; active?: boolean; trackId?: string | null; course?: Course };
 
 // A new account, role, permission set or department scope must remount this
@@ -45,7 +53,12 @@ export const DemandWorkspace: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
 const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role }) => {
   const { user } = useAuth();
-  const [surveys, setSurveys] = useState<DemandSurvey[]>([]);
+  const [surveys, setSurveys] = useState<ListedSurvey[]>([]);
+  const [windowClock,setWindowClock]=useState(Date.now);
+  useEffect(()=>{
+    const timer=setInterval(()=>setWindowClock(Date.now()),1000);
+    return ()=>clearInterval(timer);
+  },[]);
   const [selectedId, setSelectedId] = useState('');
   const [profile, setProfile] = useState<StudentAcademicProfile | null>(null);
   const [myResponse, setMyResponse] = useState<DemandResponse | null>(null);
@@ -102,6 +115,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [threshold, setThreshold] = useState(15);
 
   const survey = surveys.find(x=>x.id===selectedId);
+  const responseEditable=role==='student'&&studentDemandEditable(survey,windowClock);
   const courseMap = useMemo(()=>new Map(courses.map(c=>[c.id,c])),[courses]);
   const editContextKey=editingSurveyId&&survey?.id===editingSurveyId
     ?editingSurveyId+'|'+survey.curriculumId:'';
@@ -156,11 +170,12 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     // Immediately invalidate visible answers/reports, even if list loading
     // subsequently fails. Never keep a stale form editable during an outage.
     setDetailRevision(value => value + 1);
+    setSurveys(previous=>previous.map(s=>({...s,canRespond:false})));
     saveRequestRef.current.invalidate();
     exportRequestRef.current.invalidate();
     setError('');
     const [list, courseResult, meta, chart] = await Promise.all([
-      apiRequest<DemandSurvey[]>('/api/demand/surveys'),
+      apiRequest<ListedSurvey[]>('/api/demand/surveys'),
       apiRequest<Course[]>('/api/academic/courses'),
       apiRequest<{ academicTerms:Option[]; entryYears:{id:string;year:number;active?:boolean}[]; tracks:Option[];
         universities:Option[];campuses:Option[];degreeLevels:Option[];majors:Option[] }>('/api/academic/all-meta'),
@@ -322,6 +337,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   const submit = async () => {
     if(!survey || !detailReady || busy || survey.status !== 'OPEN')return;
+    if(!studentDemandEditable(survey))return;
     const submittedKey = currentDetailKey;
     const submissionEpoch = saveRequestRef.current.begin();
     const stillCurrent = () => activeDetailKeyRef.current === submittedKey &&
@@ -844,7 +860,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       )}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <h3 className="text-base font-black">{role==='admin'?'پایش نیازسنجی‌ها':'نیازسنجی‌های قابل پاسخ'}</h3>
+        <h3 className="text-base font-black">{role==='admin'?'پایش نیازسنجی‌ها':'نیازسنجی‌ها و سوابق پاسخ'}</h3>
         {!surveys.length && <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">فعلاً نیازسنجی قابل دسترسی وجود ندارد.</p>}
         <div className="mt-3 flex flex-wrap gap-2">{surveys.map(s=><button key={s.id} type="button" disabled={busy} onClick={()=>setSelectedId(s.id)} className={`min-h-11 rounded-xl border px-4 text-xs font-bold ${selectedId===s.id?'border-teal-700 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100':'border-slate-200 dark:border-slate-700'}`}>{s.title} · ورودی {yearLabel(s.entryYearIds[0] || curricula.find(c=>c.id===s.curriculumId)?.entryYearId || '')}{s.trackIds.length?' · گرایش '+(tracks.find(t=>t.id===s.trackIds[0])?.name || s.trackIds[0]):' · مشترک'} · {s.status==='OPEN'?'باز':s.status==='DRAFT'?'پیش‌نویس':s.status==='CLOSED'?'بسته':'آرشیو'}</button>)}</div>
       </section>
@@ -853,16 +869,19 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <h3 className="text-lg font-black">{survey.title}</h3>
           <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">{survey.description || 'این فرم صرفاً برای برآورد تقاضای ترم هدف است.'}</p>
+          {detailReady&&!responseEditable&&<p role="status" className="rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs leading-6 dark:border-slate-700 dark:bg-slate-800">
+            این فرم فقط برای مشاهده سوابق است؛ بازه پاسخ‌دهی یا دسترسی فعلی پرونده اجازه ویرایش نمی‌دهد.
+          </p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-bold">شماره دانشجویی (یک‌بار ثبت می‌شود)
-              <input inputMode="numeric" value={detailReady ? studentNumber : ''} disabled={busy || !detailReady} onChange={e=>setStudentNumber(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700" placeholder="شماره دانشجویی خودت"/>
+              <input inputMode="numeric" value={detailReady ? studentNumber : ''} disabled={busy || !detailReady || !responseEditable} onChange={e=>setStudentNumber(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700" placeholder="شماره دانشجویی خودت"/>
             </label>
             <label className="text-xs font-bold">آیا احتمال می‌دهی در ترم هدف فارغ‌التحصیل شوی؟
-              <select value={detailReady ? graduation : 'UNKNOWN'} disabled={busy || !detailReady} onChange={e=>setGraduation(e.target.value as typeof graduation)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700"><option value="UNKNOWN">هنوز مشخص نیست</option><option value="YES">بله (اظهار من)</option><option value="NO">خیر (اظهار من)</option></select>
+              <select value={detailReady ? graduation : 'UNKNOWN'} disabled={busy || !detailReady || !responseEditable} onChange={e=>setGraduation(e.target.value as typeof graduation)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700"><option value="UNKNOWN">هنوز مشخص نیست</option><option value="YES">بله (اظهار من)</option><option value="NO">خیر (اظهار من)</option></select>
             </label>
           </div>
           <p className="rounded-xl bg-slate-50 p-3 text-xs leading-6 dark:bg-slate-800">
-            مشخصات از پروفایل: ورودی {profile?.entryYearId ? yearLabel(profile.entryYearId) : 'نامشخص'} · {profile?.isTrackSelected?'گرایش انتخاب شده':'گرایش رسمی انتخاب نشده'}.
+            {visibleResponse&&!responseEditable?'مشخصات زمان ثبت پاسخ':'مشخصات از پروفایل'}: ورودی {visibleResponse&&!responseEditable?yearLabel(visibleResponse.snapshot.entryYearId):profile?.entryYearId?yearLabel(profile.entryYearId):'نامشخص'} · {(visibleResponse&&!responseEditable?visibleResponse.snapshot.isTrackSelected:profile?.isTrackSelected)?'گرایش انتخاب شده':'گرایش رسمی انتخاب نشده'}.
             این موارد برای گزارش به مدیر گروه از سمت سرور خوانده می‌شوند.
           </p>
           <h4 className="font-black">کدام درس‌ها را احتمالاً ترم آینده می‌خواهی؟</h4>
@@ -870,14 +889,14 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             {survey.courseIds.map(courseId=>{
               const impacted = downstreamCourseIds(courseId,survey.curriculumId||'',rules).length;
               return <label key={courseId} className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-teal-400 dark:border-slate-700">
-                <input type="checkbox" checked={visibleSelectedCourses.includes(courseId)} disabled={busy||!detailReady||survey.status!=='OPEN'} onChange={()=>setSelectedCourses(toggle(courseId))} className="h-4 w-4"/>
+                <input type="checkbox" checked={visibleSelectedCourses.includes(courseId)} disabled={busy||!detailReady||!responseEditable} onChange={()=>setSelectedCourses(toggle(courseId))} className="h-4 w-4"/>
                 <span className="min-w-0"><span className="block text-sm font-bold">{courseMap.get(courseId)?.name||courseId}</span><span className="text-xs text-slate-500 dark:text-slate-400">{!chartReady?'روابط درسی هنوز بارگذاری نشده‌اند':impacted>0?`بر اساس گراف موجود، به ${impacted} درس بعدی وابستگی دارد (پیشنهاد، نه مجوز)`:'بدون وابستگی مستقیم یا غیرمستقیمِ ثبت‌شده'}</span></span>
               </label>;
             })}
           </div>
           {!!survey.questions?.length&&<DemandQuestionFields
             questions={survey.questions} answers={visibleAnswers}
-            disabled={busy||!detailReady||survey.status!=='OPEN'}
+            disabled={busy||!detailReady||!responseEditable}
             onChange={setAnswers}/>}
           {!!survey.questions?.length&&detailReady&&<div role="status"
             className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs font-bold text-teal-900 dark:border-teal-800 dark:bg-teal-950/30 dark:text-teal-200">
@@ -889,8 +908,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
               }}/>
             </div>}
           </div>}
-          <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-600 dark:text-slate-300">{visibleSelectedCourses.length} درس انتخاب شده · {visibleResponse?'پاسخ قبلی قابل ویرایش است':'اولین پاسخ شما'}</p>
-            <button type="button" disabled={busy||!detailReady||survey.status!=='OPEN'} onClick={()=>void submit()} className="min-h-12 rounded-xl bg-teal-800 px-6 text-sm font-black text-white disabled:opacity-50">{busy?'در حال ذخیره…':'ثبت/به‌روزرسانی درخواست‌ها'}</button>
+          <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-600 dark:text-slate-300">{visibleSelectedCourses.length} درس انتخاب شده · {visibleResponse?(responseEditable?'پاسخ قبلی قابل ویرایش است':'پاسخ قبلی · فقط مشاهده'):(responseEditable?'اولین پاسخ شما':'پاسخ‌دهی در دسترس نیست')}</p>
+            <button type="button" disabled={busy||!detailReady||!responseEditable} onClick={()=>void submit()} className="min-h-12 rounded-xl bg-teal-800 px-6 text-sm font-black text-white disabled:opacity-50">{busy?'در حال ذخیره…':'ثبت/به‌روزرسانی درخواست‌ها'}</button>
           </div>
         </section>
       )}
