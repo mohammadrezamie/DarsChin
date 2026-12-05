@@ -24,6 +24,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function visible(locator,label){
   await locator.waitFor({state:'visible',timeout:20000});
   report.checks.push(label);
+  console.log('PASS: '+label);
 }
 async function layout(label){
   const metrics=await page.evaluate(()=>({
@@ -73,9 +74,9 @@ try{
   await screenshot('01-landing');
   if(mobile){
     await page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true}).click();
-    await visible(page.getByRole('navigation',{name:'منوی اصلی صفحه'}),'Mobile landing navigation opens');
+    await visible(page.getByRole('dialog',{name:'منوی اصلی صفحه'}),'Mobile landing navigation opens');
     await page.getByRole('button',{name:'بستن منوی اصلی',exact:true}).click();
-    await page.getByRole('navigation',{name:'منوی اصلی صفحه'}).waitFor({state:'hidden'});
+    await page.getByRole('dialog',{name:'منوی اصلی صفحه'}).waitFor({state:'hidden'});
     report.checks.push('Mobile landing navigation closes');
   }
   await page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}).click();
