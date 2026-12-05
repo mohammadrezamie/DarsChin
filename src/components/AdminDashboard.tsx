@@ -796,7 +796,7 @@ export const AdminDashboard: React.FC = () => {
         {activeTab === 'sms-center' && <AdminSmsCenter />}
 
         {/* 14. ACADEMIC POLICY & FINAL SEMESTER SETTINGS */}
-        {activeTab === 'academic-settings' && isSuperAdmin && <AdminAcademicSettings />}
+        {activeTab === 'academic-settings' && isSuperAdmin && <AdminAcademicSettings demo={isBrowserDemo||import.meta.env.VITE_STATIC_PREVIEW==='true'} />}
 
         {/* 15. USERS */}
         {activeTab === 'users' && isSuperAdmin && <UserManagement />}

@@ -18,6 +18,7 @@ import {
   HelpCircle,
   GraduationCap,
 } from 'lucide-react';
+import { StudentScopeCorrectionPanel } from './StudentScopeCorrectionPanel';
 import { AcademicPolicySettings, AcademicLimitInfo } from '../types';
 import { apiRequest } from '../utils/api';
 
@@ -30,7 +31,7 @@ interface StudentOverviewItem {
   limits: AcademicLimitInfo;
 }
 
-export const AdminAcademicSettings: React.FC = () => {
+export const AdminAcademicSettings: React.FC<{demo?:boolean}> = ({demo=false}) => {
   const [settings, setSettings] = useState<AcademicPolicySettings | null>(null);
   const [students, setStudents] = useState<StudentOverviewItem[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -41,9 +42,11 @@ export const AdminAcademicSettings: React.FC = () => {
   const [overrideNotes, setOverrideNotes] = useState('');
   const [overrideStatus, setOverrideStatus] = useState<boolean | null>(null);
   const [savingOverride, setSavingOverride] = useState(false);
+  const [correctionStudent,setCorrectionStudent]=useState<StudentOverviewItem|null>(null);
 
   const fetchData = async () => {
     setLoading(true);
+    setCorrectionStudent(null);
     const [settingsRes, studentsRes] = await Promise.all([
       apiRequest<AcademicPolicySettings>('/api/admin/academic-settings'),
       apiRequest<StudentOverviewItem[]>('/api/admin/students-overview'),
@@ -367,6 +370,10 @@ export const AdminAcademicSettings: React.FC = () => {
                       >
                         مجوز کمیسیون / دستی
                       </button>
+                      {s.profile&&!demo&&<button type="button" onClick={()=>setCorrectionStudent(s)}
+                        className="mt-2 block min-h-11 rounded-lg border border-slate-300 px-2 text-xs font-bold dark:border-slate-700">
+                        اصلاح اطلاعات اولیه پرونده
+                      </button>}
                     </td>
                   </tr>
                 );
@@ -375,6 +382,12 @@ export const AdminAcademicSettings: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {correctionStudent?.profile&&!demo&&<StudentScopeCorrectionPanel key={correctionStudent.userId}
+        profile={correctionStudent.profile} studentName={correctionStudent.name}
+        onClose={()=>setCorrectionStudent(null)} onCorrected={()=>{
+          setCorrectionStudent(null);setMessage({type:'success',text:'اصلاح پرونده تأیید شد.'});void fetchData();
+        }}/>}
 
       {/* Override Modal */}
       {selectedStudentForOverride && (
