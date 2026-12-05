@@ -7,6 +7,7 @@ import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
+import { demandChartCourseIds } from '../../src/domain/demand-catalog';
 
 export const demandRouter = Router();
 demandRouter.use(authenticate);
@@ -107,8 +108,7 @@ function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean):
     return 'ورودی یا گرایش خارج از حوزهٔ چارت است.';
   }
   // Cohort-specific chart; track-specific courses require the chosen track.
-  const availableIds = new Set(db.curriculumCourses.filter(cc => cc.curriculumId === curriculum.id &&
-    cc.active !== false && (!cc.trackId || x.trackIds.includes(cc.trackId))).map(cc => cc.courseId));
+  const availableIds = demandChartCourseIds(db.curriculumCourses, curriculum.id, x.trackIds);
   if (!x.courseIds.length || new Set(x.courseIds).size !== x.courseIds.length ||
       x.courseIds.some(id => !availableIds.has(id) || !db.courses.some(c => c.id === id && c.active)) ||
       Object.keys(x.recommendedMinimumByCourse).some(id => !x.courseIds.includes(id))) {
