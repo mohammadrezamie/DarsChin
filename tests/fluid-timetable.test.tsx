@@ -68,6 +68,14 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
     expect(html).toContain(unknown.title);
   });
 
+  it('exposes the horizontally scrollable desktop grid as a named keyboard stop', () => {
+    const html = renderToStaticMarkup(<FluidWeekTimetable entries={[a]} onRemove={() => {}} />);
+    const grid = html.match(/<div[^>]*aria-label="برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰"[^>]*>/)?.[0] ?? '';
+    expect(grid).toContain('role="region"');
+    expect(grid).toContain('tabindex="0"');
+    expect(grid).toContain('focus-visible:');
+  });
+
   it('keeps undated, incomplete and out-of-range classes visible outside the grid', () => {
     const unknown = { id: 'unknown', title: 'پروژه', day: 'نامشخص', start: '', end: '' };
     const before = { id: 'before', title: 'کلاس زودهنگام', day: 'شنبه', start: '06:30', end: '08:30' };

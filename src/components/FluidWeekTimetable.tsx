@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { CompactMobileTimetable } from './CompactMobileTimetable';
 import { Clock3, AlertTriangle } from 'lucide-react';
 import { CLASS_WEEKDAYS, clockMinutes, normalizedClassDay } from '../domain/plan-conflicts';
@@ -87,6 +87,30 @@ export const FluidWeekTimetable: React.FC<{
   entries: TimedClass[];
   onRemove?: (id: string) => void;
 }> = ({ entries, onRemove }) => {
+  const timetable = useRef<HTMLDivElement>(null);
+  const mobileGrid = useRef<HTMLDivElement>(null);
+  const desktopGrid = useRef<HTMLDivElement>(null);
+  const focusedRemoval = useRef<string | null>(null);
+  useEffect(() => {
+    const id = focusedRemoval.current;
+    if (id === null || entries.some(item => item.id === id)) return;
+    focusedRemoval.current = null;
+    // Wait for a confirmed removal; never move focus from another control.
+    if (document.activeElement !== document.body) return;
+    const mobileTab = mobileGrid.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    const target = desktopGrid.current?.getClientRects().length ? desktopGrid.current : mobileTab;
+    if (target?.getClientRects().length) target.focus({ preventScroll: true });
+  }, [entries]);
+
+  const removeOffering = (id: string) => {
+    const active = document.activeElement;
+    focusedRemoval.current = active instanceof HTMLButtonElement && timetable.current?.contains(active) ? id : null;
+    onRemove?.(id);
+  };
+  const cancelFocusRestore = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (event.relatedTarget) focusedRemoval.current = null;
+  };
+
   const placed = useMemo(() => placeTimedClasses(entries), [entries]);
   const compactBlocks = placed.filter(item => item.height <= MIN_INLINE_REMOVE_HEIGHT);
   const unscheduled = entries.filter(item => !isClassPlottable(item));
@@ -96,14 +120,14 @@ export const FluidWeekTimetable: React.FC<{
   }));
   const canvasHeight = (CLASS_END_MINUTE - CLASS_START_MINUTE) / 60 * HOUR_HEIGHT;
   return (
-    <div dir="rtl" className="space-y-4">
+    <div ref={timetable} dir="rtl" className="space-y-4" onBlurCapture={cancelFocusRestore}>
       <div className="print:hidden flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-xs leading-6 text-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
         <Clock3 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
         بازهٔ نمایش: ۰۷:۰۰ تا ۲۰:۰۰. جای هر کلاس دقیقاً بر اساس ساعت شروع و پایان واقعی تعیین می‌شود؛ کلاس‌های بی‌زمان یا خارج از این محدوده پایین جدول می‌آیند.
       </div>
       {/* A compact, keyboard-accessible agenda is the default on mobile. */}
-      <div className="md:hidden print:hidden">
-        <CompactMobileTimetable days={agendaDays} canvasHeight={canvasHeight} hourHeight={HOUR_HEIGHT} onRemove={onRemove} />
+      <div ref={mobileGrid} className="md:hidden print:hidden">
+        <CompactMobileTimetable days={agendaDays} canvasHeight={canvasHeight} hourHeight={HOUR_HEIGHT} onRemove={onRemove ? removeOffering : undefined} />
       </div>
 
       {onRemove && compactBlocks.length > 0 && (
@@ -118,7 +142,7 @@ export const FluidWeekTimetable: React.FC<{
                   <strong className="block">{item.title}</strong>
                   <span>{normalizeClassDay(item.day)} · <bdi dir="ltr">{item.start}–{item.end}</bdi>{item.subtitle && ` · ${item.subtitle}`}</span>
                 </div>
-                <button type="button" onClick={() => onRemove(item.id)}
+                <button type="button" onClick={() => removeOffering(item.id)}
                   className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300"
                   aria-label={`حذف ${item.title} از برنامه`}>حذف</button>
               </li>
@@ -128,8 +152,8 @@ export const FluidWeekTimetable: React.FC<{
       )}
 
       {/* Desktop: all seven days on a continuous exact-minute ruler. */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block print:hidden"
-        aria-label="برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰">
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block print:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+        ref={desktopGrid} role="region" tabIndex={0} aria-label="برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰">
         <div className="flex min-w-[1120px] gap-1.5">
           <div className="w-[72px] shrink-0 bg-slate-50/60 dark:bg-slate-800/20">
             <div className="flex h-12 items-center justify-start border-b border-slate-200 pr-2 text-xs font-bold dark:border-slate-700">ساعت</div>
@@ -161,7 +185,7 @@ export const FluidWeekTimetable: React.FC<{
                     <div className="truncate font-extrabold">{item.title}</div>
                     {item.height > 35 && <div dir="ltr" className="mt-0.5 text-right font-mono text-[10px]">{item.start}–{item.end}</div>}
                     {item.height > 60 && item.subtitle && <div className="mt-0.5 truncate text-[10px] opacity-80">{item.subtitle}</div>}
-                    {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" onClick={() => onRemove(item.id)}
+                    {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" onClick={() => removeOffering(item.id)}
                       className="mt-1 rounded bg-white/70 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800"
                       aria-label={`حذف ${item.title} از برنامه`}>حذف</button>}
                   </div>
@@ -208,7 +232,7 @@ export const FluidWeekTimetable: React.FC<{
                     </span>
                   )}
                 </div>
-                {onRemove && <button type="button" onClick={() => onRemove(item.id)} className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 dark:text-rose-300 print:hidden">حذف</button>}
+                {onRemove && <button type="button" onClick={() => removeOffering(item.id)} className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 dark:text-rose-300 print:hidden">حذف</button>}
               </div>
             ))}
           </div>
