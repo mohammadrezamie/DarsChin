@@ -57,7 +57,23 @@ export async function apiRequest<T = any>(
     const { browserDemoRequest } = await import('../demo/mock-api');
     return browserDemoRequest<T>(endpoint, options);
   }
-  if (staticPreview) {
+  return requestLiveApi<T>(endpoint, options);
+}
+
+export function isHostedAdminDemoEntry(): boolean {
+  return import.meta.env.VITE_STATIC_PREVIEW !== 'true' && typeof window !== 'undefined' &&
+    window.location.pathname.replace(/\/$/, '') === '/demo/admin';
+}
+
+/** The hosted demo gate needs real session identity, never synthetic roles. */
+export function refreshHostedAdminDemoSession<T>(): Promise<ApiResponse<T>> {
+  if (!isHostedAdminDemoEntry()) return Promise.resolve({ success: false, error: 'آدرس درخواست نامعتبر است.' });
+  // This is the only live request explicitly needed before the fake workspace mounts.
+  return requestLiveApi<T>('/api/auth/me', {});
+}
+
+async function requestLiveApi<T>(endpoint: string, options: RequestInit): Promise<ApiResponse<T>> {
+  if (import.meta.env.VITE_STATIC_PREVIEW === 'true') {
     return { success: false, error: 'این صفحه فقط پیش‌نمایش است؛ سرویس واقعی در GitHub Pages فعال نیست.' };
   }
 

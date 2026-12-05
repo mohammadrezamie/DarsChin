@@ -4,7 +4,7 @@ Use this English guide for current repository navigation. The [historical docume
 
 ## Try DarsChin
 
-- [Open the public frontend](https://dars-chin.vercel.app/), then use the student demo, admin demo, or sample planner linked from the [README](../README.md#frontend-demo).
+- [Open the public frontend](https://dars-chin.vercel.app/) for the student demo or sample planner. The hosted administrator demo requires an authorized admin session; use the [isolated static build](GITHUB_PAGES_PREVIEW_FA.md#local-build) for a synthetic, account-free admin walkthrough.
 - [Read the pilot scope and test plan](PILOT_LAUNCH_FA.md). Demo records and eligibility outcomes are synthetic, and manual registration guidance is not enrollment.
 - [Build the isolated GitHub Pages demo](GITHUB_PAGES_PREVIEW_FA.md) when you need a frontend preview without a real API.
 

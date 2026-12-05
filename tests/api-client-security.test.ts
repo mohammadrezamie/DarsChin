@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest, API_TIMEOUT_MS, getStoredToken, isInternalApiPath, setStoredToken, TOKEN_STORAGE_KEY } from '../src/utils/api';
+import { apiRequest, API_TIMEOUT_MS, getStoredToken, isInternalApiPath, refreshHostedAdminDemoSession, setStoredToken, TOKEN_STORAGE_KEY } from '../src/utils/api';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -43,6 +44,30 @@ describe('same-origin API client security and resiliency', () => {
     expect(options.credentials).toBe('same-origin');
     expect(new Headers(options.headers).get('Authorization')).toBe('Bearer safe-token');
     expect(new Headers(options.headers).has('Content-Type')).toBe(false);
+  });
+
+  it('checks only the real session on the hosted admin demo entry, not other demos or the Pages build', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ success: true, data: { id: 'manager-fixture' } }));
+    const stored = vi.fn().mockReturnValue('fixture-token');
+    vi.stubGlobal('localStorage', { getItem: stored });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('VITE_STATIC_PREVIEW', 'false');
+    vi.stubGlobal('window', { location: { pathname: '/demo/student' } });
+    expect((await refreshHostedAdminDemoSession()).success).toBe(false);
+    expect(stored).not.toHaveBeenCalled();
+    vi.stubGlobal('window', { location: { pathname: '/demo/admin' } });
+    vi.stubEnv('VITE_STATIC_PREVIEW', 'true');
+    expect((await refreshHostedAdminDemoSession()).success).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(stored).not.toHaveBeenCalled();
+    vi.stubEnv('VITE_STATIC_PREVIEW', 'false');
+    expect((await refreshHostedAdminDemoSession()).success).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [path, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe('/api/auth/me');
+    expect(options.method ?? 'GET').toBe('GET');
+    expect(options.cache).toBe('no-store');
+    expect(new Headers(options.headers).get('Authorization')).toBe('Bearer fixture-token');
   });
 
   it('adds the JSON content type for JSON bodies, without overwriting explicit headers', async () => {
