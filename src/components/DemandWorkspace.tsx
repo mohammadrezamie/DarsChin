@@ -693,10 +693,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   return (
     <div className="darschin-page space-y-5" dir="rtl">
-      <div className="rounded-2xl border border-teal-200 bg-gradient-to-l from-teal-50 to-white p-5 dark:border-teal-950 dark:from-teal-950/50 dark:to-slate-900">
+      <div className="dc-workspace-hero dc-workspace-section rounded-2xl border p-5" data-tone="aqua">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-xl font-black text-slate-950 dark:text-white"><ClipboardList className="h-6 w-6 text-teal-800 dark:text-teal-300"/> نیازسنجی دروس ترم آینده</h2>
+            <h2 className="flex items-center gap-2 text-xl font-black text-slate-950 dark:text-white"><span className="dc-workspace-icon" data-tone="aqua"><ClipboardList className="h-6 w-6" aria-hidden="true"/></span> نیازسنجی دروس ترم آینده</h2>
             <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">
               {role==='student'?'درس‌های موردنیازت را درخواست کن؛ مشخصات پرونده‌ات دوباره پرسیده نمی‌شود.':'نیازسنجی مستقل برای مدیر گروه؛ آمار تقاضا و ریزگزارش امن دانشجویان.'}
             </p>

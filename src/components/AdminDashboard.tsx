@@ -1,3 +1,4 @@
+import {workspaceTone} from '../domain/workspace-tone';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Core Admin & Educational Management Dashboard
 // ============================================================================
@@ -286,11 +287,11 @@ export const AdminDashboard: React.FC = () => {
                   type="button"
                   onClick={() => selectTab(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${active
-                    ? 'bg-teal-800 text-white shadow-sm shadow-teal-950/20'
+                  data-tone={workspaceTone(item.id)} className={`dc-workspace-tab flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${active
+                    ? 'bg-teal-50 text-teal-900 dark:bg-teal-950 dark:text-teal-200'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}
                 >
-                  <ItemIcon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+                  <span data-tone={workspaceTone(item.id)} className="dc-workspace-icon"><ItemIcon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" /></span>
                   <span className="flex-1">{item.label}</span>
                   {active && <ChevronLeft aria-hidden="true" className="h-4 w-4" />}
                 </button>
@@ -304,23 +305,23 @@ export const AdminDashboard: React.FC = () => {
 
   return (
     <div dir="rtl" className="darschin-page darschin-admin space-y-5">
-      <header className="relative overflow-hidden rounded-[1.25rem] border border-teal-300/10 bg-[#101c33] px-3.5 py-3.5 text-white shadow-lg shadow-slate-950/10 sm:px-6 sm:py-5">
-        <div aria-hidden="true" className="pointer-events-none absolute -left-12 -top-32 h-72 w-72 rounded-full bg-teal-600/15 blur-3xl" />
+      <header className="dc-workspace-hero relative overflow-hidden rounded-[1.25rem] border px-3.5 py-3.5 sm:px-6 sm:py-5">
+
         <div className="relative flex flex-col justify-between gap-3 sm:flex-row sm:items-end sm:gap-5">
           <div className="max-w-2xl">
-            <div className="mb-1.5 inline-flex items-center gap-2 text-[11px] font-bold text-teal-200 sm:mb-3">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10">
+            <div className="mb-1.5 inline-flex items-center gap-2 text-[11px] font-bold text-teal-800 dark:text-teal-200 sm:mb-3">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg dc-workspace-icon" data-tone="violet">
                 <Shield aria-hidden="true" className="h-4 w-4" />
               </span>
               سامانهٔ مدیریت آموزشی
             </div>
             <h1 className="text-xl font-extrabold leading-relaxed tracking-tight sm:text-2xl">مرکز مدیریت درس‌چین</h1>
-            <p className="mt-2 hidden max-w-xl text-sm leading-7 text-slate-300 sm:block">
+            <p className="mt-2 hidden max-w-xl text-sm leading-7 text-slate-600 dark:text-slate-300 sm:block">
               {demandOnly
                 ? 'برنامه‌ریزی تقاضای دروس و گزارش‌های حوزهٔ تعیین‌شده توسط مدیر ارشد.'
                 : 'داده‌های آموزشی، ساختار دانشگاه، ارائه‌های ترمی و پشتیبانی در یک محیط منظم.'}
             </p>
-            <span className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-teal-100 sm:mt-3 sm:px-3 sm:text-xs">
+            <span className="mt-2 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-[11px] font-bold text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-200 sm:mt-3 sm:px-3 sm:text-xs">
               <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
               {isBrowserDemo ? 'نمایش آزمایشی، بدون سرور' : demandOnly ? 'محدودهٔ مدیر گروه' : 'پنل مدیریتی'}
               {isSuperAdmin ? ' · مدیر ارشد' : ''}
@@ -331,7 +332,7 @@ export const AdminDashboard: React.FC = () => {
               type="button"
               onClick={fetchStats}
               disabled={loadingStats}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl dc-primary-action px-4 text-sm font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 disabled:opacity-50"
             >
               <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loadingStats ? 'animate-spin' : ''}`} />
               <span>به‌روزرسانی</span>
@@ -343,7 +344,7 @@ export const AdminDashboard: React.FC = () => {
       {/* On a long admin table, the old header-only drawer trigger scrolled away.
           Keep workspace switching reachable, with the actual section labelled. */}
       <div aria-label="ناوبری سریع مدیریت"
-        className={`sticky z-30 flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-2 py-2 shadow-sm backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 lg:hidden print:hidden ${isBrowserDemo ? 'top-0' : 'top-[68px]'}`}>
+        className={`dc-workspace-nav sticky z-30 flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-2 py-2 shadow-sm backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 lg:hidden print:hidden ${isBrowserDemo ? 'top-0' : 'top-[68px]'}`}>
         <button
           ref={menuTriggerRef}
           type="button"
@@ -402,7 +403,7 @@ export const AdminDashboard: React.FC = () => {
 
         <section aria-label="محتوای مدیریت" className="min-w-0 space-y-4">
           <ContextualHelp key={activeTab} audience="admin" content={adminSectionHelp(activeTab)} />
-          <div className="darschin-admin-panel flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+          <div className="dc-workspace-section darschin-admin-panel flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5" data-tone={workspaceTone(activeTab)}>
             <div>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">مدیریت / {navGroups.find(group => group.items.some(item => item.id === activeTab))?.title}</p>
               <h2 ref={sectionHeadingRef} tabIndex={-1} className="mt-1 rounded-lg text-xl font-black leading-relaxed text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-white">{activeNavigation?.label}</h2>

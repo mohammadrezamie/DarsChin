@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-BRAND-CONCEPTS-20261206: Conceptual Persian wordmark exploration
+
+Owner requested multiple conceptually distinct logo alternatives for selection, including bespoke Persian lettering that expresses arranging courses. The existing vector icon is provisional and must not be presented as the final identity. Explore legible custom letterforms, an integrated book/course-grid concept and an abstract arrangement mark; present choices to the owner before replacement. Visual identity design is delegated. Related [#294](https://github.com/mohammadrezamie/DarsChin/issues/294) and PR #295. In parallel, the workspace refinement adds categorical color, shared glass navigation and new dark-mode browser captures; pending exact-head verification.
+
 ## OWN-LIQUID-GLASS-20261206: Expressive visual identity
 
 Owner requested a more colorful, premium design, distinctive Persian typography and a proper logo, with Apple-inspired Liquid Glass as the visual direction. Text-free GPT Image artwork and frame animation may be used when useful; do not make assets a prerequisite for readable UI. The proposed follow-up on #294 / PR #295 adds reusable optical glass, violet/aqua/blue feature accents, a new original vector mark shared by navigation and PWA, and refined variable-font hierarchy. Keeps opaque data surfaces, accessibility fallbacks and restrained motion. No new font binary or generated raster artwork added in this slice. Pending exact-SHA tests and visual approval.

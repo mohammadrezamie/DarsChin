@@ -33,14 +33,14 @@ export const StudentJourneyStepper: React.FC<Props> = ({
   const limit = academicLimits?.effectiveMaxUnits;
   return (
     <section aria-label="مسیر گام‌به‌گام آماده‌سازی انتخاب واحد" dir="rtl"
-      className="dc-stepper overflow-hidden rounded-[1.35rem] border border-emerald-200 bg-white p-3.5 shadow-sm dark:border-emerald-950 dark:bg-slate-900 sm:p-5">
+      className="dc-stepper dc-workspace-hero overflow-hidden rounded-[1.35rem] border border-emerald-200 bg-white p-3.5 shadow-sm dark:border-emerald-950 dark:bg-slate-900 sm:p-5">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
             راهنمای انتخاب واحد · مرحلهٔ {(step + 1).toLocaleString('fa-IR')} از ۷
           </p>
           <h2 className="mt-1 flex items-center gap-1.5 text-base font-extrabold text-slate-950 dark:text-white sm:text-lg">
-            <GraduationCap aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-700" /> {current.title}
+            <GraduationCap aria-hidden="true" className="h-5 w-5 shrink-0 text-teal-800 dark:text-teal-200" /> {current.title}
           </h2>
           <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">{current.description}</p>
         </div>
@@ -90,7 +90,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
         </button>}
         {step < 6 ? <button type="button" disabled={busy || (step === 0 && (!hasProfile || !hasCurriculum)) || (step === 2 && !academicLimits) || (step === 4 && wishlistCount === 0) || (step === 5 && selectedGroupCount === 0)}
           onClick={() => onStep(step + 1)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50">
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl dc-primary-action px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50">
           {busy ? 'در حال ذخیره…' : step === 0 ? 'پرونده‌ام را بررسی و تأیید کردم' :
             step === 1 ? 'سوابق ثبت‌شده را بررسی کردم' : step === 2 ? 'شرایط را دیدم؛ پیشنهادها' :
             step === 3 ? 'انتخاب درس‌ها' : step === 4 ? 'اولویت استاد و صف ثبت' : 'مرور صف ثبت'}

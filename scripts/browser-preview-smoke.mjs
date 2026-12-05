@@ -161,6 +161,10 @@ try{
   }else await visible(page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'}),'Student desktop navigation');
   await layout('Student workspace');
   await screenshot('03-student');
+  await selectTheme('dark');
+  await layout('Dark student workspace');
+  await screenshot('03b-student-dark');
+  await selectTheme('light');
   await page.getByRole('button',{name:'بازنشانی دمو',exact:true}).click();
   const confirm=page.getByRole('alertdialog',{name:'تأیید بازنشانی'});
   await visible(confirm,'Demo reset requires confirmation');
@@ -180,6 +184,10 @@ try{
   }else await visible(page.getByRole('complementary',{name:'ناوبری دسکتاپ مدیریت'}),'Admin desktop navigation');
   await layout('Admin workspace');
   await screenshot('05-admin');
+  await selectTheme('dark');
+  await layout('Dark admin workspace');
+  await screenshot('05a-admin-dark');
+  await selectTheme('light');
   // Open the two synthetic common surveys through the real admin UI.
   await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
   await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Admin demand workspace');
