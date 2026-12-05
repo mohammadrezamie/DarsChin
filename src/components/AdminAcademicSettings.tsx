@@ -19,6 +19,7 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import { StudentScopeCorrectionPanel } from './StudentScopeCorrectionPanel';
+import { StudentEquivalencePanel } from './StudentEquivalencePanel';
 import { AcademicPolicySettings, AcademicLimitInfo } from '../types';
 import { apiRequest } from '../utils/api';
 
@@ -43,10 +44,12 @@ export const AdminAcademicSettings: React.FC<{demo?:boolean}> = ({demo=false}) =
   const [overrideStatus, setOverrideStatus] = useState<boolean | null>(null);
   const [savingOverride, setSavingOverride] = useState(false);
   const [correctionStudent,setCorrectionStudent]=useState<StudentOverviewItem|null>(null);
+  const [equivalenceStudent,setEquivalenceStudent]=useState<StudentOverviewItem|null>(null);
 
   const fetchData = async () => {
     setLoading(true);
     setCorrectionStudent(null);
+    setEquivalenceStudent(null);
     const [settingsRes, studentsRes] = await Promise.all([
       apiRequest<AcademicPolicySettings>('/api/admin/academic-settings'),
       apiRequest<StudentOverviewItem[]>('/api/admin/students-overview'),
@@ -370,9 +373,13 @@ export const AdminAcademicSettings: React.FC<{demo?:boolean}> = ({demo=false}) =
                       >
                         مجوز کمیسیون / دستی
                       </button>
-                      {s.profile&&!demo&&<button type="button" onClick={()=>setCorrectionStudent(s)}
+                      {s.profile&&!demo&&<button type="button" onClick={()=>{setEquivalenceStudent(null);setCorrectionStudent(s);}}
                         className="mt-2 block min-h-11 rounded-lg border border-slate-300 px-2 text-xs font-bold dark:border-slate-700">
                         اصلاح اطلاعات اولیه پرونده
+                      </button>}
+                      {s.profile?.curriculumId&&!demo&&<button type="button" onClick={()=>{setCorrectionStudent(null);setEquivalenceStudent(s);}}
+                        className="mt-2 block min-h-11 rounded-lg border border-slate-300 px-2 text-xs font-bold dark:border-slate-700">
+                        بررسی معادل‌سازی دروس
                       </button>}
                     </td>
                   </tr>
@@ -388,6 +395,10 @@ export const AdminAcademicSettings: React.FC<{demo?:boolean}> = ({demo=false}) =
         onClose={()=>setCorrectionStudent(null)} onCorrected={()=>{
           setCorrectionStudent(null);setMessage({type:'success',text:'اصلاح پرونده تأیید شد.'});void fetchData();
         }}/>}
+
+      {equivalenceStudent?.profile?.curriculumId&&!demo&&<StudentEquivalencePanel key={equivalenceStudent.userId}
+        userId={equivalenceStudent.userId} sourceId={equivalenceStudent.profile.curriculumId}
+        studentName={equivalenceStudent.name} onClose={()=>setEquivalenceStudent(null)}/>}
 
       {/* Override Modal */}
       {selectedStudentForOverride && (

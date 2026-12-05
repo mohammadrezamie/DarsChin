@@ -42,3 +42,12 @@ export const recordEquivalenceReviewSchema=courseEquivalenceReviewSchema.extend(
   expectedPlan:z.string().regex(/^[a-f0-9]{64}$/),
   disposition:z.enum(['REFER_FOR_ACADEMIC_REVIEW','DECLINE_PROPOSAL']),
 }).strict();
+
+// Audit data may predate the current application; never expose raw details.
+export const equivalenceAuditDetailsSchema=recordEquivalenceReviewSchema.omit({expectedPlan:true}).extend({
+  sourceCurriculumId:z.string().min(1).max(150),
+  sourceVersion:z.string().min(1).max(150),
+  targetVersion:z.string().min(1).max(150),
+  plan:z.string().regex(/^[a-f0-9]{64}$/),
+  creditsGranted:z.literal(0),
+}).strict();
