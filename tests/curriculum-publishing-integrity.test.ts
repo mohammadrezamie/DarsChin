@@ -248,3 +248,66 @@ describe('Published curriculum identity and deletion protection',()=>{
     expect(db.curricula.find(c=>c.id===sourceId)).toEqual(other);
   });
 });
+
+describe('Guarded curriculum replacement',()=>{
+  function fixture(){
+    attach();
+    const source=db.curricula.find(c=>c.id===sourceId)!;
+    const scope={universityId:source.universityId,campusId:source.campusId,
+      degreeLevelId:source.degreeLevelId,majorId:source.majorId,entryYearId:source.entryYearId};
+    const matches=(p:typeof scope)=>Object.entries(scope).every(([key,value])=>p[key as keyof typeof scope]===value);
+    db.data.studentProfiles=db.studentProfiles.filter(p=>!matches(p));
+    db.data.demandSurveys=db.demandSurveys.filter(s=>s.curriculumId!==sourceId&&s.curriculumId!==draftId&&
+      !(s.universityId===scope.universityId&&s.campusId===scope.campusId&&s.degreeLevelId===scope.degreeLevelId&&
+        s.majorId===scope.majorId&&s.entryYearIds.includes(scope.entryYearId)));
+    return scope;
+  }
+  const replace=()=>put({status:'active',replaceActiveId:sourceId});
+  it('archives the expected active chart and publishes the draft in one write, retaining source records',async()=>{
+    fixture();
+    const links=structuredClone(db.curriculumCourses),rules=structuredClone(db.academicRules);
+    const save=vi.spyOn(db,'save');
+    expect((await replace()).status).toBe(200);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(db.curricula.find(c=>c.id===sourceId)?.status).toBe('archived');
+    expect(db.curricula.find(c=>c.id===draftId)?.status).toBe('active');
+    expect(db.curriculumCourses).toEqual(links);
+    expect(db.academicRules).toEqual(rules);
+    expect(db.auditLogs.at(-1)).toMatchObject({action:'CURRICULUM_REPLACED',entityId:draftId});
+  });
+  it('rejects stale source IDs, invalid replacement mode and implicit replacement',async()=>{
+    fixture();
+    expect((await put({status:'active',replaceActiveId:'stale-source'})).status).toBe(409);
+    expect((await put({status:'draft',replaceActiveId:sourceId})).status).toBe(400);
+    expect((await put({status:'active',replaceActiveId:sourceId,version:'changed'})).status).toBe(400);
+    expect((await put({status:'active'})).status).toBe(409);
+    expect(db.curricula.find(c=>c.id===sourceId)?.status).toBe('active');
+  });
+  it('blocks replacement for a cohort with student records',async()=>{
+    const scope=fixture();
+    db.studentProfiles.push({...scope,userId:'synthetic-replacement-student',isTrackSelected:false,
+      desiredTrackIds:[],updatedAt:new Date().toISOString()});
+    const before=structuredClone(db.data);
+    expect((await replace()).status).toBe(409);
+    expect(db.data).toEqual(before);
+  });
+  it('blocks an open legacy survey scoped to the cohort even without a curriculum ID',async()=>{
+    const scope=fixture();
+    db.demandSurveys.push({id:'synthetic-replacement-survey',title:'Synthetic',description:'',
+      targetTermId:'synthetic-term',universityId:scope.universityId,campusId:scope.campusId,
+      degreeLevelId:scope.degreeLevelId,majorId:scope.majorId,entryYearIds:[scope.entryYearId],trackIds:[],
+      courseIds:[],recommendedMinimumByCourse:{},status:'OPEN',createdBy:'synthetic-publisher',
+      createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+    expect((await replace()).status).toBe(409);
+    expect(db.curricula.find(c=>c.id===sourceId)?.status).toBe('active');
+  });
+  it('restores both versions and the audit log on a failed write',async()=>{
+    fixture();
+    const before=structuredClone(db.data);
+    vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('synthetic replacement failure');});
+    const result=await replace();
+    expect(result.status).toBe(503);
+    expect(JSON.stringify(result.body)).not.toContain('synthetic replacement failure');
+    expect(db.data).toEqual(before);
+  });
+});
