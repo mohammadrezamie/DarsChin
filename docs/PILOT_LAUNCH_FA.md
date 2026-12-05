@@ -9,11 +9,11 @@
 | Route | Purpose |
 | --- | --- |
 | `/demo/student` | Synthetic student workspace: plan, transcript, recommendations, support, and import examples |
-| `/demo/admin` | Synthetic administrator workspace: sample records, search, and import review |
+| `/demo/admin` | Synthetic administrator workspace: sample records, search, and import review. Production-style builds require an authorized administrator session. |
 | `/demo` | Simple planner and timetable collision examples |
 | `/login` | Real server-backed login, with separate links to the demo |
 
-The demo uses synthetic data in the current browser's `localStorage`, without real credentials, JWTs, SMS, or live API calls. Resetting the demo clears its local state. Demo roles have no server privileges. Unimplemented operations must fail explicitly; do not treat demo responses as evidence of live authentication, policy enforcement, or Educationalyar access.
+The demo's records stay synthetic in the current browser's `localStorage`. The real application checks the session before allowing its hosted admin demo; the [isolated static build](GITHUB_PAGES_PREVIEW_FA.md#local-build) can simulate administrator tools without any server account, token, SMS, or live API calls. Resetting the demo clears its local state. Demo roles have no server privileges. Unimplemented operations must fail explicitly; do not treat demo responses as evidence of live authentication, policy enforcement, or Educationalyar access.
 
 Test RTL navigation at mobile and desktop widths, including the right-side drawer and light, system, and dark modes. Verify that classes with missing or out-of-range times remain flagged below the weekly grid, which covers all seven days from 07:00 to 20:00.
 
@@ -90,7 +90,7 @@ From your own laptop, open a tunnel without sharing credentials:
 ssh -L 3000:127.0.0.1:3000 USER@VPS_IP
 ```
 
-Open `http://localhost:3000/demo/student` and `http://localhost:3000/demo/admin` on that laptop. The app remains loopback-only on the host. Once the domain and TLS are ready, switch to the intended HTTPS deployment using the authorized rollout plan and recreate the app service as needed. Do not send real credentials over public HTTP.
+Open `http://localhost:3000/demo/student` on that laptop. To check `http://localhost:3000/demo/admin`, first sign in with an authorized test administrator on that installation. The app remains loopback-only on the host. Once the domain and TLS are ready, switch to the intended HTTPS deployment using the authorized rollout plan and recreate the app service as needed. Do not send real credentials over public HTTP.
 
 ## Pilot acceptance
 
