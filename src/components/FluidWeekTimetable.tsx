@@ -90,26 +90,24 @@ export const FluidWeekTimetable: React.FC<{
   const placed = useMemo(() => placeTimedClasses(entries), [entries]);
   const compactBlocks = placed.filter(item => item.height <= MIN_INLINE_REMOVE_HEIGHT);
   const unscheduled = entries.filter(item => !isClassPlottable(item));
+  const agendaDays = CLASS_DAYS.map(day => ({
+    day,
+    entries: placed.filter(item => normalizeClassDay(item.day) === day),
+  }));
   const canvasHeight = (CLASS_END_MINUTE - CLASS_START_MINUTE) / 60 * HOUR_HEIGHT;
   return (
     <div dir="rtl" className="space-y-4">
-      <div className="flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-xs leading-6 text-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
+      <div className="print:hidden flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-xs leading-6 text-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
         <Clock3 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
         بازهٔ نمایش: ۰۷:۰۰ تا ۲۰:۰۰. جای هر کلاس دقیقاً بر اساس ساعت شروع و پایان واقعی تعیین می‌شود؛ کلاس‌های بی‌زمان یا خارج از این محدوده پایین جدول می‌آیند.
       </div>
       {/* A compact, keyboard-accessible agenda is the default on mobile. */}
-      <CompactMobileTimetable
-        days={CLASS_DAYS.map(day => ({
-          day,
-          entries: placed.filter(item => normalizeClassDay(item.day) === day),
-        }))}
-        canvasHeight={canvasHeight}
-        hourHeight={HOUR_HEIGHT}
-        onRemove={onRemove}
-      />
+      <div className="md:hidden print:hidden">
+        <CompactMobileTimetable days={agendaDays} canvasHeight={canvasHeight} hourHeight={HOUR_HEIGHT} onRemove={onRemove} />
+      </div>
 
       {onRemove && compactBlocks.length > 0 && (
-        <details className="hidden rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 md:block">
+        <details className="hidden rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 md:block print:hidden">
           <summary className="cursor-pointer rounded text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
             حذف کلاس‌های کوتاه از برنامه
           </summary>
@@ -130,7 +128,7 @@ export const FluidWeekTimetable: React.FC<{
       )}
 
       {/* Desktop: all seven days on a continuous exact-minute ruler. */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block"
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block print:hidden"
         aria-label="برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰">
         <div className="flex min-w-[1120px] gap-1.5">
           <div className="w-[72px] shrink-0 bg-slate-50/60 dark:bg-slate-800/20">
@@ -173,6 +171,25 @@ export const FluidWeekTimetable: React.FC<{
           ))}
         </div>
       </div>
+      {placed.length > 0 && (
+        <section aria-label="برنامهٔ هفتگی چاپی" className="hidden print:block print:text-black">
+          {agendaDays.filter(day => day.entries.length > 0).map(({ day, entries }) => (
+            <div key={day} className="mb-3 break-inside-avoid">
+              <h4 className="border-b border-slate-400 pb-1 text-sm font-bold">{day}</h4>
+              <ul className="divide-y divide-slate-300 text-xs">
+                {entries.map(item => (
+                  <li key={item.id} className="flex flex-wrap gap-x-3 gap-y-1 py-1.5">
+                    <bdi dir="ltr" className="font-mono">{item.start}–{item.end}</bdi>
+                    <strong>{item.title}</strong>
+                    {item.subtitle && <span>{item.subtitle}</span>}
+                    {item.conflict && <span>دارای تداخل کلاسی</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
       {unscheduled.length > 0 && (
         <section aria-label="کلاس‌های بدون زمان یا خارج از محدوده" className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-900 dark:bg-amber-950/20">
           <h3 className="flex items-center gap-2 text-sm font-black text-amber-900 dark:text-amber-200">
@@ -191,7 +208,7 @@ export const FluidWeekTimetable: React.FC<{
                     </span>
                   )}
                 </div>
-                {onRemove && <button type="button" onClick={() => onRemove(item.id)} className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 dark:text-rose-300">حذف</button>}
+                {onRemove && <button type="button" onClick={() => onRemove(item.id)} className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 dark:text-rose-300 print:hidden">حذف</button>}
               </div>
             ))}
           </div>
