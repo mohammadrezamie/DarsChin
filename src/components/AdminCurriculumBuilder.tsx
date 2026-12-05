@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { apiRequest } from '../utils/api';
+import { CurriculumVersionControls, activeVersionsFor } from './CurriculumVersionControls';
 import { NewCurriculumForm } from './NewCurriculumForm';
 import { extractSourceCourseIds } from '../utils/academic';
 import { Plus, Search, Layers, ChevronDown, ChevronRight, Edit2, Trash2, Check, X, ShieldAlert, BookOpen, GitFork } from 'lucide-react';
@@ -43,7 +44,9 @@ export const AdminCurriculumBuilder: React.FC = () => {
     const search=chartSearch.trim().toLowerCase();
     return !search||[c.name,c.version,major,year].some(value=>value.toLowerCase().includes(search));
   });
-  const selectedChart=curriculumFull?.curriculum as Curriculum|undefined;
+  const selectedChart=curriculumFull?.curriculum?.id===selectedCurriculumId ? curriculumFull.curriculum as Curriculum : undefined;
+  const activeVersions=selectedChart?activeVersionsFor(selectedChart,curricula):[];
+  const isDemo=typeof window!=='undefined'&&(window.location.pathname.startsWith('/demo/')||window.location.hash==='#/demo'||window.location.hash.startsWith('#/demo/'));
   const relevantTracks=tracks.filter(t=>t.active&&t.majorId===selectedChart?.majorId);
   const chartCourseIds=new Set<string>((curriculumFull?.courses||[]).map((item:CurriculumCourse)=>item.courseId));
   const relevantRuleCourses=courses.filter(c=>c.active&&chartCourseIds.has(c.id)&&c.id!==activeCourseId);
@@ -94,7 +97,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handlePublishChart = async () => {
     const id=selectedCurriculumId;
-    if(!id||!curriculumFull?.courses?.length||publishing)return;
+    if(!id||!selectedChart||selectedChart.status!=='draft'||activeVersions.length||!curriculumFull?.courses?.length||publishing)return;
     if(!window.confirm('پس از فعال‌سازی، این چارت برای دانشجویان همین رشته و ورودی در دسترس قرار می‌گیرد. ادامه می‌دهید؟'))return;
     setPublishing(true);setPublishNotice('');
     try {
@@ -307,7 +310,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                   {((curriculumFull.prerequisites?.length||0)+(curriculumFull.corequisites?.length||0)).toLocaleString('fa-IR')} رابطهٔ آموزشی
                 </p>
               </div>
-              {curriculumFull.curriculum?.status==='draft'&&<button type="button"
+              {selectedChart?.status==='draft'&&!activeVersions.length&&<button type="button"
                 disabled={publishing||!curriculumFull.courses?.length} onClick={()=>void handlePublishChart()}
                 className="min-h-11 rounded-xl bg-emerald-800 px-4 text-xs font-black text-white disabled:opacity-50">
                 {publishing?'در حال فعال‌سازی…':'فعال‌کردن چارت پس از بررسی'}
@@ -317,6 +320,12 @@ export const AdminCurriculumBuilder: React.FC = () => {
               <p className="mt-2 text-xs text-amber-900 dark:text-amber-200">پیش از فعال‌سازی، درس‌ها را به چارت اضافه کن.</p>}
             {publishNotice&&<p role="status" className="mt-2 text-xs font-bold text-emerald-900 dark:text-emerald-200">{publishNotice}</p>}
           </section>
+          {selectedChart&&<CurriculumVersionControls key={selectedChart.id+':'+selectedChart.version+':'+selectedChart.status}
+            chart={selectedChart} charts={curricula} hasCourses={!!curriculumFull.courses?.length} demo={isDemo}
+            onReplaced={(next,previousId)=>{
+              setCurricula(old=>old.map(row=>row.id===next.id?next:row.id===previousId?{...row,status:'archived'}:row));
+              setCurriculumFull((old:any)=>old?.curriculum?.id===next.id?{...old,curriculum:next}:old);
+            }}/>}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-4">
               <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
