@@ -6,6 +6,7 @@ import { suggestSmartSchedules, type PresenceDays, type ScheduleCriterion } from
 interface Props {
   chosenCourseIds: string[];
   coursePriorities: string[];
+  selectedOfferingIds: string[];
   evaluations: CourseEligibilityResult[];
   offeringPriorities: Record<string,string[]>;
   busy: boolean;
@@ -26,7 +27,7 @@ export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: bo
 
 /** A suggestion is a local preview until the student explicitly confirms it. */
 export const SmartScheduleBuilder: React.FC<Props> = ({
-  chosenCourseIds,coursePriorities,evaluations,offeringPriorities,busy,onApply,
+  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,onApply,
 }) => {
   const [maxDays,setMaxDays]=useState<PresenceDays>(3);
   const [criterion,setCriterion]=useState<ScheduleCriterion>('fewest-days');
@@ -34,8 +35,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
   const [applying,setApplying]=useState(false);
   const [feedback,setFeedback]=useState('');
   const results=useMemo(()=>show?suggestSmartSchedules({
-    chosenCourseIds,coursePriorities,evaluations,offeringPriorities,maxDays,criterion,
-  }):null,[show,chosenCourseIds,coursePriorities,evaluations,offeringPriorities,maxDays,criterion]);
+    chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion,
+  }):null,[show,chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion]);
   const apply=async(ids:string[])=>{
     if(busy||applying)return;
     setFeedback('');setApplying(true);
@@ -95,6 +96,19 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           {smartScheduleEmptyMessage(maxDays,results.approximate)}
         </p>}
       {results.approximate&&results.options.length>0&&<p className="text-[11px] text-amber-800 dark:text-amber-200">برای سرعت موبایل، جستجو محدود شده؛ ممکن است گزینه‌های دیگری هم وجود داشته باشند.</p>}
+      {results.options.length > 0 && results.retainedTimingsToVerify.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+          <p>گروه‌های زیر در برنامه می‌مانند، اما زمانشان برای بررسی کامل تداخل کافی نیست.</p>
+          <ul className="list-disc ps-4">
+            {results.retainedTimingsToVerify.map(item => (
+              <li key={item.offeringId}>{item.courseName}: {[
+                item.classTime && 'زمان کلاس',
+                item.examTime && 'زمان شروع امتحان',
+              ].filter(Boolean).join(' و ')} را از منبع رسمی بررسی کن.</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {results.options.map((option,index)=><article key={option.offeringIds.join('|')}
         className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-2">
