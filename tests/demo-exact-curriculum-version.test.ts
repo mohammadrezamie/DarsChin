@@ -33,6 +33,37 @@ describe('Exact synthetic curriculum version context',()=>{
     expect((await put('/api/student/profile',{entryYearId:'demo-entry-1402'})).success).toBe(false);
     expect((await get('/api/student/profile')).data.curriculum.id).toBe('demo-curriculum');
   });
+  it('uses the same track-aware catalogue for reading and saving wishes',async()=>{
+    await put('/api/demo/academic-cohort',{entryYearId:'demo-entry',selectedTrackId:'demo-power'});
+    const catalog=(await get('/api/student/wishlist/catalog')).data.map((row:any)=>row.id);
+    expect(catalog).toContain('em');expect(catalog).not.toContain('signals');
+    expect((await put('/api/student/wishlist',{courseIds:['signals']})).success).toBe(false);
+    expect((await put('/api/student/wishlist',{courseIds:['em','math2']})).success).toBe(true);
+    await put('/api/demo/academic-cohort',{entryYearId:'demo-entry-1402'});
+    expect((await get('/api/student/plan')).data.wishlistCourseIds).toEqual(['math2']);
+    expect((await put('/api/student/wishlist',{courseIds:['em']})).success).toBe(false);
+  });
+  it('counts unique earned chart courses rather than failures, repeats or unrelated catalogue rows',async()=>{
+    const post=(data:object)=>browserDemoRequest<any>('/api/student/passed-courses',{method:'POST',body:JSON.stringify(data)});
+    expect((await post({courseId:'math2',grade:8})).success).toBe(true);
+    expect((await post({courseId:'math2',grade:15,status:'FAILED'})).success).toBe(false);
+    expect((await get('/api/student/passed-courses')).data.totalUnits).toBe(0);
+    expect((await evaluate()).data.academicLimits.passedUnits).toBe(0);
+    expect((await post({courseId:'math2',grade:15})).success).toBe(true);
+    expect((await post({courseId:'math2',grade:18})).success).toBe(false);
+    expect((await post({courseId:'em',grade:16})).success).toBe(true);
+    await put('/api/demo/academic-cohort',{entryYearId:'demo-entry-1402'});
+    const catalogue=(await get('/api/academic/courses')).data;
+    const chart=(await get('/api/curriculum/demo-curriculum-1402/full')).data;
+    const units=new Map<string,number>(catalogue.map((row:any)=>[row.id,row.units]));
+    const expected=chart.courses.reduce((sum:number,row:any)=>sum+(units.get(row.courseId)||0),0);
+    const limits=(await evaluate()).data.academicLimits;
+    expect(limits.totalCurriculumUnits).toBe(expected);
+    expect(limits.passedUnits).toBe(units.get('math2'));
+    expect(limits.remainingUnits).toBe(expected-units.get('math2')!);
+    expect((await get('/api/student/passed-courses')).data.totalUnits).toBe(units.get('math2')!+units.get('em')!);
+    expect((await put('/api/student/wishlist',{courseIds:['math2']})).success).toBe(false);
+  });
   it('preserves a stored historical pin and fails closed for a missing pin or ambiguous legacy scope',async()=>{
     await put('/api/student/profile',{previousTermGpa:15});
     const stored=JSON.parse(localStorage.getItem(DEMO_API_STORE_KEY)!);

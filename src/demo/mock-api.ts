@@ -300,19 +300,60 @@ function cleanDemoPlan(s: DemoStore): void {
   );
 }
 
+function demoPassedIds(s:DemoStore):Set<string>{
+  return new Set(s.passed.filter(p=>p.status!=='FAILED'&&p.status!=='ABSENT'&&
+    (p.grade===undefined||(typeof p.grade==='number'&&Number.isFinite(p.grade)&&p.grade>=10&&p.grade<=20)))
+    .map(p=>p.courseId));
+}
+function demoAssignments(s:DemoStore,includeUnselectedTracks:boolean):CurriculumCourse[]{
+  const chart=demoChart(s);
+  if(!chart)return [];
+  const activeTracks=new Set((s.collections['/api/academic/tracks']||[]).filter(row=>row.active&&row.majorId===s.profile.majorId).map(row=>row.id));
+  return ((s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[]).filter(row=>
+    row.curriculumId===chart.id&&row.active!==false&&(!row.trackId||
+    (activeTracks.has(row.trackId)&&(s.profile.isTrackSelected?row.trackId===s.profile.selectedTrackId:includeUnselectedTracks))));
+}
+function demoWishlistCatalog(s:DemoStore){
+  const passed=demoPassedIds(s);
+  const courses=new Map(currentCourses(s).filter(c=>c.active!==false).map(c=>[c.id,c]));
+  const result=new Map<string,{id:string;name:string;code:string;units:number;category:Course['category'];suggestedSemester:number}>();
+  for(const cc of demoAssignments(s,true)){
+    const course=courses.get(cc.courseId);
+    if(course&&!passed.has(course.id)&&!result.has(course.id))result.set(course.id,{
+      id:course.id,name:course.name,code:course.code,units:course.units,category:course.category,suggestedSemester:cc.suggestedSemester,
+    });
+  }
+  return result;
+}
+function cleanDemoWishlist(s:DemoStore){
+  const catalog=demoWishlistCatalog(s);
+  s.plan.wishlistCourseIds=[...new Set((s.plan.wishlistCourseIds||[]).filter(id=>catalog.has(id)))];
+}
 function academicLimits(s: DemoStore): AcademicLimitInfo {
-  const courses = currentCourses(s);
-  const total = courses.reduce((n, c) => n + c.units, 0);
-  const passed = s.passed.reduce((n, p) => n + (courses.find(c => c.id === p.courseId)?.units || 0), 0);
+  const assignments=demoAssignments(s,false);
+  const byId=new Map<string,CurriculumCourse>();
+  for(const row of assignments){
+    // The common assignment takes precedence over an overlapping track row.
+    if(!byId.has(row.courseId)||!row.trackId)byId.set(row.courseId,row);
+  }
+  const courses=currentCourses(s).filter(course=>course.active!==false&&byId.has(course.id));
+  const earned=demoPassedIds(s);
+  const total=courses.reduce((n,c)=>n+c.units,0);
+  const passed=courses.filter(c=>earned.has(c.id)).reduce((n,c)=>n+c.units,0);
+  const progress={majorRequiredPassed:0,majorRequiredRemaining:0,trackRequiredPassed:0,trackRequiredRemaining:0,electivesPassed:0,electivesRemaining:0};
+  for(const c of courses){
+    const type=byId.get(c.id)!.classification;
+    const prefix=type==='MAJOR_REQUIRED'?'majorRequired':type==='TRACK_REQUIRED'?'trackRequired':'electives';
+    const key=(prefix+(earned.has(c.id)?'Passed':'Remaining')) as keyof typeof progress;
+    progress[key]+=c.units;
+  }
   return {
     ...defaults, effectiveMinUnits: 0, effectiveMaxUnits: 99,
     isFinalSemester: s.profile.isFinalSemesterOverride === true,
     isGradeA: false, isSummer: false,
     totalCurriculumUnits: total, passedUnits: passed, remainingUnits: total - passed,
-    remainingCoursesCount: Math.max(0, courses.length - s.passed.length),
-    policySettings: { ...s.academicSettings }, majorRequiredPassed: passed,
-    majorRequiredRemaining: total - passed, trackRequiredPassed: 0,
-    trackRequiredRemaining: 0, electivesPassed: 0, electivesRemaining: 0,
+    remainingCoursesCount: courses.filter(c=>!earned.has(c.id)).length,
+    policySettings: { ...s.academicSettings }, ...progress,
   };
 }
 function demoEvaluation(s: DemoStore, selectedChart:Curriculum) {
@@ -600,6 +641,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const candidates=studentCurriculumCandidates(proposed,(s.collections['/api/curriculum']||[]) as Curriculum[]);
     if(candidates.length!==1)return fail('چارت فعال و یکتای سناریوی نمونه موجود نیست.');
     s.profile={...proposed,curriculumId:candidates[0].id};
+    cleanDemoWishlist(s);
     saveStore(s);
     return good({profile:s.profile}) as ApiResponse<T>;
   }
@@ -619,7 +661,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         const candidates=studentCurriculumCandidates(proposed,(s.collections['/api/curriculum']||[]) as Curriculum[]);
         if(candidates.length===1)proposed.curriculumId=candidates[0].id;
       }
-      s.profile=proposed;saveStore(s);return good(s.profile) as ApiResponse<T>;
+      s.profile=proposed;cleanDemoWishlist(s);saveStore(s);return good(s.profile) as ApiResponse<T>;
     }
   }
   if (path === '/api/academic/all-meta' && method === 'GET') {
@@ -642,29 +684,16 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   // Synthetic-only guided student journey, strictly local to this browser.
   // Never treat this demonstration as proof of real university eligibility.
   if (path === '/api/student/wishlist/catalog' && method === 'GET') {
-    const assignments = s.collections['/api/curriculum-courses'] || [];
-    const seen = new Set<string>();
-    const selected=demoChart(s);
-    if(!selected)return fail('نسخهٔ معتبر چارت نمونه یافت نشد.');
-    const records = assignments.filter(cc => cc.curriculumId===selected.id&&cc.active!==false)
-      .map(cc => {
-        const course = currentCourses(s).find(row => row.id === cc.courseId);
-        return { course, cc };
-      }).filter(({course}) => Boolean(course && !s.passed.some(p => p.courseId === course?.id &&
-        p.status !== 'FAILED' && p.status !== 'ABSENT' && (p.grade === undefined || p.grade >= 10))))
-      .filter(({course}) => {
-        if (!course || seen.has(course.id)) return false;
-        seen.add(course.id); return true;
-      }).map(({course, cc}) => ({
-        id: course!.id, name: course!.name, code: course!.code, units: course!.units,
-        category: course!.category, suggestedSemester: cc.suggestedSemester,
-      }));
+    if(!demoChart(s))return fail('نسخهٔ معتبر چارت نمونه یافت نشد.');
+    const records=[...demoWishlistCatalog(s).values()];
     return good(records) as ApiResponse<T>;
   }
   if (path === '/api/student/wishlist' && method === 'PUT') {
     const ids = data.courseIds;
+    if(!demoChart(s))return fail('نسخهٔ معتبر چارت نمونه یافت نشد.');
+    const catalog=demoWishlistCatalog(s);
     const allValid = Array.isArray(ids) && ids.length <= 200 && ids.every((v: unknown) =>
-      typeof v === 'string' && currentCourses(s).some(c => c.id === v && c.active !== false));
+      typeof v === 'string' && catalog.has(v));
     if (!allValid || new Set(ids).size !== ids.length) return fail('سبد درس‌های نمونه معتبر نیست.');
     s.plan.wishlistCourseIds = [...ids];
     saveStore(s);
@@ -679,6 +708,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   if (path === '/api/student/plan') {
     if (method === 'GET') {
       cleanDemoPlan(s);
+      cleanDemoWishlist(s);
       return good(s.plan) as ApiResponse<T>;
     }
     if (method === 'PUT') {
@@ -711,22 +741,31 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   }
   if (path === '/api/student/passed-courses' && method === 'GET') {
     const enriched = s.passed.map(row => ({ ...row, course: s.collections['/api/academic/courses'].find(c => c.id === row.courseId) }));
-    const totalUnits = enriched.reduce((n,r) => n + (r.course?.units||0), 0);
-    const categorySummary: Record<string,number> = {};
-    enriched.forEach(r=>{if (r.course) categorySummary[r.course.category] = (categorySummary[r.course.category]||0)+r.course.units;});
+    const earned=demoPassedIds(s);
+    const courses=currentCourses(s).filter(c=>earned.has(c.id));
+    const totalUnits=courses.reduce((n,c)=>n+c.units,0);
+    const categorySummary:Record<string,number>={};
+    courses.forEach(c=>{categorySummary[c.category]=(categorySummary[c.category]||0)+c.units;});
     return good({ passedCourses: enriched, totalUnits, categorySummary }) as ApiResponse<T>;
   }
   if (path === '/api/student/passed-courses' && method === 'POST') {
     if (!currentCourses(s).some(c=>c.id === data.courseId)) return fail('این درس در بانک فعلی دمو نیست.');
-    if (s.passed.some(p=>p.courseId===data.courseId)) return fail('این درس قبلاً اضافه شده است.');
-    s.passed.push({id:id(),userId:'demo-student',courseId:data.courseId,grade:data.grade,status:'PASSED',passedAt:now()});
+    if(demoPassedIds(s).has(data.courseId))return fail('این درس قبلاً گذرانده شده است.');
+    const grade=data.grade;
+    if(grade!==undefined&&(typeof grade!=='number'||!Number.isFinite(grade)||grade<0||grade>20))return fail('نمره نمونه باید بین صفر و بیست باشد.');
+    const status=data.status??(grade!==undefined&&grade<10?'FAILED':'PASSED');
+    if(!['PASSED','FAILED','ABSENT'].includes(status)||(status==='ABSENT'&&grade!==undefined)||
+      (status==='PASSED'&&grade!==undefined&&grade<10)||(status==='FAILED'&&grade!==undefined&&grade>=10))return fail('وضعیت و نمره نمونه سازگار نیستند.');
+    s.passed.push({id:id(),userId:'demo-student',courseId:data.courseId,grade,status,passedAt:now()});
+    cleanDemoWishlist(s);
     saveStore(s);return good(s.passed.at(-1)) as ApiResponse<T>;
   }
   if (path === '/api/student/passed-courses/batch' && method === 'POST') {
     const ids = Array.isArray(data.courseIds) ? data.courseIds : [];
     let addedCount=0;
-    for(const courseId of ids){if(currentCourses(s).some(c=>c.id===courseId)&&!s.passed.some(p=>p.courseId===courseId)){s.passed.push({id:id(),userId:'demo-student',courseId,status:'PASSED',passedAt:now()});addedCount++;}}
-    saveStore(s);return good({addedCount,totalPassed:s.passed.length}) as ApiResponse<T>;
+    for(const courseId of ids){if(currentCourses(s).some(c=>c.id===courseId)&&!demoPassedIds(s).has(courseId)){s.passed.push({id:id(),userId:'demo-student',courseId,status:'PASSED',passedAt:now()});addedCount++;}}
+    cleanDemoWishlist(s);
+    saveStore(s);return good({addedCount,totalPassed:demoPassedIds(s).size}) as ApiResponse<T>;
   }
   if (path.startsWith('/api/student/passed-courses/') && method === 'DELETE') {
     s.passed=s.passed.filter(p=>p.id!==path.split('/').at(-1));saveStore(s);return good({}) as ApiResponse<T>;
