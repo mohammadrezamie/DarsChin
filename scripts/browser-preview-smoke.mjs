@@ -149,6 +149,89 @@ try{
   report.checks.push('Foreign cohort survey excluded on both versions');
   await layout('Student demand workspace');
   await screenshot('05c-student-demand');
+  // Exercise submissions, edits, persistence, cohort-specific historical
+  // access, manager totals and closing through the visible UI only.
+  const surveyButton=year=>page.getByRole('button',{name:new RegExp('نیازسنجی آزمایشی برق ورودی '+year)});
+  const studentForm=year=>page.getByRole('heading',{name:'نیازسنجی آزمایشی برق ورودی '+year,exact:true}).locator('..');
+  const saveButton=()=>page.getByRole('button',{name:'ثبت/به‌روزرسانی درخواست‌ها',exact:true});
+  async function waitEditable(){
+    await page.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor({state:'visible'});
+  }
+  async function saveResponse(){
+    await saveButton().click();
+    await visible(page.getByRole('status').filter({hasText:'پاسخ نیازسنجی ذخیره شد.'}),'Student response saved');
+  }
+  await cohort.selectOption('demo-entry');
+  await visible(surveyButton('۱۴۰۳'),'Return to initial cohort');
+  await surveyButton('۱۴۰۳').click();
+  await waitEditable();
+  const firstForm=studentForm('۱۴۰۳');
+  const number=firstForm.getByPlaceholder('شماره دانشجویی خودت');
+  const studentNumber='1403123456';
+  await number.fill(studentNumber);
+  const firstChoices=firstForm.getByRole('checkbox');
+  assert.equal(await firstChoices.count(),6);
+  const firstName=await firstChoices.nth(0).locator('..').locator('span.block').innerText();
+  const removedName=await firstChoices.nth(1).locator('..').locator('span.block').innerText();
+  await firstChoices.nth(0).check();
+  await firstChoices.nth(1).check();
+  await saveResponse();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await visible(surveyButton('۱۴۰۳'),'Saved survey survives reload');
+  await surveyButton('۱۴۰۳').click();
+  await waitEditable();
+  assert.equal(await number.inputValue(),studentNumber);
+  assert.equal(await firstChoices.nth(0).isChecked(),true);
+  assert.equal(await firstChoices.nth(1).isChecked(),true);
+  report.checks.push('Saved identifier and both choices restored after reload');
+  await firstChoices.nth(1).uncheck();
+  await saveResponse();
+  await cohort.selectOption('demo-entry-1402');
+  await visible(surveyButton('۱۴۰۲'),'Second cohort available after response');
+  await surveyButton('۱۴۰۳').click();
+  await visible(firstForm.getByRole('status').filter({hasText:'این فرم فقط برای مشاهده سوابق است'}),'Open former-cohort response is read-only');
+  assert.equal(await number.isDisabled(),true);
+  assert.equal(await firstForm.getByRole('combobox').isDisabled(),true);
+  assert.equal(await firstChoices.nth(0).isChecked(),true);
+  assert.equal(await firstChoices.nth(1).isChecked(),false);
+  for(const choice of await firstChoices.all())assert.equal(await choice.isDisabled(),true);
+  assert.equal(await saveButton().isDisabled(),true);
+  report.checks.push('Historical response preserves edited choices and disables every control');
+  await screenshot('05d-demand-history');
+  await surveyButton('۱۴۰۲').click();
+  await waitEditable();
+  const secondForm=studentForm('۱۴۰۲');
+  const secondChoices=secondForm.getByRole('checkbox');
+  assert.equal(await secondChoices.count(),4);
+  const secondName=await secondChoices.nth(1).locator('..').locator('span.block').innerText();
+  await secondForm.getByPlaceholder('شماره دانشجویی خودت').fill(studentNumber);
+  await secondChoices.nth(1).check();
+  await saveResponse();
+  await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
+  await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Manager reopens demand reports');
+  const courseCard=name=>page.getByRole('article').filter({has:page.getByRole('heading',{name,exact:true})});
+  async function reportCounts(year,requested,unrequested){
+    await surveyButton(year).click();
+    const participants=page.getByText('تعداد دانشجویان پاسخ‌دهنده',{exact:true}).locator('..').locator('strong');
+    await participants.filter({hasText:/^1$/}).waitFor({state:'visible'});
+    await courseCard(requested).waitFor({state:'visible'});
+    assert.equal(await courseCard(requested).getByRole('progressbar').getAttribute('aria-valuenow'),'1');
+    assert.equal(await courseCard(unrequested).getByRole('progressbar').getAttribute('aria-valuenow'),'0');
+    report.checks.push('Manager sees one participant and exact edited course counts for '+year);
+  }
+  await reportCounts('۱۴۰۳',firstName,removedName);
+  await screenshot('05e-manager-demand-report');
+  await reportCounts('۱۴۰۲',secondName,firstName);
+  await surveyButton('۱۴۰۳').click();
+  await page.getByRole('button',{name:'بستن نیازسنجی',exact:true}).click();
+  await visible(page.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}),'Manager closes first survey');
+  await page.goto(base+'#/demo/student?tab=demand',{waitUntil:'domcontentloaded'});
+  await visible(surveyButton('۱۴۰۳'),'Closed response remains in student history');
+  await surveyButton('۱۴۰۳').click();
+  await visible(studentForm('۱۴۰۳').getByRole('status').filter({hasText:'این فرم فقط برای مشاهده سوابق است'}),'Closed response remains read-only');
+  assert.equal(await saveButton().isDisabled(),true);
+  assert.equal(await studentForm('۱۴۰۳').getByRole('checkbox').nth(0).isChecked(),true);
+  await screenshot('05f-closed-demand-history');
   await page.goto(base+'#/admin',{waitUntil:'domcontentloaded'});
   await page.waitForURL(/#\/login(?:\?|$)/);
   await visible(page.getByRole('heading',{name:'فقط می‌خواهی سایت را امتحان کنی؟'}),'Anonymous real admin route redirects to login');
