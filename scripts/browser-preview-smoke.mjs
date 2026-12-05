@@ -134,7 +134,9 @@ try{
     const action=await page.locator('#hero .dc-primary-action').first().evaluate(el=>{const s=getComputedStyle(el);return {color:s.color,radius:parseFloat(s.borderTopLeftRadius),height:el.getBoundingClientRect().height,transition:s.transitionDuration};});
     assert.equal(action.color,dark?'rgb(237, 244, 255)':'rgb(32, 61, 120)');
     assert(action.radius>=22&&action.height>=44,'Optical CTA must remain thumb-accessible');
-    assert.equal(action.transition,'0s','Reduced motion must disable CTA transition');
+    // Global accessibility fallback uses 0.01ms, serialized differently by engines.
+    const durations=action.transition.split(',').map(value=>{const s=value.trim();return parseFloat(s)*(s.endsWith('ms')?1:1000);});
+    assert(durations.every(ms=>Number.isFinite(ms)&&ms<=0.1),'Reduced motion must make CTA transition effectively instant');
     const supported=await page.evaluate(()=>CSS.supports('backdrop-filter','blur(1px)'));
     if(supported)assert.match(actual.glass,/blur\(/);
     report.checks.push(mode+' neutral palette and browser chrome verified');
@@ -178,6 +180,14 @@ try{
   await selectTheme('dark');
   await layout('Dark student workspace');
   await screenshot('03b-student-dark');
+  await page.getByRole('button',{name:'پروندهٔ تحصیلی',exact:true}).click();
+  const profileDialog=page.getByRole('dialog',{name:'تنظیمات پروندهٔ تحصیلی'});
+  await visible(profileDialog,'Academic profile opens with optical dialog');
+  assert(await profileDialog.evaluate(el=>el.classList.contains('dc-optical-dialog')&&getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)'));
+  await layout('Dark academic profile');
+  await screenshot('03c-profile-dark');
+  await profileDialog.getByRole('button',{name:'بستن تنظیمات پروندهٔ تحصیلی'}).click();
+  await profileDialog.waitFor({state:'hidden'});
   await selectTheme('light');
   await page.getByRole('button',{name:'بازنشانی دمو',exact:true}).click();
   const confirm=page.getByRole('alertdialog',{name:'تأیید بازنشانی'});

@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-OPTICAL-DIALOGS-20261206: Consistent form and dialog surfaces
+
+Continuation of PR #295: refine academic profile, offering import, extension and password dialogs with optical rims, quiet backdrop blur, larger touch targets, solid readable form fields and a visible close control. Keep role, save, import and password handlers unchanged. The previous f2b39d4 head passed quality, auth and multi-user demand gates but all browser matrices stopped on a reduced-motion assertion expecting literal 0s despite the existing 0.01ms accessibility fallback. Compare numeric duration across browser serializations instead (maximum 0.1ms); retain the functional check. Add dark profile dialog visual capture and horizontal fit check. Exact-head tests pending; no deployment or new raster/font assets.
+
 ## OWN-WORKSPACE-GLASS-20261206: Consistent tactile workspace controls
 
 Continuation of PR #295: restore the student workspace heading required by the existing student-first contract, expose the simulated manager demand link only in the isolated static preview (production access remains role-gated), and extend optical capsule controls to schedule generation, attendance-day selection, registration queue, student actions and manager navigation. Keep disabled states, ARIA, labels and all planning/auth handlers unchanged. Avoid per-tab blur for performance; focus, forced-color and reduced-motion fallbacks preserved. Previous head 25fcc92 had 1043 passing tests and one heading assertion failure; the heading is restored rather than weakening the test. Exact new-head CI and owner visual review pending. No production deployment.

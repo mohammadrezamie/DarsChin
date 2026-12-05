@@ -808,7 +808,7 @@ export const StudentDashboard: React.FC = () => {
           </div>
           <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:w-auto lg:min-w-[20rem]">
             <button type="button" onClick={() => setProfileModalOpen(true)}
-              className="inline-flex min-h-11 min-w-0 items-center justify-center rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-center text-xs font-extrabold leading-5 text-slate-800 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700">
+              className="inline-flex min-h-11 min-w-0 items-center justify-center rounded-full dc-secondary-action px-3 py-2 text-center text-xs font-bold leading-5 focus-visible:ring-2 focus-visible:ring-teal-600">
               پروندهٔ تحصیلی
             </button>
             <button type="button" onClick={() => setImportModalOpen(true)}
