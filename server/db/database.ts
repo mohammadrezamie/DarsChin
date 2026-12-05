@@ -310,6 +310,13 @@ this.isInitialized = true;
     writeDurableJson(DB_FILE, this.data);
   }
 
+  /** Publish the candidate only after rename, including when directory fsync fails late. */
+  public commitCurriculumProfilePins(profiles: StudentAcademicProfile[], audit: AuditLog): void {
+    this.ensureDataDir();
+    const candidate:DatabaseSchema={...this.data,studentProfiles:profiles,auditLogs:[...this.auditLogs,audit]};
+    writeDurableJson(DB_FILE,candidate,()=>{this.data=candidate;});
+  }
+
   public resetToSeed() {
     // Sample accounts have known credentials and sample university data.
     // This operation can never be used against a VPS holding real students.
