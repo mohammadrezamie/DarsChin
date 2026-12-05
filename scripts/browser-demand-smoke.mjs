@@ -34,7 +34,7 @@ const fixture=async()=>JSON.parse(await readFile(file,'utf8'));
 async function start(){
   server=spawn(process.execPath,['dist/server.cjs'],{env:{...env,PORT:String(port)},stdio:'ignore'});
   for(let i=0;i<80;i++){
-    if(server.exitCode!==null)throw Error('Isolated server stopped.');
+    if(server.exitCode!==null||server.signalCode!==null)throw Error('Isolated server stopped.');
     try{if((await fetch(origin+'/api/health',{signal:AbortSignal.timeout(1000)})).ok)return;}catch{}
     await delay(150);
   }
@@ -42,10 +42,13 @@ async function start(){
 }
 async function stop(){
   const child=server;server=null;
-  if(!child||child.exitCode!==null)return;
-  child.kill('SIGTERM');
-  for(let i=0;i<50&&child.exitCode===null;i++)await delay(100);
-  if(child.exitCode===null){child.kill('SIGKILL');throw Error('Isolated backend did not stop gracefully');}
+  if(!child||child.exitCode!==null||child.signalCode!==null)return;
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{child.kill('SIGKILL');reject(Error('Isolated backend stop timed out'));},5000);
+    child.once('exit',()=>{clearTimeout(timer);resolve();});
+    child.once('error',()=>{clearTimeout(timer);reject(Error('Isolated backend stop failed'));});
+    child.kill('SIGTERM');
+  });
 }
 async function api(token,route,status=200,method='GET',body){
   const res=await fetch(origin+route,{method,signal:AbortSignal.timeout(5000),
@@ -91,7 +94,10 @@ try{
   port=listener.address().port;
   await new Promise(resolve=>listener.close(resolve));
   origin='http://127.0.0.1:'+port;
-  await start();await stop();
+  stage='initial server readiness';
+  await start();
+  stage='stop initial server before fixture setup';
+  await stop();
   stage='disposable academic fixture';
   const data=await fixture();
   const chart=data.curricula.find(c=>c.status==='active'&&data.entryYears.some(y=>y.id===c.entryYearId&&y.active)&&
