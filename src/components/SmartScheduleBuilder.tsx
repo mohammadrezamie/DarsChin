@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, Sparkles } from 'lucide-react';
 import type { CourseEligibilityResult } from '../types';
 import { suggestSmartSchedules, type PresenceDays, type ScheduleCriterion } from '../domain/smart-schedule';
@@ -29,6 +29,7 @@ export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: bo
 export const SmartScheduleBuilder: React.FC<Props> = ({
   chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,onApply,
 }) => {
+  const attendanceScopeId = useId();
   const [maxDays,setMaxDays]=useState<PresenceDays>(3);
   const [criterion,setCriterion]=useState<ScheduleCriterion>('fewest-days');
   const [show,setShow]=useState(false);
@@ -58,7 +59,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
       </div>
       <span className="rounded-full bg-white px-2 py-1 text-[11px] font-bold text-teal-900 dark:bg-slate-900 dark:text-teal-200">بدون ثبت خودکار دانشگاه</span>
     </div>
-    <fieldset className="mt-3 flex flex-wrap gap-1.5" aria-label="حداکثر روز حضور در هفته">
+    <fieldset className="mt-3 flex flex-wrap gap-1.5" aria-label="حداکثر روز حضور برای درس‌های فهرست" aria-describedby={attendanceScopeId}>
       {presenceDayOptions.map(n=><button key={n} type="button" disabled={busy||applying}
         aria-pressed={maxDays===n} onClick={()=>{setMaxDays(n);setFeedback('');}}
         className={'min-h-11 rounded-xl border px-3 text-xs font-black disabled:opacity-50 '+(maxDays===n?
@@ -66,6 +67,9 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         حداکثر {n.toLocaleString('fa-IR')} روز
       </button>)}
     </fieldset>
+    <p id={attendanceScopeId} className="mt-1 text-[11px] leading-6 text-slate-600 dark:text-slate-300">
+      سقف روز و فاصلهٔ کلاس‌ها فقط برای درس‌های همین فهرست محاسبه می‌شود. گروه‌های ذخیره‌شدهٔ خارج از فهرست در برنامه می‌مانند و ممکن است روزهای حضور بیشتر شود.
+    </p>
     <label className="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
       شیوهٔ اولویت‌بندی
       <select value={criterion} disabled={busy||applying}
@@ -119,8 +123,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
       {results.options.map((option,index)=><article key={option.offeringIds.join('|')}
         className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong className="text-xs text-slate-950 dark:text-white">گزینه {(index+1).toLocaleString('fa-IR')} · {option.days.length.toLocaleString('fa-IR')} روز حضور</strong>
-          <span className="text-[11px] text-slate-600 dark:text-slate-300">{option.days.join('، ')} · فاصلهٔ بین کلاس‌ها {option.gapsMinutes.toLocaleString('fa-IR')} دقیقه</span>
+          <strong className="text-xs text-slate-950 dark:text-white">گزینه {(index+1).toLocaleString('fa-IR')} · {option.days.length.toLocaleString('fa-IR')} روز حضور برای درس‌های فهرست</strong>
+          <span className="text-[11px] text-slate-600 dark:text-slate-300">{option.days.join('، ')} · فاصلهٔ بین کلاس‌های فهرست {option.gapsMinutes.toLocaleString('fa-IR')} دقیقه</span>
         </div>
         <ol className="mt-2 space-y-1 text-[11px] leading-6 text-slate-700 dark:text-slate-200">
           {option.offerings.map(o=><li key={o.offeringId}>
