@@ -223,6 +223,9 @@ describe('Published curriculum identity and deletion protection',()=>{
   });
   it('allows archiving a published chart without deleting its records',async()=>{
     const chart=fixture();chart.status='active';
+    // This historical archival case deliberately has no enrolled cohort.
+    db.data.studentProfiles=db.studentProfiles.filter(p=>p.curriculumId!==chart.id&&!(p.universityId===chart.universityId&&p.campusId===chart.campusId&&p.degreeLevelId===chart.degreeLevelId&&p.majorId===chart.majorId&&p.entryYearId===chart.entryYearId));
+    db.data.demandSurveys=db.demandSurveys.filter(s=>s.curriculumId!==chart.id&&!(s.universityId===chart.universityId&&s.campusId===chart.campusId&&s.degreeLevelId===chart.degreeLevelId&&s.majorId===chart.majorId&&s.entryYearIds.includes(chart.entryYearId)));
     expect((await put({status:'archived'})).status).toBe(200);
     expect(db.curricula.find(c=>c.id===draftId)?.status).toBe('archived');
     expect(db.curriculumCourses.some(c=>c.id===linkId)).toBe(true);
@@ -291,6 +294,52 @@ describe('Guarded curriculum replacement',()=>{
     expect((await replace()).status).toBe(409);
     expect(db.data).toEqual(before);
   });
+  it('requires explicit retention and keeps current and historical pins unchanged after replacement',async()=>{
+    const scope=fixture();
+    const old=db.curricula.find(c=>c.id===sourceId)!;
+    const history={...old,id:'synthetic-older-version',version:'older',status:'archived' as const};
+    db.curricula.push(history);
+    const profile={...scope,userId:'synthetic-pinned-replacement',curriculumId:sourceId,
+      isTrackSelected:false,desiredTrackIds:[],updatedAt:new Date().toISOString()};
+    db.studentProfiles.push(profile,{...profile,userId:'synthetic-historical-pin',curriculumId:history.id});
+    const before=structuredClone(db.studentProfiles);
+    expect((await replace()).status).toBe(409);
+    expect((await put({status:'active',replaceActiveId:sourceId,retainExistingPins:true})).status).toBe(200);
+    expect(db.studentProfiles).toEqual(before);
+    expect(db.curricula.find(c=>c.id===sourceId)?.status).toBe('archived');
+    expect(db.curricula.find(c=>c.id===draftId)?.status).toBe('active');
+    expect(db.auditLogs.at(-1)).toMatchObject({action:'CURRICULUM_REPLACED'});
+  });
+  it('rejects missing, draft, foreign and duplicate pins despite explicit retention',async()=>{
+    const scope=fixture();
+    const profile={...scope,userId:'synthetic-invalid-replacement',curriculumId:sourceId,
+      isTrackSelected:false,desiredTrackIds:[],updatedAt:new Date().toISOString()};
+    const apply=()=>put({status:'active',replaceActiveId:sourceId,retainExistingPins:true});
+    for(const pin of [undefined,'missing-version',draftId]){
+      db.data.studentProfiles=[{...profile,curriculumId:pin}];
+      expect((await apply()).status).toBe(409);
+    }
+    db.data.studentProfiles=[{...profile,campusId:'foreign-campus'}];
+    expect((await apply()).status).toBe(409);
+    db.data.studentProfiles=[profile,{...profile}];
+    expect((await apply()).status).toBe(409);
+    expect(db.curricula.find(c=>c.id===sourceId)?.status).toBe('active');
+  });
+  it('blocks standalone archival for occupied cohorts even when all profiles are pinned',async()=>{
+    const scope=fixture();
+    const archive=()=>request(app).put('/api/curriculum/'+sourceId).set('Authorization',auth).send({status:'archived'});
+    const profile={...scope,userId:'synthetic-archive-guard',isTrackSelected:false,desiredTrackIds:[],updatedAt:new Date().toISOString()};
+    db.studentProfiles.push(profile);
+    expect((await archive()).status).toBe(409);
+    Object.assign(profile,{curriculumId:sourceId});
+    expect((await archive()).status).toBe(409);
+    expect(db.curricula.find(c=>c.id===sourceId)?.status).toBe('active');
+  });
+  it('rejects retention flags outside the explicit replacement operation',async()=>{
+    fixture();
+    expect((await put({status:'active',retainExistingPins:true})).status).toBe(400);
+    expect((await put({status:'active',replaceActiveId:sourceId,retainExistingPins:'true'})).status).toBe(400);
+  });
   it('blocks an open legacy survey scoped to the cohort even without a curriculum ID',async()=>{
     const scope=fixture();
     db.demandSurveys.push({id:'synthetic-replacement-survey',title:'Synthetic',description:'',
@@ -299,6 +348,8 @@ describe('Guarded curriculum replacement',()=>{
       courseIds:[],recommendedMinimumByCourse:{},status:'OPEN',createdBy:'synthetic-publisher',
       createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
     expect((await replace()).status).toBe(409);
+    expect((await put({status:'active',replaceActiveId:sourceId,retainExistingPins:true})).status).toBe(409);
+    expect((await request(app).put('/api/curriculum/'+sourceId).set('Authorization',auth).send({status:'archived'})).status).toBe(409);
     expect(db.curricula.find(c=>c.id===sourceId)?.status).toBe('active');
   });
   it('restores both versions and the audit log on a failed write',async()=>{
