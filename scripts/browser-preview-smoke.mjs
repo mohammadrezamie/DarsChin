@@ -32,6 +32,13 @@ async function layout(label){
     documentWidth:document.documentElement.scrollWidth,
     direction:getComputedStyle(document.querySelector('.darschin-app-shell')||document.documentElement).direction,
   }));
+  if(metrics.documentWidth>metrics.viewport+2){
+    report.overflowReportBoxes=await page.locator('.demand-report-scroll').evaluateAll(nodes=>nodes.map(el=>{
+      const rect=el.getBoundingClientRect();
+      return {width:Math.round(rect.width),left:Math.round(rect.left),right:Math.round(rect.right),
+        clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,overflow:getComputedStyle(el).overflowX};
+    }));
+  }
   assert(metrics.documentWidth<=metrics.viewport+2,label+' has page-level horizontal overflow: '+JSON.stringify(metrics));
   assert.equal(metrics.direction,'rtl',label+' is not RTL');
   report.checks.push(label+' RTL and viewport fit');
@@ -309,6 +316,18 @@ try{
   await individual.fill('15');
   assert.deepEqual(await scenarioNumbers(),['1','1','1','15','14']);
   await layout('Demand capacity planning');
+  if(mobile){
+    const viewport=await capacityTable.locator('..').evaluate(el=>{
+      el.scrollLeft=-64;
+      if(el.scrollLeft===0)el.scrollLeft=64;
+      const moved=el.scrollLeft!==0;
+      el.scrollLeft=0;
+      return {moved,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth};
+    });
+    assert(viewport.moved&&viewport.scrollWidth>viewport.clientWidth,
+      'Mobile capacity columns are not reachable within the table');
+    report.checks.push('Wide capacity columns can be reached without moving the page');
+  }
   await screenshot('05i-demand-capacity');
   await reportCounts('۱۴۰۲',secondName,firstName);
   assert.equal(await capacityInput.inputValue(),'');

@@ -75,7 +75,7 @@ export function DemandCapacityPlanner({survey,report,courseName}:{
           <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="text-xs">{label}</p><strong className="text-xl tabular-nums">{fa(n)}</strong></div>)}
       </div>
       <p className="text-xs leading-6 text-slate-500">جمع‌ها تعداد درخواست درس و صندلی هستند، نه تعداد دانشجوی یکتا. تقاضای تبدیل‌شده رو به بالا گرد می‌شود. دروس زیر حدنصاب نیز در سناریو محاسبه می‌شوند؛ حدنصاب فقط هشدار مدیریتی است.</p>
-      <div className="max-w-full overflow-x-auto rounded-xl border dark:border-slate-700" tabIndex={0} aria-label="جدول سناریوی ظرفیت">
+      <div className="demand-report-scroll rounded-xl border dark:border-slate-700" tabIndex={0} aria-label="جدول سناریوی ظرفیت">
         <table className="w-full min-w-[560px] text-right text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800"><tr>{['درس','تقاضا','تقاضای تبدیل‌شده','گروه','صندلی','صندلی خالی','ظرفیت هر گروه','حدنصاب تقاضا'].map(h=><th key={h} scope="col" className="p-3">{h}</th>)}</tr></thead>
           <tbody>{plan.rows.map(row=><tr key={row.courseId} className="border-t dark:border-slate-700">

@@ -56,7 +56,7 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
           <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="break-words text-xs font-bold">{surveyLabel(target!)}</p><strong className="text-lg">{fa(baseline.participantCount)}</strong> <span className="text-xs">پاسخ‌دهنده · فرم مبنا</span></div>
         </div>
         <p className="text-xs leading-6 text-slate-500">خط تیره یعنی درس در آن فرم وجود ندارد یا تعداد پاسخ‌دهندگان صفر است. اختلاف بر حسب واحد درصد است؛ این مقایسه روند قطعی یا پیش‌بینی تشکیل کلاس نیست.</p>
-        <div className="w-full min-w-0 max-w-full overflow-x-auto rounded-xl border dark:border-slate-700" tabIndex={0} aria-label="جدول مقایسه تقاضای دروس">
+        <div className="demand-report-scroll rounded-xl border dark:border-slate-700" tabIndex={0} aria-label="جدول مقایسه تقاضای دروس">
           <table className="w-full table-fixed text-right text-xs sm:min-w-[520px] sm:table-auto">
             <thead className="bg-slate-50 dark:bg-slate-800"><tr>{['درس','تقاضای جاری','تقاضای مبنا','درصد جاری','درصد مبنا','اختلاف (واحد درصد)'].map(h=><th key={h} scope="col" className="break-words px-1 py-2 first:w-[24%] sm:p-3 sm:first:w-auto">{h}</th>)}</tr></thead>
             <tbody>{rows.map(row=><tr key={row.courseId} className="border-t dark:border-slate-700">
