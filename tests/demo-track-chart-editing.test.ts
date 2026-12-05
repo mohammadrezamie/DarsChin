@@ -36,3 +36,25 @@ describe('demo curriculum track isolation',()=>{
     expect(remaining.data?.[0].courseId).toBe('math2');
   });
 });
+
+it('preserves a prerequisite when removing the common course would leave only a track copy',async()=>{
+  const pilot=(await browserDemoRequest<any[]>('/api/curriculum')).data!.find(row=>row.id==='demo-curriculum');
+  const created=await browserDemoRequest<any>('/api/curriculum',{method:'POST',body:JSON.stringify({
+    ...pilot,id:undefined,name:'چارت آزمایشی حفاظت پیش‌نیاز',version:'assignment-rule-guard-test',status:'draft',
+  })});
+  expect(created.success).toBe(true);
+  const endpoint='/api/curriculum/'+created.data.id+'/courses';
+  for(const payload of [
+    {courseId:'math2',classification:'MAJOR_REQUIRED',suggestedSemester:2},
+    {courseId:'math2',trackId:'demo-power',classification:'TRACK_REQUIRED',suggestedSemester:2},
+    {courseId:'diff',classification:'MAJOR_REQUIRED',suggestedSemester:3},
+  ])expect((await browserDemoRequest(endpoint,{method:'POST',body:JSON.stringify(payload)})).success).toBe(true);
+  const rule=await browserDemoRequest('/api/curriculum/rules',{method:'POST',body:JSON.stringify({
+    curriculumId:created.data.id,targetCourseId:'diff',relationshipType:'PREREQUISITE',expression:{type:'COURSE',courseId:'math2'},
+  })});
+  expect(rule.success).toBe(true);
+  expect((await browserDemoRequest(endpoint+'/math2?trackId=',{method:'DELETE'})).success).toBe(false);
+  expect((await browserDemoRequest<any[]>(endpoint)).data).toHaveLength(3);
+  expect((await browserDemoRequest(endpoint+'/math2?trackId=demo-power',{method:'DELETE'})).success).toBe(true);
+  expect((await browserDemoRequest<any[]>(endpoint)).data).toHaveLength(2);
+});

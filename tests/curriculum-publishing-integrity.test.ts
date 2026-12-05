@@ -75,3 +75,46 @@ describe('انتشار معتبر چارت رشته / مقطع / ورودی',()=
     expect(JSON.stringify(response.body)).not.toContain('synthetic file error');
   });
 });
+
+describe('Curriculum assignment removal integrity',()=>{
+  function fixture(){
+    const chart=db.curricula.find(c=>c.id===draftId)!;
+    const [a,b]=db.courses.filter(c=>c.active);
+    const trackId='assignment-guard-synthetic-track';
+    db.tracks.push({id:trackId,majorId:chart.majorId,name:'گرایش آزمایشی',code:'TEST',active:true});
+    const add=(id:string,courseId:string,trackId:string|null)=>db.curriculumCourses.push({
+      id,curriculumId:draftId,courseId,trackId,classification:trackId?'TRACK_REQUIRED':'MAJOR_REQUIRED',suggestedSemester:2,active:true,
+    });
+    add('guard-a-common',a.id,null);add('guard-a-track',a.id,trackId);add('guard-b-common',b.id,null);
+    const rule=(scope:string|null)=>db.academicRules.push({id:'guard-rule',curriculumId:draftId,trackId:scope,targetCourseId:b.id,
+      relationshipType:'PREREQUISITE',expression:{type:'COURSE',courseId:a.id}});
+    const del=(query='')=>request(app).delete('/api/curriculum/'+draftId+'/courses/'+a.id+query).set('Authorization',auth);
+    return {trackId,rule,del};
+  }
+  it('rejects shared removal when a shared prerequisite would become invalid even with another track assignment',async()=>{
+    const f=fixture();f.rule(null);
+    const before=structuredClone({links:db.curriculumCourses,rules:db.academicRules});
+    expect((await f.del('?trackId=')).status).toBe(409);
+    expect({links:db.curriculumCourses,rules:db.academicRules}).toEqual(before);
+  });
+  it('removes only the explicit shared assignment if the remaining track assignment preserves the scoped rule',async()=>{
+    const f=fixture();f.rule(f.trackId);
+    const rules=structuredClone(db.academicRules);
+    expect((await f.del()).status).toBe(409);
+    expect((await f.del('?trackId=')).status).toBe(200);
+    expect(db.curriculumCourses.some(row=>row.id==='guard-a-common')).toBe(false);
+    expect(db.curriculumCourses.some(row=>row.id==='guard-a-track')).toBe(true);
+    expect((await f.del('?trackId='+f.trackId)).status).toBe(409);
+    expect(db.academicRules).toEqual(rules);
+  });
+  it('rejects repeated scope parameters and restores assignments on write failure',async()=>{
+    const f=fixture();
+    const before=structuredClone(db.curriculumCourses);
+    expect((await f.del('?trackId=x&trackId=y')).status).toBe(400);
+    vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('synthetic private disk path');});
+    const result=await f.del('?trackId=');
+    expect(result.status).toBe(503);
+    expect(JSON.stringify(result.body)).not.toContain('synthetic private disk path');
+    expect(db.curriculumCourses).toEqual(before);
+  });
+});
