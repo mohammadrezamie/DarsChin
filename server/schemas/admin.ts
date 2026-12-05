@@ -37,3 +37,8 @@ export const courseEquivalenceReviewSchema=z.object({
     targetCourseId:z.string().trim().min(1).max(150),
   }).strict()).max(200),
 }).strict();
+
+export const recordEquivalenceReviewSchema=courseEquivalenceReviewSchema.extend({
+  expectedPlan:z.string().regex(/^[a-f0-9]{64}$/),
+  disposition:z.enum(['REFER_FOR_ACADEMIC_REVIEW','DECLINE_PROPOSAL']),
+}).strict();
