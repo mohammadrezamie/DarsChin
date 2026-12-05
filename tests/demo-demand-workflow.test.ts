@@ -75,6 +75,9 @@ describe('no-account demand testing in isolated browser demo',()=>{
         studentNumber:'1403123456',declaredTrackId:null,courses:[expect.objectContaining({name:'ریاضی عمومی ۲'})],
       })]);
       expect(result.data?.rows[0]).not.toHaveProperty('userId');
+      const filtered=await browserDemoRequest<any>(endpoint+'/participants/export',{method:'POST',body:JSON.stringify({course:'math2',query:'۱۴۰۳۱۲۳۴۵۶'})});
+      expect(filtered.data?.rows).toHaveLength(1);
+      expect(filtered.data?.groups[0].count).toBe(1);
     }finally{
       if(oldWindow===undefined)delete (globalThis as {window?:unknown}).window;
       else Object.assign(globalThis,{window:oldWindow});

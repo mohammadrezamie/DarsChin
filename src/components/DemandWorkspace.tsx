@@ -101,6 +101,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [assigned, setAssigned] = useState<CourseAssigned[]>([]);
   const [rules, setRules] = useState<AcademicRule[]>([]);
   const [report, setReport] = useState<SurveyStats | null>(null);
+  const [participantShortcut,setParticipantShortcut]=useState<{key:string|null;id:string;revision:number}|undefined>();
   const [detailState, setDetailState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [detailRevision, setDetailRevision] = useState(0);
   const [pendingNavigation, setPendingNavigation] = useState<{action:SurveyNavigation; key:string|null}|null>(null);
@@ -1021,7 +1022,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             </div>
           </div>
           {detailReady&&user&&(user.permissions?.includes('demand.export')||user.roles?.includes('super-admin'))&&
-            <DemandParticipantReport key={JSON.stringify([user.id,user.demandScopes,currentDetailKey])} surveyId={survey.id}/>}
+            <DemandParticipantReport key={JSON.stringify([user.id,user.demandScopes,currentDetailKey])} surveyId={survey.id} courses={survey.courseIds.map(id=>({id,name:courseMap.get(id)?.name||id}))} shortcut={participantShortcut?.key===currentDetailKey?participantShortcut:undefined}/>}
           {survey.status==='DRAFT'&&editingSurveyId===survey.id&&<section
             aria-label="ویرایش امن فرم پیش‌نویس"
             className="space-y-3 rounded-2xl border border-violet-300 bg-violet-50/30 p-3 dark:border-violet-800 dark:bg-violet-950/20">
@@ -1153,7 +1154,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             scopeLabel={[survey.universityId,survey.campusId,survey.degreeLevelId,survey.majorId,
               survey.entryYearIds.map(yearLabel).join('، '),terms.find(t=>t.id===survey.targetTermId)?.name||survey.targetTermId].join(' · ')}
             courseLabel={id=>({name:courseMap.get(id)?.name||id,code:courseMap.get(id)?.code||id})}/>}
-          {visibleReport&&<DemandCourseReport key={'course-report:'+currentDetailKey} rows={visibleReport?.byCourse.map(item=>({
+          {visibleReport&&<DemandCourseReport key={'course-report:'+currentDetailKey} onViewStudents={(user?.roles?.includes('super-admin')||user?.permissions?.includes('demand.export'))?id=>{
+            setParticipantShortcut(old=>({key:currentDetailKey,id,revision:(old?.revision||0)+1}));
+            document.getElementById('demand-participant-report')?.scrollIntoView({block:'start'});
+          }:undefined} rows={visibleReport?.byCourse.map(item=>({
             ...item,name:courseMap.get(item.courseId)?.name||item.courseId,
             code:courseMap.get(item.courseId)?.code||'',
           }))}/>}

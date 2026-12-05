@@ -115,3 +115,8 @@ For the exact cohort chart, a general survey may offer common courses and active
 ## Aggregate Excel workbook
 
 The manager report can export its currently displayed authorized aggregate as a real XLSX workbook with a scope/metadata sheet and a course statistics sheet. The file is generated locally in the browser, including the isolated demo, with numeric counts, numeric percentages, literal text cells, a frozen course header and RTL worksheets. It does not retrieve any additional records or include student identity or private text. Missing denominators and undefined threshold gaps remain blank. Refresh the report before export if current counts are needed. This first workbook does not yet include question aggregates, dependency analysis, capacity scenarios or a PDF export.
+
+
+## Integrated participant report enhancement (December 6, 2026)
+
+Issue #287: main acquired a separate participant report while PR #289 was in progress. This integration builds on the main implementation instead of introducing a duplicate panel. The POST path adds private name/number search, course and final-term filters, all-result cohort/declared-track counts, course-card drill-down and filtered CSV/XLSX. Export fetches freshly authorized, audited results with a 2,000-respondent limit; the browser builds literal-text spreadsheets without server file persistence. No real data used. Exact-head tests and merge remain pending; multi-survey and multi-cohort creation are separate work.

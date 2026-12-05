@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-DEMAND-ROSTER-20261205: Identifiable demand roster
+
+Owner requested individual student course demand with admission cohort and official specialization breakdown. [Issue #287](https://github.com/mohammadrezamie/DarsChin/issues/287), P0. Main received a participant report in parallel with PR #289. The integrated successor extends the existing panel with combined filters, full-result group counts, course drill-down and audited filtered CSV/XLSX. Pending exact-head tests, review and release; no deployment. Multi-cohort creation and cross-survey reporting remain open.
+
 ## OWN-GITHUB-PUBLICATION-20261202: English GitHub authoring
 
 The owner directed that newly authored GitHub documentation, issues, PRs, and development records be English. This updates the previous GitHub language rule without changing the Persian application, fixtures, or historical source text. The [publication policy](GITHUB_PUBLICATION_LANGUAGE.md) defines the staged migration and retained checks. Status: first transition batch proposed for review; legacy documents remain tracked for migration.

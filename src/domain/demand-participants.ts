@@ -5,6 +5,9 @@ export type DemandParticipantFilter = {
   track?: string;
   trackState?: 'undeclared';
   page: number;
+  query?: string;
+  course?: string;
+  graduation?: 'YES'|'NO'|'UNKNOWN';
 };
 
 type CatalogLabels = {
@@ -14,17 +17,22 @@ type CatalogLabels = {
 };
 
 export const DEMAND_PARTICIPANT_PAGE_SIZE = 25;
+export const DEMAND_PARTICIPANT_EXPORT_MAX=2000;
+const normalized=(value:string)=>value.normalize('NFKC').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/ي/g,'ی').replace(/ك/g,'ک').trim().toLowerCase();
 
 export function demandParticipants(
-  survey: DemandSurvey, responses: readonly DemandResponse[], catalog: CatalogLabels, filter: DemandParticipantFilter,
+  survey: DemandSurvey, responses: readonly DemandResponse[], catalog: CatalogLabels, filter: DemandParticipantFilter, allRows=false,
 ) {
   const trackOf = (r: DemandResponse) => r.snapshot.isTrackSelected && r.snapshot.selectedTrackId
     ? r.snapshot.selectedTrackId : null;
-  const eligible = responses.filter(r =>
+  const scoped = responses.filter(r =>
     r.surveyId === survey.id && r.snapshot.campusId === survey.campusId && r.snapshot.majorId === survey.majorId &&
     (!survey.entryYearIds.length || survey.entryYearIds.includes(r.snapshot.entryYearId)) &&
     (!survey.trackIds.length || survey.trackIds.some(id => id === trackOf(r))),
   );
+  const unique=new Map<string,DemandResponse>();
+  for(const r of scoped){const old=unique.get(r.userId);if(!old||r.updatedAt>old.updatedAt||(r.updatedAt===old.updatedAt&&r.id>old.id))unique.set(r.userId,r);}
+  const eligible=[...unique.values()];
   const collator = new Intl.Collator('fa', { numeric: true });
   const sortText = (a: string, b: string) => collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
   const options = (ids: Iterable<string>, names: ReadonlyMap<string, string>) =>
@@ -35,13 +43,24 @@ export function demandParticipants(
     const id = trackOf(r);
     return id ? [id] : [];
   }), catalog.tracks);
+  const search=normalized(filter.query||'');
   const relevant = withinCohort.filter(r =>
-    filter.track ? trackOf(r) === filter.track : filter.trackState !== 'undeclared' || trackOf(r) === null,
+    (filter.track ? trackOf(r) === filter.track : filter.trackState !== 'undeclared' || trackOf(r) === null) &&
+    (!filter.course || (survey.courseIds.includes(filter.course)&&r.courseIds.includes(filter.course))) &&
+    (!filter.graduation||r.anticipatedGraduation===filter.graduation) &&
+    (!search||normalized(r.snapshot.studentName).includes(search)||normalized(r.studentNumber).includes(search)),
   ).sort((a,b) => sortText(a.snapshot.studentName,b.snapshot.studentName) ||
     sortText(a.studentNumber,b.studentNumber) || sortText(a.id,b.id));
   const permittedCourses = new Set(survey.courseIds);
+  const groups=new Map<string,{cohortId:string;cohortLabel:string;trackId:string|null;trackLabel:string|null;count:number}>();
+  for(const r of relevant){
+    const cohortId=r.snapshot.entryYearId,trackId=trackOf(r),key=JSON.stringify([cohortId,trackId]);
+    const old=groups.get(key);
+    if(old)old.count++;
+    else groups.set(key,{cohortId,cohortLabel:catalog.cohorts.get(cohortId)||cohortId,trackId,trackLabel:trackId?(catalog.tracks.get(trackId)||trackId):null,count:1});
+  }
   const offset = (filter.page - 1) * DEMAND_PARTICIPANT_PAGE_SIZE;
-  const rows = relevant.slice(offset,offset+DEMAND_PARTICIPANT_PAGE_SIZE).map(r => {
+  const rows = (allRows?relevant.slice(0,DEMAND_PARTICIPANT_EXPORT_MAX+1):relevant.slice(offset,offset+DEMAND_PARTICIPANT_PAGE_SIZE)).map(r => {
     const declaredTrackId = trackOf(r);
     return {
       studentName: r.snapshot.studentName,
@@ -54,12 +73,29 @@ export function demandParticipants(
       updatedAt: r.updatedAt,
       courses: [...new Set(r.courseIds)].filter(id => permittedCourses.has(id)).map(id => {
         const course = catalog.courses.get(id);
-        return { code: course?.code || id, name: course?.name ?? id };
+        return { id, code: course?.code || id, name: course?.name ?? id };
       }),
     };
   });
   return { rows, total: relevant.length, page: filter.page, pageSize: DEMAND_PARTICIPANT_PAGE_SIZE,
+    groups:[...groups.values()].sort((a,b)=>sortText(a.cohortLabel,b.cohortLabel)||sortText(a.trackLabel||'',b.trackLabel||'')),
     cohortIds, declaredTracks, hasUndeclared: withinCohort.some(r => trackOf(r) === null) };
 }
 
 export type DemandParticipantPage = ReturnType<typeof demandParticipants>;
+
+export function participantExportRows(rows:DemandParticipantPage['rows'],courseId?:string){
+  return rows.flatMap(r=>{
+    const courses=courseId?r.courses.filter(c=>c.id===courseId):r.courses;
+    return (courses.length?courses:[null]).map(c=>[
+      r.studentName,r.studentNumber,r.cohortLabel,r.declaredTrackLabel||'بدون گرایش رسمی',
+      r.anticipatedGraduation==='YES'?'بله':r.anticipatedGraduation==='NO'?'خیر':'نامشخص',
+      c?.name||'بدون درس درخواستی',c?.code||'',r.updatedAt,
+    ]);
+  });
+}
+export const participantExportHeader=['نام دانشجو','شماره دانشجویی','ورودی','گرایش رسمی','ترم آخر (خوداظهاری)','نام درس','کد درس','آخرین ویرایش'];
+export function participantCsv(rows:DemandParticipantPage['rows'],courseId?:string){
+  const cell=(value:string)=>{const t=value.replace(/[\r\n\t\u2028\u2029]/g,' ');return '"'+(/^[\s\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]*[=+\-@]/.test(t)?"'"+t:t).replace(/"/g,'""')+'"';};
+  return '\uFEFF'+[participantExportHeader,...participantExportRows(rows,courseId)].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
+}

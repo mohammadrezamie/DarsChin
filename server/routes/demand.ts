@@ -9,7 +9,7 @@ import { studentCurriculumCandidates } from '../../src/domain/student-curriculum
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
 import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
-import { demandParticipants } from '../../src/domain/demand-participants';
+import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
 import { activeDemandTrackIds } from '../../src/domain/demand-catalog';
 
 export const demandRouter = Router();
@@ -398,6 +398,32 @@ demandRouter.get('/surveys/:id/participants', (req: AuthenticatedRequest, res) =
   }
   return res.json({ success: true, data });
 });
+
+// Private search uses POST so names and student numbers stay out of URL histories.
+const participantBody=z.object({cohort:identifier.optional(),track:identifier.optional(),
+  trackState:z.literal('undeclared').optional(),page:z.number().int().min(1).max(999999).default(1),
+  query:z.string().trim().max(120).optional(),course:identifier.optional(),
+  graduation:z.enum(['YES','NO','UNKNOWN']).optional()}).strict().refine(v=>!(v.track&&v.trackState));
+function filteredParticipants(req:AuthenticatedRequest,res:any,download:boolean){
+  const survey=getSurvey(req.params.id);
+  if(!survey)return failure(res,404,'نیازسنجی یافت نشد.');
+  if(!mayManageDemand(req,survey)||!mayManageDemand(req,survey,true))
+    return failure(res,403,'دسترسی به اطلاعات شناسایی‌کنندهٔ دانشجویان ندارید.');
+  const filter=participantBody.safeParse(req.body);
+  if(!filter.success)return failure(res,400,'فیلتر گزارش دانشجویان معتبر نیست.');
+  const data=demandParticipants(survey,db.demandResponses,{
+    cohorts:new Map(db.entryYears.map(y=>[y.id,String(y.year)])),
+    tracks:new Map(db.tracks.filter(t=>t.majorId===survey.majorId).map(t=>[t.id,t.name])),
+    courses:new Map(db.courses.map(c=>[c.id,c])),
+  },filter.data,download);
+  if(download&&data.total>DEMAND_PARTICIPANT_EXPORT_MAX)return failure(res,413,'برای دریافت فایل محدودهٔ گزارش را کوچک‌تر کنید.');
+  const auditCount=db.auditLogs.length;
+  audit(req.user!.id,download?'DEMAND_PERSONAL_FILTERED_REPORT_EXPORTED':'DEMAND_PERSONAL_REPORT_VIEWED',survey.id);
+  try{db.save();}catch{db.auditLogs.splice(auditCount);return failure(res,503,'ثبت رویداد دسترسی ممکن نیست.');}
+  return res.json({success:true,data:{...data,surveyId:survey.id}});
+}
+demandRouter.post('/surveys/:id/participants',(req:AuthenticatedRequest,res)=>filteredParticipants(req,res,false));
+demandRouter.post('/surveys/:id/participants/export',(req:AuthenticatedRequest,res)=>filteredParticipants(req,res,true));
 
 demandRouter.get('/surveys/:id/export.csv', (req: AuthenticatedRequest, res) => {
   const survey = getSurvey(req.params.id);
