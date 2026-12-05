@@ -7,7 +7,7 @@ import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
-import { demandChartCourseIds } from '../../src/domain/demand-catalog';
+import { activeDemandTrackIds, demandChartCourseIds } from '../../src/domain/demand-catalog';
 
 export const demandRouter = Router();
 demandRouter.use(authenticate);
@@ -107,8 +107,8 @@ function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean):
       x.trackIds.some(id => !db.tracks.some(t => t.id === id && t.majorId === x.majorId && t.active))) {
     return 'ورودی یا گرایش خارج از حوزهٔ چارت است.';
   }
-  // Cohort-specific chart; track-specific courses require the chosen track.
-  const availableIds = demandChartCourseIds(db.curriculumCourses, curriculum.id, x.trackIds);
+  const availableIds = demandChartCourseIds(db.curriculumCourses, curriculum.id, x.trackIds,
+    activeDemandTrackIds(db.tracks, curriculum.majorId));
   if (!x.courseIds.length || new Set(x.courseIds).size !== x.courseIds.length ||
       x.courseIds.some(id => !availableIds.has(id) || !db.courses.some(c => c.id === id && c.active)) ||
       Object.keys(x.recommendedMinimumByCourse).some(id => !x.courseIds.includes(id))) {
@@ -174,8 +174,8 @@ demandRouter.put('/surveys/:id/draft', (req: AuthenticatedRequest, res) => {
       c.campusId===survey.campusId&&c.degreeLevelId===survey.degreeLevelId&&
       c.majorId===survey.majorId&&c.entryYearId===survey.entryYearIds[0]&&c.status!=='archived');
     if(!chart)return failure(res,409,'چارت این پیش‌نویس معتبر یا قابل استفاده نیست.');
-    const allowed=new Set(db.curriculumCourses.filter(cc=>cc.curriculumId===chart.id&&cc.active!==false&&
-      (!cc.trackId||survey.trackIds.includes(cc.trackId))).map(cc=>cc.courseId));
+    const allowed=demandChartCourseIds(db.curriculumCourses,chart.id,survey.trackIds,
+      activeDemandTrackIds(db.tracks,chart.majorId));
     if(courseIds.some(id=>!allowed.has(id)||!db.courses.some(course=>course.id===id&&course.active))||
       Object.keys(minimum).some(id=>!courseIds.includes(id)))
       return failure(res,400,'درس‌ها یا حدنصاب‌ها با چارت و گرایش این ورودی سازگار نیستند.');

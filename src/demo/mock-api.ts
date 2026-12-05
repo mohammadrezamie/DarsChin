@@ -1,3 +1,4 @@
+import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
 import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '../domain/teacher-ratings';
@@ -270,6 +271,14 @@ function demoChart(s:DemoStore):Curriculum|null{
 function demoSurveyApplies(s:DemoStore,survey:DemandSurvey):boolean{
   return surveyAppliesToProfile(survey,s.profile)&&(!survey.curriculumId||demoChart(s)?.id===survey.curriculumId);
 }
+function demoDemandTracks(s:DemoStore,majorId:string){
+  return activeDemandTrackIds(s.collections['/api/academic/tracks'].map(({id,majorId,active})=>({id,majorId,active})),majorId);
+}
+function demoDemandCourses(s:DemoStore,curriculumId:string,trackIds:readonly string[],activeTracks:ReadonlySet<string>){
+  const assignments=s.collections['/api/curriculum-courses'].map(
+    ({curriculumId,courseId,trackId,active,classification})=>({curriculumId,courseId,trackId,active,classification}));
+  return demandChartCourseIds(assignments,curriculumId,trackIds,activeTracks);
+}
 function currentCourses(s: DemoStore): Course[] {
   return (s.collections['/api/academic/courses'] || []) as Course[];
 }
@@ -473,9 +482,9 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   if (path === '/api/demand/surveys' && method === 'POST') {
     const chart=s.collections['/api/curriculum'].find(row=>row.id===data.curriculumId);
     const selectedTrackIds = Array.isArray(data.trackIds) ? data.trackIds : [];
-    const validCourseIds=new Set(s.collections['/api/curriculum-courses']
-      .filter(row=>row.curriculumId===data.curriculumId && row.active!==false &&
-        (!row.trackId || selectedTrackIds.includes(row.trackId))).map(row=>row.courseId));
+    const validTrackIds=demoDemandTracks(s,chart?.majorId??'');
+    const validCourseIds=demoDemandCourses(s,data.curriculumId,
+      selectedTrackIds,validTrackIds);
     if (!Array.isArray(data.courseIds) || data.courseIds.length === 0 ||
       !chart || typeof data.title !== 'string' || data.title.trim().length < 5 ||
       data.title.length > 160 || typeof data.description !== 'string' ||
@@ -485,9 +494,9 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       !Array.isArray(data.entryYearIds) || data.entryYearIds.length!==1 ||
       data.entryYearIds[0]!==chart.entryYearId || !Array.isArray(data.trackIds) ||
       data.trackIds.length>1 || new Set(data.courseIds).size !== data.courseIds.length ||
-      data.trackIds.some((trackId:string)=>!tracks.some(track=>track.id===trackId&&track.majorId===chart.majorId)) ||
+      data.trackIds.some((trackId:string)=>!validTrackIds.has(trackId)) ||
       data.courseIds.some((courseId:string)=>!validCourseIds.has(courseId)||
-        !currentCourses(s).some(c=>c.id===courseId)) ||
+        !currentCourses(s).some(c=>c.id===courseId&&c.active)) ||
       !data.recommendedMinimumByCourse ||
       typeof data.recommendedMinimumByCourse !== 'object' ||
       Array.isArray(data.recommendedMinimumByCourse) ||
@@ -544,10 +553,8 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         return fail('بازهٔ زمانی معتبر نیست.');
       if(data.courseIds!==undefined||data.recommendedMinimumByCourse!==undefined){
         const chart=s.collections['/api/curriculum'].find(c=>c.id===survey.curriculumId);
-        const tracks=survey.trackIds||[];
-        const allowed=new Set(s.collections['/api/curriculum-courses'].filter(cc=>
-          cc.curriculumId===chart?.id&&cc.active!==false&&
-          (!cc.trackId||tracks.includes(cc.trackId))).map(cc=>cc.courseId));
+        const allowed=chart?demoDemandCourses(s,chart.id,
+          survey.trackIds||[],demoDemandTracks(s,chart.majorId)):new Set<string>();
         if(!Array.isArray(data.courseIds)||!data.courseIds.length||data.courseIds.length>100||
           !data.recommendedMinimumByCourse||typeof data.recommendedMinimumByCourse!=='object'||
           Array.isArray(data.recommendedMinimumByCourse)||
