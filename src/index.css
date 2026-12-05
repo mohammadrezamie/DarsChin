@@ -165,15 +165,6 @@
 .darschin-field[dir="ltr"] { text-align: left; }
 .darschin-touch { min-block-size: 2.75rem; }
 .darschin-scroll-x { overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-gutter: stable; }
-/* Wide report tables scroll within their own box, including in RTL WebKit. */
-.demand-report-scroll {
-  contain: layout inline-size;
-  inline-size: 100%;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  overflow: auto;
-  overscroll-behavior-inline: contain;
-}
 .darschin-numbers { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
 .darschin-copy { max-inline-size: 72ch; line-height: 1.95; }
 .darschin-page { min-inline-size: 0; text-align: right; }
