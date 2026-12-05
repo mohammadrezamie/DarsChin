@@ -5,6 +5,8 @@ import {
   changeCurriculumScope,curriculumScopeOptions,emptyCurriculumScope,validateCurriculumScope,
   type CurriculumScopeMeta,
 } from '../src/domain/curriculum-scope';
+import { CurriculumVersionControls, activeVersionsFor, validPinPreview } from '../src/components/CurriculumVersionControls';
+import type { Curriculum } from '../src/types';
 import { NewCurriculumForm } from '../src/components/NewCurriculumForm';
 import { readFileSync } from 'node:fs';
 
@@ -65,5 +67,33 @@ describe('ساخت آگاهانه چارت دانشگاه / واحد / مقطع 
     expect(editor).toContain('relevantRuleCourses.map');
     expect(editor).toContain('نیمسال پیشنهادی درس');
     expect(editor).toContain('ورودی');
+  });
+});
+
+describe('Admin version controls',()=>{
+  const chart:Curriculum={id:'chart-v1',universityId:'u1',campusId:'c1',degreeLevelId:'d1',
+    majorId:'m1',entryYearId:'y1',version:'v1',name:'Synthetic chart',status:'active',createdAt:'2026-01-01'};
+  const draft:Curriculum={...chart,id:'chart-v2',version:'v2',status:'draft'};
+  it('only considers active versions in the exact five-dimensional scope',()=>{
+    expect(activeVersionsFor(draft,[chart,draft,{...chart,id:'other',campusId:'c2'}])).toEqual([chart]);
+  });
+  it('rejects stale, foreign and malformed preview responses',()=>{
+    const preview={curriculumId:chart.id,version:chart.version,pending:1,alreadyPinned:2,
+      invalidPins:0,duplicateProfiles:0,plan:'a'.repeat(64)};
+    expect(validPinPreview(preview,chart)).toBe(true);
+    for(const value of [null,{...preview,curriculumId:'other'},{...preview,version:'v2'},
+      {...preview,pending:-1},{...preview,plan:'invalid'},{...preview,duplicateProfiles:NaN}]){
+      expect(validPinPreview(value,chart)).toBe(false);
+    }
+  });
+  it('renders only the explicit relevant controls and disables live demo operations',()=>{
+    const render=(selected:Curriculum,charts:Curriculum[],demo=false)=>renderToStaticMarkup(
+      <CurriculumVersionControls chart={selected} charts={charts} hasCourses onReplaced={()=>{}} demo={demo}/>);
+    expect(render(chart,[chart])).toContain('دریافت پیش‌نمایش تثبیت نسخه');
+    expect(render(chart,[chart])).not.toContain('تأیید و تثبیت نسخه پرونده‌ها');
+    expect(render(draft,[chart,draft])).toContain('جایگزینی نسخه فعال پس از بررسی');
+    expect(render(draft,[draft])).toBe('');
+    expect(render(draft,[chart,draft],true)).not.toContain('جایگزینی نسخه فعال پس از بررسی');
+    expect(render(draft,[chart,{...chart,id:'duplicate'},draft])).not.toContain('جایگزینی نسخه فعال پس از بررسی');
   });
 });
