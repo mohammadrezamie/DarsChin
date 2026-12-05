@@ -44,6 +44,27 @@ afterEach(() => {
 });
 
 describe('P0 JWT invalidation after sensitive credential changes', () => {
+  it('refreshes current delegated scopes and permissions without exposing stored credentials',async()=>{
+    const user=db.users[0];
+    user.roles=['admin'];
+    user.permissions=['demand.manage'];
+    const scope={campusId:'test-campus',degreeLevelId:'test-degree',majorId:'test-major'};
+    user.demandScopes=[scope];
+    user.recoveryKey='private-recovery-hash';
+    const token=generateToken(user);
+    const first=await request(app).get('/api/auth/me').set(bearer(token));
+    expect(first.status).toBe(200);
+    expect(first.headers['cache-control']).toContain('no-store');
+    expect(first.body.data).toMatchObject({id:user.id,roles:['admin'],permissions:['demand.manage'],demandScopes:[scope]});
+    for(const key of ['password','recoveryKey','sessionVersion'])expect(first.body.data).not.toHaveProperty(key);
+    user.demandScopes=[];user.permissions=[];
+    const next=await request(app).get('/api/auth/me').set(bearer(token));
+    expect(next.body.data).toMatchObject({permissions:[],demandScopes:[]});
+    user.roles=['student'];user.demandScopes=[scope];
+    const student=await request(app).get('/api/auth/me').set(bearer(token));
+    expect(student.body.data).toMatchObject({roles:['student'],demandScopes:[]});
+  });
+
   it('accepts the old token before change, revokes it afterward and returns a new live token', async () => {
     const before = generateToken(db.users[0]);
     expect((await request(app).get('/api/private').set(bearer(before))).status).toBe(200);
