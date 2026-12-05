@@ -1,4 +1,5 @@
 import type { Course, Curriculum, User } from '../types';
+import { demandAssignmentIsSelectable, type DemandAssignment } from './demand-catalog';
 
 export interface DemandChartScope {
   universityId: string;
@@ -47,15 +48,15 @@ export function demandChartsForScope(charts:readonly Curriculum[],scope:DemandCh
   if(fields.some(field=>!scope[field]))return [];
   return charts.filter(c=>fields.every(field=>c[field]===scope[field]));
 }
-export type DemandCourseRow={courseId:string;trackId?:string|null;active?:boolean;course?:Course};
+export type DemandCourseRow=DemandAssignment & {course?:Course};
 /** Track filtering and deduplication must mirror server validations. */
 export function demandEligibleCourseIds(
   assignments:readonly DemandCourseRow[],trackId:string,
-  courses:readonly Pick<Course,'id'|'active'>[],
+  courses:readonly Pick<Course,'id'|'active'>[], activeTrackIds:ReadonlySet<string>,
 ):string[] {
   const active=new Set(courses.filter(c=>c.active).map(c=>c.id));
-  return [...new Set(assignments.filter(r=>r.active!==false&&
-    (!r.trackId||r.trackId===trackId)&&active.has(r.courseId)).map(r=>r.courseId))];
+  return [...new Set(assignments.filter(r=>active.has(r.courseId)&&
+    demandAssignmentIsSelectable(r,trackId?[trackId]:[],activeTrackIds)).map(r=>r.courseId))];
 }
 export function demandCourseThresholds(
   selected:readonly string[],perCourse:Readonly<Record<string,number>>,fallback:number,

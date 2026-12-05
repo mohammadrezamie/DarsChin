@@ -106,6 +106,19 @@ try{
   assert(chart,'Missing active synthetic chart');
   const courseId=data.curriculumCourses.find(cc=>cc.curriculumId===chart.id&&cc.active!==false&&!cc.trackId&&
     data.courses.some(course=>course.id===cc.courseId&&course.active)).courseId;
+  const electiveId='browser-demand-track-elective',requiredId='browser-demand-track-required';
+  const electiveName='Synthetic track elective';
+  const trackId='browser-demand-track';
+  const template=data.courses.find(c=>c.id===courseId);
+  data.tracks.push({id:trackId,majorId:chart.majorId,name:'Synthetic survey track',code:'QA-TRACK',active:true});
+  for(const [id,name,classification] of [
+    [electiveId,electiveName,'TRACK_ELECTIVE'],
+    [requiredId,'Synthetic track requirement','TRACK_REQUIRED'],
+  ]){
+    data.courses.push({...template,id,name,code:id});
+    data.curriculumCourses.push({id:'assignment-'+id,curriculumId:chart.id,courseId:id,
+      classification,trackId,suggestedSemester:4,active:true});
+  }
   const termId=data.academicTerms.find(t=>t.active)?.id;
   const alternateYear=data.entryYears.find(y=>y.active&&y.id!==chart.entryYearId)?.id;
   assert(termId&&alternateYear);
@@ -196,6 +209,16 @@ try{
     const saved=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
     return {sent:result.request().postDataJSON(),saved};
   };
+  stage='general survey draft includes only eligible track electives';
+  const withElective=await saveDraftWindow(async editor=>{
+    await editor.getByRole('checkbox',{name:new RegExp(electiveName)}).check();
+    assert.equal(await editor.getByRole('checkbox',{name:/Synthetic track requirement/}).count(),0);
+  });
+  assert.deepEqual(withElective.saved.courseIds,[courseId,electiveId]);
+  const withoutElective=await saveDraftWindow(editor=>editor.getByRole('checkbox',{name:new RegExp(electiveName)}).uncheck());
+  assert.deepEqual(withoutElective.saved.courseIds,[courseId]);
+  pass('General survey draft can select an active track elective, but not a track requirement');
+  stage='manager draft response window roundtrip';
   const unchanged=await saveDraftWindow(editor=>editor.locator('label').filter({hasText:'راهنمای فرم'}).locator('textarea').fill('Edited description'));
   assert.equal(unchanged.saved.description,'Edited description');
   assert.equal(unchanged.saved.startsAt,startsAt,'editing a description must preserve the exact start instant');

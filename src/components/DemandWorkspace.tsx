@@ -1,3 +1,4 @@
+import {activeDemandTrackIds,type DemandAssignment} from '../domain/demand-catalog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, ClipboardList, Download, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { apiRequest } from '../utils/api';
@@ -53,7 +54,7 @@ export function studentDemandEditable(survey:ListedSurvey|undefined,now=Date.now
     (!survey.endsAt||Date.parse(survey.endsAt)>=now);
 }
 
-type CourseAssigned = { courseId: string; active?: boolean; trackId?: string | null; course?: Course };
+type CourseAssigned = DemandAssignment & {course?:Course};
 
 // A new account, role, permission set or department scope must remount this
 // workspace before the first paint. Effects alone cannot hide private records
@@ -142,7 +143,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     ?editingSurveyId+'|'+survey.curriculumId:'';
   const editReady=!!editContextKey&&editLoadedKey===editContextKey;
   const editAvailableIds=editReady&&survey
-    ?demandEligibleCourseIds(editAssigned,survey.trackIds[0]||'',courses):[];
+    ?demandEligibleCourseIds(editAssigned,survey.trackIds[0]||'',courses,activeDemandTrackIds(tracks,survey.majorId)):[];
   const editMissingIds=editCourseIds.filter(id=>!editAvailableIds.includes(id));
   const managerCharts=manageableDemandCharts(curricula,user);
   const scopeOptions=demandChartScopeOptions(managerCharts,newScope);
@@ -159,7 +160,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const chartReady = Boolean(chartContextId && loadedChartId === chartContextId &&
     loadedChartRevision === detailRevision);
   const availableDemandCourseIds=chartReady && curriculum
-    ? demandEligibleCourseIds(assigned,newTrack,courses):[];
+    ? demandEligibleCourseIds(assigned,newTrack,courses,activeDemandTrackIds(tracks,curriculum.majorId)):[];
   const matchingDemandCourseIds=availableDemandCourseIds.filter(id=>{
     const search=courseSearch.trim().toLocaleLowerCase('fa');
     const course=courseMap.get(id);
@@ -796,7 +797,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                   <select value={newTrack} disabled={busy||!curriculum}
                     onChange={e=>{setNewTrack(e.target.value);setNewCourseIds([]);setThresholdByCourse({});}}
                     className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-2 text-xs dark:border-slate-700">
-                    <option value="">تمام ورودی (فقط دروس مشترک)</option>
+                    <option value="">تمام ورودی (دروس مشترک و اختیاری گرایش‌های فعال)</option>
                     {tracks.filter(t=>t.active!==false&&t.majorId===curriculum?.majorId).map(t=>
                       <option key={t.id} value={t.id}>فقط گرایش {t.name}</option>)}
                   </select>
@@ -858,7 +859,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-slate-600 dark:text-slate-300">
                   {newCourseIds.length.toLocaleString('fa-IR')} از {availableDemandCourseIds.length.toLocaleString('fa-IR')} درس
-                  · فقط دروس همین چارت و گرایش
+                  · فقط دروس مجاز همین چارت برای این فرم
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   <button type="button" disabled={busy||!chartReady||!availableDemandCourseIds.length}

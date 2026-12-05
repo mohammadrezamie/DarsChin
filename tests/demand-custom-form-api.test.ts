@@ -247,6 +247,49 @@ describe('نیازسنجی واقعی با فرم‌ساز سفارشی و حر�
   });
 });
 
+describe('general survey elective membership',()=>{
+  it('accepts a current same-chart track elective without requiring official track selection',async()=>{
+    const trackId='synthetic-form-elective-track',inactiveTrack='synthetic-form-inactive-track';
+    db.tracks.push(
+      {id:trackId,majorId:chart.majorId,name:'Synthetic elective track',code:'EL',active:true},
+      {id:inactiveTrack,majorId:chart.majorId,name:'Inactive synthetic track',code:'OLD',active:false},
+    );
+    const template=db.courses.find(x=>x.id===courseId)!;
+    for(const [id,kind,track,chartId] of [
+      ['elective','TRACK_ELECTIVE',trackId,chart.id],
+      ['required','TRACK_REQUIRED',trackId,chart.id],
+      ['inactive-track-course','TRACK_ELECTIVE',inactiveTrack,chart.id],
+      ['other-chart-course','TRACK_ELECTIVE',trackId,'other-chart'],
+    ] as const){
+      db.courses.push({...template,id,code:'SYN-'+id,active:true});
+      db.curriculumCourses.push({id:'assignment-'+id,curriculumId:chartId,courseId:id,
+        classification:kind,trackId:track,suggestedSemester:4,active:true});
+    }
+    const form=(ids:string[])=>({...payload(),courseIds:ids,recommendedMinimumByCourse:{},questions:[]});
+    for(const invalid of ['required','inactive-track-course','other-chart-course']){
+      expect((await create(form([invalid]))).status).toBe(400);
+    }
+    const created=await create(form(['elective']));
+    expect(created.status).toBe(201);
+    const id=created.body.data.id;
+    const saved=await draft(id,{title:'Synthetic elective draft',description:'',questions:[],
+      courseIds:[courseId,'elective'],recommendedMinimumByCourse:{}});
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.courseIds).toEqual([courseId,'elective']);
+    const open=await request(app).put('/api/demand/surveys/'+id+'/status').set('Authorization',manager).send({status:'OPEN'});
+    expect(open.status).toBe(200);
+    const list=await request(app).get('/api/demand/surveys').set('Authorization',student);
+    expect(list.body.data.find((entry:{id:string})=>entry.id===id)).toMatchObject({canRespond:true,courseIds:[courseId,'elective']});
+    const result=await request(app).put('/api/demand/surveys/'+id+'/response').set('Authorization',student)
+      .send({studentNumber:'1405123456',anticipatedGraduation:'NO',courseIds:['elective']});
+    expect(result.status).toBe(200);
+    expect(result.body.data.courseIds).toEqual(['elective']);
+    expect(result.body.data.snapshot.isTrackSelected).toBe(false);
+    const restricted=await create({...form(['required']),trackIds:[trackId]});
+    expect(restricted.status).toBe(201);
+  });
+});
+
 describe('course demand publication eligibility', () => {
   const changeStatus = (id: string, status: 'OPEN' | 'CLOSED') =>
     request(app).put('/api/demand/surveys/' + id + '/status')
