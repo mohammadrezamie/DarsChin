@@ -295,6 +295,30 @@ describe('End-to-end curriculum version lifecycle through authenticated APIs',()
     expect(newProfile.body.data.curriculumId).toBeUndefined();
     expect((await f.read(f.newAuth)).body.data.curriculum).toBeNull();
   });
+  it('rejects every self-service scope change for a pinned profile without rewriting it',async()=>{
+    const f=fixture();
+    f.p.curriculumId=f.old.id;
+    const before=structuredClone(db.studentProfiles);
+    for(const field of ['universityId','campusId','degreeLevelId','majorId','entryYearId']){
+      const response=await f.update({[field]:'synthetic-different-scope'});
+      expect(response.status).toBe(409);
+      expect(db.studentProfiles).toEqual(before);
+    }
+    expect((await f.update({previousTermGpa:15})).status).toBe(200);
+    expect(db.studentProfiles[0].curriculumId).toBe(f.old.id);
+  });
+  it('allows an unpinned scope correction but does not transfer a prior scope-specific policy exception',async()=>{
+    const f=fixture();
+    const year='synthetic-corrected-entry';
+    db.entryYears.push({id:year,year:1399,active:true});
+    f.p.isFinalSemesterOverride=true;
+    f.p.finalSemesterNotes='Old scope exception';
+    const result=await f.update({entryYearId:year});
+    expect(result.status).toBe(200);
+    expect(result.body.data.entryYearId).toBe(year);
+    expect(result.body.data.isFinalSemesterOverride).toBeUndefined();
+    expect(result.body.data.finalSemesterNotes).toBeUndefined();
+  });
   it('preserves the prior profile when a partial update fails to save',async()=>{
     const f=fixture();
     f.p.curriculumId=f.old.id;
