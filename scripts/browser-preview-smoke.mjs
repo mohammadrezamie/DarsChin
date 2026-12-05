@@ -404,6 +404,17 @@ try{
   assert(!csv.includes(syntheticText)&&!csv.includes(studentNumber),'Private response or identifier leaked to aggregate CSV');
   report.checks.push('Aggregate question CSV excludes private text and student identifier');
   await screenshot('05g-questionnaire-report');
+  const workbookPanel=page.getByRole('region',{name:'خروجی اکسل نیازسنجی'});
+  const workbookDownload=page.waitForEvent('download');
+  await workbookPanel.getByRole('button',{name:'دریافت Excel آمار دروس',exact:true}).click();
+  const workbookFile=await workbookDownload;
+  assert.equal(workbookFile.suggestedFilename(),'darschin-demand-aggregate.xlsx');
+  const workbookBytes=await readFile(await workbookFile.path());
+  assert.equal(workbookBytes.readUInt32LE(0),0x04034b50);
+  const workbookText=workbookBytes.toString('utf8');
+  assert(workbookText.includes('xl/worksheets/sheet2.xml')&&workbookText.includes(secondName)&&workbookText.includes('آمار دروس'));
+  assert(!workbookText.includes(syntheticText)&&!workbookText.includes(studentNumber),'Private response leaked into workbook');
+  report.checks.push('Manager downloads real XLSX aggregate without private answers');
   await page.goto(base+'#/demo/student?tab=demand',{waitUntil:'domcontentloaded'});
   await visible(surveyButton('۱۴۰۲'),'Student revisits conditional questionnaire');
   await surveyButton('۱۴۰۲').click();
