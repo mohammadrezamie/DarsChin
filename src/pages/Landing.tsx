@@ -1,7 +1,8 @@
+import { BrandMark } from '../components/BrandMark';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { publicDemoEnabled } from '../config/demo-availability';
-import { ArrowLeft, GraduationCap, Menu, X } from 'lucide-react';
+import { ArrowLeft, Menu, X } from 'lucide-react';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { HeroSection } from './landing-sections/HeroSection';
 import { EligibilitySection } from './landing-sections/EligibilitySection';
@@ -62,7 +63,7 @@ const Landing: React.FC = () => {
               <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
           <Link to="/" aria-label="صفحه اصلی درس‌چین" className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl dc-brand-mark text-white shadow-lg shadow-teal-700/20 sm:h-10 sm:w-10"><GraduationCap className="h-5 w-5" /></span>
+            <BrandMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10"/>
             <span><span className="block text-lg font-black leading-tight dc-brand-name">درس‌چین</span><span className="hidden text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:block">دستیار برنامه‌ریزی تحصیلی</span></span>
           </Link>
           </div>

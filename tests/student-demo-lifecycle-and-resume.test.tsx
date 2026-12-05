@@ -34,11 +34,14 @@ describe('موقت‌بودن دمو و بازیابی تجربهٔ دانشجو
     expect(src('src/App.tsx')).toContain('{publicDemoEnabled && <>');
     expect(src('src/pages/Landing.tsx')).toContain('{publicDemoEnabled && <section');
   });
-  it('رنگ‌های قدیمی لندینگ جایگزین تغییرات ناخواسته شده‌اند', () => {
+  it('uses the owner-approved neutral reading canvas and colorful glass accents', () => {
     const css = src('src/index.css');
     const hero = src('src/pages/landing-sections/HeroSection.tsx');
-    expect(css).toContain('--dc-canvas: #f4faf7');
+    expect(css).toContain('--dc-canvas: #f5f7fa');
     expect(css).not.toContain('--dc-canvas: #fff9fc');
-    expect(hero).toContain('from-teal-700 via-emerald-700 to-amber-700');
+    expect(hero).toContain('dc-brand-text');
+    expect(hero).not.toContain('from-teal-700 via-emerald-700 to-amber-700');
+    expect(css).toContain('--dc-violet-soft');
+    expect(css).toContain('--dc-aqua-soft');
   });
 });

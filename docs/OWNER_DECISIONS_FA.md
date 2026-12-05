@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-LIQUID-GLASS-20261206: Expressive visual identity
+
+Owner requested a more colorful, premium design, distinctive Persian typography and a proper logo, with Apple-inspired Liquid Glass as the visual direction. Text-free GPT Image artwork and frame animation may be used when useful; do not make assets a prerequisite for readable UI. The proposed follow-up on #294 / PR #295 adds reusable optical glass, violet/aqua/blue feature accents, a new original vector mark shared by navigation and PWA, and refined variable-font hierarchy. Keeps opaque data surfaces, accessibility fallbacks and restrained motion. No new font binary or generated raster artwork added in this slice. Pending exact-SHA tests and visual approval.
+
 ## OWN-VISUAL-COMFORT-20261206: Comfortable light and dark themes
 
 Owner reported that both themes are unpleasant and the dark theme causes eye discomfort. University blue is a reference, not a restriction: use an understated, modern visual language with neutral backgrounds, limited accents, clear hierarchy and restrained decoration. P0 for v1.0; [Issue #294](https://github.com/mohammadrezamie/DarsChin/issues/294). First implementation replaces conflicting jade/saffron styling, aligns legacy brand utilities and browser chrome, and adds token/preview regression checks. Pending exact-SHA visual review and individual component contrast audit; no deployment. Supersedes the previous fixed jade/saffron palette; earlier decisions are retained as history.

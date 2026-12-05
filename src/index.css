@@ -443,8 +443,8 @@
 
 
 /*
- * Shared eye-comfort surfaces. Brand blue is limited to actions and selected
- * states. Neutral canvas and opaque surfaces remain distinct in both modes.
+ * Liquid Glass foundation: neutral reading surfaces, layered optical glass,
+ * and restrained multi-hue accents. Keep data-dense surfaces opaque.
  */
 :root {
   --dc-canvas: #f5f7fa;
@@ -616,4 +616,115 @@ html, body, .dark body {
 @media print {
   .dc-landing, .dc-student-workspace, .dc-admin-workspace { background: #fff !important; color: #111 !important; }
   .dc-hero::before { display: none; }
+}
+
+/* Optical glass is progressive enhancement, not a mandatory filter on every
+ * card. The opaque fallback is the default for unsupported browsers. */
+:root {
+  --dc-glass-tint: rgb(255 255 255 / 84%);
+  --dc-glass-edge: rgb(255 255 255 / 88%);
+  --dc-glass-rim: rgb(75 98 145 / 16%);
+  --dc-glass-shadow: 0 12px 32px -19px rgb(34 55 95 / 32%), inset 0 1px 0 rgb(255 255 255 / 95%);
+  --dc-violet-ink: #59429a;
+  --dc-violet-soft: #eee9fb;
+  --dc-aqua-ink: #126b78;
+  --dc-aqua-soft: #e2f4f4;
+  --dc-blue-ink: #2455a6;
+  --dc-blue-soft: #e6effc;
+}
+:root.dark {
+  --dc-glass-tint: rgb(34 42 54 / 90%);
+  --dc-glass-edge: rgb(205 221 250 / 17%);
+  --dc-glass-rim: rgb(157 179 220 / 19%);
+  --dc-glass-shadow: 0 14px 36px -22px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(218 229 255 / 13%);
+  --dc-violet-ink: #d3c4ff;
+  --dc-violet-soft: #352e4b;
+  --dc-aqua-ink: #9cdee4;
+  --dc-aqua-soft: #233e45;
+  --dc-blue-ink: #b7d1f6;
+  --dc-blue-soft: #2a3d59;
+}
+.dc-hero, .dark .dc-hero {
+  background: radial-gradient(ellipse at 82% 12%, rgb(91 123 217 / 13%), transparent 58%),
+    radial-gradient(ellipse at 12% 72%, rgb(141 101 203 / 10%), transparent 55%),
+    radial-gradient(ellipse at 40% 0%, rgb(31 161 173 / 7%), transparent 62%), var(--dc-canvas);
+}
+.dark .dc-hero {
+  background: radial-gradient(ellipse at 82% 12%, rgb(84 111 189 / 13%), transparent 58%),
+    radial-gradient(ellipse at 12% 72%, rgb(119 86 180 / 12%), transparent 55%), var(--dc-canvas);
+}
+.dc-glass-halo {
+  background: radial-gradient(ellipse at 20% 15%, rgb(111 91 206 / 16%), transparent 65%),
+    radial-gradient(ellipse at 80% 80%, rgb(53 153 176 / 11%), transparent 70%);
+}
+.dc-brand-mark { background: none; border: 0; border-radius: 26%; object-fit: contain; box-shadow: none; }
+.dc-brand-name { font-weight: 850; letter-spacing: 0; }
+.dc-display-title { font-weight: 850; line-height: 1.48; letter-spacing: 0; text-wrap: balance; }
+.dc-brand-text, .dark .dc-brand-text { color: var(--darschin-brand); }
+.dc-feature-icon { background: var(--dc-blue-soft); color: var(--dc-blue-ink); }
+.dc-feature-icon[data-tone="violet"] { background: var(--dc-violet-soft); color: var(--dc-violet-ink); }
+.dc-feature-icon[data-tone="aqua"] { background: var(--dc-aqua-soft); color: var(--dc-aqua-ink); }
+.dc-primary-action, .dark .dc-primary-action {
+  background: linear-gradient(118deg, #2455a6, #5144a5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 9px 23px -15px rgb(74 64 157 / 70%);
+}
+.dc-primary-action:hover, .dark .dc-primary-action:hover { background: linear-gradient(118deg, #214782, #46398c); }
+.dc-primary-action:active { transform: scale(.985); }
+.dc-final-cta, .dark .dc-final-cta { background: linear-gradient(125deg,#23395a,#352d52); }
+.dc-hero-preview, .dc-hero-feature, .dc-demo-entry, .dark .dc-demo-entry {
+  border-color: var(--dc-glass-rim);
+  box-shadow: var(--dc-glass-shadow);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .darschin-global-nav, .dc-landing-header, .dc-student-dock {
+    background: var(--dc-glass-tint);
+    border-color: var(--dc-glass-rim);
+    box-shadow: var(--dc-glass-shadow);
+    -webkit-backdrop-filter: blur(18px) saturate(115%);
+    backdrop-filter: blur(18px) saturate(115%);
+  }
+  .dc-hero-preview, .dc-demo-entry, .dark .dc-demo-entry {
+    background: var(--dc-glass-tint);
+    border-color: var(--dc-glass-edge);
+    -webkit-backdrop-filter: blur(16px) saturate(112%);
+    backdrop-filter: blur(16px) saturate(112%);
+  }
+}
+.dc-student-dock :where(button[aria-current="page"]) {
+  background: var(--dc-blue-soft);
+  color: var(--dc-blue-ink);
+  box-shadow: inset 0 1px 0 var(--dc-glass-edge);
+}
+.darschin-page :where(h1,h2,h3,h4) { font-weight: 750; }
+.darschin-page .dc-display-title { font-weight: 850; }
+.darschin-page :where(.text-xs) { line-height: 1.85; }
+@media (max-width: 639px) {
+  .dc-hero-preview, .dc-demo-entry, .dark .dc-demo-entry {
+    -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--darschin-surface);
+  }
+  .darschin-global-nav, .dc-landing-header, .dc-student-dock {
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-primary-action:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .darschin-global-nav, .dc-landing-header, .dc-student-dock,
+  .dc-hero-preview, .dc-demo-entry, .dark .dc-demo-entry {
+    background: var(--darschin-surface); -webkit-backdrop-filter: none; backdrop-filter: none;
+    border-color: var(--darschin-stroke);
+  }
+  .dc-hero, .dark .dc-hero { background: var(--dc-canvas); }
+  .dc-glass-halo { display: none; }
+}
+@media (forced-colors: active) {
+  .dc-primary-action, .dc-primary-action:hover, .dark .dc-primary-action,
+  .dc-feature-icon, .dc-feature-icon[data-tone], .dc-brand-text, .dark .dc-brand-text {
+    background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none;
+  }
+}
+@media print {
+  .dc-hero, .dark .dc-hero { background: white; }
+  .dc-glass-halo { display: none; }
 }

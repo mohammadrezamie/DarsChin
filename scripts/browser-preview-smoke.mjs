@@ -109,10 +109,12 @@ try{
   const checkPalette=async(mode)=>{
     const actual=await page.evaluate(()=>{
       const styles=getComputedStyle(document.documentElement);
-      const token=name=>styles.getPropertyValue(name).trim().toLowerCase();
+      const token=name=>styles.getPropertyValue(name).trim().toLowerCase().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/,'#$1$1$2$2$3$3');
       return {canvas:token('--dc-canvas'),surface:token('--darschin-surface'),text:token('--darschin-text'),
         muted:token('--darschin-muted'),brand:token('--darschin-brand'),
         background:getComputedStyle(document.body).backgroundImage,
+        logo:document.querySelector('.dc-landing-header img.dc-brand-mark')?.complete,
+        glass: getComputedStyle(document.querySelector('.dc-landing-header')).backdropFilter,
         meta:document.querySelector('meta[name="theme-color"]')?.getAttribute('content')};
     });
     const dark=mode==='dark';
@@ -121,6 +123,9 @@ try{
     assert.equal(actual.brand,dark?'#9fbce4':'#2455a6');
     assert.equal(actual.background,'none');
     assert.equal(actual.meta,actual.canvas);
+    assert.equal(actual.logo,true);
+    const supported=await page.evaluate(()=>CSS.supports('backdrop-filter','blur(1px)'));
+    if(supported)assert.match(actual.glass,/blur\(/);
     report.checks.push(mode+' neutral palette and browser chrome verified');
   };
   await selectTheme('dark');

@@ -1,3 +1,4 @@
+import { BrandMark } from '../../components/BrandMark';
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -36,7 +37,7 @@ export const HeroSection: React.FC = () => {
           </motion.div>
 
           <motion.h1 initial={heroAnimation(18)} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.06 }}
-            className="mb-5 max-w-2xl text-[clamp(1.9rem,7.5vw,3.65rem)] font-black leading-[1.45] tracking-tight text-slate-950 dark:text-white">
+            className="dc-display-title mb-5 max-w-2xl text-[clamp(1.9rem,7.5vw,3.65rem)] font-black leading-[1.45] tracking-tight text-slate-950 dark:text-white">
             انتخاب واحد را
             <span className="mt-1 block dc-brand-text">با آگاهی برنامه‌ریزی کن</span>
           </motion.h1>
@@ -64,9 +65,9 @@ export const HeroSection: React.FC = () => {
               { icon: ShieldCheck, title: 'بررسی شرایط', description: 'دلایل قابل فهم برای وضعیت درس‌ها' },
               { icon: CalendarDays, title: 'برنامه هفتگی', description: 'نمایش انتخاب‌ها در کنار هم' },
               { icon: LayoutGrid, title: 'اولویت‌بندی', description: 'مدیریت ساده‌تر گزینه‌ها' },
-            ].map(({ icon: Icon, title, description }) => (
+            ].map(({ icon: Icon, title, description },index) => (
               <div key={title} className="flex min-w-0 flex-col items-center gap-2 rounded-2xl dc-hero-feature border border-slate-200/70 bg-white/65 p-2.5 text-center shadow-sm backdrop-blur-sm sm:flex-row sm:items-start sm:gap-3 sm:p-3 sm:text-right dark:border-slate-800 dark:bg-slate-900/55">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-800 dark:bg-teal-600/10 dark:text-teal-300"><Icon className="h-4 w-4" /></span>
+                <span data-tone={index===0?"aqua":index===1?"violet":"blue"} className="dc-feature-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"><Icon className="h-4 w-4" /></span>
                 <span className="min-w-0"><span className="block break-words text-[11px] font-extrabold leading-5 text-slate-900 sm:text-sm dark:text-white">{title}</span><span className="mt-1 hidden text-xs leading-5 text-slate-500 sm:block dark:text-slate-400">{description}</span></span>
               </div>
             ))}
@@ -75,11 +76,11 @@ export const HeroSection: React.FC = () => {
 
         <motion.div initial={demoAnimation} animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.65, delay: 0.12, ease: 'easeOut' }} className="relative mx-auto w-full min-w-0 max-w-2xl">
-          <div aria-hidden="true" className="absolute -inset-4 -z-10 rounded-[2.5rem] bg-gradient-to-br from-teal-600/20 via-emerald-600/10 to-amber-600/20 blur-2xl" />
+          <div aria-hidden="true" className="dc-glass-halo absolute -inset-4 -z-10 rounded-[2.5rem]" />
           <div className="overflow-hidden rounded-[1.75rem] dc-hero-preview border border-slate-200/80 bg-white/90 shadow-[0_28px_90px_-32px_rgba(30,64,175,0.38)] backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/90">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-4 dark:border-slate-800 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl dc-brand-mark text-white shadow-lg shadow-teal-700/20"><GraduationCap className="h-5 w-5" /></div>
+                <BrandMark className="h-10 w-10 shrink-0"/>
                 <div><div className="font-black text-slate-900 dark:text-white">میز برنامه‌ریزی</div><div className="text-xs text-slate-500 dark:text-slate-400">پیش‌نمایش تعاملی محصول</div></div>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300"><WandSparkles className="h-3.5 w-3.5" /> داده نمونه</span>
