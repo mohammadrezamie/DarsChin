@@ -204,6 +204,8 @@ export interface AcademicRule {
 
 export interface StudentAcademicProfile {
   userId: string;
+  /** Server-selected curriculum version; absent on legacy or unresolved profiles. */
+  curriculumId?: string;
   universityId: string;
   provinceId?: string | null;
   campusId: string;
