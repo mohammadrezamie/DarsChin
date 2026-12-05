@@ -3,6 +3,7 @@ import express from 'express';
 import request from 'supertest';
 import { db, type DatabaseSchema } from '../server/db/database';
 import { eligibilityRouter } from '../server/routes/eligibility';
+import { curriculumRouter } from '../server/routes/curriculum';
 import { studentRouter } from '../server/routes/student';
 import { generateToken } from '../server/middleware/auth';
 import type { CourseAttemptStatus, StudentAcademicProfile, User } from '../src/types';
@@ -11,6 +12,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/eligibility', eligibilityRouter);
 app.use('/api/student', studentRouter);
+app.use('/api/curriculum', curriculumRouter);
 
 const userId = 'synthetic-exact-chart-student';
 let previous: DatabaseSchema;
@@ -160,5 +162,49 @@ describe('هماهنگی قبولی درس در کارنامه و پیشرفت �
     expect(result.body.data.academicLimits.passedUnits).toBe(expectedUnits);
     const group = result.body.data.report.results.find((row: {offeringId: string}) => row.offeringId === offering.id);
     expect(group?.overallStatus === 'ALREADY_PASSED').toBe(earned);
+  });
+});
+
+describe('Server-owned curriculum version selection',()=>{
+  const profile=()=>request(app).get('/api/student/profile').set('Authorization',auth);
+  function versions(){
+    const old=db.curricula[0];old.status='archived';
+    const newer={...old,id:'synthetic-new-version',version:'new',status:'active' as const};
+    db.curricula.push(newer);
+    db.studentProfiles[0].curriculumId=old.id;
+    return {old,newer};
+  }
+  it('resolves the pinned archived version consistently in profile, evaluation and private detail read',async()=>{
+    const {old}=versions();
+    const p=await profile(),r=await evaluate();
+    expect(p.body.data.curriculum.id).toBe(old.id);
+    expect(r.status).toBe(200);
+    expect(r.body.data.context.curriculum.id).toBe(old.id);
+    expect(r.body.data.academicLimits.totalCurriculumUnits).toBeGreaterThan(0);
+    const detail='/api/curriculum/'+old.id+'/full';
+    expect((await request(app).get(detail)).status).toBe(404);
+    const own=await request(app).get(detail).set('Authorization',auth);
+    expect(own.status).toBe(200);
+    expect(own.headers['cache-control']).toBe('private, no-store');
+  });
+  it('does not silently fall back when a stored version is missing, foreign or draft',async()=>{
+    const {old,newer}=versions();
+    for(const id of ['missing-version',old.id]){
+      db.studentProfiles[0].curriculumId=id;
+      old.status='draft';
+      expect((await profile()).body.data.curriculum).toBeNull();
+      expect((await evaluate()).status).toBe(400);
+    }
+    old.status='archived';old.campusId='foreign-campus';
+    expect((await evaluate()).status).toBe(400);
+    expect((await request(app).get('/api/curriculum/'+old.id+'/full').set('Authorization',auth)).status).toBe(404);
+    delete db.studentProfiles[0].curriculumId;
+    expect((await profile()).body.data.curriculum.id).toBe(newer.id);
+  });
+  it('legacy unpinned students cannot access an unrelated archived version',async()=>{
+    const {old,newer}=versions();
+    delete db.studentProfiles[0].curriculumId;
+    expect((await profile()).body.data.curriculum.id).toBe(newer.id);
+    expect((await request(app).get('/api/curriculum/'+old.id+'/full').set('Authorization',auth)).status).toBe(404);
   });
 });
