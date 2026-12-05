@@ -142,7 +142,10 @@ describe('demand UI account/survey guards', () => {
   it('does not allow edits before confirmed response loading or after survey closes', () => {
     const s=source();
     expect(s).toContain("if(!survey || !detailReady || busy || survey.status !== 'OPEN')return;");
-    expect(s).toContain("disabled={busy||!detailReady||survey.status!=='OPEN'}");
+    expect(s).toContain("disabled={busy||!detailReady||!responseEditable}");
+    expect(s).toContain("disabled={busy || !detailReady || !responseEditable}");
+    expect(s).toContain("if(!studentDemandEditable(survey))return;");
+    expect(s).toContain("survey?.canRespond===true");
     expect(s).toContain("disabled={busy||!curriculum||!chartReady||!newTerm||newTitle.trim().length<5||");
     expect(s).toContain("newCourseIds.some(id=>!availableDemandCourseIds.includes(id))");
     expect(s).toContain("disabled={busy} onClick={()=>setSelectedId(s.id)}");
