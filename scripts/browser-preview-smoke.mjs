@@ -329,6 +329,13 @@ try{
   report.checks.push('Survey comparison calculates independent demand shares and differences');
   assert.equal(await comparison.getByText(studentNumber,{exact:true}).count(),0);
   await layout('Demand survey comparison');
+  if(mobile){
+    const comparisonWidth=await comparison.getByLabel('جدول مقایسه تقاضای دروس',{exact:true})
+      .evaluate(el=>({width:el.clientWidth,content:el.scrollWidth}));
+    assert(comparisonWidth.content<=comparisonWidth.width+2,
+      'Mobile comparison requires horizontal scrolling: '+JSON.stringify(comparisonWidth));
+    report.checks.push('Mobile comparison fits all columns without side scrolling');
+  }
   await screenshot('05h-demand-comparison');
   await baselineChoice.selectOption('');
   await comparisonTable.waitFor({state:'detached'});

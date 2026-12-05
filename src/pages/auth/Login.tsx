@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { LogIn, ArrowRight, ShieldCheck, Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { GuestHumanCheck } from '../../components/GuestHumanCheck';
 import { apiRequest } from '../../utils/api';
+import { demandSurveyPathAfterLogin } from '../../utils/demand-survey-link';
 
 export const Login: React.FC = () => {
   const [step, setStep] = useState<1 | 2>(1);
@@ -16,6 +17,7 @@ export const Login: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const { login,logoutWarning } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +46,7 @@ export const Login: React.FC = () => {
         const isAdmin = result.user?.roles?.includes('super-admin') ||
           result.user?.roles?.includes('admin') ||
           result.user?.permissions?.includes('admin.panel.access');
-        navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
+        navigate(isAdmin ? '/admin' : (demandSurveyPathAfterLogin(location.state) ?? '/dashboard'), { replace: true });
       } else {
         setError(result.error || 'شماره موبایل یا رمز عبور اشتباه است.');
       }

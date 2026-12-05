@@ -60,7 +60,7 @@ async function api(token,route,status=200,method='GET',body){
   if(status<300)assert.equal(payload.success,true);
   return payload.data;
 }
-async function login(account){
+async function login(account, entryPath='/login'){
   const context=await browser.newContext({viewport:mode==='mobile'?{width:390,height:844}:{width:1440,height:900},
     deviceScaleFactor:1,hasTouch:mode==='mobile',locale:'fa-IR',serviceWorkers:'block',reducedMotion:'reduce'});
   contexts.push(context);
@@ -68,7 +68,8 @@ async function login(account){
   const page=await context.newPage();
   page.setDefaultTimeout(20000);
   page.on('pageerror',()=>{report.pageErrorCount++;});
-  await page.goto(origin+'/login');
+  await page.goto(origin+entryPath);
+  await page.waitForURL(origin+'/login');
   await page.getByPlaceholder('09123456789',{exact:true}).fill(account.mobile);
   const upcoming=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/otp/captcha/generate'&&
     new URL(r.url()).searchParams.get('action')==='login');
@@ -162,6 +163,17 @@ try{
   assert(!(await api(other.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
   await api(other.token,endpoint+'/response',404,'PUT',{studentNumber:'1405000003',anticipatedGraduation:'NO',courseIds:[courseId],answers:{choice:'Morning'}});
   pass('Manager opens scoped form; other cohort cannot see or submit it');
+  stage='signed-out student invitation';
+  const invitation='/dashboard?tab=demand&survey='+encodeURIComponent(draft.id);
+  const invited=await login(accounts[0],invitation);
+  assert.equal(invited.page.url(),origin+invitation);
+  await invited.page.getByRole('heading',{name:title,exact:true}).waitFor();
+  const invitedOther=await login(accounts[2],invitation);
+  assert.equal(invitedOther.page.url(),origin+invitation);
+  await invitedOther.page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}).waitFor();
+  assert.equal(await invitedOther.page.getByRole('heading',{name:title,exact:true}).count(),0);
+  assert(!(await api(invitedOther.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
+  pass('A real signed-out invitation survives login without revealing an out-of-scope form');
   stage='two independent student submissions';
   const form=p=>p.getByRole('heading',{name:title,exact:true}).locator('..');
   async function studentPage(student){
