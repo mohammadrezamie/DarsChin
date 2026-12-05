@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseSchema } from './database';
 import { studentCurriculumCandidates, sameCurriculumScope } from '../../src/domain/student-curriculum';
 
@@ -117,6 +118,24 @@ export function prepareCatalogRestore(current: DatabaseSchema, incoming: unknown
   ensureReferences(current.demandSurveys.map(x => x.targetTermId), terms, 'ترم نیازسنجی');
   ensureReferences(current.demandSurveys.map(x => x.majorId), majors, 'رشتهٔ نیازسنجی');
   ensureReferences(current.demandSurveys.flatMap(x => x.courseIds), courses, 'نیازسنجی‌های فعال/ثبت‌شده');
+
+  // A catalogue upload is not a new academic revision. Preserve published
+  // identities and their complete assignment/rule rows, even without students.
+  const scopedRows=<T extends {id:string;curriculumId:string}>(rows:readonly T[],id:string)=>
+    rows.filter(row=>row.curriculumId===id).sort((a,b)=>a.id.localeCompare(b.id));
+  // Persisted JSON ignores undefined optional fields; object key order is immaterial.
+  const equalRows=(a:unknown,b:unknown)=>isDeepStrictEqual(
+    JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)));
+  for(const previous of current.curricula){
+    if(previous.status!=='active'&&previous.status!=='archived')continue;
+    const next=candidate.curricula.find(chart=>chart.id===previous.id);
+    if(!next||!sameCurriculumScope(previous,next)||previous.version!==next.version||
+      !['active','archived'].includes(next.status)||
+      !equalRows(scopedRows(current.curriculumCourses,previous.id),scopedRows(candidate.curriculumCourses,previous.id))||
+      !equalRows(scopedRows(current.academicRules,previous.id),scopedRows(candidate.academicRules,previous.id))){
+      throw new InvalidCatalogBackupError('بازیابی نباید شناسه، دروس یا مقررات نسخهٔ منتشرشده یا آرشیوشده را تغییر دهد؛ نسخهٔ مستقل بسازید.');
+    }
+  }
 
   // A catalogue upload must not silently change a live student's resolved version.
   for(const profile of current.studentProfiles){
