@@ -8,7 +8,10 @@ describe('public landing visual and demand entry',()=>{
   expect(source).toContain('/demo/student?tab=demand');
   expect(source).toContain('/demo/admin?tab=demand');
   expect(source).toContain('نیازسنجی به معنی ثبت‌نام رسمی یا تضمین ارائهٔ درس نیست.');
-  expect(read('src/pages/Landing.tsx')).toContain('<DemandShowcaseSection />');
+  const landing=read('src/pages/Landing.tsx');
+  expect(landing.indexOf('<DashboardShowcaseSection />')).toBeLessThan(landing.indexOf('<DemandShowcaseSection />'));
+  expect(landing.indexOf('<SyncSection />')).toBeLessThan(landing.indexOf('<DemandShowcaseSection />'));
+  expect(source).not.toContain('dc-demand-flow');
  });
  it('retains the shared feature color language and motion preferences',()=>{
   const css=read('src/index.css');

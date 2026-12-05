@@ -69,3 +69,8 @@ The owner explicitly requested a richer visual language and Apple-inspired Liqui
 ### Preferred concept and text-free artwork policy
 
 The owner prefers the second brand concept: layered course/term tiles topped with a graduation cap, blue/violet/aqua glass and a small gold accent. The initial production-friendly vector reinterpretation replaces the provisional icon on this review branch; the owner has not yet approved the final logo. The Persian wordmark is real Unicode text with locally hosted type, not image-generated lettering. All future generated imagery must be free of text; overlay labels, headings, numbers and controls as live text. Reuse local scalable assets, provide reduced-motion alternatives, and keep interactive controls semantic. No generated raster assets or new typeface binaries are introduced in this slice.
+
+
+### Product positioning correction and tactile glass controls
+
+Owner clarification: demand is an urgent departmental delivery milestone, not the main product story. The public landing now leads with the academic planning suite (curriculum, rules, recommendations, schedule, records and registration preparation) and places demand as a compact supporting module after the main showcases. Demand functionality and access control are unchanged. Shared action controls use tinted translucent fills, capsule geometry, rim reflection, depth and restrained press feedback, with solid contrast fallbacks. This is an optical CSS web approximation rather than Apple's native refraction engine. No new raster art or typeface in this change. Exact-head CI and live visual review remain pending; do not promote to production.

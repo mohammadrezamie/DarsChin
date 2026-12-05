@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-PRODUCT-POSITIONING-20261206: Delivery urgency is not product identity
+
+Owner clarified that course-demand surveys are an urgent departmental delivery obligation, not the flagship product or primary public marketing theme. Keep demand P0 functional work and privacy requirements unchanged (#287 and its follow-ups), while positioning DarsChin as a comprehensive academic planning platform: curriculum and academic record, rule/eligibility analysis, recommendations, course/group comparison, conflict checking, weekly schedules and manual registration preparation. Do not promise unimplemented capabilities or official enrollment. On PR #295, move the demand entry after the main product demonstrations and compact it to a supporting module; make glass controls lighter, pill-shaped and tactile with optical edge highlights, readable text, accessible focus and reduced-motion/transparency fallbacks. Exact-head tests and owner review pending. This supersedes the earlier marketing emphasis in OWN-LANDING-VISUAL-20261206, not its functional delivery priority.
+
 ## OWN-LANDING-VISUAL-20261206: Expressive product landing and demand entry
 
 Continue #294 / PR #295 with a first-class demand overview on the public landing page, safe links to synthetic student/manager demos only when enabled, and a consistent set of blue/violet/aqua/amber feature accents. Keep actual educational status colors independent, text live and semantic, and reduced-motion behavior intact. Capture the demand overview in both themes in the existing isolated browser suite. No new raster art or font binary is introduced; exact-head CI and owner visual review remain pending. No production deployment.

@@ -879,3 +879,90 @@ html, body, .dark body {
   .dc-section-tag, .dc-flow-number { color: CanvasText; background: Canvas; border: 1px solid CanvasText; }
   .dc-section-accent, .dc-hero-accent { color: CanvasText; }
 }
+
+/* Tactile optical controls. No generated text, image buttons or JS-driven
+ * pointer tracking. Translucent fills use high opacity to protect contrast. */
+:root {
+  --dc-action-ink: #203d78;
+  --dc-action-base: #dce8fa;
+  --dc-action-hover: #cdddf6;
+  --dc-action-glass: rgb(218 232 252 / 94%);
+  --dc-action-glass-hover: rgb(205 221 246 / 96%);
+  --dc-action-rim: #829bc6;
+  --dc-control-glass: rgb(255 255 255 / 90%);
+  --dc-control-rim: #a7b5ca;
+  --dc-action-reflection: rgb(255 255 255 / 55%);
+  --dc-action-depth: rgb(72 99 161 / 12%);
+  --dc-action-shadow: 0 5px 15px -9px rgb(45 74 132 / 32%), inset 0 1px 0 rgb(255 255 255 / 95%), inset 0 -1px 0 rgb(88 113 172 / 12%);
+}
+:root.dark {
+  --dc-action-ink: #edf4ff;
+  --dc-action-base: #304365;
+  --dc-action-hover: #3a5077;
+  --dc-action-glass: rgb(48 67 101 / 94%);
+  --dc-action-glass-hover: rgb(58 80 119 / 96%);
+  --dc-action-rim: #8095bc;
+  --dc-control-glass: rgb(43 53 67 / 92%);
+  --dc-control-rim: #77869d;
+  --dc-action-reflection: rgb(219 234 255 / 12%);
+  --dc-action-depth: rgb(14 22 42 / 12%);
+  --dc-action-shadow: 0 6px 16px -10px rgb(0 0 0 / 60%), inset 0 1px 0 rgb(219 234 255 / 22%), inset 0 -1px 0 rgb(0 0 0 / 18%);
+}
+.dc-primary-action, .dark .dc-primary-action, .dc-flow-next-button {
+  color: var(--dc-action-ink); background: var(--dc-action-base);
+  border: 1px solid var(--dc-action-rim); border-radius: 999px;
+  min-block-size: 44px; box-shadow: var(--dc-action-shadow);
+  transition: background-color .18s ease, box-shadow .18s ease, transform .18s cubic-bezier(.2,.8,.2,1);
+}
+.dc-primary-action:hover, .dark .dc-primary-action:hover, .dc-flow-next-button:hover {
+  background: var(--dc-action-hover); color: var(--dc-action-ink);
+}
+.dc-secondary-action, .dark .dc-secondary-action, .dc-glass-control {
+  color: var(--darschin-text); background: var(--darschin-surface);
+  border: 1px solid var(--dc-control-rim); border-radius: 999px;
+  box-shadow: var(--dc-action-shadow);
+}
+.dc-secondary-action:hover, .dark .dc-secondary-action:hover {
+  color: var(--darschin-text); background: var(--darschin-subtle); border-color: var(--darschin-focus);
+}
+.dc-glass-segment { border-radius: 999px; }
+.dc-glass-segment[aria-pressed="true"] { background: var(--dc-action-base); color: var(--dc-action-ink); box-shadow: var(--dc-action-shadow); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dc-primary-action, .dark .dc-primary-action, .dc-flow-next-button {
+    background: linear-gradient(160deg,var(--dc-action-reflection),transparent 47%,var(--dc-action-depth)),var(--dc-action-glass);
+    backdrop-filter: blur(8px) saturate(115%); -webkit-backdrop-filter: blur(8px) saturate(115%);
+  }
+  .dc-primary-action:hover, .dark .dc-primary-action:hover, .dc-flow-next-button:hover {
+    background: linear-gradient(160deg,var(--dc-action-reflection),transparent 47%,var(--dc-action-depth)),var(--dc-action-glass-hover);
+  }
+  .dc-secondary-action, .dark .dc-secondary-action, .dc-glass-control {
+    background: linear-gradient(160deg,var(--dc-action-reflection),transparent 70%),var(--dc-control-glass);
+    backdrop-filter: blur(8px) saturate(110%); -webkit-backdrop-filter: blur(8px) saturate(110%);
+  }
+}
+.dc-primary-action:focus-visible, .dc-secondary-action:focus-visible, .dc-flow-next-button:focus-visible, .dc-glass-segment:focus-visible {
+  outline: 2px solid var(--darschin-focus); outline-offset: 3px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dc-primary-action:not(:disabled):hover, .dc-secondary-action:not(:disabled):hover { transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dc-primary-action:not(:disabled):active, .dc-secondary-action:not(:disabled):active, .dc-flow-next-button:not(:disabled):active { transform: scale(.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-primary-action, .dc-secondary-action, .dc-flow-next-button, .dc-glass-segment { transition: none; transform: none; translate: none; }
+  .dc-primary-action:hover, .dc-secondary-action:hover, .dc-primary-action:active, .dc-secondary-action:active { transform: none; translate: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .dc-primary-action, .dark .dc-primary-action, .dc-flow-next-button, .dc-primary-action:hover, .dark .dc-primary-action:hover, .dc-flow-next-button:hover {
+    background: var(--dc-action-base); backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  .dc-secondary-action, .dark .dc-secondary-action, .dc-glass-control {
+    background: var(--darschin-surface); backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .dc-primary-action, .dark .dc-primary-action, .dc-primary-action:hover, .dark .dc-primary-action:hover, .dc-secondary-action, .dark .dc-secondary-action, .dc-flow-next-button, .dc-glass-control, .dc-glass-segment[aria-pressed="true"] {
+    color: ButtonText; background: ButtonFace; border: 1px solid ButtonText; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+}

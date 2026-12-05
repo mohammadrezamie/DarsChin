@@ -38,27 +38,27 @@ export const HeroSection: React.FC = () => {
 
           <motion.h1 initial={heroAnimation(18)} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.06 }}
             className="dc-display-title mb-5 max-w-2xl text-[clamp(1.9rem,7.5vw,3.65rem)] font-black leading-[1.45] text-slate-950 dark:text-white">
-            انتخاب واحد را
-            <span className="mt-1 block dc-brand-text dc-hero-accent">با آگاهی برنامه‌ریزی کن</span>
+            مسیر تحصیلی‌ات را
+            <span className="mt-1 block dc-brand-text dc-hero-accent">هوشمندانه بچین.</span>
           </motion.h1>
 
           <motion.p initial={heroAnimation(14)} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.12 }}
             className="mb-8 max-w-xl text-base leading-8 text-slate-600 dark:text-slate-300 sm:text-lg">
-            درس‌چین به تو کمک می‌کند وضعیت درس‌ها، اولویت‌ها و برنامه هفتگی‌ات را یک‌جا ببینی؛ تصمیم‌ها روشن‌تر می‌شوند و بررسی تداخل‌ها ساده‌تر.
+            از چارت و سوابق تحصیلی تا بررسی پیش‌نیازها، مقایسهٔ درس‌ها، برنامهٔ هفتگی و آماده‌سازی صف ثبت؛ مسیر انتخاب واحد را یک‌جا مدیریت کن.
           </motion.p>
 
           <motion.div initial={heroAnimation(12)} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.18 }} className="mb-4 flex flex-col gap-2.5 min-[380px]:flex-row min-[380px]:flex-wrap">
-            <Link to={publicDemoEnabled ? '/demo/student' : '/register'} className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl dc-primary-action px-4 py-3 text-center text-sm font-extrabold text-white shadow-[0_18px_35px_-18px_rgba(37,99,235,0.6)] transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/30 sm:flex-none sm:px-6 sm:text-base">
+            <Link to={publicDemoEnabled ? '/demo/student' : '/register'} className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full dc-primary-action px-4 py-3 text-center text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/30 sm:flex-none sm:px-6 sm:text-base">
               {publicDemoEnabled ? 'تست رایگان پنل دانشجو' : 'شروع استفاده از درس‌چین'} <ArrowLeft className="h-4 w-4" />
             </Link>
-            <Link to="/register" className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl dc-secondary-action border border-slate-200 bg-white/80 px-4 py-3 text-center text-sm font-bold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/20 sm:flex-none sm:px-6 sm:text-base dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-teal-600">
+            <Link to="/register" className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full dc-secondary-action px-4 py-3 text-center text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/20 sm:flex-none sm:px-6 sm:text-base dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-teal-600">
               ساخت حساب کاربری
             </Link>
           </motion.div>
 
           <p className="mb-7 flex flex-wrap items-center gap-2 text-xs font-semibold leading-6 text-slate-500 dark:text-slate-400">
             <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            دمو بدون شماره و رمز · داده‌ها نمونه‌اند · هیچ ثبت خودکاری در آموزشیار انجام نمی‌شود
+            دمو بدون شماره و رمز · داده‌ها نمونه‌اند · هیچ ثبت خودکاری در سامانهٔ رسمی دانشگاه انجام نمی‌شود
           </p>
           <div aria-label="مزیت‌های اصلی" className="grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
             {[

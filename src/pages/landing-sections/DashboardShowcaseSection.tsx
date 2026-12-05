@@ -1,13 +1,15 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CalendarDays, CheckCircle2, GraduationCap, ListChecks, ShieldCheck, Sparkles, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarDays, CheckCircle2, GraduationCap, ListChecks, ShieldCheck, Sparkles, Layers3, Zap, type LucideIcon } from 'lucide-react';
 
-const features: { icon: LucideIcon; title: string; description: string }[] = [
-  { icon: ListChecks, title: 'دروس و شرایط اخذ', description: 'وضعیت درس‌ها و علت محدودیت‌های ثبت را یک‌جا ببین.' },
-  { icon: Sparkles, title: 'اولویت‌های شخصی', description: 'درس‌ها و گروه‌ها را طبق برنامهٔ خودت مرتب کن.' },
-  { icon: CalendarDays, title: 'تقویم بدون تداخل', description: 'ساعت کلاس و امتحان را در یک نگاه بررسی کن.' },
-  { icon: BookOpen, title: 'پروندهٔ تحصیلی', description: 'سوابق گذرانده و مسیر باقی‌مانده را دنبال کن.' },
+const features: { icon: LucideIcon; title: string; description: string; tone: string }[] = [
+  { icon: Layers3, title: 'چارت و مسیر تحصیلی', description: 'درس‌های گذرانده و باقی‌مانده را در چارچوب چارت خودت مرور کن.', tone:'blue' },
+  { icon: ListChecks, title: 'بررسی قوانین و پیش‌نیازها', description: 'دلیل محدودیت‌های اخذ درس و وضعیت شرایط آموزشی را ببین.', tone:'aqua' },
+  { icon: Sparkles, title: 'پیشنهاد و اولویت‌بندی دروس', description: 'گزینه‌های درسی را مقایسه کن و به ترتیب اولویت بچین.', tone:'violet' },
+  { icon: CalendarDays, title: 'برنامه‌ریز هفتگی و تداخل‌ها', description: 'ساعت کلاس‌ها و امتحان‌ها را کنار هم بررسی کن.', tone:'blue' },
+  { icon: BookOpen, title: 'پروندهٔ تحصیلی', description: 'سوابق، واحدهای گذرانده و مسیر باقی‌مانده را دنبال کن.', tone:'amber' },
+  { icon: Zap, title: 'صف آماده‌سازی انتخاب واحد', description: 'گروه‌های منتخب و کدهای ثبت را برای مراجعه به سامانهٔ رسمی مرتب کن.', tone:'violet' },
 ];
 
 export const DashboardShowcaseSection: React.FC = () => {
@@ -21,19 +23,19 @@ export const DashboardShowcaseSection: React.FC = () => {
             <GraduationCap className="h-4 w-4" aria-hidden="true" /> ابزارهای دانشجو
           </span>
           <h2 id="student-tools-title" className="text-[clamp(1.75rem,5vw,2.8rem)] font-black leading-[1.6] text-slate-950 dark:text-white">
-            میز کار دانشجو؛ هر کاری برای برنامه‌ریزی ترم لازم داری، همین‌جاست
+            یک میز کار، از چارت تحصیلی تا برنامهٔ ترم
           </h2>
           <p className="mt-3 text-sm leading-8 text-slate-600 sm:text-base dark:text-slate-300">
             درس‌چین مسیر انتخاب واحد را ساده‌تر می‌کند؛ بدون اینکه مجبور باشی بین جدول‌های طولانی و کدهای پراکنده سردرگم شوی.
           </p>
         </div>
-        <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-          {features.map(({ icon: Icon, title, description }, index) => (
+        <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
+          {features.map(({ icon: Icon, title, description,tone }, index) => (
             <motion.article key={title}
               initial={reducedMotion ? false : { opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
               transition={{ delay: reducedMotion ? 0 : index * 0.05 }}
-              data-tone={index===0?"blue":index===1?"violet":index===2?"aqua":"amber"} className="dc-landing-panel dc-feature-tile min-w-0 rounded-3xl border p-3 sm:p-5">
+              data-tone={tone} className="dc-landing-panel dc-feature-tile min-w-0 rounded-3xl border p-3 sm:p-5">
               <div className="dc-workspace-icon mb-3 !h-10 !w-10 !rounded-2xl sm:mb-4 sm:!h-12 sm:!w-12">
                 <Icon className="h-6 w-6" aria-hidden="true" />
               </div>
@@ -51,7 +53,7 @@ export const DashboardShowcaseSection: React.FC = () => {
               بدون ثبت‌نام و شمارهٔ تماس، در محیط آزمایشی خودت برنامه بچین. داده‌ها نمونه‌اند و ثبت نهایی در سامانهٔ رسمی انجام می‌شود.
             </p>
           </div>
-          <Link to="/demo/student" className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-800 px-5 text-sm font-extrabold text-white shadow-sm hover:bg-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:w-auto">
+          <Link to="/demo/student" className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-full dc-primary-action px-5 text-sm font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:w-auto">
             ورود به دموی دانشجو <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

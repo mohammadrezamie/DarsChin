@@ -100,7 +100,7 @@ try{
   await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Public demo entry');
   await layout('Landing');
   await screenshot('01-landing');
-  const demandIntro=page.getByRole('region',{name:'قبل از شروع ترم، نیاز درسی را روشن کن.'});
+  const demandIntro=page.getByRole('region',{name:'ابزار نیازسنجی ترم آینده'});
   await visible(demandIntro,'Demand overview on landing');
   assert.match(await demandIntro.getByRole('link',{name:'آشنایی با نیازسنجی دانشجو'}).getAttribute('href'),/demo\/student\?tab=demand/);
   assert.match(await demandIntro.getByRole('link',{name:'آشنایی با گزارش مدیر گروه'}).getAttribute('href'),/demo\/admin\?tab=demand/);
@@ -131,6 +131,10 @@ try{
     assert.equal(actual.background,'none');
     assert.equal(actual.meta,actual.canvas);
     assert.equal(actual.logo,true);
+    const action=await page.locator('#hero .dc-primary-action').first().evaluate(el=>{const s=getComputedStyle(el);return {color:s.color,radius:parseFloat(s.borderTopLeftRadius),height:el.getBoundingClientRect().height,transition:s.transitionDuration};});
+    assert.equal(action.color,dark?'rgb(237, 244, 255)':'rgb(32, 61, 120)');
+    assert(action.radius>=22&&action.height>=44,'Optical CTA must remain thumb-accessible');
+    assert.equal(action.transition,'0s','Reduced motion must disable CTA transition');
     const supported=await page.evaluate(()=>CSS.supports('backdrop-filter','blur(1px)'));
     if(supported)assert.match(actual.glass,/blur\(/);
     report.checks.push(mode+' neutral palette and browser chrome verified');
