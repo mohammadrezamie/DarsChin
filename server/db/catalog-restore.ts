@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { publishedCourseIds, courseAcademicIdentity } from '../../src/domain/published-course-identity';
 import type { DatabaseSchema } from './database';
 import { studentCurriculumCandidates, sameCurriculumScope } from '../../src/domain/student-curriculum';
 
@@ -134,6 +135,56 @@ export function prepareCatalogRestore(current: DatabaseSchema, incoming: unknown
       !equalRows(scopedRows(current.curriculumCourses,previous.id),scopedRows(candidate.curriculumCourses,previous.id))||
       !equalRows(scopedRows(current.academicRules,previous.id),scopedRows(candidate.academicRules,previous.id))){
       throw new InvalidCatalogBackupError('بازیابی نباید شناسه، دروس یا مقررات نسخهٔ منتشرشده یا آرشیوشده را تغییر دهد؛ نسخهٔ مستقل بسازید.');
+    }
+  }
+
+  // Assignment rows alone do not freeze the shared course definitions they reference.
+  const protectedCourses=publishedCourseIds(current.curricula,current.curriculumCourses,current.academicRules);
+  const oldCourses=new Map(current.courses.map(course=>[course.id,course]));
+  const nextCourses=new Map(candidate.courses.map(course=>[course.id,course]));
+  for(const id of protectedCourses){
+    const previous=oldCourses.get(id),next=nextCourses.get(id);
+    if(!previous||!next||!equalRows(courseAcademicIdentity(previous),courseAcademicIdentity(next))){
+      throw new InvalidCatalogBackupError('بازیابی نباید مشخصات آموزشی درس وابسته به نسخهٔ منتشرشده را تغییر دهد.');
+    }
+  }
+
+  // Track identifiers remain part of the academic scope, even when the only
+  // reference is a rule, a student's preference or a historical survey.
+  const trackReferences=(data:DatabaseSchema)=>[
+    ...data.curriculumCourses.flatMap(row=>row.trackId?[row.trackId]:[]),
+    ...data.academicRules.flatMap(rule=>rule.trackId?[rule.trackId]:[]),
+    ...data.courses.flatMap(course=>(course.courseCodes||[]).flatMap(code=>code.trackId?[code.trackId]:[])),
+    ...data.studentProfiles.flatMap(profile=>[profile.selectedTrackId,...(profile.desiredTrackIds||[])].filter((id):id is string=>!!id)),
+    ...data.demandSurveys.flatMap(survey=>survey.trackIds||[]),
+  ];
+  const oldTracks=new Map(current.tracks.map(track=>[track.id,track]));
+  const nextTracks=new Map(candidate.tracks.map(track=>[track.id,track]));
+  const protectedTracks=new Set(trackReferences(current));
+  for(const id of protectedTracks){
+    const previous=oldTracks.get(id),next=nextTracks.get(id);
+    if(!next||(previous&&(next.majorId!==previous.majorId||next.code!==previous.code||next.active!==previous.active))){
+      throw new InvalidCatalogBackupError('بازیابی نباید گرایش وابسته به چارت، قانون، پرونده یا نیازسنجی را حذف یا تغییر حوزه دهد.');
+    }
+  }
+  ensureReferences(candidate.tracks.map(track=>track.majorId),majors,'رشتهٔ گرایش‌ها');
+  ensureReferences(trackReferences(candidate),idSet(candidate.tracks),'گرایش‌های مرتبط');
+  const chartsById=new Map(candidate.curricula.map(chart=>[chart.id,chart]));
+  for(const row of [...candidate.curriculumCourses,...candidate.academicRules]){
+    if(row.trackId&&nextTracks.get(row.trackId)?.majorId!==chartsById.get(row.curriculumId)?.majorId){
+      throw new InvalidCatalogBackupError('گرایش انتساب یا قانون با رشتهٔ چارت سازگار نیست.');
+    }
+  }
+  for(const profile of candidate.studentProfiles){
+    for(const id of [profile.selectedTrackId,...(profile.desiredTrackIds||[])]){
+      if(id&&nextTracks.get(id)?.majorId!==profile.majorId){
+        throw new InvalidCatalogBackupError('گرایش پروندهٔ دانشجو با رشته سازگار نیست.');
+      }
+    }
+  }
+  for(const survey of candidate.demandSurveys){
+    if((survey.trackIds||[]).some(id=>nextTracks.get(id)?.majorId!==survey.majorId)){
+      throw new InvalidCatalogBackupError('گرایش نیازسنجی با رشته سازگار نیست.');
     }
   }
 

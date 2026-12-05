@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { CompactMobileTimetable } from './CompactMobileTimetable';
 import { Clock3, AlertTriangle } from 'lucide-react';
 import { CLASS_WEEKDAYS, clockMinutes, normalizedClassDay } from '../domain/plan-conflicts';
@@ -87,6 +87,27 @@ export const FluidWeekTimetable: React.FC<{
   entries: TimedClass[];
   onRemove?: (id: string) => void;
 }> = ({ entries, onRemove }) => {
+  const desktopGrid = useRef<HTMLDivElement>(null);
+  const focusedRemoval = useRef<string | null>(null);
+  useEffect(() => {
+    const id = focusedRemoval.current;
+    if (id === null || entries.some(item => item.id === id)) return;
+    focusedRemoval.current = null;
+    // Restore focus only after the focused control has actually been removed.
+    // Failed removals and intentional focus changes must not move the cursor.
+    if (document.activeElement === document.body && desktopGrid.current?.getClientRects().length) {
+      desktopGrid.current.focus({ preventScroll: true });
+    }
+  }, [entries]);
+
+  const desktopRemove = (event: React.MouseEvent<HTMLButtonElement>, id: string) => {
+    focusedRemoval.current = document.activeElement === event.currentTarget ? id : null;
+    onRemove?.(id);
+  };
+  const cancelFocusRestore = (event: React.FocusEvent<HTMLButtonElement>) => {
+    if (event.relatedTarget) focusedRemoval.current = null;
+  };
+
   const placed = useMemo(() => placeTimedClasses(entries), [entries]);
   const compactBlocks = placed.filter(item => item.height <= MIN_INLINE_REMOVE_HEIGHT);
   const unscheduled = entries.filter(item => !isClassPlottable(item));
@@ -118,7 +139,7 @@ export const FluidWeekTimetable: React.FC<{
                   <strong className="block">{item.title}</strong>
                   <span>{normalizeClassDay(item.day)} · <bdi dir="ltr">{item.start}–{item.end}</bdi>{item.subtitle && ` · ${item.subtitle}`}</span>
                 </div>
-                <button type="button" onClick={() => onRemove(item.id)}
+                <button type="button" onClick={event => desktopRemove(event, item.id)} onBlur={cancelFocusRestore}
                   className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300"
                   aria-label={`حذف ${item.title} از برنامه`}>حذف</button>
               </li>
@@ -129,7 +150,7 @@ export const FluidWeekTimetable: React.FC<{
 
       {/* Desktop: all seven days on a continuous exact-minute ruler. */}
       <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block print:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-        role="region" tabIndex={0} aria-label="برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰">
+        ref={desktopGrid} role="region" tabIndex={0} aria-label="برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰">
         <div className="flex min-w-[1120px] gap-1.5">
           <div className="w-[72px] shrink-0 bg-slate-50/60 dark:bg-slate-800/20">
             <div className="flex h-12 items-center justify-start border-b border-slate-200 pr-2 text-xs font-bold dark:border-slate-700">ساعت</div>
@@ -161,7 +182,7 @@ export const FluidWeekTimetable: React.FC<{
                     <div className="truncate font-extrabold">{item.title}</div>
                     {item.height > 35 && <div dir="ltr" className="mt-0.5 text-right font-mono text-[10px]">{item.start}–{item.end}</div>}
                     {item.height > 60 && item.subtitle && <div className="mt-0.5 truncate text-[10px] opacity-80">{item.subtitle}</div>}
-                    {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" onClick={() => onRemove(item.id)}
+                    {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" onClick={event => desktopRemove(event, item.id)} onBlur={cancelFocusRestore}
                       className="mt-1 rounded bg-white/70 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800"
                       aria-label={`حذف ${item.title} از برنامه`}>حذف</button>}
                   </div>

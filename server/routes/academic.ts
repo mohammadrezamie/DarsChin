@@ -4,6 +4,8 @@
 
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { publishedCourseIds, courseAcademicIdentity } from '../../src/domain/published-course-identity';
 import { extractSourceCourseIds } from '../../src/utils/academic';
 import { db } from '../db/database';
 import { authenticate, requireAdmin, requirePermission } from '../middleware/auth';
@@ -303,6 +305,8 @@ academicRouter.delete('/tracks/:id', authenticate, requirePermission('system.set
   if (idx === -1) return res.status(404).json({ success: false, error: 'گرایش یافت نشد.' });
   if (db.demandSurveys.some(s => s.trackIds.includes(req.params.id)) ||
       db.curriculumCourses.some(cc => cc.trackId === req.params.id) ||
+      db.academicRules.some(rule=>rule.trackId===req.params.id) ||
+      db.courses.some(course=>course.courseCodes?.some(code=>code.trackId===req.params.id)) ||
       db.studentProfiles.some(p => p.selectedTrackId === req.params.id ||
         p.desiredTrackIds?.includes(req.params.id))) {
     return res.status(409).json({
@@ -409,6 +413,18 @@ academicRouter.put('/courses/:id', authenticate, requirePermission('course.updat
   if (code !== undefined && db.courses.some(course => course.id !== existing.id &&
       course.code.trim().toUpperCase() === code.trim().toUpperCase())) {
     return res.status(409).json({ success: false, error: 'کد درس تکراری است.' });
+  }
+  const proposed:Course={...existing,
+    ...(code!==undefined?{code:code.trim()}:{}),
+    ...(units!==undefined?{units:Number(units)}:{}),
+    ...(practicalUnits!==undefined?{practicalUnits:Number(practicalUnits)}:{}),
+    ...(category!==undefined?{category}:{}),
+    ...(active!==undefined?{active}:{}),
+    ...(isExtraUnit!==undefined?{isExtraUnit}:{}),
+  };
+  if(publishedCourseIds(db.curricula,db.curriculumCourses,db.academicRules).has(existing.id)&&
+    !isDeepStrictEqual(courseAcademicIdentity(existing),courseAcademicIdentity(proposed))){
+    return res.status(409).json({success:false,error:'مشخصات آموزشی این درس در چارت منتشرشده یا آرشیوشده استفاده شده است؛ برای تغییر مقررات، درس و نسخهٔ مستقل تعریف کنید.'});
   }
   const saved = writeCatalog(['courses'], () => {
     if (code !== undefined) existing.code = code.trim();

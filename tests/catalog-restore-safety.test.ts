@@ -298,3 +298,67 @@ describe('Catalogue restore preserves published chart content',()=>{
     expect(restored.curriculumCourses.find(row=>row.id==='cc1')?.suggestedSemester).toBe(2);
   });
 });
+
+describe('Catalogue restore protects shared academic course fields',()=>{
+  it('rejects indirect changes to published course definitions but permits descriptive and unrelated edits',()=>{
+    const current=fixture();
+    Object.assign(current.curricula[0],{status:'active',version:'v1'});
+    Object.assign(current.courses[0],{code:'SYN-CODE',name:'Synthetic course',units:3,practicalUnits:0,
+      category:'تخصصی',active:true,isExtraUnit:false});
+    const course=current.courses[0];
+    const original=structuredClone(current);
+    for(const changes of [{units:4},{practicalUnits:1},{category:'عمومی'},{active:false},{isExtraUnit:true},
+      {code:'DIFFERENT'},{alternateCodes:['new-alias']}]){
+      expect(()=>prepareCatalogRestore(current,{...uploaded(current),courses:[{...course,...changes}]}))
+        .toThrow(InvalidCatalogBackupError);
+    }
+    const result=prepareCatalogRestore(current,{...uploaded(current),courses:[
+      {...course,name:'Corrected title',description:'Corrected description'},{id:'independent-course',units:5},
+    ]});
+    expect(result.courses[0].name).toBe('Corrected title');
+    expect(current).toEqual(original);
+  });
+});
+
+describe('Catalogue restore protects track scope and historical references',()=>{
+  function scoped(){
+    const current=fixture();
+    const track={id:'protected-track',majorId:'major',code:'SYN-TRACK',name:'Synthetic track',active:true};
+    current.tracks.push(track);
+    current.majors.push({...current.majors[0],id:'other-major'});
+    return {current,track};
+  }
+  it.each(['assignment','rule','student','survey','course-code'] as const)('protects a track referenced by %s',kind=>{
+    const {current,track}=scoped();
+    if(kind==='assignment')current.curriculumCourses[0].trackId=track.id;
+    if(kind==='rule')current.academicRules.push({id:'track-rule',curriculumId:'chart',targetCourseId:'course',
+      trackId:track.id,relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:'course'}});
+    if(kind==='student')current.studentProfiles[0].desiredTrackIds=[track.id];
+    if(kind==='survey')current.demandSurveys[0].trackIds=[track.id];
+    if(kind==='course-code')current.courses[0].courseCodes=[{code:'SCOPED',trackId:track.id}];
+    const original=structuredClone(current);
+    const incoming={...uploaded(current),courses:structuredClone(current.courses)};
+    for(const tracks of [[],[{...track,majorId:'other-major'}],[{...track,active:false}],[{...track,code:'CHANGED'}]]){
+      expect(()=>prepareCatalogRestore(current,{...incoming,tracks})).toThrow(InvalidCatalogBackupError);
+    }
+    const restored=prepareCatalogRestore(current,{...incoming,tracks:[{...track,name:'Corrected title'}]});
+    expect(restored.tracks[0].name).toBe('Corrected title');
+    expect(current).toEqual(original);
+  });
+  it('rejects new assignments and rules for missing or foreign-major tracks',()=>{
+    const {current,track}=scoped();
+    const foreign={...track,id:'foreign-track',majorId:'other-major'};
+    const incoming={...uploaded(current),tracks:[track,foreign]};
+    for(const trackId of ['missing-track',foreign.id]){
+      expect(()=>prepareCatalogRestore(current,{...incoming,curriculumCourses:[{...current.curriculumCourses[0],trackId}]}))
+        .toThrow(InvalidCatalogBackupError);
+      expect(()=>prepareCatalogRestore(current,{...incoming,academicRules:[{id:'foreign-rule',curriculumId:'chart',
+        targetCourseId:'course',relationshipType:'COREQUISITE',trackId,expression:{type:'COURSE',courseId:'course'}}]}))
+        .toThrow(InvalidCatalogBackupError);
+    }
+  });
+  it('allows replacing an unrelated unused track',()=>{
+    const {current}=scoped();
+    expect(prepareCatalogRestore(current,{...uploaded(current),tracks:[]}).tracks).toEqual([]);
+  });
+});
