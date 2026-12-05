@@ -378,3 +378,68 @@ describe('Scoped prerequisite creation',()=>{
     expect(result.status).toBe(400);
   });
 });
+
+describe('Reviewed legacy curriculum pinning',()=>{
+  function fixture(){
+    const chart=db.curricula.find(c=>c.id===sourceId)!;
+    const profile={userId:'synthetic-legacy-pin-student',universityId:chart.universityId,campusId:chart.campusId,
+      degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,entryYearId:chart.entryYearId,
+      isTrackSelected:false,desiredTrackIds:[],updatedAt:new Date().toISOString()};
+    db.data.studentProfiles=[profile,{...profile,userId:'synthetic-pinned-student',curriculumId:chart.id},
+      {...profile,userId:'synthetic-unrelated-student',entryYearId:'other-entry'}];
+    const endpoint='/api/curriculum/'+chart.id+'/pin-legacy-profiles';
+    const call=(body:object,token=auth)=>request(app).post(endpoint).set('Authorization',token).send(body);
+    return {chart,call};
+  }
+  it('previews without writes and pins only matching legacy profiles with a reviewed plan',async()=>{
+    const f=fixture(),before=structuredClone(db.data);
+    const preview=await f.call({mode:'preview'});
+    expect(preview.status).toBe(200);
+    expect(preview.headers['cache-control']).toBe('private, no-store');
+    expect(preview.body.data).toMatchObject({pending:1,alreadyPinned:1,invalidPins:0});
+    expect(JSON.stringify(preview.body)).not.toContain('synthetic-legacy-pin-student');
+    expect(db.data).toEqual(before);
+    const result=await f.call({mode:'apply',expectedPlan:preview.body.data.plan});
+    expect(result.status).toBe(200);
+    expect(result.body.data.pinned).toBe(1);
+    expect(db.studentProfiles[0]).toEqual({...before.studentProfiles[0],curriculumId:f.chart.id});
+    expect(db.studentProfiles.slice(1)).toEqual(before.studentProfiles.slice(1));
+    expect(db.curricula).toEqual(before.curricula);
+    expect(db.auditLogs.at(-1)).toMatchObject({action:'CURRICULUM_LEGACY_PROFILES_PINNED',entityId:f.chart.id});
+    const second=await f.call({mode:'preview'});
+    expect(second.body.data.pending).toBe(0);
+    expect((await f.call({mode:'apply',expectedPlan:second.body.data.plan})).body.data.pinned).toBe(0);
+  });
+  it('rejects a stale plan and ambiguous active version',async()=>{
+    const f=fixture();
+    const preview=await f.call({mode:'preview'});
+    db.studentProfiles.push({...db.studentProfiles[0],userId:'new-profile'});
+    expect((await f.call({mode:'apply',expectedPlan:preview.body.data.plan})).status).toBe(409);
+    db.curricula.push({...f.chart,id:'ambiguous-active',version:'ambiguous'});
+    expect((await f.call({mode:'preview'})).status).toBe(409);
+  });
+  it('rejects invalid existing pins and duplicate profile records',async()=>{
+    const f=fixture();
+    db.studentProfiles[1].curriculumId='missing-version';
+    db.studentProfiles.push({...db.studentProfiles[0]});
+    const preview=await f.call({mode:'preview'});
+    expect(preview.body.data).toMatchObject({invalidPins:1,duplicateProfiles:2});
+    const before=structuredClone(db.data);
+    expect((await f.call({mode:'apply',expectedPlan:preview.body.data.plan})).status).toBe(409);
+    expect(db.data).toEqual(before);
+  });
+  it('rejects unauthorized access and preserves state on pre-commit failure',async()=>{
+    const f=fixture();
+    const student:User={id:'synthetic-pin-denied',mobile:'09910006988',name:'Synthetic student',roles:['student'],
+      permissions:['curriculum.manage'],createdAt:new Date().toISOString()};
+    db.users.push(student);
+    expect((await f.call({mode:'preview'},'Bearer '+generateToken(student))).status).toBe(403);
+    const preview=await f.call({mode:'preview'});
+    const before=structuredClone(db.data);
+    vi.spyOn(db,'commitCurriculumProfilePins').mockImplementationOnce(()=>{throw Error('synthetic disk failure');});
+    const response=await f.call({mode:'apply',expectedPlan:preview.body.data.plan});
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(response.body)).not.toContain('synthetic disk failure');
+    expect(db.data).toEqual(before);
+  });
+});
