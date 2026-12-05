@@ -311,3 +311,32 @@ describe('Guarded curriculum replacement',()=>{
     expect(db.data).toEqual(before);
   });
 });
+
+describe('Historical archived chart mutation guards',()=>{
+  function fixture(){
+    attach();
+    const link=db.curriculumCourses.find(row=>row.id===linkId)!;
+    const other=db.courses.find(course=>course.active&&course.id!==link.courseId)!;
+    const ruleId='synthetic-archived-guard-rule';
+    db.academicRules.push({id:ruleId,curriculumId:draftId,targetCourseId:link.courseId,
+      relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:other.id}});
+    return {link,ruleId,chart:db.curricula.find(row=>row.id===draftId)!};
+  }
+  it('rejects direct deletion of archived course assignments and rules',async()=>{
+    const f=fixture();f.chart.status='archived';
+    const before=structuredClone(db.data);
+    const course=await request(app).delete('/api/curriculum/'+draftId+'/courses/'+f.link.courseId).set('Authorization',auth);
+    const rule=await request(app).delete('/api/curriculum/rules/'+f.ruleId).set('Authorization',auth);
+    expect(course.status).toBe(409);expect(rule.status).toBe(409);
+    expect(db.data).toEqual(before);
+  });
+  it('restores a rule when deletion fails to persist',async()=>{
+    const f=fixture();
+    const before=structuredClone(db.academicRules);
+    vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('synthetic rule deletion failure');});
+    const result=await request(app).delete('/api/curriculum/rules/'+f.ruleId).set('Authorization',auth);
+    expect(result.status).toBe(503);
+    expect(db.academicRules).toEqual(before);
+    expect(JSON.stringify(result.body)).not.toContain('synthetic rule deletion failure');
+  });
+});
