@@ -174,3 +174,34 @@ describe('exam coverage of each student schedule suggestion', () => {
     expect(suggestions.get('valid-local')).toEqual([]);
   });
 });
+
+it('withholds suggestions when a saved group has no current evaluation', () => {
+  const result = suggestSmartSchedules({
+    ...base,
+    selectedOfferingIds: ['missing-saved', 'math-a', 'missing-saved'],
+  });
+  expect(result.options).toEqual([]);
+  expect(result.unverifiedSavedOfferingIds).toEqual(['missing-saved']);
+  expect(result.approximate).toBe(false);
+  expect(suggestSmartSchedules({ ...base, selectedOfferingIds: ['math-a'] }).options).not.toEqual([]);
+});
+
+it('does not propose a whole plan that retains two groups of one course', () => {
+  const projectA = mk('kept-a', 'project', 'دوشنبه');
+  const projectB = mk('kept-b', 'project', 'چهارشنبه');
+  const result = suggestSmartSchedules({
+    ...base,
+    evaluations: [...base.evaluations, projectA, projectB],
+    selectedOfferingIds: ['kept-a', 'kept-b'],
+  });
+  expect(result.options).toEqual([]);
+  expect(result.duplicateRetainedCourseIds).toEqual(['project']);
+  expect(result.retainedConflicts).toEqual([]);
+  const replacement = suggestSmartSchedules({
+    ...base,
+    evaluations: [...base.evaluations, { ...projectA, courseId: 'math' }, { ...projectB, courseId: 'math' }],
+    selectedOfferingIds: ['kept-a', 'kept-b'],
+  });
+  expect(replacement.duplicateRetainedCourseIds).toEqual([]);
+  expect(replacement.options).not.toEqual([]);
+});
