@@ -1,4 +1,4 @@
-import type { DemandResponse, DemandFormQuestion } from '../types';
+import type { DemandResponse, DemandFormQuestion, DemandFormAnswers } from '../types';
 import { validateDemandAnswers } from '../domain/demand-form';
 
 /**
@@ -30,4 +30,26 @@ export function isDemandResponseForContext(
   return unique.size === candidate.courseIds.length &&
     candidate.courseIds.every(id => allowed.has(id)) &&
     (!questions || validateDemandAnswers(questions,candidate.answers).ok);
+}
+
+
+type DemandResponseDraft = Pick<DemandResponse, 'studentNumber' | 'anticipatedGraduation' | 'courseIds'> & {
+  answers: DemandFormAnswers;
+};
+
+function orderedAnswers(answers: DemandFormAnswers) {
+  return Object.entries(answers).flatMap<[string,string|string[]]>(([key, value]) => {
+    if (typeof value === 'string') return value.trim() ? [[key, value.trim()]] : [];
+    return value.length ? [[key, [...value].sort()]] : [];
+  }).sort((a,b) => String(a[0]).localeCompare(String(b[0])));
+}
+
+/** Treat course and multiple-choice order as immaterial, but protect changed values. */
+export function hasUnsavedDemandResponse(
+  draft: DemandResponseDraft, saved: DemandResponse | null, profileStudentNumber?: string,
+): boolean {
+  return draft.studentNumber.trim() !== (saved?.studentNumber || profileStudentNumber || '').trim() ||
+    draft.anticipatedGraduation !== (saved?.anticipatedGraduation || 'UNKNOWN') ||
+    JSON.stringify([...draft.courseIds].sort()) !== JSON.stringify([...(saved?.courseIds || [])].sort()) ||
+    JSON.stringify(orderedAnswers(draft.answers)) !== JSON.stringify(orderedAnswers(saved?.answers || {}));
 }

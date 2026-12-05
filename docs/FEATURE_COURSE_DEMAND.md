@@ -86,3 +86,7 @@ Managers can prepare a survey draft before its curriculum is active. Opening or 
 ## Draft response-window precision
 
 The draft editor displays dates at local minute precision. Saving other fields does not overwrite unchanged times, including existing seconds or fractions. Changing one bound leaves the other untouched; clearing a populated input explicitly removes that bound. The effective start and end are validated as actual instants.
+
+## Unsaved student response navigation
+
+In the student survey workspace, refreshing or choosing another form requires confirmation when the current response has unsubmitted edits. Cancel keeps the current fields and does not send an answer. Confirm discards that local draft but does not delete or change a submitted response. Drafts are not stored across page reloads, account changes, or sessions.

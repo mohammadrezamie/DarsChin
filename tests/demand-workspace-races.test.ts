@@ -148,7 +148,9 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain("survey?.canRespond===true");
     expect(s).toContain("disabled={busy||!curriculum||!chartReady||!newTerm||newTitle.trim().length<5||");
     expect(s).toContain("newCourseIds.some(id=>!availableDemandCourseIds.includes(id))");
-    expect(s).toContain("disabled={busy} onClick={()=>setSelectedId(s.id)}");
+    expect(s).toContain("disabled={busy} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)}");
+    expect(s).toContain('if(busy||pendingNavigation||');
+    expect(s).toContain('pending.key===currentDetailKey&&!busy');
     expect(s).toContain("currentDetailError");
     expect(s).toContain("setDetailRevision(value=>value+1)");
   });
