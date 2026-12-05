@@ -133,7 +133,7 @@ describe('Read-only course equivalence screening',()=>{
     const repeated=await f.propose([f.mapping,{sourceAttemptId:'eq-repeat',targetCourseId:f.next.id}]);
     expect(repeated.body.data.rows.every((row:any)=>row.issues.includes('DUPLICATE_TARGET'))).toBe(true);
   });
-  it('does not disclose another student's attempt and denies non-root requests',async()=>{
+  it('does not disclose another student attempt and denies non-root requests',async()=>{
     const f=fixture();
     const p=await f.propose([{...f.mapping,sourceAttemptId:'eq-foreign'}]);
     expect(p.body.data.rows[0]).toMatchObject({sourceCourseId:null,sourceUnits:null,status:'NEEDS_REVIEW'});
