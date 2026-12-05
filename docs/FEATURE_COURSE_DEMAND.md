@@ -98,3 +98,7 @@ Restoring a catalogue cannot remove or deactivate a currently valid course choic
 ## General surveys and track electives
 
 For the exact cohort chart, a general survey may offer common courses and active assignments explicitly classified as electives in an active track of the same major. A student does not need to declare that track to request a course selected by the manager. Other tracks' required or unclassified assignments remain excluded. An explicitly track-scoped form still targets its selected track and keeps the existing track audience. These choices record demand only, not eligibility, credits or registration. Survey creation, draft edits, publication and catalogue restore use the same choice rule. The current creation flow still supports one cohort per survey.
+
+## Aggregate Excel workbook
+
+The manager report can export its currently displayed authorized aggregate as a real XLSX workbook with a scope/metadata sheet and a course statistics sheet. The file is generated locally in the browser, including the isolated demo, with numeric counts, numeric percentages, literal text cells, a frozen course header and RTL worksheets. It does not retrieve any additional records or include student identity or private text. Missing denominators and undefined threshold gaps remain blank. Refresh the report before export if current counts are needed. This first workbook does not yet include question aggregates, dependency analysis, capacity scenarios or a PDF export.

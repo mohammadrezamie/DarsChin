@@ -11,6 +11,7 @@ import { hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/d
 import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } from '../domain/demand-form';
 import { DemandFormBuilder } from './DemandFormBuilder';
 import { DemandCourseReport } from './DemandCourseReport';
+import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
 import { DemandCapacityPlanner } from './DemandCapacityPlanner';
 import { DemandDependencyPanel } from './DemandDependencyPanel';
@@ -1141,6 +1142,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           <div className="rounded-xl bg-teal-50 p-4 dark:bg-teal-950/40"><p className="text-xs font-semibold text-teal-900 dark:text-teal-200">تعداد دانشجویان پاسخ‌دهنده</p><strong className="text-3xl font-black">{visibleReport?.participantCount ?? '—'}</strong></div>
           {visibleReport?.participation&&<DemandParticipationReport stats={visibleReport.participation}/>}
 
+          {visibleReport&&<DemandWorkbookExport key={'workbook:'+currentDetailKey} survey={survey} report={visibleReport}
+            scopeLabel={[survey.universityId,survey.campusId,survey.degreeLevelId,survey.majorId,
+              survey.entryYearIds.map(yearLabel).join('، '),terms.find(t=>t.id===survey.targetTermId)?.name||survey.targetTermId].join(' · ')}
+            courseLabel={id=>({name:courseMap.get(id)?.name||id,code:courseMap.get(id)?.code||id})}/>}
           {visibleReport&&<DemandCourseReport key={'course-report:'+currentDetailKey} rows={visibleReport?.byCourse.map(item=>({
             ...item,name:courseMap.get(item.courseId)?.name||item.courseId,
             code:courseMap.get(item.courseId)?.code||'',
