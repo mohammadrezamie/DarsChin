@@ -114,8 +114,11 @@ studentRouter.put('/profile', authenticate, validate(updateProfileSchema), (req:
     selectedTrackId: resolvedSelectedTrackId,
     desiredTrackIds: resolvedDesiredTrackIds,
     currentTermId: term.id,
-    // Student number is separately verified by demand; never erase it here.
+    // Preserve server-managed identity and policy fields on partial profile edits.
+    provinceId: existing?.provinceId,
     studentNumber: existing?.studentNumber,
+    isFinalSemesterOverride: existing?.isFinalSemesterOverride,
+    finalSemesterNotes: existing?.finalSemesterNotes,
     previousTermGpa: previousTermGpa !== undefined
       ? previousTermGpa : existing?.previousTermGpa ?? null,
     updatedAt: new Date().toISOString(),
