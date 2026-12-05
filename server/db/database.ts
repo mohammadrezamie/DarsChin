@@ -317,6 +317,13 @@ this.isInitialized = true;
     writeDurableJson(DB_FILE,candidate,()=>{this.data=candidate;});
   }
 
+  /** Append a review audit without modifying profiles or course history. */
+  public commitAcademicAudit(audit: AuditLog): void {
+    this.ensureDataDir();
+    const candidate:DatabaseSchema={...this.data,auditLogs:[...this.auditLogs,audit]};
+    writeDurableJson(DB_FILE,candidate,()=>{this.data=candidate;});
+  }
+
   public resetToSeed() {
     // Sample accounts have known credentials and sample university data.
     // This operation can never be used against a VPS holding real students.
