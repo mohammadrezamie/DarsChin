@@ -20,3 +20,12 @@ export const overrideFinalSemesterSchema = z.object({
   isFinalSemesterOverride: z.boolean(),
   finalSemesterNotes: z.string().optional(),
 });
+
+const scopeCorrectionBase=z.object({
+  targetCurriculumId:z.string().trim().min(1).max(150),
+  reason:z.enum(['INITIAL_SCOPE_ERROR','VERIFIED_AFFILIATION_CORRECTION']),
+});
+export const correctStudentScopeSchema=z.discriminatedUnion('mode',[
+  scopeCorrectionBase.extend({mode:z.literal('preview')}).strict(),
+  scopeCorrectionBase.extend({mode:z.literal('apply'),expectedPlan:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),
+]);

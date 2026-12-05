@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 // DARSCHYN (درس‌چین) - Course Planning, Priority Engine & Conflict Timetable
 // ============================================================================
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Calendar as CalendarIcon,
   AlertTriangle,
@@ -118,6 +118,26 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   const selectedOfferings = useMemo(() => {
     return evaluations.filter((e) => selectedOfferingIds.includes(e.offeringId));
   }, [evaluations, selectedOfferingIds]);
+
+  const timetableView = useRef<HTMLDivElement>(null);
+  const timetableEmpty = useRef<HTMLParagraphElement>(null);
+  const focusedLastRemoval = useRef<string | null>(null);
+
+  useEffect(() => {
+    const id = focusedLastRemoval.current;
+    if (id === null || selectedOfferingIds.includes(id)) return;
+    focusedLastRemoval.current = null;
+    if (selectedOfferings.length === 0 && document.activeElement === document.body) {
+      timetableEmpty.current?.focus({ preventScroll: true });
+    }
+  }, [selectedOfferingIds, selectedOfferings]);
+
+  const removeTimetableOffering = (id: string) => {
+    const active = document.activeElement;
+    focusedLastRemoval.current = selectedOfferings.length === 1 &&
+      active instanceof HTMLButtonElement && timetableView.current?.contains(active) ? id : null;
+    onToggleScheduleOffering(id);
+  };
 
   const exportableExamCount = useMemo(() => selectedOfferings
     .filter(offering => normalizedExamDate(offering.examDate) !== null).length, [selectedOfferings]);
@@ -892,7 +912,9 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
       {/* VIEW 2: FLUID WEEKLY TIMETABLE (07:00–20:00, exact minute positions) */}
       {activePlannerTab === 'timetable' && (
-        <div className="space-y-4">
+        <div ref={timetableView} className="space-y-4" onBlurCapture={event => {
+          if (event.relatedTarget) focusedLastRemoval.current = null;
+        }}>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <h3 className="text-lg font-black text-slate-900 dark:text-white">جدول پیوسته هفتگی</h3>
             <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
@@ -900,7 +922,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             </p>
           </div>
           {selectedOfferings.length === 0 ? (
-            <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-7 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+            <p ref={timetableEmpty} tabIndex={-1} className="rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-7 text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
               هنوز گروهی به برنامه اضافه نشده است. برای دیدن جدول هفتگی، ابتدا گروه‌های موردنظر را به برنامه اضافه کن.
             </p>
           ) : (
@@ -914,7 +936,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
                 subtitle: `گروه ${item.groupCode} · ${item.instructor || 'استاد نامشخص'}`,
                 conflict: (conflictMap.get(item.offeringId) || []).some(message => message.includes('کلاسی')),
               }))}
-              onRemove={onToggleScheduleOffering}
+              onRemove={removeTimetableOffering}
             />
           )}
         </div>

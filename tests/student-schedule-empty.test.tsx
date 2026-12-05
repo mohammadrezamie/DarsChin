@@ -12,6 +12,12 @@ describe('student schedule with no selected groups', () => {
     expect(html).not.toContain('برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰');
   });
 
+  it('keeps the empty guidance out of tab order but makes it focusable after final removal', () => {
+    const html = renderToStaticMarkup(<SchedulePlanner evaluations={[]} selectedOfferingIds={[]}
+      onToggleScheduleOffering={() => {}} onClearSchedule={() => {}} hidePriorityTab />);
+    expect(html).toMatch(/<p tabindex="-1"[^>]*>هنوز گروهی به برنامه اضافه نشده است/);
+  });
+
   it('does not offer an empty printout from the weekly view', () => {
     const html = renderToStaticMarkup(<SchedulePlanner evaluations={[]} selectedOfferingIds={[]}
       onToggleScheduleOffering={() => {}} onClearSchedule={() => {}} hidePriorityTab />);

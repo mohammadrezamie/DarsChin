@@ -67,6 +67,14 @@ studentRouter.put('/profile', authenticate, validate(updateProfileSchema), (req:
   const resolvedDegreeLevelId = degreeLevelId ?? existing?.degreeLevelId;
   const resolvedMajorId = majorId ?? existing?.majorId;
   const resolvedEntryYearId = entryYearId ?? existing?.entryYearId;
+  // A student must not bypass a retained historical chart by switching the
+  // academic scope away and back. Unpinned onboarding remains self-service.
+  if(existing?.curriculumId!=null&&!sameCurriculumScope(existing,{
+    universityId:resolvedUniversityId!,campusId:resolvedCampusId!,
+    degreeLevelId:resolvedDegreeLevelId!,majorId:resolvedMajorId!,entryYearId:resolvedEntryYearId!,
+  })){
+    return res.status(409).json({success:false,error:'نسخهٔ چارت پرونده تثبیت شده است؛ برای اصلاح دانشگاه، واحد، مقطع، رشته یا سال ورود با پشتیبانی تماس بگیرید.'});
+  }
   const resolvedTermId = currentTermId ?? existing?.currentTermId ??
     db.academicTerms.find(term => term.isCurrent && term.active)?.id;
   const university = db.universities.find(row => row.id === resolvedUniversityId && row.active);
@@ -114,8 +122,15 @@ studentRouter.put('/profile', authenticate, validate(updateProfileSchema), (req:
     selectedTrackId: resolvedSelectedTrackId,
     desiredTrackIds: resolvedDesiredTrackIds,
     currentTermId: term.id,
-    // Student number is separately verified by demand; never erase it here.
+    // Preserve server-managed identity and policy fields on partial profile edits.
+    provinceId: existing?.campusId===campus.id?existing?.provinceId:undefined,
     studentNumber: existing?.studentNumber,
+    isFinalSemesterOverride: existing&&sameCurriculumScope(existing,{universityId:university.id,
+      campusId:campus.id,degreeLevelId:degree.id,majorId:major.id,entryYearId:entryYear.id})
+      ?existing.isFinalSemesterOverride:undefined,
+    finalSemesterNotes: existing&&sameCurriculumScope(existing,{universityId:university.id,
+      campusId:campus.id,degreeLevelId:degree.id,majorId:major.id,entryYearId:entryYear.id})
+      ?existing.finalSemesterNotes:undefined,
     previousTermGpa: previousTermGpa !== undefined
       ? previousTermGpa : existing?.previousTermGpa ?? null,
     updatedAt: new Date().toISOString(),
