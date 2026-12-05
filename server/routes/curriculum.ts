@@ -222,7 +222,7 @@ curriculumRouter.put('/:id', authenticate, requirePermission('curriculum.manage'
   const idx = db.curricula.findIndex((c) => c.id === req.params.id);
   if (idx === -1) return res.status(404).json({ success: false, error: 'چارت درسی یافت نشد.' });
 
-  const { name, version, status, majorId, entryYearId } = req.body;
+  const { name, version, status, majorId, entryYearId, replaceActiveId } = req.body;
   if ((status !== undefined && !['draft','active','archived'].includes(status)) ||
       (name !== undefined && (typeof name!=='string'||!name.trim()||name.length>150)) ||
       (version !== undefined && (typeof version!=='string'||!version.trim()||version.length>48))) {
@@ -249,6 +249,32 @@ curriculumRouter.put('/:id', authenticate, requirePermission('curriculum.manage'
   }
   const futureMajor=majorId||existing.majorId;
   const futureYear=entryYearId||existing.entryYearId;
+  let replacement:Curriculum|undefined;
+  if(replaceActiveId!==undefined){
+    if(typeof replaceActiveId!=='string'||!replaceActiveId.trim()||status!=='active'||
+       existing.status!=='draft'||name!==undefined||version!==undefined||majorId!==undefined||entryYearId!==undefined){
+      return res.status(400).json({success:false,error:'جایگزینی فقط با پیش‌نویس آماده و شناسهٔ چارت فعال، بدون تغییر هم‌زمان مشخصات، مجاز است.'});
+    }
+    const sameScope=(row:Pick<Curriculum,'universityId'|'campusId'|'degreeLevelId'|'majorId'|'entryYearId'>)=>
+      row.universityId===existing.universityId&&row.campusId===existing.campusId&&
+      row.degreeLevelId===existing.degreeLevelId&&row.majorId===existing.majorId&&row.entryYearId===existing.entryYearId;
+    const active=db.curricula.filter(chart=>chart.status==='active'&&sameScope(chart));
+    if(active.length!==1||active[0].id!==replaceActiveId){
+      return res.status(409).json({success:false,error:'چارت فعال این حوزه تغییر کرده یا یکتا نیست؛ اطلاعات را دوباره دریافت کنید.'});
+    }
+    // Student resolution is not version-pinned yet. Never silently migrate an enrolled cohort.
+    if(db.studentProfiles.some(sameScope)){
+      return res.status(409).json({success:false,error:'این ورودی پروندهٔ دانشجویی دارد؛ تا تعیین تکلیف نسخهٔ دانشجویان، جایگزینی مجاز نیست.'});
+    }
+    if(db.demandSurveys.some(survey=>(survey.status==='OPEN'||survey.status==='DRAFT')&&
+      (survey.curriculumId===replaceActiveId||survey.curriculumId===existing.id||
+       (survey.universityId===existing.universityId&&survey.campusId===existing.campusId&&
+        survey.degreeLevelId===existing.degreeLevelId&&survey.majorId===existing.majorId&&
+        survey.entryYearIds.includes(existing.entryYearId))))){
+      return res.status(409).json({success:false,error:'پیش از جایگزینی چارت، نیازسنجی‌های باز یا پیش‌نویس این حوزه را تعیین تکلیف کنید.'});
+    }
+    replacement=active[0];
+  }
   if ((majorId && !db.majors.some(m=>m.id===majorId&&m.degreeLevelId===existing.degreeLevelId&&m.active)) ||
       (entryYearId && !db.entryYears.some(y=>y.id===entryYearId&&y.active))) {
     return res.status(400).json({success:false,error:'رشته یا ورودی جدید با مقطع/چارت سازگار نیست.'});
@@ -285,7 +311,7 @@ curriculumRouter.put('/:id', authenticate, requirePermission('curriculum.manage'
         return res.status(400).json({success:false,error:'زنجیرهٔ پیش‌نیاز یا هم‌نیاز در دامنهٔ چارت معتبر نیست؛ ابتدا قوانین را اصلاح کنید.'});
       }
     }
-    if(db.curricula.some(other=>other.id!==existing.id&&other.status==='active'&&
+    if(db.curricula.some(other=>other.id!==existing.id&&other.id!==replacement?.id&&other.status==='active'&&
         other.universityId===existing.universityId&&other.campusId===existing.campusId&&
         other.degreeLevelId===existing.degreeLevelId&&other.majorId===futureMajor&&other.entryYearId===futureYear)) {
       return res.status(409).json({success:false,error:'برای همین رشته و ورودی چارت فعال دیگری وجود دارد.'});
@@ -301,15 +327,26 @@ curriculumRouter.put('/:id', authenticate, requirePermission('curriculum.manage'
     return res.status(409).json({ success: false, error: 'این چارت در نیازسنجی استفاده شده؛ تغییر حوزه یا آرشیو پیش از بستن نیازسنجی‌ها مجاز نیست.' });
   }
   const before=structuredClone(db.curricula[idx]);
+  const auditLength=db.auditLogs.length;
   if (name) db.curricula[idx].name = name.trim();
   if (version) db.curricula[idx].version = version.trim();
   if (status) db.curricula[idx].status = status;
   if (majorId) db.curricula[idx].majorId = majorId;
   if (entryYearId) db.curricula[idx].entryYearId = entryYearId;
 
+  if(replacement){
+    replacement.status='archived';
+    db.auditLogs.push({
+      id:'audit-chart-replacement-'+randomUUID(),adminId:(req as AuthenticatedRequest).user!.id,
+      action:'CURRICULUM_REPLACED',entityType:'CURRICULUM',entityId:existing.id,
+      details:JSON.stringify({previousCurriculumId:replacement.id}),createdAt:new Date().toISOString(),
+    });
+  }
   try { db.save(); }
   catch {
     Object.assign(db.curricula[idx],before);
+    if(replacement)replacement.status='active';
+    db.auditLogs.splice(auditLength);
     return res.status(503).json({success:false,error:'ذخیرهٔ چارت انجام نشد؛ تغییرات قبلی حفظ شده است.'});
   }
   res.json({ success: true, data: db.curricula[idx] });
