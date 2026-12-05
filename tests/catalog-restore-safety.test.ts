@@ -247,3 +247,54 @@ describe('Catalogue restore protects referenced curriculum versions',()=>{
       .toBe(current.demandSurveys);
   });
 });
+
+describe('Catalogue restore preserves published chart content',()=>{
+  function published(status:'active'|'archived'){
+    const current=fixture();
+    current.studentProfiles=[];
+    current.demandSurveys=[];
+    Object.assign(current.curricula[0],{status,version:'v1'});
+    Object.assign(current.curriculumCourses[0],{classification:'MAJOR_REQUIRED',suggestedSemester:2,active:true,trackId:null});
+    current.academicRules.push({id:'protected-rule',curriculumId:'chart',targetCourseId:'course',
+      relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:'course'}});
+    return current;
+  }
+  it.each(['active','archived'] as const)('rejects membership, classification, semester, and rule changes for %s charts',status=>{
+    const current=published(status);
+    const original=structuredClone(current);
+    const row=current.curriculumCourses[0],rule=current.academicRules[0];
+    for(const changes of [
+      {curriculumCourses:[]},
+      {curriculumCourses:[{...row,suggestedSemester:5}]},
+      {curriculumCourses:[{...row,classification:'MAJOR_ELECTIVE'}]},
+      {curriculumCourses:[{...row,active:false}]},
+      {curriculumCourses:[row,{...row,id:'added-row'}]},
+      {academicRules:[]},
+      {academicRules:[{...rule,relationshipType:'PREREQUISITE'}]},
+      {academicRules:[rule,{...rule,id:'added-rule'}]},
+    ]){
+      expect(()=>prepareCatalogRestore(current,{...uploaded(current),...changes})).toThrow(InvalidCatalogBackupError);
+    }
+    expect(current).toEqual(original);
+  });
+  it('preserves unreferenced published identity even when no students or surveys exist',()=>{
+    const current=published('archived');
+    const chart=current.curricula[0];
+    for(const charts of [[{...chart,id:'replacement'}],[{...chart,status:'draft'}],[{...chart,version:'v2'}]]){
+      expect(()=>prepareCatalogRestore(current,{...uploaded(current),curricula:charts,
+        curriculumCourses:[],academicRules:[]})).toThrow(InvalidCatalogBackupError);
+    }
+  });
+  it('accepts reordered rows and independent changes to draft assignments',()=>{
+    const current=published('active');
+    current.curricula.push({...current.curricula[0],id:'draft',version:'v2',status:'draft'});
+    current.curriculumCourses.push({...current.curriculumCourses[0],id:'published-second',suggestedSemester:3},
+      {...current.curriculumCourses[0],id:'draft-row',curriculumId:'draft'});
+    const incoming=uploaded(current);
+    incoming.curriculumCourses.reverse();
+    incoming.curriculumCourses.find(row=>row.id==='draft-row')!.suggestedSemester=7;
+    const restored=prepareCatalogRestore(current,incoming);
+    expect(restored.curriculumCourses.find(row=>row.id==='draft-row')?.suggestedSemester).toBe(7);
+    expect(restored.curriculumCourses.find(row=>row.id==='cc1')?.suggestedSemester).toBe(2);
+  });
+});
