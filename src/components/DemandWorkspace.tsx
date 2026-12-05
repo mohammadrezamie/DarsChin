@@ -100,6 +100,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [assigned, setAssigned] = useState<CourseAssigned[]>([]);
   const [rules, setRules] = useState<AcademicRule[]>([]);
   const [report, setReport] = useState<SurveyStats | null>(null);
+  const [rosterShortcut,setRosterShortcut]=useState<{key:string|null;id:string;revision:number}|undefined>();
   const [detailState, setDetailState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [detailRevision, setDetailRevision] = useState(0);
   const [pendingNavigation, setPendingNavigation] = useState<{action:SurveyNavigation; key:string|null}|null>(null);
@@ -1142,7 +1143,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           </p>:null}
           <div className="rounded-xl bg-teal-50 p-4 dark:bg-teal-950/40"><p className="text-xs font-semibold text-teal-900 dark:text-teal-200">تعداد دانشجویان پاسخ‌دهنده</p><strong className="text-3xl font-black">{visibleReport?.participantCount ?? '—'}</strong></div>
           {visibleReport?.participation&&<DemandParticipationReport stats={visibleReport.participation}/>}
-          {visibleReport&&(user?.roles?.includes('super-admin')||user?.permissions?.includes('demand.export'))&&<DemandStudentRoster key={'roster:'+currentDetailKey} surveyId={survey.id}
+          {visibleReport&&(user?.roles?.includes('super-admin')||user?.permissions?.includes('demand.export'))&&<DemandStudentRoster key={'roster:'+currentDetailKey} surveyId={survey.id} courseShortcut={rosterShortcut?.key===currentDetailKey?rosterShortcut:undefined}
             cohorts={entryYears.filter(y=>!survey.entryYearIds.length||survey.entryYearIds.includes(y.id)).map(y=>({id:y.id,name:String(y.year)}))}
             tracks={tracks.filter(t=>t.majorId===survey.majorId).map(t=>({id:t.id,name:t.name}))}
             courses={survey.courseIds.map(id=>({id,name:courseMap.get(id)?.name||id}))}/>}
@@ -1151,7 +1152,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             scopeLabel={[survey.universityId,survey.campusId,survey.degreeLevelId,survey.majorId,
               survey.entryYearIds.map(yearLabel).join('، '),terms.find(t=>t.id===survey.targetTermId)?.name||survey.targetTermId].join(' · ')}
             courseLabel={id=>({name:courseMap.get(id)?.name||id,code:courseMap.get(id)?.code||id})}/>}
-          {visibleReport&&<DemandCourseReport key={'course-report:'+currentDetailKey} rows={visibleReport?.byCourse.map(item=>({
+          {visibleReport&&<DemandCourseReport key={'course-report:'+currentDetailKey} onViewStudents={(user?.roles?.includes('super-admin')||user?.permissions?.includes('demand.export'))?id=>{
+            setRosterShortcut(old=>({key:currentDetailKey,id,revision:(old?.revision||0)+1}));
+            document.getElementById('demand-student-roster')?.scrollIntoView({block:'start'});
+          }:undefined} rows={visibleReport?.byCourse.map(item=>({
             ...item,name:courseMap.get(item.courseId)?.name||item.courseId,
             code:courseMap.get(item.courseId)?.code||'',
           }))}/>}

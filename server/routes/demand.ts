@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, type AuthenticatedRequest } from '../middleware/auth';
 import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, surveyAppliesToProfile, validDemandWindow } from '../../src/domain/course-demand';
-import {filterRoster,officialTrack,ROSTER_PAGE_SIZE,type RosterPage} from '../../src/domain/demand-roster';
+import {filterRoster,rosterPage,rosterRows,rosterCsv,type RosterLabels} from '../../src/domain/demand-roster';
 import { demandDependencyReport } from '../../src/domain/demand-dependency';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
@@ -301,36 +301,34 @@ demandRouter.get('/surveys/:id/report', (req: AuthenticatedRequest, res) => {
 
 
 /** Identity search uses POST so personal search terms do not enter URL logs. */
-demandRouter.post('/surveys/:id/roster',(req:AuthenticatedRequest,res)=>{
+const rosterFilterSchema=z.object({query:z.string().trim().max(120).optional(),cohort:identifier.optional(),track:identifier.optional(),
+  course:identifier.optional(),graduation:z.enum(['YES','NO','UNKNOWN']).optional(),
+  page:z.number().int().min(1).max(100000).default(1)}).strict();
+function rosterReport(req:AuthenticatedRequest,res:any,download:boolean){
   const survey=getSurvey(req.params.id);
   if(!survey)return failure(res,404,'نیازسنجی یافت نشد.');
   if(!mayManageDemand(req,survey)||!mayManageDemand(req,survey,true))
     return failure(res,403,'مجوز مشاهده ریز اطلاعات دانشجویان را ندارید.');
-  const parsed=z.object({query:z.string().trim().max(120).optional(),cohort:identifier.optional(),track:identifier.optional(),
-    course:identifier.optional(),graduation:z.enum(['YES','NO','UNKNOWN']).optional(),
-    page:z.number().int().min(1).max(100000).default(1)}).strict().safeParse(req.body);
+  const parsed=rosterFilterSchema.safeParse(req.body);
   if(!parsed.success)return failure(res,400,'فیلتر گزارش نامعتبر است.');
   const matches=filterRoster(survey,db.demandResponses,parsed.data);
-  const page=Math.min(parsed.data.page,Math.max(1,Math.ceil(matches.length/ROSTER_PAGE_SIZE)));
-  const courses=new Map(db.courses.map(c=>[c.id,c]));
-  const years=new Map(db.entryYears.map(y=>[y.id,String(y.year)]));
-  const tracks=new Map(db.tracks.map(t=>[t.id,t.name]));
-  const major=db.majors.find(m=>m.id===survey.majorId)?.name||survey.majorId;
-  const degree=db.degreeLevels.find(d=>d.id===survey.degreeLevelId)?.name||survey.degreeLevelId;
-  const rows=matches.slice((page-1)*ROSTER_PAGE_SIZE,page*ROSTER_PAGE_SIZE).map(r=>{
-    const track=officialTrack(r);
-    return {id:r.id,name:r.snapshot.studentName,studentNumber:r.studentNumber,
-      cohort:years.get(r.snapshot.entryYearId)||r.snapshot.entryYearId,track:track?(tracks.get(track)||track):null,
-      major,degree,updatedAt:r.updatedAt,graduation:r.anticipatedGraduation,
-      courses:[...new Set(r.courseIds.filter(id=>survey.courseIds.includes(id)))].map(id=>({id,name:courses.get(id)?.name||id,code:courses.get(id)?.code||id}))};
-  });
+  if(download&&matches.length>10000)return failure(res,413,'برای دریافت فایل، محدودهٔ گزارش را کوچک‌تر کنید.');
+  const labels:RosterLabels={
+    courses:new Map(db.courses.map(c=>[c.id,{name:c.name,code:c.code}])),
+    years:new Map(db.entryYears.map(y=>[y.id,String(y.year)])),
+    tracks:new Map(db.tracks.map(t=>[t.id,t.name])),
+    major:db.majors.find(m=>m.id===survey.majorId)?.name||survey.majorId,
+    degree:db.degreeLevels.find(d=>d.id===survey.degreeLevelId)?.name||survey.degreeLevelId,
+  };
   const auditCount=db.auditLogs.length;
-  audit(req.user!.id,'DEMAND_PERSONAL_ROSTER_VIEWED',survey.id);
-  try{db.save();}catch{db.auditLogs.splice(auditCount);return failure(res,503,'ثبت رویداد مشاهده گزارش ممکن نیست.');}
-  const data:RosterPage={surveyId:survey.id,total:matches.length,page,rows};
+  audit(req.user!.id,download?'DEMAND_PERSONAL_ROSTER_EXPORTED':'DEMAND_PERSONAL_ROSTER_VIEWED',survey.id);
+  try{db.save();}catch{db.auditLogs.splice(auditCount);return failure(res,503,'ثبت رویداد دسترسی ممکن نیست.');}
+  const data=download?{surveyId:survey.id,csv:rosterCsv(rosterRows(survey,matches,labels),parsed.data.course)}:
+    rosterPage(survey,matches,parsed.data.page,labels);
   return res.json({success:true,data});
-});
-
+}
+demandRouter.post('/surveys/:id/roster',(req:AuthenticatedRequest,res)=>rosterReport(req,res,false));
+demandRouter.post('/surveys/:id/roster.csv',(req:AuthenticatedRequest,res)=>rosterReport(req,res,true));
 
 // Aggregate export for scoped managers; no student names, numbers or row-level records.
 demandRouter.get('/surveys/:id/summary.csv', (req: AuthenticatedRequest, res) => {

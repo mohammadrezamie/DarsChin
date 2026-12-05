@@ -4,7 +4,7 @@
 
 ## OWN-DEMAND-ROSTER-20261205: Identifiable demand roster
 
-Owner requirement (December 5, 2026): managers must see which students requested which courses by admission cohort and official specialization, including unassigned students. P0, release-blocking. [Issue #287](https://github.com/mohammadrezamie/DarsChin/issues/287). Proposed first slice: private paginated roster and per-student course details using historical response snapshots. Pending verified CI, API/browser tests, demo parity, grouped views and filtered exports; no production deployment.
+Owner requirement (December 5, 2026): managers must see which students requested which courses by admission cohort and official specialization, including unassigned students. P0, release-blocking. [Issue #287](https://github.com/mohammadrezamie/DarsChin/issues/287). Proposed first slice: private paginated roster and per-student course details using historical response snapshots. First commit passed four general workflow gates; follow-up proposes grouped counts, filtered CSV, course drill-down and shared synthetic demo projection with new API/domain/demo tests. Exact follow-up CI, XLSX, cross-survey reporting and production deployment remain pending.
 
 ## OWN-GITHUB-PUBLICATION-20261202: English GitHub authoring
 

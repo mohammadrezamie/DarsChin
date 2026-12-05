@@ -107,3 +107,7 @@ The manager report can export its currently displayed authorized aggregate as a 
 ## Identifiable student roster (December 5, 2026)
 
 Issue #287: proposed private paginated POST roster with scoped management and personal-report authority, no-store, audit before disclosure, historical profile snapshots and combined filters. Search terms stay in the request body. Explicit loading and stale-result clearing; submitted respondents only, including zero-course responses. No contact data or custom free-text answers. Pending verified API/browser tests, synthetic demo parity, grouped views, filtered exports and multi-cohort creation. Not deployed or verified.
+
+### Roster grouping and filtered CSV — follow-up
+
+PR #289 first commit `2f9af1b` had four successful workflow runs (general quality, isolated demand, browser authentication and preview). The follow-up shares roster projection between live and synthetic demo, computes cohort/official-track groups over all matching students rather than one page, and adds a direct course-to-roster action. Filtered CSV uses the same server-side selection and permission/audit gate, including zero-course respondents when no course filter is applied. A selected course exports only that course. Private CSV is capped at 10,000 matching respondents. New API, domain and demo tests require exact-head verification; real XLSX, cross-survey reporting and production readiness remain open.

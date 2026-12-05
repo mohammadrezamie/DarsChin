@@ -6,6 +6,7 @@ import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErr
 import type { Curriculum, CurriculumCourse } from '../types';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
 import { readDependencySources } from '../domain/course-dependency-insights';
+import {filterRoster,rosterPage,rosterRows,rosterCsv,type RosterLabels} from '../domain/demand-roster';
 import { demandDependencyReport } from '../domain/demand-dependency';
 import { summarizeDemand, surveyAppliesToProfile, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
 import { parseDemandQuestions, validateDemandAnswers } from '../domain/demand-form';
@@ -536,7 +537,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     };
     s.demandSurveys.push(record);saveStore(s);return good(record) as ApiResponse<T>;
   }
-  const demandRoute = path.match(/^\/api\/demand\/surveys\/([^/]+)(?:\/(response|report|status|draft|summary\.csv|questions\.csv|answers\.csv|export\.csv))?$/);
+  const demandRoute = path.match(/^\/api\/demand\/surveys\/([^/]+)(?:\/(response|report|roster|roster\.csv|status|draft|summary\.csv|questions\.csv|answers\.csv|export\.csv))?$/);
   if (demandRoute) {
     const survey = s.demandSurveys.find(row=>row.id===demandRoute[1]);
     if(!survey)return fail('نیازسنجی نمونه یافت نشد.');
@@ -612,6 +613,21 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       s.demandResponses=s.demandResponses.filter(x=>x.surveyId!==survey.id||x.userId!=='demo-student');
       s.demandResponses.push(response);s.profile.studentNumber=response.studentNumber;saveStore(s);
       return good(response) as ApiResponse<T>;
+    }
+    if((operation==='roster'||operation==='roster.csv')&&method==='POST'){
+      const studentView=typeof window!=='undefined'&&(window.location.pathname==='/demo/student'||/^#\/demo\/student(?:\?|$)/.test(window.location.hash||''));
+      if(studentView)return fail('گزارش فردی در نمای دانشجو مجاز نیست.');
+      const keys=['query','cohort','track','course','graduation','page'];
+      if(Object.keys(data).some(k=>!keys.includes(k))||
+        ['query','cohort','track','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
+        (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
+        (data.page!==undefined&&(!Number.isInteger(data.page)||data.page<1||data.page>100000)))return fail('فیلتر گزارش نامعتبر است.');
+      const matches=filterRoster(survey,s.demandResponses,data);
+      const labels:RosterLabels={courses:new Map(currentCourses(s).map(c=>[c.id,{name:c.name,code:c.code}])),
+        years:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
+        tracks:new Map(tracks.map(t=>[t.id,t.name])),major:major.name,degree:degree.name};
+      return good(operation==='roster.csv'?{surveyId:survey.id,csv:rosterCsv(rosterRows(survey,matches,labels),data.course)}:
+        rosterPage(survey,matches,data.page||1,labels)) as ApiResponse<T>;
     }
     if(operation==='report' && method==='GET')return good({...summarizeDemand(survey,s.demandResponses),
       dependency:demandDependencyReport(survey,s.collections['/api/curriculum'] as Curriculum[],

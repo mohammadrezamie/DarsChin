@@ -43,6 +43,18 @@ describe('no-account demand testing in isolated browser demo',()=>{
     expect(csv.data?.csv).toContain('1403123456');
     expect(csv.data?.csv).toContain('ریاضی عمومی ۲');
   });
+  it('shows a filtered synthetic student roster and matching CSV',async()=>{
+    const survey=(await browserDemoRequest<any[]>('/api/demand/surveys')).data![0];
+    const path='/api/demand/surveys/'+survey.id;
+    const post=(p:string,body:object)=>browserDemoRequest<any>(path+p,{method:'POST',body:JSON.stringify(body)});
+    const saved=await browserDemoRequest(path+'/response',{method:'PUT',body:JSON.stringify({studentNumber:'1403123456',anticipatedGraduation:'NO',courseIds:['math2']})});
+    expect(saved.success).toBe(true);
+    const report=await post('/roster',{course:'math2'});
+    expect(report.data).toMatchObject({total:1,groups:[{count:1}],rows:[{studentNumber:'1403123456'}]});
+    expect((await post('/roster.csv',{course:'math2'})).data.csv).toContain('1403123456');
+    expect((await post('/roster',{course:'circuits'})).data.total).toBe(0);
+    expect((await post('/roster',{page:0})).success).toBe(false);
+  });
   it('retains submitted demand in the student demo when the manager closes it',async()=>{
     const surveyId=(await browserDemoRequest<any[]>('/api/demand/surveys')).data![0].id;
     const endpoint=`/api/demand/surveys/${surveyId}/response`;

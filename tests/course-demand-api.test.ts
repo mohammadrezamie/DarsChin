@@ -213,6 +213,32 @@ describe('department course-demand workflow',()=>{
     expect(csv.body.data.csv).toContain('1403123456');
     expect(db.auditLogs.some(x=>x.entityId===id&&x.action==='DEMAND_PERSONAL_REPORT_EXPORTED')).toBe(true);
   });
+  it('authorizes private roster and filtered CSV independently of aggregate reports',async()=>{
+    const endpoint='/api/demand/surveys/'+id+'/roster';
+    const manager=db.users.find(u=>u.id===userIds[0])!;
+    const original=manager.permissions;
+    const call=(token:string,path=endpoint,body:object={})=>request(app).post(path).set('Authorization',token).send(body);
+    expect((await call(auth.student)).status).toBe(403);
+    expect((await call(auth.outsider)).status).toBe(403);
+    expect((await call(auth.student,endpoint+'.csv')).status).toBe(403);
+    try{
+      manager.permissions=['demand.manage'];
+      expect((await call(auth.manager)).status).toBe(403);
+      expect((await call(auth.manager,endpoint+'.csv')).status).toBe(403);
+    }finally{manager.permissions=original;}
+    const r=await call(auth.manager,endpoint,{query:'۱۴۰۳۱۲۳۴۵۶',course:courseId});
+    expect(r.status).toBe(200);
+    expect(r.headers['cache-control']).toContain('no-store');
+    expect(r.body.data).toMatchObject({surveyId:id,total:1,rows:[{studentNumber:'1403123456',track:null,courses:[{id:courseId}]}],groups:[{trackId:null,count:1}]});
+    expect(r.body.data.rows[0]).not.toHaveProperty('userId');
+    expect((await call(auth.manager,endpoint,{page:0})).status).toBe(400);
+    expect((await call(auth.manager,endpoint,{course:'unrelated'})).body.data.total).toBe(0);
+    const csv=await call(auth.manager,endpoint+'.csv',{course:courseId});
+    expect(csv.status).toBe(200);
+    expect(csv.body.data.csv).toContain('1403123456');
+    expect((await call(auth.manager,endpoint+'.csv',{course:'unrelated'})).body.data.csv).not.toContain('1403123456');
+    expect(db.auditLogs.some(a=>a.entityId===id&&a.action==='DEMAND_PERSONAL_ROSTER_EXPORTED')).toBe(true);
+  });
   it('keeps a student with no course selection in the authorized manager export',async()=>{
     const endpoint=`/api/demand/surveys/${id}/response`;
     const submitted=await request(app).put(endpoint).set('Authorization',auth.student)

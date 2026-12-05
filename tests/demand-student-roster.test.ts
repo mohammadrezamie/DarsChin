@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {filterRoster,officialTrack,normalizeRosterSearch} from '../src/domain/demand-roster';
+import {filterRoster,officialTrack,normalizeRosterSearch,rosterPage,rosterRows,rosterCsv} from '../src/domain/demand-roster';
 import type {DemandResponse,DemandSurvey} from '../src/types';
 const s:DemandSurvey={id:'s',title:'Synthetic survey',description:'',targetTermId:'t',universityId:'u',campusId:'c',degreeLevelId:'d',majorId:'m',curriculumId:'chart',entryYearIds:['y1','y2'],trackIds:[],courseIds:['a','b'],recommendedMinimumByCourse:{},status:'OPEN',createdBy:'manager',createdAt:'2026-01-01',updatedAt:'2026-01-01'};
 function row(id:string,year:string,track:string|null,courses:string[]):DemandResponse{
@@ -19,4 +19,18 @@ describe('private demand roster',()=>{
   expect(filterRoster(s,[...rows,newer],{course:'a'}).map(r=>r.id)).toEqual(['2']);
  });
  it('normalizes Arabic/Persian script',()=>expect(normalizeRosterSearch(' ي ك ۱۲٣ ')).toBe('ی ک 123'));
+});
+
+it('groups full filtered results rather than the visible page and exports literal CSV cells',()=>{
+ const labels={courses:new Map([['a',{name:'=formula',code:'001'}],['b',{name:'B',code:'002'}]]),years:new Map<string,string>(),tracks:new Map<string,string>(),major:'M',degree:'D'};
+ const records=Array.from({length:30},(_,i)=>row(String(i),'y1',i<20?'control':null,['a','b']));
+ const matches=filterRoster(s,records,{course:'a'});
+ const page=rosterPage(s,matches,1,labels);
+ expect(page.rows).toHaveLength(25);
+ expect(page.groups.reduce((n,g)=>n+g.count,0)).toBe(30);
+ expect(page.groups.find(g=>g.trackId==='control')?.count).toBe(20);
+ const csv=rosterCsv(rosterRows(s,matches,labels),'a');
+ expect(csv.trimEnd().split('\r\n')).toHaveLength(31);
+ expect(csv).toContain('"\'=formula"');
+ expect(csv).not.toContain('"002"');
 });

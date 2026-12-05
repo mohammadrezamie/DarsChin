@@ -10,7 +10,7 @@ const statusLabels:Record<DemandCourseStatus,string>={
 const filters:readonly (DemandCourseStatus|'all')[]=['all','met','below','unset'];
 const fa=(n:number)=>n.toLocaleString('fa-IR');
 
-export function DemandCourseReport({rows}:{rows:readonly DemandCourseReportRow[]}){
+export function DemandCourseReport({rows,onViewStudents}:{rows:readonly DemandCourseReportRow[];onViewStudents?:(id:string)=>void}){
   const [query,setQuery]=useState('');
   const [status,setStatus]=useState<DemandCourseStatus|'all'>('all');
   const [sort,setSort]=useState<DemandCourseSort>('demand');
@@ -73,6 +73,7 @@ export function DemandCourseReport({rows}:{rows:readonly DemandCourseReportRow[]
           <p className="mt-2 text-xs font-bold">{statusLabels[state]}</p>
           {gap!==null&&gap>0&&<p className="mt-1 text-xs">فاصله تا حدنصاب: {fa(gap)} تقاضا</p>}
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">خوداظهاری ترم آخر: {fa(row.selfReportedFinalSemester)}</p>
+          {onViewStudents&&<button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold" onClick={()=>onViewStudents(row.courseId)}>مشاهده متقاضیان این درس</button>}
         </article>;
       })}
     </div>
