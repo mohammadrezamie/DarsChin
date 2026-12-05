@@ -686,21 +686,6 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   return (
     <div className="darschin-page space-y-5" dir="rtl">
-      {role==='student'&&<dialog ref={reviewDraftDialog} role="alertdialog" aria-modal="true"
-        aria-labelledby="demand-unsaved-title" aria-describedby="demand-unsaved-desc"
-        onCancel={e=>{e.preventDefault();finishReview(false);}}
-        className="darschin-dialog m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 backdrop:bg-black/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-        <h3 id="demand-unsaved-title" className="font-black">تغییرات ذخیره‌نشده</h3>
-        <p id="demand-unsaved-desc" className="my-3 text-sm leading-7">
-          با ادامه، تغییرات ثبت‌نشدهٔ همین فرم پاک می‌شوند. پاسخ قبلیِ ثبت‌شده تغییر نمی‌کند.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button ref={keepDraftButton} type="button" onClick={()=>finishReview(false)}
-            className="min-h-11 rounded-xl bg-teal-800 px-4 text-sm font-bold text-white">ادامهٔ ویرایش</button>
-          <button type="button" onClick={()=>finishReview(true)}
-            className="min-h-11 rounded-xl border border-rose-400 px-4 text-sm font-bold">کنار گذاشتن تغییرات</button>
-        </div>
-      </dialog>}
       <div className="rounded-2xl border border-teal-200 bg-gradient-to-l from-teal-50 to-white p-5 dark:border-teal-950 dark:from-teal-950/50 dark:to-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1191,6 +1176,21 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-300"><ShieldCheck className="h-4 w-4"/> گزارش ریز فقط برای مدیر دارای مجوز صادر می‌شود؛ این آمار تشکیل کلاس نیست.</p>
         </section>
       )}
+      {role==='student'&&<dialog ref={reviewDraftDialog} role="alertdialog" aria-modal="true"
+        aria-labelledby="demand-unsaved-title" aria-describedby="demand-unsaved-desc"
+        onCancel={e=>{e.preventDefault();finishReview(false);}}
+        className="darschin-dialog m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 backdrop:bg-black/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <h3 id="demand-unsaved-title" className="font-black">تغییرات ذخیره‌نشده</h3>
+        <p id="demand-unsaved-desc" className="my-3 text-sm leading-7">
+          با ادامه، تغییرات ثبت‌نشدهٔ همین فرم پاک می‌شوند. پاسخ قبلیِ ثبت‌شده تغییر نمی‌کند.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button ref={keepDraftButton} type="button" onClick={()=>finishReview(false)}
+            className="min-h-11 rounded-xl bg-teal-800 px-4 text-sm font-bold text-white">ادامهٔ ویرایش</button>
+          <button type="button" onClick={()=>finishReview(true)}
+            className="min-h-11 rounded-xl border border-rose-400 px-4 text-sm font-bold">کنار گذاشتن تغییرات</button>
+        </div>
+      </dialog>}
     </div>
   );
 };
