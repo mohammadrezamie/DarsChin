@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveDemandCohortCharts } from '../src/domain/demand-cohort-charts';
+import { demandChoicesMatchCohortCharts, resolveDemandCohortCharts } from '../src/domain/demand-cohort-charts';
 
 const scope={universityId:'u',campusId:'c',degreeLevelId:'d',majorId:'m'};
 const years=[{id:'early',active:true},{id:'later',active:true}];
@@ -40,5 +40,42 @@ describe('explicit cohort-to-chart resolution for demand surveys',()=>{
     expect(resolveDemandCohortCharts(scope,[a,b],[early,draft],years,false).ok).toBe(true);
     expect(resolveDemandCohortCharts(scope,[a,b],[early,draft],years,true).ok).toBe(false);
     expect(resolveDemandCohortCharts(scope,[a,b],[early,{...later,status:'archived'}],years,false).ok).toBe(false);
+  });
+});
+
+describe('demand choices are scoped to each chart binding',()=>{
+  const charts=new Map([['early',early],['later',later]]);
+  const choices: Parameters<typeof demandChoicesMatchCohortCharts>[1] = [
+    {entryYearId:'early',courseIds:['common','early-only'],recommendedMinimumByCourse:{common:2}},
+    {entryYearId:'later',courseIds:['common','later-only'],recommendedMinimumByCourse:{'later-only':5}},
+  ];
+  const assignments=[
+    {curriculumId:early.id,courseId:'common'},
+    {curriculumId:early.id,courseId:'early-only'},
+    {curriculumId:later.id,courseId:'common'},
+    {curriculumId:later.id,courseId:'later-only',trackId:'focus',classification:'TRACK_ELECTIVE' as const},
+    {curriculumId:later.id,courseId:'track-required',trackId:'focus',classification:'TRACK_REQUIRED' as const},
+  ];
+  const courses=['common','early-only','later-only','track-required'].map(id=>({id,active:true}));
+  const active=new Set(['focus']);
+  const check=(offers=choices, rows=courses, trackIds:string[]=[]) =>
+    demandChoicesMatchCohortCharts(charts,offers,assignments,rows,trackIds,active);
+
+  it('accepts a shared course and distinct valid offerings; a general survey can include an active elective',()=>{
+    expect(check()).toBe(true);
+  });
+  it('rejects borrowing another cohort’s course, missing or repeated offerings, and unrelated thresholds',()=>{
+    expect(check([choices[0],{...choices[1],courseIds:['common','early-only'],recommendedMinimumByCourse:{}}])).toBe(false);
+    expect(check([choices[0]])).toBe(false);
+    expect(check([choices[0],choices[0]])).toBe(false);
+    expect(check([choices[0],{...choices[1],recommendedMinimumByCourse:{'early-only':2}}])).toBe(false);
+  });
+  it('rejects inactive or ambiguous catalog entries and respects selected track classification',()=>{
+    expect(check(choices,[...courses,{id:'common',active:true}])).toBe(false);
+    expect(check(choices,courses.map(c=>c.id==='common'?{...c,active:false}:c))).toBe(false);
+    const selected=[choices[0],{...choices[1],courseIds:['track-required'],recommendedMinimumByCourse:{}}];
+    expect(check(selected)).toBe(false);
+    expect(check(selected,courses,['focus'])).toBe(true);
+    expect(check(choices,courses,['inactive-track'])).toBe(false);
   });
 });
