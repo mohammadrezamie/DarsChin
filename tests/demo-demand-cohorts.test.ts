@@ -14,6 +14,14 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('different entrance cohorts never receive each other\'s academic demand form', () => {
+  it('applies student scope to the static Pages hash route including query tabs',async()=>{
+    vi.stubGlobal('window',{location:{pathname:'/DarsChin/',hash:'#/demo/student?tab=demand'}});
+    expect((await browserDemoRequest<any[]>('/api/demand/surveys')).data?.map(row=>row.id)).toEqual(['demo-demand-fall']);
+    await browserDemoRequest('/api/demo/academic-cohort',{method:'PUT',body:JSON.stringify({entryYearId:'demo-entry-1402'})});
+    expect((await browserDemoRequest<any[]>('/api/demand/surveys')).data?.map(row=>row.id)).toEqual(['demo-demand-1402']);
+    vi.stubGlobal('window',{location:{pathname:'/DarsChin/',hash:'#/demo/admin?tab=demand'}});
+    expect((await browserDemoRequest<any[]>('/api/demand/surveys')).data).toHaveLength(4);
+  });
   it('shows 1403 survey and hides 1402, then swaps safely after switching demo profile', async () => {
     const first = await browserDemoRequest<any[]>('/api/demand/surveys');
     expect(first.data?.map(item => item.id)).toEqual(['demo-demand-fall']);
