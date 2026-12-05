@@ -95,6 +95,19 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           {results.unverifiedTimeCourseIds.length.toLocaleString('fa-IR')} درس هم زمان معتبر ندارد.
           اول این موارد را بررسی کن تا برنامهٔ کامل ساخته شود.
         </p>}
+      {results.unverifiedSavedOfferingIds.length > 0 && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+          {results.unverifiedSavedOfferingIds.length.toLocaleString('fa-IR')} گروه ذخیره‌شده در گزارش فعلی یافت نشد.
+          فهرست ارائه‌ها و برنامهٔ ذخیره‌شده را دوباره بررسی کن. هیچ گروهی حذف نشده است.
+        </p>
+      )}
+      {results.duplicateRetainedCourseIds.length > 0 && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+          در برنامهٔ ذخیره‌شده برای این درس‌ها بیش از یک گروه وجود دارد: {results.duplicateRetainedCourseIds.map(id =>
+            evaluations.find(item => item.courseId === id)?.courseName || id).join('، ')}.
+          برای هر درس فقط یک گروه را نگه دار یا آن درس را برای جایگزینی به فهرست اضافه کن.
+        </p>
+      )}
       {results.retainedConflicts.length > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           <p>گروه‌های ذخیره‌شده‌ای که در برنامه می‌مانند با هم تداخل قطعی دارند. ابتدا آن گروه‌ها را در همین برنامه بررسی کن.</p>
@@ -115,7 +128,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           گروه‌های ذخیره‌شده یا فهرست درس‌ها را بررسی کن؛ افزایش سقف روز حضور این تداخل را رفع نمی‌کند.
         </p>
       )}
-      {!results.options.length&&!results.missingCourseIds.length&&!results.unverifiedTimeCourseIds.length&&!results.retainedClashCourseIds.length&&!results.retainedConflicts.length&&
+      {!results.options.length&&!results.missingCourseIds.length&&!results.unverifiedTimeCourseIds.length&&!results.retainedClashCourseIds.length&&!results.retainedConflicts.length
+        &&!results.unverifiedSavedOfferingIds.length&&!results.duplicateRetainedCourseIds.length&&
         <p className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           {smartScheduleEmptyMessage(maxDays,results.approximate)}
         </p>}

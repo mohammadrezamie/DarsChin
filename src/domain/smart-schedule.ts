@@ -19,6 +19,8 @@ export interface SmartScheduleOutcome {
   unverifiedTimeCourseIds: string[];
   retainedClashCourseIds: string[];
   retainedConflicts: PlanConflict[];
+  unverifiedSavedOfferingIds: string[];
+  duplicateRetainedCourseIds: string[];
   approximate: boolean;
   retainedTimingsToVerify: Array<{ offeringId: string; courseName: string; classTime: boolean; examTime: boolean }>;
 }
@@ -67,12 +69,27 @@ export function suggestSmartSchedules(args:{
   beamWidth?:number;
 }):SmartScheduleOutcome {
   const chosen=orderedChosenCourses(args.chosenCourseIds,args.coursePriorities);
-  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],retainedClashCourseIds:[],retainedConflicts:[],approximate:false,retainedTimingsToVerify:[]};
+  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],retainedClashCourseIds:[],retainedConflicts:[],unverifiedSavedOfferingIds:[],duplicateRetainedCourseIds:[],approximate:false,retainedTimingsToVerify:[]};
   if(!chosen.length)return result;
   const chosenIds = new Set(chosen);
   const selectedIds = new Set(args.selectedOfferingIds);
-  // Applying a suggestion retains saved offerings outside the wishlist.
-  const retainedRows = args.evaluations.filter(row => selectedIds.has(row.offeringId) && !chosenIds.has(row.courseId));
+  // Applying a suggestion retains saved offerings outside the wishlist. If a
+  // saved ID is absent, its course is unknown and it would be retained too.
+  const savedRows = new Map<string, CourseEligibilityResult>();
+  for (const row of args.evaluations) {
+    if (selectedIds.has(row.offeringId) && !savedRows.has(row.offeringId)) {
+      savedRows.set(row.offeringId, row);
+    }
+  }
+  const retainedRows = [...savedRows.values()].filter(row => !chosenIds.has(row.courseId));
+  result.unverifiedSavedOfferingIds = [...selectedIds].filter(id => !savedRows.has(id));
+  const retainedCourseIds = new Set<string>();
+  const duplicateCourseIds = new Set<string>();
+  for (const row of retainedRows) {
+    if (retainedCourseIds.has(row.courseId)) duplicateCourseIds.add(row.courseId);
+    retainedCourseIds.add(row.courseId);
+  }
+  result.duplicateRetainedCourseIds = [...duplicateCourseIds];
   const retained = retainedRows.map(conflictInput);
   result.retainedTimingsToVerify = retainedRows.map(row => ({
     offeringId: row.offeringId,
@@ -83,7 +100,8 @@ export function suggestSmartSchedules(args:{
   // The server saves one whole plan. Changing only wishlist groups cannot
   // resolve a confirmed overlap between two groups that will both stay.
   result.retainedConflicts = detectPlanConflicts(retained);
-  if (result.retainedConflicts.length > 0) return result;
+  if (result.retainedConflicts.length || result.unverifiedSavedOfferingIds.length ||
+      result.duplicateRetainedCourseIds.length) return result;
   const groups=chosen.map(courseId=>{
     const eligible=args.evaluations.filter(o=>o.courseId===courseId&&canPrioritizeOffering(o));
     const verified=eligible.filter(o=>session(o)!==null);
