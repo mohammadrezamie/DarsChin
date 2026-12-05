@@ -460,7 +460,10 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   }
   // Demand module is a separate local workflow, never a real academic enrollment.
   if (path === '/api/demand/surveys' && method === 'GET') {
-    const studentView = typeof window !== 'undefined' && window.location.pathname === '/demo/student';
+    const studentView = typeof window !== 'undefined' && (
+      window.location.pathname === '/demo/student' ||
+      /^#\/demo\/student(?:\?|$)/.test(window.location.hash || '')
+    );
     return good(studentView ? s.demandSurveys.filter(survey =>
       (demoSurveyApplies(s,survey) && survey.status === 'OPEN' &&
         (!survey.startsAt || Date.parse(survey.startsAt)<=Date.now()) &&
