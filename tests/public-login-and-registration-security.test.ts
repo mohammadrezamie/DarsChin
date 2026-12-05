@@ -62,6 +62,21 @@ describe('public password login and verified production registration', () => {
     expect(valid.body.data.token).toEqual(expect.any(String));
   });
 
+  it('returns the scoped manager identity at login without leaking credential fields',async()=>{
+    const user=db.users.find(row=>row.id===syntheticIds[0])!;
+    const original={roles:user.roles,permissions:user.permissions,demandScopes:user.demandScopes};
+    const scope={campusId:'synthetic-campus',degreeLevelId:'synthetic-degree',majorId:'synthetic-major'};
+    try{
+      user.roles=['admin'];user.permissions=['demand.manage'];user.demandScopes=[scope];
+      const result=await login(knownMobile,password);
+      expect(result.status).toBe(200);
+      expect(result.headers['cache-control']).toContain('no-store');
+      expect(result.body.data.user).toMatchObject({id:user.id,roles:['admin'],permissions:['demand.manage'],demandScopes:[scope]});
+      expect(result.body.data.user).not.toHaveProperty('password');
+      expect(result.body.data.user).not.toHaveProperty('recoveryKey');
+    }finally{Object.assign(user,original);}
+  });
+
   it('does not let a production installation register an unverified mobile when OTP is disabled', async () => {
     vi.stubEnv('TURNSTILE_ENABLED', 'false');
     vi.stubEnv('NODE_ENV', 'production');
