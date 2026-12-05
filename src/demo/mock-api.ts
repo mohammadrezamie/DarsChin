@@ -1,10 +1,9 @@
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
 import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '../domain/teacher-ratings';
-import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval } from '../domain/curriculum-rule-scope';
+import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
 import type { CurriculumCourse } from '../types';
-import { extractSourceCourseIds } from '../utils/academic';
-import { createsPrerequisiteCycle } from '../domain/prerequisite-graph';
+import { readDependencySources } from '../domain/course-dependency-insights';
 import { summarizeDemand, surveyAppliesToProfile, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv } from '../domain/course-demand';
 import { parseDemandQuestions, validateDemandAnswers } from '../domain/demand-form';
 import type { DemandSurvey, DemandResponse } from '../types';
@@ -969,7 +968,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
           track.id === data.trackId && track.majorId === chart.majorId && track.active !== false))) {
       return fail('حوزهٔ قانون با چارت انتخابی مطابقت ندارد.');
     }
-    const sources = extractSourceCourseIds(data.expression);
+    const sources = readDependencySources(data.expression)?.map(source=>source.id)||[];
     const assigned = ruleScopeCourseIds(
       (s.collections['/api/curriculum-courses'] || []) as CurriculumCourse[], chart.id, data.trackId);
     if (!assigned.has(data.targetCourseId) || !sources.length ||
@@ -978,9 +977,12 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     }
     s.collections['/api/curriculum/rules'] ||= [];
     const existingRules = s.collections['/api/curriculum/rules'] as AcademicRule[];
-    if (data.relationshipType === 'PREREQUISITE' &&
-        createsPrerequisiteCycle(chart.id, data.targetCourseId, data.expression, existingRules)) {
-      return fail('رابطه پیش‌نیاز چرخه ایجاد می‌کند.');
+    if(data.relationshipType==='PREREQUISITE'){
+      const candidate:AcademicRule={id:'candidate',curriculumId:chart.id,targetCourseId:data.targetCourseId,
+        relationshipType:data.relationshipType,expression:data.expression,trackId:data.trackId||null};
+      const errors=scopedDependencyErrors((s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],
+        [...existingRules,candidate],chart.id,data.trackId);
+      if(errors.length)return fail(errors[0]);
     }
     const row = { id: id(), curriculumId: chart.id, targetCourseId: data.targetCourseId,
       trackId: data.trackId || null, majorId: data.majorId || null, entryYearId: data.entryYearId || null,

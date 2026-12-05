@@ -81,3 +81,24 @@ it('rejects shared rules referencing track-only courses and persists an exact tr
   expect(exact.data.trackId).toBe('demo-power');
   expect((await browserDemoRequest(endpoint+'/math2?trackId=demo-power',{method:'DELETE'})).success).toBe(false);
 });
+
+it('keeps independent demo prerequisite graphs separate and checks inherited common rules',async()=>{
+  const pilot=(await browserDemoRequest<any[]>('/api/curriculum')).data!.find(row=>row.id==='demo-curriculum');
+  const tracks=(await browserDemoRequest<any[]>('/api/academic/tracks')).data!
+    .filter(row=>row.majorId===pilot.majorId&&row.active!==false);
+  expect(tracks.length).toBeGreaterThanOrEqual(2);
+  const created=await browserDemoRequest<any>('/api/curriculum',{method:'POST',body:JSON.stringify({
+    ...pilot,id:undefined,name:'Synthetic independent track graph',version:'independent-track-graph',status:'draft',
+  })});
+  expect(created.success).toBe(true);
+  for(const courseId of ['math2','diff'])expect((await browserDemoRequest('/api/curriculum/'+created.data.id+'/courses',{
+    method:'POST',body:JSON.stringify({courseId,classification:'MAJOR_REQUIRED',suggestedSemester:2}),
+  })).success).toBe(true);
+  const post=(source:string,target:string,trackId:string|null)=>browserDemoRequest('/api/curriculum/rules',{
+    method:'POST',body:JSON.stringify({curriculumId:created.data.id,targetCourseId:target,trackId,
+      relationshipType:'PREREQUISITE',expression:{type:'COURSE',courseId:source}}),
+  });
+  expect((await post('math2','diff',tracks[0].id)).success).toBe(true);
+  expect((await post('diff','math2',tracks[1].id)).success).toBe(true);
+  expect((await post('math2','diff',null)).success).toBe(false);
+});

@@ -6,10 +6,9 @@ import { Router, type RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, requireAdmin, requirePermission, type AuthenticatedRequest } from '../middleware/auth';
-import { extractSourceCourseIds } from '../../src/utils/academic';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
-import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval } from '../../src/domain/curriculum-rule-scope';
-import { analyzeCurriculumDependencies, readDependencySources } from '../../src/domain/course-dependency-insights';
+import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../../src/domain/curriculum-rule-scope';
+import { readDependencySources } from '../../src/domain/course-dependency-insights';
 import { validate } from '../middleware/validate';
 import { createAcademicRuleSchema } from '../schemas/academic-rule';
 import {
@@ -186,13 +185,8 @@ curriculumRouter.post('/:id/clone', authenticate, requirePermission('curriculum.
     return res.status(409).json({success:false,error:'قوانین مبدأ با چارت سازگار نیستند؛ پیش از کپی اصلاح کنید یا کپی قوانین را خاموش کنید.'});
   }
   if(copyRules){
-    const scopes=new Set<string|null>([null,...sourceCourses.map(row=>row.trackId||null),...rules.map(rule=>rule.trackId||null)]);
-    for(const scope of scopes){
-      const ids=[...ruleScopeCourseIds(sourceCourses,source.id,scope)];
-      const applicable=rules.filter(rule=>!rule.trackId||rule.trackId===scope);
-      if(!analyzeCurriculumDependencies(source.id,ids,applicable).valid){
-        return res.status(409).json({success:false,error:'چرخه یا خطای پیش‌نیاز در دامنهٔ چارت مبدأ وجود دارد؛ کپی قوانین مجاز نیست.'});
-      }
+    if(scopedDependencyErrors(sourceCourses,rules,source.id).length){
+      return res.status(409).json({success:false,error:'چرخه یا خطای پیش‌نیاز در دامنهٔ چارت مبدأ وجود دارد؛ کپی قوانین مجاز نیست.'});
     }
   }
   const clone:Curriculum={
@@ -317,13 +311,8 @@ curriculumRouter.put('/:id', authenticate, requirePermission('curriculum.manage'
     })) {
       return res.status(400).json({success:false,error:'گرایش، حوزه یا روابط آموزشی چارت معتبر نیست؛ قبل از انتشار بازبینی کنید.'});
     }
-    const scopes=new Set<string|null>([null,...assigned.map(link=>link.trackId||null),...rules.map(rule=>rule.trackId||null)]);
-    for(const scope of scopes){
-      const ids=[...ruleScopeCourseIds(assigned,existing.id,scope)];
-      const applicable=rules.filter(rule=>!rule.trackId||rule.trackId===scope);
-      if(!analyzeCurriculumDependencies(existing.id,ids,applicable).valid){
-        return res.status(400).json({success:false,error:'زنجیرهٔ پیش‌نیاز یا هم‌نیاز در دامنهٔ چارت معتبر نیست؛ ابتدا قوانین را اصلاح کنید.'});
-      }
+    if(scopedDependencyErrors(assigned,rules,existing.id).length){
+      return res.status(400).json({success:false,error:'زنجیرهٔ پیش‌نیاز یا هم‌نیاز در دامنهٔ چارت معتبر نیست؛ ابتدا قوانین را اصلاح کنید.'});
     }
     if(db.curricula.some(other=>other.id!==existing.id&&other.id!==replacement?.id&&other.status==='active'&&
         other.universityId===existing.universityId&&other.campusId===existing.campusId&&
@@ -530,11 +519,8 @@ curriculumRouter.post('/rules', authenticate, requirePermission('prerequisite.ma
       (trackId && !db.tracks.some(track => track.id === trackId && track.majorId === chart.majorId && track.active))) {
     return res.status(400).json({ success: false, error: 'حوزهٔ قانون با چارت انتخابی مطابقت ندارد.' });
   }
-  const assignedCourseIds = [...new Set(db.curriculumCourses
-    .filter(item => item.curriculumId === curriculumId && item.active !== false)
-    .map(item => item.courseId))];
   const allowedCourses = ruleScopeCourseIds(db.curriculumCourses, curriculumId, trackId);
-  const sourceIds = extractSourceCourseIds(expression);
+  const sourceIds = readDependencySources(expression)?.map(source=>source.id) || [];
   if (!allowedCourses.has(targetCourseId) || !sourceIds.length ||
       sourceIds.some(id => !allowedCourses.has(id))) {
     return res.status(400).json({
@@ -562,18 +548,13 @@ curriculumRouter.post('/rules', authenticate, requirePermission('prerequisite.ma
   // and traversed rules belonging to unrelated charts and corequisites.
   // Corequisites may be reciprocal; only prerequisites form the DAG.
   if (relationshipType === 'PREREQUISITE') {
-    const candidate = {
+    const candidate:AcademicRule = {
       id: 'candidate', curriculumId, targetCourseId,
-      relationshipType, expression,
+      relationshipType, expression, trackId:trackId||null,
     };
-    const analysis = analyzeCurriculumDependencies(
-      curriculumId, assignedCourseIds, [...db.academicRules, candidate]
-    );
-    if (!analysis.valid) {
-      return res.status(400).json({
-        success: false,
-        error: analysis.errors[0] || 'زنجیرهٔ پیش‌نیازها معتبر نیست.',
-      });
+    const errors=scopedDependencyErrors(db.curriculumCourses,[...db.academicRules,candidate],curriculumId,trackId);
+    if(errors.length){
+      return res.status(400).json({success:false,error:errors[0]});
     }
   }
 
