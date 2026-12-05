@@ -197,3 +197,79 @@ describe('department course-demand workflow',()=>{
     expect(own.body.data?.anticipatedGraduation).toBe('NO');
   });
 });
+
+describe('Demand isolation by exact curriculum version',()=>{
+  const newChartId='synthetic-demand-revision-chart';
+  const surveyIds=['synthetic-demand-version-old','synthetic-demand-version-new'];
+  it('lists and accepts only surveys for the resolved version, preserving own history after a version change',async()=>{
+    const old=db.curricula.find(c=>c.id==='test-demand-curriculum')!;
+    const student=db.studentProfiles.find(p=>p.userId===userIds[1])!;
+    const savedPin=student.curriculumId;
+    const savedStatus=old.status;
+    const savedNumber=student.studentNumber;
+    const savedResponseCount=db.demandResponses.length;
+    const timestamp=new Date().toISOString();
+    const newer={...old,id:newChartId,version:'synthetic-v2',status:'active' as const};
+    old.status='archived';
+    db.curricula.push(newer);
+    for(const [index,chart] of [old,newer].entries()){
+      db.demandSurveys.push({
+        id:surveyIds[index],title:'Synthetic version survey '+index,description:'',
+        targetTermId:termId,universityId:chart.universityId,campusId:chart.campusId,
+        degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,curriculumId:chart.id,
+        entryYearIds:[chart.entryYearId],trackIds:[],courseIds:[courseId],
+        recommendedMinimumByCourse:{},status:'OPEN',createdBy:userIds[0],createdAt:timestamp,updatedAt:timestamp,
+      });
+    }
+    const list=()=>request(app).get('/api/demand/surveys').set('Authorization',auth.student);
+    const submit=(id:string)=>request(app).put('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student)
+      .send({studentNumber:'1403123456',anticipatedGraduation:'NO',courseIds:[courseId]});
+    const detail=(id:string,token=auth.student)=>request(app).get('/api/demand/surveys/'+id+'/response').set('Authorization',token);
+    try{
+      student.curriculumId=old.id;
+      let ids=(await list()).body.data.map((s:{id:string})=>s.id);
+      expect(ids).toContain(surveyIds[0]);expect(ids).not.toContain(surveyIds[1]);
+      expect((await submit(surveyIds[1])).status).toBe(404);
+      expect((await detail(surveyIds[1])).status).toBe(404);
+      expect((await submit(surveyIds[0])).status).toBe(200);
+      student.curriculumId=newChartId;
+      ids=(await list()).body.data.map((s:{id:string})=>s.id);
+      expect(ids).toContain(surveyIds[0]);expect(ids).toContain(surveyIds[1]);
+      expect((await detail(surveyIds[0])).body.data.userId).toBe(student.userId);
+      expect((await detail(surveyIds[0],auth.outsider)).status).toBe(404);
+      expect((await submit(surveyIds[0])).status).toBe(404);
+      expect((await submit(surveyIds[1])).status).toBe(200);
+      expect(db.demandResponses).toHaveLength(savedResponseCount+2);
+    }finally{
+      student.curriculumId=savedPin;student.studentNumber=savedNumber;old.status=savedStatus;
+      db.data.curricula=db.curricula.filter(c=>c.id!==newChartId);
+      db.data.demandSurveys=db.demandSurveys.filter(s=>!surveyIds.includes(s.id));
+      db.data.demandResponses=db.demandResponses.filter(r=>!surveyIds.includes(r.surveyId));
+      db.save();
+    }
+  });
+  it('fails closed for missing pins and resolves legacy profiles only to a unique active chart',async()=>{
+    const old=db.curricula.find(c=>c.id==='test-demand-curriculum')!;
+    const student=db.studentProfiles.find(p=>p.userId===userIds[1])!;
+    const savedPin=student.curriculumId;
+    const timestamp=new Date().toISOString();
+    const id='synthetic-legacy-version-survey';
+    db.demandSurveys.push({
+      id,title:'Synthetic version resolution',description:'',targetTermId:termId,
+      universityId:old.universityId,campusId:old.campusId,degreeLevelId:old.degreeLevelId,
+      majorId:old.majorId,curriculumId:old.id,entryYearIds:[old.entryYearId],trackIds:[],
+      courseIds:[courseId],recommendedMinimumByCourse:{},status:'OPEN',createdBy:userIds[0],createdAt:timestamp,updatedAt:timestamp,
+    });
+    const detail=()=>request(app).get('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student);
+    try{
+      student.curriculumId='missing-version';expect((await detail()).status).toBe(404);
+      delete student.curriculumId;expect((await detail()).status).toBe(200);
+      db.curricula.push({...old,id:newChartId,version:'duplicate-active',status:'active'});
+      expect((await detail()).status).toBe(404);
+    }finally{
+      student.curriculumId=savedPin;
+      db.data.curricula=db.curricula.filter(c=>c.id!==newChartId);
+      db.data.demandSurveys=db.demandSurveys.filter(s=>s.id!==id);
+    }
+  });
+});

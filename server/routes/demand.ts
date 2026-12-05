@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, type AuthenticatedRequest } from '../middleware/auth';
 import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, surveyAppliesToProfile } from '../../src/domain/course-demand';
+import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
 
@@ -52,9 +53,14 @@ const fresh = () => new Date().toISOString();
 const failure = (res: any, code: number, error: string) => res.status(code).json({ success: false, error });
 function scopeStudent(req: AuthenticatedRequest, survey: DemandSurvey) {
   const profile = db.studentProfiles.find(x => x.userId === req.user!.id);
-  return profile && surveyAppliesToProfile(survey, profile) &&
-    (!survey.curriculumId || db.curricula.some(c => c.id === survey.curriculumId &&
-      c.entryYearId === profile.entryYearId));
+  if(!profile || !surveyAppliesToProfile(survey,profile))return false;
+  // Legacy surveys without a chart ID retain their explicit cohort/track scope.
+  if(!survey.curriculumId)return true;
+  const charts=studentCurriculumCandidates(profile,db.curricula);
+  return charts.length===1 && charts[0].id===survey.curriculumId;
+}
+function ownsResponse(req:AuthenticatedRequest,survey:DemandSurvey):boolean{
+  return db.demandResponses.some(row=>row.surveyId===survey.id&&row.userId===req.user!.id);
 }
 function mayManageDemand(
   req: AuthenticatedRequest,
@@ -113,12 +119,9 @@ function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean):
 
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {
   const list = db.demandSurveys.filter(s => mayManageDemand(req, s) ||
-    (!!scopeStudent(req, s) && (
-      isOpen(s) ||
-      // Keep a student's own previously submitted demand visible as history
-      // after the manager closes/archives the survey; editing stays disabled.
-      db.demandResponses.some(r => r.surveyId === s.id && r.userId === req.user!.id)
-    )));
+    (scopeStudent(req,s) && isOpen(s)) ||
+    // Ownership authorizes historical reads, not edits or other students' responses.
+    ownsResponse(req,s));
   return res.json({ success: true, data: list });
 });
 
@@ -231,7 +234,7 @@ demandRouter.put('/surveys/:id/status', (req: AuthenticatedRequest, res) => {
 
 demandRouter.get('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
   const survey = getSurvey(req.params.id);
-  if (!survey || (!mayManageDemand(req, survey) && !scopeStudent(req, survey))) {
+  if (!survey || (!mayManageDemand(req, survey) && !scopeStudent(req, survey) && !ownsResponse(req,survey))) {
     return failure(res, 404, 'نیازسنجی قابل دسترسی نیست.');
   }
   return res.json({ success: true, data: db.demandResponses.find(r =>
