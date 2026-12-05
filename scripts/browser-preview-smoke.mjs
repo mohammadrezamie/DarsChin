@@ -136,6 +136,7 @@ try{
     if(year==='۱۴۰۲'){
       await page.getByRole('button',{name:'ویرایش سؤال‌ها و زمان‌بندی پیش‌نویس',exact:true}).click();
       const draft=page.getByRole('region',{name:'ویرایش امن فرم پیش‌نویس'});
+      await draft.getByLabel('پایان پاسخ‌دهی',{exact:true}).fill('2070-06-15T10:30');
       const builder=draft.getByRole('region',{name:'فرم‌ساز سؤال‌های اختصاصی'});
       await builder.getByRole('button',{name:'الگوی آماده نیازسنجی دانشگاهی'}).click();
       // Scope to the known final starter question, rather than unrelated inputs.
@@ -170,6 +171,11 @@ try{
   await cohort.selectOption('demo-entry-1402');
   await visible(page.getByRole('button',{name:/نیازسنجی آزمایشی برق ورودی ۱۴۰۲/}),'Student sees matching 1402 survey after switch');
   await page.getByRole('button',{name:/نیازسنجی آزمایشی برق ورودی ۱۴۰۳/}).waitFor({state:'detached'});
+  await page.getByRole('button',{name:/نیازسنجی آزمایشی برق ورودی ۱۴۰۲/}).click();
+  const responseDeadline=page.getByText('پایان پاسخ‌دهی:',{exact:true}).locator('..').locator('time');
+  await visible(responseDeadline,'Student sees the configured response deadline');
+  const expectedDeadline=await page.evaluate(()=>new Date('2070-06-15T10:30').toISOString());
+  assert.equal(await responseDeadline.getAttribute('datetime'),expectedDeadline);
   report.checks.push('Foreign cohort survey excluded on both versions');
   await layout('Student demand workspace');
   await screenshot('05c-student-demand');
