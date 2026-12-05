@@ -157,6 +157,8 @@ try{
     }
     await page.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).click();
     await visible(page.getByRole('button',{name:'بستن نیازسنجی',exact:true}),'Opened synthetic common survey '+year);
+    await visible(page.getByRole('button',{name:new RegExp('نیازسنجی آزمایشی برق ورودی '+year+'.*در بازه پاسخ‌دهی$')}),'Manager sees an active response window '+year);
+    await visible(page.getByText(/^وضعیت: در بازه پاسخ‌دهی · نیمسال:/),'Manager detail shows the active window '+year);
   }
   await screenshot('05b-admin-demand');
   await page.goto(base+'#/demo/student?tab=demand',{waitUntil:'domcontentloaded'});
@@ -312,7 +314,7 @@ try{
   await page.getByRole('button',{name:'بستن نیازسنجی',exact:true}).click();
   await visible(page.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}),'Manager closes first survey');
   await page.goto(base+'#/demo/student?tab=demand',{waitUntil:'domcontentloaded'});
-  await visible(surveyButton('۱۴۰۳'),'Closed response remains in student history');
+  await visible(page.getByRole('button',{name:/نیازسنجی آزمایشی برق ورودی ۱۴۰۳.*بسته$/}),'Closed response remains labeled in student history');
   await surveyButton('۱۴۰۳').click();
   await visible(studentForm('۱۴۰۳').getByRole('status').filter({hasText:'این فرم فقط برای مشاهده سوابق است'}),'Closed response remains read-only');
   assert.equal(await saveButton().isDisabled(),true);

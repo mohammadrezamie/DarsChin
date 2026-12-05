@@ -14,6 +14,18 @@ export function validDemandWindow(startsAt: unknown, endsAt: unknown): boolean {
   return start < end;
 }
 
+export function demandWindowPhase(
+  survey: Pick<DemandSurvey, 'status' | 'startsAt' | 'endsAt'>, now: number,
+): 'draft' | 'closed' | 'archived' | 'upcoming' | 'active' | 'expired' | 'unavailable' {
+  if (survey.status === 'DRAFT') return 'draft';
+  if (survey.status === 'CLOSED') return 'closed';
+  if (survey.status === 'ARCHIVED') return 'archived';
+  if (survey.status !== 'OPEN' || !validDemandWindow(survey.startsAt, survey.endsAt)) return 'unavailable';
+  if (survey.startsAt && now < Date.parse(survey.startsAt)) return 'upcoming';
+  if (survey.endsAt && now > Date.parse(survey.endsAt)) return 'expired';
+  return 'active';
+}
+
 /** The same survey has one effective response per user; repeated submissions replace it. */
 export function surveyAppliesToProfile(s: DemandSurvey, profile: StudentAcademicProfile): boolean {
   return s.universityId === profile.universityId &&
