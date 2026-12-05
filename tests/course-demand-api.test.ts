@@ -125,6 +125,7 @@ describe('department course-demand workflow',()=>{
     const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;
     const year=db.entryYears.find(row=>row.active&&row.id!==chart.entryYearId)!;
     const second={...chart,id:'test-demand-second-preview-chart',entryYearId:year.id};
+    const {id:catalogId,code,name}=db.courses.find(row=>row.id===courseId)!;
     db.curricula.push(second);
     const before=[db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length];
     const query={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,majorId:chart.majorId};
@@ -134,8 +135,8 @@ describe('department course-demand workflow',()=>{
       expect(response.status).toBe(200);
       expect(response.headers['cache-control']).toBe('private, no-store');
       expect(response.body.data).toEqual({cohorts:expect.arrayContaining([
-        expect.objectContaining({entryYearId:chart.entryYearId,chartId:chart.id,status:'ready',courseCount:1}),
-        expect.objectContaining({entryYearId:year.id,chartId:second.id,status:'no-courses',courseCount:0}),
+        expect.objectContaining({entryYearId:chart.entryYearId,chartId:chart.id,status:'ready',courseCount:1,courses:[{id:catalogId,code,name}]}),
+        expect.objectContaining({entryYearId:year.id,chartId:second.id,status:'no-courses',courseCount:0,courses:[]}),
       ])});
       expect(response.text).not.toContain('studentNumber');
       expect((await get(auth.student)).status).toBe(403);

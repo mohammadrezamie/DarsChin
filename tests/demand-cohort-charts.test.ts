@@ -90,9 +90,28 @@ it('previews distinct active charts and reports ambiguity without choosing a win
   const result=previewDemandAudience(scope,charts,years.map((y,i)=>({...y,year:1402+i})),[
     {curriculumId:later.id,courseId:'allowed'},
     {curriculumId:later.id,courseId:'track-only',trackId:'focus',classification:'TRACK_REQUIRED'},
-  ],[{id:'allowed',active:true},{id:'track-only',active:true}],new Set(['focus']));
+  ],[{id:'allowed',active:true,code:'101',name:'Allowed'},{id:'track-only',active:true,code:'102',name:'Track only'}],new Set(['focus']));
   expect(result.cohorts).toEqual([
-    expect.objectContaining({entryYearId:'later',chartId:later.id,status:'ready',courseCount:1}),
-    expect.objectContaining({entryYearId:'early',chartId:null,status:'ambiguous',courseCount:null}),
+    expect.objectContaining({entryYearId:'later',chartId:later.id,status:'ready',courseCount:1,courses:[{id:'allowed',code:'101',name:'Allowed'}]}),
+    expect.objectContaining({entryYearId:'early',chartId:null,status:'ambiguous',courseCount:null,courses:[]}),
   ]);
+});
+
+
+it('keeps catalog choices separate for two resolved cohorts and never exposes invalid course rows',()=>{
+  const charts=[{...early,name:'Early',version:'1'},{...later,name:'Later',version:'2'}];
+  const items=[
+    {id:'common',code:'11',name:'Common',active:true},
+    {id:'early-only',code:'12',name:'Earlier only',active:true},
+    {id:'elective',code:'13',name:'Later elective',active:true},
+    {id:'bad',code:'14',name:'Inactive',active:false},
+    {id:'dup',code:'15',name:'Duplicate',active:true},
+  ];
+  const result=previewDemandAudience(scope,charts,years.map((y,i)=>({...y,year:1402+i})),[
+    ...['common','early-only','bad','dup'].map(courseId=>({curriculumId:early.id,courseId})),
+    {curriculumId:later.id,courseId:'common'},
+    {curriculumId:later.id,courseId:'elective',trackId:'focus',classification:'TRACK_ELECTIVE'},
+  ],[...items,{...items[4],name:'Another duplicate'}],new Set(['focus']));
+  expect(result.cohorts.map(row=>[row.entryYearId,row.courseCount,row.courses.map(course=>course.id)]))
+    .toEqual([['later',2,['common','elective']],['early',2,['common','early-only']]]);
 });

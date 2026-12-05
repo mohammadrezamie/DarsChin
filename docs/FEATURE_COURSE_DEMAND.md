@@ -60,7 +60,7 @@ Draft course edits and opening a survey use the same validated chart/choice bind
 
 For responses to chart-bound surveys, the single stored cohort and globally unique chart identity must still resolve. If an open survey has an ambiguous or inactive cohort, an invalid binding, or a duplicate chart identity, it accepts no new or edited response; the owner can still read their saved response. Students explicitly pinned to a valid archived chart retain the existing exact-version behavior. No-chart legacy forms retain their original scope rules. The isolated demo uses the same decision.
 
-The manager can compare admission-cohort charts within the selected academic scope before preparing a form. This read-only preview shows the distinct active chart and the number of catalog choices for general demand; multiple active chart versions are flagged rather than selected automatically. It does not expose students, count eligibility, create a survey, or enable multi-cohort submission.
+The manager can compare admission-cohort charts within the selected academic scope before preparing a form. This read-only preview shows the distinct active chart and its course names, codes and count for general demand. A shared badge counts the other resolved cohorts in this preview that offer the same catalog course. The preview excludes unavailable or ambiguous course records and does not silently choose among multiple active chart versions. It does not expose students, count eligibility, create a survey, or enable multi-cohort submission.
 
 ## Separate request: versioned academic rules by scope
 
