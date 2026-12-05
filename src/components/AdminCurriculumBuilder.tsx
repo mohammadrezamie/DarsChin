@@ -45,6 +45,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
     return !search||[c.name,c.version,major,year].some(value=>value.toLowerCase().includes(search));
   });
   const selectedChart=curriculumFull?.curriculum?.id===selectedCurriculumId ? curriculumFull.curriculum as Curriculum : undefined;
+  const editable=selectedChart?.status==='draft';
   const activeVersions=selectedChart?activeVersionsFor(selectedChart,curricula):[];
   const isDemo=typeof window!=='undefined'&&(window.location.pathname.startsWith('/demo/')||window.location.hash==='#/demo'||window.location.hash.startsWith('#/demo/'));
   const relevantTracks=tracks.filter(t=>t.active&&t.majorId===selectedChart?.majorId);
@@ -140,7 +141,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handleAddCourse = async () => {
     setOperationError('');
-    if(!selectedCurriculumId)return;
+    if(!selectedCurriculumId||!editable)return;
     if(!addCourseForm.courseId){setOperationError('ابتدا درس را انتخاب کن.');return;}
     if(addCourseForm.trackId&&!relevantTracks.some(t=>t.id===addCourseForm.trackId)){
       setOperationError('گرایش انتخاب‌شده متعلق به رشتهٔ همین چارت نیست.');return;
@@ -162,6 +163,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
   };
 
   const handleRemoveCourse = async (courseId: string, trackId?: string | null) => {
+    if(!editable||!selectedCurriculumId)return;
     if (!confirm('انتساب این درس از چارت حذف شود؟ سوابق نیازسنجی حذف نخواهند شد.')) return;
     const query=`?trackId=${encodeURIComponent(trackId||'')}`;
     const result=await apiRequest(`/api/curriculum/${selectedCurriculumId}/courses/${courseId}${query}`,{method:'DELETE'});
@@ -172,7 +174,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handleAddRule = async () => {
     setOperationError('');
-    if(!selectedCurriculumId||!activeCourseId)return;
+    if(!selectedCurriculumId||!activeCourseId||!editable)return;
     if(!relevantRuleCourses.some(c=>c.id===addRuleForm.sourceCourseId)){
       setOperationError('مبدأ پیش‌نیاز یا هم‌نیاز باید درس دیگری از همین چارت باشد.');return;
     }
@@ -194,8 +196,10 @@ export const AdminCurriculumBuilder: React.FC = () => {
   };
   
   const handleRemoveRule = async (ruleId: string) => {
-    await apiRequest(`/api/curriculum/rules/${ruleId}`, { method: 'DELETE' });
-    loadCurriculumDetails(selectedCurriculumId!);
+    if(!editable||!selectedCurriculumId)return;
+    const result=await apiRequest(`/api/curriculum/rules/${ruleId}`, { method: 'DELETE' });
+    if(!result.success){setOperationError(result.error||'حذف قانون انجام نشد.');return;}
+    loadCurriculumDetails(selectedCurriculumId);
   };
 
   if (loading && !curricula.length) return <div className="p-8 text-center">در حال بارگذاری...</div>;
@@ -328,7 +332,8 @@ export const AdminCurriculumBuilder: React.FC = () => {
             }}/>}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-4">
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+              {!editable&&<p role="status" className="rounded-xl border border-slate-200 p-3 text-xs leading-6 dark:border-slate-700">این نسخه فقط خواندنی است. برای تغییر دروس یا مقررات، پیش‌نویس مستقل بساز.</p>}
+              {editable&&<div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
                 <h3 className="font-bold text-sm mb-4">افزودن درس به چارت</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <select 
@@ -371,7 +376,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                     <Plus className="w-3.5 h-3.5" /> افزودن
                   </button>
                 </div>
-              </div>
+              </div>}
 
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-sm text-right">
@@ -408,7 +413,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                           <span className="mt-0.5 block text-[11px] text-slate-500">نیمسال {Number(cc.suggestedSemester).toLocaleString('fa-IR')}</span>
                         </td>
                         <td className="p-2 flex items-center gap-2">
-                           <button onClick={(e) => { e.stopPropagation(); void handleRemoveCourse(cc.courseId,cc.trackId); }} className="text-red-500 hover:text-red-700 p-1"><Trash2 className="w-4 h-4" /></button>
+                           {editable&&<button aria-label="حذف انتساب درس" onClick={(e) => { e.stopPropagation(); void handleRemoveCourse(cc.courseId,cc.trackId); }} className="text-red-500 hover:text-red-700 p-1"><Trash2 className="w-4 h-4" /></button>}
                         </td>
                       </tr>
                     ))}
@@ -431,11 +436,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
                     }} className="min-h-11 rounded-lg bg-teal-700 px-3 text-xs font-bold text-white">
                       تنظیم پیش‌نیاز و هم‌نیاز
                     </button>
-                    <button type="button" aria-label={'حذف درس '+(cc.course?.name||'نامشخص')+' از چارت'}
+                    {editable&&<button type="button" aria-label={'حذف درس '+(cc.course?.name||'نامشخص')+' از چارت'}
                       onClick={()=>void handleRemoveCourse(cc.courseId,cc.trackId)}
                       className="min-h-11 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-700 dark:border-rose-800 dark:text-rose-300">
                       حذف انتساب
-                    </button>
+                    </button>}
                   </div>
                 </article>)}
               </div>
@@ -461,7 +466,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                           <span className="font-mono text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{'درس مرتبط'}</span>
                           <span>{extractSourceCourseIds(r.expression).map(id=>courses.find(c=>c.id===id)?.name||id).join('، ')}</span>
                         </div>
-                        <button onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>
+                        {editable&&<button aria-label="حذف قانون" onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
@@ -474,12 +479,12 @@ export const AdminCurriculumBuilder: React.FC = () => {
                           <span className="font-mono text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{'درس مرتبط'}</span>
                           <span>{extractSourceCourseIds(r.expression).map(id=>courses.find(c=>c.id===id)?.name||id).join('، ')}</span>
                         </div>
-                        <button onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>
+                        {editable&&<button aria-label="حذف قانون" onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
 
-                  <div className="mt-6 border-t pt-4 dark:border-slate-700 space-y-3">
+                  {editable&&<div className="mt-6 border-t pt-4 dark:border-slate-700 space-y-3">
                     <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">افزودن قانون جدید</h4>
                     <select 
                       className="w-full p-2 border rounded-lg text-xs dark:bg-slate-900 dark:border-slate-700"
@@ -507,7 +512,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                     >
                       <Plus className="w-3.5 h-3.5" /> ثبت قانون
                     </button>
-                  </div>
+                  </div>}
                 </div>
               )}
             </div>

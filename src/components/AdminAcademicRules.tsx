@@ -45,6 +45,7 @@ export const AdminAcademicRules: React.FC = () => {
   }, []);
 
   const handleDelete = async (id: string) => {
+    if(!curricula.some(c=>c.id===rules.find(rule=>rule.id===id)?.curriculumId&&c.status==='draft'))return;
     if (!window.confirm('آیا از حذف این قانون اطمینان دارید؟')) return;
     const res = await apiRequest(`/api/curriculum/rules/${id}`, { method: 'DELETE' });
     if (res.success) {
@@ -55,7 +56,7 @@ export const AdminAcademicRules: React.FC = () => {
   };
 
   const handleSave = async () => {
-    if (!formData.curriculumId || !formData.targetCourseId) {
+    if (!curricula.some(c=>c.id===formData.curriculumId&&c.status==='draft') || !formData.targetCourseId) {
       alert('چارت درسی و درس هدف الزامی است.');
       return;
     }
@@ -194,7 +195,7 @@ export const AdminAcademicRules: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, curriculumId: e.target.value })}
               >
                 <option value="">-- انتخاب --</option>
-                {curricula.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {curricula.filter(c=>c.status==='draft').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div>
@@ -239,6 +240,7 @@ export const AdminAcademicRules: React.FC = () => {
               لغو
             </button>
             <button
+              disabled={!curricula.some(c=>c.id===formData.curriculumId&&c.status==='draft')}
               onClick={handleSave}
               className="px-6 py-2 bg-teal-700 text-white rounded-lg hover:bg-teal-800 shadow-sm"
             >
@@ -267,9 +269,9 @@ export const AdminAcademicRules: React.FC = () => {
                 </p>
               </div>
               <div className="mt-4 flex justify-end">
-                <button onClick={() => handleDelete(rule.id)} className="text-red-500 hover:bg-red-50 p-2 rounded-lg transition">
+                {curricula.some(c=>c.id===rule.curriculumId&&c.status==='draft')?<button aria-label="حذف قانون" onClick={() => handleDelete(rule.id)} className="text-red-500 hover:bg-red-50 p-2 rounded-lg transition">
                   <Trash2 size={18} />
-                </button>
+                </button>:<span className="text-xs text-slate-500">نسخه فقط خواندنی</span>}
               </div>
             </div>
           ))}

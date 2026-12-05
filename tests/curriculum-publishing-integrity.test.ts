@@ -443,3 +443,36 @@ describe('Reviewed legacy curriculum pinning',()=>{
     expect(db.data).toEqual(before);
   });
 });
+
+describe('Draft-only curriculum content mutation',()=>{
+  it.each(['active','archived'] as const)('rejects all four direct content mutations for %s charts',async status=>{
+    attach();
+    const chart=db.curricula.find(c=>c.id===draftId)!;
+    chart.status=status;
+    const course=db.curriculumCourses.find(row=>row.id===linkId)!.courseId;
+    const other=db.courses.find(row=>row.active&&row.id!==course)!.id;
+    const ruleId='synthetic-published-content-rule';
+    db.academicRules.push({id:ruleId,curriculumId:draftId,targetCourseId:course,
+      relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:other}});
+    const before=structuredClone(db.data);
+    const endpoint='/api/curriculum/'+draftId+'/courses';
+    expect((await request(app).post(endpoint).set('Authorization',auth).send({courseId:other})).status).toBe(409);
+    expect((await request(app).delete(endpoint+'/'+course).set('Authorization',auth)).status).toBe(409);
+    expect((await request(app).post('/api/curriculum/rules').set('Authorization',auth).send({
+      curriculumId:draftId,targetCourseId:course,relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:other},
+    })).status).toBe(409);
+    expect((await request(app).delete('/api/curriculum/rules/'+ruleId).set('Authorization',auth)).status).toBe(409);
+    expect(db.data).toEqual(before);
+  });
+  it('retains the draft workflow and rolls back a failed assignment save',async()=>{
+    const courseId=db.courses.find(row=>row.active)!.id;
+    const endpoint='/api/curriculum/'+draftId+'/courses';
+    const before=structuredClone(db.data);
+    vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('synthetic private disk failure');});
+    const failed=await request(app).post(endpoint).set('Authorization',auth).send({courseId});
+    expect(failed.status).toBe(503);
+    expect(db.data).toEqual(before);
+    expect((await request(app).post(endpoint).set('Authorization',auth).send({courseId})).status).toBe(200);
+    expect((await request(app).delete(endpoint+'/'+courseId).set('Authorization',auth)).status).toBe(200);
+  });
+});

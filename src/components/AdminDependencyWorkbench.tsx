@@ -142,7 +142,7 @@ export const AdminDependencyWorkbench: React.FC<Props> = ({ rules, courses, curr
   };
 
   const removeSelectedLink = async () => {
-    if (!selectedRule || saving || loadedId !== curriculumId) return;
+    if (!selectedRule || saving || loadedId !== curriculumId || !editable) return;
     setSaving(true);
     setFeedback('');
     const response = await apiRequest('/api/curriculum/rules/' + encodeURIComponent(selectedRule.id), { method: 'DELETE' });
@@ -164,7 +164,7 @@ export const AdminDependencyWorkbench: React.FC<Props> = ({ rules, courses, curr
   };
 
   const save = async () => {
-    if (saving || !assessment.valid || loadedId !== curriculumId) return;
+    if (saving || !assessment.valid || loadedId !== curriculumId || !editable) return;
     setSaving(true);
     setFeedback('');
     const response = await apiRequest('/api/curriculum/rules', {
@@ -194,6 +194,7 @@ export const AdminDependencyWorkbench: React.FC<Props> = ({ rules, courses, curr
   };
 
   const selectedChart = curricula.find(chart => chart.id === curriculumId);
+  const editable=selectedChart?.status==='draft';
   const filter = search.trim().toLocaleLowerCase('fa');
   const pending = sourceId && targetId && layout.positions.has(sourceId) && layout.positions.has(targetId);
   const start = layout.positions.get(sourceId);
@@ -259,6 +260,7 @@ export const AdminDependencyWorkbench: React.FC<Props> = ({ rules, courses, curr
         <span>همهٔ درس‌های چارت، از ترم نخست تا پایان دوره</span>
       </div>
 
+      {selectedChart&&!editable&&<p role="status" className="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700">نسخه منتشرشده فقط خواندنی است؛ برای ویرایش پیش‌نویس مستقل بساز.</p>}
       {loading && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">در حال بارگیری درس‌های چارت…</p>}
       {fetchError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">{fetchError}</p>}
       {!loading && !fetchError && loadedId === curriculumId && (
@@ -383,7 +385,7 @@ export const AdminDependencyWorkbench: React.FC<Props> = ({ rules, courses, curr
               {selectedRule ? (
                 <>
                   {!deleteConfirm ? (
-                    <button type="button" disabled={saving} onClick={() => setDeleteConfirm(true)}
+                    <button type="button" disabled={saving||!editable} onClick={() => setDeleteConfirm(true)}
                       className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-300 bg-white px-3 text-xs font-bold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300">
                       <Trash2 size={16} aria-hidden="true" /> حذف همین اتصال
                     </button>
@@ -395,7 +397,7 @@ export const AdminDependencyWorkbench: React.FC<Props> = ({ rules, courses, curr
                       <div className="flex flex-wrap gap-2">
                         <button type="button" disabled={saving} onClick={() => setDeleteConfirm(false)}
                           className="min-h-11 rounded-xl border border-slate-300 px-4 text-xs font-bold dark:border-slate-600">انصراف</button>
-                        <button type="button" disabled={saving} onClick={() => void removeSelectedLink()}
+                        <button type="button" disabled={saving||!editable} onClick={() => void removeSelectedLink()}
                           className="min-h-11 rounded-xl bg-rose-700 px-4 text-xs font-bold text-white disabled:opacity-50">
                           {saving ? 'در حال حذف…' : 'تأیید حذف اتصال'}
                         </button>
@@ -434,7 +436,7 @@ export const AdminDependencyWorkbench: React.FC<Props> = ({ rules, courses, curr
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200">
                 <RotateCcw size={16} aria-hidden="true" /> پاک‌کردن انتخاب
               </button>
-              <button type="button" onClick={save} disabled={!pending || !assessment.valid || saving}
+              <button type="button" onClick={save} disabled={!pending || !assessment.valid || saving || !editable}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">
                 <Check size={16} aria-hidden="true" /> {saving ? 'در حال ثبت…' : 'ثبت اتصال'}
               </button>
