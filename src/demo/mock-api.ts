@@ -464,11 +464,11 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       window.location.pathname === '/demo/student' ||
       /^#\/demo\/student(?:\?|$)/.test(window.location.hash || '')
     );
-    return good(studentView ? s.demandSurveys.filter(survey =>
-      (demoSurveyApplies(s,survey) && survey.status === 'OPEN' &&
-        (!survey.startsAt || Date.parse(survey.startsAt)<=Date.now()) &&
-        (!survey.endsAt || Date.parse(survey.endsAt)>=Date.now())) ||
-      s.demandResponses.some(response => response.userId === 'demo-student' && response.surveyId === survey.id)) : s.demandSurveys) as ApiResponse<T>;
+    const rows=s.demandSurveys.map(survey=>({...survey,canRespond:demoSurveyApplies(s,survey)&&
+      survey.status==='OPEN'&&(!survey.startsAt||Date.parse(survey.startsAt)<=Date.now())&&
+      (!survey.endsAt||Date.parse(survey.endsAt)>=Date.now())}));
+    return good(studentView?rows.filter(survey=>survey.canRespond||
+      s.demandResponses.some(response=>response.userId==='demo-student'&&response.surveyId===survey.id)):rows) as ApiResponse<T>;
   }
   if (path === '/api/demand/surveys' && method === 'POST') {
     const chart=s.collections['/api/curriculum'].find(row=>row.id===data.curriculumId);
