@@ -111,7 +111,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPasswordChange }) => {
                   {onOpenPasswordChange && (
                     <button type="button" onClick={onOpenPasswordChange} aria-label="تغییر رمز عبور" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-500 hover:text-teal-800 dark:hover:text-teal-300"><KeyRound aria-hidden="true" className="h-4 w-4" /></button>
                   )}
-                  <button type="button" onClick={logout} aria-label="خروج از حساب" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-500 hover:text-rose-700 dark:hover:text-rose-300"><LogOut aria-hidden="true" className="h-4 w-4" /></button>
+                  <button type="button" onClick={logout} aria-label="خروج از حساب" title="خروج و ابطال نشست‌های قبلی حساب" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-500 hover:text-rose-700 dark:hover:text-rose-300"><LogOut aria-hidden="true" className="h-4 w-4" /></button>
                 </div>
               ) : (
                 <div className="hidden gap-2 sm:flex">
@@ -147,7 +147,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPasswordChange }) => {
               {onOpenPasswordChange && <button type="button" onClick={() => { closeMenu(); onOpenPasswordChange(); }}
                 className="flex min-h-12 w-full items-center rounded-xl px-4 text-right text-slate-800 hover:bg-teal-50 dark:text-white dark:hover:bg-slate-800">تغییر رمز عبور</button>}
               <button type="button" onClick={() => { closeMenu(); logout(); }}
-                className="flex min-h-12 w-full items-center rounded-xl px-4 text-right text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30">خروج از حساب</button>
+                title="خروج و ابطال نشست‌های قبلی حساب" className="flex min-h-12 w-full items-center rounded-xl px-4 text-right text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30">خروج از حساب</button>
             </div>
           </nav>
         </div>
