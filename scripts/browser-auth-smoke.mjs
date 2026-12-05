@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {createServer} from 'node:net';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+
+const runtime=process.env.BROWSER_QA_ROOT;
+assert(runtime,'Set BROWSER_QA_ROOT to isolated browser tooling.');
+const {chromium}=createRequire(path.join(path.resolve(runtime),'package.json'))('playwright');
+const mode=process.env.BROWSER_VIEWPORT||'desktop';
+assert(['desktop','mobile'].includes(mode),'Unsupported viewport');
+const mobile=mode==='mobile';
+const temporary=await mkdtemp(path.join(tmpdir(),'darschin-auth-browser-'));
+const dataDir=path.join(temporary,'data');
+const output=path.resolve('browser-auth-artifacts');
+await mkdir(output,{recursive:true});
+const report={viewport:mode,checks:[],pageErrorCount:0,blockedExternalRequestCount:0,success:false};
+const rootMobile='09999999999';
+const password=randomBytes(32).toString('hex');
+const env={...process.env,NODE_ENV:'production',HOST:'127.0.0.1',
+  DARSCHYN_DATA_DIR:dataDir,DARSCHYN_REQUIRE_EXISTING_DB:'false',DARSCHYN_ACCESS_MODE:'multiuser',
+  DARSCHYN_REGISTRATION_OTP_REQUIRED:'false',SMS_PROVIDER:'log',TURNSTILE_ENABLED:'false',
+  JWT_SECRET:randomBytes(32).toString('hex'),ROOT_OWNER_MOBILE:rootMobile,
+  ROOT_OWNER_PASSWORD:password,ROOT_OWNER_RECOVERY_KEY:randomBytes(32).toString('hex')};
+delete env.NIAZPARDAZ_API_KEY;
+delete env.MOCK_OTP_CODE;
+let server,browser,context,page,stage='startup';
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function pass(label){report.checks.push(label);console.log('PASS: '+label);}
+async function freePort(){
+  const listener=createServer();
+  await new Promise((resolve,reject)=>{listener.once('error',reject);listener.listen(0,'127.0.0.1',resolve);});
+  const port=listener.address().port;
+  await new Promise(resolve=>listener.close(resolve));
+  return port;
+}
+const fixture=async()=>JSON.parse(await readFile(path.join(dataDir,'darschyn-db.json'),'utf8'));
+try{
+  const port=await freePort(),origin='http://127.0.0.1:'+port;
+  server=spawn(process.execPath,['dist/server.cjs'],{env:{...env,PORT:String(port)},stdio:'ignore'});
+  let ready=false;
+  for(let i=0;i<80;i++){
+    if(server.exitCode!==null)throw Error('Isolated server stopped.');
+    try{const response=await fetch(origin+'/api/health',{signal:AbortSignal.timeout(1000)});if(response.ok){ready=true;break;}}catch{}
+    await delay(150);
+  }
+  assert(ready,'Isolated server unavailable');
+  browser=await chromium.launch({headless:true});
+  context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},
+    deviceScaleFactor:1,hasTouch:mobile,locale:'fa-IR',serviceWorkers:'block',reducedMotion:'reduce'});
+  await context.route('**/*',route=>{
+    if(new URL(route.request().url()).origin!==origin){report.blockedExternalRequestCount++;return route.abort();}
+    return route.continue();
+  });
+  page=await context.newPage();
+  page.setDefaultTimeout(20000);
+  page.on('pageerror',()=>{report.pageErrorCount++;});
+  const tokenPresent=()=>page.evaluate(()=>!!localStorage.getItem('darschyn_auth_token'));
+  const checkNoToken=async()=>{if(await tokenPresent())throw Error('Unexpected browser session.');};
+  const image=()=>page.getByRole('img',{name:/تصویر کد امنیتی/});
+  const answer=()=>page.getByPlaceholder('کد امنیتی',{exact:true});
+  const submit=()=>page.locator('form').getByRole('button',{name:'ورود',exact:true});
+  async function challengeFrom(response,action){
+    assert.equal(response.status(),200);
+    const payload=await response.json();
+    if(typeof payload.data?.id!=='string'||typeof payload.data?.svg!=='string'||
+      'answer' in payload.data||'value' in payload.data)throw Error('Unsafe challenge response');
+    const entry=(await fixture()).captchaChallenges.find(row=>row.id===payload.data.id&&row.action===action);
+    // Only the disposable test fixture is read. No challenge values are logged,
+    // uploaded, retrieved from live systems or exposed via a debug endpoint.
+    if(!entry||typeof entry.value!=='string')throw Error('Disposable challenge missing');
+    await image().waitFor({state:'visible'});
+    await page.waitForFunction(()=>Array.from(document.images).some(img=>img.alt.startsWith('تصویر کد امنیتی')&&img.complete&&img.naturalWidth>0));
+    return {id:entry.id,value:entry.value};
+  }
+  const nextCaptcha=(action)=>page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/otp/captcha/generate'&&
+    new URL(r.url()).searchParams.get('action')===action);
+  const postResponse=(endpoint)=>page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
+  stage='anonymous admin protection';
+  await page.goto(origin+'/admin');
+  await page.waitForURL(origin+'/login');
+  await checkNoToken();
+  pass('Anonymous admin route requires login');
+  stage='render real login challenge';
+  await page.getByPlaceholder('09123456789',{exact:true}).fill(rootMobile);
+  let upcoming=nextCaptcha('login');
+  await page.getByRole('button',{name:'ادامه',exact:true}).click();
+  let captcha=await challengeFrom(await upcoming,'login');
+  pass('Real local SVG challenge renders without public answer');
+  stage='challenge refresh';
+  const previousId=captcha.id;
+  await answer().fill('invalid');
+  upcoming=nextCaptcha('login');
+  await page.getByRole('button',{name:'تصویر جدید',exact:true}).click();
+  captcha=await challengeFrom(await upcoming,'login');
+  if(captcha.id===previousId)throw Error('Challenge did not rotate');
+  await page.waitForFunction(()=>document.querySelector('input[placeholder="کد امنیتی"]')?.value==='');
+  pass('Refresh rotates CAPTCHA and clears input');
+  stage='missing challenge rejection';
+  await page.locator('input[type="password"]').fill(password);
+  upcoming=nextCaptcha('login');
+  let posted=postResponse('/api/auth/login');
+  await submit().click();
+  assert.equal((await posted).status(),403);
+  captcha=await challengeFrom(await upcoming,'login');
+  await checkNoToken();
+  pass('Missing CAPTCHA is rejected by backend');
+  stage='incorrect challenge rejection';
+  const wrong=captcha.value==='invalid'?'different':'invalid';
+  await answer().fill(wrong);
+  upcoming=nextCaptcha('login');posted=postResponse('/api/auth/login');
+  await submit().click();
+  assert.equal((await posted).status(),403);
+  captcha=await challengeFrom(await upcoming,'login');
+  await checkNoToken();
+  pass('Incorrect CAPTCHA is rejected and refreshed');
+  stage='incorrect password rejection';
+  await page.locator('input[type="password"]').fill('synthetic-wrong-password');
+  await answer().fill(captcha.value);
+  const used=captcha.id;
+  upcoming=nextCaptcha('login');posted=postResponse('/api/auth/login');
+  await submit().click();
+  assert.equal((await posted).status(),401);
+  captcha=await challengeFrom(await upcoming,'login');
+  if(captcha.id===used)throw Error('Consumed challenge reused');
+  await checkNoToken();
+  pass('Wrong password consumes challenge and does not create session');
+  stage='valid root login';
+  await page.locator('input[type="password"]').fill(password);
+  await answer().fill(captcha.value);
+  posted=postResponse('/api/auth/login');
+  await submit().click();
+  assert.equal((await posted).status(),200);
+  await page.waitForURL(origin+'/admin');
+  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  assert.equal(await tokenPresent(),true);
+  pass('Valid CAPTCHA and password open protected administrator workspace');
+  stage='session refresh';
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  assert.equal(await tokenPresent(),true);
+  pass('Authenticated workspace survives reload');
+  stage='logout';
+  if(mobile){
+    await page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true}).click();
+    await page.getByRole('dialog',{name:'منوی اصلی موبایل'}).getByRole('button',{name:'خروج از حساب',exact:true}).click();
+  }else await page.getByRole('button',{name:'خروج از حساب',exact:true}).click();
+  await page.waitForURL(origin+'/login');
+  await checkNoToken();
+  await page.goto(origin+'/admin');
+  await page.waitForURL(origin+'/login');
+  pass('Logout clears browser session and protects direct admin navigation');
+  stage='production registration fail-closed';
+  upcoming=nextCaptcha('register');
+  await page.goto(origin+'/register',{waitUntil:'domcontentloaded'});
+  captcha=await challengeFrom(await upcoming,'register');
+  await page.getByPlaceholder('علی محمدی',{exact:true}).fill('Synthetic registration');
+  await page.getByPlaceholder('09123456789',{exact:true}).fill('09999999991');
+  await page.locator('input[type="password"]').fill(password);
+  await answer().fill(captcha.value);
+  posted=postResponse('/api/auth/register');
+  await page.locator('form').getByRole('button',{name:'ثبت‌نام',exact:true}).click();
+  assert.equal((await posted).status(),503);
+  await checkNoToken();
+  if((await fixture()).users.some(user=>user.mobile==='09999999991'))throw Error('Unverified registration created account');
+  pass('Production registration stays closed without verified phone configuration');
+  assert.equal(report.pageErrorCount,0,'Browser errors occurred');
+  report.success=true;
+  console.log('PASS: '+report.checks.length+' isolated browser authentication checks.');
+}catch{
+  // Never publish Playwright errors, traces or screenshots containing credentials,
+  // submitted CAPTCHA values, authentication tokens or synthetic account details.
+  report.failedStage=stage;
+  console.error('Authentication browser check failed at: '+stage);
+  process.exitCode=1;
+}finally{
+  await context?.close().catch(()=>{});
+  await browser?.close().catch(()=>{});
+  if(server&&server.exitCode===null){
+    server.kill('SIGTERM');
+    for(let i=0;i<30&&server.exitCode===null;i++)await delay(100);
+    if(server.exitCode===null)server.kill('SIGKILL');
+  }
+  await rm(temporary,{recursive:true,force:true});
+  await writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
+}
