@@ -10,6 +10,7 @@ import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-c
 import { hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
 import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } from '../domain/demand-form';
 import { DemandFormBuilder } from './DemandFormBuilder';
+import { DemandStudentRoster } from './DemandStudentRoster';
 import { DemandCourseReport } from './DemandCourseReport';
 import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
@@ -1141,6 +1142,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           </p>:null}
           <div className="rounded-xl bg-teal-50 p-4 dark:bg-teal-950/40"><p className="text-xs font-semibold text-teal-900 dark:text-teal-200">تعداد دانشجویان پاسخ‌دهنده</p><strong className="text-3xl font-black">{visibleReport?.participantCount ?? '—'}</strong></div>
           {visibleReport?.participation&&<DemandParticipationReport stats={visibleReport.participation}/>}
+          {visibleReport&&(user?.roles?.includes('super-admin')||user?.permissions?.includes('demand.export'))&&<DemandStudentRoster key={'roster:'+currentDetailKey} surveyId={survey.id}
+            cohorts={entryYears.filter(y=>!survey.entryYearIds.length||survey.entryYearIds.includes(y.id)).map(y=>({id:y.id,name:String(y.year)}))}
+            tracks={tracks.filter(t=>t.majorId===survey.majorId).map(t=>({id:t.id,name:t.name}))}
+            courses={survey.courseIds.map(id=>({id,name:courseMap.get(id)?.name||id}))}/>}
 
           {visibleReport&&<DemandWorkbookExport key={'workbook:'+currentDetailKey} survey={survey} report={visibleReport}
             scopeLabel={[survey.universityId,survey.campusId,survey.degreeLevelId,survey.majorId,
