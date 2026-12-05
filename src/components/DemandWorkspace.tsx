@@ -4,6 +4,7 @@ import { apiRequest } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { createRequestEpoch } from '../utils/request-epoch';
 import { demandSurveyIdFromSearch, demandSurveyPath } from '../utils/demand-survey-link';
+import { demandDraftWindowPatch, demandLocalMinute } from '../utils/demand-draft-window';
 import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-context';
 import { isDemandResponseForContext } from '../utils/demand-response-context';
 import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } from '../domain/demand-form';
@@ -112,6 +113,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [editQuestions,setEditQuestions]=useState<DemandFormQuestion[]>([]);
   const [editStartsAt,setEditStartsAt]=useState('');
   const [editEndsAt,setEditEndsAt]=useState('');
+  const initialEditWindow=useRef({startsAt:'',endsAt:''});
   const [editTerm,setEditTerm]=useState('');
   const [editCourseIds,setEditCourseIds]=useState<string[]>([]);
   const [editMinimums,setEditMinimums]=useState<Record<string,number>>({});
@@ -441,20 +443,16 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     return ()=>{active=false;};
   },[editContextKey,survey?.curriculumId]);
 
-  const asLocalInput=(value:string|undefined)=>{
-    if(!value)return '';
-    const date=new Date(value);
-    if(!Number.isFinite(date.getTime()))return '';
-    return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
-  };
   const beginDraftEdit=(target:DemandSurvey)=>{
     if(target.status!=='DRAFT')return;
     setEditingSurveyId(target.id);
     setEditTitle(target.title);
     setEditDescription(target.description);
     setEditQuestions(structuredClone(target.questions||[]));
-    setEditStartsAt(asLocalInput(target.startsAt));
-    setEditEndsAt(asLocalInput(target.endsAt));
+    const initial={startsAt:demandLocalMinute(target.startsAt),endsAt:demandLocalMinute(target.endsAt)};
+    initialEditWindow.current=initial;
+    setEditStartsAt(initial.startsAt);
+    setEditEndsAt(initial.endsAt);
     setEditTerm(target.targetTermId);
     setEditCourseIds([...target.courseIds]);
     setEditMinimums({...target.recommendedMinimumByCourse});
@@ -473,11 +471,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     catch(e){setError(e instanceof Error?e.message:'حدنصاب دروس معتبر نیست.');return;}
     const checked=parseDemandQuestions(editQuestions);
     if(!checked.ok){setError(checked.error||'سؤال‌ها معتبر نیستند.');return;}
-    const start=editStartsAt?new Date(editStartsAt):null,end=editEndsAt?new Date(editEndsAt):null;
-    if((start&&!Number.isFinite(start.getTime()))||(end&&!Number.isFinite(end.getTime()))||
-      (start&&end&&end<=start)){
-      setError('زمان‌بندی فرم معتبر نیست.');return;
-    }
+    const windowPatch=demandDraftWindowPatch(survey,initialEditWindow.current,{startsAt:editStartsAt,endsAt:editEndsAt});
+    if(!windowPatch){setError('زمان‌بندی فرم معتبر نیست.');return;}
     setBusy(true);setError('');
     try{
       const result=await apiRequest<DemandSurvey>(
@@ -487,7 +482,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             targetTermId:editTerm,
             courseIds:editCourseIds,recommendedMinimumByCourse:minimums,
             questions:checked.questions,
-            startsAt:start?start.toISOString():null,endsAt:end?end.toISOString():null,
+            ...windowPatch,
           }),
         });
       if(!result.success||!result.data){setError(result.error||'ویرایش پیش‌نویس ذخیره نشد.');return;}
