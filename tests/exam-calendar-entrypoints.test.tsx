@@ -39,8 +39,8 @@ describe('student exam calendar and downloadable ICS', () => {
       event('Invalid', '1405/13/01'),
       event('Overflow', '1405/01/211 - 09:00'),
     ]);
-    expect(calendar).toContain('DTSTART;TZID=Asia/Tehran:20260410T090000');
-    expect(calendar).toContain('DTSTART;TZID=Asia/Tehran:20260410T233000');
+    expect(calendar).toContain('DTSTART:20260410T053000Z');
+    expect(calendar).toContain('DTSTART:20260410T200000Z');
     expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
     expect(calendar).not.toContain('DTEND');
     expect(calendar).not.toContain('Synthetic Invalid');
@@ -63,7 +63,24 @@ describe('student exam calendar and downloadable ICS', () => {
     const properties = unfolded.split('\r\n');
     expect(unescape(properties.find(line => line.startsWith('SUMMARY:')) ?? '')).toBe(`SUMMARY:امتحان ${title}`);
     expect(unescape(properties.find(line => line.startsWith('DESCRIPTION:')) ?? '')).toBe(`DESCRIPTION:تاریخ امتحان: ${raw} - استاد: ${instructor}`);
-    expect(properties).toContain('DTSTART;TZID=Asia/Tehran:20260410T090000');
+    expect(properties).toContain('DTSTART:20260410T053000Z');
+  });
+
+  it('preserves historical Tehran DST and does not invent an instant for skipped or repeated clocks', () => {
+    const calendar = generateExamsICS([
+      event('Summer DST', '2021-06-01T09:00:00'),
+      event('Modern summer', '2026-06-01T09:00:00'),
+      event('Skipped clock', '2021-03-22T00:30:00'),
+      event('Repeated clock', '2021-09-21T23:30:00'),
+    ]);
+    const unfolded = calendar.replace(/\r\n[ \t]/g, '');
+    expect(calendar).toContain('DTSTART:20210601T043000Z');
+    expect(calendar).toContain('DTSTART:20260601T053000Z');
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20210322');
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20210921');
+    expect(calendar).not.toContain('TZID=');
+    expect(calendar.match(/TRANSP:TRANSPARENT/g)).toHaveLength(2);
+    expect(unfolded.match(/تبدیل زمان محلی تهران به زمان دقیق قابل تأیید نیست/g)).toHaveLength(2);
   });
 
   it('keeps date-only reminders transparent and rejects impossible calendar dates', () => {
@@ -73,10 +90,10 @@ describe('student exam calendar and downloadable ICS', () => {
       event('Invalid Gregorian', '2026-02-29T08:30:00'),
       event('Invalid Jalali', '1405/07/31'),
     ]);
-    expect(calendar).toContain('DTSTART;TZID=Asia/Tehran:20260410T083000');
+    expect(calendar).toContain('DTSTART:20260410T050000Z');
     expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
     expect(calendar).toContain('TRANSP:TRANSPARENT');
-    expect(calendar).not.toContain('DTSTART;TZID=Asia/Tehran:20260410T090000');
+    expect(calendar).not.toContain('DTSTART:20260410T053000Z');
     expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(2);
   });
 });
