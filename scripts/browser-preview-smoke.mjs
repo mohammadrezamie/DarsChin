@@ -99,6 +99,13 @@ try{
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Public demo entry');
   await layout('Landing');
+  const typography=await page.locator('#hero h1').evaluate(async el=>{
+    await document.fonts.load('760 24px Estedad','درس‌چین');
+    const faces=[...document.fonts].filter(f=>f.family.replace(/['\"]/g,'')==='Estedad');
+    return {family:getComputedStyle(el).fontFamily,loaded:faces.some(f=>f.status==='loaded')};
+  });
+  assert.match(typography.family,/Estedad/);
+  assert.equal(typography.loaded,true,'Local Persian display font loaded');
   await screenshot('01-landing');
   const demandIntro=page.getByRole('region',{name:'ابزار نیازسنجی ترم آینده'});
   await visible(demandIntro,'Demand overview on landing');

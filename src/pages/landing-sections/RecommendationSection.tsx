@@ -69,7 +69,7 @@ export const RecommendationSection: React.FC = () => {
 
         <div className="min-w-0 w-full flex-1 space-y-5 text-right lg:space-y-7">
           <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white/80 px-3 py-1.5 text-xs font-extrabold text-teal-800 dark:border-teal-400/20 dark:bg-slate-900/70 dark:text-teal-300"><Sparkles className="h-4 w-4" /> کمک برای اولویت‌بندی آگاهانه</span>
-          <h2 className="max-w-xl break-words text-[clamp(1.8rem,5vw,3rem)] font-black leading-[1.35] tracking-tight text-slate-950 dark:text-white">
+          <h2 className="dc-display-title max-w-xl break-words text-[clamp(1.8rem,5vw,3rem)] font-black leading-[1.35] text-slate-950 dark:text-white">
             فقط انتخاب نکن؛ <span className="block dc-section-accent">بهتر مقایسه کن.</span>
           </h2>
           <p className="text-base leading-8 text-slate-600 dark:text-slate-400 sm:text-xl">

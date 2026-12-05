@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-DISPLAY-TYPE-20261206: Local Persian display typography
+
+On PR #295, introduce the original Estedad variable WOFF2 for the wordmark and major display headings while retaining the existing local Vazirmatn reading face for forms, tables and body copy. Source: aminabedi68/Estedad at cec98500d306944a613b4622f2f8cc126be6c864, blob 9fe77153f4b5fb25a3d32219edfc09c534eec361; SIL OFL 1.1 included. No third-party font requests, no generated text, no changes to academic logic. Browser check confirms actual local font loading; improve selected theme capsule reflection. Exact-head tests and visual acceptance pending. No production deployment.
+
 ## OWN-OPTICAL-DIALOGS-20261206: Consistent form and dialog surfaces
 
 Continuation of PR #295: refine academic profile, offering import, extension and password dialogs with optical rims, quiet backdrop blur, larger touch targets, solid readable form fields and a visible close control. Keep role, save, import and password handlers unchanged. The previous f2b39d4 head passed quality, auth and multi-user demand gates but all browser matrices stopped on a reduced-motion assertion expecting literal 0s despite the existing 0.01ms accessibility fallback. Compare numeric duration across browser serializations instead (maximum 0.1ms); retain the functional check. Add dark profile dialog visual capture and horizontal fit check. Exact-head tests pending; no deployment or new raster/font assets.

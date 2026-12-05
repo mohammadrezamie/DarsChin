@@ -1056,3 +1056,36 @@ html, body, .dark body {
     background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none;
   }
 }
+
+/* Persian display typography. Vazirmatn remains the reading/form face;
+ * no synthetic spacing of joined Arabic-script letters. */
+:root {
+  --dc-font-display: 'Estedad', 'Vazirmatn', Tahoma, sans-serif;
+  --dc-font-reading: 'Vazirmatn', Tahoma, sans-serif;
+}
+.dc-display-title, .darschin-page .dc-display-title, .dc-brand-wordmark {
+  font-family: var(--dc-font-display);
+  font-weight: 760; letter-spacing: normal; font-synthesis: none;
+  line-height: 1.5;
+}
+.dc-brand-wordmark { font-weight: 820; line-height: 1.65; }
+.dc-landing-band h2.dc-display-title { line-height: 1.55; }
+.dc-primary-action, .dc-secondary-action, .dc-glass-choice, .dc-glass-segment,
+.dc-dialog-field, .darschin-field { font-family: var(--dc-font-reading); }
+.dc-glass-control { isolation: isolate; }
+.dc-glass-segment {
+  position: relative; font-weight: 650;
+  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.dc-glass-segment[aria-pressed="true"] {
+  background: linear-gradient(160deg,var(--dc-action-reflection),transparent 65%),var(--dc-action-base);
+  color: var(--dc-action-ink); box-shadow: var(--dc-action-shadow);
+}
+.dc-theme-icon { flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) { .dc-glass-segment { transition: none; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .dc-glass-segment[aria-pressed="true"] { background: var(--dc-action-base); }
+}
+@media (forced-colors: active) {
+  .dc-glass-segment[aria-pressed="true"] { background: Highlight; color: HighlightText; border: 1px solid HighlightText; box-shadow: none; }
+}

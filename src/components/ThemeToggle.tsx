@@ -6,9 +6,9 @@ import { useTheme, type ThemeMode } from '../context/ThemeContext';
 export const ThemeToggle: React.FC = () => {
   const { theme, setTheme } = useTheme();
   const options: { mode: ThemeMode; label: string; icon: React.ReactNode }[] = [
-    { mode: 'light', label: 'روز', icon: <Sun aria-hidden="true" className="h-4 w-4" /> },
-    { mode: 'system', label: 'خودکار', icon: <Monitor aria-hidden="true" className="h-4 w-4" /> },
-    { mode: 'dark', label: 'شب', icon: <Moon aria-hidden="true" className="h-4 w-4" /> },
+    { mode: 'light', label: 'روز', icon: <Sun aria-hidden="true" className="dc-theme-icon h-4 w-4" /> },
+    { mode: 'system', label: 'خودکار', icon: <Monitor aria-hidden="true" className="dc-theme-icon h-4 w-4" /> },
+    { mode: 'dark', label: 'شب', icon: <Moon aria-hidden="true" className="dc-theme-icon h-4 w-4" /> },
   ];
   return (
     <>
@@ -41,7 +41,7 @@ export const ThemeToggle: React.FC = () => {
             aria-pressed={theme === option.mode}
             onClick={() => setTheme(option.mode)}
             className={`dc-glass-segment inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${theme === option.mode
-              ? 'bg-white text-teal-800 shadow-sm dark:bg-slate-950 dark:text-teal-300'
+              ? ''
               : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}
           >
             {option.icon}

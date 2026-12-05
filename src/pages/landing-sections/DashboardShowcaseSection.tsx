@@ -22,7 +22,7 @@ export const DashboardShowcaseSection: React.FC = () => {
           <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white/80 px-3 py-1.5 text-xs font-bold text-teal-800 dark:border-teal-950 dark:bg-slate-950/80 dark:text-teal-300">
             <GraduationCap className="h-4 w-4" aria-hidden="true" /> ابزارهای دانشجو
           </span>
-          <h2 id="student-tools-title" className="text-[clamp(1.75rem,5vw,2.8rem)] font-black leading-[1.6] text-slate-950 dark:text-white">
+          <h2 id="student-tools-title" className="dc-display-title text-[clamp(1.75rem,5vw,2.8rem)] font-black leading-[1.6] text-slate-950 dark:text-white">
             میز کار دانشجو؛ از چارت تحصیلی تا برنامهٔ ترم
           </h2>
           <p className="mt-3 text-sm leading-8 text-slate-600 sm:text-base dark:text-slate-300">
