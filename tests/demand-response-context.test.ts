@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { isDemandResponseForContext } from '../src/utils/demand-response-context';
+import { hasUnsavedDemandResponse, isDemandResponseForContext } from '../src/utils/demand-response-context';
 import { createRequestEpoch } from '../src/utils/request-epoch';
 import { demandDetailKey } from '../src/utils/demand-detail-context';
 
@@ -86,5 +86,24 @@ describe('demand response identity and payload trust boundary', () => {
     expect(source).toContain('saveRequestRef.current.isCurrent(submissionEpoch)');
     expect(source).toContain("survey.status !== 'OPEN'");
     expect(source).toContain('saveRequestRef.current.invalidate()');
+  });
+});
+
+
+describe('student demand draft changes', () => {
+  const clean = { studentNumber:'1403123456', anticipatedGraduation:'UNKNOWN' as const, courseIds:[], answers:{} };
+  const saved = { ...response, anticipatedGraduation:'NO' as const, answers:{pick:['Morning','Later'],note:'Text'} };
+
+  it('only treats new student fields as unsaved, not an already recorded student number', () => {
+    expect(hasUnsavedDemandResponse(clean,null,'1403123456')).toBe(false);
+    expect(hasUnsavedDemandResponse({...clean,studentNumber:'1403123457'},null,'1403123456')).toBe(true);
+    expect(hasUnsavedDemandResponse({...clean,anticipatedGraduation:'YES'},null,'1403123456')).toBe(true);
+  });
+
+  it('ignores reordering and empty or whitespace-only answers, but detects changed choices', () => {
+    const reordered = {...saved, courseIds:['math','circuits'],answers:{empty:[],note:' Text ',pick:['Later','Morning']}};
+    expect(hasUnsavedDemandResponse(reordered,saved)).toBe(false);
+    expect(hasUnsavedDemandResponse({...reordered,courseIds:['math']},saved)).toBe(true);
+    expect(hasUnsavedDemandResponse({...reordered,answers:{...reordered.answers,pick:['Later']}},saved)).toBe(true);
   });
 });
