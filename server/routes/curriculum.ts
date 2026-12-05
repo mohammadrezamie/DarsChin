@@ -174,17 +174,26 @@ curriculumRouter.post('/:id/clone', authenticate, requirePermission('curriculum.
        (item.trackId&&!db.tracks.some(track=>track.id===item.trackId&&track.majorId===source.majorId&&track.active)))) {
     return res.status(409).json({success:false,error:'درس یا گرایش نامعتبر در چارت مبدأ وجود دارد؛ ابتدا اصلاح شود.'});
   }
-  const ids=[...new Set(sourceCourses.map(item=>item.courseId))];
   const rules=copyRules?db.academicRules.filter(rule=>rule.curriculumId===source.id):[];
-  if(rules.some(rule=>(rule.entryYearId&&rule.entryYearId!==source.entryYearId)||
+  if(rules.some(rule=>{
+    const allowed=ruleScopeCourseIds(sourceCourses,source.id,rule.trackId);
+    const sources=readDependencySources(rule.expression);
+    return (rule.entryYearId&&rule.entryYearId!==source.entryYearId)||
       (rule.majorId&&rule.majorId!==source.majorId)||
       (rule.trackId&&!db.tracks.some(track=>track.id===rule.trackId&&track.majorId===source.majorId&&track.active))||
-      !ids.includes(rule.targetCourseId)||
-      extractSourceCourseIds(rule.expression).some(id=>!ids.includes(id)))) {
+      !allowed.has(rule.targetCourseId)||!sources?.length||sources.some(item=>!allowed.has(item.id));
+  })) {
     return res.status(409).json({success:false,error:'قوانین مبدأ با چارت سازگار نیستند؛ پیش از کپی اصلاح کنید یا کپی قوانین را خاموش کنید.'});
   }
-  if(copyRules && !analyzeCurriculumDependencies(source.id,ids,rules).valid) {
-    return res.status(409).json({success:false,error:'چرخه یا خطای پیش‌نیاز در چارت مبدأ وجود دارد؛ کپی قوانین مجاز نیست.'});
+  if(copyRules){
+    const scopes=new Set<string|null>([null,...sourceCourses.map(row=>row.trackId||null),...rules.map(rule=>rule.trackId||null)]);
+    for(const scope of scopes){
+      const ids=[...ruleScopeCourseIds(sourceCourses,source.id,scope)];
+      const applicable=rules.filter(rule=>!rule.trackId||rule.trackId===scope);
+      if(!analyzeCurriculumDependencies(source.id,ids,applicable).valid){
+        return res.status(409).json({success:false,error:'چرخه یا خطای پیش‌نیاز در دامنهٔ چارت مبدأ وجود دارد؛ کپی قوانین مجاز نیست.'});
+      }
+    }
   }
   const clone:Curriculum={
     ...source,id:'curr-'+randomUUID(),entryYearId,version:version.trim(),name:name.trim(),
@@ -436,6 +445,9 @@ curriculumRouter.post('/:id/courses', authenticate, requirePermission('curriculu
 
 // Admin: Remove Course from Curriculum
 curriculumRouter.delete('/:id/courses/:courseId', authenticate, requirePermission('curriculum.manage'), (req, res) => {
+  const chart=db.curricula.find(item=>item.id===req.params.id);
+  if(!chart)return res.status(404).json({success:false,error:'چارت یافت نشد.'});
+  if(chart.status==='archived')return res.status(409).json({success:false,error:'دروس چارت آرشیوشده قابل حذف نیستند.'});
   const matches = db.curriculumCourses.filter(
     cc => cc.curriculumId === req.params.id && cc.courseId === req.params.courseId
   );
@@ -590,7 +602,14 @@ curriculumRouter.post('/rules', authenticate, requirePermission('prerequisite.ma
 curriculumRouter.delete('/rules/:ruleId', authenticate, requirePermission('prerequisite.manage'), (req, res) => {
   const idx = db.data.academicRules.findIndex((r) => r.id === req.params.ruleId);
   if (idx === -1) return res.status(404).json({ success: false, error: 'قانون یافت نشد.' });
-  db.data.academicRules.splice(idx, 1);
-  db.save();
+  const chart=db.curricula.find(item=>item.id===db.academicRules[idx].curriculumId);
+  if(!chart||chart.status==='archived')return res.status(409).json({success:false,error:'قوانین چارت آرشیوشده یا نامعتبر قابل حذف نیستند.'});
+  const before=db.data.academicRules;
+  db.data.academicRules=before.filter((_,index)=>index!==idx);
+  try{db.save();}
+  catch{
+    db.data.academicRules=before;
+    return res.status(503).json({success:false,error:'حذف قانون ذخیره نشد؛ دوباره تلاش کنید.'});
+  }
   res.json({ success: true, message: 'قانون حذف شد.' });
 });
