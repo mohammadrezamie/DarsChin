@@ -1,4 +1,4 @@
-import type { Course, Curriculum, DemandSurvey, EntryYear, StudentAcademicProfile } from '../types';
+import type { Course, Curriculum, DemandResponse, DemandSurvey, EntryYear, StudentAcademicProfile } from '../types';
 import { demandChartCourseIds, type DemandAssignment } from './demand-catalog';
 import { surveyAppliesToProfile } from './course-demand';
 import { studentCurriculumCandidates } from './student-curriculum';
@@ -55,6 +55,19 @@ export function demandSurveyMatchesStudent(
   if(charts.filter(chart=>chart.id===survey.curriculumId).length!==1)return false;
   const candidates=studentCurriculumCandidates(profile,charts);
   return candidates.length===1&&candidates[0].id===survey.curriculumId;
+}
+
+/** A revision may not move an existing response into a different cohort or chart. */
+export function demandResponseMatchesBinding(
+  survey: Pick<DemandSurvey,'curriculumId'>,
+  profile: Pick<StudentAcademicProfile,'campusId'|'majorId'|'entryYearId'>,
+  response: Pick<DemandResponse,'snapshot'>|undefined,
+): boolean {
+  if(!response)return true;
+  const stored=response.snapshot;
+  return stored.campusId===profile.campusId&&stored.majorId===profile.majorId&&
+    stored.entryYearId===profile.entryYearId&&
+    (stored.curriculumId===undefined||stored.curriculumId===survey.curriculumId);
 }
 
 type CohortChoices = {
