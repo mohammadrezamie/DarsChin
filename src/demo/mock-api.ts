@@ -1,3 +1,4 @@
+import { aggregateDemand, validAggregateSelection, DEMAND_AGGREGATE_MAX } from '../domain/demand-aggregate';
 import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
 import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
@@ -472,6 +473,16 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     return fail('درخواست ارزشیابی دمو پشتیبانی نمی‌شود.');
   }
   // Demand module is a separate local workflow, never a real academic enrollment.
+  const aggregateMatch=/^\/api\/demand\/surveys\/([^/]+)\/aggregate$/.exec(path);
+  if(aggregateMatch&&method==='POST'){
+    const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
+    const ids=data?.surveyIds;
+    if(!managerDemo||!Array.isArray(ids)||ids.length>DEMAND_AGGREGATE_MAX||ids.some(id=>typeof id!=='string')||Object.keys(data).some(k=>k!=='surveyIds'))return fail('گزارش تجمیعی در دسترسی شما نیست.');
+    const anchor=s.demandSurveys.find(x=>x.id===aggregateMatch[1]);
+    const selected=anchor&&validAggregateSelection(anchor,s.demandSurveys,ids);
+    if(!selected)return fail('گزارش تجمیعی در دسترسی شما نیست.');
+    return good(aggregateDemand(selected,s.demandResponses)) as ApiResponse<T>;
+  }
   if(path==='/api/demand/audience-preview'&&method==='GET'){
     const managerDemo=typeof window!=='undefined'&&(
       window.location.pathname.replace(/\/$/,'')==='/demo/admin'||
