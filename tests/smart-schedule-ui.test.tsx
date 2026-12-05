@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { smartScheduleEmptyMessage } from '../src/components/SmartScheduleBuilder';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { SmartScheduleBuilder, smartScheduleEmptyMessage } from '../src/components/SmartScheduleBuilder';
 
 describe('student smart scheduler empty-result guidance', () => {
   it('only suggests increasing the attendance cap while there is room to increase it', () => {
@@ -17,4 +19,12 @@ describe('student smart scheduler empty-result guidance', () => {
     expect(truncated).not.toContain('سقف روز حضور را افزایش بده');
     expect(smartScheduleEmptyMessage(5, false)).toContain('با گروه‌های موجود و سقف انتخاب‌شده');
   });
+});
+
+it('labels the attendance cap for the wishlist rather than the whole saved timetable', () => {
+  const html = renderToStaticMarkup(<SmartScheduleBuilder chosenCourseIds={['target']} coursePriorities={[]}
+    selectedOfferingIds={['outside']} evaluations={[]} offeringPriorities={{}} busy={false}
+    onApply={async () => true} />);
+  expect(html).toContain('aria-label="حداکثر روز حضور برای درس‌های فهرست"');
+  expect(html).toContain('گروه‌های ذخیره‌شدهٔ خارج از فهرست در برنامه می‌مانند');
 });
