@@ -2,9 +2,10 @@
 // DARSCHYN (درس‌چین) - Authentication Context (Mobile Number + Password)
 // ============================================================================
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, UserRole } from '../types';
 import { apiRequest, getStoredToken, setStoredToken } from '../utils/api';
+import { createRequestEpoch } from '../utils/request-epoch';
 
 interface AuthContextType {
   user: User | null;
@@ -29,6 +30,7 @@ interface AuthContextType {
     newPassword: string
   ) => Promise<{ success: boolean; error?: string; message?: string }>;
   logout: () => void;
+  logoutWarning?: string;
   switchDemoRole: (role: UserRole) => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -77,10 +79,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return null;
   });
   const [isLoading, setIsLoading] = useState(!getStoredToken());
+  const [logoutWarning,setLogoutWarning]=useState('');
+  const authEpoch=useRef(createRequestEpoch());
+  const logoutPending=useRef(false);
 
   const fetchCurrentUser = async () => {
+    if(logoutPending.current)return;
+    const epoch=authEpoch.current.begin();
+    const token=getStoredToken();
+    if(!token){setUser(null);setIsLoading(false);return;}
     setIsLoading(true);
     const res = await apiRequest<User & { token?: string }>('/api/auth/me');
+    if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return;
     if (res.success && res.data) {
       if (res.data.token) {
         setStoredToken(res.data.token);
@@ -110,11 +120,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (mobile: string, password: string, captchaToken?: string) => {
+    if(logoutPending.current)return {success:false,error:'خروج از حساب هنوز تکمیل نشده است.'};
+    const epoch=authEpoch.current.begin();
     const res = await apiRequest<{ token: string; user: User }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ mobile, password, captchaToken }),
     });
+    if(!authEpoch.current.isCurrent(epoch))return {success:false,error:'درخواست ورود دیگر معتبر نیست.'};
+    setIsLoading(false);
     if (res.success && res.data) {
+      setLogoutWarning('');
       setStoredToken(res.data.token);
       setUser(res.data.user);
       return { success: true, user: res.data.user };
@@ -123,11 +138,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const register = async (mobile: string, password: string, name: string, recoveryKey?: string, captchaToken?: string, otpChallengeId?: string, otpCode?: string) => {
+    if(logoutPending.current)return {success:false,error:'خروج از حساب هنوز تکمیل نشده است.'};
+    const epoch=authEpoch.current.begin();
     const res = await apiRequest<{ token: string; user: User & { recoveryKey?: string } }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ mobile, password, name, recoveryKey, captchaToken, otpChallengeId, otpCode }),
     });
+    if(!authEpoch.current.isCurrent(epoch))return {success:false,error:'درخواست ثبت‌نام دیگر معتبر نیست.'};
+    setIsLoading(false);
     if (res.success && res.data) {
+      setLogoutWarning('');
       setStoredToken(res.data.token);
       setUser(res.data.user);
       return { success: true, recoveryKey: res.data.user.recoveryKey };
@@ -147,10 +167,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const changePassword = async (currentPassword: string, newPassword: string) => {
+    if(logoutPending.current)return {success:false,error:'خروج از حساب هنوز تکمیل نشده است.'};
+    const epoch=authEpoch.current.begin();
     const res = await apiRequest<{ message: string; token: string }>('/api/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     });
+    if(!authEpoch.current.isCurrent(epoch))return {success:false,error:'درخواست تغییر رمز دیگر معتبر نیست.'};
+    setIsLoading(false);
     if (res.success && typeof res.data?.token === 'string' && res.data.token) {
       // Keep this browser signed in; revoke the older token everywhere else.
       setStoredToken(res.data.token);
@@ -166,17 +190,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: false, error: res.error || 'خطا در تغییر رمز عبور.' };
   };
 
-  const logout = () => {
-    setStoredToken(null);
-    setUser(null);
+  const logout = async () => {
+    if(logoutPending.current)return;
+    logoutPending.current=true;
+    authEpoch.current.invalidate();
+    const token=getStoredToken();
+    setLogoutWarning('');
+    // Hide protected content while the authenticated revocation is pending.
+    setIsLoading(true);
+    let revoked=!token;
+    try{
+      if(token){
+        const result=await apiRequest('/api/auth/logout',{method:'POST'});
+        revoked=result.success===true;
+      }
+    }catch{
+      revoked=false;
+    }finally{
+      // Local logout must still complete offline. Do not claim server
+      // revocation unless the authenticated endpoint acknowledged it.
+      authEpoch.current.invalidate();
+      setStoredToken(null);
+      setUser(null);
+      setLogoutWarning(revoked?'':'خروج از این مرورگر انجام شد؛ ابطال نشست‌های قبلی روی سرور تأیید نشد. در اولین فرصت با اتصال امن دوباره وارد و خارج شوید.');
+      logoutPending.current=false;
+      setIsLoading(false);
+    }
   };
 
   const switchDemoRole = async (role: UserRole) => {
+    if(logoutPending.current)return;
+    const epoch=authEpoch.current.begin();
     setIsLoading(true);
     const res = await apiRequest<{ token: string; user: User }>('/api/auth/demo-switch', {
       method: 'POST',
       body: JSON.stringify({ role }),
     });
+    if(!authEpoch.current.isCurrent(epoch))return;
     if (res.success && res.data) {
       setStoredToken(res.data.token);
       setUser(res.data.user);
@@ -194,6 +244,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         recoverPassword,
         changePassword,
         logout,
+        logoutWarning,
         switchDemoRole,
         refreshUser: fetchCurrentUser,
       }}
@@ -227,6 +278,7 @@ export const DemoAuthProvider: React.FC<{ role: 'student' | 'admin'; children: R
       ...realAuth,
       user,
       isLoading: false,
+      logoutWarning: '',
       refreshUser: async () => {},
       logout: () => {
         if (import.meta.env.VITE_STATIC_PREVIEW === 'true') window.location.hash = '/demo';
