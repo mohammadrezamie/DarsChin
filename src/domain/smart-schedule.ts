@@ -17,6 +17,7 @@ export interface SmartScheduleOutcome {
   missingCourseIds: string[];
   unverifiedTimeCourseIds: string[];
   approximate: boolean;
+  retainedTimingsToVerify: Array<{ offeringId: string; courseName: string; classTime: boolean; examTime: boolean }>;
 }
 function session(item: CourseEligibilityResult) {
   const day=normalizedClassDay(item.dayOfWeek);
@@ -63,13 +64,19 @@ export function suggestSmartSchedules(args:{
   beamWidth?:number;
 }):SmartScheduleOutcome {
   const chosen=orderedChosenCourses(args.chosenCourseIds,args.coursePriorities);
-  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],approximate:false};
+  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],approximate:false,retainedTimingsToVerify:[]};
   if(!chosen.length)return result;
   const chosenIds = new Set(chosen);
   const selectedIds = new Set(args.selectedOfferingIds);
   // Applying a suggestion retains saved offerings outside the wishlist.
-  const retained = args.evaluations.filter(row => selectedIds.has(row.offeringId) && !chosenIds.has(row.courseId))
-    .map(conflictInput);
+  const retainedRows = args.evaluations.filter(row => selectedIds.has(row.offeringId) && !chosenIds.has(row.courseId));
+  const retained = retainedRows.map(conflictInput);
+  result.retainedTimingsToVerify = retainedRows.map(row => ({
+    offeringId: row.offeringId,
+    courseName: row.courseName,
+    classTime: session(row) === null,
+    examTime: normalizedExamStart(row.examDate) === null,
+  })).filter(item => item.classTime || item.examTime);
   const groups=chosen.map(courseId=>{
     const eligible=args.evaluations.filter(o=>o.courseId===courseId&&canPrioritizeOffering(o));
     const verified=eligible.filter(o=>session(o)!==null);

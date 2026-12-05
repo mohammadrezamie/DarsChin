@@ -83,6 +83,22 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     expect(result.unverifiedTimeCourseIds).toEqual([]);
   });
 
+  it('reports unverified retained groups without rejecting compatible proposals', () => {
+    const unknownClass = mk('kept-class', 'project', '', '', '', '1405-11-10T08:01:00');
+    const unknownExam = mk('kept-exam', 'seminar', 'چهارشنبه', '10:00', '11:00', '1405-11-10');
+    const known = mk('known', 'workshop', 'چهارشنبه', '12:00', '13:00', '1405-11-10T14:00:00');
+    const result = suggestSmartSchedules({
+      ...base, chosenCourseIds: ['math'], coursePriorities: [], offeringPriorities: {},
+      evaluations: [unknownClass, unknownExam, known, m1],
+      selectedOfferingIds: ['kept-class', 'kept-exam', 'known', 'math-a'],
+    });
+    expect(result.options[0]?.offeringIds).toEqual(['math-a']);
+    expect(result.retainedTimingsToVerify).toEqual([
+      { offeringId: 'kept-class', courseName: 'project', classTime: true, examTime: false },
+      { offeringId: 'kept-exam', courseName: 'seminar', classTime: false, examTime: true },
+    ]);
+  });
+
   it('excludes a conflicting local ISO exam and keeps a later alternative',()=>{
     const result=suggestSmartSchedules({...base,evaluations:[
       mk('math-a','math','شنبه','08:00','10:00','۱۴۰۵/۱۱/۱۰ - ۰۸:۰۰'),
