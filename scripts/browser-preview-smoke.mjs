@@ -99,21 +99,77 @@ try{
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Public demo entry');
   await layout('Landing');
+  const typography=await page.locator('#hero h1').evaluate(async el=>{
+    await document.fonts.load('760 24px Estedad','درس‌چین');
+    const faces=[...document.fonts].filter(f=>f.family.replace(/['\"]/g,'')==='Estedad');
+    return {family:getComputedStyle(el).fontFamily,loaded:faces.some(f=>f.status==='loaded')};
+  });
+  assert.match(typography.family,/Estedad/);
+  assert.equal(typography.loaded,true,'Local Persian display font loaded');
   await screenshot('01-landing');
+  const conflictExample=page.locator('#hero').getByRole('button',{name:/الکترونیک ۱/});
+  await conflictExample.click();
+  const heroStatus=page.locator('#hero').getByRole('status');
+  await heroStatus.getByText('تداخل زمانی در برنامهٔ نمونه',{exact:true}).waitFor();
+  assert.match(await heroStatus.innerText(),/ریاضی عمومی ۲ و الکترونیک ۱/);
+  await screenshot('01e-interactive-conflict');
+  await conflictExample.click();
+  await heroStatus.getByText('بدون تداخل کلاس در دادهٔ نمونه',{exact:true}).waitFor();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const demandIntro=page.getByRole('region',{name:'ابزار نیازسنجی ترم آینده'});
+  await visible(demandIntro,'Demand overview on landing');
+  assert.match(await demandIntro.getByRole('link',{name:'آشنایی با نیازسنجی دانشجو'}).getAttribute('href'),/demo\/student\?tab=demand/);
+  assert.match(await demandIntro.getByRole('link',{name:'آشنایی با گزارش مدیر گروه'}).getAttribute('href'),/demo\/admin\?tab=demand/);
+  await demandIntro.scrollIntoViewIfNeeded();
+  await screenshot('01c-demand-overview');
+  await page.evaluate(()=>window.scrollTo(0,0));
   // Exercise explicit theme selection, storage persistence and reset.
   const selectTheme=async(mode)=>{
     if(mobile)await page.getByRole('combobox',{name:'انتخاب حالت نمایش'}).selectOption(mode);
     else await page.getByRole('button',{name:mode==='dark'?'حالت شب':'حالت روز',exact:true}).click();
     await page.waitForFunction(value=>document.documentElement.classList.contains('dark')===(value==='dark'),mode);
   };
+  const checkPalette=async(mode)=>{
+    const actual=await page.evaluate(()=>{
+      const styles=getComputedStyle(document.documentElement);
+      const token=name=>styles.getPropertyValue(name).trim().toLowerCase().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/,'#$1$1$2$2$3$3');
+      return {canvas:token('--dc-canvas'),surface:token('--darschin-surface'),text:token('--darschin-text'),
+        muted:token('--darschin-muted'),brand:token('--darschin-brand'),
+        background:getComputedStyle(document.body).backgroundImage,
+        logo:document.querySelector('.dc-landing-header img.dc-brand-mark')?.complete,
+        glass: getComputedStyle(document.querySelector('.dc-landing-header')).backdropFilter,
+        meta:document.querySelector('meta[name="theme-color"]')?.getAttribute('content')};
+    });
+    const dark=mode==='dark';
+    assert.equal(actual.canvas,dark?'#171c24':'#f5f7fa');
+    assert.equal(actual.surface,dark?'#222a36':'#ffffff');
+    assert.equal(actual.brand,dark?'#9fbce4':'#2455a6');
+    assert.equal(actual.background,'none');
+    assert.equal(actual.meta,actual.canvas);
+    assert.equal(actual.logo,true);
+    const action=await page.locator('#hero .dc-primary-action').first().evaluate(el=>{const s=getComputedStyle(el);return {color:s.color,radius:parseFloat(s.borderTopLeftRadius),height:el.getBoundingClientRect().height,transition:s.transitionDuration};});
+    assert.equal(action.color,dark?'rgb(237, 244, 255)':'rgb(32, 61, 120)');
+    assert(action.radius>=22&&action.height>=44,'Optical CTA must remain thumb-accessible');
+    // Global accessibility fallback uses 0.01ms, serialized differently by engines.
+    const durations=action.transition.split(',').map(value=>{const s=value.trim();return parseFloat(s)*(s.endsWith('ms')?1:1000);});
+    assert(durations.every(ms=>Number.isFinite(ms)&&ms<=0.1),'Reduced motion must make CTA transition effectively instant');
+    const supported=await page.evaluate(()=>CSS.supports('backdrop-filter','blur(1px)'));
+    if(supported)assert.match(actual.glass,/blur\(/);
+    report.checks.push(mode+' neutral palette and browser chrome verified');
+  };
   await selectTheme('dark');
+  await checkPalette('dark');
   await layout('Dark landing');
   await screenshot('01b-landing-dark');
+  await demandIntro.scrollIntoViewIfNeeded();
+  await screenshot('01d-demand-overview-dark');
+  await page.evaluate(()=>window.scrollTo(0,0));
   await page.reload({waitUntil:'domcontentloaded'});
   await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Landing after reload');
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark')&&localStorage.getItem('darschyn_theme_mode')==='dark');
   report.checks.push('Dark theme persists after reload');
   await selectTheme('light');
+  await checkPalette('light');
   report.checks.push('Explicit light theme restored');
   if(mobile){
     await page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true}).click();
@@ -137,6 +193,18 @@ try{
   }else await visible(page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'}),'Student desktop navigation');
   await layout('Student workspace');
   await screenshot('03-student');
+  await selectTheme('dark');
+  await layout('Dark student workspace');
+  await screenshot('03b-student-dark');
+  await page.getByRole('button',{name:'پروندهٔ تحصیلی',exact:true}).click();
+  const profileDialog=page.getByRole('dialog',{name:'تنظیمات پروندهٔ تحصیلی'});
+  await visible(profileDialog,'Academic profile opens with optical dialog');
+  assert(await profileDialog.evaluate(el=>el.classList.contains('dc-optical-dialog')&&getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)'));
+  await layout('Dark academic profile');
+  await screenshot('03c-profile-dark');
+  await profileDialog.getByRole('button',{name:'بستن تنظیمات پروندهٔ تحصیلی'}).click();
+  await profileDialog.waitFor({state:'hidden'});
+  await selectTheme('light');
   await page.getByRole('button',{name:'بازنشانی دمو',exact:true}).click();
   const confirm=page.getByRole('alertdialog',{name:'تأیید بازنشانی'});
   await visible(confirm,'Demo reset requires confirmation');
@@ -156,6 +224,10 @@ try{
   }else await visible(page.getByRole('complementary',{name:'ناوبری دسکتاپ مدیریت'}),'Admin desktop navigation');
   await layout('Admin workspace');
   await screenshot('05-admin');
+  await selectTheme('dark');
+  await layout('Dark admin workspace');
+  await screenshot('05a-admin-dark');
+  await selectTheme('light');
   // Open the two synthetic common surveys through the real admin UI.
   await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
   await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Admin demand workspace');
@@ -455,6 +527,10 @@ try{
   await visible(page.getByRole('heading',{name:'فقط می‌خواهی سایت را امتحان کنی؟'}),'Anonymous real admin route redirects to login');
   await layout('Login');
   await screenshot('06-login');
+  await selectTheme('dark');
+  await layout('Dark login');
+  await screenshot('06b-login-dark');
+  await selectTheme('light');
   assert.deepEqual(report.pageErrors,[],'Uncaught browser errors');
   assert.deepEqual(report.unexpectedApiRequests,[],'Static preview attempted a live API request');
   console.log('PASS: '+report.checks.length+' browser checks; '+engine+' '+viewportName+'; isolated static preview.');

@@ -1,3 +1,4 @@
+import {workspaceTone} from '../domain/workspace-tone';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Student Dashboard
 // ============================================================================
@@ -738,7 +739,7 @@ export const StudentDashboard: React.FC = () => {
   return (
     <div dir="rtl" className="dc-student-workspace darschin-page space-y-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:space-y-6 md:pb-0">
       {/* Compact app home header: the desktop hero remains a separate layout. */}
-      <section className="darschin-mobile-home relative min-w-0 overflow-hidden rounded-2xl border border-teal-200/75 bg-gradient-to-bl from-white via-teal-50 to-emerald-50 px-3.5 py-3.5 shadow-sm dark:border-teal-950/70 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/35 md:hidden print:hidden" aria-label="ابزارهای سریع دانشجو">
+      <section className="darschin-mobile-home dc-workspace-hero relative min-w-0 overflow-hidden rounded-2xl border px-3.5 py-3.5 md:hidden print:hidden" aria-label="ابزارهای سریع دانشجو">
         <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="truncate text-base font-extrabold text-slate-950 dark:text-white">سلام، {user.name} 👋</h2>
@@ -752,11 +753,11 @@ export const StudentDashboard: React.FC = () => {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setProfileModalOpen(true)}
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white/90 px-3 text-xs font-extrabold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            className="inline-flex min-h-11 items-center justify-center rounded-full dc-secondary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-600">
             پروندهٔ تحصیلی
           </button>
           <button type="button" onClick={() => setImportModalOpen(true)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-800 px-3 text-xs font-extrabold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-400">
             <UploadCloud aria-hidden="true" className="h-4 w-4" /> دریافت دروس
           </button>
         </div>
@@ -764,8 +765,8 @@ export const StudentDashboard: React.FC = () => {
       </section>
 
       {/* Header Panel */}
-      <div className="darschin-surface relative hidden min-w-0 overflow-hidden rounded-[1.35rem] md:block border border-teal-100/80 bg-gradient-to-bl from-white via-teal-50/50 to-emerald-50/40 p-3.5 shadow-[0_16px_50px_-36px_rgba(37,99,235,0.35)] sm:p-6 dark:border-teal-950/30 dark:from-slate-900 dark:via-slate-900 dark:to-teal-950/30 print:hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-teal-600/10 dark:bg-teal-600/5 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
+      <div className="dc-workspace-hero relative hidden min-w-0 overflow-hidden rounded-[1.35rem] md:block border p-3.5 sm:p-6 print:hidden">
+
         
         <div className="relative flex min-w-0 flex-col items-stretch justify-between gap-4 lg:flex-row lg:items-center">
           <div className="min-w-0 flex-1">
@@ -807,11 +808,11 @@ export const StudentDashboard: React.FC = () => {
           </div>
           <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:w-auto lg:min-w-[20rem]">
             <button type="button" onClick={() => setProfileModalOpen(true)}
-              className="inline-flex min-h-11 min-w-0 items-center justify-center rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-center text-xs font-extrabold leading-5 text-slate-800 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700">
+              className="inline-flex min-h-11 min-w-0 items-center justify-center rounded-full dc-secondary-action px-3 py-2 text-center text-xs font-bold leading-5 focus-visible:ring-2 focus-visible:ring-teal-600">
               پروندهٔ تحصیلی
             </button>
             <button type="button" onClick={() => setImportModalOpen(true)}
-              className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-teal-700 to-emerald-700 px-3 py-2 text-center text-xs font-extrabold leading-5 text-white shadow-lg shadow-teal-700/15 transition hover:from-teal-800 hover:to-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">
+              className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl dc-primary-action px-3 py-2 text-center text-xs font-extrabold leading-5 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">
               <UploadCloud aria-hidden="true" className="h-4 w-4 shrink-0" /> دریافت دروس
             </button>
             <p className="col-span-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">فایل دروس و راهنمای افزونه در پنجرهٔ «دریافت دروس» است.</p>
@@ -874,7 +875,7 @@ export const StudentDashboard: React.FC = () => {
       )}
 
       {/* Mobile-first student workspace navigation: no 4-tab overflow on phones. */}
-      <nav aria-label="بخش‌های میز کار دانشجو" className={`sticky top-[68px] z-30 hidden min-w-0 md:block rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 print:hidden ${isBrowserDemo ? 'md:top-0' : ''}`}>
+      <nav aria-label="بخش‌های میز کار دانشجو" className={`dc-workspace-nav sticky top-[68px] z-30 hidden min-w-0 md:block rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 print:hidden ${isBrowserDemo ? 'md:top-0' : ''}`}>
         <div ref={tabStripRef} className="darschin-scroll-x flex flex-nowrap gap-1.5 pb-1" aria-label="جابجایی سریع بین بخش‌ها">
           {studentTabs.filter(tab => tab.id !== 'wishlist').map(tab => {
             const TabIcon = tab.icon;
@@ -888,11 +889,11 @@ export const StudentDashboard: React.FC = () => {
                 title={tab.id === 'demand' && !demandHistoryAccessible ? 'پس از بازکردن فرم یا ثبت پاسخ، سوابق در دسترس خواهند بود' : undefined}
                 onClick={() => navigateWorkspace(tab.id)}
                 aria-current={current ? 'page' : undefined}
-                className={`flex min-h-11 shrink-0 items-center justify-start gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-right text-xs font-bold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${current
+                data-tone={workspaceTone(tab.id)} className={`dc-workspace-tab flex min-h-11 shrink-0 items-center justify-start gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-right text-xs font-bold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${current
                   ? 'border-teal-200 bg-teal-50 text-teal-900 dark:border-teal-900 dark:bg-teal-950/60 dark:text-teal-200'
                   : 'border-transparent text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'} disabled:cursor-not-allowed disabled:opacity-40`}
               >
-                <TabIcon aria-hidden={true} className="h-4 w-4 shrink-0" />
+                <span data-tone={workspaceTone(tab.id)} className="dc-workspace-icon"><TabIcon aria-hidden={true} className="h-4 w-4 shrink-0" /></span>
                 <span>{tab.short}</span>
                 {tab.id === 'demand' && !demandSurveyAvailable && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-300">{demandHistoryAccessible?'سوابق':'بدون فرم فعال'}</span>}
               </button>
