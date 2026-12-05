@@ -3,13 +3,15 @@
 // ============================================================================
 
 import { Router } from 'express';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { sameCurriculumScope } from '../../src/domain/student-curriculum';
+import type { StudentAcademicProfile } from '../../src/types';
 import { userDirectoryXlsx } from '../utils/user-excel';
 import { db } from '../db/database';
 import { InvalidCatalogBackupError } from '../db/catalog-restore';
 import { authenticate, requireAdmin, requirePermission, requireSuperAdmin } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { updateRoleSchema, updateAcademicSettingsSchema, overrideFinalSemesterSchema } from '../schemas/admin';
+import { updateRoleSchema, updateAcademicSettingsSchema, overrideFinalSemesterSchema, correctStudentScopeSchema } from '../schemas/admin';
 
 export const adminRouter = Router();
 
@@ -277,6 +279,60 @@ adminRouter.get('/students-overview', authenticate, requireSuperAdmin, (req, res
   } catch (err: any) {
     res.status(500).json({ success: false, error: 'عملیات در حال حاضر قابل انجام نیست؛ لطفاً بعداً دوباره تلاش کنید.' });
   }
+});
+
+// Root-reviewed correction of erroneous initial affiliation, not an academic transfer.
+adminRouter.post('/students/:userId/scope-correction',authenticate,requireSuperAdmin,validate(correctStudentScopeSchema),(req,res)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  const {userId}=req.params;
+  const {mode,targetCurriculumId,reason,expectedPlan}=req.body;
+  const user=db.users.find(row=>row.id===userId&&row.roles.includes('student'));
+  const profiles=db.studentProfiles.filter(row=>row.userId===userId);
+  if(!user||!profiles.length)return res.status(404).json({success:false,error:'پروندهٔ دانشجو یافت نشد.'});
+  if(profiles.length!==1)return res.status(409).json({success:false,error:'پروندهٔ تکراری نیازمند بررسی جداگانه است.'});
+  const profile=profiles[0];
+  const target=db.curricula.find(row=>row.id===targetCurriculumId&&row.status==='active');
+  if(!target||db.curricula.filter(row=>row.status==='active'&&sameCurriculumScope(row,target)).length!==1||
+    !db.universities.some(row=>row.id===target.universityId&&row.active)||
+    !db.campuses.some(row=>row.id===target.campusId&&row.universityId===target.universityId&&row.active)||
+    !db.degreeLevels.some(row=>row.id===target.degreeLevelId&&row.active)||
+    !db.majors.some(row=>row.id===target.majorId&&row.degreeLevelId===target.degreeLevelId&&row.active)||
+    !db.entryYears.some(row=>row.id===target.entryYearId&&row.active)){
+    return res.status(409).json({success:false,error:'چارت مقصد و محدودهٔ فعال و یکتای آن معتبر نیست.'});
+  }
+  if(sameCurriculumScope(profile,target))return res.status(409).json({success:false,error:'این عملیات برای تغییر نسخه در همان محدوده مجاز نیست.'});
+  const blockers={
+    courseAttempts:db.studentPassedCourses.filter(row=>row.userId===userId).length,
+    plans:(db.data.studentPlans||[]).filter(row=>row.userId===userId).length,
+    demandResponses:db.demandResponses.filter(row=>row.userId===userId).length,
+    studentNumber:!!profile.studentNumber,
+  };
+  const allowed=!blockers.courseAttempts&&!blockers.plans&&!blockers.demandResponses&&!blockers.studentNumber;
+  const actorId=(req as import('../middleware/auth').AuthenticatedRequest).user!.id;
+  const scope=(row:Pick<StudentAcademicProfile,'universityId'|'campusId'|'degreeLevelId'|'majorId'|'entryYearId'>)=>({
+    universityId:row.universityId,campusId:row.campusId,degreeLevelId:row.degreeLevelId,
+    majorId:row.majorId,entryYearId:row.entryYearId,
+  });
+  const from={...scope(profile),curriculumId:profile.curriculumId??null};
+  const to={...scope(target),curriculumId:target.id,version:target.version};
+  const plan=createHash('sha256').update(JSON.stringify([actorId,userId,profile,to,reason,blockers])).digest('hex');
+  const summary={from,to,blockers,allowed,plan,clearsTrackAndPolicy:true};
+  if(mode==='preview')return res.json({success:true,data:summary});
+  if(!allowed||expectedPlan!==plan)return res.status(409).json({success:false,error:'پیش‌نمایش تغییر کرده یا پرونده دارای سابقه است؛ اصلاح مستقیم مجاز نیست.'});
+  const updated:StudentAcademicProfile={...profile,...scope(target),curriculumId:target.id,
+    provinceId:undefined,isTrackSelected:false,selectedTrackId:null,desiredTrackIds:[],
+    previousTermGpa:null,isFinalSemesterOverride:undefined,finalSemesterNotes:undefined,
+    updatedAt:new Date().toISOString()};
+  try{
+    db.commitCurriculumProfilePins(db.studentProfiles.map(row=>row===profile?updated:row),{
+      id:'audit-scope-correction-'+randomUUID(),adminId:actorId,action:'STUDENT_SCOPE_CORRECTED',
+      entityType:'StudentAcademicProfile',entityId:userId,details:JSON.stringify({from,to,reason}),
+      createdAt:updated.updatedAt,
+    });
+  }catch{
+    return res.status(503).json({success:false,error:'نتیجهٔ ذخیره تأیید نشد؛ پیش از تلاش دوباره وضعیت پرونده را بررسی کنید.'});
+  }
+  return res.json({success:true,data:{from,to,corrected:true}});
 });
 
 // Admin override for student final-semester status
