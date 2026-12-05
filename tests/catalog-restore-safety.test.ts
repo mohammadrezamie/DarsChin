@@ -191,3 +191,59 @@ describe('P0 catalogue backup restore must protect live student data', () => {
     expect(instance.data.smsSettings).toMatchObject({ apiKey: 'secret-provider-key' });
   });
 });
+
+describe('Catalogue restore protects referenced curriculum versions',()=>{
+  function versioned(){
+    const current=fixture();
+    Object.assign(current.curricula[0],{status:'active',version:'v1'});
+    return current;
+  }
+  it('rejects removal, draft downgrade, version mutation and scope changes of a pinned chart',()=>{
+    const current=versioned();
+    current.studentProfiles[0].curriculumId='chart';
+    const original=structuredClone(current);
+    const alternate={...current.curricula[0],id:'alternate',version:'v2'};
+    for(const charts of [
+      [alternate],
+      [{...current.curricula[0],status:'draft'},alternate],
+      [{...current.curricula[0],version:'v2'}],
+      [{...current.curricula[0],campusId:'other-campus'},alternate],
+    ]){
+      expect(()=>prepareCatalogRestore(current,{
+        ...uploaded(current),curricula:charts,
+        campuses:[...current.campuses,{...current.campuses[0],id:'other-campus'}],
+        curriculumCourses:[],academicRules:[],
+      })).toThrow(InvalidCatalogBackupError);
+    }
+    expect(current).toEqual(original);
+    const next=prepareCatalogRestore(current,{...uploaded(current),curricula:[
+      {...current.curricula[0],status:'archived'},alternate,
+    ]});
+    expect(next.studentProfiles[0].curriculumId).toBe('chart');
+    expect(next.curricula[0].status).toBe('archived');
+  });
+  it('does not silently replace or make ambiguous an existing unique legacy chart',()=>{
+    const current=versioned();
+    const alternate={...current.curricula[0],id:'alternate',version:'v2'};
+    for(const charts of [[alternate],[current.curricula[0],alternate]]){
+      expect(()=>prepareCatalogRestore(current,{...uploaded(current),curricula:charts,curriculumCourses:[]}))
+        .toThrow(InvalidCatalogBackupError);
+    }
+    expect(prepareCatalogRestore(current,uploaded(current)).studentProfiles).toBe(current.studentProfiles);
+  });
+  it('preserves survey-linked chart identity and rejects archiving an open survey chart',()=>{
+    const current=versioned();
+    Object.assign(current.demandSurveys[0],{curriculumId:'chart',universityId:'u',campusId:'camp',
+      degreeLevelId:'deg',entryYearIds:['entry'],status:'OPEN'});
+    // Isolate survey protection from student version checks.
+    current.studentProfiles=[];
+    const alternate={...current.curricula[0],id:'alternate',version:'v2'};
+    for(const charts of [[alternate],[{...current.curricula[0],status:'archived'}],[{...current.curricula[0],version:'v2'}]]){
+      expect(()=>prepareCatalogRestore(current,{...uploaded(current),curricula:charts,curriculumCourses:[]}))
+        .toThrow(InvalidCatalogBackupError);
+    }
+    current.demandSurveys[0].status='CLOSED';
+    expect(prepareCatalogRestore(current,{...uploaded(current),curricula:[{...current.curricula[0],status:'archived'}]}).demandSurveys)
+      .toBe(current.demandSurveys);
+  });
+});

@@ -1,4 +1,5 @@
 import type { DatabaseSchema } from './database';
+import { studentCurriculumCandidates, sameCurriculumScope } from '../../src/domain/student-curriculum';
 
 /**
  * Admin-uploaded backups are permitted to restore a *catalogue snapshot*.
@@ -116,6 +117,30 @@ export function prepareCatalogRestore(current: DatabaseSchema, incoming: unknown
   ensureReferences(current.demandSurveys.map(x => x.targetTermId), terms, 'ترم نیازسنجی');
   ensureReferences(current.demandSurveys.map(x => x.majorId), majors, 'رشتهٔ نیازسنجی');
   ensureReferences(current.demandSurveys.flatMap(x => x.courseIds), courses, 'نیازسنجی‌های فعال/ثبت‌شده');
+
+  // A catalogue upload must not silently change a live student's resolved version.
+  for(const profile of current.studentProfiles){
+    const previous=studentCurriculumCandidates(profile,current.curricula);
+    const next=studentCurriculumCandidates(profile,candidate.curricula);
+    if((profile.curriculumId!=null && next.length!==1) ||
+      (previous.length===1 && (next.length!==1 || next[0].id!==previous[0].id ||
+        next[0].version!==previous[0].version))){
+      throw new InvalidCatalogBackupError('بازیابی، نسخهٔ چارت پروندهٔ دانشجو را نامعتبر یا جایگزین می‌کند.');
+    }
+  }
+  for(const survey of current.demandSurveys){
+    if(!survey.curriculumId)continue;
+    const previous=current.curricula.find(c=>c.id===survey.curriculumId);
+    const next=candidate.curricula.find(c=>c.id===survey.curriculumId);
+    if(!next || next.universityId!==survey.universityId || next.campusId!==survey.campusId ||
+      next.degreeLevelId!==survey.degreeLevelId || next.majorId!==survey.majorId ||
+      !survey.entryYearIds?.includes(next.entryYearId) ||
+      (previous && (!sameCurriculumScope(previous,next)||previous.version!==next.version)) ||
+      (survey.status==='OPEN' && next.status!=='active') ||
+      (survey.status==='DRAFT' && next.status==='archived')){
+      throw new InvalidCatalogBackupError('بازیابی، چارت مرتبط با نیازسنجی ثبت‌شده را نامعتبر می‌کند.');
+    }
+  }
 
   // All non-catalogue collections (users and session versions, plans,
   // responses, SMS configuration, audit logs, OTP and captcha challenges,
