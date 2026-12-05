@@ -48,6 +48,7 @@ describe('no-account demand testing in isolated browser demo',()=>{
       }),
     });
     expect(first.success).toBe(true);
+    expect(first.data?.snapshot.curriculumId).toBe(list[0].curriculumId);
     const edited=await browserDemoRequest<any>(path,{
       method:'PUT',body:JSON.stringify({
         studentNumber:'1403123456',anticipatedGraduation:'NO',courseIds:['math2'],

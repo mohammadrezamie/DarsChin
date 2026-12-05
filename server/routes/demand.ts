@@ -7,7 +7,7 @@ import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv
 import { demandDependencyReport } from '../../src/domain/demand-dependency';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
-import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts, demandSurveyMatchesStudent } from '../../src/domain/demand-cohort-charts';
+import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts, demandSurveyMatchesStudent, demandResponseMatchesBinding } from '../../src/domain/demand-cohort-charts';
 import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
 import { activeDemandTrackIds } from '../../src/domain/demand-catalog';
 
@@ -58,8 +58,8 @@ function scopeStudent(req: AuthenticatedRequest, survey: DemandSurvey) {
   const profile = db.studentProfiles.find(x => x.userId === req.user!.id);
   return !!profile&&demandSurveyMatchesStudent(survey,profile,db.curricula,db.entryYears);
 }
-function ownsResponse(req:AuthenticatedRequest,survey:DemandSurvey):boolean{
-  return db.demandResponses.some(row=>row.surveyId===survey.id&&row.userId===req.user!.id);
+function ownResponse(req:AuthenticatedRequest,survey:DemandSurvey) {
+  return db.demandResponses.find(row=>row.surveyId===survey.id&&row.userId===req.user!.id);
 }
 function mayManageDemand(
   req: AuthenticatedRequest,
@@ -147,12 +147,16 @@ demandRouter.get('/audience-preview', (req: AuthenticatedRequest, res) => {
 });
 
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {
-  const list = db.demandSurveys.filter(s => mayManageDemand(req, s) ||
-    (scopeStudent(req,s) && isOpen(s)) ||
-    // Ownership authorizes historical reads, not edits or other students' responses.
-    ownsResponse(req,s));
-  // The flag is computed for this requester, never persisted or accepted as input.
-  return res.json({ success: true, data: list.map(s=>({...s,canRespond:scopeStudent(req,s)&&isOpen(s)})) });
+  const profile=db.studentProfiles.find(p=>p.userId===req.user!.id);
+  const list=db.demandSurveys.flatMap(s=>{
+    const response=ownResponse(req,s);
+    const canRespond=!!profile&&isOpen(s)&&
+      demandSurveyMatchesStudent(s,profile,db.curricula,db.entryYears)&&
+      demandResponseMatchesBinding(s,profile,response);
+    // Ownership permits historical reads, never a cross-cohort revision.
+    return mayManageDemand(req,s)||canRespond||response?[{...s,canRespond}]:[];
+  });
+  return res.json({success:true,data:list});
 });
 
 demandRouter.post('/surveys', (req: AuthenticatedRequest, res) => {
@@ -259,11 +263,10 @@ demandRouter.put('/surveys/:id/status', (req: AuthenticatedRequest, res) => {
 
 demandRouter.get('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
   const survey = getSurvey(req.params.id);
-  if (!survey || (!mayManageDemand(req, survey) && !scopeStudent(req, survey) && !ownsResponse(req,survey))) {
+  if (!survey || (!mayManageDemand(req, survey) && !scopeStudent(req, survey) && !ownResponse(req,survey))) {
     return failure(res, 404, 'نیازسنجی قابل دسترسی نیست.');
   }
-  return res.json({ success: true, data: db.demandResponses.find(r =>
-    r.surveyId === survey.id && r.userId === req.user!.id) || null });
+  return res.json({success:true,data:ownResponse(req,survey)??null});
 });
 
 demandRouter.put('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
@@ -281,13 +284,16 @@ demandRouter.put('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
   const profile = db.studentProfiles.find(p => p.userId === req.user!.id)!;
   const studentNumber = x.studentNumber.replace(/[۰-۹]/g, d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
     .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  const previous = db.demandResponses.find(r => r.surveyId === survey.id && r.userId === req.user!.id);
+  const previous=ownResponse(req,survey);
+  if(!demandResponseMatchesBinding(survey,profile,previous))
+    return failure(res,409,'پاسخ مربوط به ورودی یا چارت قبلی است و فقط قابل مشاهده است.');
   const response: DemandResponse = {
     id: previous?.id || 'demand-response-' + randomUUID(),
     surveyId: survey.id, userId: req.user!.id,
     studentNumber, anticipatedGraduation: x.anticipatedGraduation, courseIds: x.courseIds,
     answers:parsedAnswers.answers,
     snapshot: {
+      ...(survey.curriculumId?{curriculumId:survey.curriculumId}:{}),
       studentName: req.user!.name, campusId: profile.campusId, majorId: profile.majorId,
       entryYearId: profile.entryYearId, isTrackSelected: profile.isTrackSelected,
       selectedTrackId: profile.selectedTrackId,

@@ -7,6 +7,7 @@ import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
 import type { Curriculum, CurriculumCourse, EntryYear } from '../types';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
+import { demandResponseMatchesBinding } from '../domain/demand-cohort-charts';
 import { readDependencySources } from '../domain/course-dependency-insights';
 import { demandDependencyReport } from '../domain/demand-dependency';
 import { summarizeDemand, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
@@ -272,8 +273,10 @@ function demoChart(s:DemoStore):Curriculum|null{
   return candidates.length===1?candidates[0]:null;
 }
 function demoSurveyApplies(s:DemoStore,survey:DemandSurvey):boolean{
+  const previous=s.demandResponses.find(row=>row.userId==='demo-student'&&row.surveyId===survey.id);
   return demandSurveyMatchesStudent(survey,s.profile,(s.collections['/api/curriculum']||[]) as Curriculum[],
-    (s.collections['/api/academic/entry-years']||[]) as EntryYear[]);
+    (s.collections['/api/academic/entry-years']||[]) as EntryYear[])&&
+    demandResponseMatchesBinding(survey,s.profile,previous);
 }
 function demoDemandTracks(s:DemoStore,majorId:string){
   return activeDemandTrackIds(s.collections['/api/academic/tracks'].map(({id,majorId,active})=>({id,majorId,active})),majorId);
@@ -619,7 +622,8 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         studentNumber:String(data.studentNumber),
         anticipatedGraduation:data.anticipatedGraduation,courseIds:data.courseIds,
         answers:checkedAnswers.answers,
-        snapshot:{studentName:'دانشجوی نمونه',campusId:s.profile.campusId,majorId:s.profile.majorId,
+        snapshot:{...(survey.curriculumId?{curriculumId:survey.curriculumId}:{}),
+          studentName:'دانشجوی نمونه',campusId:s.profile.campusId,majorId:s.profile.majorId,
           entryYearId:s.profile.entryYearId,isTrackSelected:s.profile.isTrackSelected,
           selectedTrackId:s.profile.selectedTrackId},
         submittedAt:old?.submittedAt||now(),updatedAt:now(),
