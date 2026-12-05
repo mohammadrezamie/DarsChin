@@ -94,3 +94,82 @@ describe('Reviewed root-only scope correction',()=>{
     expect(db.data).toEqual(before);
   });
 });
+
+describe('Read-only course equivalence screening',()=>{
+  function fixture(){
+    const profile=db.studentProfiles.find(row=>row.userId===userId)!;
+    const source=db.curricula.find(row=>row.id===profile.curriculumId)!;
+    const target=db.curricula.find(row=>row.id===targetId)!;
+    const course=(id:string)=>({id,code:id,name:'Identical synthetic name',units:3,practicalUnits:0,category:'تخصصی' as const,active:true});
+    const old=course('synthetic-equivalence-old'),next=course('synthetic-equivalence-new'),other=course('synthetic-equivalence-other');
+    db.courses.push(old,next,other);
+    for(const [chart,courseId] of [[source.id,old.id],[target.id,next.id],[target.id,other.id]]){
+      db.curriculumCourses.push({id:'eq-'+chart+courseId,curriculumId:chart,courseId,classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    }
+    db.studentPassedCourses.push({id:'eq-own',userId,courseId:old.id,grade:15,status:'PASSED',passedAt:'2026-01-01'},
+      {id:'eq-repeat',userId,courseId:old.id,grade:16,status:'PASSED',passedAt:'2026-01-02'},
+      {id:'eq-foreign',userId:'other-student',courseId:old.id,grade:19,status:'PASSED',passedAt:'2026-01-01'});
+    const propose=(proposals:object[],auth=rootAuth)=>request(app).post('/api/admin/students/'+userId+'/equivalence-preview')
+      .set('Authorization',auth).send({targetCurriculumId:target.id,proposals});
+    const mapping={sourceAttemptId:'eq-own',targetCourseId:next.id};
+    return {profile,source,target,old,next,other,propose,mapping};
+  }
+  it('screens explicit proposals without awarding credits or modifying history',async()=>{
+    const f=fixture(),before=structuredClone(db.data);
+    const none=await f.propose([]);
+    expect(none.body.data.rows).toEqual([]);
+    const p=await f.propose([f.mapping]);
+    expect(p.status).toBe(200);
+    expect(p.headers['cache-control']).toBe('private, no-store');
+    expect(p.body.data).toMatchObject({reviewableCount:1,creditsGranted:0,requiresHumanApproval:true,unmappedAttemptIds:['eq-repeat']});
+    expect(p.body.data.rows[0]).toMatchObject({status:'REVIEWABLE',issues:[],sourceUnits:3,targetUnits:3});
+    expect(db.data).toEqual(before);
+  });
+  it('never counts multiple attempts at one source or repeated target proposals twice',async()=>{
+    const f=fixture();
+    const p=await f.propose([f.mapping,{sourceAttemptId:'eq-repeat',targetCourseId:f.other.id}]);
+    expect(p.body.data.reviewableCount).toBe(0);
+    expect(p.body.data.rows.every((row:any)=>row.issues.includes('DUPLICATE_SOURCE'))).toBe(true);
+    const repeated=await f.propose([f.mapping,{sourceAttemptId:'eq-repeat',targetCourseId:f.next.id}]);
+    expect(repeated.body.data.rows.every((row:any)=>row.issues.includes('DUPLICATE_TARGET'))).toBe(true);
+  });
+  it('does not disclose another student's attempt and denies non-root requests',async()=>{
+    const f=fixture();
+    const p=await f.propose([{...f.mapping,sourceAttemptId:'eq-foreign'}]);
+    expect(p.body.data.rows[0]).toMatchObject({sourceCourseId:null,sourceUnits:null,status:'NEEDS_REVIEW'});
+    expect(p.body.data.rows[0].issues).toContain('SOURCE_ATTEMPT_UNAVAILABLE');
+    expect((await f.propose([f.mapping],studentAuth)).status).toBe(403);
+    expect((await f.propose([f.mapping],delegateAuth)).status).toBe(403);
+  });
+  it('flags failed, missing and contradictory grades as incomplete evidence',async()=>{
+    const f=fixture();
+    const row=db.studentPassedCourses.find(row=>row.id==='eq-own')!;
+    for(const [status,grade] of [['FAILED',18],['PASSED',9],['PASSED',undefined],['ABSENT',15]] as const){
+      row.status=status;row.grade=grade;
+      const p=await f.propose([f.mapping]);
+      expect(p.body.data.rows[0].issues).toContain('PASS_EVIDENCE_INCOMPLETE');
+      expect(p.body.data.reviewableCount).toBe(0);
+    }
+  });
+  it('flags changed academic fields and refuses track-only or foreign course mappings',async()=>{
+    const f=fixture();
+    f.next.practicalUnits=1;
+    expect((await f.propose([f.mapping])).body.data.rows[0].issues).toContain('ACADEMIC_FIELDS_DIFFER');
+    const targetLink=db.curriculumCourses.find(row=>row.curriculumId===f.target.id&&row.courseId===f.next.id)!;
+    targetLink.trackId='synthetic-track-only';
+    expect((await f.propose([f.mapping])).body.data.rows[0].issues).toContain('TARGET_NOT_COMMON');
+    const sourceLink=db.curriculumCourses.find(row=>row.curriculumId===f.source.id&&row.courseId===f.old.id)!;
+    sourceLink.trackId='synthetic-track-only';
+    expect((await f.propose([f.mapping])).body.data.rows[0].issues).toContain('SOURCE_NOT_COMMON');
+  });
+  it('requires an exact stored source and unique active target; accepts historical source versions',async()=>{
+    const f=fixture();
+    f.source.status='archived';
+    expect((await f.propose([f.mapping])).status).toBe(200);
+    delete f.profile.curriculumId;
+    expect((await f.propose([f.mapping])).status).toBe(409);
+    f.profile.curriculumId=f.source.id;
+    db.curricula.push({...f.target,id:'eq-ambiguous'});
+    expect((await f.propose([f.mapping])).status).toBe(409);
+  });
+});
