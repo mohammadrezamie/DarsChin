@@ -37,6 +37,15 @@ describe('student-facing responsive dashboard and conflict UX',()=>{
     expect(dashboard).toContain('return saved;');
   });
 
+  it('keeps owned demand history and direct links reachable independently of open forms',()=>{
+    const dashboard=source('src/components/StudentDashboard.tsx');
+    expect(dashboard).toContain('setDemandHistoryAccessible(accessible.length>0)');
+    expect(dashboard).toContain("item.canRespond===true&&item.status==='OPEN'");
+    expect(dashboard).toContain("activeTab === 'demand' && <DemandWorkspace");
+    expect(dashboard).not.toContain("!demandSurveyAvailable && activeTab === 'demand'");
+    expect(dashboard).toContain('demandAvailable={demandHistoryAccessible}');
+  });
+
   it('clears the whole saved plan only after an accessible confirmation and server acceptance',()=>{
     const dashboard=source('src/components/StudentDashboard.tsx');
     expect(dashboard).not.toContain("confirm('آیا از پاکسازی کل برنامه");
