@@ -1,5 +1,5 @@
-import { previewDemandAudience } from '../domain/demand-cohort-charts';
-import { demandParticipants } from '../domain/demand-participants';
+import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
+import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
@@ -7,7 +7,6 @@ import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
 import type { Curriculum, CurriculumCourse, EntryYear } from '../types';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
-import { demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
 import { readDependencySources } from '../domain/course-dependency-insights';
 import { demandDependencyReport } from '../domain/demand-dependency';
 import { summarizeDemand, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
@@ -552,7 +551,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     };
     s.demandSurveys.push(record);saveStore(s);return good(record) as ApiResponse<T>;
   }
-  const demandRoute = path.match(/^\/api\/demand\/surveys\/([^/]+)(?:\/(response|report|participants|status|draft|summary\.csv|questions\.csv|answers\.csv|export\.csv))?$/);
+  const demandRoute = path.match(/^\/api\/demand\/surveys\/([^/]+)(?:\/(response|report|participants|participants\/export|status|draft|summary\.csv|questions\.csv|answers\.csv|export\.csv))?$/);
   if (demandRoute) {
     const survey = s.demandSurveys.find(row=>row.id===demandRoute[1]);
     if(!survey)return fail('نیازسنجی نمونه یافت نشد.');
@@ -632,6 +631,22 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     if(operation==='report' && method==='GET')return good({...summarizeDemand(survey,s.demandResponses),
       dependency:demandDependencyReport(survey,(s.collections['/api/curriculum']||[]) as Curriculum[],
         (s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],(s.collections['/api/curriculum/rules']||[]) as AcademicRule[],tracks)}) as ApiResponse<T>;
+    if((operation==='participants'||operation==='participants/export')&&method==='POST'){
+      const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
+      if(!managerDemo)return fail('گزارش خصوصی فقط در محیط مدیر نمونه در دسترس است.');
+      if(Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation'].includes(k))||
+        ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
+        (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
+        (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
+        (data.page!==undefined&&(!Number.isInteger(data.page)||data.page<1||data.page>999999)))return fail('فیلتر گزارش نامعتبر است.');
+      const filter={...data,page:data.page||1} as DemandParticipantFilter;
+      const result=demandParticipants(survey,s.demandResponses,{
+        cohorts:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
+        tracks:new Map(tracks.map(t=>[t.id,t.name])),courses:new Map(currentCourses(s).map(c=>[c.id,c])),
+      },filter,operation==='participants/export');
+      if(operation==='participants/export'&&result.total>DEMAND_PARTICIPANT_EXPORT_MAX)return fail('محدوده گزارش را کوچک‌تر کنید.');
+      return good({...result,surveyId:survey.id}) as ApiResponse<T>;
+    }
     if(operation==='participants'&&method==='GET'){
       const managerDemo=typeof window!=='undefined'&&(
         window.location.pathname.replace(/\/$/,'')==='/demo/admin'||

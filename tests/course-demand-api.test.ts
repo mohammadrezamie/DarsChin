@@ -362,19 +362,26 @@ describe('department course-demand workflow',()=>{
       expect(first.text).not.toContain(userIds[1]);
       expect(first.text).not.toContain('preference-not-declaration');
       expect(count()).toBe(before+1);
+      const filtered=await request(app).post(personal).set('Authorization',auth.manager).send({query:'۱۴۰۳۱۲۳۴۵۶',course:courseId});
+      expect(filtered.status).toBe(200);expect(filtered.body.data.total).toBe(1);
+      expect(filtered.body.data.groups[0].count).toBe(1);
+      const exported=await request(app).post(personal+'/export').set('Authorization',auth.manager).send({course:courseId});
+      expect(exported.status).toBe(200);expect(exported.body.data.rows).toHaveLength(1);
+      expect((await request(app).post(personal+'/export').set('Authorization',auth.student).send({})).status).toBe(403);
+      expect((await request(app).post(personal).set('Authorization',auth.manager).send({page:0})).status).toBe(400);
       const second=await request(app).get(personal).query({cohort:'older-test-cohort',track:'declared-fixture'}).set('Authorization',auth.manager);
       expect(second.status).toBe(200);
       expect(second.body.data.rows).toEqual([expect.objectContaining({studentNumber:'1402120000',declaredTrackId:'declared-fixture',courses:[]})]);
       const bad=await request(app).get(personal).query({page:'0'}).set('Authorization',auth.manager);
       expect(bad.status).toBe(400);
-      expect(count()).toBe(before+2);
+      expect(count()).toBe(before+3);
       const save=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only write failure');});
       try{
         const unavailable=await request(app).get(personal).set('Authorization',auth.manager);
         expect(unavailable.status).toBe(503);
         expect(unavailable.body.data).toBeUndefined();
         expect(unavailable.text).not.toContain(saved.studentNumber);
-        expect(count()).toBe(before+2);
+        expect(count()).toBe(before+3);
       }finally{save.mockRestore();}
 
     }finally{

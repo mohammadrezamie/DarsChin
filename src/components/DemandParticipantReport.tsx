@@ -1,37 +1,46 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { apiRequest } from '../utils/api';
-import type { DemandParticipantPage } from '../domain/demand-participants';
+import { participantCsv, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter, type DemandParticipantPage } from '../domain/demand-participants';
+
+import {buildParticipantWorkbook,demandWorkbookMime} from '../domain/demand-workbook';
 
 const control = 'min-h-11 rounded-xl border border-slate-400 bg-transparent px-3 text-sm disabled:opacity-50';
 const positive = { YES:'بله، به گفتهٔ دانشجو', NO:'خیر، به گفتهٔ دانشجو', UNKNOWN:'نامشخص' };
 
-export function DemandParticipantReport({ surveyId }: { surveyId:string }) {
+export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surveyId:string;courses?:{id:string;name:string}[];shortcut?:{id:string;revision:number} }) {
   const filterId=useId();
   const [open,setOpen]=useState(false);
   const [cohort,setCohort]=useState('');
   const [track,setTrack]=useState('');
   const [page,setPage]=useState(1);
+  const [query,setQuery]=useState('');
+  const [queryInput,setQueryInput]=useState('');
+  const [course,setCourse]=useState('');
+  const [graduation,setGraduation]=useState<''|'YES'|'NO'|'UNKNOWN'>('');
+  const [exporting,setExporting]=useState(false);
+  const [exportError,setExportError]=useState('');
+  const exportRequest=useRef<AbortController|null>(null);
   const [rev,setRev]=useState(0);
   const [options,setOptions]=useState<Pick<DemandParticipantPage,'cohortIds'|'declaredTracks'|'hasUndeclared'>>();
   const [result,setResult]=useState<{key:string; data?:DemandParticipantPage; error?:string}>();
-  const requestKey=JSON.stringify([surveyId,cohort,track,page,rev]);
+  const requestKey=JSON.stringify([surveyId,cohort,track,query,course,graduation,page,rev]);
   const active=useRef<string|null>(null);
   active.current=open?requestKey:null;
   const trigger=useRef<HTMLButtonElement>(null);
   const panel=useRef<HTMLElement>(null);
 
+  useEffect(()=>{if(shortcut){setOpen(true);setCourse(shortcut.id);setQuery('');setQueryInput('');setCohort('');setTrack('');setGraduation('');setPage(1);}},[shortcut]);
+  useEffect(()=>()=>{exportRequest.current?.abort();},[]);
+  useEffect(()=>{exportRequest.current?.abort();setExporting(false);setExportError('');},[requestKey,open]);
+  const makeFilter=():DemandParticipantFilter=>({page,cohort:cohort||undefined,track:track.startsWith('track:')?track.slice(6):undefined,trackState:track==='undeclared'?'undeclared':undefined,query:query.trim()||undefined,course:course||undefined,graduation:graduation||undefined});
   useEffect(()=>{
     if(!open)return;
     const controller=new AbortController();
-    const params=new URLSearchParams({page:String(page)});
-    if(cohort)params.set('cohort',cohort);
-    if(track==='undeclared')params.set('trackState','undeclared');
-    else if(track.startsWith('track:'))params.set('track',track.slice(6));
     const stillCurrent=()=>!controller.signal.aborted&&active.current===requestKey;
     void (async()=>{
       try{
         const r=await apiRequest<DemandParticipantPage>('/api/demand/surveys/'+encodeURIComponent(surveyId)+
-          '/participants?'+params,{signal:controller.signal});
+          '/participants',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
         if(!stillCurrent())return;
         if(!r.success||!r.data){setResult({key:requestKey,error:r.error||'گزارش دانشجویان دریافت نشد.'});return;}
         const {cohortIds,declaredTracks,hasUndeclared}=r.data;
@@ -44,19 +53,38 @@ export function DemandParticipantReport({ surveyId }: { surveyId:string }) {
   useEffect(()=>{ if(open)panel.current?.focus(); },[open]);
 
   const close=()=>{
-    active.current=null;
+    active.current=null;exportRequest.current?.abort();setQuery('');setQueryInput('');setCourse('');setGraduation('');
     setOpen(false);setCohort('');setTrack('');setPage(1);setOptions(undefined);setResult(undefined);
     trigger.current?.focus();
   };
+  const download=async(format:'csv'|'xlsx')=>{
+    exportRequest.current?.abort();const controller=new AbortController();exportRequest.current=controller;
+    setExporting(true);setExportError('');
+    const current=()=>!controller.signal.aborted&&active.current===requestKey&&exportRequest.current===controller;
+    try{
+      const r=await apiRequest<DemandParticipantPage&{surveyId:string}>('/api/demand/surveys/'+encodeURIComponent(surveyId)+'/participants/export',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
+      if(!current())return;
+      if(!r.success||r.data?.surveyId!==surveyId||r.data.rows.length!==r.data.total||r.data.total>DEMAND_PARTICIPANT_EXPORT_MAX){setExportError(r.error||'فایل گزارش دریافت نشد.');return;}
+      const blob=format==='xlsx'?new Blob([buildParticipantWorkbook(surveyId,r.data.rows,course||undefined)],{type:demandWorkbookMime}):new Blob([participantCsv(r.data.rows,course||undefined)],{type:'text/csv;charset=utf-8'});
+      const url=URL.createObjectURL(blob);
+      try{const a=document.createElement('a');a.href=url;a.download='darschin-participants.'+format;document.body.appendChild(a);a.click();a.remove();}finally{window.setTimeout(()=>URL.revokeObjectURL(url),2000);}
+    }catch{if(current())setExportError('فایل گزارش دریافت نشد.');}finally{if(current())setExporting(false);}
+  };
   const visible=result?.key===requestKey?result:undefined;
   const data=visible?.data;
-  return <section aria-label="گزارش خصوصی دانشجویان" tabIndex={-1} ref={panel}
+  return <section id="demand-participant-report" aria-label="گزارش خصوصی دانشجویان" tabIndex={-1} ref={panel}
     className="space-y-3 rounded-2xl border border-slate-300 p-4 dark:border-slate-700">
     <h4 className="font-black">ریز درخواست‌های دانشجویان</h4>
     <p className="text-sm leading-6">این گزارش محرمانه است. ورودی و گرایش رسمی از زمان ثبت پاسخ است، نه از وضعیت فعلی پرونده.</p>
     <button ref={trigger} type="button" className={control} aria-expanded={open}
       onClick={()=>open?close():setOpen(true)}>{open?'بستن گزارش خصوصی':'مشاهدهٔ اسامی و درس‌های درخواستی'}</button>
     {open&&<>
+      <div className="flex flex-wrap gap-3">
+        <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();setQuery(queryInput.trim());setPage(1);}}><label className="grid gap-1 text-sm">نام یا شماره دانشجویی<input className={control} type="search" maxLength={120} value={queryInput} onChange={e=>setQueryInput(e.target.value)}/></label><button type="submit" className={control}>جست‌وجو</button></form>
+        <label className="grid gap-1 text-sm">درس درخواستی<select className={control} value={course} onChange={e=>{setCourse(e.target.value);setPage(1);}}><option value="">همه دروس</option>{courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm">ترم آخر<select className={control} value={graduation} onChange={e=>{setGraduation(e.target.value as typeof graduation);setPage(1);}}><option value="">همه</option><option value="YES">بله</option><option value="NO">خیر</option><option value="UNKNOWN">نامشخص</option></select></label>
+      </div>
+      <button type="button" className={control} onClick={()=>{setQuery('');setQueryInput('');setCohort('');setTrack('');setCourse('');setGraduation('');setPage(1);}}>پاک‌کردن همهٔ فیلترها</button>
       {options&&<div className="flex flex-wrap gap-3">
         <div className="grid gap-1 text-sm"><label htmlFor={filterId+'-cohort'}>ورودی</label>
           <select id={filterId+'-cohort'} className={control} value={cohort} onChange={e=>{setCohort(e.target.value);setTrack('');setPage(1);}}>
@@ -77,11 +105,27 @@ export function DemandParticipantReport({ surveyId }: { surveyId:string }) {
         <button type="button" className={control} onClick={()=>setRev(x=>x+1)}>تلاش دوباره</button></div>}
       {data&&<div className="space-y-3">
         <p role="status">{data.total.toLocaleString('fa-IR')} دانشجو با این فیلترها</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={control} disabled={exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('xlsx')}>دریافت اکسل فیلترشده</button>
+          <button type="button" className={control} disabled={exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('csv')}>دریافت CSV فیلترشده</button>
+        </div>
+        {exportError&&<p role="alert">{exportError}</p>}
+        {data.total>DEMAND_PARTICIPANT_EXPORT_MAX&&<p>برای خروجی، فیلترها را محدودتر کنید.</p>}
+        {!!data.groups?.length&&<div aria-label="تفکیک ورودی و گرایش" className="space-y-2">
+          {[...new Set(data.groups.map(g=>g.cohortId))].map(id=>{
+            const groups=data.groups.filter(g=>g.cohortId===id);
+            return <div key={id} className="rounded-xl border p-3 dark:border-slate-700">
+              <button type="button" className={control} onClick={()=>{setCohort(id);setTrack('');setPage(1);}}>ورودی {groups[0].cohortLabel} · {groups.reduce((n,g)=>n+g.count,0).toLocaleString('fa-IR')} نفر</button>
+              <div className="mt-2 flex flex-wrap gap-2">{groups.map(g=><button type="button" className={control} key={g.trackId||'undeclared'} onClick={()=>{setCohort(id);setTrack(g.trackId?'track:'+g.trackId:'undeclared');setPage(1);}}>{g.trackLabel||'بدون گرایش رسمی'} · {g.count.toLocaleString('fa-IR')} نفر</button>)}</div>
+            </div>;
+          })}
+        </div>}
         {data.rows.length===0&&<p>در این صفحه پاسخی برای نمایش نیست.</p>}
         <ul className="space-y-2">{data.rows.map((row,i)=><li key={i} className="break-words rounded-xl border border-slate-300 p-3 dark:border-slate-700">
           <p className="font-bold">{row.studentName} · <bdi>{row.studentNumber}</bdi></p>
           <p className="text-sm">ورودی {row.cohortLabel} · {row.declaredTrackLabel??'بدون گرایش رسمی'}</p>
           <p className="text-sm">ترم آخر: {positive[row.anticipatedGraduation]??'نامشخص'}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300">آخرین ویرایش: <time dateTime={row.updatedAt}>{Number.isFinite(Date.parse(row.updatedAt))?new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(row.updatedAt)):'نامشخص'}</time></p>
           <p className="mt-2 text-sm font-bold">درس‌های درخواستی</p>
           {row.courses.length?<ul className="list-inside list-disc text-sm">
             {row.courses.map((course,j)=><li key={j}>{course.name} · <bdi>{course.code}</bdi></li>)}
