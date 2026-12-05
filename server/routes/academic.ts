@@ -305,6 +305,8 @@ academicRouter.delete('/tracks/:id', authenticate, requirePermission('system.set
   if (idx === -1) return res.status(404).json({ success: false, error: 'گرایش یافت نشد.' });
   if (db.demandSurveys.some(s => s.trackIds.includes(req.params.id)) ||
       db.curriculumCourses.some(cc => cc.trackId === req.params.id) ||
+      db.academicRules.some(rule=>rule.trackId===req.params.id) ||
+      db.courses.some(course=>course.courseCodes?.some(code=>code.trackId===req.params.id)) ||
       db.studentProfiles.some(p => p.selectedTrackId === req.params.id ||
         p.desiredTrackIds?.includes(req.params.id))) {
     return res.status(409).json({
