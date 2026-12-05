@@ -52,9 +52,14 @@ describe('نیازسنجی مستقل برای رشته، مقطع و ورودی
       {courseId:'d',trackId:null,active:false},
     ];
     const catalogue=['a','b','c','d'].map(id=>({id,active:id!=='d'}));
-    expect(demandEligibleCourseIds(assigned,'',catalogue)).toEqual(['a']);
-    expect(demandEligibleCourseIds(assigned,'power',catalogue)).toEqual(['a','b']);
-    expect(demandEligibleCourseIds(assigned,'ai',catalogue)).toEqual(['a','c']);
+    const activeTracks=new Set(['power','ai']);
+    expect(demandEligibleCourseIds(assigned,'',catalogue,activeTracks)).toEqual(['a']);
+    expect(demandEligibleCourseIds(assigned,'power',catalogue,activeTracks)).toEqual(['a','b']);
+    expect(demandEligibleCourseIds(assigned,'ai',catalogue,activeTracks)).toEqual(['a','c']);
+    const elective={courseId:'b',trackId:'power',active:true,classification:'TRACK_ELECTIVE'} as const;
+    expect(demandEligibleCourseIds([...assigned,elective],'',catalogue,activeTracks)).toEqual(['a','b']);
+    expect(demandEligibleCourseIds([...assigned,elective],'',catalogue,new Set(['ai']))).toEqual(['a']);
+    expect(demandEligibleCourseIds([...assigned,elective],'ai',catalogue,activeTracks)).toEqual(['a','c']);
   });
   it('برای هر درس حدنصاب مستقل ثبت می‌کند و مقدار نامعتبر را رد می‌کند',()=>{
     expect(demandCourseThresholds(['a','b','a'],{a:25,b:0},15)).toEqual({a:25,b:0});

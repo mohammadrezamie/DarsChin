@@ -94,3 +94,7 @@ In the student survey workspace, refreshing or choosing another form requires co
 ## Catalogue restore and survey choices
 
 Restoring a catalogue cannot remove or deactivate a currently valid course choice in an open or draft survey, including by moving its only usable assignment out of the selected track scope. A restore may repair an already unavailable choice without editing saved survey definitions or responses. This check uses the existing single-chart membership rule; it does not enable multi-cohort surveys.
+
+## General surveys and track electives
+
+For the exact cohort chart, a general survey may offer common courses and active assignments explicitly classified as electives in an active track of the same major. A student does not need to declare that track to request a course selected by the manager. Other tracks' required or unclassified assignments remain excluded. An explicitly track-scoped form still targets its selected track and keeps the existing track audience. These choices record demand only, not eligibility, credits or registration. Survey creation, draft edits, publication and catalogue restore use the same choice rule. The current creation flow still supports one cohort per survey.
