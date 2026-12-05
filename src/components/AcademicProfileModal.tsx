@@ -60,6 +60,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
   const [selectedTrackId, setSelectedTrackId] = useState<string>('');
   const [desiredTrackIds, setDesiredTrackIds] = useState<string[]>([]);
 
+  const [scopeLocked,setScopeLocked]=useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -95,6 +96,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
 
       if (profileRes.success && profileRes.data?.profile) {
         const p = profileRes.data.profile;
+        setScopeLocked(p.curriculumId!=null);
         setUniversityId(p.universityId || '');
         setCampusId(p.campusId || '');
         setDegreeLevelId(p.degreeLevelId || '');
@@ -108,6 +110,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
       } else {
         // Never show a previous account's affiliation as the new student's
         // selection after logging out or switching accounts in the browser.
+        setScopeLocked(false);
         setUniversityId('');
         setProvinceId('');
         setCampusId('');
@@ -245,6 +248,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
           <div className="py-12 text-center text-xs text-slate-500">در حال بارگذاری اطلاعات تحصیلی...</div>
         ) : (
           <form onSubmit={handleSave} className="space-y-4">
+            {scopeLocked&&<p role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">نسخهٔ چارت شما تثبیت شده است. برای اصلاح واحد، مقطع، رشته یا سال ورود با پشتیبانی تماس بگیرید. تنظیمات نیمسال و گرایش همچنان قابل تغییر هستند.</p>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* University (Read-Only) */}
               <div>
@@ -263,6 +267,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                 </label>
                 <select
                   id="selectProfileProvince"
+                  disabled={scopeLocked||saving}
                   value={provinceId}
                   onChange={(e) => setProvinceId(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-teal-600 text-slate-900 dark:text-white"
@@ -283,6 +288,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                 </label>
                 <select
                   id="selectProfileCampus"
+                  disabled={scopeLocked||saving}
                   value={campusId}
                   onChange={(e) => setCampusId(e.target.value)}
                   required
@@ -304,6 +310,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                 </label>
                 <select
                   id="selectProfileDegree"
+                  disabled={scopeLocked||saving}
                   value={degreeLevelId}
                   onChange={(e) => setDegreeLevelId(e.target.value)}
                   required
@@ -325,6 +332,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                 </label>
                 <select
                   id="selectProfileMajor"
+                  disabled={scopeLocked||saving}
                   value={majorId}
                   onChange={(e) => setMajorId(e.target.value)}
                   required
@@ -346,6 +354,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                 </label>
                 <select
                   id="selectProfileEntryYear"
+                  disabled={scopeLocked||saving}
                   value={entryYearId}
                   onChange={(e) => setEntryYearId(e.target.value)}
                   required
