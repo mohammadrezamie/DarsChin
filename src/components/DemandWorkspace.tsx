@@ -13,6 +13,7 @@ import { DemandCapacityPlanner } from './DemandCapacityPlanner';
 import { DemandParticipationReport } from './DemandParticipationReport';
 import type { DemandParticipationStats } from '../domain/course-demand';
 import { DemandQuestionFields } from './DemandQuestionFields';
+import { DemandResponseWindow } from './DemandResponseWindow';
 import { demandWindowPhase, downstreamCourseIds } from '../domain/course-demand';
 import {
   changeDemandChartScope,demandChartScopeOptions,demandChartsForScope,
@@ -881,6 +882,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <h3 className="text-lg font-black">{survey.title}</h3>
           <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">{survey.description || 'این فرم صرفاً برای برآورد تقاضای ترم هدف است.'}</p>
+          <DemandResponseWindow startsAt={survey.startsAt} endsAt={survey.endsAt}/>
           {detailReady&&!responseEditable&&<p role="status" className="rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs leading-6 dark:border-slate-700 dark:bg-slate-800">
             این فرم فقط برای مشاهده سوابق است؛ بازه پاسخ‌دهی یا دسترسی فعلی پرونده اجازه ویرایش نمی‌دهد.
           </p>}
