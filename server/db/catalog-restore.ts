@@ -149,6 +149,45 @@ export function prepareCatalogRestore(current: DatabaseSchema, incoming: unknown
     }
   }
 
+  // Track identifiers remain part of the academic scope, even when the only
+  // reference is a rule, a student's preference or a historical survey.
+  const trackReferences=(data:DatabaseSchema)=>[
+    ...data.curriculumCourses.flatMap(row=>row.trackId?[row.trackId]:[]),
+    ...data.academicRules.flatMap(rule=>rule.trackId?[rule.trackId]:[]),
+    ...data.courses.flatMap(course=>(course.courseCodes||[]).flatMap(code=>code.trackId?[code.trackId]:[])),
+    ...data.studentProfiles.flatMap(profile=>[profile.selectedTrackId,...(profile.desiredTrackIds||[])].filter((id):id is string=>!!id)),
+    ...data.demandSurveys.flatMap(survey=>survey.trackIds||[]),
+  ];
+  const oldTracks=new Map(current.tracks.map(track=>[track.id,track]));
+  const nextTracks=new Map(candidate.tracks.map(track=>[track.id,track]));
+  const protectedTracks=new Set(trackReferences(current));
+  for(const id of protectedTracks){
+    const previous=oldTracks.get(id),next=nextTracks.get(id);
+    if(!next||(previous&&(next.majorId!==previous.majorId||next.code!==previous.code||next.active!==previous.active))){
+      throw new InvalidCatalogBackupError('بازیابی نباید گرایش وابسته به چارت، قانون، پرونده یا نیازسنجی را حذف یا تغییر حوزه دهد.');
+    }
+  }
+  ensureReferences(candidate.tracks.map(track=>track.majorId),majors,'رشتهٔ گرایش‌ها');
+  ensureReferences(trackReferences(candidate),idSet(candidate.tracks),'گرایش‌های مرتبط');
+  const chartsById=new Map(candidate.curricula.map(chart=>[chart.id,chart]));
+  for(const row of [...candidate.curriculumCourses,...candidate.academicRules]){
+    if(row.trackId&&nextTracks.get(row.trackId)?.majorId!==chartsById.get(row.curriculumId)?.majorId){
+      throw new InvalidCatalogBackupError('گرایش انتساب یا قانون با رشتهٔ چارت سازگار نیست.');
+    }
+  }
+  for(const profile of candidate.studentProfiles){
+    for(const id of [profile.selectedTrackId,...(profile.desiredTrackIds||[])]){
+      if(id&&nextTracks.get(id)?.majorId!==profile.majorId){
+        throw new InvalidCatalogBackupError('گرایش پروندهٔ دانشجو با رشته سازگار نیست.');
+      }
+    }
+  }
+  for(const survey of candidate.demandSurveys){
+    if((survey.trackIds||[]).some(id=>nextTracks.get(id)?.majorId!==survey.majorId)){
+      throw new InvalidCatalogBackupError('گرایش نیازسنجی با رشته سازگار نیست.');
+    }
+  }
+
   // A catalogue upload must not silently change a live student's resolved version.
   for(const profile of current.studentProfiles){
     const previous=studentCurriculumCandidates(profile,current.curricula);
