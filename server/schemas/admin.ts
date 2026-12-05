@@ -29,3 +29,16 @@ export const correctStudentScopeSchema=z.discriminatedUnion('mode',[
   scopeCorrectionBase.extend({mode:z.literal('preview')}).strict(),
   scopeCorrectionBase.extend({mode:z.literal('apply'),expectedPlan:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),
 ]);
+
+export const courseEquivalenceReviewSchema=z.object({
+  targetCurriculumId:z.string().trim().min(1).max(150),
+  proposals:z.array(z.object({
+    sourceAttemptId:z.string().trim().min(1).max(150),
+    targetCourseId:z.string().trim().min(1).max(150),
+  }).strict()).max(200),
+}).strict();
+
+export const recordEquivalenceReviewSchema=courseEquivalenceReviewSchema.extend({
+  expectedPlan:z.string().regex(/^[a-f0-9]{64}$/),
+  disposition:z.enum(['REFER_FOR_ACADEMIC_REVIEW','DECLINE_PROPOSAL']),
+}).strict();
