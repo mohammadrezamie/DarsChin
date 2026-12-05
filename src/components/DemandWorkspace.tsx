@@ -9,6 +9,7 @@ import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } f
 import { DemandFormBuilder } from './DemandFormBuilder';
 import { DemandCourseReport } from './DemandCourseReport';
 import { DemandComparison } from './DemandComparison';
+import { DemandCapacityPlanner } from './DemandCapacityPlanner';
 import { DemandParticipationReport } from './DemandParticipationReport';
 import type { DemandParticipationStats } from '../domain/course-demand';
 import { DemandQuestionFields } from './DemandQuestionFields';
@@ -1095,6 +1096,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             ...item,name:courseMap.get(item.courseId)?.name||item.courseId,
             code:courseMap.get(item.courseId)?.code||'',
           }))}/>}
+          {visibleReport&&<DemandCapacityPlanner key={'capacity-planner:'+currentDetailKey} survey={survey} report={visibleReport}
+            courseName={id=>courseMap.get(id)?.name||id}/>}
           {visibleReport&&<DemandComparison key={'survey-comparison:'+currentDetailKey} survey={survey} surveys={surveys} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}
             surveyLabel={s=>s.title+' · '+(terms.find(t=>t.id===s.targetTermId)?.name||s.targetTermId)+' · '+s.entryYearIds.map(yearLabel).join('، ')+' · '+(s.trackIds.length?s.trackIds.map(id=>tracks.find(t=>t.id===id)?.name||id).join('، '):'مشترک')}/>}
