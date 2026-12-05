@@ -205,6 +205,9 @@ describe('department course-demand workflow',()=>{
     const report=await request(app).get(`/api/demand/surveys/${id}/report`).set('Authorization',auth.manager);
     expect(report.body.data.participantCount).toBe(1);
     expect(report.body.data.byCourse[0].count).toBe(1);
+    expect(report.body.data.dependency).toMatchObject({status:'ready',curriculumId:'test-demand-curriculum',trackId:null,
+      rows:[{courseId,directDependents:0,downstreamCount:0,longestChain:0,downstreamIds:[]}]});
+    expect((await request(app).get(`/api/demand/surveys/${id}/report`).set('Authorization',auth.outsider)).status).toBe(403);
     const csv=await request(app).get(`/api/demand/surveys/${id}/export.csv?format=json`).set('Authorization',auth.manager);
     expect(csv.status).toBe(200);
     expect(csv.body.data.csv).toContain('1403123456');
