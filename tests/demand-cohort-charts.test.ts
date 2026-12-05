@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demandChoicesMatchCohortCharts, resolveDemandCohortCharts } from '../src/domain/demand-cohort-charts';
+import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts } from '../src/domain/demand-cohort-charts';
 
 const scope={universityId:'u',campusId:'c',degreeLevelId:'d',majorId:'m'};
 const years=[{id:'early',active:true},{id:'later',active:true}];
@@ -78,4 +78,21 @@ describe('demand choices are scoped to each chart binding',()=>{
     expect(check(selected,courses,['focus'])).toBe(true);
     expect(check(choices,courses,['inactive-track'])).toBe(false);
   });
+});
+
+it('previews distinct active charts and reports ambiguity without choosing a winner or including another academic scope',()=>{
+  const charts=[
+    {...early,name:'Early',version:'1'},
+    {...early,id:'another-early',name:'Also active',version:'2'},
+    {...later,name:'Later',version:'2'},
+    {...later,id:'elsewhere',entryYearId:'elsewhere',campusId:'outside',name:'Outside',version:'3'},
+  ];
+  const result=previewDemandAudience(scope,charts,years.map((y,i)=>({...y,year:1402+i})),[
+    {curriculumId:later.id,courseId:'allowed'},
+    {curriculumId:later.id,courseId:'track-only',trackId:'focus',classification:'TRACK_REQUIRED'},
+  ],[{id:'allowed',active:true},{id:'track-only',active:true}],new Set(['focus']));
+  expect(result.cohorts).toEqual([
+    expect.objectContaining({entryYearId:'later',chartId:later.id,status:'ready',courseCount:1}),
+    expect.objectContaining({entryYearId:'early',chartId:null,status:'ambiguous',courseCount:null}),
+  ]);
 });

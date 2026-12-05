@@ -197,6 +197,19 @@ try{
   assert(self.permissions.includes('demand.manage'));
   assert(self.demandScopes.some(row=>row.campusId===scope.campusId&&row.degreeLevelId===scope.degreeLevelId&&row.majorId===scope.majorId));
   await admin.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}).waitFor();
+  stage='manager read-only cohort preview';
+  const createSection=admin.getByRole('region',{name:'تعریف نیازسنجی برای رشته و ورودی مستقل',exact:true});
+  const scopeInputs=createSection.getByRole('group',{name:/حوزهٔ تحصیلی/}).getByRole('combobox');
+  for(const [index,value] of [scope.universityId,scope.campusId,scope.degreeLevelId,scope.majorId].entries())
+    await scopeInputs.nth(index).selectOption(value);
+  const preview=createSection.getByRole('region',{name:'پیش‌نمایش چارت ورودی‌ها',exact:true});
+  const previewRequest=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/audience-preview');
+  await preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true}).click();
+  assert.equal((await previewRequest).status(),200);
+  await preview.getByText('چارت فعال',{exact:true}).waitFor();
+  await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
+  assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
+  pass('Authorized manager previews active cohort charts without creating or publishing a survey');
   stage='manager selects draft';
   await admin.getByRole('button',{name:new RegExp(title)}).click();
   stage='manager draft response window roundtrip';
