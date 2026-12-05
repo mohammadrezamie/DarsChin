@@ -102,3 +102,7 @@ For the exact cohort chart, a general survey may offer common courses and active
 ## Aggregate Excel workbook
 
 The manager report can export its currently displayed authorized aggregate as a real XLSX workbook with a scope/metadata sheet and a course statistics sheet. The file is generated locally in the browser, including the isolated demo, with numeric counts, numeric percentages, literal text cells, a frozen course header and RTL worksheets. It does not retrieve any additional records or include student identity or private text. Missing denominators and undefined threshold gaps remain blank. Refresh the report before export if current counts are needed. This first workbook does not yet include question aggregates, dependency analysis, capacity scenarios or a PDF export.
+
+## Comprehensive aggregate workbook
+
+The workbook now includes participation, custom-question aggregate statistics and scoped structural dependency sheets in addition to the metadata and course sheets. Each optional aggregate is validated independently; unavailable data is explicitly labeled instead of substituted with zero. Question definitions determine permitted titles/options, free-text responses are never written, and conditional completion and option shares use their own denominators. Dependency rows keep the exact chart/track scope and mark general-track electives outside the common graph as unanalyzed. Capacity scenarios and PDF remain separate work.

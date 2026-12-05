@@ -23,10 +23,10 @@ export function DemandWorkbookExport({survey,report,scopeLabel,courseLabel}:{
   }
   return <section aria-label="خروجی اکسل نیازسنجی" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
     <div className="min-w-0 flex-1"><h4 className="text-sm font-bold">گزارش اکسل نیازسنجی</h4>
-      <p className="mt-1 text-xs leading-6 text-slate-500">فایل XLSX شامل مشخصات فرم و تمام آمار دروس است؛ اطلاعات شخصی و متن پاسخ‌ها صادر نمی‌شود.</p>
+      <p className="mt-1 text-xs leading-6 text-slate-500">فایل XLSX شامل مشخصات فرم، آمار دروس، مشارکت، آمار سؤال‌ها و وابستگی دروس است؛ داده ناموجود مشخص می‌شود و متن پاسخ‌ها و اطلاعات شخصی صادر نمی‌شود.</p>
     </div>
     <button type="button" disabled={!ready} onClick={download} className="flex min-h-11 items-center gap-2 rounded-xl bg-teal-800 px-3 text-xs font-bold text-white disabled:opacity-40">
-      <Download className="h-4 w-4"/> دریافت Excel آمار دروس
+      <Download className="h-4 w-4"/> دریافت Excel گزارش جامع
     </button>
     {(!ready||failed)&&<p role="alert" className="w-full text-xs text-rose-700 dark:text-rose-300">گزارش معتبر برای خروجی در دسترس نیست؛ گزارش فرم را به‌روزرسانی کنید.</p>}
   </section>;
