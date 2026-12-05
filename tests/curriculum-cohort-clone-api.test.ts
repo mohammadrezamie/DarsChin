@@ -152,3 +152,32 @@ describe('Explicit same-cohort revision drafts',()=>{
     expect(db.data).toEqual(before);
   });
 });
+
+describe('Scoped graph validation during curriculum cloning',()=>{
+  function scoped(){
+    const chart=db.curricula.find(c=>c.id===sourceId)!;
+    const tracks=['synthetic-clone-track-a','synthetic-clone-track-b'];
+    for(const id of tracks)db.tracks.push({id,majorId:chart.majorId,name:id,code:id,active:true});
+    const first=db.academicRules.find(r=>r.id==='fixture-clone-prereq')!;
+    first.trackId=tracks[0];
+    db.academicRules.push({...first,id:'synthetic-opposite-track-rule',trackId:tracks[1],
+      targetCourseId:c1,expression:{type:'COURSE',courseId:c2}});
+    return {tracks,first};
+  }
+  it('copies independent track graphs without treating opposite edges as a cycle',async()=>{
+    scoped();
+    const response=await clone(valid());
+    expect(response.status).toBe(201);
+    expect(response.body.data.copiedRules).toBe(2);
+  });
+  it('rejects a cycle in a track after shared prerequisites are inherited',async()=>{
+    const f=scoped();f.first.trackId=null;
+    expect((await clone(valid())).status).toBe(409);
+  });
+  it('rejects a legacy common rule referencing a track-only course',async()=>{
+    const f=scoped();f.first.trackId=null;
+    db.curriculumCourses.find(c=>c.curriculumId===sourceId&&c.courseId===c1)!.trackId=f.tracks[0];
+    expect((await clone(valid())).status).toBe(409);
+    expect((await clone({...valid(),copyRules:false})).status).toBe(201);
+  });
+});
