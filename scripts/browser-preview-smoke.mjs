@@ -246,12 +246,16 @@ try{
   report.checks.push('Conditional answer persisted with its controlling choice');
   await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
   await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Manager reopens demand reports');
-  const courseCard=name=>page.getByRole('article').filter({has:page.getByRole('heading',{name,exact:true})});
+  const courseReport=page.getByRole('region',{name:'تصمیم‌یار عرضهٔ درس'});
+  const courseCard=name=>courseReport.getByRole('article').filter({has:page.getByRole('heading',{name,exact:true})});
   async function reportCounts(year,requested,unrequested){
     await surveyButton(year).click();
     const participants=page.getByText('تعداد دانشجویان پاسخ‌دهنده',{exact:true}).locator('..').locator('strong');
     await participants.filter({hasText:/^1$/}).waitFor({state:'visible'});
     await courseCard(requested).waitFor({state:'visible'});
+    assert.equal(await courseReport.count(),1,'Duplicate course report after survey switch');
+    assert.equal(await courseCard(requested).count(),1,'Duplicate requested course card');
+    assert.equal(await courseCard(unrequested).count(),1,'Duplicate unrequested course card');
     assert.equal(await courseCard(requested).getByRole('progressbar').getAttribute('aria-valuenow'),'1');
     assert.equal(await courseCard(unrequested).getByRole('progressbar').getAttribute('aria-valuenow'),'0');
     report.checks.push('Manager sees one participant and exact edited course counts for '+year);
@@ -265,8 +269,8 @@ try{
   await baselineChoice.selectOption('demo-demand-fall');
   const comparisonTable=comparison.getByRole('table');
   await visible(comparisonTable,'Comparison table renders separate aggregate reports');
-  const firstComparison=comparisonTable.getByRole('row').filter({has:comparisonTable.getByRole('rowheader',{name:firstName,exact:true})});
-  const secondComparison=comparisonTable.getByRole('row').filter({has:comparisonTable.getByRole('rowheader',{name:secondName,exact:true})});
+  const firstComparison=comparisonTable.getByRole('row').filter({has:page.getByRole('rowheader',{name:firstName,exact:true})});
+  const secondComparison=comparisonTable.getByRole('row').filter({has:page.getByRole('rowheader',{name:secondName,exact:true})});
   const numbers=async row=>(await row.getByRole('cell').allTextContents()).map(s=>s.replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x06F0)).replace(/[\u200e\u200f\u061c]/g,'').replace(/−/g,'-').trim());
   assert.deepEqual(await numbers(firstComparison),['0','1','0','100','-100']);
   assert.deepEqual(await numbers(secondComparison),['1','0','100','0','100']);
