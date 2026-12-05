@@ -352,6 +352,8 @@ try{
   const secondResponse=await api(second.token,endpoint+'/response');
   assert.notEqual(firstResponse.id,secondResponse.id);
   assert.notEqual(firstResponse.userId,secondResponse.userId);
+  assert.equal(firstResponse.snapshot.curriculumId,chart.id);
+  assert.equal(secondResponse.snapshot.curriculumId,chart.id);
   assert.equal(secondResponse.answers.choice,'Evening');
   await api(first.token,endpoint+'/report',403);
   pass('Independent student submissions and response ownership verified');
