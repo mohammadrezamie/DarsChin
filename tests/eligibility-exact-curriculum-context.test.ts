@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { db, type DatabaseSchema } from '../server/db/database';
@@ -47,7 +47,7 @@ beforeEach(() => {
   auth = 'Bearer ' + generateToken(user);
 });
 
-afterEach(() => { db.data = previous; });
+afterEach(() => { vi.restoreAllMocks(); db.data = previous; });
 
 const evaluate = () => request(app).post('/api/eligibility/evaluate')
   .set('Authorization', auth).send({});
@@ -206,5 +206,103 @@ describe('Server-owned curriculum version selection',()=>{
     delete db.studentProfiles[0].curriculumId;
     expect((await profile()).body.data.curriculum.id).toBe(newer.id);
     expect((await request(app).get('/api/curriculum/'+old.id+'/full').set('Authorization',auth)).status).toBe(404);
+  });
+});
+
+describe('End-to-end curriculum version lifecycle through authenticated APIs',()=>{
+  function fixture(){
+    // Isolate every collection touched by the publish and profile endpoints.
+    db.data=structuredClone(db.data);
+    const old=db.curricula[0];
+    const p=db.studentProfiles[0];
+    // Ensure the exact source hierarchy is active for profile writes, including minimal seed fixtures.
+    const add=(rows:any[],id:string,fields:object)=>{
+      const row=rows.find(item=>item.id===id);
+      if(row)Object.assign(row,fields,{active:true});
+      else rows.push({id,...fields,active:true});
+    };
+    add(db.universities,old.universityId,{name:'Synthetic university'});
+    add(db.campuses,old.campusId,{universityId:old.universityId});
+    add(db.degreeLevels,old.degreeLevelId,{});
+    add(db.majors,old.majorId,{degreeLevelId:old.degreeLevelId});
+    add(db.entryYears,old.entryYearId,{});
+    db.academicTerms[0].active=true;
+    const source=db.curriculumCourses.find(row=>row.curriculumId===old.id&&row.active!==false&&!row.trackId&&
+      db.courses.some(course=>course.id===row.courseId&&course.active));
+    if(!source)throw Error('Missing active common assignment');
+    const next={...old,id:'synthetic-lifecycle-draft',version:'lifecycle-v2',status:'draft' as const};
+    db.curricula.push(next);
+    db.curriculumCourses.push({...source,id:'synthetic-lifecycle-link',curriculumId:next.id});
+    db.data.demandSurveys=[];
+    const manager:User={id:'synthetic-lifecycle-manager',name:'Synthetic manager',mobile:'09900009812',
+      roles:['admin'],permissions:['curriculum.manage'],createdAt:new Date().toISOString()};
+    const newcomer:User={id:'synthetic-lifecycle-newcomer',name:'Synthetic newcomer',mobile:'09900009813',
+      roles:['student'],createdAt:new Date().toISOString()};
+    db.users.push(manager,newcomer);
+    const managerAuth='Bearer '+generateToken(manager),newAuth='Bearer '+generateToken(newcomer);
+    const update=(body:object,token=auth)=>request(app).put('/api/student/profile').set('Authorization',token).send(body);
+    const read=(token=auth)=>request(app).get('/api/student/profile').set('Authorization',token);
+    const pin=(body:object)=>request(app).post('/api/curriculum/'+old.id+'/pin-legacy-profiles').set('Authorization',managerAuth).send(body);
+    const replace=()=>request(app).put('/api/curriculum/'+next.id).set('Authorization',managerAuth)
+      .send({status:'active',replaceActiveId:old.id,retainExistingPins:true});
+    return {old,next,p,newAuth,newcomer,update,read,pin,replace};
+  }
+  it('pins a legacy record, replaces its default, and retains old eligibility while a new profile receives the new chart',async()=>{
+    const f=fixture();
+    const before=await evaluate();
+    expect(before.status).toBe(200);
+    expect((await f.replace()).status).toBe(409);
+    const preview=await f.pin({mode:'preview'});
+    expect(preview.status).toBe(200);
+    expect(preview.body.data.pending).toBe(1);
+    expect((await f.pin({mode:'apply',expectedPlan:preview.body.data.plan})).status).toBe(200);
+    expect((await f.replace()).status).toBe(200);
+    const edited=await f.update({previousTermGpa:15,curriculumId:f.next.id});
+    expect(edited.status).toBe(200);
+    expect(edited.body.data.curriculumId).toBe(f.old.id);
+    expect((await f.read()).body.data.curriculum.id).toBe(f.old.id);
+    const after=await evaluate();
+    expect(after.status).toBe(200);
+    expect(after.body.data.context.curriculum.id).toBe(f.old.id);
+    expect(after.body.data.academicLimits.totalCurriculumUnits).toBe(before.body.data.academicLimits.totalCurriculumUnits);
+    const created=await f.update({universityId:f.old.universityId,campusId:f.old.campusId,degreeLevelId:f.old.degreeLevelId,
+      majorId:f.old.majorId,entryYearId:f.old.entryYearId,currentTermId:f.p.currentTermId,curriculumId:f.old.id},f.newAuth);
+    expect(created.status).toBe(200);
+    expect(created.body.data.curriculumId).toBe(f.next.id);
+    const newEvaluation=await request(app).post('/api/eligibility/evaluate').set('Authorization',f.newAuth).send({});
+    expect(newEvaluation.status).toBe(200);
+    expect(newEvaluation.body.data.context.curriculum.id).toBe(f.next.id);
+    expect((await request(app).get('/api/curriculum/'+f.old.id+'/full').set('Authorization',f.newAuth)).status).toBe(404);
+  });
+  it('preserves server-managed final-semester policy and student number on partial edits',async()=>{
+    const f=fixture();
+    Object.assign(f.p,{curriculumId:f.old.id,studentNumber:'synthetic-number',provinceId:'synthetic-province',
+      isFinalSemesterOverride:true,finalSemesterNotes:'Reviewed synthetic exception'});
+    const edited=await f.update({previousTermGpa:17,isFinalSemesterOverride:false,finalSemesterNotes:'spoofed',curriculumId:f.next.id});
+    expect(edited.status).toBe(200);
+    expect(edited.body.data).toMatchObject({curriculumId:f.old.id,studentNumber:'synthetic-number',provinceId:'synthetic-province',
+      isFinalSemesterOverride:true,finalSemesterNotes:'Reviewed synthetic exception'});
+  });
+  it('does not silently repair an invalid pin or choose from ambiguous active versions',async()=>{
+    const f=fixture();
+    f.p.curriculumId='missing-version';
+    expect((await f.update({previousTermGpa:16,curriculumId:f.old.id})).body.data.curriculumId).toBe('missing-version');
+    expect((await f.read()).body.data.curriculum).toBeNull();
+    f.next.status='active';
+    const newProfile=await f.update({universityId:f.old.universityId,campusId:f.old.campusId,degreeLevelId:f.old.degreeLevelId,
+      majorId:f.old.majorId,entryYearId:f.old.entryYearId,currentTermId:f.p.currentTermId},f.newAuth);
+    expect(newProfile.status).toBe(200);
+    expect(newProfile.body.data.curriculumId).toBeUndefined();
+    expect((await f.read(f.newAuth)).body.data.curriculum).toBeNull();
+  });
+  it('preserves the prior profile when a partial update fails to save',async()=>{
+    const f=fixture();
+    f.p.curriculumId=f.old.id;
+    const before=structuredClone(db.studentProfiles);
+    vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('synthetic private disk failure');});
+    const result=await f.update({previousTermGpa:18});
+    expect(result.status).toBe(500);
+    expect(JSON.stringify(result.body)).not.toContain('synthetic private disk failure');
+    expect(db.studentProfiles).toEqual(before);
   });
 });
