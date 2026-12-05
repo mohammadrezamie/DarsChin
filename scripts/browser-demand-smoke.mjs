@@ -389,6 +389,16 @@ try{
   await trackFilter.selectOption('undeclared');
   await firstName.waitFor();
   assert.equal(await secondName.count(),0);
+  await privateReport.getByRole('button',{name:'پاک‌کردن همهٔ فیلترها',exact:true}).click();
+  await firstName.waitFor();await secondName.waitFor();
+  const search=privateReport.getByRole('searchbox',{name:'نام یا شماره دانشجویی'});
+  await search.fill('۱۴۰۵۰۰۰۰۰۱');
+  assert.equal(await secondName.count(),1,'Unsubmitted search must not change disclosed rows');
+  await privateReport.getByRole('button',{name:'جست‌وجو',exact:true}).click();
+  await firstName.waitFor();
+  await secondName.waitFor({state:'hidden'});
+  await privateReport.getByRole('button',{name:'پاک‌کردن همهٔ فیلترها',exact:true}).click();
+  await secondName.waitFor();
   await privateReport.getByRole('button',{name:'بستن گزارش خصوصی',exact:true}).click();
   assert.equal(await firstName.count(),0);
   assert(await showPrivate.evaluate(el=>el===document.activeElement));

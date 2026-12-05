@@ -1,15 +1,15 @@
-import { previewDemandAudience } from '../domain/demand-cohort-charts';
+import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
 import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
 import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '../domain/teacher-ratings';
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
-import type { Curriculum, CurriculumCourse } from '../types';
+import type { Curriculum, CurriculumCourse, EntryYear } from '../types';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
 import { readDependencySources } from '../domain/course-dependency-insights';
 import { demandDependencyReport } from '../domain/demand-dependency';
-import { summarizeDemand, surveyAppliesToProfile, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
+import { summarizeDemand, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
 import { parseDemandQuestions, validateDemandAnswers } from '../domain/demand-form';
 import type { DemandSurvey, DemandResponse } from '../types';
 import type { AcademicRule } from '../types';
@@ -272,7 +272,8 @@ function demoChart(s:DemoStore):Curriculum|null{
   return candidates.length===1?candidates[0]:null;
 }
 function demoSurveyApplies(s:DemoStore,survey:DemandSurvey):boolean{
-  return surveyAppliesToProfile(survey,s.profile)&&(!survey.curriculumId||demoChart(s)?.id===survey.curriculumId);
+  return demandSurveyMatchesStudent(survey,s.profile,(s.collections['/api/curriculum']||[]) as Curriculum[],
+    (s.collections['/api/academic/entry-years']||[]) as EntryYear[]);
 }
 function demoDemandTracks(s:DemoStore,majorId:string){
   return activeDemandTrackIds(s.collections['/api/academic/tracks'].map(({id,majorId,active})=>({id,majorId,active})),majorId);
@@ -479,7 +480,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const args=new URL(endpoint,'https://demo.invalid').searchParams;
     const scope={universityId:university.id,campusId:campus.id,degreeLevelId:degree.id,majorId:major.id};
     if(Object.entries(scope).some(([field,id])=>args.get(field)!==id))return fail('حوزهٔ آزمایشی معتبر نیست.');
-    return good(previewDemandAudience(scope,s.collections['/api/curriculum'] as Curriculum[],
+    return good(previewDemandAudience(scope,(s.collections['/api/curriculum']||[]) as Curriculum[],
       [entryYear,entryYear1402], (s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],
       currentCourses(s),demoDemandTracks(s,scope.majorId))) as ApiResponse<T>;
   }
@@ -628,7 +629,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       return good(response) as ApiResponse<T>;
     }
     if(operation==='report' && method==='GET')return good({...summarizeDemand(survey,s.demandResponses),
-      dependency:demandDependencyReport(survey,s.collections['/api/curriculum'] as Curriculum[],
+      dependency:demandDependencyReport(survey,(s.collections['/api/curriculum']||[]) as Curriculum[],
         (s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],(s.collections['/api/curriculum/rules']||[]) as AcademicRule[],tracks)}) as ApiResponse<T>;
     if((operation==='participants'||operation==='participants/export')&&method==='POST'){
       const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));

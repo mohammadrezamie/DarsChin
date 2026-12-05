@@ -763,3 +763,8 @@ The owner directed that newly authored GitHub documentation, issues, PRs, and de
 ## Development continuation — December 5, 2026
 
 The owner requested continued development. The previous integration gate passed all 18 jobs on commit `595a9330`, but main advanced independently to `ab680b8aa5633f81275386c15a3dd6eb0e36c690`. The engineering choice is to port discrete, reviewed fixes onto current main rather than overwrite newer student-planner work. The first port protects curriculum assignment and prerequisite integrity; see [curriculum source architecture](MINISTRY_CURRICULUM_SOURCE_AND_IMPORT_FA.md) and issues #140, #141 and #152. Status: implemented on a short-lived review branch, pending a fresh gate. No production deployment or main modification is authorized by this record. New GitHub prose follows the December 2 English publication policy.
+
+
+## OWN-DEMAND-REPORT-INTEGRATION-20261206: Integrate verified roster with current main
+
+PR #293 has passed all four gates at c9e02ad, including the retried Firefox job. Integrate current main 1aa1245 while preserving its chart-binding ambiguity guard and API regression. Add explicit private roster search, clear-all filters, response timestamp, and browser coverage. No public student identities, production deployment, or multi-cohort publication. Exact integrated-head tests remain required before merge.

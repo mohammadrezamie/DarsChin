@@ -58,6 +58,8 @@ Demand validation rejects duplicate chart or admission-cohort records instead of
 
 Draft course edits and opening a survey use the same validated chart/choice binding. A chart conflict preserves the draft instead of writing new selections; each tested cohort binding accepts only its own active chart courses and matching thresholds. The live survey format is unchanged.
 
+For responses to chart-bound surveys, the single stored cohort and globally unique chart identity must still resolve. If an open survey has an ambiguous or inactive cohort, an invalid binding, or a duplicate chart identity, it accepts no new or edited response; the owner can still read their saved response. Students explicitly pinned to a valid archived chart retain the existing exact-version behavior. No-chart legacy forms retain their original scope rules. The isolated demo uses the same decision.
+
 The manager can compare admission-cohort charts within the selected academic scope before preparing a form. This read-only preview shows the distinct active chart and the number of catalog choices for general demand; multiple active chart versions are flagged rather than selected automatically. It does not expose students, count eligibility, create a survey, or enable multi-cohort submission.
 
 ## Separate request: versioned academic rules by scope
@@ -120,3 +122,8 @@ The manager report can export its currently displayed authorized aggregate as a 
 ## Integrated participant report enhancement (December 6, 2026)
 
 Issue #287: main acquired a separate participant report while PR #289 was in progress. This integration builds on the main implementation instead of introducing a duplicate panel. The POST path adds private name/number search, course and final-term filters, all-result cohort/declared-track counts, course-card drill-down and filtered CSV/XLSX. Export fetches freshly authorized, audited results with a 2,000-respondent limit; the browser builds literal-text spreadsheets without server file persistence. No real data used. Exact-head tests and merge remain pending; multi-survey and multi-cohort creation are separate work.
+
+
+### Integrated participant report search
+
+Explicitly submit name/number search instead of requesting a private report for every keystroke. Clear all filters with one action; selecting a cohort resets a stale track filter. Display the stored response revision time in Tehran time, with the original timestamp in exports. Preserve the current-main ambiguity guard for chart-bound submissions; saved responses remain readable by their owners.

@@ -14,6 +14,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
   const [track,setTrack]=useState('');
   const [page,setPage]=useState(1);
   const [query,setQuery]=useState('');
+  const [queryInput,setQueryInput]=useState('');
   const [course,setCourse]=useState('');
   const [graduation,setGraduation]=useState<''|'YES'|'NO'|'UNKNOWN'>('');
   const [exporting,setExporting]=useState(false);
@@ -28,7 +29,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
   const trigger=useRef<HTMLButtonElement>(null);
   const panel=useRef<HTMLElement>(null);
 
-  useEffect(()=>{if(shortcut){setOpen(true);setCourse(shortcut.id);setQuery('');setCohort('');setTrack('');setGraduation('');setPage(1);}},[shortcut]);
+  useEffect(()=>{if(shortcut){setOpen(true);setCourse(shortcut.id);setQuery('');setQueryInput('');setCohort('');setTrack('');setGraduation('');setPage(1);}},[shortcut]);
   useEffect(()=>()=>{exportRequest.current?.abort();},[]);
   useEffect(()=>{exportRequest.current?.abort();setExporting(false);setExportError('');},[requestKey,open]);
   const makeFilter=():DemandParticipantFilter=>({page,cohort:cohort||undefined,track:track.startsWith('track:')?track.slice(6):undefined,trackState:track==='undeclared'?'undeclared':undefined,query:query.trim()||undefined,course:course||undefined,graduation:graduation||undefined});
@@ -52,7 +53,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
   useEffect(()=>{ if(open)panel.current?.focus(); },[open]);
 
   const close=()=>{
-    active.current=null;exportRequest.current?.abort();setQuery('');setCourse('');setGraduation('');
+    active.current=null;exportRequest.current?.abort();setQuery('');setQueryInput('');setCourse('');setGraduation('');
     setOpen(false);setCohort('');setTrack('');setPage(1);setOptions(undefined);setResult(undefined);
     trigger.current?.focus();
   };
@@ -79,10 +80,11 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
       onClick={()=>open?close():setOpen(true)}>{open?'بستن گزارش خصوصی':'مشاهدهٔ اسامی و درس‌های درخواستی'}</button>
     {open&&<>
       <div className="flex flex-wrap gap-3">
-        <label className="grid gap-1 text-sm">نام یا شماره دانشجویی<input className={control} type="search" maxLength={120} value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/></label>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();setQuery(queryInput.trim());setPage(1);}}><label className="grid gap-1 text-sm">نام یا شماره دانشجویی<input className={control} type="search" maxLength={120} value={queryInput} onChange={e=>setQueryInput(e.target.value)}/></label><button type="submit" className={control}>جست‌وجو</button></form>
         <label className="grid gap-1 text-sm">درس درخواستی<select className={control} value={course} onChange={e=>{setCourse(e.target.value);setPage(1);}}><option value="">همه دروس</option>{courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="grid gap-1 text-sm">ترم آخر<select className={control} value={graduation} onChange={e=>{setGraduation(e.target.value as typeof graduation);setPage(1);}}><option value="">همه</option><option value="YES">بله</option><option value="NO">خیر</option><option value="UNKNOWN">نامشخص</option></select></label>
       </div>
+      <button type="button" className={control} onClick={()=>{setQuery('');setQueryInput('');setCohort('');setTrack('');setCourse('');setGraduation('');setPage(1);}}>پاک‌کردن همهٔ فیلترها</button>
       {options&&<div className="flex flex-wrap gap-3">
         <div className="grid gap-1 text-sm"><label htmlFor={filterId+'-cohort'}>ورودی</label>
           <select id={filterId+'-cohort'} className={control} value={cohort} onChange={e=>{setCohort(e.target.value);setTrack('');setPage(1);}}>
@@ -113,7 +115,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
           {[...new Set(data.groups.map(g=>g.cohortId))].map(id=>{
             const groups=data.groups.filter(g=>g.cohortId===id);
             return <div key={id} className="rounded-xl border p-3 dark:border-slate-700">
-              <button type="button" className={control} onClick={()=>{setCohort(id);setPage(1);}}>ورودی {groups[0].cohortLabel} · {groups.reduce((n,g)=>n+g.count,0).toLocaleString('fa-IR')} نفر</button>
+              <button type="button" className={control} onClick={()=>{setCohort(id);setTrack('');setPage(1);}}>ورودی {groups[0].cohortLabel} · {groups.reduce((n,g)=>n+g.count,0).toLocaleString('fa-IR')} نفر</button>
               <div className="mt-2 flex flex-wrap gap-2">{groups.map(g=><button type="button" className={control} key={g.trackId||'undeclared'} onClick={()=>{setCohort(id);setTrack(g.trackId?'track:'+g.trackId:'undeclared');setPage(1);}}>{g.trackLabel||'بدون گرایش رسمی'} · {g.count.toLocaleString('fa-IR')} نفر</button>)}</div>
             </div>;
           })}
@@ -123,6 +125,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
           <p className="font-bold">{row.studentName} · <bdi>{row.studentNumber}</bdi></p>
           <p className="text-sm">ورودی {row.cohortLabel} · {row.declaredTrackLabel??'بدون گرایش رسمی'}</p>
           <p className="text-sm">ترم آخر: {positive[row.anticipatedGraduation]??'نامشخص'}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300">آخرین ویرایش: <time dateTime={row.updatedAt}>{Number.isFinite(Date.parse(row.updatedAt))?new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(row.updatedAt)):'نامشخص'}</time></p>
           <p className="mt-2 text-sm font-bold">درس‌های درخواستی</p>
           {row.courses.length?<ul className="list-inside list-disc text-sm">
             {row.courses.map((course,j)=><li key={j}>{course.name} · <bdi>{course.code}</bdi></li>)}
