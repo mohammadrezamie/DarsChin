@@ -298,3 +298,24 @@ describe('Catalogue restore preserves published chart content',()=>{
     expect(restored.curriculumCourses.find(row=>row.id==='cc1')?.suggestedSemester).toBe(2);
   });
 });
+
+describe('Catalogue restore protects shared academic course fields',()=>{
+  it('rejects indirect changes to published course definitions but permits descriptive and unrelated edits',()=>{
+    const current=fixture();
+    Object.assign(current.curricula[0],{status:'active',version:'v1'});
+    Object.assign(current.courses[0],{code:'SYN-CODE',name:'Synthetic course',units:3,practicalUnits:0,
+      category:'تخصصی',active:true,isExtraUnit:false});
+    const course=current.courses[0];
+    const original=structuredClone(current);
+    for(const changes of [{units:4},{practicalUnits:1},{category:'عمومی'},{active:false},{isExtraUnit:true},
+      {code:'DIFFERENT'},{alternateCodes:['new-alias']}]){
+      expect(()=>prepareCatalogRestore(current,{...uploaded(current),courses:[{...course,...changes}]}))
+        .toThrow(InvalidCatalogBackupError);
+    }
+    const result=prepareCatalogRestore(current,{...uploaded(current),courses:[
+      {...course,name:'Corrected title',description:'Corrected description'},{id:'independent-course',units:5},
+    ]});
+    expect(result.courses[0].name).toBe('Corrected title');
+    expect(current).toEqual(original);
+  });
+});
