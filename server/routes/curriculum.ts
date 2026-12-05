@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, requireAdmin, requirePermission, type AuthenticatedRequest } from '../middleware/auth';
 import { extractSourceCourseIds } from '../../src/utils/academic';
+import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval } from '../../src/domain/curriculum-rule-scope';
 import { analyzeCurriculumDependencies, readDependencySources } from '../../src/domain/course-dependency-insights';
 import { validate } from '../middleware/validate';
@@ -40,10 +41,14 @@ curriculumRouter.get('/', optionalIdentity, (req: AuthenticatedRequest, res) => 
 
 curriculumRouter.get('/:id/full', optionalIdentity, (req: AuthenticatedRequest, res) => {
   const curriculum = db.curricula.find((c) => c.id === req.params.id);
-  if (!curriculum || (curriculum.status !== 'active' && !canSeeUnpublished(req))) {
+  const profile=req.user?db.studentProfiles.find(p=>p.userId===req.user!.id):undefined;
+  const pinned=curriculum?.status==='archived' && profile?.curriculumId===curriculum.id &&
+    studentCurriculumCandidates(profile,db.curricula).length===1;
+  if (!curriculum || (curriculum.status !== 'active' && !canSeeUnpublished(req) && !pinned)) {
     return res.status(404).json({ success: false, error: 'چارت درسی یافت نشد.' });
   }
 
+  if(curriculum.status!=='active')res.setHeader('Cache-Control','private, no-store');
   const assignedCourses = db.curriculumCourses.filter((cc) => cc.curriculumId === curriculum.id);
   const prereqs = db.academicRules.filter((pr) => pr.curriculumId === curriculum.id && pr.relationshipType === 'PREREQUISITE');
   const coreqs = db.academicRules.filter((cr) => cr.curriculumId === curriculum.id && cr.relationshipType === 'COREQUISITE');

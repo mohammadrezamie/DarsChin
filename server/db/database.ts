@@ -9,6 +9,7 @@ import { getInitialSeedData } from './seed';
 import path from 'path';
 import { assertExistingDatabasePresent, readPersistedJson, writeDurableJson } from './durable-json';
 import { resolveBootstrapRoot } from './root-identity';
+import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { prepareCatalogRestore } from './catalog-restore';
 import {
   User,
@@ -430,14 +431,7 @@ this.isInitialized = true;
     // Limits and graduation progress must use the same *verified* academic
     // cohort as eligibility and student planning. Never substitute the first
     // chart or sum every possible track as though the student had chosen it.
-    const matches = this.curricula.filter(c =>
-      c.status === 'active' &&
-      c.universityId === profile.universityId &&
-      c.campusId === profile.campusId &&
-      c.degreeLevelId === profile.degreeLevelId &&
-      c.majorId === profile.majorId &&
-      c.entryYearId === profile.entryYearId
-    );
+    const matches = studentCurriculumCandidates(profile,this.curricula);
     const curriculumId = matches.length === 1 ? matches[0].id : '';
     const currCourses = this.curriculumCourses.filter(cc =>
       cc.curriculumId === curriculumId && cc.active !== false &&

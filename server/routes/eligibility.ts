@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth';
+import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { resolveActiveStudentTerm } from '../utils/student-term';
 import { evaluateStudentEligibility } from '../../src/domain/eligibility-engine';
 import { generateCourseRecommendations } from '../../src/domain/recommendation-engine';
@@ -45,14 +46,7 @@ eligibilityRouter.post('/evaluate', authenticate, (req: AuthenticatedRequest, re
     // Find student's curriculum
     // Never silently substitute another student's curriculum. A published
     // academic chart belongs to one complete campus/degree/major/entry cohort.
-    const curricula = db.curricula.filter((c) =>
-      c.status === 'active' &&
-      c.universityId === profile.universityId &&
-      c.campusId === profile.campusId &&
-      c.degreeLevelId === profile.degreeLevelId &&
-      c.majorId === profile.majorId &&
-      c.entryYearId === profile.entryYearId
-    );
+    const curricula = studentCurriculumCandidates(profile,db.curricula);
 
     if (curricula.length !== 1) {
       return res.status(curricula.length > 1 ? 409 : 400).json({
