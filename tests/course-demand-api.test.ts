@@ -392,6 +392,34 @@ describe('department course-demand workflow',()=>{
       db.data.demandResponses=db.demandResponses.filter(r=>r!==staged&&r!==inconsistent);
     }
   });
+  it('aggregates only authorized published same-term surveys without exposing or double-counting accounts',async()=>{
+    const anchor=db.demandSurveys.find(s=>s.id===id)!;
+    const saved=db.demandResponses.find(r=>r.surveyId===id)!;
+    const second={...anchor,id:'aggregate-second-fixture',status:'CLOSED' as const};
+    const foreign={...second,id:'aggregate-foreign-fixture',campusId:'outside-scope'};
+    const otherTerm={...second,id:'aggregate-other-term',targetTermId:'other-term'};
+    const repeated={...saved,id:'aggregate-repeat',surveyId:second.id};
+    db.demandSurveys.push(second,foreign,otherTerm);db.demandResponses.push(repeated);
+    const endpoint='/api/demand/surveys/'+id+'/aggregate';
+    try{
+      const payload={surveyIds:[id,second.id]};
+      const run=(token:string,body:unknown)=>request(app).post(endpoint).set('Authorization',token).send(body);
+      const manager=db.users.find(u=>u.id===userIds[0])!,permissions=manager.permissions;
+      manager.permissions=['demand.manage'];
+      try{
+        const result=await run(auth.manager,payload);
+        expect(result.status).toBe(200);expect(result.headers['cache-control']).toBe('private, no-store');
+        expect(result.body.data.participantCount).toBe(1);expect(result.body.data.submittedResponseCount).toBe(2);
+        expect(result.text).not.toContain(saved.studentNumber);expect(result.text).not.toContain(saved.userId);
+        for(const denied of [{surveyIds:[id,foreign.id]},{surveyIds:[id,otherTerm.id]},{surveyIds:[id,id]},{surveyIds:[id,'missing']}])expect((await run(auth.manager,denied)).status).toBe(403);
+        expect((await run(auth.student,payload)).status).toBe(403);
+        expect((await run(auth.outsider,payload)).status).toBe(403);
+      }finally{manager.permissions=permissions;}
+    }finally{
+      db.data.demandSurveys=db.demandSurveys.filter(s=>s!==second&&s!==foreign&&s!==otherTerm);
+      db.data.demandResponses=db.demandResponses.filter(r=>r!==repeated);
+    }
+  });
   it('rejects editing once the manager closes the survey, without losing history',async()=>{
     const closed=await request(app).put(`/api/demand/surveys/${id}/status`).set('Authorization',auth.manager).send({status:'CLOSED'});
     expect(closed.status).toBe(200);

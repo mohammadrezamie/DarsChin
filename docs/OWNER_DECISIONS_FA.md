@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-DEMAND-AGGREGATE-20261206: Same-term cross-survey reporting
+
+Follow-up to #154 and #287 after PR #293 merged (3b82df9). Build a scoped read-only aggregate across explicitly chosen published forms of the same term and academic scope, deduplicate account/course demand, preserve ambiguous historical cohorts separately, return aggregate-only data, and keep publication per cohort unchanged. No production deployment. Exact-head tests pending.
+
 ## OWN-DEMAND-ROSTER-20261205: Identifiable demand roster
 
 Owner requested individual student course demand with admission cohort and official specialization breakdown. [Issue #287](https://github.com/mohammadrezamie/DarsChin/issues/287), P0. Main received a participant report in parallel with PR #289. The integrated successor extends the existing panel with combined filters, full-result group counts, course drill-down and audited filtered CSV/XLSX. Pending exact-head tests, review and release; no deployment. Multi-cohort creation and cross-survey reporting remain open.

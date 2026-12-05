@@ -127,3 +127,8 @@ Issue #287: main acquired a separate participant report while PR #289 was in pro
 ### Integrated participant report search
 
 Explicitly submit name/number search instead of requesting a private report for every keystroke. Clear all filters with one action; selecting a cohort resets a stale track filter. Display the stored response revision time in Tehran time, with the original timestamp in exports. Preserve the current-main ambiguity guard for chart-bound submissions; saved responses remain readable by their owners.
+
+
+## Same-term cross-survey aggregate
+
+A scoped manager may select 2–20 published surveys from one exact university/campus/degree/major/term. Authorization is checked on every selected survey before processing. Count unique internal accounts; retain latest valid response per account and survey, then union requested course IDs across forms. Do not equate student-entered numbers with verified identity. Historical cohort disagreement is assigned to a separate ambiguous bucket, not counted in two cohorts. Return only counts and catalog/survey identifiers, no identities or answers; do not sum thresholds, invent eligibility denominators or infer enrollment. Read-only, no persistence, no export yet. Multi-cohort publication remains separate. Domain and API tests added; browser and exact-head validation pending.
