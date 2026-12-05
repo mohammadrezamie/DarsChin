@@ -83,6 +83,21 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     expect(result.unverifiedTimeCourseIds).toEqual([]);
   });
 
+  it('identifies when every verified group for a requested course clashes with saved groups', () => {
+    const saved = mk('kept', 'project', 'شنبه', '09:00', '10:00', '۱۴۰۵/۱۱/۱۰ - ۰۸:۰۰');
+    const badClass = mk('class-clash', 'math', 'شنبه', '08:30', '09:30');
+    const badExam = mk('exam-clash', 'math', 'یکشنبه', '08:00', '09:30', '1405-11-10T08:00:00');
+    const params = { ...base, chosenCourseIds: ['math'], selectedOfferingIds: ['kept'] };
+    const blocked = suggestSmartSchedules({ ...params, evaluations: [saved, badClass, badExam] });
+    expect(blocked.options).toEqual([]);
+    expect(blocked.retainedClashCourseIds).toEqual(['math']);
+    expect(blocked.missingCourseIds).toEqual([]);
+    expect(blocked.unverifiedTimeCourseIds).toEqual([]);
+    const unverified = suggestSmartSchedules({ ...params, evaluations: [saved, mk('unknown', 'math', '', '', '')] });
+    expect(unverified.retainedClashCourseIds).toEqual([]);
+    expect(unverified.unverifiedTimeCourseIds).toEqual(['math']);
+  });
+
   it('reports unverified retained groups without rejecting compatible proposals', () => {
     const unknownClass = mk('kept-class', 'project', '', '', '', '1405-11-10T08:01:00');
     const unknownExam = mk('kept-exam', 'seminar', 'چهارشنبه', '10:00', '11:00', '1405-11-10');
