@@ -85,6 +85,37 @@ describe('department course-demand workflow',()=>{
     expect(created.status).toBe(201);id=created.body.data.id;createdSurveyIds.push(id);
     expect(created.body.data.status).toBe('DRAFT');
   });
+  it('compares demand-window instants rather than fractional ISO spelling', async () => {
+    const chart = db.curricula.find(c => c.id === 'test-demand-curriculum')!;
+    const start = '2030-10-01T10:00:00Z';
+    const end = '2030-10-01T10:00:00.500Z';
+    const draft = {title:'Demand window fixture', description:'', questions:[]};
+    const payload={...draft, targetTermId:termId, universityId:chart.universityId,
+      campusId:chart.campusId, degreeLevelId:chart.degreeLevelId, majorId:chart.majorId,
+      curriculumId:chart.id, entryYearIds:[chart.entryYearId], courseIds:[courseId]};
+    const create=(startsAt:string,endsAt:string)=>request(app).post('/api/demand/surveys')
+      .set('Authorization',auth.manager).send({...payload,startsAt,endsAt});
+    for(const bounds of [[start,end,201],[end,start,400],[start,'2030-10-01T10:00:00.000Z',400]] as const) {
+      const result = await create(bounds[0],bounds[1]);
+      if(result.status===201)createdSurveyIds.push(result.body.data.id);
+      expect(result.status).toBe(bounds[2]);
+    }
+    const created=await create('2030-10-01T09:00:00Z',end);
+    expect(created.status).toBe(201);
+    const draftId=created.body.data.id;
+    createdSurveyIds.push(draftId);
+    const patch=(patch:Record<string,string|null>)=>request(app).put(`/api/demand/surveys/${draftId}/draft`)
+      .set('Authorization',auth.manager).send({...draft,...patch});
+    const edited=await patch({startsAt:start});
+    expect(edited.status).toBe(200);
+    expect(edited.body.data).toMatchObject({startsAt:start,endsAt:end});
+    expect((await patch({endsAt:'2030-10-01T10:00:00.000Z'})).status).toBe(400);
+    expect(db.demandSurveys.find(s=>s.id===draftId)).toMatchObject({startsAt:start,endsAt:end});
+    const cleared=await patch({startsAt:null});
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.data.startsAt).toBeUndefined();
+    expect(cleared.body.data.endsAt).toBe(end);
+  });
   it('rejects a cohort identifier that belongs to a different entry-year chart', async () => {
     const chart = db.curricula.find(c => c.id === 'test-demand-curriculum')!;
     const anotherYear = db.entryYears.find(y => y.id !== chart.entryYearId);

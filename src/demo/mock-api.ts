@@ -5,7 +5,7 @@ import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErr
 import type { Curriculum, CurriculumCourse } from '../types';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
 import { readDependencySources } from '../domain/course-dependency-insights';
-import { summarizeDemand, surveyAppliesToProfile, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv } from '../domain/course-demand';
+import { summarizeDemand, surveyAppliesToProfile, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
 import { parseDemandQuestions, validateDemandAnswers } from '../domain/demand-form';
 import type { DemandSurvey, DemandResponse } from '../types';
 import type { AcademicRule } from '../types';
@@ -498,7 +498,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     }
     const checkedQuestions=parseDemandQuestions(data.questions);
     if(!checkedQuestions.ok)return fail(checkedQuestions.error||'سؤال‌های فرم نمونه معتبر نیستند.');
-    if(data.startsAt&&data.endsAt&&data.startsAt>=data.endsAt)
+    if(!validDemandWindow(data.startsAt,data.endsAt))
       return fail('پایان فرم باید پس از شروع باشد.');
     // Match the typed real survey schema; never persist an unchecked body spread.
     const currentTime = now();
@@ -538,7 +538,9 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       if(!checked.ok||typeof data.title!=='string'||data.title.trim().length<5||
         data.title.length>160||typeof data.description!=='string'||data.description.length>1000)
         return fail(checked.error||'ویرایش پیش‌نویس معتبر نیست.');
-      if(data.startsAt&&data.endsAt&&data.startsAt>=data.endsAt)
+      const startsAt = data.startsAt === undefined ? survey.startsAt : data.startsAt ?? undefined;
+      const endsAt = data.endsAt === undefined ? survey.endsAt : data.endsAt ?? undefined;
+      if(!validDemandWindow(startsAt,endsAt))
         return fail('بازهٔ زمانی معتبر نیست.');
       if(data.courseIds!==undefined||data.recommendedMinimumByCourse!==undefined){
         const chart=s.collections['/api/curriculum'].find(c=>c.id===survey.curriculumId);
@@ -564,8 +566,8 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       if(data.courseIds){survey.courseIds=[...data.courseIds];
         survey.recommendedMinimumByCourse={...data.recommendedMinimumByCourse};}
       if(data.targetTermId)survey.targetTermId=data.targetTermId;
-      survey.startsAt=typeof data.startsAt==='string'?data.startsAt:undefined;
-      survey.endsAt=typeof data.endsAt==='string'?data.endsAt:undefined;
+      survey.startsAt=startsAt;
+      survey.endsAt=endsAt;
       survey.updatedAt=now();saveStore(s);return good(survey) as ApiResponse<T>;
     }
     if(operation==='status' && method==='PUT'){
