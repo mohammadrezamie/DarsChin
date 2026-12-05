@@ -106,7 +106,25 @@ try{
     else await page.getByRole('button',{name:mode==='dark'?'حالت شب':'حالت روز',exact:true}).click();
     await page.waitForFunction(value=>document.documentElement.classList.contains('dark')===(value==='dark'),mode);
   };
+  const checkPalette=async(mode)=>{
+    const actual=await page.evaluate(()=>{
+      const styles=getComputedStyle(document.documentElement);
+      const token=name=>styles.getPropertyValue(name).trim().toLowerCase();
+      return {canvas:token('--dc-canvas'),surface:token('--darschin-surface'),text:token('--darschin-text'),
+        muted:token('--darschin-muted'),brand:token('--darschin-brand'),
+        background:getComputedStyle(document.body).backgroundImage,
+        meta:document.querySelector('meta[name="theme-color"]')?.getAttribute('content')};
+    });
+    const dark=mode==='dark';
+    assert.equal(actual.canvas,dark?'#171c24':'#f5f7fa');
+    assert.equal(actual.surface,dark?'#222a36':'#ffffff');
+    assert.equal(actual.brand,dark?'#9fbce4':'#2455a6');
+    assert.equal(actual.background,'none');
+    assert.equal(actual.meta,actual.canvas);
+    report.checks.push(mode+' neutral palette and browser chrome verified');
+  };
   await selectTheme('dark');
+  await checkPalette('dark');
   await layout('Dark landing');
   await screenshot('01b-landing-dark');
   await page.reload({waitUntil:'domcontentloaded'});
@@ -114,6 +132,7 @@ try{
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark')&&localStorage.getItem('darschyn_theme_mode')==='dark');
   report.checks.push('Dark theme persists after reload');
   await selectTheme('light');
+  await checkPalette('light');
   report.checks.push('Explicit light theme restored');
   if(mobile){
     await page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true}).click();

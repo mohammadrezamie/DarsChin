@@ -54,3 +54,8 @@
 - preview روی SHA دقیق، ۳۲۰/۳۹۰/۷۶۸/۱۴۴۰، روز/شب، مرورگر موبایل و کاهش حرکت؛ تأیید بصری مالک پیش از ادعای تکمیل.
 
 **مرز فعلی:** این سند نیازمندی و طراحی محتواست؛ هنوز لندینگ در این PR تغییر نکرده و نمونه‌های فایل مالک دریافت نشده‌اند.
+
+
+## December 6, 2026 — visual comfort correction
+
+Owner feedback (#294) supersedes the earlier strict palette requirement: university blue is an accent, not a restriction. The proposed implementation uses a neutral light canvas `#F5F7FA`, white surfaces, graphite dark canvas `#171C24`, elevated dark surfaces `#222A36`, subdued text and a muted blue accent. Remove the conflicting jade/saffron gradients and unnecessary glow. Semantic success, warning and error colors remain independent. Existing legacy teal brand utilities map to blue to keep shared screens coherent; review any exceptional categorical uses. Browser chrome, app shell and PWA metadata use the same palette. Core text contrast and rendered theme checks are included; full component-level visual/contrast review and owner acceptance remain open. No live deployment is claimed.

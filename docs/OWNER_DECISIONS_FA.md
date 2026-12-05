@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VISUAL-COMFORT-20261206: Comfortable light and dark themes
+
+Owner reported that both themes are unpleasant and the dark theme causes eye discomfort. University blue is a reference, not a restriction: use an understated, modern visual language with neutral backgrounds, limited accents, clear hierarchy and restrained decoration. P0 for v1.0; [Issue #294](https://github.com/mohammadrezamie/DarsChin/issues/294). First implementation replaces conflicting jade/saffron styling, aligns legacy brand utilities and browser chrome, and adds token/preview regression checks. Pending exact-SHA visual review and individual component contrast audit; no deployment. Supersedes the previous fixed jade/saffron palette; earlier decisions are retained as history.
+
 ## OWN-GITHUB-PUBLICATION-20261202: English GitHub authoring
 
 The owner directed that newly authored GitHub documentation, issues, PRs, and development records be English. This updates the previous GitHub language rule without changing the Persian application, fixtures, or historical source text. The [publication policy](GITHUB_PUBLICATION_LANGUAGE.md) defines the staged migration and retained checks. Status: first transition batch proposed for review; legacy documents remain tracked for migration.
