@@ -328,7 +328,7 @@ adminRouter.get('/students/:userId/equivalence-context',authenticate,requireSupe
       if(!parsed.success){invalidHistoryCount++;continue;}
       if(history.length<100){
         const {plan,...review}=parsed.data;
-        history.push({id:audit.id,createdAt:audit.createdAt,...review});
+        history.push({id:'review-'+createHash('sha256').update(audit.id).digest('hex'),createdAt:audit.createdAt,...review});
       }
     }catch{invalidHistoryCount++;}
   }
