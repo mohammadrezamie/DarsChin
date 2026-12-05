@@ -3,10 +3,10 @@
 // ============================================================================
 
 import { Router, type RequestHandler } from 'express';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, requireAdmin, requirePermission, type AuthenticatedRequest } from '../middleware/auth';
-import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
+import { sameCurriculumScope, studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../../src/domain/curriculum-rule-scope';
 import { readDependencySources } from '../../src/domain/course-dependency-insights';
 import { validate } from '../middleware/validate';
@@ -223,6 +223,54 @@ curriculumRouter.post('/:id/clone', authenticate, requirePermission('curriculum.
   return res.status(201).json({
     success:true,data:{curriculum:clone,copiedCourses:courseCopies.length,copiedRules:ruleCopies.length},
   });
+});
+
+// Admin: Review and pin legacy profiles to the exact version they already resolve to.
+curriculumRouter.post('/:id/pin-legacy-profiles',authenticate,requirePermission('curriculum.manage'),(req,res)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  const chart=db.curricula.find(c=>c.id===req.params.id);
+  if(!chart)return res.status(404).json({success:false,error:'چارت یافت نشد.'});
+  const body=req.body||{};
+  if(typeof body!=='object'||Array.isArray(body)||
+    Object.keys(body).some(key=>!['mode','expectedPlan'].includes(key))||
+    !['preview','apply'].includes(body.mode)||
+    (body.mode==='preview'&&body.expectedPlan!==undefined)||
+    (body.mode==='apply'&&(typeof body.expectedPlan!=='string'||!/^[a-f0-9]{64}$/.test(body.expectedPlan)))){
+    return res.status(400).json({success:false,error:'درخواست بررسی یا تأیید تثبیت نسخه معتبر نیست.'});
+  }
+  const active=db.curricula.filter(c=>c.status==='active'&&sameCurriculumScope(c,chart));
+  if(chart.status!=='active'||active.length!==1||active[0].id!==chart.id){
+    return res.status(409).json({success:false,error:'تثبیت نسخه تنها برای چارت فعال یکتای همین حوزه مجاز است.'});
+  }
+  const profiles=db.studentProfiles.filter(profile=>sameCurriculumScope(profile,chart));
+  const pending=profiles.filter(profile=>profile.curriculumId==null);
+  const invalidPins=profiles.filter(profile=>profile.curriculumId!=null&&
+    studentCurriculumCandidates(profile,db.curricula).length!==1).length;
+  const duplicateProfiles=profiles.filter(profile=>db.studentProfiles.filter(row=>row.userId===profile.userId).length!==1).length;
+  const plan=createHash('sha256').update(JSON.stringify([
+    chart.id,chart.version,chart.universityId,chart.campusId,chart.degreeLevelId,chart.majorId,chart.entryYearId,
+    profiles.map(profile=>JSON.stringify([profile.userId,profile.curriculumId??null])).sort(),
+    invalidPins,duplicateProfiles,
+  ])).digest('hex');
+  const summary={curriculumId:chart.id,version:chart.version,pending:pending.length,
+    alreadyPinned:profiles.length-pending.length-invalidPins,invalidPins,duplicateProfiles,plan};
+  if(body.mode==='preview')return res.json({success:true,data:summary});
+  if(body.expectedPlan!==plan||invalidPins||duplicateProfiles){
+    return res.status(409).json({success:false,error:'اطلاعات پرونده‌ها تغییر کرده یا ناسازگار است؛ ابتدا پیش‌نمایش را دوباره بررسی کنید.'});
+  }
+  if(!pending.length)return res.json({success:true,data:{...summary,pinned:0}});
+  const selected=new Set(pending);
+  const updated=db.studentProfiles.map(profile=>selected.has(profile)?{...profile,curriculumId:chart.id}:profile);
+  const audit={
+    id:'audit-chart-pin-'+randomUUID(),adminId:(req as AuthenticatedRequest).user!.id,
+    action:'CURRICULUM_LEGACY_PROFILES_PINNED',entityType:'CURRICULUM',entityId:chart.id,
+    details:JSON.stringify({count:pending.length}),createdAt:new Date().toISOString(),
+  };
+  try{db.commitCurriculumProfilePins(updated,audit);}
+  catch{
+    return res.status(503).json({success:false,error:'تأیید ذخیره ممکن نبود؛ قبل از تلاش دوباره وضعیت فعلی را بررسی کنید.'});
+  }
+  return res.json({success:true,data:{...summary,pinned:pending.length}});
 });
 
 // Admin: Update Curriculum
