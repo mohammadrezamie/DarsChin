@@ -8,6 +8,7 @@ import { db } from '../db/database';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth';
 import { StudentAcademicProfile, StudentPassedCourse, StudentPlan } from '../../src/types';
 import { evaluateStudentEligibility } from '../../src/domain/eligibility-engine';
+import { sameCurriculumScope, studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { detectPlanConflicts } from '../../src/domain/plan-conflicts';
 import { validate } from '../middleware/validate';
 import { resolveActiveStudentTerm } from '../utils/student-term';
@@ -28,15 +29,7 @@ studentRouter.get('/profile', authenticate, (req: AuthenticatedRequest, res) => 
 
   // Never fall back to the first unrelated university/entry-year chart.
   // Academic recommendations and demand must share the student's exact scope.
-  const matchingCurricula = db.curricula.filter(
-    (c) =>
-      c.status === 'active' &&
-      c.universityId === profile!.universityId &&
-      c.campusId === profile!.campusId &&
-      c.degreeLevelId === profile!.degreeLevelId &&
-      c.majorId === profile!.majorId &&
-      c.entryYearId === profile!.entryYearId
-  );
+  const matchingCurricula = studentCurriculumCandidates(profile,db.curricula);
   // Multiple matching active chart versions require a manager to resolve the
   // collision; never pick an arbitrary active version for a student's report.
   res.setHeader('Cache-Control', 'private, no-store');
@@ -128,6 +121,14 @@ studentRouter.put('/profile', authenticate, validate(updateProfileSchema), (req:
     updatedAt: new Date().toISOString(),
   };
 
+  // Only the server chooses a version. An unchanged scope retains its existing pin,
+  // even when that version becomes unavailable; a deliberate scope change resolves anew.
+  if(existing && sameCurriculumScope(existing,updatedProfile) && existing.curriculumId!==undefined){
+    updatedProfile.curriculumId=existing.curriculumId;
+  }else{
+    const candidates=studentCurriculumCandidates(updatedProfile,db.curricula);
+    if(candidates.length===1)updatedProfile.curriculumId=candidates[0].id;
+  }
   const previousProfile = idx !== -1 ? db.studentProfiles[idx] : undefined;
   if (idx !== -1) {
     db.studentProfiles[idx] = updatedProfile;
@@ -314,10 +315,7 @@ function currentStudentTerm(userId: string): string | null {
 function curriculumForStudent(userId: string) {
   const profile = db.studentProfiles.find(row => row.userId === userId);
   if (!profile) return null;
-  const matches = db.curricula.filter(c =>
-    c.status === 'active' && c.universityId === profile.universityId &&
-    c.campusId === profile.campusId && c.degreeLevelId === profile.degreeLevelId &&
-    c.majorId === profile.majorId && c.entryYearId === profile.entryYearId);
+  const matches = studentCurriculumCandidates(profile,db.curricula);
   // Never choose the first arbitrary version when two active charts conflict.
   return matches.length === 1 ? { profile, chart: matches[0] } : null;
 }
