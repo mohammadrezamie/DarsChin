@@ -202,3 +202,49 @@ describe('Publication revalidates existing scoped rules',()=>{
     expect((await put({status:'active'})).status).toBe(400);
   });
 });
+
+describe('Published curriculum identity and deletion protection',()=>{
+  const remove=()=>request(app).delete('/api/curriculum/'+draftId).set('Authorization',auth);
+  function fixture(){
+    attach();
+    const link=db.curriculumCourses.find(row=>row.id===linkId)!;
+    db.academicRules.push({id:'synthetic-deletion-rule',curriculumId:draftId,targetCourseId:link.courseId,
+      relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:link.courseId}});
+    return db.curricula.find(c=>c.id===draftId)!;
+  }
+  it.each(['active','archived'] as const)('preserves %s identity and rejects permanent deletion',async(status)=>{
+    const chart=fixture();chart.status=status;
+    const before=structuredClone(db.data);
+    for(const payload of [{status:'draft'},{version:'other-version'},{majorId:'other-major'},{entryYearId:'other-year'}]){
+      expect((await put(payload)).status).toBe(409);
+    }
+    expect((await remove()).status).toBe(409);
+    expect(db.data).toEqual(before);
+  });
+  it('allows archiving a published chart without deleting its records',async()=>{
+    const chart=fixture();chart.status='active';
+    expect((await put({status:'archived'})).status).toBe(200);
+    expect(db.curricula.find(c=>c.id===draftId)?.status).toBe('archived');
+    expect(db.curriculumCourses.some(c=>c.id===linkId)).toBe(true);
+    expect(db.academicRules.some(r=>r.id==='synthetic-deletion-rule')).toBe(true);
+    expect((await remove()).status).toBe(409);
+  });
+  it('restores a draft and its dependent records on a failed delete write',async()=>{
+    fixture();
+    const before=structuredClone(db.data);
+    vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('synthetic private disk path');});
+    const result=await remove();
+    expect(result.status).toBe(503);
+    expect(JSON.stringify(result.body)).not.toContain('synthetic private disk path');
+    expect(db.data).toEqual(before);
+  });
+  it('deletes only the selected unused draft and its dependent records',async()=>{
+    fixture();
+    const other=structuredClone(db.curricula.find(c=>c.id===sourceId));
+    expect((await remove()).status).toBe(200);
+    expect(db.curricula.some(c=>c.id===draftId)).toBe(false);
+    expect(db.curriculumCourses.some(c=>c.curriculumId===draftId)).toBe(false);
+    expect(db.academicRules.some(r=>r.curriculumId===draftId)).toBe(false);
+    expect(db.curricula.find(c=>c.id===sourceId)).toEqual(other);
+  });
+});
