@@ -42,8 +42,8 @@ beforeAll(async()=>{
     roles:['student'],createdAt:now};
   db.users.push(root,student);token='Bearer '+generateToken(root);studentToken='Bearer '+generateToken(student);
   const chart:Curriculum={id:chartId,universityId,campusId,degreeLevelId:degreeId,
-    majorId,entryYearId,version:'test',name:'چارت ایمن برای تست',status:'active',createdAt:now};
-  const wrong={...chart,id:wrongChartId,campusId:'unrelated-campus'};
+    majorId,entryYearId,version:'test',name:'چارت ایمن برای تست',status:'draft',createdAt:now};
+  const wrong:Curriculum={...chart,id:wrongChartId,campusId:'unrelated-campus',status:'active'};
   db.curricula.unshift(wrong);
   db.curricula.push(chart);
   const power:Track={id:trackId,majorId,name:'گرایش فرضی ایزوله',code:'INTEGRITY',active:true};
@@ -120,6 +120,8 @@ describe('separation of cohorts, campuses and major tracks',()=>{
     expect(absent.status).toBe(404);
   });
   it('never assigns the student the first matching major from a different campus',async()=>{
+    // Synthetic fixture publication follows the draft-edit cases above.
+    db.curricula.find(c=>c.id===chartId)!.status='active';
     const answer=await request(app).get('/api/student/profile').set('Authorization',studentToken);
     expect(answer.status).toBe(200);
     expect(answer.body.data.curriculum?.id).toBe(chartId);
