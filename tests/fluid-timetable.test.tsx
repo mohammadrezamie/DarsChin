@@ -51,6 +51,23 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
       .not.toContain('حذف کلاس‌های کوتاه از برنامه');
   });
 
+  it('renders every occupied weekday in a print-only agenda, independent of the mobile selected day', () => {
+    const monday = { ...b, day: 'دوشنبه' };
+    const unknown = { ...c, day: '', start: '', end: '' };
+    const html = renderToStaticMarkup(<FluidWeekTimetable entries={[a, monday, unknown]} onRemove={() => {}} />);
+    const agenda = html.match(/<section aria-label="برنامهٔ هفتگی چاپی"[\s\S]*?<\/section>/)?.[0] ?? '';
+    expect(agenda).toContain('print:block');
+    expect(agenda).toContain('شنبه');
+    expect(agenda).toContain('دوشنبه');
+    expect(agenda).toContain(a.title);
+    expect(agenda).toContain(monday.title);
+    expect(agenda).toContain('08:05–09:00');
+    expect(agenda).not.toContain('<button');
+    expect(agenda).not.toContain(unknown.title);
+    expect(html).toContain('aria-label="کلاس‌های بدون زمان یا خارج از محدوده"');
+    expect(html).toContain(unknown.title);
+  });
+
   it('keeps undated, incomplete and out-of-range classes visible outside the grid', () => {
     const unknown = { id: 'unknown', title: 'پروژه', day: 'نامشخص', start: '', end: '' };
     const before = { id: 'before', title: 'کلاس زودهنگام', day: 'شنبه', start: '06:30', end: '08:30' };
