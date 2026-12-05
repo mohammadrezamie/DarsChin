@@ -115,8 +115,50 @@ describe('Read-only course equivalence screening',()=>{
     const record=(expectedPlan:string,proposals:object[]=[mapping],auth=rootAuth,disposition='REFER_FOR_ACADEMIC_REVIEW')=>
       request(app).post('/api/admin/students/'+userId+'/equivalence-review').set('Authorization',auth)
         .send({targetCurriculumId:target.id,proposals,expectedPlan,disposition});
-    return {profile,source,target,old,next,other,propose,mapping,record};
+    const context=(targetCurriculumId?:string,auth=rootAuth)=>request(app).get('/api/admin/students/'+userId+'/equivalence-context')
+      .set('Authorization',auth).query(targetCurriculumId===undefined?{}:{targetCurriculumId});
+    return {profile,source,target,old,next,other,propose,mapping,record,context};
   }
+  it('returns only private owned attempts and selected destination common courses without writes',async()=>{
+    const f=fixture(),before=structuredClone(db.data);
+    const initial=await f.context();
+    expect(initial.status).toBe(200);
+    expect(initial.headers['cache-control']).toBe('private, no-store');
+    expect(initial.body.data.source.id).toBe(f.source.id);
+    expect(initial.body.data.attempts.map((row:any)=>row.id)).toEqual(['eq-own','eq-repeat']);
+    expect(initial.body.data.targets.some((row:any)=>row.id===f.target.id)).toBe(true);
+    expect(initial.body.data.targetCourses).toEqual([]);
+    const selected=await f.context(f.target.id);
+    expect(selected.body.data.target.id).toBe(f.target.id);
+    expect(selected.body.data.targetCourses.map((row:any)=>row.id)).toEqual([f.next.id,f.other.id]);
+    expect(selected.body.data.attempts[0]).toMatchObject({sourceCommon:true,grade:15,course:{id:f.old.id}});
+    expect(db.data).toEqual(before);
+  });
+  it('denies non-root context access and rejects stale or ambiguous chart destinations',async()=>{
+    const f=fixture();
+    for(const auth of [delegateAuth,studentAuth])expect((await f.context(f.target.id,auth)).status).toBe(403);
+    expect((await f.context('missing')).status).toBe(409);
+    expect((await f.context(f.source.id)).status).toBe(409);
+    db.curricula.push({...f.target,id:'eq-context-ambiguous'});
+    expect((await f.context(f.target.id)).status).toBe(409);
+    delete f.profile.curriculumId;
+    expect((await f.context()).status).toBe(409);
+  });
+  it('returns only validated review history for this student and never raw audit details or preview digests',async()=>{
+    const f=fixture(),p=await f.propose([f.mapping]);
+    expect((await f.record(p.body.data.plan)).status).toBe(200);
+    db.auditLogs.push({...db.auditLogs.at(-1)!,id:'synthetic-foreign-review',entityId:'another-student'},
+      {...db.auditLogs.at(-1)!,id:'synthetic-malformed-review',details:'private raw audit content'});
+    const before=structuredClone(db.data),result=await f.context(f.target.id);
+    expect(result.status).toBe(200);
+    expect(result.body.data.history).toHaveLength(1);
+    expect(result.body.data.history[0]).toMatchObject({disposition:'REFER_FOR_ACADEMIC_REVIEW',proposals:[f.mapping],creditsGranted:0});
+    expect(result.body.data.history[0].plan).toBeUndefined();
+    expect(result.body.data.invalidHistoryCount).toBe(1);
+    expect(JSON.stringify(result.body)).not.toContain('private raw audit content');
+    expect(JSON.stringify(result.body)).not.toContain('synthetic-foreign-review');
+    expect(db.data).toEqual(before);
+  });
   it('screens explicit proposals without awarding credits or modifying history',async()=>{
     const f=fixture(),before=structuredClone(db.data);
     const none=await f.propose([]);
