@@ -130,6 +130,9 @@ try{
     {id:'browser-demand-other',mobile:'09999999993',name:'Synthetic other cohort',roles:['student']},
     {id:'browser-demand-manager',mobile:'09999999994',name:'Synthetic scoped manager',roles:['admin'],
       permissions:['demand.manage'],demandScopes:[{campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId}]},
+    {id:'browser-demand-exporter',mobile:'09999999995',name:'Synthetic personal report manager',roles:['admin'],
+      permissions:['demand.manage','demand.export'],
+      demandScopes:[{campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId}]},
   ];
   for(const account of accounts){
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
@@ -140,13 +143,13 @@ try{
   await start();
   browser=await chromium.launch({headless:true});
   stage='independent authenticated contexts';
-  const [first,second,other,manager]=await (async()=>{
+  const [first,second,other,manager,exporter]=await (async()=>{
     const result=[];
     // Sequential login avoids global/IP CAPTCHA limits and fixture-write races.
     for(const account of accounts)result.push(await login(account));
     return result;
   })();
-  pass('Four independent real browser identities authenticate');
+  pass('Five independent real browser identities authenticate');
   stage='account-free administrator demo requires sign-in outside the static preview';
   const demoAdminRoute='/demo/admin?tab=demand';
   const anonymous=await browser.newContext({serviceWorkers:'block'});
@@ -175,7 +178,7 @@ try{
   stage='student profiles and manager draft';
   const profile={...scope,currentTermId:termId,isTrackSelected:false,desiredTrackIds:[]};
   await api(first.token,'/api/student/profile',200,'PUT',profile);
-  await api(second.token,'/api/student/profile',200,'PUT',profile);
+  await api(second.token,'/api/student/profile',200,'PUT',{...profile,isTrackSelected:true,selectedTrackId:trackId});
   await api(other.token,'/api/student/profile',200,'PUT',{...profile,entryYearId:alternateYear});
   const title='Synthetic demand acceptance';
   const startsAt='2020-03-08T06:59:12.345Z',endsAt='2099-12-10T12:00:23.456Z';
@@ -347,9 +350,37 @@ try{
     assert.equal(await admin.getByRole('button',{name:/CSV با مشخصات دانشجویان/}).count(),0);
     await api(manager.token,endpoint+'/export.csv?format=json',403);
     await api(manager.token,endpoint+'/answers.csv?format=json',403);
+    await api(manager.token,endpoint+'/participants',403);
+    assert.equal(await admin.getByRole('button',{name:'مشاهدهٔ اسامی و درس‌های درخواستی',exact:true}).count(),0);
   }
   await verifyReport(2);
   pass('Manager sees exact counts without personal export permission');
+  stage='verified personal participant report';
+  const privatePage=exporter.page;
+  await privatePage.goto(origin+'/admin?tab=demand');
+  await privatePage.getByRole('button',{name:new RegExp(title)}).click();
+  const privateReport=privatePage.getByRole('region',{name:'گزارش خصوصی دانشجویان',exact:true});
+  const showPrivate=privateReport.getByRole('button',{name:'مشاهدهٔ اسامی و درس‌های درخواستی',exact:true});
+  await showPrivate.waitFor();
+  assert.equal(await privateReport.getByText('Synthetic student one',{exact:false}).count(),0);
+  await showPrivate.click();
+  const firstName=privateReport.getByText('Synthetic student one',{exact:false});
+  const secondName=privateReport.getByText('Synthetic student two',{exact:false});
+  await firstName.waitFor();await secondName.waitFor();
+  await privateReport.getByLabel('ورودی',{exact:true}).selectOption(chart.entryYearId);
+  await secondName.waitFor();
+  const trackFilter=privateReport.getByLabel('گرایش رسمی',{exact:true});
+  await trackFilter.selectOption('track:'+trackId);
+  await secondName.waitFor();
+  assert.equal(await firstName.count(),0);
+  await trackFilter.selectOption('undeclared');
+  await firstName.waitFor();
+  assert.equal(await secondName.count(),0);
+  await privateReport.getByRole('button',{name:'بستن گزارش خصوصی',exact:true}).click();
+  assert.equal(await firstName.count(),0);
+  assert(await showPrivate.evaluate(el=>el===document.activeElement));
+  await api(first.token,endpoint+'/participants',403);
+  pass('Explicit private report groups historical responses by cohort and declared track without exposing unpermitted identities');
   stage='replace only own answer';
   await studentPage(first);await submit(first,'1405000001','Evening',false);
   assert.equal((await api(first.token,endpoint+'/response')).id,firstResponse.id);

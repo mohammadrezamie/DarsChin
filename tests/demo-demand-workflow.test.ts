@@ -43,6 +43,27 @@ describe('no-account demand testing in isolated browser demo',()=>{
     expect(csv.data?.csv).toContain('1403123456');
     expect(csv.data?.csv).toContain('ریاضی عمومی ۲');
   });
+  it('keeps the identifying report inside the synthetic manager view',async()=>{
+    const surveyId=(await browserDemoRequest<any[]>('/api/demand/surveys')).data![0].id;
+    const endpoint='/api/demand/surveys/'+surveyId;
+    expect((await browserDemoRequest(endpoint+'/response',{method:'PUT',body:JSON.stringify({
+      studentNumber:'1403123456',anticipatedGraduation:'UNKNOWN',courseIds:['math2'],
+    })})).success).toBe(true);
+    const oldWindow=(globalThis as {window?:unknown}).window;
+    try{
+      Object.assign(globalThis,{window:{location:{pathname:'/demo/student',hash:''}}});
+      expect((await browserDemoRequest(endpoint+'/participants')).success).toBe(false);
+      Object.assign(globalThis,{window:{location:{pathname:'/demo/admin',hash:''}}});
+      const result=await browserDemoRequest<any>(endpoint+'/participants?trackState=undeclared');
+      expect(result.data?.rows).toEqual([expect.objectContaining({
+        studentNumber:'1403123456',declaredTrackId:null,courses:[expect.objectContaining({name:'ریاضی عمومی ۲'})],
+      })]);
+      expect(result.data?.rows[0]).not.toHaveProperty('userId');
+    }finally{
+      if(oldWindow===undefined)delete (globalThis as {window?:unknown}).window;
+      else Object.assign(globalThis,{window:oldWindow});
+    }
+  });
   it('retains submitted demand in the student demo when the manager closes it',async()=>{
     const surveyId=(await browserDemoRequest<any[]>('/api/demand/surveys')).data![0].id;
     const endpoint=`/api/demand/surveys/${surveyId}/response`;

@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { db } from '../server/db/database';
@@ -230,6 +230,67 @@ describe('department course-demand workflow',()=>{
     const restored=await request(app).put(endpoint).set('Authorization',auth.student)
       .send({studentNumber:'1403123456',anticipatedGraduation:'NO',courseIds:[courseId]});
     expect(restored.status).toBe(200);
+  });
+  it('serves a separately authorized and audited list using submission cohort and declared track',async()=>{
+    const personal='/api/demand/surveys/'+id+'/participants';
+    const manager=db.users.find(u=>u.id===userIds[0])!;
+    const originalPermissions=manager.permissions;
+    const saved=db.demandResponses.find(r=>r.surveyId===id&&r.userId===userIds[1])!;
+    const year=saved.snapshot.entryYearId;
+    const originalSnapshot=saved.snapshot;
+    const originalAnswers=saved.answers;
+    const survey=db.demandSurveys.find(x=>x.id===id)!;
+    const originalYears=survey.entryYearIds;
+    survey.entryYearIds=[year,'older-test-cohort'];
+    const staged={...saved,id:'private-second-fixture',userId:'other-internal-fixture',studentNumber:'1402120000',
+      courseIds:[],snapshot:{...saved.snapshot,studentName:'پاسخ آزمایشی دوم',entryYearId:'older-test-cohort',
+        isTrackSelected:true,selectedTrackId:'declared-fixture'}};
+    const inconsistent={...staged,id:'inconsistent-fixture',userId:'inconsistent-account',studentNumber:'1402120001',
+      snapshot:{...staged.snapshot,campusId:'different-campus'}};
+    db.demandResponses.push(staged,inconsistent);
+    saved.snapshot={...saved.snapshot,isTrackSelected:false,selectedTrackId:'preference-not-declaration'};
+    saved.answers={privateText:'never-return-this'};
+    const count=()=>db.auditLogs.filter(x=>x.entityId===id&&x.action==='DEMAND_PERSONAL_REPORT_VIEWED').length;
+    try{
+      const before=count();
+      expect((await request(app).get(personal).set('Authorization',auth.student)).status).toBe(403);
+      expect((await request(app).get(personal).set('Authorization',auth.outsider)).status).toBe(403);
+      manager.permissions=['demand.manage'];
+      expect((await request(app).get(personal).set('Authorization',auth.manager)).status).toBe(403);
+      expect(count()).toBe(before);
+      manager.permissions=originalPermissions;
+      const first=await request(app).get(personal).query({cohort:year,trackState:'undeclared'}).set('Authorization',auth.manager);
+      expect(first.status).toBe(200);
+      expect(first.headers['cache-control']).toBe('private, no-store');
+      expect(first.body.data.total).toBe(1);
+      expect(first.body.data.rows).toEqual([expect.objectContaining({studentName:saved.snapshot.studentName,
+        studentNumber:saved.studentNumber,cohortId:year,declaredTrackId:null,courses:[expect.objectContaining({code:expect.any(String),name:expect.any(String)})]})]);
+      expect(first.text).not.toContain('never-return-this');
+      expect(first.text).not.toContain(userIds[1]);
+      expect(first.text).not.toContain('preference-not-declaration');
+      expect(count()).toBe(before+1);
+      const second=await request(app).get(personal).query({cohort:'older-test-cohort',track:'declared-fixture'}).set('Authorization',auth.manager);
+      expect(second.status).toBe(200);
+      expect(second.body.data.rows).toEqual([expect.objectContaining({studentNumber:'1402120000',declaredTrackId:'declared-fixture',courses:[]})]);
+      const bad=await request(app).get(personal).query({page:'0'}).set('Authorization',auth.manager);
+      expect(bad.status).toBe(400);
+      expect(count()).toBe(before+2);
+      const save=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only write failure');});
+      try{
+        const unavailable=await request(app).get(personal).set('Authorization',auth.manager);
+        expect(unavailable.status).toBe(503);
+        expect(unavailable.body.data).toBeUndefined();
+        expect(unavailable.text).not.toContain(saved.studentNumber);
+        expect(count()).toBe(before+2);
+      }finally{save.mockRestore();}
+
+    }finally{
+      manager.permissions=originalPermissions;
+      saved.snapshot=originalSnapshot;
+      saved.answers=originalAnswers;
+      survey.entryYearIds=originalYears;
+      db.data.demandResponses=db.demandResponses.filter(r=>r!==staged&&r!==inconsistent);
+    }
   });
   it('rejects editing once the manager closes the survey, without losing history',async()=>{
     const closed=await request(app).put(`/api/demand/surveys/${id}/status`).set('Authorization',auth.manager).send({status:'CLOSED'});
