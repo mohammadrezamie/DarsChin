@@ -71,9 +71,9 @@ export const CompactMobileTimetable: React.FC<{
         })}
       </div>
 
-      <div id={`${id}-panel`} role="tabpanel"
+      <div id={`${id}-panel`} role="tabpanel" tabIndex={0}
         aria-labelledby={`${id}-day-${days.findIndex(day => day.day === selectedDay.day)}`}
-        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:focus-visible:outline-teal-300">
         <div className="flex min-h-11 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-3 dark:border-slate-700 dark:bg-slate-800/70">
           <strong className="text-sm text-slate-900 dark:text-slate-100">{selectedDay.day}</strong>
           <span className="text-xs text-slate-600 dark:text-slate-300">{selectedDay.entries.length} کلاس زمان‌دار</span>

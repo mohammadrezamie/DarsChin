@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { CompactMobileTimetable } from './CompactMobileTimetable';
 import { Clock3, AlertTriangle } from 'lucide-react';
 import { CLASS_WEEKDAYS, clockMinutes, normalizedClassDay } from '../domain/plan-conflicts';
@@ -87,6 +87,7 @@ export const FluidWeekTimetable: React.FC<{
   entries: TimedClass[];
   onRemove?: (id: string) => void;
 }> = ({ entries, onRemove }) => {
+  const offGridId = useId();
   const timetable = useRef<HTMLDivElement>(null);
   const mobileGrid = useRef<HTMLDivElement>(null);
   const desktopGrid = useRef<HTMLDivElement>(null);
@@ -221,18 +222,23 @@ export const FluidWeekTimetable: React.FC<{
           </h3>
           <p className="mt-1 text-xs leading-6 text-amber-800 dark:text-amber-300">این کلاس‌ها حذف نشده‌اند؛ ساعت معتبر یا خارج از بازه را باید جداگانه بررسی کنی.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {unscheduled.map(item => (
+            {unscheduled.map((item, index) => (
               <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3 text-xs dark:border-amber-900 dark:bg-slate-900">
                 <div className="min-w-0">
                   <strong className="block truncate text-slate-900 dark:text-white">{item.title}</strong>
-                  <span className="text-slate-600 dark:text-slate-300">{item.day || 'روز نامشخص'} · {item.start || '؟'} تا {item.end || '؟'}</span>
+                  <span id={`${offGridId}-class-${index}`} className="text-slate-600 dark:text-slate-300">
+                    {item.day || 'روز نامشخص'} · <bdi dir="ltr">{item.start || '؟'}–{item.end || '؟'}</bdi>
+                    {item.subtitle && ` · ${item.subtitle}`}
+                  </span>
                   {item.conflict && (
                     <span className="mt-1 flex items-center gap-1 font-semibold text-rose-800 dark:text-rose-200">
                       <AlertTriangle aria-hidden="true" className="h-3 w-3 shrink-0" /> دارای تداخل کلاسی
                     </span>
                   )}
                 </div>
-                {onRemove && <button type="button" onClick={() => removeOffering(item.id)} className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 dark:text-rose-300 print:hidden">حذف</button>}
+                {onRemove && <button type="button" onClick={() => removeOffering(item.id)}
+                  aria-label={`حذف ${item.title} از برنامه`} aria-describedby={`${offGridId}-class-${index}`}
+                  className="min-h-11 shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300 print:hidden">حذف</button>}
               </div>
             ))}
           </div>
