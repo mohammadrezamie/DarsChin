@@ -36,7 +36,7 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
   const rows=valid&&baseline?compareDemandReports(report,baseline):[];
   return <section aria-label="مقایسه نیازسنجی‌ها" dir="rtl" className="space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700 sm:p-4">
     <h4 className="text-sm font-black">مقایسه نیازسنجی‌ها</h4>
-    <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">مقایسه مستقل فرم‌های منتشرشده همین رشته، واحد و مقطع. درصد تقاضا نسبت به پاسخ‌دهندگان همان فرم است، نه کل دانشجویان واجد شرایط. پاسخ‌دهندگان مشترک جمع نمی‌شوند.</p>
+    <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">مقایسه مستقل فرم‌های منتشرشده همین رشته، واحد و مقطع. درصد تقاضا نسبت به پاسخ‌دهندگان همان فرم است، نه کل دانشجویان واجد شرایط. پاسخ‌دهندگان مشترک جمع نمی‌شوند. برای تازه‌سازی هر دو گزارش، ابتدا گزارش فرم جاری را به‌روزرسانی کنید.</p>
     {!candidates.length?<p className="text-xs text-slate-500">فرم منتشرشده دیگری برای مقایسه در این حوزه وجود ندارد.</p>:<>
       <label className="block text-xs font-bold">فرم مبنای مقایسه
         <select value={target?.id||''} onChange={e=>{setResult(null);setSelected(e.target.value);}}
@@ -46,7 +46,7 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
         </select>
       </label>
       {target&&<button type="button" onClick={()=>{setResult(null);setRevision(n=>n+1);}}
-        className="min-h-11 rounded-xl border px-3 text-xs font-bold">به‌روزرسانی مقایسه</button>}
+        className="min-h-11 rounded-xl border px-3 text-xs font-bold">به‌روزرسانی گزارش مبنا</button>}
       {target&&!baseline&&!error&&<p role="status" className="text-xs">در حال دریافت گزارش فرم مبنا…</p>}
       {error&&<p role="alert" className="text-xs text-rose-700 dark:text-rose-300">گزارش مبنا معتبر یا در دسترس نیست؛ دوباره تلاش کنید.</p>}
       {target&&!valid&&<p role="alert" className="text-xs">گزارش فرم جاری معتبر نیست؛ ابتدا آن را به‌روزرسانی کنید.</p>}
