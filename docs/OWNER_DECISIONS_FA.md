@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-BRAND-DIRECTION-20261206: Concept two and text-free generated imagery
+
+The owner prefers the second visual concept (stacked learning layers and a graduation cap, with blue, violet, aqua and a restrained gold accent) over the third. Treat this as the preferred direction, not final logo approval. All generated visual assets must be text-free: no Persian, English, numerals, labels or UI copy baked into generated illustrations, symbols, button artwork or animation frames. Author text directly in the application or in human-controlled vector/typographic work. GPT Image may be used for any useful non-text visual component, including frame sequences; use accessible native controls, optimized local assets and reduced-motion fallbacks rather than replacing interactive UI with images. The first implementation reinterprets concept two as a scalable original SVG with live Persian wordmark, shared landing/nav/auth icon and existing PWA asset. Owner visual acceptance and exact-head CI remain pending. [Issue #294](https://github.com/mohammadrezamie/DarsChin/issues/294), PR #295.
+
 ## OWN-BRAND-CONCEPTS-20261206: Conceptual Persian wordmark exploration
 
 Owner requested multiple conceptually distinct logo alternatives for selection, including bespoke Persian lettering that expresses arranging courses. The existing vector icon is provisional and must not be presented as the final identity. Explore legible custom letterforms, an integrated book/course-grid concept and an abstract arrangement mark; present choices to the owner before replacement. Visual identity design is delegated. Related [#294](https://github.com/mohammadrezamie/DarsChin/issues/294) and PR #295. In parallel, the workspace refinement adds categorical color, shared glass navigation and new dark-mode browser captures; pending exact-head verification.

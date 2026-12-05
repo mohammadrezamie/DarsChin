@@ -14,6 +14,17 @@ describe('bounded liquid glass identity',()=>{
  it('uses the same text-free vector mark in installed app and navigation',()=>{
   expect(read('public/app-icon.svg')).not.toMatch(/<text\b|<image\b/);
   expect(read('src/components/BrandMark.tsx')).toContain("BASE_URL+'app-icon.svg'");
-  for(const p of ['src/components/Navbar.tsx','src/pages/Landing.tsx','src/pages/landing-sections/HeroSection.tsx'])expect(read(p)).toContain('<BrandMark');
+  for(const p of ['src/components/Navbar.tsx','src/pages/Landing.tsx','src/pages/landing-sections/HeroSection.tsx','src/pages/auth/Login.tsx','src/pages/auth/Register.tsx'])expect(read(p)).toContain('<BrandMark');
+ });
+ it('keeps brand lettering live and the artwork independent of language',()=>{
+  const svg=read('public/app-icon.svg');
+  expect(svg).not.toMatch(/<text\b|<image\b|<foreignObject\b|[\u0600-\u06ff]/);
+  expect(svg).toContain('viewBox="0 0 96 96"');
+  expect(svg).toContain('width="96" height="96"');
+  const wordmark=read('src/components/BrandWordmark.tsx');
+  expect(wordmark).toContain('lang="fa" dir="rtl"');
+  expect(wordmark).toContain('>درس‌چین</span>');
+  for(const p of ['src/components/Navbar.tsx','src/pages/Landing.tsx'])expect(read(p)).toContain('<BrandWordmark');
+  expect(css).toContain('letter-spacing: normal');
  });
 });

@@ -64,3 +64,8 @@ Owner feedback (#294) supersedes the earlier strict palette requirement: univers
 ### Liquid Glass refinement
 
 The owner explicitly requested a richer visual language and Apple-inspired Liquid Glass. This iteration uses bounded translucent navigation and landing panels, inset highlights, restrained optical shadows, blue/violet/aqua accents and a shared original vector logo representing a book and arranged course tiles. Data-heavy cards remain opaque. Reduced-transparency, higher-contrast, print and mobile fallbacks are included. The bundled variable Persian font remains in use with a refined heading hierarchy; a distinct licensed display typeface and optional text-free illustration are future review items. This is a web approximation, not Apple's native rendering engine. Previous CI failure details: four tests pinned the old palette and the browser compared `#fff` to `#ffffff`; assertions now verify the new palette and normalize short hex notation. New-head CI and actual visual review remain pending.
+
+
+### Preferred concept and text-free artwork policy
+
+The owner prefers the second brand concept: layered course/term tiles topped with a graduation cap, blue/violet/aqua glass and a small gold accent. The initial production-friendly vector reinterpretation replaces the provisional icon on this review branch; the owner has not yet approved the final logo. The Persian wordmark is real Unicode text with locally hosted type, not image-generated lettering. All future generated imagery must be free of text; overlay labels, headings, numbers and controls as live text. Reuse local scalable assets, provide reduced-motion alternatives, and keep interactive controls semantic. No generated raster assets or new typeface binaries are introduced in this slice.

@@ -1,13 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
   <defs>
-    <linearGradient id="base" x2="1" y2="1"><stop stop-color="#214b92"/><stop offset=".58" stop-color="#5147b9"/><stop offset="1" stop-color="#237d99"/></linearGradient>
-    <linearGradient id="tiles" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#c5e0ff"/></linearGradient>
+    <linearGradient id="glass" x1="0%" y1="0%" x2="95%" y2="100%">
+      <stop stop-color="#234f9e"/><stop offset=".54" stop-color="#5144a5"/><stop offset="1" stop-color="#234f80"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="10%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#c5fbff"/><stop offset=".45" stop-color="#65d6e5"/><stop offset="1" stop-color="#258fae"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#e4dcff"/><stop offset=".45" stop-color="#aa93f5"/><stop offset="1" stop-color="#7960cb"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0%" y1="0%" x2="95%" y2="100%">
+      <stop stop-color="#d9eeff"/><stop offset=".52" stop-color="#92b9ef"/><stop offset="1" stop-color="#5a83d0"/>
+    </linearGradient>
   </defs>
-  <rect x="2" y="2" width="92" height="92" rx="25" fill="url(#base)"/>
-  <rect x="3.5" y="3.5" width="89" height="89" rx="23.5" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
-  <path d="M22 30 Q22 24 28 24 H42 V64 H28 Q22 64 22 58Z" fill="url(#tiles)" opacity=".94"/>
-  <path d="M48 24 H66 Q72 24 72 30 V40 H48Z" fill="#bceff2"/>
-  <rect x="48" y="46" width="24" height="18" rx="4" fill="url(#tiles)"/>
-  <path d="M27 72 H65 Q73 72 77 65" fill="none" stroke="#fff" stroke-opacity=".82" stroke-width="4" stroke-linecap="round"/>
-  <path d="m75 14 2.5 7.5L85 24l-7.5 2.5L75 34l-2.5-7.5L65 24l7.5-2.5Z" fill="#ffe1a3"/>
+  <!-- Full-bleed background and a central mark suitable for OS icon masks. -->
+  <rect width="96" height="96" fill="url(#glass)"/>
+  <rect x="3" y="3" width="90" height="90" rx="22" fill="none" stroke="#fff" stroke-opacity=".27" stroke-width="1.25"/>
+  <!-- Three ordered academic layers: course, term, and graduation. -->
+  <path d="M22 60 48 48 74 60Q77 62 74 64L51 76Q48 78 45 76L22 64Q19 62 22 60Z" fill="#162e69" opacity=".8"/>
+  <path d="M22 55 48 43 74 55Q77 57 74 59L51 71Q48 73 45 71L22 59Q19 57 22 55Z" fill="url(#cyan)" stroke="#d4fbff" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M23 45 48 33 73 45Q76 47 73 49L51 61Q48 63 45 61L23 49Q20 47 23 45Z" fill="#443485"/>
+  <path d="M23 41 48 29 73 41Q76 43 73 45L51 57Q48 59 45 57L23 45Q20 43 23 41Z" fill="url(#violet)" stroke="#f0e9ff" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M34 31V39Q48 49 62 39V31" fill="#315898" stroke="#aacaf7" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M19 27 48 14 77 27 48 40Z" fill="url(#cap)" stroke="#e6f4ff" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M48 27 67 34V46" fill="none" stroke="#ffe0a2" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M64.5 46Q67 43.5 69.5 46L70.5 52H63.5Z" fill="#f3c779"/>
 </svg>

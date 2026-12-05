@@ -1,4 +1,5 @@
 import { BrandMark } from '../components/BrandMark';
+import { BrandWordmark } from '../components/BrandWordmark';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { publicDemoEnabled } from '../config/demo-availability';
@@ -64,7 +65,7 @@ const Landing: React.FC = () => {
             </button>
           <Link to="/" aria-label="صفحه اصلی درس‌چین" className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
             <BrandMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10"/>
-            <span><span className="block text-lg font-black leading-tight dc-brand-name">درس‌چین</span><span className="hidden text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:block">دستیار برنامه‌ریزی تحصیلی</span></span>
+            <span><span className="block text-lg font-black leading-tight dc-brand-name"><BrandWordmark/></span><span className="hidden text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:block">دستیار برنامه‌ریزی تحصیلی</span></span>
           </Link>
           </div>
 

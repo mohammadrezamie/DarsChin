@@ -1,7 +1,8 @@
+import { BrandMark } from '../../components/BrandMark';
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useNavigate, Link } from 'react-router-dom';
-import { UserPlus, ShieldCheck, Loader2 } from 'lucide-react';
+import { UserPlus, Loader2 } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { GuestHumanCheck } from '../../components/GuestHumanCheck';
@@ -114,8 +115,8 @@ export const Register: React.FC = () => {
   return (
     <div dir="rtl" className="darschin-page min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-8 px-4 sm:px-6 sm:py-12 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <Link to="/" className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-teal-200 bg-teal-50 text-teal-800 shadow-sm dark:border-teal-900 dark:bg-teal-950/60 dark:text-teal-300">
-          <ShieldCheck className="w-12 h-12" />
+        <Link to="/" aria-label="صفحهٔ اصلی درس‌چین" className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
+          <BrandMark className="h-14 w-14" />
         </Link>
         <h2 className="mb-2 text-right text-2xl font-black leading-snug text-slate-900 dark:text-white sm:text-3xl">
           ایجاد حساب کاربری

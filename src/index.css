@@ -793,3 +793,29 @@ html, body, .dark body {
 @media print {
   .dc-workspace-hero, .dark .dc-workspace-hero {background: white; color: black; box-shadow: none;}
 }
+
+/* Brand type remains a single joined Persian text run. Decoration is separate
+ * from the glyphs to preserve spelling, shaping and accessibility. */
+.dc-brand-wordmark {
+  display: inline-block;
+  position: relative;
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
+  font-weight: 850;
+  letter-spacing: normal;
+  line-height: 1.65;
+  color: var(--dc-ink);
+  white-space: nowrap;
+}
+.dc-brand-wordmark::after {
+  content: '';
+  display: block;
+  inline-size: 41%;
+  block-size: 2px;
+  margin-inline-start: auto;
+  margin-block-start: -1px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #258fae, #7960cb, #f3c779);
+}
+@media (forced-colors: active), print {
+  .dc-brand-wordmark::after { display: none; }
+}
