@@ -5,6 +5,7 @@ import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErr
 import type { Curriculum, CurriculumCourse } from '../types';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
 import { readDependencySources } from '../domain/course-dependency-insights';
+import { demandDependencyReport } from '../domain/demand-dependency';
 import { summarizeDemand, surveyAppliesToProfile, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
 import { parseDemandQuestions, validateDemandAnswers } from '../domain/demand-form';
 import type { DemandSurvey, DemandResponse } from '../types';
@@ -605,7 +606,9 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       s.demandResponses.push(response);s.profile.studentNumber=response.studentNumber;saveStore(s);
       return good(response) as ApiResponse<T>;
     }
-    if(operation==='report' && method==='GET')return good(summarizeDemand(survey,s.demandResponses)) as ApiResponse<T>;
+    if(operation==='report' && method==='GET')return good({...summarizeDemand(survey,s.demandResponses),
+      dependency:demandDependencyReport(survey,s.collections['/api/curriculum'] as Curriculum[],
+        (s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],(s.collections['/api/curriculum/rules']||[]) as AcademicRule[],tracks)}) as ApiResponse<T>;
     if(operation==='summary.csv'&&method==='GET')return good({
       csv:exportDemandSummaryCsv(survey,s.demandResponses,
         new Map(currentCourses(s).map(c=>[c.id,c.name])),
