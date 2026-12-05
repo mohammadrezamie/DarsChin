@@ -5,6 +5,15 @@ import type {
 import { extractSourceCourseIds } from '../utils/academic';
 import { summarizeFormAnswers } from './demand-form';
 
+/** The live response window uses JavaScript millisecond instants, not ISO string order. */
+export function validDemandWindow(startsAt: unknown, endsAt: unknown): boolean {
+  const millis = (value: unknown) =>
+    typeof value === 'string' ? Date.parse(value) : Number.NaN;
+  const start = startsAt === undefined ? -Infinity : millis(startsAt);
+  const end = endsAt === undefined ? Infinity : millis(endsAt);
+  return start < end;
+}
+
 /** The same survey has one effective response per user; repeated submissions replace it. */
 export function surveyAppliesToProfile(s: DemandSurvey, profile: StudentAcademicProfile): boolean {
   return s.universityId === profile.universityId &&

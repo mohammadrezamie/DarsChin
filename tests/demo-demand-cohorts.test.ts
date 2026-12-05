@@ -14,6 +14,32 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('different entrance cohorts never receive each other\'s academic demand form', () => {
+  it('matches demand-window chronology and omitted-bound edits in the synthetic manager workflow', async () => {
+    vi.stubGlobal('window', {location:{pathname:'/demo/admin'}});
+    const draft={title:'Demand window fixture',description:'',questions:[]};
+    const form={...draft,targetTermId:'demo-term',universityId:'demo-university',campusId:'demo-campus',
+      degreeLevelId:'demo-degree',majorId:'demo-major',curriculumId:'demo-curriculum',
+      entryYearIds:['demo-entry'],trackIds:[],courseIds:['math2'],recommendedMinimumByCourse:{}};
+    const start='2030-10-01T10:00:00Z';
+    const end='2030-10-01T10:00:00.500Z';
+    const create=(startsAt:string,endsAt:string)=>browserDemoRequest<{id:string}>('/api/demand/surveys',
+      {method:'POST',body:JSON.stringify({...form,startsAt,endsAt})});
+    expect((await create(start,end)).success).toBe(true);
+    expect((await create(end,start)).success).toBe(false);
+    expect((await create(start,'2030-10-01T10:00:00.000Z')).success).toBe(false);
+    expect((await create(start,'not a timestamp')).success).toBe(false);
+    const created=await create('2030-10-01T09:00:00Z',end);
+    expect(created.success).toBe(true);
+    const endpoint=`/api/demand/surveys/${created.data!.id}/draft`;
+    const patch=(patch:Record<string,string|null>)=>browserDemoRequest<{startsAt?:string;endsAt?:string}>(endpoint,
+      {method:'PUT',body:JSON.stringify({...draft,...patch})});
+    expect((await patch({startsAt:start})).data).toMatchObject({startsAt:start,endsAt:end});
+    expect((await patch({endsAt:'2030-10-01T10:00:00.000Z'})).success).toBe(false);
+    expect((await patch({})).data).toMatchObject({startsAt:start,endsAt:end});
+    const cleared=await patch({startsAt:null});
+    expect(cleared.data?.startsAt).toBeUndefined();
+    expect(cleared.data?.endsAt).toBe(end);
+  });
   it('applies student scope to the static Pages hash route including query tabs',async()=>{
     vi.stubGlobal('window',{location:{pathname:'/DarsChin/',hash:'#/demo/student?tab=demand'}});
     expect((await browserDemoRequest<any[]>('/api/demand/surveys')).data?.map(row=>row.id)).toEqual(['demo-demand-fall']);
