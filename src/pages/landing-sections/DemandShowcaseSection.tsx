@@ -15,7 +15,7 @@ export function DemandShowcaseSection(){
       </div>
       <div className="flex flex-wrap gap-2">
         {publicDemoEnabled?<><Link className="dc-secondary-action flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold" to="/demo/student?tab=demand">آشنایی با نیازسنجی دانشجو <ArrowLeft aria-hidden="true" className="h-4 w-4"/></Link>
-        <Link className="dc-secondary-action flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold" to="/demo/admin?tab=demand">آشنایی با گزارش مدیر گروه</Link></>:<Link to="/login" className="dc-secondary-action flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold">ورود به حساب کاربری</Link>}
+        {import.meta.env.VITE_STATIC_PREVIEW === 'true' && <Link className="dc-secondary-action flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold" to="/demo/admin?tab=demand">آشنایی با گزارش مدیر گروه</Link>}</>:<Link to="/login" className="dc-secondary-action flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold">ورود به حساب کاربری</Link>}
       </div>
     </div>
   </section>;

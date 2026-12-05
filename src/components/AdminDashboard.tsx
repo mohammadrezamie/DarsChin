@@ -352,7 +352,7 @@ export const AdminDashboard: React.FC = () => {
           aria-expanded={mobileMenuOpen}
           aria-controls="admin-mobile-navigation"
           onClick={() => setMobileMenuOpen(true)}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-teal-700 px-3 text-xs font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 dark:bg-teal-600">
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-400">
           <Menu aria-hidden="true" className="h-5 w-5" />
           بخش‌ها
         </button>

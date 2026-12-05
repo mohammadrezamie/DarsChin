@@ -23,7 +23,7 @@ export const DashboardShowcaseSection: React.FC = () => {
             <GraduationCap className="h-4 w-4" aria-hidden="true" /> ابزارهای دانشجو
           </span>
           <h2 id="student-tools-title" className="text-[clamp(1.75rem,5vw,2.8rem)] font-black leading-[1.6] text-slate-950 dark:text-white">
-            یک میز کار، از چارت تحصیلی تا برنامهٔ ترم
+            میز کار دانشجو؛ از چارت تحصیلی تا برنامهٔ ترم
           </h2>
           <p className="mt-3 text-sm leading-8 text-slate-600 sm:text-base dark:text-slate-300">
             درس‌چین مسیر انتخاب واحد را ساده‌تر می‌کند؛ بدون اینکه مجبور باشی بین جدول‌های طولانی و کدهای پراکنده سردرگم شوی.

@@ -966,3 +966,44 @@ html, body, .dark body {
     color: ButtonText; background: ButtonFace; border: 1px solid ButtonText; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
   }
 }
+
+/* Workspace controls share the optical vocabulary, without turning dense
+ * tables or every tab into an expensive independent blur layer. */
+.dc-glass-choice {
+  color: var(--darschin-text); background: var(--darschin-surface);
+  border: 1px solid var(--dc-control-rim); border-radius: 999px;
+  min-block-size: 44px; box-shadow: var(--dc-action-shadow);
+  transition: background-color .18s ease, transform .18s ease;
+}
+.dc-glass-choice[aria-pressed="true"] {
+  color: var(--dc-action-ink); background: var(--dc-action-base);
+  border-color: var(--dc-action-rim);
+  box-shadow: var(--dc-action-shadow);
+}
+.dc-glass-choice:focus-visible, .dc-workspace-tab:focus-visible, .dc-dock-more:focus-visible {
+  outline: 2px solid var(--darschin-focus); outline-offset: 2px;
+}
+.dc-workspace-tab { border-radius: 1rem; }
+.dc-workspace-tab[aria-current="page"] {
+  background: linear-gradient(160deg,var(--dc-action-reflection),transparent 65%), var(--dc-tone-soft,var(--dc-blue-soft));
+  box-shadow: var(--dc-action-shadow);
+  color: var(--dc-tone-ink,var(--dc-blue-ink));
+}
+.dc-dock-more[aria-expanded="true"] { background: var(--dc-action-base); color: var(--dc-action-ink); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dc-glass-choice:not(:disabled):hover { transform: translateY(-1px); border-color: var(--darschin-focus); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dc-glass-choice:not(:disabled):active, .dc-workspace-tab:not(:disabled):active, .dc-dock-more:active { transform: scale(.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-glass-choice, .dc-workspace-tab, .dc-dock-more { transition: none; transform: none; translate: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .dc-workspace-tab[aria-current="page"] { background: var(--dc-tone-soft,var(--dc-blue-soft)); }
+}
+@media (forced-colors: active) {
+  .dc-glass-choice, .dc-glass-choice[aria-pressed="true"], .dc-workspace-tab[aria-current="page"], .dc-dock-more[aria-expanded="true"] {
+    color: ButtonText; background: ButtonFace; border: 1px solid ButtonText; box-shadow: none;
+  }
+}

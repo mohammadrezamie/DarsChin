@@ -753,11 +753,11 @@ export const StudentDashboard: React.FC = () => {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setProfileModalOpen(true)}
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white/90 px-3 text-xs font-extrabold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            className="inline-flex min-h-11 items-center justify-center rounded-full dc-secondary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-600">
             پروندهٔ تحصیلی
           </button>
           <button type="button" onClick={() => setImportModalOpen(true)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-800 px-3 text-xs font-extrabold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-400">
             <UploadCloud aria-hidden="true" className="h-4 w-4" /> دریافت دروس
           </button>
         </div>
