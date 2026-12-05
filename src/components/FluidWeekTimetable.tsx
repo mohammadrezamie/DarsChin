@@ -128,8 +128,8 @@ export const FluidWeekTimetable: React.FC<{
       )}
 
       {/* Desktop: all seven days on a continuous exact-minute ruler. */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block print:hidden"
-        aria-label="برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰">
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block print:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+        role="region" tabIndex={0} aria-label="برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰">
         <div className="flex min-w-[1120px] gap-1.5">
           <div className="w-[72px] shrink-0 bg-slate-50/60 dark:bg-slate-800/20">
             <div className="flex h-12 items-center justify-start border-b border-slate-200 pr-2 text-xs font-bold dark:border-slate-700">ساعت</div>
