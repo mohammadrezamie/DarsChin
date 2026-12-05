@@ -340,3 +340,41 @@ describe('Historical archived chart mutation guards',()=>{
     expect(JSON.stringify(result.body)).not.toContain('synthetic rule deletion failure');
   });
 });
+
+describe('Scoped prerequisite creation',()=>{
+  function fixture(){
+    const chart=db.curricula.find(c=>c.id===draftId)!;
+    const [a,b]=db.courses.filter(c=>c.active);
+    const tracks=['synthetic-create-track-a','synthetic-create-track-b'];
+    for(const id of tracks)db.tracks.push({id,majorId:chart.majorId,name:id,code:id,active:true});
+    for(const course of [a,b])db.curriculumCourses.push({
+      id:'create-scope-'+course.id,curriculumId:draftId,courseId:course.id,trackId:null,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true,
+    });
+    const post=(source:string,target:string,trackId:string|null)=>request(app).post('/api/curriculum/rules')
+      .set('Authorization',auth).send({curriculumId:draftId,trackId,targetCourseId:target,
+        relationshipType:'PREREQUISITE',expression:{type:'COURSE',courseId:source}});
+    return {a,b,tracks,post};
+  }
+  it('accepts opposite edges across independent tracks and rejects a common edge that makes a real cycle',async()=>{
+    const f=fixture();
+    expect((await f.post(f.a.id,f.b.id,f.tracks[0])).status).toBe(200);
+    expect((await f.post(f.b.id,f.a.id,f.tracks[1])).status).toBe(200);
+    const before=structuredClone(db.academicRules);
+    expect((await f.post(f.a.id,f.b.id,null)).status).toBe(400);
+    expect(db.academicRules).toEqual(before);
+  });
+  it('rejects a track edge that cycles with an inherited common edge',async()=>{
+    const f=fixture();
+    expect((await f.post(f.a.id,f.b.id,null)).status).toBe(200);
+    expect((await f.post(f.b.id,f.a.id,f.tracks[0])).status).toBe(400);
+  });
+  it('rejects a partially malformed grouped expression even when one operand is valid',async()=>{
+    const f=fixture();
+    const result=await request(app).post('/api/curriculum/rules').set('Authorization',auth).send({
+      curriculumId:draftId,targetCourseId:f.b.id,relationshipType:'COREQUISITE',
+      expression:{type:'GROUP',operator:'AND',operands:[{type:'COURSE',courseId:f.a.id},{type:'COURSE'}]},
+    });
+    expect(result.status).toBe(400);
+  });
+});
