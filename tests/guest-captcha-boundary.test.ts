@@ -22,11 +22,19 @@ async function issue(action: string) {
 
 describe('guest CAPTCHA rendering security', () => {
   it('keeps server-generated SVG outside executable DOM markup in guest and recovery forms', () => {
-    for (const filename of ['src/components/GuestHumanCheck.tsx','src/pages/auth/ForgotPassword.tsx']) {
-      const source = readFileSync(resolve(process.cwd(), filename), 'utf8');
+    const shared = readFileSync(resolve(process.cwd(), 'src/components/GuestHumanCheck.tsx'), 'utf8');
+    expect(shared).not.toContain('dangerouslySetInnerHTML');
+    expect(shared).toContain('data:image/svg+xml;charset=utf-8');
+    expect(shared).toContain('encodeURIComponent(localCaptcha.svg)');
+    for (const [filename, action] of [
+      ['Login.tsx','login'], ['Register.tsx','register'], ['ForgotPassword.tsx','otp'],
+    ]) {
+      const source = readFileSync(resolve(process.cwd(), 'src/pages/auth', filename), 'utf8');
       expect(source).not.toContain('dangerouslySetInnerHTML');
-      expect(source).toContain('data:image/svg+xml;charset=utf-8');
-      expect(source).toContain('encodeURIComponent');
+      expect(source).toMatch(/import\s+\{\s*GuestHumanCheck\s*\}\s+from\s+['"][^'"]*GuestHumanCheck['"]/);
+      expect(source).toMatch(new RegExp('<GuestHumanCheck[^>]*action="'+action+'"'));
+      expect(source).not.toContain('data:image/svg+xml');
+      expect(source).not.toContain('/api/auth/otp/captcha/generate');
     }
   });
 });
