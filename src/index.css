@@ -819,3 +819,33 @@ html, body, .dark body {
 @media (forced-colors: active), print {
   .dc-brand-wordmark::after { display: none; }
 }
+
+/* Auth uses opaque reading surfaces beside an optional decorative glass
+ * preview. No imagery contains UI copy, credentials or form controls. */
+.dc-auth-page { background: var(--dc-canvas); color: var(--darschin-text); }
+.dc-auth-layout { display: grid; align-items: start; gap: 1.5rem; }
+.dc-auth-form-column { width: 100%; max-width: 32rem; margin-inline: auto; }
+.dc-auth-form { border-color: var(--darschin-stroke); box-shadow: var(--dc-glass-shadow); }
+.dc-auth-field { min-block-size: 3rem; background: var(--darschin-subtle); }
+.dc-auth-link { color: var(--darschin-brand); text-underline-offset: .2em; }
+.dc-auth-link:hover { text-decoration: underline; }
+.dc-auth-demo { background: var(--dc-blue-soft); color: var(--dc-blue-ink); border-color: var(--darschin-stroke); }
+.dc-auth-challenge { background: var(--darschin-subtle); border-color: var(--darschin-stroke); }
+.dc-auth-visual {
+  position: sticky; inset-block-start: 2rem; min-width: 0;
+  align-items: center; justify-content: center;
+  border-radius: 2rem; border: 1px solid var(--dc-glass-rim);
+  color: var(--darschin-text); box-shadow: var(--dc-glass-shadow);
+  background: radial-gradient(ellipse at 75% 15%, rgb(91 123 217 / 14%), transparent 58%),
+    radial-gradient(ellipse at 10% 70%, rgb(141 101 203 / 13%), transparent 65%), var(--darschin-surface);
+}
+.dc-auth-visual-inner { width: 100%; max-width: 36rem; }
+.dc-auth-art { display: block; width: 100%; height: auto; }
+.dc-auth-eyebrow { font-weight: 750; color: var(--darschin-brand); font-size: .875rem; }
+@media (min-width: 1024px) {
+  .dc-auth-layout { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; min-height: calc(100dvh - 5rem); gap: 3rem; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .dc-auth-visual { background: var(--darschin-surface); border-color: var(--darschin-stroke); }
+}
+@media print { .dc-auth-visual { display: none; } }

@@ -487,6 +487,10 @@ try{
   await visible(page.getByRole('heading',{name:'فقط می‌خواهی سایت را امتحان کنی؟'}),'Anonymous real admin route redirects to login');
   await layout('Login');
   await screenshot('06-login');
+  await selectTheme('dark');
+  await layout('Dark login');
+  await screenshot('06b-login-dark');
+  await selectTheme('light');
   assert.deepEqual(report.pageErrors,[],'Uncaught browser errors');
   assert.deepEqual(report.unexpectedApiRequests,[],'Static preview attempted a live API request');
   console.log('PASS: '+report.checks.length+' browser checks; '+engine+' '+viewportName+'; isolated static preview.');

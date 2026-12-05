@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-AUTH-VISUAL-20261206: Consistent entry experience
+
+Continuation of #294 / PR #295: unify sign-in, registration and recovery with a responsive shared auth frame, real Persian wordmark, text-free original course-grid SVG, theme selector, readable opaque form surfaces, labelled fields and semantic autofill. Preserve CAPTCHA and authentication logic. Add dark login preview capture; no external image/font requests or new font binaries. No generated text, no deployment; exact-head checks and visual review pending.
+
 ## OWN-BRAND-DIRECTION-20261206: Concept two and text-free generated imagery
 
 The owner prefers the second visual concept (stacked learning layers and a graduation cap, with blue, violet, aqua and a restrained gold accent) over the third. Treat this as the preferred direction, not final logo approval. All generated visual assets must be text-free: no Persian, English, numerals, labels or UI copy baked into generated illustrations, symbols, button artwork or animation frames. Author text directly in the application or in human-controlled vector/typographic work. GPT Image may be used for any useful non-text visual component, including frame sequences; use accessible native controls, optimized local assets and reduced-motion fallbacks rather than replacing interactive UI with images. The first implementation reinterprets concept two as a scalable original SVG with live Persian wordmark, shared landing/nav/auth icon and existing PWA asset. Owner visual acceptance and exact-head CI remain pending. [Issue #294](https://github.com/mohammadrezamie/DarsChin/issues/294), PR #295.

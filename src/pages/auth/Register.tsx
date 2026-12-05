@@ -1,3 +1,5 @@
+import { AuthPageFrame } from '../../components/AuthPageFrame';
+import { BrandWordmark } from '../../components/BrandWordmark';
 import { BrandMark } from '../../components/BrandMark';
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
@@ -113,27 +115,27 @@ export const Register: React.FC = () => {
   };
 
   return (
-    <div dir="rtl" className="darschin-page min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-8 px-4 sm:px-6 sm:py-12 lg:px-8">
+    <AuthPageFrame>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <Link to="/" aria-label="صفحهٔ اصلی درس‌چین" className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
-          <BrandMark className="h-14 w-14" />
+        <Link to="/" aria-label="صفحهٔ اصلی درس‌چین" className="mb-5 inline-flex items-center gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
+          <BrandMark className="h-14 w-14" /><BrandWordmark className="text-xl" />
         </Link>
         <h2 className="mb-2 text-right text-2xl font-black leading-snug text-slate-900 dark:text-white sm:text-3xl">
           ایجاد حساب کاربری
         </h2>
         <p className="text-right text-sm leading-7 text-slate-600 dark:text-slate-400">
           قبلاً ثبت‌نام کرده‌اید؟{' '}
-          <Link to="/login" className="font-bold text-teal-700 hover:text-teal-600">
+          <Link to="/login" className="dc-auth-link font-bold">
             وارد شوید
           </Link>
         </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="darschin-surface bg-white px-4 py-6 shadow-sm sm:px-8 sm:py-8 dark:bg-slate-900">
+        <div className="darschin-surface dc-auth-form bg-white px-4 py-6 sm:px-8 sm:py-8 dark:bg-slate-900">
           
           {error && (
-            <div className="mb-6 p-4 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-xl text-red-600 dark:text-red-400 text-sm font-medium">
+            <div role="alert" className="mb-6 p-4 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-xl text-red-600 dark:text-red-400 text-sm font-medium">
               {error}
             </div>
           )}
@@ -145,42 +147,42 @@ export const Register: React.FC = () => {
             className="space-y-6"
           >
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="register-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 نام و نام خانوادگی
               </label>
               <input
-                type="text"
+                id="register-name" type="text" autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-teal-600 focus:border-teal-600 dark:text-white transition-colors"
+                className="darschin-field dc-auth-field"
                 placeholder="علی محمدی"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="register-mobile" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 شماره موبایل
               </label>
               <input
-                type="tel"
+                id="register-mobile" type="tel" autoComplete="tel" inputMode="tel"
                 dir="ltr"
                 value={mobile}
                 onChange={(e) => handleMobileChange(e.target.value)}
-                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-teal-600 focus:border-teal-600 dark:text-white transition-colors"
+                className="darschin-field dc-auth-field"
                 placeholder="09123456789"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="register-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 رمز عبور
               </label>
               <input
-                type="password"
+                id="register-password" type="password" autoComplete="new-password"
                 dir="ltr"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-teal-600 focus:border-teal-600 dark:text-white transition-colors"
+                className="darschin-field dc-auth-field"
                 placeholder="••••••••"
               />
             </div>
@@ -211,13 +213,13 @@ export const Register: React.FC = () => {
             <button
               type="submit"
               disabled={isLoading || otpRequired === null}
-              className="w-full flex min-h-12 items-center justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-teal-700 hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-600 transition-colors disabled:opacity-70"
+              className="w-full flex min-h-12 items-center justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white dc-primary-action focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-600 transition-colors disabled:opacity-70"
             >
               {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : otpRequired && !otpChallengeId ? 'دریافت کد تأیید شماره' : 'ثبت‌نام'}
             </button>
           </motion.form>
         </div>
       </div>
-    </div>
+    </AuthPageFrame>
   );
 };
