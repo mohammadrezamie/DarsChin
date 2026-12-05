@@ -10,7 +10,7 @@ export type DemandDependencyReport=
  * Structural reachability is not a prediction of graduation or blocked enrollment.
  */
 export function demandDependencyReport(survey:DemandSurvey,charts:readonly Curriculum[],
-  assignments:readonly CurriculumCourse[],rules:readonly AcademicRule[],tracks:readonly Track[]):DemandDependencyReport{
+  assignments:readonly CurriculumCourse[],rules:readonly AcademicRule[],tracks:readonly Pick<Track,'id'|'majorId'>[]):DemandDependencyReport{
   const candidates=charts.filter(c=>c.id===survey.curriculumId);
   if(!survey.curriculumId||candidates.length!==1)return {status:'unavailable',reason:'chart'};
   const chart=candidates[0];
