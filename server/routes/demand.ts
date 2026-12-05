@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, type AuthenticatedRequest } from '../middleware/auth';
-import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, surveyAppliesToProfile } from '../../src/domain/course-demand';
+import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, surveyAppliesToProfile, validDemandWindow } from '../../src/domain/course-demand';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
@@ -135,7 +135,7 @@ demandRouter.post('/surveys', (req: AuthenticatedRequest, res) => {
   if (!mayManageDemand(req, x)) return failure(res, 403, 'مدیریت نیازسنجی این رشته در دسترسی شما نیست.');
   const catalogError = surveyCatalogError(x, false);
   if (catalogError) return failure(res, 400, catalogError);
-  if (x.startsAt && x.endsAt && x.startsAt >= x.endsAt) return failure(res, 400, 'زمان پایان باید پس از آغاز باشد.');
+  if (!validDemandWindow(x.startsAt, x.endsAt)) return failure(res, 400, 'زمان پایان باید پس از آغاز باشد.');
   const survey: DemandSurvey = { ...x, questions:customQuestions.questions,
     id: 'demand-' + randomUUID(), status: 'DRAFT',
     createdBy: req.user!.id, createdAt: fresh(), updatedAt: fresh() };
@@ -185,7 +185,7 @@ demandRouter.put('/surveys/:id/draft', (req: AuthenticatedRequest, res) => {
   const {startsAt,endsAt,...fields}=parsed.data;
   const start=startsAt===undefined?survey.startsAt:startsAt||undefined;
   const end=endsAt===undefined?survey.endsAt:endsAt||undefined;
-  if(start&&end&&start>=end)return failure(res,400,'پایان پاسخ‌دهی باید پس از آغاز باشد.');
+  if(!validDemandWindow(start,end))return failure(res,400,'پایان پاسخ‌دهی باید پس از آغاز باشد.');
   const previous=structuredClone(survey);
   Object.assign(survey,fields,{
     questions:questions.questions,
