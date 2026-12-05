@@ -8,15 +8,31 @@ export function DemandCapacityPlanner({survey,report,courseName}:{
 }){
   const [capacityRaw,setCapacity]=useState('');
   const [uptakeRaw,setUptake]=useState('');
+  const [overrideRaw,setOverrides]=useState<Map<string,string>>(()=>new Map());
   if(survey.status==='DRAFT')return null;
   const capacity=scenarioInteger(capacityRaw,1,1000),uptake=scenarioInteger(uptakeRaw,0,100);
-  const plan=validComparisonReport(report,survey)&&capacity!==null&&uptake!==null?
-    demandCapacityScenario(report,capacity,uptake):null;
-  const invalid=!!capacityRaw&&capacity===null||!!uptakeRaw&&uptake===null;
+  const reportValid=validComparisonReport(report,survey);
+  const overrides=new Map<string,number>();
+  let invalidOverride=false;
+  for(const [id,raw] of overrideRaw){
+    const value=scenarioInteger(raw,1,1000);
+    if(value===null||!survey.courseIds.includes(id))invalidOverride=true;
+    else overrides.set(id,value);
+  }
+  const plan=reportValid&&capacity!==null&&uptake!==null&&!invalidOverride?
+    demandCapacityScenario(report,capacity,uptake,overrides):null;
+  const invalid=!!capacityRaw&&capacity===null||!!uptakeRaw&&uptake===null||invalidOverride;
+  function changeOverride(id:string,raw:string){
+    setOverrides(previous=>{
+      const next=new Map(previous);
+      if(raw.trim()==='')next.delete(id);else next.set(id,raw);
+      return next;
+    });
+  }
   return <section aria-label="برنامه‌ریزی ظرفیت گروه‌های درسی" dir="rtl"
     className="min-w-0 space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700 sm:p-4">
     <h4 className="text-sm font-black">برنامه‌ریزی ظرفیت گروه‌های درسی</h4>
-    <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">سناریوی محاسباتی بر پایه تقاضای ثبت‌شده همین فرم. ظرفیت یکسان گروه‌ها و درصد تبدیل تقاضا به ثبت‌نام را وارد کنید. این اعداد موقت هستند و در اطلاعات آموزشی یا برنامه ارائه دروس ذخیره نمی‌شوند.</p>
+    <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">سناریوی محاسباتی بر پایه تقاضای ثبت‌شده همین فرم. ظرفیت پایه گروه‌ها و درصد تبدیل تقاضا به ثبت‌نام را وارد کنید؛ در صورت نیاز ظرفیت هر درس را جداگانه تغییر دهید. این اعداد موقت هستند و در اطلاعات آموزشی یا برنامه ارائه دروس ذخیره نمی‌شوند.</p>
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="text-xs font-bold">ظرفیت هر گروه
         <input type="text" inputMode="numeric" value={capacityRaw} onChange={e=>setCapacity(e.target.value)}
@@ -29,7 +45,27 @@ export function DemandCapacityPlanner({survey,report,courseName}:{
           className="darschin-field mt-1 min-h-11 w-full"/>
       </label>
     </div>
-    <button type="button" onClick={()=>{setCapacity('');setUptake('');}}
+    {reportValid&&<details className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+      <summary className="min-h-11 cursor-pointer text-sm font-bold leading-10">ظرفیت اختصاصی درس‌ها ({fa(overrideRaw.size)})</summary>
+      <p className="mb-3 text-xs leading-6 text-slate-500">فیلد خالی از ظرفیت پایه استفاده می‌کند. ظرفیت اختصاصی برای گروه‌های همان درس اعمال می‌شود.</p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {report.byCourse.map(row=>{
+          const raw=overrideRaw.get(row.courseId)||'';
+          return <label key={row.courseId} className="min-w-0 text-xs font-bold">
+            <span className="break-words">{courseName(row.courseId)}</span>
+            <input type="text" inputMode="numeric" value={raw}
+              aria-label={'ظرفیت اختصاصی '+courseName(row.courseId)+' ('+row.courseId+')'}
+              aria-invalid={!!raw&&scenarioInteger(raw,1,1000)===null}
+              placeholder={capacity===null?'ظرفیت پایه':fa(capacity)}
+              onChange={e=>changeOverride(row.courseId,e.target.value)}
+              className="darschin-field mt-1 min-h-11 w-full"/>
+          </label>;
+        })}
+      </div>
+      <button type="button" onClick={()=>setOverrides(new Map())} disabled={!overrideRaw.size}
+        className="mt-3 min-h-11 rounded-xl border px-3 text-xs font-bold disabled:opacity-40">حذف ظرفیت‌های اختصاصی</button>
+    </details>}
+    <button type="button" onClick={()=>{setCapacity('');setUptake('');setOverrides(new Map());}}
       className="min-h-11 rounded-xl border border-slate-300 px-3 text-xs font-bold dark:border-slate-600">پاک کردن سناریو</button>
     {invalid&&<p role="alert" className="text-xs text-rose-700 dark:text-rose-300">ظرفیت باید عدد صحیح ۱ تا ۱۰۰۰ و درصد عدد صحیح صفر تا ۱۰۰ باشد.</p>}
     {!invalid&&!plan&&<p className="text-xs text-slate-500">برای محاسبه، هر دو فرض را وارد کنید و از اعتبار گزارش اطمینان حاصل کنید.</p>}
@@ -41,10 +77,11 @@ export function DemandCapacityPlanner({survey,report,courseName}:{
       <p className="text-xs leading-6 text-slate-500">جمع‌ها تعداد درخواست درس و صندلی هستند، نه تعداد دانشجوی یکتا. تقاضای تبدیل‌شده رو به بالا گرد می‌شود. دروس زیر حدنصاب نیز در سناریو محاسبه می‌شوند؛ حدنصاب فقط هشدار مدیریتی است.</p>
       <div className="max-w-full overflow-x-auto rounded-xl border dark:border-slate-700" tabIndex={0} aria-label="جدول سناریوی ظرفیت">
         <table className="w-full min-w-[560px] text-right text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-800"><tr>{['درس','تقاضا','تقاضای تبدیل‌شده','گروه','صندلی','صندلی خالی','حدنصاب تقاضا'].map(h=><th key={h} scope="col" className="p-3">{h}</th>)}</tr></thead>
+          <thead className="bg-slate-50 dark:bg-slate-800"><tr>{['درس','تقاضا','تقاضای تبدیل‌شده','گروه','صندلی','صندلی خالی','ظرفیت هر گروه','حدنصاب تقاضا'].map(h=><th key={h} scope="col" className="p-3">{h}</th>)}</tr></thead>
           <tbody>{plan.rows.map(row=><tr key={row.courseId} className="border-t dark:border-slate-700">
             <th scope="row" className="p-3 font-bold">{courseName(row.courseId)}</th>
             {[row.count,row.expected,row.groups,row.seats,row.spare].map((n,i)=><td key={i} className="p-3 tabular-nums">{fa(n)}</td>)}
+            <td className="p-3 tabular-nums">{fa(row.groupCapacity)}{overrides.has(row.courseId)&&<span className="block text-[10px] text-slate-500">اختصاصی</span>}</td>
             <td className="p-3">{row.thresholdMet===null?'تعریف نشده':row.thresholdMet?'رسیده':'کمتر از حدنصاب'}</td>
           </tr>)}</tbody>
         </table>
