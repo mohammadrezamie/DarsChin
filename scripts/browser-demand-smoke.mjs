@@ -54,9 +54,9 @@ async function api(token,route,status=200,method='GET',body){
   const res=await fetch(origin+route,{method,signal:AbortSignal.timeout(5000),
     headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     ...(body===undefined?{}:{body:JSON.stringify(body)})});
-  assert.equal(res.status,status);
   if(route.startsWith('/api/demand/'))assert.match(res.headers.get('cache-control')||'',/no-store/);
   const payload=await res.json();
+  assert.equal(res.status,status,method+' '+route+': '+(payload.error||'unexpected response'));
   if(status<300)assert.equal(payload.success,true);
   return payload.data;
 }
