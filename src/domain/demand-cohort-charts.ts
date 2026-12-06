@@ -1,5 +1,7 @@
-import type { Course, Curriculum, EntryYear } from '../types';
-import { demandChartCourseIds, type DemandAssignment } from './demand-catalog';
+import type { Course, Curriculum, DemandResponse, DemandSurvey, EntryYear, StudentAcademicProfile } from '../types';
+import { demandChartCourseIds, uniqueActiveDemandCourses, type DemandAssignment } from './demand-catalog';
+import { surveyAppliesToProfile } from './course-demand';
+import { studentCurriculumCandidates } from './student-curriculum';
 
 export type DemandCohortBinding = { entryYearId: string; curriculumId: string };
 type Scope = Pick<Curriculum, 'universityId' | 'campusId' | 'degreeLevelId' | 'majorId'>;
@@ -36,17 +38,43 @@ export function resolveDemandCohortCharts<T extends Chart>(
   return {ok:true,chartsByCohort:resolved};
 }
 
+/**
+ * Resolve the live single-cohort audience without guessing a chart or widening
+ * a malformed stored binding. An explicit historical chart pin remains valid.
+ * Ownership of an existing response is checked separately by the caller.
+ */
+export function demandSurveyMatchesStudent(
+  survey: DemandSurvey, profile: StudentAcademicProfile, charts: readonly Curriculum[],
+  years: readonly Pick<EntryYear,'id'|'active'>[],
+): boolean {
+  if(!surveyAppliesToProfile(survey,profile))return false;
+  if(!survey.curriculumId)return true;
+  if(survey.entryYearIds.length!==1||survey.entryYearIds[0]!==profile.entryYearId)return false;
+  const cohort=years.filter(year=>year.id===profile.entryYearId);
+  if(cohort.length!==1||cohort[0].active!==true)return false;
+  if(charts.filter(chart=>chart.id===survey.curriculumId).length!==1)return false;
+  const candidates=studentCurriculumCandidates(profile,charts);
+  return candidates.length===1&&candidates[0].id===survey.curriculumId;
+}
+
+/** A revision may not move an existing response into a different cohort or chart. */
+export function demandResponseMatchesBinding(
+  survey: Pick<DemandSurvey,'curriculumId'>,
+  profile: Pick<StudentAcademicProfile,'campusId'|'majorId'|'entryYearId'>,
+  response: Pick<DemandResponse,'snapshot'>|undefined,
+): boolean {
+  if(!response)return true;
+  const stored=response.snapshot;
+  return stored.campusId===profile.campusId&&stored.majorId===profile.majorId&&
+    stored.entryYearId===profile.entryYearId&&
+    (stored.curriculumId===undefined||stored.curriculumId===survey.curriculumId);
+}
+
 type CohortChoices = {
   entryYearId: string;
   courseIds: readonly string[];
   recommendedMinimumByCourse: Readonly<Record<string, number>>;
 };
-
-function uniqueActiveDemandCourses(courses: readonly Pick<Course,'id'|'active'>[]) {
-  const byId=new Map<string,boolean>();
-  for(const course of courses)byId.set(course.id, !byId.has(course.id)&&course.active===true);
-  return byId;
-}
 
 /** Freeze the offered catalog separately for each validated cohort binding. */
 export function demandChoicesMatchCohortCharts(
@@ -75,28 +103,33 @@ export function demandChoicesMatchCohortCharts(
 
 export type DemandAudienceScope = Scope;
 type AudienceChart = Chart & Pick<Curriculum, 'name' | 'version'>;
+type AudienceCourse = Pick<Course,'id'|'code'|'name'>;
 type AudienceOption = {
   entryYearId: string; year: number | null;
   chartId: string | null; chartName: string | null; chartVersion: string | null;
   status: 'ready' | 'no-courses' | 'ambiguous' | 'unavailable'; courseCount: number | null;
+  courses: AudienceCourse[];
 };
 
 /** Read-only catalog preview, never a count of eligible people. */
 export function previewDemandAudience(
   scope: DemandAudienceScope, curricula: readonly AudienceChart[], years: readonly EntryYear[],
   assignments: readonly (DemandAssignment & {curriculumId:string})[],
-  courses: readonly Pick<Course,'id'|'active'>[], availableTrackIds: ReadonlySet<string>,
+  courses: readonly (AudienceCourse & Pick<Course,'active'>)[], availableTrackIds: ReadonlySet<string>,
 ): {cohorts: AudienceOption[]} {
   const matching=curricula.filter(c=>c.universityId===scope.universityId&&c.campusId===scope.campusId&&
     c.degreeLevelId===scope.degreeLevelId&&c.majorId===scope.majorId);
   const cohorts:AudienceOption[]=[];
   const validCourses=uniqueActiveDemandCourses(courses);
+  const catalog=new Map(courses.filter(course=>validCourses.get(course.id)===true)
+    .map(({id,code,name})=>[id,{id,code,name}]));
+  const collator=new Intl.Collator('fa',{numeric:true});
   for(const entryYearId of new Set(matching.map(c=>c.entryYearId))){
     const yearRows=years.filter(y=>y.id===entryYearId);
     const year=yearRows.length===1?yearRows[0].year:null;
     const active=matching.filter(c=>c.entryYearId===entryYearId&&c.status==='active');
     const unresolved=(status:'ambiguous'|'unavailable')=>cohorts.push({
-      entryYearId,year,chartId:null,chartName:null,chartVersion:null,status,courseCount:null,
+      entryYearId,year,chartId:null,chartName:null,chartVersion:null,status,courseCount:null,courses:[],
     });
     if(active.length>1){unresolved('ambiguous');continue;}
     const chart=active[0];
@@ -104,9 +137,11 @@ export function previewDemandAudience(
     const binding=resolveDemandCohortCharts(scope,[{entryYearId,curriculumId:chart.id}],curricula,years,true);
     if(binding.ok===false){unresolved('unavailable');continue;}
     const allowed=demandChartCourseIds(assignments,chart.id,[],availableTrackIds);
-    const courseCount=[...allowed].filter(course=>validCourses.get(course)===true).length;
+    const options=[...allowed].flatMap(id=>{const course=catalog.get(id);return course?[course]:[];})
+      .sort((a,b)=>collator.compare(a.name,b.name)||collator.compare(a.code,b.code)||(a.id<b.id?-1:a.id>b.id?1:0));
+    const courseCount=options.length;
     cohorts.push({entryYearId,year,chartId:chart.id,chartName:chart.name,chartVersion:chart.version,
-      status:courseCount?'ready':'no-courses',courseCount});
+      status:courseCount?'ready':'no-courses',courseCount,courses:options});
   }
   cohorts.sort((a,b)=>(b.year??-Infinity)-(a.year??-Infinity)||a.entryYearId.localeCompare(b.entryYearId));
   return {cohorts};

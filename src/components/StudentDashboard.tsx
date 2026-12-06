@@ -1,3 +1,4 @@
+import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
 import {workspaceTone} from '../domain/workspace-tone';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Student Dashboard
@@ -386,7 +387,7 @@ export const StudentDashboard: React.FC = () => {
     if (!user?.id || !user.roles.includes('student')) return;
     let mounted = true;
     const loadDemandHints = async () => {
-      const surveys = await apiRequest<{id:string;status:string;canRespond?:boolean}[]>('/api/demand/surveys');
+      const surveys = await apiRequest<{id:string;status:string;canRespond?:boolean}[]>(STUDENT_DEMAND_LIST);
       const accessible=surveys.success&&Array.isArray(surveys.data)?surveys.data:[];
       const open=accessible.find(item=>item.canRespond===true&&item.status==='OPEN');
       if (!mounted) return;
@@ -404,7 +405,7 @@ export const StudentDashboard: React.FC = () => {
     if (!user?.id || !user.roles.includes('student')) return;
     let mounted=true;
     const checkActivation = async () => {
-      const list=await apiRequest<{id:string;status:string;canRespond?:boolean}[]>('/api/demand/surveys');
+      const list=await apiRequest<{id:string;status:string;canRespond?:boolean}[]>(STUDENT_DEMAND_LIST);
       if(!mounted)return;
       const accessible=list.success&&Array.isArray(list.data)?list.data:[];
       setDemandHistoryAccessible(accessible.length>0);

@@ -120,11 +120,78 @@ describe('department course-demand workflow',()=>{
       db.data.curricula=db.curricula.filter(row=>row!==duplicate);
     }
   });
+  it('rejects a scoped draft or publication when a track identity is ambiguous across majors',async()=>{
+    const chart=db.curricula.find(c=>c.id==='test-demand-curriculum')!;
+    const track={id:'test-demand-track-identity',majorId:chart.majorId,name:'Test track',code:'TT',active:true};
+    const duplicate={...track,majorId:'other-major',active:false};
+    const payload={title:'Unique track fixture',targetTermId:termId,universityId:chart.universityId,
+      campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,
+      curriculumId:chart.id,entryYearIds:[chart.entryYearId],trackIds:[track.id],courseIds:[courseId]};
+    db.tracks.push(track);
+    const create=()=>request(app).post('/api/demand/surveys').set('Authorization',auth.manager).send(payload);
+    try{
+      const draft=await create();
+      expect(draft.status).toBe(201);
+      const draftId=draft.body.data.id;
+      createdSurveyIds.push(draftId);
+      db.tracks.push(duplicate);
+      const count=[db.demandSurveys.length,db.auditLogs.length];
+      const invalid=await create();
+      if(invalid.status===201)createdSurveyIds.push(invalid.body.data.id);
+      expect(invalid.status).toBe(400);
+      const opened=await request(app).put(`/api/demand/surveys/${draftId}/status`)
+        .set('Authorization',auth.manager).send({status:'OPEN'});
+      expect(opened.status).toBe(409);
+      expect(db.demandSurveys.find(row=>row.id===draftId)?.status).toBe('DRAFT');
+      expect([db.demandSurveys.length,db.auditLogs.length]).toEqual(count);
+    }finally{db.data.tracks=db.tracks.filter(row=>row!==track&&row!==duplicate);}
+  });
+  it('refuses ambiguous target terms without changing existing survey or audit history',async()=>{
+    const draft=db.demandSurveys.find(row=>row.id===id)!;
+    const term=db.academicTerms.find(row=>row.id===termId)!;
+    const duplicate={...term,name:'Other catalog term',year:term.year+1,active:false};
+    const repaired={...term,id:'test-demand-repaired-term'};
+    const payload={title:'Ambiguous term fixture',targetTermId:termId,universityId:draft.universityId,
+      campusId:draft.campusId,degreeLevelId:draft.degreeLevelId,majorId:draft.majorId,
+      curriculumId:draft.curriculumId,entryYearIds:draft.entryYearIds,courseIds:[courseId]};
+    const create=()=>request(app).post('/api/demand/surveys').set('Authorization',auth.manager).send(payload);
+    const edit=(draftId:string,targetTermId:string)=>request(app).put(`/api/demand/surveys/${draftId}/draft`)
+      .set('Authorization',auth.manager).send({title:'Synthetic term edit',description:'',questions:[],targetTermId});
+    const status=(draftId:string,status:string)=>request(app).put(`/api/demand/surveys/${draftId}/status`)
+      .set('Authorization',auth.manager).send({status});
+    const created=await create();
+    expect(created.status).toBe(201);
+    const draftId=created.body.data.id;
+    createdSurveyIds.push(draftId);
+    db.academicTerms.push(duplicate,repaired);
+    const before=[db.demandSurveys.length,db.auditLogs.length];
+    const original=structuredClone(db.demandSurveys.find(row=>row.id===draftId));
+    try{
+      const invalid=await create();
+      if(invalid.status===201)createdSurveyIds.push(invalid.body.data.id);
+      expect(invalid.status).toBe(400);
+      expect((await edit(draftId,termId)).status).toBe(400);
+      expect((await status(draftId,'OPEN')).status).toBe(409);
+      expect(db.demandSurveys.find(row=>row.id===draftId)).toEqual(original);
+      expect([db.demandSurveys.length,db.auditLogs.length]).toEqual(before);
+      const fixed=await edit(draftId,repaired.id);
+      expect(fixed.status).toBe(200);
+      expect(fixed.body.data.targetTermId).toBe(repaired.id);
+      expect((await status(draftId,'OPEN')).status).toBe(200);
+      db.academicTerms.push({...repaired});
+      expect((await status(draftId,'CLOSED')).status).toBe(200);
+      expect((await status(draftId,'OPEN')).status).toBe(409);
+      expect((await status(draftId,'ARCHIVED')).status).toBe(200);
+    }finally{
+      db.data.academicTerms=db.academicTerms.filter(row=>row!==duplicate&&row.id!==repaired.id);
+    }
+  });
   it('previews each authorized active cohort without publishing or returning student records',async()=>{
     const draft=db.demandSurveys.find(row=>row.id===id)!;
     const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;
     const year=db.entryYears.find(row=>row.active&&row.id!==chart.entryYearId)!;
     const second={...chart,id:'test-demand-second-preview-chart',entryYearId:year.id};
+    const {id:catalogId,code,name}=db.courses.find(row=>row.id===courseId)!;
     db.curricula.push(second);
     const before=[db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length];
     const query={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,majorId:chart.majorId};
@@ -134,8 +201,8 @@ describe('department course-demand workflow',()=>{
       expect(response.status).toBe(200);
       expect(response.headers['cache-control']).toBe('private, no-store');
       expect(response.body.data).toEqual({cohorts:expect.arrayContaining([
-        expect.objectContaining({entryYearId:chart.entryYearId,chartId:chart.id,status:'ready',courseCount:1}),
-        expect.objectContaining({entryYearId:year.id,chartId:second.id,status:'no-courses',courseCount:0}),
+        expect.objectContaining({entryYearId:chart.entryYearId,chartId:chart.id,status:'ready',courseCount:1,courses:[{id:catalogId,code,name}]}),
+        expect.objectContaining({entryYearId:year.id,chartId:second.id,status:'no-courses',courseCount:0,courses:[]}),
       ])});
       expect(response.text).not.toContain('studentNumber');
       expect((await get(auth.student)).status).toBe(403);
@@ -205,6 +272,33 @@ describe('department course-demand workflow',()=>{
     const list=await request(app).get('/api/demand/surveys').set('Authorization',auth.student);
     expect(list.body.data.find((s:{id:string})=>s.id===id)?.canRespond).toBe(true);
   });
+  it('projects only student form fields while retaining full scoped management rows',async()=>{
+    const list=async(token:string,suffix='')=>{
+      const response=await request(app).get('/api/demand/surveys'+suffix).set('Authorization',token);
+      expect(response.status).toBe(200);
+      return response.body.data.find((row:{id:string})=>row.id===id);
+    };
+    const student=await list(auth.student);
+    expect(student).toMatchObject({id,curriculumId:'test-demand-curriculum',courseIds:[courseId],canRespond:true});
+    expect(student).not.toHaveProperty('createdBy');
+    expect(student).not.toHaveProperty('recommendedMinimumByCourse');
+    expect(student).not.toHaveProperty('createdAt');
+    expect(student).not.toHaveProperty('updatedAt');
+    const manager=await list(auth.manager);
+    expect(manager).toMatchObject({createdBy:userIds[0],recommendedMinimumByCourse:{[courseId]:2}});
+    expect(manager).toHaveProperty('createdAt');
+    expect(manager).toHaveProperty('updatedAt');
+    expect(await list(auth.manager,'?view=student')).toBeUndefined();
+    expect(await list(auth.outsider)).toBeUndefined();
+    const user=db.users.find(item=>item.id===userIds[1])!;
+    const original={...user};
+    try {
+      Object.assign(user,{roles:['student','admin'],permissions:['demand.manage'],
+        demandScopes:[{campusId:campusKey,degreeLevelId:manager.degreeLevelId,majorId:manager.majorId}]});
+      expect(await list(auth.student)).toMatchObject({createdBy:userIds[0],canRespond:true});
+      expect(await list(auth.student,'?view=student')).toEqual(student);
+    } finally {user.roles=original.roles;user.permissions=original.permissions;user.demandScopes=original.demandScopes;}
+  });
   it('does not expose an otherwise valid survey to students from a different entrance year', async () => {
     const profile = db.studentProfiles.find(p => p.userId === userIds[1])!;
     const originalYear = profile.entryYearId;
@@ -229,6 +323,7 @@ describe('department course-demand workflow',()=>{
     const first=await request(app).put(endpoint).set('Authorization',auth.student)
       .send({studentNumber:'1403123456',anticipatedGraduation:'YES',courseIds:[courseId]});
     expect(first.status).toBe(200);
+    expect(first.body.data.snapshot.curriculumId).toBe('test-demand-curriculum');
     const second=await request(app).put(endpoint).set('Authorization',auth.student)
       .send({studentNumber:'1403123456',anticipatedGraduation:'NO',courseIds:[],userId:'forged-other'});
     expect(second.status).toBe(400);
@@ -246,7 +341,10 @@ describe('department course-demand workflow',()=>{
     try{
       profile.entryYearId=another.id;
       const list=await request(app).get('/api/demand/surveys').set('Authorization',auth.student);
-      expect(list.body.data.find((s:{id:string})=>s.id===id)).toMatchObject({status:'OPEN',canRespond:false});
+      const historical=list.body.data.find((s:{id:string})=>s.id===id);
+      expect(historical).toMatchObject({status:'OPEN',courseIds:[courseId],canRespond:false});
+      expect(historical).not.toHaveProperty('createdBy');
+      expect(historical).not.toHaveProperty('recommendedMinimumByCourse');
       const history=await request(app).get('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student);
       expect(history.status).toBe(200);
       expect(history.body.data.userId).toBe(userIds[1]);
@@ -254,6 +352,41 @@ describe('department course-demand workflow',()=>{
         .send({studentNumber:'1403123456',anticipatedGraduation:'NO',courseIds:[]});
       expect(rejected.status).toBe(404);
     }finally{profile.entryYearId=originalYear;}
+  });
+  it('makes an already-open chart-bound survey read-only if its binding becomes ambiguous',async()=>{
+    const survey=db.demandSurveys.find(row=>row.id===id)!;
+    const chart=db.curricula.find(row=>row.id===survey.curriculumId)!;
+    const duplicate={...chart,campusId:'elsewhere-test-campus'};
+    const year=db.entryYears.find(row=>row.id===chart.entryYearId)!;
+    const duplicateYear={...year};
+    const originalYears=survey.entryYearIds;
+    const expected=structuredClone(db.demandResponses.find(row=>row.surveyId===id&&row.userId===userIds[1]));
+    expect(expected).toBeDefined();
+    const verifyReadOnly=async()=>{
+      const list=await request(app).get('/api/demand/surveys').set('Authorization',auth.student);
+      expect(list.body.data.find((row:{id:string})=>row.id===id)).toMatchObject({canRespond:false});
+      const saved=await request(app).get('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student);
+      expect(saved.body.data).toEqual(expected);
+      const rejected=await request(app).put('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student)
+        .send({studentNumber:'1403123456',anticipatedGraduation:'YES',courseIds:[]});
+      expect(rejected.status).toBe(404);
+      expect(db.demandResponses.find(row=>row.surveyId===id&&row.userId===userIds[1])).toEqual(expected);
+    };
+    try{
+      db.curricula.push(duplicate);
+      await verifyReadOnly();
+      db.data.curricula=db.curricula.filter(row=>row!==duplicate);
+      db.entryYears.push(duplicateYear);
+      await verifyReadOnly();
+      db.data.entryYears=db.entryYears.filter(row=>row!==duplicateYear);
+      survey.entryYearIds=[...originalYears,'unbound-cohort'];
+      await verifyReadOnly();
+    }finally{
+      db.data.curricula=db.curricula.filter(row=>row!==duplicate);
+      db.data.entryYears=db.entryYears.filter(row=>row!==duplicateYear);
+      survey.entryYearIds=originalYears;
+      Object.assign(db.demandResponses.find(row=>row.surveyId===id&&row.userId===userIds[1])!,expected);
+    }
   });
   it('restricts reports and identity-export even for unrelated administrators',async()=>{
     const denied=await request(app).get(`/api/demand/surveys/${id}/report`).set('Authorization',auth.student);
@@ -327,19 +460,26 @@ describe('department course-demand workflow',()=>{
       expect(first.text).not.toContain(userIds[1]);
       expect(first.text).not.toContain('preference-not-declaration');
       expect(count()).toBe(before+1);
+      const filtered=await request(app).post(personal).set('Authorization',auth.manager).send({query:'۱۴۰۳۱۲۳۴۵۶',course:courseId});
+      expect(filtered.status).toBe(200);expect(filtered.body.data.total).toBe(1);
+      expect(filtered.body.data.groups[0].count).toBe(1);
+      const exported=await request(app).post(personal+'/export').set('Authorization',auth.manager).send({course:courseId});
+      expect(exported.status).toBe(200);expect(exported.body.data.rows).toHaveLength(1);
+      expect((await request(app).post(personal+'/export').set('Authorization',auth.student).send({})).status).toBe(403);
+      expect((await request(app).post(personal).set('Authorization',auth.manager).send({page:0})).status).toBe(400);
       const second=await request(app).get(personal).query({cohort:'older-test-cohort',track:'declared-fixture'}).set('Authorization',auth.manager);
       expect(second.status).toBe(200);
       expect(second.body.data.rows).toEqual([expect.objectContaining({studentNumber:'1402120000',declaredTrackId:'declared-fixture',courses:[]})]);
       const bad=await request(app).get(personal).query({page:'0'}).set('Authorization',auth.manager);
       expect(bad.status).toBe(400);
-      expect(count()).toBe(before+2);
+      expect(count()).toBe(before+3);
       const save=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only write failure');});
       try{
         const unavailable=await request(app).get(personal).set('Authorization',auth.manager);
         expect(unavailable.status).toBe(503);
         expect(unavailable.body.data).toBeUndefined();
         expect(unavailable.text).not.toContain(saved.studentNumber);
-        expect(count()).toBe(before+2);
+        expect(count()).toBe(before+3);
       }finally{save.mockRestore();}
 
     }finally{
@@ -365,6 +505,40 @@ describe('department course-demand workflow',()=>{
     expect(own.status).toBe(200);
     expect(own.body.data?.anticipatedGraduation).toBe('NO');
   });
+});
+
+it('keeps an owned legacy all-cohort response in its original cohort after a profile transfer',async()=>{
+  const existing=db.demandSurveys.find(row=>createdSurveyIds.includes(row.id))!;
+  const profile=db.studentProfiles.find(row=>row.userId===userIds[1])!;
+  const originalYear=profile.entryYearId;
+  const originalNumber=profile.studentNumber;
+  const alternate=db.entryYears.find(row=>row.id!==originalYear&&row.active)!;
+  const surveyId='synthetic-legacy-all-cohort-history';
+  db.demandSurveys.push({...existing,id:surveyId,curriculumId:undefined,entryYearIds:[],trackIds:[],
+    courseIds:[courseId],questions:[],status:'OPEN',startsAt:undefined,endsAt:undefined});
+  const route='/api/demand/surveys/'+surveyId+'/response';
+  const save=(courseIds:string[],studentNumber:string)=>request(app).put(route).set('Authorization',auth.student)
+    .send({studentNumber,anticipatedGraduation:'NO',courseIds});
+  try{
+    const first=await save([courseId],'1403123001');
+    expect(first.status).toBe(200);
+    expect(first.body.data.snapshot).not.toHaveProperty('curriculumId');
+    profile.entryYearId=alternate.id;
+    const listed=await request(app).get('/api/demand/surveys').set('Authorization',auth.student);
+    expect(listed.body.data.find((row:{id:string})=>row.id===surveyId)).toMatchObject({canRespond:false});
+    expect((await save([],'1403123002')).status).toBe(409);
+    const history=await request(app).get(route).set('Authorization',auth.student);
+    expect(history.body.data).toEqual(first.body.data);
+    expect(profile.studentNumber).toBe('1403123001');
+    profile.entryYearId=originalYear;
+    expect((await save([],'1403123001')).status).toBe(200);
+    expect(db.demandResponses.filter(row=>row.surveyId===surveyId)).toHaveLength(1);
+  }finally{
+    profile.entryYearId=originalYear;profile.studentNumber=originalNumber;
+    db.data.demandSurveys=db.demandSurveys.filter(row=>row.id!==surveyId);
+    db.data.demandResponses=db.demandResponses.filter(row=>row.surveyId!==surveyId);
+    db.save();
+  }
 });
 
 describe('Demand isolation by exact curriculum version',()=>{

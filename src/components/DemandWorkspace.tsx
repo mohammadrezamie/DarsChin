@@ -1,3 +1,4 @@
+import { STUDENT_DEMAND_LIST, type StudentDemandSurvey } from '../domain/student-demand-survey';
 import {activeDemandTrackIds,type DemandAssignment} from '../domain/demand-catalog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, ClipboardList, Download, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
@@ -41,7 +42,9 @@ type SurveyStats = {
   byCourse:{courseId:string;count:number;threshold:number;meetsSuggestedThreshold:boolean;selfReportedFinalSemester:number}[];
   byQuestion?:{id:string;title:string;kind:string;visibleCount?:number;answeredCount:number;options:{label:string;count:number}[];textAnswersPrivate:boolean}[];
 };
-type ListedSurvey=DemandSurvey & {canRespond?:boolean};
+type ManagedSurvey=DemandSurvey & {canRespond?:boolean};
+type ListedSurvey=ManagedSurvey | StudentDemandSurvey;
+const isManagedSurvey=(survey:ListedSurvey):survey is ManagedSurvey=>'recommendedMinimumByCourse' in survey;
 type SurveyNavigation = { kind:'refresh' } | { kind:'select'; surveyId:string };
 
 const demandPhaseLabels: Record<ReturnType<typeof demandWindowPhase>, string> = {
@@ -101,6 +104,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [assigned, setAssigned] = useState<CourseAssigned[]>([]);
   const [rules, setRules] = useState<AcademicRule[]>([]);
   const [report, setReport] = useState<SurveyStats | null>(null);
+  const [participantShortcut,setParticipantShortcut]=useState<{key:string|null;id:string;revision:number}|undefined>();
   const [detailState, setDetailState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [detailRevision, setDetailRevision] = useState(0);
   const [pendingNavigation, setPendingNavigation] = useState<{action:SurveyNavigation; key:string|null}|null>(null);
@@ -148,7 +152,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const editContextKey=editingSurveyId&&survey?.id===editingSurveyId
     ?editingSurveyId+'|'+survey.curriculumId:'';
   const editReady=!!editContextKey&&editLoadedKey===editContextKey;
-  const editAvailableIds=editReady&&survey
+  const editAvailableIds=editReady&&survey&&isManagedSurvey(survey)
     ?demandEligibleCourseIds(editAssigned,survey.trackIds[0]||'',courses,activeDemandTrackIds(tracks,survey.majorId)):[];
   const editMissingIds=editCourseIds.filter(id=>!editAvailableIds.includes(id));
   const managerCharts=manageableDemandCharts(curricula,user);
@@ -165,8 +169,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   // previous academic relationships: the revision must also match.
   const chartReady = Boolean(chartContextId && loadedChartId === chartContextId &&
     loadedChartRevision === detailRevision);
+  const availableDemandTrackIds=activeDemandTrackIds(tracks,curriculum?.majorId??'');
   const availableDemandCourseIds=chartReady && curriculum
-    ? demandEligibleCourseIds(assigned,newTrack,courses,activeDemandTrackIds(tracks,curriculum.majorId)):[];
+    ? demandEligibleCourseIds(assigned,newTrack,courses,availableDemandTrackIds):[];
   const matchingDemandCourseIds=availableDemandCourseIds.filter(id=>{
     const search=courseSearch.trim().toLocaleLowerCase('fa');
     const course=courseMap.get(id);
@@ -241,7 +246,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     exportRequestRef.current.invalidate();
     setError('');
     const [list, courseResult, meta, chart] = await Promise.all([
-      apiRequest<ListedSurvey[]>('/api/demand/surveys'),
+      apiRequest<ListedSurvey[]>(role==='student'?STUDENT_DEMAND_LIST:'/api/demand/surveys'),
       apiRequest<Course[]>('/api/academic/courses'),
       apiRequest<{ academicTerms:Option[]; entryYears:{id:string;year:number;active?:boolean}[]; tracks:Option[];
         universities:Option[];campuses:Option[];degreeLevels:Option[];majors:Option[] }>('/api/academic/all-meta'),
@@ -253,12 +258,15 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       setError(list.error || 'فهرست نیازسنجی بارگذاری نشد؛ برای تلاش دوباره به‌روزرسانی کن.');
       return;
     }
-    setSurveys(list.data);
+    // A dual-role account can own student history outside its management scope.
+    // Keep that history on the student workspace, not as unusable admin rows.
+    const visibleSurveys=role==='admin'?list.data.filter(isManagedSurvey):list.data;
+    setSurveys(visibleSurveys);
     // Shared form links select only a survey that THIS authenticated student can see.
     const linkedId=role==='student'&&typeof window!=='undefined'
       ?demandSurveyIdFromSearch(window.location.search):null;
-    setSelectedId(prev=>list.data.some(item=>item.id===prev)?prev:
-      linkedId&&list.data.some(item=>item.id===linkedId)?linkedId:list.data[0]?.id||'');
+    setSelectedId(prev=>visibleSurveys.some(item=>item.id===prev)?prev:
+      linkedId&&visibleSurveys.some(item=>item.id===linkedId)?linkedId:visibleSurveys[0]?.id||'');
     // The revision was already invalidated when refresh began, so the current
     // survey detail must be reloaded even if its ID has not changed.
     if (courseResult.success && Array.isArray(courseResult.data)) setCourses(courseResult.data);
@@ -807,7 +815,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                     onChange={e=>{setNewTrack(e.target.value);setNewCourseIds([]);setThresholdByCourse({});}}
                     className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-2 text-xs dark:border-slate-700">
                     <option value="">تمام ورودی (دروس مشترک و اختیاری گرایش‌های فعال)</option>
-                    {tracks.filter(t=>t.active!==false&&t.majorId===curriculum?.majorId).map(t=>
+                    {tracks.filter(t=>availableDemandTrackIds.has(t.id)).map(t=>
                       <option key={t.id} value={t.id}>فقط گرایش {t.name}</option>)}
                   </select>
                 </label>
@@ -981,7 +989,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         </section>
       )}
 
-      {survey && role==='admin' && (
+      {survey && role==='admin' && isManagedSurvey(survey) && (
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h3 className="text-lg font-black">{survey.title}</h3><p className="text-xs text-slate-500 dark:text-slate-400">وضعیت: {demandPhaseLabels[demandWindowPhase(survey,windowClock)]} · نیمسال: {terms.find(t=>t.id===survey.targetTermId)?.name || survey.targetTermId}</p></div>
@@ -1021,7 +1029,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             </div>
           </div>
           {detailReady&&user&&(user.permissions?.includes('demand.export')||user.roles?.includes('super-admin'))&&
-            <DemandParticipantReport key={JSON.stringify([user.id,user.demandScopes,currentDetailKey])} surveyId={survey.id}/>}
+            <DemandParticipantReport key={JSON.stringify([user.id,user.demandScopes,currentDetailKey])} surveyId={survey.id} courses={survey.courseIds.map(id=>({id,name:courseMap.get(id)?.name||id}))} shortcut={participantShortcut?.key===currentDetailKey?participantShortcut:undefined}/>}
           {survey.status==='DRAFT'&&editingSurveyId===survey.id&&<section
             aria-label="ویرایش امن فرم پیش‌نویس"
             className="space-y-3 rounded-2xl border border-violet-300 bg-violet-50/30 p-3 dark:border-violet-800 dark:bg-violet-950/20">
@@ -1153,7 +1161,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             scopeLabel={[survey.universityId,survey.campusId,survey.degreeLevelId,survey.majorId,
               survey.entryYearIds.map(yearLabel).join('، '),terms.find(t=>t.id===survey.targetTermId)?.name||survey.targetTermId].join(' · ')}
             courseLabel={id=>({name:courseMap.get(id)?.name||id,code:courseMap.get(id)?.code||id})}/>}
-          {visibleReport&&<DemandCourseReport key={'course-report:'+currentDetailKey} rows={visibleReport?.byCourse.map(item=>({
+          {visibleReport&&<DemandCourseReport key={'course-report:'+currentDetailKey} onViewStudents={(user?.roles?.includes('super-admin')||user?.permissions?.includes('demand.export'))?id=>{
+            setParticipantShortcut(old=>({key:currentDetailKey,id,revision:(old?.revision||0)+1}));
+            document.getElementById('demand-participant-report')?.scrollIntoView({block:'start'});
+          }:undefined} rows={visibleReport?.byCourse.map(item=>({
             ...item,name:courseMap.get(item.courseId)?.name||item.courseId,
             code:courseMap.get(item.courseId)?.code||'',
           }))}/>}
@@ -1162,7 +1173,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             trackName={id=>tracks.find(t=>t.id===id)?.name||id}/>}
           {visibleReport&&<DemandCapacityPlanner key={'capacity-planner:'+currentDetailKey} survey={survey} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}/>}
-          {visibleReport&&<DemandComparison key={'survey-comparison:'+currentDetailKey} survey={survey} surveys={surveys} report={visibleReport}
+          {visibleReport&&<DemandComparison key={'survey-comparison:'+currentDetailKey} survey={survey} surveys={surveys.filter(isManagedSurvey)} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}
             surveyLabel={s=>s.title+' · '+(terms.find(t=>t.id===s.targetTermId)?.name||s.targetTermId)+' · '+s.entryYearIds.map(yearLabel).join('، ')+' · '+(s.trackIds.length?s.trackIds.map(id=>tracks.find(t=>t.id===id)?.name||id).join('، '):'مشترک')}/>}
           {!!visibleReport?.byQuestion?.length&&<section aria-label="آمار سؤال‌های فرم" className="space-y-2">

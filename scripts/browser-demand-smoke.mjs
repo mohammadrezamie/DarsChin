@@ -206,7 +206,13 @@ try{
   const previewRequest=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/audience-preview');
   await preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true}).click();
   assert.equal((await previewRequest).status(),200);
-  await preview.getByText('چارت فعال',{exact:true}).waitFor();
+  const chartCard=preview.getByTestId('demand-audience-cohort-'+scope.entryYearId);
+  await chartCard.getByText('چارت فعال',{exact:true}).waitFor();
+  await chartCard.getByText('نمایش درس‌های این چارت',{exact:true}).click();
+  const choices=chartCard.getByRole('list',{name:'درس‌های قابل انتخاب این چارت',exact:true});
+  await choices.getByText(electiveName,{exact:true}).waitFor();
+  assert.equal(await choices.getByText('Synthetic track requirement',{exact:true}).count(),0);
+
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
   assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
   pass('Authorized manager previews active cohort charts without creating or publishing a survey');
@@ -346,6 +352,8 @@ try{
   const secondResponse=await api(second.token,endpoint+'/response');
   assert.notEqual(firstResponse.id,secondResponse.id);
   assert.notEqual(firstResponse.userId,secondResponse.userId);
+  assert.equal(firstResponse.snapshot.curriculumId,chart.id);
+  assert.equal(secondResponse.snapshot.curriculumId,chart.id);
   assert.equal(secondResponse.answers.choice,'Evening');
   await api(first.token,endpoint+'/report',403);
   pass('Independent student submissions and response ownership verified');
@@ -389,6 +397,16 @@ try{
   await trackFilter.selectOption('undeclared');
   await firstName.waitFor();
   assert.equal(await secondName.count(),0);
+  await privateReport.getByRole('button',{name:'پاک‌کردن همهٔ فیلترها',exact:true}).click();
+  await firstName.waitFor();await secondName.waitFor();
+  const search=privateReport.getByRole('searchbox',{name:'نام یا شماره دانشجویی'});
+  await search.fill('۱۴۰۵۰۰۰۰۰۱');
+  assert.equal(await secondName.count(),1,'Unsubmitted search must not change disclosed rows');
+  await privateReport.getByRole('button',{name:'جست‌وجو',exact:true}).click();
+  await firstName.waitFor();
+  await secondName.waitFor({state:'hidden'});
+  await privateReport.getByRole('button',{name:'پاک‌کردن همهٔ فیلترها',exact:true}).click();
+  await secondName.waitFor();
   await privateReport.getByRole('button',{name:'بستن گزارش خصوصی',exact:true}).click();
   assert.equal(await firstName.count(),0);
   assert(await showPrivate.evaluate(el=>el===document.activeElement));

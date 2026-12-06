@@ -61,6 +61,16 @@ describe('نیازسنجی مستقل برای رشته، مقطع و ورودی
     expect(demandEligibleCourseIds([...assigned,elective],'',catalogue,new Set(['ai']))).toEqual(['a']);
     expect(demandEligibleCourseIds([...assigned,elective],'ai',catalogue,activeTracks)).toEqual(['a','c']);
   });
+  it('omits ambiguous catalog courses from draft choices regardless of status or row order',()=>{
+    const assignments=['duplicate-active','mixed','valid','inactive'].map(courseId=>({courseId}));
+    const catalog=[
+      {id:'duplicate-active',active:true},{id:'duplicate-active',active:true},
+      {id:'mixed',active:false},{id:'mixed',active:true},
+      {id:'valid',active:true},{id:'inactive',active:false},
+    ];
+    expect(demandEligibleCourseIds(assignments,'',catalog,new Set())).toEqual(['valid']);
+    expect(demandEligibleCourseIds(assignments,'',[...catalog].reverse(),new Set())).toEqual(['valid']);
+  });
   it('برای هر درس حدنصاب مستقل ثبت می‌کند و مقدار نامعتبر را رد می‌کند',()=>{
     expect(demandCourseThresholds(['a','b','a'],{a:25,b:0},15)).toEqual({a:25,b:0});
     expect(demandCourseThresholds(['a','b'],{},15)).toEqual({a:15,b:15});

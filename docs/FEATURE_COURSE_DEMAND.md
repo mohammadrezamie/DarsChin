@@ -58,7 +58,9 @@ Demand validation rejects duplicate chart or admission-cohort records instead of
 
 Draft course edits and opening a survey use the same validated chart/choice binding. A chart conflict preserves the draft instead of writing new selections; each tested cohort binding accepts only its own active chart courses and matching thresholds. The live survey format is unchanged.
 
-The manager can compare admission-cohort charts within the selected academic scope before preparing a form. This read-only preview shows the distinct active chart and the number of catalog choices for general demand; multiple active chart versions are flagged rather than selected automatically. It does not expose students, count eligibility, create a survey, or enable multi-cohort submission.
+For responses to chart-bound surveys, the single stored cohort and globally unique chart identity must still resolve. If an open survey has an ambiguous or inactive cohort, an invalid binding, or a duplicate chart identity, it accepts no new or edited response; the owner can still read their saved response. Students explicitly pinned to a valid archived chart retain the existing exact-version behavior. No-chart legacy forms retain their original scope rules. An owned response keeps its original cohort and, when captured, exact chart binding: if either no longer matches, the student can still read it but cannot move it by resubmitting. New accepted chart-bound responses record the server-resolved chart ID; no historical rows are backfilled. This does not open multi-cohort submission. The isolated demo uses the same decision.
+
+The manager can compare admission-cohort charts within the selected academic scope before preparing a form. This read-only preview shows the distinct active chart and its course names, codes and count for general demand. A shared badge counts the other resolved cohorts in this preview that offer the same catalog course. The preview excludes unavailable or ambiguous course records and does not silently choose among multiple active chart versions. It does not expose students, count eligibility, create a survey, or enable multi-cohort submission.
 
 ## Separate request: versioned academic rules by scope
 
@@ -96,6 +98,8 @@ Use [academic rules intake](ACADEMIC_RULES_INTAKE_FA.md) for rule decisions, one
 
 Managers can prepare a survey draft before its curriculum is active. Opening or reopening the survey rechecks the exact active curriculum, its cohort and track, the target term, and the course assignments and catalog entries. A stale selection returns a conflict before creating an audit entry or changing what students can see. Existing surveys can still be closed or archived when their catalog changes. This does not change survey answers, registration, or academic rules.
 
+A survey target must identify exactly one academic term during creation, an explicit target change, or opening and reopening. A missing or duplicate identity cannot be used even if only one of its rows is active. Managers can repair the target on a draft and still close or archive a historical survey; existing submissions are not rewritten.
+
 ## Draft response-window precision
 
 The draft editor displays dates at local minute precision. Saving other fields does not overwrite unchanged times, including existing seconds or fractions. Changing one bound leaves the other untouched; clearing a populated input explicitly removes that bound. The effective start and end are validated as actual instants.
@@ -106,7 +110,7 @@ In the student survey workspace, refreshing or choosing another form requires co
 
 ## Catalogue restore and survey choices
 
-Restoring a catalogue cannot remove or deactivate a currently valid course choice in an open or draft survey, including by moving its only usable assignment out of the selected track scope. A restore may repair an already unavailable choice without editing saved survey definitions or responses. This check uses the existing single-chart membership rule; it does not enable multi-cohort surveys.
+Restoring a catalogue cannot remove or deactivate a currently valid course choice in an open or draft survey, including by moving its only usable assignment out of the selected track scope. A restore may repair an already unavailable choice without editing saved survey definitions or responses. A direct catalogue edit also refuses to deactivate a currently selectable course on an explicitly bound open or draft survey. Revisit the survey choices before deactivating that course. This check uses the existing single-chart membership rule; it does not enable multi-cohort surveys.
 
 ## General surveys and track electives
 
@@ -115,3 +119,13 @@ For the exact cohort chart, a general survey may offer common courses and active
 ## Aggregate Excel workbook
 
 The manager report can export its currently displayed authorized aggregate as a real XLSX workbook with a scope/metadata sheet and a course statistics sheet. The file is generated locally in the browser, including the isolated demo, with numeric counts, numeric percentages, literal text cells, a frozen course header and RTL worksheets. It does not retrieve any additional records or include student identity or private text. Missing denominators and undefined threshold gaps remain blank. Refresh the report before export if current counts are needed. This first workbook does not yet include question aggregates, dependency analysis, capacity scenarios or a PDF export.
+
+
+## Integrated participant report enhancement (December 6, 2026)
+
+Issue #287: main acquired a separate participant report while PR #289 was in progress. This integration builds on the main implementation instead of introducing a duplicate panel. The POST path adds private name/number search, course and final-term filters, all-result cohort/declared-track counts, course-card drill-down and filtered CSV/XLSX. Export fetches freshly authorized, audited results with a 2,000-respondent limit; the browser builds literal-text spreadsheets without server file persistence. No real data used. Exact-head tests and merge remain pending; multi-survey and multi-cohort creation are separate work.
+
+
+### Integrated participant report search
+
+Explicitly submit name/number search instead of requesting a private report for every keystroke. Clear all filters with one action; selecting a cohort resets a stale track filter. Display the stored response revision time in Tehran time, with the original timestamp in exports. Preserve the current-main ambiguity guard for chart-bound submissions; saved responses remain readable by their owners.

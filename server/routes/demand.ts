@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, type AuthenticatedRequest } from '../middleware/auth';
-import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, surveyAppliesToProfile, validDemandWindow } from '../../src/domain/course-demand';
+import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, validDemandWindow } from '../../src/domain/course-demand';
 import { demandDependencyReport } from '../../src/domain/demand-dependency';
-import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
-import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
-import { demandParticipants } from '../../src/domain/demand-participants';
+import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts, demandSurveyMatchesStudent, demandResponseMatchesBinding } from '../../src/domain/demand-cohort-charts';
+import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
+import { studentDemandSurvey, type StudentDemandSurvey } from '../../src/domain/student-demand-survey';
 import { activeDemandTrackIds } from '../../src/domain/demand-catalog';
 
 export const demandRouter = Router();
@@ -57,14 +57,10 @@ const fresh = () => new Date().toISOString();
 const failure = (res: any, code: number, error: string) => res.status(code).json({ success: false, error });
 function scopeStudent(req: AuthenticatedRequest, survey: DemandSurvey) {
   const profile = db.studentProfiles.find(x => x.userId === req.user!.id);
-  if(!profile || !surveyAppliesToProfile(survey,profile))return false;
-  // Legacy surveys without a chart ID retain their explicit cohort/track scope.
-  if(!survey.curriculumId)return true;
-  const charts=studentCurriculumCandidates(profile,db.curricula);
-  return charts.length===1 && charts[0].id===survey.curriculumId;
+  return !!profile&&demandSurveyMatchesStudent(survey,profile,db.curricula,db.entryYears);
 }
-function ownsResponse(req:AuthenticatedRequest,survey:DemandSurvey):boolean{
-  return db.demandResponses.some(row=>row.surveyId===survey.id&&row.userId===req.user!.id);
+function ownResponse(req:AuthenticatedRequest,survey:DemandSurvey) {
+  return db.demandResponses.find(row=>row.surveyId===survey.id&&row.userId===req.user!.id);
 }
 function mayManageDemand(
   req: AuthenticatedRequest,
@@ -104,19 +100,25 @@ function surveyChoicesMatchChart(x: SurveyCatalogScope, chart: ReturnType<typeof
     db.curriculumCourses, db.courses, x.trackIds, activeDemandTrackIds(db.tracks,x.majorId));
 }
 
+function hasUniqueDemandTerm(id: string): boolean {
+  // A repeated identity cannot reliably identify the requested academic term.
+  return db.academicTerms.filter(term => term.id === id).length === 1;
+}
+
 // Draft preparation can use an unpublished chart; student-facing publication cannot.
 function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean): string | undefined {
   const validScope = db.universities.some(u => u.id === x.universityId && u.active) &&
     db.campuses.some(c => c.id === x.campusId && c.universityId === x.universityId && c.active) &&
     db.degreeLevels.some(d => d.id === x.degreeLevelId && d.active) &&
     db.majors.some(m => m.id === x.majorId && m.degreeLevelId === x.degreeLevelId && m.active) &&
-    db.academicTerms.some(t => t.id === x.targetTermId);
+    hasUniqueDemandTerm(x.targetTermId);
   if (!validScope || !x.curriculumId) return requireActiveChart
     ? 'انتشار فقط با چارت فعال و نیمسال معتبر همین حوزه ممکن است.'
     : 'حوزه آموزشی، نیمسال یا چارت هدف معتبر نیست.';
   // The live schema still supports one binding. Do not turn on multi-cohort writes here.
+  const activeTrackIds=activeDemandTrackIds(db.tracks,x.majorId);
   if (x.entryYearIds.length !== 1 ||
-      x.trackIds.some(id => !db.tracks.some(t => t.id === id && t.majorId === x.majorId && t.active))) {
+      x.trackIds.some(id => !activeTrackIds.has(id))) {
     return 'ورودی یا گرایش خارج از حوزهٔ چارت است.';
   }
   const resolved = resolveStoredDemandChart(x,requireActiveChart);
@@ -152,12 +154,18 @@ demandRouter.get('/audience-preview', (req: AuthenticatedRequest, res) => {
 });
 
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {
-  const list = db.demandSurveys.filter(s => mayManageDemand(req, s) ||
-    (scopeStudent(req,s) && isOpen(s)) ||
-    // Ownership authorizes historical reads, not edits or other students' responses.
-    ownsResponse(req,s));
-  // The flag is computed for this requester, never persisted or accepted as input.
-  return res.json({ success: true, data: list.map(s=>({...s,canRespond:scopeStudent(req,s)&&isOpen(s)})) });
+  const profile=db.studentProfiles.find(p=>p.userId===req.user!.id);
+  const studentView=req.query.view==='student';
+  const list=db.demandSurveys.flatMap<StudentDemandSurvey|(DemandSurvey&{canRespond:boolean})>(s=>{
+    const response=ownResponse(req,s);
+    const canRespond=!!profile&&isOpen(s)&&
+      demandSurveyMatchesStudent(s,profile,db.curricula,db.entryYears)&&
+      demandResponseMatchesBinding(s,profile,response);
+    // Ownership permits historical reads, never a cross-cohort revision.
+    if(!studentView&&mayManageDemand(req,s))return [{...s,canRespond}];
+    return canRespond||response?[studentDemandSurvey(s,canRespond)]:[];
+  });
+  return res.json({success:true,data:list});
 });
 
 demandRouter.post('/surveys', (req: AuthenticatedRequest, res) => {
@@ -209,7 +217,7 @@ demandRouter.put('/surveys/:id/draft', (req: AuthenticatedRequest, res) => {
     if(!surveyChoicesMatchChart({...survey,courseIds,recommendedMinimumByCourse:minimum},chart))
       return failure(res,400,'درس‌ها یا حدنصاب‌ها با چارت و گرایش این ورودی سازگار نیستند.');
   }
-  if(parsed.data.targetTermId && !db.academicTerms.some(term=>term.id===parsed.data.targetTermId))
+  if(parsed.data.targetTermId && !hasUniqueDemandTerm(parsed.data.targetTermId))
     return failure(res,400,'نیمسال هدف معتبر نیست.');
   const {startsAt,endsAt,...fields}=parsed.data;
   const start=startsAt===undefined?survey.startsAt:startsAt||undefined;
@@ -264,11 +272,10 @@ demandRouter.put('/surveys/:id/status', (req: AuthenticatedRequest, res) => {
 
 demandRouter.get('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
   const survey = getSurvey(req.params.id);
-  if (!survey || (!mayManageDemand(req, survey) && !scopeStudent(req, survey) && !ownsResponse(req,survey))) {
+  if (!survey || (!mayManageDemand(req, survey) && !scopeStudent(req, survey) && !ownResponse(req,survey))) {
     return failure(res, 404, 'نیازسنجی قابل دسترسی نیست.');
   }
-  return res.json({ success: true, data: db.demandResponses.find(r =>
-    r.surveyId === survey.id && r.userId === req.user!.id) || null });
+  return res.json({success:true,data:ownResponse(req,survey)??null});
 });
 
 demandRouter.put('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
@@ -286,13 +293,16 @@ demandRouter.put('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
   const profile = db.studentProfiles.find(p => p.userId === req.user!.id)!;
   const studentNumber = x.studentNumber.replace(/[۰-۹]/g, d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
     .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  const previous = db.demandResponses.find(r => r.surveyId === survey.id && r.userId === req.user!.id);
+  const previous=ownResponse(req,survey);
+  if(!demandResponseMatchesBinding(survey,profile,previous))
+    return failure(res,409,'پاسخ مربوط به ورودی یا چارت قبلی است و فقط قابل مشاهده است.');
   const response: DemandResponse = {
     id: previous?.id || 'demand-response-' + randomUUID(),
     surveyId: survey.id, userId: req.user!.id,
     studentNumber, anticipatedGraduation: x.anticipatedGraduation, courseIds: x.courseIds,
     answers:parsedAnswers.answers,
     snapshot: {
+      ...(survey.curriculumId?{curriculumId:survey.curriculumId}:{}),
       studentName: req.user!.name, campusId: profile.campusId, majorId: profile.majorId,
       entryYearId: profile.entryYearId, isTrackSelected: profile.isTrackSelected,
       selectedTrackId: profile.selectedTrackId,
@@ -398,6 +408,32 @@ demandRouter.get('/surveys/:id/participants', (req: AuthenticatedRequest, res) =
   }
   return res.json({ success: true, data });
 });
+
+// Private search uses POST so names and student numbers stay out of URL histories.
+const participantBody=z.object({cohort:identifier.optional(),track:identifier.optional(),
+  trackState:z.literal('undeclared').optional(),page:z.number().int().min(1).max(999999).default(1),
+  query:z.string().trim().max(120).optional(),course:identifier.optional(),
+  graduation:z.enum(['YES','NO','UNKNOWN']).optional()}).strict().refine(v=>!(v.track&&v.trackState));
+function filteredParticipants(req:AuthenticatedRequest,res:any,download:boolean){
+  const survey=getSurvey(req.params.id);
+  if(!survey)return failure(res,404,'نیازسنجی یافت نشد.');
+  if(!mayManageDemand(req,survey)||!mayManageDemand(req,survey,true))
+    return failure(res,403,'دسترسی به اطلاعات شناسایی‌کنندهٔ دانشجویان ندارید.');
+  const filter=participantBody.safeParse(req.body);
+  if(!filter.success)return failure(res,400,'فیلتر گزارش دانشجویان معتبر نیست.');
+  const data=demandParticipants(survey,db.demandResponses,{
+    cohorts:new Map(db.entryYears.map(y=>[y.id,String(y.year)])),
+    tracks:new Map(db.tracks.filter(t=>t.majorId===survey.majorId).map(t=>[t.id,t.name])),
+    courses:new Map(db.courses.map(c=>[c.id,c])),
+  },filter.data,download);
+  if(download&&data.total>DEMAND_PARTICIPANT_EXPORT_MAX)return failure(res,413,'برای دریافت فایل محدودهٔ گزارش را کوچک‌تر کنید.');
+  const auditCount=db.auditLogs.length;
+  audit(req.user!.id,download?'DEMAND_PERSONAL_FILTERED_REPORT_EXPORTED':'DEMAND_PERSONAL_REPORT_VIEWED',survey.id);
+  try{db.save();}catch{db.auditLogs.splice(auditCount);return failure(res,503,'ثبت رویداد دسترسی ممکن نیست.');}
+  return res.json({success:true,data:{...data,surveyId:survey.id}});
+}
+demandRouter.post('/surveys/:id/participants',(req:AuthenticatedRequest,res)=>filteredParticipants(req,res,false));
+demandRouter.post('/surveys/:id/participants/export',(req:AuthenticatedRequest,res)=>filteredParticipants(req,res,true));
 
 demandRouter.get('/surveys/:id/export.csv', (req: AuthenticatedRequest, res) => {
   const survey = getSurvey(req.params.id);

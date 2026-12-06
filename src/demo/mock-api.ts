@@ -1,16 +1,18 @@
-import { previewDemandAudience } from '../domain/demand-cohort-charts';
-import { demandParticipants } from '../domain/demand-participants';
+import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
+import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
 import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '../domain/teacher-ratings';
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
-import type { Curriculum, CurriculumCourse } from '../types';
+import type { Curriculum, CurriculumCourse, EntryYear } from '../types';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
+import { demandResponseMatchesBinding } from '../domain/demand-cohort-charts';
 import { readDependencySources } from '../domain/course-dependency-insights';
 import { demandDependencyReport } from '../domain/demand-dependency';
-import { summarizeDemand, surveyAppliesToProfile, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
+import { summarizeDemand, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
 import { parseDemandQuestions, validateDemandAnswers } from '../domain/demand-form';
+import { studentDemandSurvey } from '../domain/student-demand-survey';
 import type { DemandSurvey, DemandResponse } from '../types';
 import type { AcademicRule } from '../types';
 import type {
@@ -272,7 +274,10 @@ function demoChart(s:DemoStore):Curriculum|null{
   return candidates.length===1?candidates[0]:null;
 }
 function demoSurveyApplies(s:DemoStore,survey:DemandSurvey):boolean{
-  return surveyAppliesToProfile(survey,s.profile)&&(!survey.curriculumId||demoChart(s)?.id===survey.curriculumId);
+  const previous=s.demandResponses.find(row=>row.userId==='demo-student'&&row.surveyId===survey.id);
+  return demandSurveyMatchesStudent(survey,s.profile,(s.collections['/api/curriculum']||[]) as Curriculum[],
+    (s.collections['/api/academic/entry-years']||[]) as EntryYear[])&&
+    demandResponseMatchesBinding(survey,s.profile,previous);
 }
 function demoDemandTracks(s:DemoStore,majorId:string){
   return activeDemandTrackIds(s.collections['/api/academic/tracks'].map(({id,majorId,active})=>({id,majorId,active})),majorId);
@@ -479,20 +484,22 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const args=new URL(endpoint,'https://demo.invalid').searchParams;
     const scope={universityId:university.id,campusId:campus.id,degreeLevelId:degree.id,majorId:major.id};
     if(Object.entries(scope).some(([field,id])=>args.get(field)!==id))return fail('حوزهٔ آزمایشی معتبر نیست.');
-    return good(previewDemandAudience(scope,s.collections['/api/curriculum'] as Curriculum[],
+    return good(previewDemandAudience(scope,(s.collections['/api/curriculum']||[]) as Curriculum[],
       [entryYear,entryYear1402], (s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],
       currentCourses(s),demoDemandTracks(s,scope.majorId))) as ApiResponse<T>;
   }
   if (path === '/api/demand/surveys' && method === 'GET') {
-    const studentView = typeof window !== 'undefined' && (
-      window.location.pathname === '/demo/student' ||
-      /^#\/demo\/student(?:\?|$)/.test(window.location.hash || '')
-    );
+    const studentView = new URL(endpoint, 'https://demo.invalid').searchParams.get('view')==='student' ||
+      (typeof window !== 'undefined' && (
+        window.location.pathname === '/demo/student' ||
+        /^#\/demo\/student(?:\?|$)/.test(window.location.hash || '')
+      ));
     const rows=s.demandSurveys.map(survey=>({...survey,canRespond:demoSurveyApplies(s,survey)&&
       survey.status==='OPEN'&&(!survey.startsAt||Date.parse(survey.startsAt)<=Date.now())&&
       (!survey.endsAt||Date.parse(survey.endsAt)>=Date.now())}));
     return good(studentView?rows.filter(survey=>survey.canRespond||
-      s.demandResponses.some(response=>response.userId==='demo-student'&&response.surveyId===survey.id)):rows) as ApiResponse<T>;
+      s.demandResponses.some(response=>response.userId==='demo-student'&&response.surveyId===survey.id))
+      .map(survey=>studentDemandSurvey(survey,survey.canRespond)):rows) as ApiResponse<T>;
   }
   if (path === '/api/demand/surveys' && method === 'POST') {
     const chart=s.collections['/api/curriculum'].find(row=>row.id===data.curriculumId);
@@ -550,7 +557,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     };
     s.demandSurveys.push(record);saveStore(s);return good(record) as ApiResponse<T>;
   }
-  const demandRoute = path.match(/^\/api\/demand\/surveys\/([^/]+)(?:\/(response|report|participants|status|draft|summary\.csv|questions\.csv|answers\.csv|export\.csv))?$/);
+  const demandRoute = path.match(/^\/api\/demand\/surveys\/([^/]+)(?:\/(response|report|participants|participants\/export|status|draft|summary\.csv|questions\.csv|answers\.csv|export\.csv))?$/);
   if (demandRoute) {
     const survey = s.demandSurveys.find(row=>row.id===demandRoute[1]);
     if(!survey)return fail('نیازسنجی نمونه یافت نشد.');
@@ -618,7 +625,8 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         studentNumber:String(data.studentNumber),
         anticipatedGraduation:data.anticipatedGraduation,courseIds:data.courseIds,
         answers:checkedAnswers.answers,
-        snapshot:{studentName:'دانشجوی نمونه',campusId:s.profile.campusId,majorId:s.profile.majorId,
+        snapshot:{...(survey.curriculumId?{curriculumId:survey.curriculumId}:{}),
+          studentName:'دانشجوی نمونه',campusId:s.profile.campusId,majorId:s.profile.majorId,
           entryYearId:s.profile.entryYearId,isTrackSelected:s.profile.isTrackSelected,
           selectedTrackId:s.profile.selectedTrackId},
         submittedAt:old?.submittedAt||now(),updatedAt:now(),
@@ -628,8 +636,24 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       return good(response) as ApiResponse<T>;
     }
     if(operation==='report' && method==='GET')return good({...summarizeDemand(survey,s.demandResponses),
-      dependency:demandDependencyReport(survey,s.collections['/api/curriculum'] as Curriculum[],
+      dependency:demandDependencyReport(survey,(s.collections['/api/curriculum']||[]) as Curriculum[],
         (s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],(s.collections['/api/curriculum/rules']||[]) as AcademicRule[],tracks)}) as ApiResponse<T>;
+    if((operation==='participants'||operation==='participants/export')&&method==='POST'){
+      const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
+      if(!managerDemo)return fail('گزارش خصوصی فقط در محیط مدیر نمونه در دسترس است.');
+      if(Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation'].includes(k))||
+        ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
+        (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
+        (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
+        (data.page!==undefined&&(!Number.isInteger(data.page)||data.page<1||data.page>999999)))return fail('فیلتر گزارش نامعتبر است.');
+      const filter={...data,page:data.page||1} as DemandParticipantFilter;
+      const result=demandParticipants(survey,s.demandResponses,{
+        cohorts:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
+        tracks:new Map(tracks.map(t=>[t.id,t.name])),courses:new Map(currentCourses(s).map(c=>[c.id,c])),
+      },filter,operation==='participants/export');
+      if(operation==='participants/export'&&result.total>DEMAND_PARTICIPANT_EXPORT_MAX)return fail('محدوده گزارش را کوچک‌تر کنید.');
+      return good({...result,surveyId:survey.id}) as ApiResponse<T>;
+    }
     if(operation==='participants'&&method==='GET'){
       const managerDemo=typeof window!=='undefined'&&(
         window.location.pathname.replace(/\/$/,'')==='/demo/admin'||

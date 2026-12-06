@@ -6,6 +6,8 @@ import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { publishedCourseIds, courseAcademicIdentity } from '../../src/domain/published-course-identity';
+import { activeDemandTrackIds, demandChartCourseIds } from '../../src/domain/demand-catalog';
+import { resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
 import { extractSourceCourseIds } from '../../src/utils/academic';
 import { db } from '../db/database';
 import { authenticate, requireAdmin, requirePermission } from '../middleware/auth';
@@ -392,6 +394,20 @@ academicRouter.post('/courses', authenticate, requirePermission('course.create')
   res.json({ success: true, data: saved.value });
 });
 
+function courseIsSelectableOnPendingDemand(courseId: string): boolean {
+  if (db.courses.filter(course => course.id === courseId).length !== 1) return false;
+  return db.demandSurveys.some(survey => {
+    if ((survey.status !== 'OPEN' && survey.status !== 'DRAFT') ||
+        !survey.curriculumId || survey.entryYearIds.length !== 1 || !survey.courseIds.includes(courseId)) return false;
+    const binding = { entryYearId: survey.entryYearIds[0], curriculumId: survey.curriculumId };
+    if (!resolveDemandCohortCharts(survey, [binding], db.curricula, db.entryYears, survey.status === 'OPEN').ok) return false;
+    const activeTracks = activeDemandTrackIds(db.tracks, survey.majorId);
+    if (survey.trackIds.some(id => !activeTracks.has(id))) return false;
+    // Protect each valid option even if another stored choice is already stale.
+    return demandChartCourseIds(db.curriculumCourses, binding.curriculumId, survey.trackIds, activeTracks).has(courseId);
+  });
+}
+
 academicRouter.put('/courses/:id', authenticate, requirePermission('course.update'), (req, res) => {
   const idx = db.courses.findIndex((c) => c.id === req.params.id);
   if (idx === -1) return res.status(404).json({ success: false, error: 'درس یافت نشد.' });
@@ -425,6 +441,11 @@ academicRouter.put('/courses/:id', authenticate, requirePermission('course.updat
   if(publishedCourseIds(db.curricula,db.curriculumCourses,db.academicRules).has(existing.id)&&
     !isDeepStrictEqual(courseAcademicIdentity(existing),courseAcademicIdentity(proposed))){
     return res.status(409).json({success:false,error:'مشخصات آموزشی این درس در چارت منتشرشده یا آرشیوشده استفاده شده است؛ برای تغییر مقررات، درس و نسخهٔ مستقل تعریف کنید.'});
+  }
+  if (existing.active === true && proposed.active === false && courseIsSelectableOnPendingDemand(existing.id)) {
+    return res.status(409).json({
+      success:false,error:'این درس در نیازسنجی باز یا پیش‌نویس قابل انتخاب است؛ ابتدا فرم مرتبط را بازبینی یا ببندید.',
+    });
   }
   const saved = writeCatalog(['courses'], () => {
     if (code !== undefined) existing.code = code.trim();

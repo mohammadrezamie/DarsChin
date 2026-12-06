@@ -26,10 +26,13 @@ describe('no-account demand testing in isolated browser demo',()=>{
       Object.assign(globalThis,{window:{location:{pathname:'/demo/student',hash:''}}});
       expect((await browserDemoRequest(endpoint)).success).toBe(false);
       Object.assign(globalThis,{window:{location:{pathname:'/demo/admin',hash:''}}});
-      const result=await browserDemoRequest<{cohorts:{year:number,courseCount:number}[]}>(endpoint);
+      const result=await browserDemoRequest<{cohorts:{year:number,courseCount:number,courses:{id:string,code:string,name:string}[]}[]}>(endpoint);
       expect(result.success).toBe(true);
       expect(result.data?.cohorts.map(r=>r.year)).toEqual([1403,1402]);
-      expect(result.data?.cohorts.every(r=>r.courseCount>0)).toBe(true);
+      expect(result.data?.cohorts.every(r=>r.courseCount>0&&r.courses.length===r.courseCount)).toBe(true);
+      const [later,earlier]=result.data!.cohorts.map(r=>new Set(r.courses.map(course=>course.id)));
+      expect([...later].some(id=>!earlier.has(id))).toBe(true);
+
     }finally{
       if(oldWindow===undefined)delete (globalThis as {window?:unknown}).window;
       else Object.assign(globalThis,{window:oldWindow});
@@ -45,6 +48,7 @@ describe('no-account demand testing in isolated browser demo',()=>{
       }),
     });
     expect(first.success).toBe(true);
+    expect(first.data?.snapshot.curriculumId).toBe(list[0].curriculumId);
     const edited=await browserDemoRequest<any>(path,{
       method:'PUT',body:JSON.stringify({
         studentNumber:'1403123456',anticipatedGraduation:'NO',courseIds:['math2'],
@@ -75,6 +79,9 @@ describe('no-account demand testing in isolated browser demo',()=>{
         studentNumber:'1403123456',declaredTrackId:null,courses:[expect.objectContaining({name:'ریاضی عمومی ۲'})],
       })]);
       expect(result.data?.rows[0]).not.toHaveProperty('userId');
+      const filtered=await browserDemoRequest<any>(endpoint+'/participants/export',{method:'POST',body:JSON.stringify({course:'math2',query:'۱۴۰۳۱۲۳۴۵۶'})});
+      expect(filtered.data?.rows).toHaveLength(1);
+      expect(filtered.data?.groups[0].count).toBe(1);
     }finally{
       if(oldWindow===undefined)delete (globalThis as {window?:unknown}).window;
       else Object.assign(globalThis,{window:oldWindow});

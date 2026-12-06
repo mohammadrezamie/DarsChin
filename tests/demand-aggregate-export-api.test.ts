@@ -108,3 +108,53 @@ describe('خروجی آماری سؤال‌های نیازسنجی',()=>{
     expect(r.body.data.csv).toContain('"روزهای پیشنهادی","چندانتخابی","0","0","—","شنبه","0","—"');
   });
 });
+
+it('uses the same historical binding for every manager report without altering stored answers',async()=>{
+  const survey=db.demandSurveys.find(item=>item.id===surveyId)!;
+  const legacy=db.demandResponses.find(item=>item.surveyId===surveyId)!;
+  survey.curriculumId='synthetic-reviewed-chart';
+  survey.trackIds=['synthetic-reviewed-track'];
+  survey.questions=[{id:'note',kind:'short_text',title:'Synthetic note',required:false}];
+  legacy.snapshot.isTrackSelected=true;
+  legacy.snapshot.selectedTrackId=survey.trackIds[0];
+  legacy.answers={note:'legacy-valid'};
+  const variants=[
+    ['bound-valid',{curriculumId:survey.curriculumId}],
+    ['wrong-chart',{curriculumId:'other-chart'}],
+    ['wrong-campus',{campusId:'other-campus'}],
+    ['wrong-major',{majorId:'other-major'}],
+    ['wrong-cohort',{entryYearId:'other-cohort'}],
+    ['wrong-track',{selectedTrackId:'other-track'}],
+    ['not-declared',{isTrackSelected:false}],
+  ] as const;
+  const sample=(label:string,i:number,delta:Partial<DemandResponse['snapshot']>):DemandResponse=>({
+    ...legacy,id:'synthetic-'+label,userId:'synthetic-'+label,studentNumber:String(60000000+i),
+    snapshot:{...legacy.snapshot,studentName:label,...delta},answers:{note:label},
+  });
+  db.demandResponses.push(...variants.map(([label,delta],i)=>sample(label,i,delta)));
+  db.users.find(u=>u.id==='summary-manager')!.permissions!.push('demand.export');
+  const get=(part:string)=>request(app).get('/api/demand/surveys/'+surveyId+'/'+part).set('Authorization',auth);
+  const post=(part:string)=>request(app).post('/api/demand/surveys/'+surveyId+'/'+part).set('Authorization',auth).send({});
+  const before=structuredClone(db.demandResponses);
+  const [report,summary,questions,csv,answers,participants,filtered,download]=await Promise.all([
+    get('report'), get('summary.csv?format=json'), get('questions.csv?format=json'),
+    get('export.csv?format=json'), get('answers.csv?format=json'),
+    get('participants'), post('participants'), post('participants/export'),
+  ]);
+  for(const response of [report,summary,questions,csv,answers,participants,filtered,download])expect(response.status).toBe(200);
+  expect(report.body.data.participantCount).toBe(2);
+  expect(report.body.data.byCourse[0].count).toBe(2);
+  expect(summary.body.data.csv).toContain('"2","2"');
+  expect(questions.body.data.csv).toContain('"Synthetic note","متن کوتاه","2","2"');
+  for(const response of [participants,filtered,download]){
+    expect(response.body.data.total).toBe(2);
+    expect(response.body.data.rows.map((r:{studentNumber:string})=>r.studentNumber).sort()).toEqual([legacy.studentNumber,'60000000'].sort());
+  }
+  expect(csv.body.data.csv).toContain(legacy.studentNumber);
+  expect(answers.body.data.csv).toContain('legacy-valid');
+  for(const response of [csv,answers]){
+    expect(response.body.data.csv).toContain('bound-valid');
+    for(const [label] of variants.slice(1))expect(response.body.data.csv).not.toContain(label);
+  }
+  expect(db.demandResponses).toEqual(before);
+});
