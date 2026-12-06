@@ -93,7 +93,17 @@ describe('refresh fail-closed behavior', () => {
     expect(network).toBeGreaterThan(invalidate);
     expect(network).toBeGreaterThan(preventSave);
     expect(body.match(/setDetailRevision\(value => value \+ 1\)/g)).toHaveLength(1);
-    expect(body).toContain('if (!list.success || !Array.isArray(list.data))');
+    const listLoading=body.indexOf("setListState('loading')");
+    const invalidList=body.indexOf('if(!loaded||!list?.success||!Array.isArray(list.data))');
+    const listError=body.indexOf("setListState('error')");
+    const listReady=body.indexOf("setListState('ready')");
+    expect(listLoading).toBeGreaterThan(0);
+    expect(listLoading).toBeLessThan(network);
+    expect(invalidList).toBeGreaterThan(network);
+    expect(listError).toBeGreaterThan(invalidList);
+    expect(listReady).toBeGreaterThan(listError);
+    expect(s).toContain("listState==='ready'?surveys.find");
+    expect(s).toContain("listState==='ready'&&!surveys.length");
   });
 });
 
@@ -148,7 +158,9 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain("survey?.canRespond===true");
     expect(s).toContain("disabled={busy||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||");
     expect(s).toContain("newCourseIds.some(id=>!availableDemandCourseIds.includes(id))");
-    expect(s).toContain("disabled={busy} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)}");
+    expect(s).toContain("disabled={busy||listState!=='ready'} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)}");
+    expect(s).toContain("currentDetailError&&detailIssue");
+    expect(s).toContain("setDetailIssue('');");
     expect(s).toContain('if(busy||pendingNavigation||');
     expect(s).toContain('pending.key===currentDetailKey&&!busy');
     expect(s).toContain("currentDetailError");
