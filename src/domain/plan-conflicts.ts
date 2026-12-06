@@ -86,31 +86,48 @@ export function normalizedExamStart(raw?: string | null): { date: string; minute
   return date && minute !== null ? { date, minute } : null;
 }
 
+/** Parse one offering once before comparing it with many alternatives. */
+export function preparePlanOffering(offering: ScheduleOffering) {
+  return { offering, session: scheduledSession(offering), exam: normalizedExamStart(offering.examDate) };
+}
+type PreparedPlanOffering = ReturnType<typeof preparePlanOffering>;
+const CLASS_CONFLICT = 1;
+const EXAM_CONFLICT = 2;
+
+function comparePreparedOfferings(a: PreparedPlanOffering, b: PreparedPlanOffering): number {
+  if (a.offering.courseId === b.offering.courseId) return 0; // Repeated courses are validated separately.
+  let conflict = 0;
+  if (a.session && b.session && a.session.day === b.session.day &&
+      a.session.start < b.session.end && b.session.start < a.session.end) conflict |= CLASS_CONFLICT;
+  if (a.exam && b.exam && a.exam.date === b.exam.date && a.exam.minute === b.exam.minute)
+    conflict |= EXAM_CONFLICT;
+  return conflict;
+}
+
+export function preparedOfferingsConflict(a: PreparedPlanOffering, b: PreparedPlanOffering): boolean {
+  return comparePreparedOfferings(a, b) !== 0;
+}
+
 /**
  * All selected offerings are checked together, not merely the newly added one.
  * A whole-plan PUT and an individual group swap must obey the same invariant.
  */
 export function detectPlanConflicts(offerings: ScheduleOffering[]): PlanConflict[] {
   const conflicts: PlanConflict[] = [];
-  const scheduled = offerings.map(offering => ({
-    offering, session: scheduledSession(offering), exam: normalizedExamStart(offering.examDate),
-  }));
+  const scheduled = offerings.map(preparePlanOffering);
   for (let first = 0; first < scheduled.length; first++) {
     for (let second = first + 1; second < scheduled.length; second++) {
-      const { offering: a, session: aSession, exam: aExam } = scheduled[first];
-      const { offering: b, session: bSession, exam: bExam } = scheduled[second];
-      if (a.courseId === b.courseId) continue; // duplicate sections are validated separately
-      if (aSession && bSession && aSession.day === bSession.day &&
-          aSession.start < bSession.end && bSession.start < aSession.end) {
+      const a = scheduled[first], b = scheduled[second];
+      const conflict = comparePreparedOfferings(a, b);
+      if (conflict & CLASS_CONFLICT) {
         conflicts.push({
-          kind: 'CLASS', offeringIds: [a.id, b.id],
+          kind: 'CLASS', offeringIds: [a.offering.id, b.offering.id],
           description: 'دو کلاس انتخاب‌شده در یک روز و ساعت هم‌پوشانی دارند.',
         });
       }
-      if (aExam && bExam && aExam.date === bExam.date &&
-          aExam.minute === bExam.minute) {
+      if (conflict & EXAM_CONFLICT) {
         conflicts.push({
-          kind: 'EXAM', offeringIds: [a.id, b.id],
+          kind: 'EXAM', offeringIds: [a.offering.id, b.offering.id],
           description: 'دو امتحان انتخاب‌شده در یک تاریخ و ساعت یکسان شروع می‌شوند.',
         });
       }

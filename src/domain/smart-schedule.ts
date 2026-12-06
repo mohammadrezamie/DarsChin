@@ -1,5 +1,5 @@
 import type { CourseEligibilityResult } from '../types';
-import { CLASS_WEEKDAYS, clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamStart } from './plan-conflicts';
+import { CLASS_WEEKDAYS, detectPlanConflicts, preparePlanOffering, preparedOfferingsConflict } from './plan-conflicts';
 import type { PlanConflict } from './plan-conflicts';
 import { canPrioritizeOffering, orderedChosenCourses } from './student-flow-stage';
 
@@ -34,13 +34,10 @@ export interface SmartScheduleOutcome {
   approximate: boolean;
   retainedTimingsToVerify: Array<{ offeringId: string; courseName: string; classTime: boolean; examTime: boolean }>;
 }
-function session(item: CourseEligibilityResult) {
-  const day=normalizedClassDay(item.dayOfWeek);
-  const start=clockMinutes(item.startTime||'');
-  const end=clockMinutes(item.endTime||'');
-  return day&&start!==null&&end!==null&&end>start?{day,start,end}:null;
-}
-function gaps(offerings: readonly CourseEligibilityResult[]) {
+function gaps(
+  offerings: readonly CourseEligibilityResult[],
+  session: (offering: CourseEligibilityResult) => ReturnType<typeof preparePlanOffering>['session'],
+) {
   const byDay = new Map<string,{start:number;end:number}[]>();
   for(const o of offerings) {
     const t=session(o);if(!t)continue;
@@ -114,16 +111,26 @@ export function suggestSmartSchedules(args:{
     const reason = retainedEligibilityBlock(row.overallStatus);
     return reason ? [{ offeringId: row.offeringId, courseName: row.courseName, reason }] : [];
   });
-  const retained = retainedRows.map(conflictInput);
+  // This cache is local to one search and does not retain previous reports.
+  const timings = new Map<CourseEligibilityResult, ReturnType<typeof preparePlanOffering>>();
+  const prepared = (row: CourseEligibilityResult) => {
+    const current = timings.get(row);
+    if (current) return current;
+    const parsed = preparePlanOffering(conflictInput(row));
+    timings.set(row, parsed);
+    return parsed;
+  };
+  const session = (row: CourseEligibilityResult) => prepared(row).session;
+  const retained = retainedRows.map(prepared);
   result.retainedTimingsToVerify = retainedRows.map(row => ({
     offeringId: row.offeringId,
     courseName: row.courseName,
     classTime: session(row) === null,
-    examTime: normalizedExamStart(row.examDate) === null,
+    examTime: prepared(row).exam === null,
   })).filter(item => item.classTime || item.examTime);
   // The server saves one whole plan. Changing only wishlist groups cannot
   // resolve a confirmed overlap between two groups that will both stay.
-  result.retainedConflicts = detectPlanConflicts(retained);
+  result.retainedConflicts = detectPlanConflicts(retained.map(item => item.offering));
   if (result.retainedConflicts.length || result.unverifiedSavedOfferingIds.length ||
       result.duplicateRetainedCourseIds.length || result.ineligibleRetainedOfferings.length) return result;
   const groups=chosen.map(courseId=>{
@@ -136,8 +143,8 @@ export function suggestSmartSchedules(args:{
       const i=ranks.indexOf(o.offeringId);return i>=0?i:ranks.length?ranks.length+1:0;
     };
     const compatible = verified.filter(row => {
-      const proposed = conflictInput(row);
-      return retained.every(saved => detectPlanConflicts([saved, proposed]).length === 0);
+      const proposed = prepared(row);
+      return retained.every(saved => !preparedOfferingsConflict(saved, proposed));
     });
     if (verified.length > 0 && compatible.length === 0) result.retainedClashCourseIds.push(courseId);
     compatible.sort((a,b)=>preference(a)-preference(b)||a.offeringId.localeCompare(b.offeringId));
@@ -167,12 +174,14 @@ export function suggestSmartSchedules(args:{
   for(const group of groups) {
     const next:State[]=[];
     for(const state of states)for(const offering of group.verified){
-      const days=[...new Set([...state.days,normalizedClassDay(offering.dayOfWeek)!])]
+      const candidate=prepared(offering);
+      const days=[...new Set([...state.days,candidate.session!.day])]
         .sort((a,b)=>CLASS_WEEKDAYS.indexOf(a)-CLASS_WEEKDAYS.indexOf(b));
       if(days.length>args.maxDays)continue;
+      // Each retained beam state was already conflict-free. Check only its new pairs.
+      if(state.offerings.some(previous=>preparedOfferingsConflict(prepared(previous),candidate)))continue;
       const offerings=[...state.offerings,offering];
-      if(detectPlanConflicts(offerings.map(conflictInput)).length)continue;
-      next.push({offerings,days,penalty:state.penalty+group.preference(offering),gaps:gaps(offerings)});
+      next.push({offerings,days,penalty:state.penalty+group.preference(offering),gaps:gaps(offerings,session)});
     }
     const rank=(state:State):ScheduleRank=>({
       days:state.days,gapsMinutes:state.gaps,preferencePenalty:state.penalty,
@@ -196,7 +205,7 @@ export function suggestSmartSchedules(args:{
   }).slice(0,3).map(option => ({
     ...option,
     unverifiedExamOfferingIds: option.offerings
-      .filter(offering => !normalizedExamStart(offering.examDate))
+      .filter(offering => prepared(offering).exam === null)
       .map(offering => offering.offeringId),
   }));
   return result;
