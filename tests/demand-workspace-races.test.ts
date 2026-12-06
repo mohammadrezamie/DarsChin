@@ -50,7 +50,7 @@ describe('principal isolation and safe role reinitialization', () => {
   it('clears old identity fields and never guesses a chart on role reset', () => {
     const s = source();
     for (const token of [
-      'setProfile(null);', "setStudentNumber('');", "setGraduation('UNKNOWN');",
+      'setProfile(null);', 'setStudentNumberDraft(null);', "setProfileStudentNumber('');", "setGraduation('UNKNOWN');",
       'setAssigned([]);', 'setRules([]);', 'setLoadedChartId(null);',
       'setNewCourseIds([]);', "setNewCurriculum('');", "setSelectedId('');",
       'void refresh(true);', 'const refresh = async (resetDefaults = false,',
@@ -147,6 +147,16 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain("return ()=>{active=false};");
     expect(s).toContain("},[survey?.id,role,detailRevision,user?.id]);");
     expect(s).not.toContain("},[survey?.id,role,profile?.studentNumber]);");
+  });
+
+  it('separates the editable number, saved response number and confirmed profile number', () => {
+    const s=source();
+    expect(s).toContain('studentNumberDraft ?? visibleResponse?.studentNumber ?? profileStudentNumber');
+    expect(s).toContain('setStudentNumberDraft(e.target.value)');
+    expect(s).toContain("setDetailIssue('');\n    setStudentNumberDraft(null);");
+    expect(s).toContain('numberVersion === studentNumberWriteVersion.current');
+    expect(s).toContain('studentNumberWriteVersion.current += 1;');
+    expect(s).toContain('setProfileStudentNumber(r.data.studentNumber);');
   });
 
   it('does not allow edits before confirmed response loading or after survey closes', () => {

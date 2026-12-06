@@ -681,6 +681,30 @@ try{
   assert.equal(secondResponse.answers.choice,'Evening');
   await api(first.token,endpoint+'/report',403);
   pass('Independent student submissions and response ownership verified');
+  stage='an unanswered survey uses the current profile identifier, not the previous response';
+  const correctedNumber='1405000101';
+  const correctedResponse=await api(first.token,'/api/demand/surveys/'+alternate.id+'/response',200,'PUT',
+    {studentNumber:correctedNumber,anticipatedGraduation:'UNKNOWN',courseIds:[courseId],answers:{}});
+  assert.equal(correctedResponse.studentNumber,correctedNumber);
+  assert.equal((await api(first.token,'/api/student/profile')).profile.studentNumber,correctedNumber);
+  const unansweredTitle='Synthetic first response after correcting profile identifier';
+  const unanswered=await api(manager.token,'/api/demand/surveys',201,'POST',{...scope,entryYearId:undefined,
+    curriculumId:chart.id,entryYearIds:[chart.entryYearId],targetTermId:termId,title:unansweredTitle,
+    trackIds:[],courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2},questions:[]});
+  await api(manager.token,'/api/demand/surveys/'+unanswered.id+'/status',200,'PUT',{status:'OPEN'});
+  await studentPage(first);
+  await firstForm.getByRole('radio',{name:'Morning',exact:true}).waitFor();
+  assert.equal(await number.inputValue(),'1405000001','The existing response keeps its recorded identifier');
+  await first.page.getByRole('button',{name:new RegExp(unansweredTitle)}).click();
+  const unansweredForm=first.page.getByRole('heading',{name:unansweredTitle,exact:true}).locator('..');
+  await unansweredForm.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert.equal(await unansweredForm.getByPlaceholder('شماره دانشجویی خودت').inputValue(),correctedNumber);
+  assert.equal(await api(first.token,'/api/demand/surveys/'+unanswered.id+'/response'),null);
+  await first.page.getByRole('button',{name:new RegExp(title)}).click();
+  assert.equal(await confirmation.count(),0,'The automatic profile identifier is not an edit');
+  await firstForm.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert.equal(await number.inputValue(),'1405000001');
+  pass('Historical identifiers remain on their response; unanswered forms use the latest confirmed profile identifier');
   stage='manager aggregate privacy and counts';
   async function verifyReport(count){
     await admin.reload({waitUntil:'domcontentloaded'});

@@ -90,7 +90,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [selectedId, setSelectedId] = useState('');
   const [profile, setProfile] = useState<StudentAcademicProfile | null>(null);
   const [myResponse, setMyResponse] = useState<DemandResponse | null>(null);
-  const [studentNumber, setStudentNumber] = useState('');
+  const [studentNumberDraft, setStudentNumberDraft] = useState<string | null>(null);
+  const [profileStudentNumber, setProfileStudentNumber] = useState('');
+  const studentNumberWriteVersion = useRef(0);
   const [graduation, setGraduation] = useState<'YES'|'NO'|'UNKNOWN'>('UNKNOWN');
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
   const [answers,setAnswers]=useState<DemandFormAnswers>({});
@@ -213,9 +215,11 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }).length;
   const visibleResponse = detailReady ? myResponse : null;
   const visibleReport = detailReady ? report : null;
+  // A saved number belongs to its response; a new form uses the latest profile.
+  const studentNumber = studentNumberDraft ?? visibleResponse?.studentNumber ?? profileStudentNumber;
   const unsavedResponse = role==='student' && detailReady && hasUnsavedDemandResponse({
     studentNumber,anticipatedGraduation:graduation,courseIds:selectedCourses,answers,
-  },myResponse,profile?.studentNumber);
+  },myResponse,profileStudentNumber);
 
   useEffect(()=>{
     const dialog=reviewDraftDialog.current;
@@ -238,7 +242,6 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }
 
   function continueSurveyNavigation(action:SurveyNavigation){
-    if(role==='student')setStudentNumber(visibleResponse?.studentNumber || profile?.studentNumber || '');
     if(action.kind==='refresh')void refresh();
     else setSelectedId(action.surveyId);
   }
@@ -313,11 +316,13 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     }
     if (chart.success && Array.isArray(chart.data)) setCurricula(chart.data);
     if (role === 'student') {
-      const response = await apiRequest<{profile:StudentAcademicProfile}>('/api/student/profile');
+      const numberVersion = studentNumberWriteVersion.current;
+      const response = await apiRequest<{profile:StudentAcademicProfile|null}>('/api/student/profile');
       if (!refreshVersionRef.current.isCurrent(requestVersion)) return;
-      if (response.success && response.data?.profile) {
-        setProfile(response.data.profile);
-        setStudentNumber(previous => previous || response.data?.profile.studentNumber || '');
+      if (response.success) setProfile(response.data?.profile ?? null);
+      // A late profile read cannot undo a more recent confirmed submission.
+      if (numberVersion === studentNumberWriteVersion.current) {
+        setProfileStudentNumber(response.success ? response.data?.profile?.studentNumber ?? '' : '');
       }
     }
     // A survey must never default to the first chart from an unrelated cohort.
@@ -341,7 +346,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     setNewQuestions([]);
     setNewStartsAt('');
     setNewEndsAt('');
-    setStudentNumber('');
+    setStudentNumberDraft(null);
+    setProfileStudentNumber('');
     setGraduation('UNKNOWN');
     setAssigned([]);
     setRules([]);
@@ -366,6 +372,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   useEffect(()=>{
     setDetailIssue('');
+    setStudentNumberDraft(null);
     if (!survey) {
       setMyResponse(null); setReport(null); setDetailState('idle');
       setSettledDetailKey(null);
@@ -398,7 +405,6 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         setMyResponse(result.data || null);
         setSelectedCourses(result.data?.courseIds || []);
         setAnswers(result.data?.answers || {});
-        setStudentNumber(previous => result.data?.studentNumber || previous);
         setGraduation(result.data?.anticipatedGraduation || 'UNKNOWN');
         setSettledDetailKey(requestedKey);
         setDetailState('ready');
@@ -466,7 +472,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       setMyResponse(r.data);
       setSelectedCourses(r.data.courseIds);
       setAnswers(r.data.answers || {});
-      setStudentNumber(r.data.studentNumber);
+      studentNumberWriteVersion.current += 1;
+      setProfileStudentNumber(r.data.studentNumber);
+      setStudentNumberDraft(null);
       setGraduation(r.data.anticipatedGraduation);
       setSuccess('پاسخ نیازسنجی ذخیره شد. این کار انتخاب واحد یا تضمین تشکیل گروه نیست.');
     } finally{if (stillCurrent()) setBusy(false)}
@@ -989,7 +997,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           </p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-bold">شماره دانشجویی (یک‌بار ثبت می‌شود)
-              <input inputMode="numeric" value={detailReady ? studentNumber : ''} disabled={busy || !detailReady || !responseEditable} onChange={e=>setStudentNumber(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700" placeholder="شماره دانشجویی خودت"/>
+              <input inputMode="numeric" value={detailReady ? studentNumber : ''} disabled={busy || !detailReady || !responseEditable} onChange={e=>setStudentNumberDraft(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700" placeholder="شماره دانشجویی خودت"/>
             </label>
             <label className="text-xs font-bold">آیا احتمال می‌دهی در ترم هدف فارغ‌التحصیل شوی؟
               <select value={detailReady ? graduation : 'UNKNOWN'} disabled={busy || !detailReady || !responseEditable} onChange={e=>setGraduation(e.target.value as typeof graduation)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700"><option value="UNKNOWN">هنوز مشخص نیست</option><option value="YES">بله (اظهار من)</option><option value="NO">خیر (اظهار من)</option></select>
