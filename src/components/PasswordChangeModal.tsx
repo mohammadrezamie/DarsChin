@@ -65,18 +65,18 @@ export const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({ isOpen
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md">
-      <div dir="rtl" role="dialog" aria-modal="true" aria-label="تغییر رمز عبور" className="darschin-dialog darschin-page bg-liquid-glass w-full max-w-md rounded-3xl border border-white/20 shadow-2xl dark:border-slate-700/50">
+    <div className="dc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md">
+      <div dir="rtl" role="dialog" aria-modal="true" aria-label="تغییر رمز عبور" className="darschin-dialog dc-optical-dialog darschin-page bg-liquid-glass w-full max-w-md rounded-3xl border border-white/20 shadow-2xl dark:border-slate-700/50">
         {/* Header */}
-        <div className="relative bg-gradient-to-br from-blue-50/80 to-indigo-50/80 dark:from-slate-800/80 dark:to-slate-900/80 p-6 border-b border-slate-200/60 dark:border-slate-700/60">
+        <div className="dc-dialog-heading relative rounded-t-3xl p-6 border-b">
           <button
-            onClick={onClose}
-            className="absolute top-4 left-4 p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white bg-white/60 dark:bg-slate-800/60 hover:bg-white dark:hover:bg-slate-700 rounded-full transition-colors"
+            type="button" aria-label="بستن پنجرهٔ تغییر رمز عبور" onClick={onClose}
+            className="dc-dialog-close absolute top-4 left-4"
           >
             <X className="w-5 h-5" />
           </button>
 
-          <div className="w-12 h-12 bg-indigo-600 shadow-lg shadow-indigo-500/25 rounded-2xl flex items-center justify-center text-white mb-4">
+          <div data-tone="violet" className="dc-workspace-icon !h-12 !w-12 !rounded-2xl mb-4">
             <KeyRound className="w-6 h-6" />
           </div>
 
@@ -119,7 +119,7 @@ export const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({ isOpen
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-white/70 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl py-2.5 pr-10 pl-10 text-slate-900 dark:text-white text-left font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
+                  className="dc-dialog-field w-full rounded-xl py-2.5 pr-10 pl-10 text-slate-900 dark:text-white text-left font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
                 />
                 <button
                   type="button"
@@ -145,7 +145,7 @@ export const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({ isOpen
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-white/70 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl py-2.5 pr-10 pl-10 text-slate-900 dark:text-white text-left font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
+                  className="dc-dialog-field w-full rounded-xl py-2.5 pr-10 pl-10 text-slate-900 dark:text-white text-left font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
                 />
                 <button
                   type="button"
@@ -171,7 +171,7 @@ export const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({ isOpen
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-white/70 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl py-2.5 pr-10 pl-4 text-slate-900 dark:text-white text-left font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
+                  className="dc-dialog-field w-full rounded-xl py-2.5 pr-10 pl-4 text-slate-900 dark:text-white text-left font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
                 />
               </div>
             </div>
@@ -180,7 +180,7 @@ export const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({ isOpen
             <button
               type="submit"
               disabled={loading || !currentPassword || !newPassword}
-              className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 dark:disabled:bg-indigo-900/50 disabled:cursor-not-allowed text-white rounded-xl font-bold shadow-lg shadow-indigo-500/20 active:scale-95 transition-all flex items-center justify-center gap-2 mt-2 text-sm"
+              className="w-full py-3 dc-primary-action disabled:opacity-50 disabled:cursor-not-allowed font-bold flex items-center justify-center gap-2 mt-2 text-sm"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
               ثبت رمز عبور جدید

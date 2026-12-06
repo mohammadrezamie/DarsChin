@@ -1,3 +1,4 @@
+import {workspaceTone} from '../domain/workspace-tone';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, CalendarDays, Layers3, MoreHorizontal, Sparkles, MessageCircle, Zap } from 'lucide-react';
@@ -87,8 +88,8 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
             return (
               <button key={item.id} type="button" aria-current={selected ? 'page' : undefined}
                 onClick={() => navigate(item.id)}
-                className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 ${selected ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/65 dark:text-teal-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
-                <Icon aria-hidden="true" className="h-[19px] w-[19px]" />
+                data-tone={workspaceTone(item.id)} className={`dc-workspace-tab flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 ${selected ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/65 dark:text-teal-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
+                <span className="dc-workspace-icon" data-tone={workspaceTone(item.id)}><Icon aria-hidden="true" className="h-[19px] w-[19px]" /></span>
                 <span>{item.label}</span>
               </button>
             );
@@ -97,7 +98,7 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
             aria-label="بخش‌های بیشتر میز کار"
             aria-haspopup="dialog" aria-expanded={expanded}
             onClick={() => setExpanded(true)}
-            className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 ${activeSecondary ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/65 dark:text-teal-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
+            className={`dc-dock-more flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 ${activeSecondary ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/65 dark:text-teal-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
             <MoreHorizontal aria-hidden="true" className="h-[19px] w-[19px]" />
             <span>بیشتر</span>
           </button>
