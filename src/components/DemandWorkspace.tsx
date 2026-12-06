@@ -108,6 +108,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [participantShortcut,setParticipantShortcut]=useState<{key:string|null;id:string;revision:number}|undefined>();
   const [detailState, setDetailState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [detailRevision, setDetailRevision] = useState(0);
+  const [audienceRevision, setAudienceRevision] = useState(0);
   const [pendingNavigation, setPendingNavigation] = useState<{action:SurveyNavigation; key:string|null}|null>(null);
   const reviewDraftDialog=useRef<HTMLDialogElement>(null);
   const keepDraftButton=useRef<HTMLButtonElement>(null);
@@ -242,11 +243,14 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }
 
 
-  const refresh = async (resetDefaults = false) => {
+  const refresh = async (resetDefaults = false, options: { keepAudienceOpen?: boolean } = {}) => {
     const requestVersion = refreshVersionRef.current.begin();
     // Immediately invalidate visible answers/reports, even if list loading
     // subsequently fails. Never keep a stale form editable during an outage.
     setDetailRevision(value => value + 1);
+    // Refresh lists after a confirmed group mutation without closing its editor.
+    // Ordinary refreshes still re-query audience charts and reset their preview.
+    if (!options.keepAudienceOpen) setAudienceRevision(value => value + 1);
     setSurveys(previous=>previous.map(s=>({...s,canRespond:false})));
     saveRequestRef.current.invalidate();
     exportRequestRef.current.invalidate();
@@ -804,8 +808,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
               </p>}
             </fieldset>
             {user&&newScope.universityId&&newScope.campusId&&newScope.degreeLevelId&&newScope.majorId&&
-              <DemandAudiencePreview key={JSON.stringify([user.id,user.demandScopes,detailRevision,newScope.universityId,
-                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope} termId={newTerm} tracks={tracks.filter(t=>newScopeTrackIds.has(t.id))} onCreated={()=>void refresh()}/>}
+              <DemandAudiencePreview key={JSON.stringify([user.id,user.demandScopes,audienceRevision,newScope.universityId,
+                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope} termId={newTerm} tracks={tracks.filter(t=>newScopeTrackIds.has(t.id))} onCreated={()=>void refresh(false,{keepAudienceOpen:true})}/>}
             <fieldset className="rounded-2xl border border-teal-200 p-3 dark:border-teal-900">
               <legend className="px-2 text-sm font-black text-teal-900 dark:text-teal-200">
                 ۲. انتخاب نسخهٔ چارت و گرایش
