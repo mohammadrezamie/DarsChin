@@ -198,25 +198,25 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div className="dc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
       <div
         id="importOfferingsModalContainer"
         role="dialog"
         aria-modal="true"
         aria-label="ورود دروس ارائه‌شده"
-        className="darschin-dialog darschin-page bg-liquid-glass w-full max-w-3xl rounded-3xl p-4 shadow-xl sm:p-6 relative my-4"
+        className="darschin-dialog dc-optical-dialog darschin-page bg-liquid-glass w-full max-w-3xl rounded-3xl p-4 shadow-xl sm:p-6 relative my-4"
       >
         <button
           id="btnCloseImportModal"
           type="button"
           aria-label="بستن پنجره واردکردن فایل"
           onClick={onClose}
-          className="absolute top-4 left-4 min-h-11 min-w-11 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg"
+          className="dc-dialog-close absolute top-4 left-4"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-3 mb-5 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="dc-dialog-heading flex items-center gap-3 mb-5 pb-4 pl-12 border-b">
           <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
             <UploadCloud className="w-5 h-5" />
           </div>
@@ -472,7 +472,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
                   setSelectedFileName(null);
                 }}
                 placeholder='متن خروجی افزونه یا ساختار JSON را در اینجا قرار دهید...'
-                className="w-full p-3 font-mono text-[11px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white"
+                className="darschin-field dc-dialog-field p-3 font-mono text-xs"
               />
             </div>
 
@@ -489,7 +489,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
                 type="button"
                 disabled={isProcessing || !jsonText.trim()}
                 onClick={() => handleProcessImport()}
-                className="px-5 py-2.5 bg-blue-600 shadow-lg shadow-blue-500/20 active:scale-95 transition-all hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl"
+                className="px-5 py-2.5 dc-primary-action disabled:opacity-50 text-sm font-bold"
               >
                 {isProcessing ? 'در حال تطبیق با چارت...' : 'شروع اعتبارسنجی و تطبیق دروس'}
               </button>

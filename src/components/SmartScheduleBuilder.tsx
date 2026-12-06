@@ -47,7 +47,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     } catch {setFeedback('ذخیره انجام نشد؛ برنامهٔ قبلی حفظ شده است.');}
     finally {setApplying(false);}
   };
-  return <section dir="rtl" aria-label="ساخت برنامهٔ پیشنهادی" className="rounded-2xl border border-teal-200 bg-teal-50/50 p-3 dark:border-teal-900 dark:bg-teal-950/20 sm:p-4">
+  return <section dir="rtl" aria-label="ساخت برنامهٔ پیشنهادی" className="dc-workspace-hero rounded-2xl border p-3 sm:p-4" data-tone="violet">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
         <h3 className="flex items-center gap-2 text-sm font-black text-teal-950 dark:text-teal-100">
@@ -62,8 +62,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     <fieldset className="mt-3 flex flex-wrap gap-1.5" aria-label="حداکثر روز حضور برای درس‌های فهرست" aria-describedby={attendanceScopeId}>
       {presenceDayOptions.map(n=><button key={n} type="button" disabled={busy||applying}
         aria-pressed={maxDays===n} onClick={()=>{setMaxDays(n);setFeedback('');}}
-        className={'min-h-11 rounded-xl border px-3 text-xs font-black disabled:opacity-50 '+(maxDays===n?
-          'border-teal-800 bg-teal-800 text-white':'border-teal-200 bg-white text-teal-900 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-200')}>
+        className="dc-glass-choice min-h-11 rounded-full border px-3 text-xs font-bold disabled:opacity-50">
         حداکثر {n.toLocaleString('fa-IR')} روز
       </button>)}
     </fieldset>
@@ -85,7 +84,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     </p>
     <button type="button" disabled={!chosenCourseIds.length||busy||applying}
       onClick={()=>{setShow(true);setFeedback('');}}
-      className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-800 px-4 text-xs font-black text-white disabled:opacity-50">
+      className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full dc-primary-action px-4 text-xs font-bold disabled:opacity-50">
       <CalendarDays className="h-4 w-4"/> پیشنهاد برنامه‌ها
     </button>
     {results&&<div className="mt-3 space-y-2" aria-live="polite">
@@ -167,7 +166,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           </p>
         )}
         <button type="button" disabled={busy||applying} onClick={()=>void apply(option.offeringIds)}
-          className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-3 text-xs font-black text-white disabled:opacity-50">
+          className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold disabled:opacity-50">
           <CheckCircle2 className="h-4 w-4"/> اعمال این ترکیب در برنامه من
         </button>
       </article>)}

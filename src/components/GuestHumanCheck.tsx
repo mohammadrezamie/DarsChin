@@ -112,7 +112,7 @@ export const GuestHumanCheck: React.FC<{
   </div>;
 
   const localMode = !settings.enabled;
-  return <div dir="rtl" className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/40">
+  return <div dir="rtl" className="dc-auth-challenge space-y-2 rounded-xl border p-3">
     <p className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
       <ShieldCheck className="h-4 w-4 text-blue-600" /> تأیید «من ربات نیستم»
     </p>

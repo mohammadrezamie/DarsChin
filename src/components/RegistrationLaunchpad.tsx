@@ -167,7 +167,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   };
 
   return <section dir="rtl" aria-label="صف سریع ثبت دروس" className="darschin-page space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50 px-3 py-3 dark:border-teal-950 dark:bg-teal-950/40">
+    <div className="dc-workspace-hero flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-3" data-tone="violet">
       <div className="min-w-0">
         <h2 className="flex items-center gap-2 text-base font-bold text-teal-950 dark:text-teal-100">
           <Zap className="h-4 w-4"/> صف ثبت و اولویت‌ها
@@ -178,15 +178,15 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" aria-label="کپی کد درس بعدی" onClick={()=>void copy(next?.copyCode||null,next?.courseName||'درس بعدی')}
-          disabled={!rulesReady||!next?.copyCode||planBusy} className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-teal-800 px-3 text-xs font-bold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-50">
+          disabled={!rulesReady||!next?.copyCode||planBusy} className="inline-flex min-h-11 items-center gap-1 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-50">
           <ClipboardCopy className="h-4 w-4"/> کپی بعدی
         </button>
         <button type="button" aria-pressed={sortMode} aria-controls="registration-queue-list"
           onClick={()=>setSortMode(value=>!value)} disabled={reordering||planBusy||queue.steps.length<2}
-          className={`min-h-11 rounded-lg border px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-45 ${sortMode?'border-teal-800 bg-teal-800 text-white':'border-teal-300 text-teal-950 dark:text-teal-100'}`}>
+          className="dc-glass-choice min-h-11 rounded-full border px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-45">
           {sortMode?'اتمام چیدمان':'چیدمان'}
         </button>
-        <button type="button" disabled={planBusy} onClick={onEditPriorities} className="min-h-11 rounded-lg border border-teal-300 px-3 text-xs font-bold text-teal-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-teal-100">ویرایش درس‌ها</button>
+        <button type="button" disabled={planBusy} onClick={onEditPriorities} className="min-h-11 rounded-full dc-secondary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-600">ویرایش درس‌ها</button>
       </div>
     </div>
     <p className="flex items-start gap-2 px-1 text-xs leading-6 text-slate-600 dark:text-slate-300">
@@ -227,7 +227,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
             </> : <>
             <button type="button" disabled={!rulesReady||!step.ready||!step.copyCode||locked||planBusy} onClick={()=>void copy(step.copyCode,step.courseName)}
               aria-label={`کپی کد ${step.courseName}`}
-              className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-lg bg-teal-800 px-2 text-xs font-bold text-white disabled:opacity-45">
+              className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-full dc-primary-action px-2 text-xs font-bold disabled:opacity-45">
               <ClipboardCopy className="h-4 w-4"/><span className="hidden sm:inline">کپی</span>
             </button>
             <button type="button" onClick={()=>toggleDone(step)} disabled={!progressReady||(!done&&locked)||planBusy} aria-pressed={done}
