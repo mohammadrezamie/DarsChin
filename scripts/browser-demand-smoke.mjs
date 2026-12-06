@@ -122,6 +122,11 @@ try{
   const termId=data.academicTerms.find(t=>t.active)?.id;
   const alternateYear=data.entryYears.find(y=>y.active&&y.id!==chart.entryYearId)?.id;
   assert(termId&&alternateYear);
+  const preflightYear={id:'browser-demand-preflight-year',year:Math.max(...data.entryYears.map(y=>y.year))+1,active:true};
+  const preflightChart={...chart,id:'browser-demand-preflight-chart',entryYearId:preflightYear.id};
+  data.entryYears.push(preflightYear);data.curricula.push(preflightChart);
+  data.curriculumCourses.push({id:'browser-demand-preflight-assignment',curriculumId:preflightChart.id,courseId,
+    classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
   const scope={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,
     majorId:chart.majorId,entryYearId:chart.entryYearId};
   const accounts=[
@@ -213,6 +218,32 @@ try{
   await choices.getByText(electiveName,{exact:true}).waitFor();
   assert.equal(await choices.getByText('Synthetic track requirement',{exact:true}).count(),0);
 
+  const preflight=preview.getByRole('region',{name:'اعتبارسنجی طرح چندورودی',exact:true});
+  const firstBinding=preflight.getByTestId('multi-cohort-choice-'+scope.entryYearId);
+  const secondBinding=preflight.getByTestId('multi-cohort-choice-'+preflightYear.id);
+  const validate=preflight.getByRole('button',{name:'اعتبارسنجی طرح چندورودی',exact:true});
+  const beforePreflight=(await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort();
+  await firstBinding.getByRole('checkbox').first().check();
+  await secondBinding.getByRole('checkbox').first().check();
+  assert.equal(await validate.isEnabled(),false);
+  await firstBinding.getByTestId('multi-cohort-course-'+courseId).check();
+  await secondBinding.getByTestId('multi-cohort-course-'+courseId).check();
+  await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('2');
+  await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('5');
+  assert.equal(await secondBinding.getByTestId('multi-cohort-course-'+electiveId).count(),0);
+  const pendingPreflight=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-preflight');
+  await validate.click();
+  const preflightResponse=await pendingPreflight;
+  assert.equal(preflightResponse.status(),200);
+  const submittedPlan=preflightResponse.request().postDataJSON();
+  assert.equal(submittedPlan.cohorts.length,2);
+  assert.deepEqual(submittedPlan.cohorts.map(c=>c.recommendedMinimumByCourse[courseId]),[2,5]);
+  await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
+  await api(first.token,'/api/demand/multi-cohort-preflight',403,'POST',submittedPlan);
+  assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
+  await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('6');
+  await preflight.getByRole('status').waitFor({state:'detached'});
+  pass('Independent cohort choices and thresholds validate without publication or student access');
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
   assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
   pass('Authorized manager previews active cohort charts without creating or publishing a survey');

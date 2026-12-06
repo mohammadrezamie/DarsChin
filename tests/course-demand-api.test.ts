@@ -186,6 +186,29 @@ describe('department course-demand workflow',()=>{
       db.data.academicTerms=db.academicTerms.filter(row=>row!==duplicate&&row.id!==repaired.id);
     }
   });
+  it('validates independent multi-cohort choices atomically without persisting or publishing',async()=>{
+    const draft=db.demandSurveys.find(row=>row.id===id)!;
+    const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;
+    const year=db.entryYears.find(row=>row.active&&row.id!==chart.entryYearId)!;
+    const second={...chart,id:'test-multi-preflight-chart',entryYearId:year.id};
+    const assigned={...db.curriculumCourses.find(row=>row.curriculumId===chart.id&&row.courseId===courseId)!,id:'test-multi-preflight-assignment',curriculumId:second.id};
+    db.curricula.push(second);db.curriculumCourses.push(assigned);
+    const plan={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,targetTermId:termId,
+      cohorts:[{entryYearId:chart.entryYearId,curriculumId:chart.id,courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2}},
+      {entryYearId:year.id,curriculumId:second.id,courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:5}}]};
+    const before=[db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length];
+    const run=(token:string,body:object)=>request(app).post('/api/demand/multi-cohort-preflight').set('Authorization',token).send(body);
+    try{
+      const result=await run(auth.manager,plan);expect(result.status).toBe(200);expect(result.body.data.uniqueCourseCount).toBe(1);
+      expect(result.body.data.cohorts).toHaveLength(2);
+      expect((await run(auth.student,plan)).status).toBe(403);
+      expect((await run(auth.outsider,plan)).status).toBe(403);
+      expect((await run(auth.manager,{...plan,cohorts:[plan.cohorts[0],{...plan.cohorts[1],courseIds:['outside-chart'] }]})).status).toBe(409);
+      expect((await run(auth.manager,{...plan,cohorts:[plan.cohorts[0],plan.cohorts[0]]})).status).toBe(409);
+      expect((await run(auth.manager,{...plan,targetTermId:'missing-term'})).status).toBe(409);
+      expect([db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length]).toEqual(before);
+    }finally{db.data.curricula=db.curricula.filter(row=>row!==second);db.data.curriculumCourses=db.curriculumCourses.filter(row=>row!==assigned);}
+  });
   it('previews each authorized active cohort without publishing or returning student records',async()=>{
     const draft=db.demandSurveys.find(row=>row.id===id)!;
     const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;

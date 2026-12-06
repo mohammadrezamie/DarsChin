@@ -1,4 +1,5 @@
 import { aggregateDemand, validAggregateSelection, DEMAND_AGGREGATE_MAX } from '../domain/demand-aggregate';
+import { preflightMultiCohortPlan, MAX_MULTI_COHORTS, type MultiCohortPlan } from '../domain/demand-multi-cohort';
 import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
 import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
@@ -486,6 +487,19 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const selected=anchor&&validAggregateSelection(anchor,s.demandSurveys,ids);
     if(!selected)return fail('گزارش تجمیعی در دسترسی شما نیست.');
     return good(aggregateDemand(selected,s.demandResponses)) as ApiResponse<T>;
+  }
+  if(path==='/api/demand/multi-cohort-preflight'&&method==='POST'){
+    const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
+    const scope={universityId:university.id,campusId:campus.id,degreeLevelId:degree.id,majorId:major.id};
+    if(!managerDemo||Object.entries(scope).some(([k,v])=>data[k]!==v)||
+      Object.keys(data).some(k=>![...Object.keys(scope),'targetTermId','cohorts'].includes(k))||
+      typeof data.targetTermId!=='string'||!Array.isArray(data.cohorts)||data.cohorts.length>MAX_MULTI_COHORTS||
+      data.cohorts.some(c=>!c||typeof c.entryYearId!=='string'||typeof c.curriculumId!=='string'||!Array.isArray(c.courseIds)||c.courseIds.some((id:unknown)=>typeof id!=='string')||
+        !c.recommendedMinimumByCourse||typeof c.recommendedMinimumByCourse!=='object'||Array.isArray(c.recommendedMinimumByCourse)||Object.keys(c).some(k=>!['entryYearId','curriculumId','courseIds','recommendedMinimumByCourse'].includes(k))))return fail('طرح نیازسنجی چندورودی معتبر نیست.');
+    const result=preflightMultiCohortPlan(data as MultiCohortPlan,(s.collections['/api/curriculum']||[]) as Curriculum[],
+      (s.collections['/api/academic/entry-years']||[]) as EntryYear[],(s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],
+      currentCourses(s),demoDemandTracks(s,scope.majorId),s.collections['/api/academic/terms'] as {id:string}[]);
+    return result.ok?good(result) as ApiResponse<T>:fail('چارت یا درس‌های یکی از ورودی‌ها معتبر نیست.');
   }
   if(path==='/api/demand/audience-preview'&&method==='GET'){
     const managerDemo=typeof window!=='undefined'&&(

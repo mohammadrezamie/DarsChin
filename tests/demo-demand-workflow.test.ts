@@ -38,6 +38,26 @@ describe('no-account demand testing in isolated browser demo',()=>{
       else Object.assign(globalThis,{window:oldWindow});
     }
   });
+  it('validates independent synthetic cohort plans only in the manager view',async()=>{
+    const oldWindow=(globalThis as {window?:unknown}).window;
+    const scope={universityId:'demo-university',campusId:'demo-campus',degreeLevelId:'demo-degree',majorId:'demo-major'};
+    try{
+      Object.assign(globalThis,{window:{location:{pathname:'/demo/admin',hash:''}}});
+      const preview=await browserDemoRequest<{cohorts:{entryYearId:string,chartId:string,courses:{id:string}[]}[]}>('/api/demand/audience-preview?'+new URLSearchParams(scope));
+      const cohorts=preview.data!.cohorts.map((c,i)=>({entryYearId:c.entryYearId,curriculumId:c.chartId,courseIds:[c.courses[0].id],recommendedMinimumByCourse:{[c.courses[0].id]:i+2}}));
+      const plan={...scope,targetTermId:'demo-term',cohorts};
+      const check=(body:object)=>browserDemoRequest('/api/demand/multi-cohort-preflight',{method:'POST',body:JSON.stringify(body)});
+      const before=(await browserDemoRequest<any[]>('/api/demand/surveys')).data;
+      expect((await check(plan)).success).toBe(true);
+      expect((await check({...plan,cohorts:[cohorts[0],{...cohorts[1],courseIds:['outside-chart']}]})).success).toBe(false);
+      expect((await browserDemoRequest<any[]>('/api/demand/surveys')).data).toEqual(before);
+      Object.assign(globalThis,{window:{location:{pathname:'/demo/student',hash:''}}});
+      expect((await check(plan)).success).toBe(false);
+    }finally{
+      if(oldWindow===undefined)delete (globalThis as {window?:unknown}).window;
+      else Object.assign(globalThis,{window:oldWindow});
+    }
+  });
   it('lets a student change choices without creating two votes',async()=>{
     const list=(await browserDemoRequest<any[]>('/api/demand/surveys')).data!;
     const surveyId=list[0].id as string;
