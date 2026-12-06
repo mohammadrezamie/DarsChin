@@ -205,3 +205,42 @@ it('does not propose a whole plan that retains two groups of one course', () => 
   expect(replacement.duplicateRetainedCourseIds).toEqual([]);
   expect(replacement.options).not.toEqual([]);
 });
+
+
+describe('eligibility of saved groups that the suggestion would keep', () => {
+  it.each(['ALREADY_PASSED', 'NOT_IN_CURRICULUM', 'NEEDS_REVIEW'] as const)(
+    'withholds a suggestion that would retain a group marked %s',
+    (overallStatus) => {
+      const retained = {
+        ...mk('saved-seminar', 'seminar', 'چهارشنبه'),
+        overallStatus, isEligible: false, canSelect: false,
+      };
+      const args = { ...base, selectedOfferingIds: [retained.offeringId], evaluations: [retained, ...base.evaluations] };
+      const proposal = suggestSmartSchedules(args);
+      expect(proposal.options).toEqual([]);
+      expect(proposal.ineligibleRetainedOfferings).toEqual([
+        { offeringId: 'saved-seminar', courseName: 'seminar', reason: overallStatus },
+      ]);
+      expect(suggestSmartSchedules({ ...args, selectedOfferingIds: [] }).options.length).toBeGreaterThan(0);
+    },
+  );
+
+  it('lets a valid group replace an ineligible saved group of a requested course', () => {
+    const savedMath = { ...m2, overallStatus: 'NEEDS_REVIEW' as const, isEligible: false, canSelect: false };
+    const proposal = suggestSmartSchedules({ ...base, evaluations: [m1, savedMath, p1], selectedOfferingIds: [savedMath.offeringId] });
+    expect(proposal.ineligibleRetainedOfferings).toEqual([]);
+    expect(proposal.options.map(option => option.offeringIds)).toEqual([['math-a', 'physics-a']]);
+  });
+
+  it('leaves potentially resolvable corequisites to whole-plan validation', () => {
+    const retained = {
+      ...mk('later-lab', 'laboratory', 'چهارشنبه'),
+      overallStatus: 'BLOCKED_COREQUISITE' as const, isEligible: false, canSelect: false,
+    };
+    const proposal = suggestSmartSchedules({
+      ...base, evaluations: [retained, m1, p1], selectedOfferingIds: [retained.offeringId],
+    });
+    expect(proposal.ineligibleRetainedOfferings).toEqual([]);
+    expect(proposal.options.map(option => option.offeringIds)).toEqual([['math-a', 'physics-a']]);
+  });
+});

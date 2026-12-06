@@ -13,6 +13,14 @@ export interface SmartScheduleOption {
   gapsMinutes: number;
   preferencePenalty: number;
 }
+type RetainedEligibilityBlock = 'ALREADY_PASSED' | 'NOT_IN_CURRICULUM' | 'NEEDS_REVIEW';
+
+function retainedEligibilityBlock(status: CourseEligibilityResult['overallStatus']): RetainedEligibilityBlock | null {
+  // Unlike prerequisites and corequisites, these cannot change just by choosing other groups.
+  return status === 'ALREADY_PASSED' || status === 'NOT_IN_CURRICULUM' || status === 'NEEDS_REVIEW'
+    ? status : null;
+}
+
 export interface SmartScheduleOutcome {
   options: SmartScheduleOption[];
   missingCourseIds: string[];
@@ -21,6 +29,7 @@ export interface SmartScheduleOutcome {
   retainedConflicts: PlanConflict[];
   unverifiedSavedOfferingIds: string[];
   duplicateRetainedCourseIds: string[];
+  ineligibleRetainedOfferings: Array<{ offeringId: string; courseName: string; reason: RetainedEligibilityBlock }>;
   approximate: boolean;
   retainedTimingsToVerify: Array<{ offeringId: string; courseName: string; classTime: boolean; examTime: boolean }>;
 }
@@ -69,7 +78,7 @@ export function suggestSmartSchedules(args:{
   beamWidth?:number;
 }):SmartScheduleOutcome {
   const chosen=orderedChosenCourses(args.chosenCourseIds,args.coursePriorities);
-  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],retainedClashCourseIds:[],retainedConflicts:[],unverifiedSavedOfferingIds:[],duplicateRetainedCourseIds:[],approximate:false,retainedTimingsToVerify:[]};
+  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],retainedClashCourseIds:[],retainedConflicts:[],unverifiedSavedOfferingIds:[],duplicateRetainedCourseIds:[],ineligibleRetainedOfferings:[],approximate:false,retainedTimingsToVerify:[]};
   if(!chosen.length)return result;
   const chosenIds = new Set(chosen);
   const selectedIds = new Set(args.selectedOfferingIds);
@@ -90,6 +99,10 @@ export function suggestSmartSchedules(args:{
     retainedCourseIds.add(row.courseId);
   }
   result.duplicateRetainedCourseIds = [...duplicateCourseIds];
+  result.ineligibleRetainedOfferings = retainedRows.flatMap(row => {
+    const reason = retainedEligibilityBlock(row.overallStatus);
+    return reason ? [{ offeringId: row.offeringId, courseName: row.courseName, reason }] : [];
+  });
   const retained = retainedRows.map(conflictInput);
   result.retainedTimingsToVerify = retainedRows.map(row => ({
     offeringId: row.offeringId,
@@ -101,7 +114,7 @@ export function suggestSmartSchedules(args:{
   // resolve a confirmed overlap between two groups that will both stay.
   result.retainedConflicts = detectPlanConflicts(retained);
   if (result.retainedConflicts.length || result.unverifiedSavedOfferingIds.length ||
-      result.duplicateRetainedCourseIds.length) return result;
+      result.duplicateRetainedCourseIds.length || result.ineligibleRetainedOfferings.length) return result;
   const groups=chosen.map(courseId=>{
     const eligible=args.evaluations.filter(o=>o.courseId===courseId&&canPrioritizeOffering(o));
     const verified=eligible.filter(o=>session(o)!==null);
