@@ -90,6 +90,13 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(calendar).not.toContain('DTSTART:20260410T053000Z');
   });
 
+  it('keeps a date-only reminder when a decorated range has an imprecise start', () => {
+    const calendar = generateExamsICS([event('Decorated range', '2026-04-10 - 08:15:30 - 09:00')]);
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
+    expect(calendar).toContain('TRANSP:TRANSPARENT');
+    expect(calendar).not.toContain('DTSTART:20260410T053000Z');
+  });
+
   it('keeps date-only reminders transparent and rejects impossible calendar dates', () => {
     const calendar = generateExamsICS([
       event('Gregorian', '2026-04-10T08:30:00'),
