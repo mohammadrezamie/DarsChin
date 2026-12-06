@@ -159,7 +159,7 @@ demandRouter.get('/audience-preview', (req: AuthenticatedRequest, res) => {
 const multiCohortPlanSchema=audienceQuery.extend({
  targetTermId:identifier,
  cohorts:z.array(z.object({entryYearId:identifier,curriculumId:identifier,courseIds:z.array(identifier).min(1).max(100),
- recommendedMinimumByCourse:z.record(z.string(),z.number().int().min(0).max(500))}).strict()).min(2).max(MAX_MULTI_COHORTS)
+ trackIds:z.array(identifier).max(1).default([]),recommendedMinimumByCourse:z.record(z.string(),z.number().int().min(0).max(500))}).strict()).min(2).max(MAX_MULTI_COHORTS)
 }).strict();
 function validateMultiCohortPlan(plan:z.infer<typeof multiCohortPlanSchema>){
  const activeScope=db.universities.some(u=>u.id===plan.universityId&&u.active)&&
@@ -213,7 +213,7 @@ demandRouter.put('/multi-cohort-drafts/:id',(req:AuthenticatedRequest,res)=>{
  const rows=previous||[];
  const matching=rows.filter(d=>d.id===req.params.id);
  const original=matching.length===1?matching[0]:undefined;
- if(!original||!mayManageDemand(req,original)||!mayManageDemand(req,plan)||!samePlanScope(original,plan))
+ if(!original||original.createdSurveyGroupId||!mayManageDemand(req,original)||!mayManageDemand(req,plan)||!samePlanScope(original,plan))
    return failure(res,403,'ویرایش این طرح در دسترسی شما نیست.');
  if((original.revision??1)!==expectedRevision)return failure(res,409,'نسخهٔ جدیدتری از طرح وجود دارد؛ دوباره آن را باز کنید.');
  if(!validateMultiCohortPlan(plan).ok)return failure(res,409,'چارت یا درس‌های طرح تغییر کرده‌اند؛ دوباره بررسی کنید.');
@@ -223,6 +223,88 @@ demandRouter.put('/multi-cohort-drafts/:id',(req:AuthenticatedRequest,res)=>{
  audit(req.user!.id,'DEMAND_MULTI_COHORT_PLAN_UPDATED',updated.id);
  try{db.save();}catch{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(auditCount);return failure(res,503,'ویرایش ذخیره نشد؛ نسخه قبلی حفظ شد.');}
  return res.json({success:true,data:updated});
+});
+
+
+const createGroupSchema=z.object({expectedRevision:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1)}).strict();
+function multiCohortGroupSummary(id:string){
+ const rows=db.demandSurveys.filter(s=>s.multiCohortGroupId===id);
+ if(!rows.length)return null;
+ const first=rows[0],size=first.multiCohortGroupSize;
+ if(!size||rows.length!==size||rows.some(s=>s.multiCohortGroupTitle!==first.multiCohortGroupTitle||
+   s.multiCohortGroupSize!==size||s.targetTermId!==first.targetTermId||s.universityId!==first.universityId||
+   s.campusId!==first.campusId||s.degreeLevelId!==first.degreeLevelId||s.majorId!==first.majorId)||
+   new Set(rows.map(s=>s.multiCohortGroupIndex)).size!==size||
+   rows.some(s=>!Number.isInteger(s.multiCohortGroupIndex)||s.multiCohortGroupIndex!<0||s.multiCohortGroupIndex!>=size))return null;
+ const ordered=[...rows].sort((a,b)=>a.multiCohortGroupIndex!-b.multiCohortGroupIndex!);
+ const statuses=new Set(ordered.map(s=>s.status));
+ return {id,title:first.multiCohortGroupTitle||first.title,status:statuses.size===1?first.status:'MIXED',
+   surveys:ordered.map(s=>({id:s.id,title:s.title,status:s.status,entryYearId:s.entryYearIds[0],courseCount:s.courseIds.length}))};
+}
+demandRouter.post('/multi-cohort-drafts/:id/create-group',(req:AuthenticatedRequest,res)=>{
+ const parsed=createGroupSchema.safeParse(req.body);
+ if(!parsed.success)return failure(res,400,'نسخهٔ طرح برای ساخت فرم معتبر نیست.');
+ const rows=db.data.demandMultiCohortDrafts||[];
+ const matches=rows.filter(d=>d.id===req.params.id);
+ const draft=matches.length===1?matches[0]:undefined;
+ if(!draft||!mayManageDemand(req,draft))return failure(res,404,'طرح نیازسنجی یافت نشد.');
+ if(draft.createdSurveyGroupId)return failure(res,409,'برای این طرح قبلاً گروه فرم ساخته شده است.');
+ if((draft.revision??1)!==parsed.data.expectedRevision)return failure(res,409,'نسخهٔ جدیدتری از طرح وجود دارد؛ دوباره آن را باز کنید.');
+ const plan={...draft,cohorts:draft.cohorts.map(c=>({...c,trackIds:c.trackIds??[]}))};
+ const checked=validateMultiCohortPlan(plan);
+ if(!checked.ok)return failure(res,409,'چارت، گرایش یا درس‌های طرح تغییر کرده‌اند؛ فرم ساخته نشد.');
+ const groupId='demand-group-'+randomUUID(),stamp=fresh();
+ const children:DemandSurvey[]=plan.cohorts.map((choice,index)=>{
+  const year=db.entryYears.find(y=>y.id===choice.entryYearId)!;
+  const title=(draft.title.slice(0,130)+' — ورودی '+String(year.year)).slice(0,160);
+  return {id:'demand-'+randomUUID(),title,description:'',targetTermId:draft.targetTermId,
+   universityId:draft.universityId,campusId:draft.campusId,degreeLevelId:draft.degreeLevelId,majorId:draft.majorId,
+   curriculumId:choice.curriculumId,entryYearIds:[choice.entryYearId],trackIds:[...(choice.trackIds??[])],
+   courseIds:[...choice.courseIds],recommendedMinimumByCourse:{...choice.recommendedMinimumByCourse},questions:[],
+   status:'DRAFT',createdBy:req.user!.id,createdAt:stamp,updatedAt:stamp,
+   multiCohortGroupId:groupId,multiCohortGroupTitle:draft.title,multiCohortGroupSize:plan.cohorts.length,multiCohortGroupIndex:index};
+ });
+ const oldDrafts=db.data.demandMultiCohortDrafts;
+ const surveyCount=db.demandSurveys.length,auditCount=db.auditLogs.length;
+ const updatedDraft:MultiCohortDraft={...draft,cohorts:plan.cohorts,createdSurveyGroupId:groupId,revision:(draft.revision??1)+1,updatedAt:stamp};
+ db.demandSurveys.push(...children);
+ db.data.demandMultiCohortDrafts=rows.map(d=>d===draft?updatedDraft:d);
+ audit(req.user!.id,'DEMAND_MULTI_COHORT_GROUP_CREATED',groupId);
+ try{db.save();}catch{
+  db.demandSurveys.splice(surveyCount);db.data.demandMultiCohortDrafts=oldDrafts;db.auditLogs.splice(auditCount);
+  return failure(res,503,'ساخت گروه فرم ذخیره نشد؛ هیچ ورودی منتشر یا ثبت نشد.');
+ }
+ return res.status(201).json({success:true,data:{...multiCohortGroupSummary(groupId),revision:updatedDraft.revision}});
+});
+demandRouter.get('/multi-cohort-groups/:id',(req:AuthenticatedRequest,res)=>{
+ const group=multiCohortGroupSummary(req.params.id);
+ if(!group)return failure(res,404,'گروه فرم‌ها یافت نشد یا ساختار آن ناقص است.');
+ const first=db.demandSurveys.find(s=>s.multiCohortGroupId===req.params.id)!;
+ if(!mayManageDemand(req,first))return failure(res,403,'دسترسی به گروه فرم‌ها مجاز نیست.');
+ return res.json({success:true,data:group});
+});
+demandRouter.put('/multi-cohort-groups/:id/status',(req:AuthenticatedRequest,res)=>{
+ const parsed=statusSchema.safeParse(req.body);
+ if(!parsed.success)return failure(res,400,'وضعیت گروه فرم معتبر نیست.');
+ const group=multiCohortGroupSummary(req.params.id);
+ if(!group||group.status==='MIXED')return failure(res,409,'گروه فرم‌ها ناقص یا دارای وضعیت ناسازگار است.');
+ const surveys=db.demandSurveys.filter(s=>s.multiCohortGroupId===req.params.id);
+ if(!surveys.every(s=>mayManageDemand(req,s)))return failure(res,403,'مدیریت همهٔ ورودی‌های این گروه در دسترسی شما نیست.');
+ const transitions:Record<string,string[]>={DRAFT:['OPEN','ARCHIVED'],OPEN:['CLOSED'],CLOSED:['OPEN','ARCHIVED'],ARCHIVED:[]};
+ if(!transitions[group.status]?.includes(parsed.data.status))return failure(res,409,'انتقال وضعیت گروه مجاز نیست.');
+ if(parsed.data.status==='OPEN'){
+  for(const survey of surveys)if(surveyCatalogError(survey,true))return failure(res,409,'چارت یا درس‌های یکی از ورودی‌ها دیگر معتبر نیست؛ هیچ فرمی باز نشد.');
+ }
+ const previous=surveys.map(s=>({survey:s,status:s.status,updatedAt:s.updatedAt})),auditCount=db.auditLogs.length;
+ const stamp=fresh();
+ for(const survey of surveys){survey.status=parsed.data.status;survey.updatedAt=stamp;}
+ audit(req.user!.id,'DEMAND_MULTI_COHORT_GROUP_'+parsed.data.status,req.params.id);
+ try{db.save();}catch{
+  for(const old of previous){old.survey.status=old.status;old.survey.updatedAt=old.updatedAt;}
+  db.auditLogs.splice(auditCount);
+  return failure(res,503,'تغییر وضعیت گروه ذخیره نشد؛ وضعیت قبلی همهٔ ورودی‌ها حفظ شد.');
+ }
+ return res.json({success:true,data:multiCohortGroupSummary(req.params.id)});
 });
 
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {

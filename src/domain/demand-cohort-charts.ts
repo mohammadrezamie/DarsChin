@@ -74,6 +74,7 @@ type CohortChoices = {
   entryYearId: string;
   courseIds: readonly string[];
   recommendedMinimumByCourse: Readonly<Record<string, number>>;
+  trackIds?: readonly string[];
 };
 
 /** Freeze the offered catalog separately for each validated cohort binding. */
@@ -93,9 +94,11 @@ export function demandChoicesMatchCohortCharts(
     if(!chart||seen.has(offer.entryYearId))return false;
     seen.add(offer.entryYearId);
     const requested=new Set(offer.courseIds);
-    if(!requested.size||requested.size!==offer.courseIds.length||
+    const selectedTracks=offer.trackIds??trackIds;
+    if(selectedTracks.length>1||selectedTracks.some(id=>!availableTrackIds.has(id))||
+      !requested.size||requested.size!==offer.courseIds.length||
       Object.keys(offer.recommendedMinimumByCourse).some(id=>!requested.has(id)))return false;
-    const available=demandChartCourseIds(assignments,chart.id,trackIds,availableTrackIds);
+    const available=demandChartCourseIds(assignments,chart.id,selectedTracks,availableTrackIds);
     if(offer.courseIds.some(id=>!available.has(id)||byId.get(id)!==true))return false;
   }
   return true;
@@ -103,7 +106,7 @@ export function demandChoicesMatchCohortCharts(
 
 export type DemandAudienceScope = Scope;
 type AudienceChart = Chart & Pick<Curriculum, 'name' | 'version'>;
-type AudienceCourse = Pick<Course,'id'|'code'|'name'>;
+type AudienceCourse = Pick<Course,'id'|'code'|'name'> & {trackIds:string[]};
 type AudienceOption = {
   entryYearId: string; year: number | null;
   chartId: string | null; chartName: string | null; chartVersion: string | null;
@@ -137,8 +140,12 @@ export function previewDemandAudience(
     const binding=resolveDemandCohortCharts(scope,[{entryYearId,curriculumId:chart.id}],curricula,years,true);
     if(binding.ok===false){unresolved('unavailable');continue;}
     const allowed=demandChartCourseIds(assignments,chart.id,[],availableTrackIds);
-    const options=[...allowed].flatMap(id=>{const course=catalog.get(id);return course?[course]:[];})
-      .sort((a,b)=>collator.compare(a.name,b.name)||collator.compare(a.code,b.code)||(a.id<b.id?-1:a.id>b.id?1:0));
+    const options=[...allowed].flatMap(id=>{
+      const course=catalog.get(id);if(!course)return [];
+      const trackIds=[...new Set(assignments.filter(a=>a.curriculumId===chart.id&&a.courseId===id&&a.active!==false&&a.trackId)
+        .map(a=>a.trackId!))].sort();
+      return [{...course,trackIds}];
+    }).sort((a,b)=>collator.compare(a.name,b.name)||collator.compare(a.code,b.code)||(a.id<b.id?-1:a.id>b.id?1:0));
     const courseCount=options.length;
     cohorts.push({entryYearId,year,chartId:chart.id,chartName:chart.name,chartVersion:chart.version,
       status:courseCount?'ready':'no-courses',courseCount,courses:options});
