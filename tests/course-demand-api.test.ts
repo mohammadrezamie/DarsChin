@@ -186,6 +186,63 @@ describe('department course-demand workflow',()=>{
       db.data.academicTerms=db.academicTerms.filter(row=>row!==duplicate&&row.id!==repaired.id);
     }
   });
+  it('validates independent multi-cohort choices atomically without persisting or publishing',async()=>{
+    const draft=db.demandSurveys.find(row=>row.id===id)!;
+    const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;
+    const year=db.entryYears.find(row=>row.active&&row.id!==chart.entryYearId)!;
+    const second={...chart,id:'test-multi-preflight-chart',entryYearId:year.id};
+    const assigned={...db.curriculumCourses.find(row=>row.curriculumId===chart.id&&row.courseId===courseId)!,id:'test-multi-preflight-assignment',curriculumId:second.id};
+    db.curricula.push(second);db.curriculumCourses.push(assigned);
+    const plan={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,targetTermId:termId,
+      cohorts:[{entryYearId:chart.entryYearId,curriculumId:chart.id,courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2}},
+      {entryYearId:year.id,curriculumId:second.id,courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:5}}]};
+    const before=[db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length];
+    const run=(token:string,body:object)=>request(app).post('/api/demand/multi-cohort-preflight').set('Authorization',token).send(body);
+    try{
+      const result=await run(auth.manager,plan);expect(result.status).toBe(200);expect(result.body.data.uniqueCourseCount).toBe(1);
+      expect(result.body.data.cohorts).toHaveLength(2);
+      expect((await run(auth.student,plan)).status).toBe(403);
+      expect((await run(auth.outsider,plan)).status).toBe(403);
+      expect((await run(auth.manager,{...plan,cohorts:[plan.cohorts[0],{...plan.cohorts[1],courseIds:['outside-chart'] }]})).status).toBe(409);
+      expect((await run(auth.manager,{...plan,cohorts:[plan.cohorts[0],plan.cohorts[0]]})).status).toBe(409);
+      expect((await run(auth.manager,{...plan,targetTermId:'missing-term'})).status).toBe(409);
+      expect([db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length]).toEqual(before);
+      const previous=db.data.demandMultiCohortDrafts;
+      const draftPath='/api/demand/multi-cohort-drafts';
+      const save=(token:string)=>request(app).post(draftPath).set('Authorization',token).send({...plan,title:'Synthetic saved multi-cohort plan'});
+      const query={universityId:plan.universityId,campusId:plan.campusId,degreeLevelId:plan.degreeLevelId,majorId:plan.majorId,targetTermId:plan.targetTermId};
+      const list=(token:string)=>request(app).get(draftPath).query(query).set('Authorization',token);
+      try{
+        expect((await save(auth.student)).status).toBe(403);
+        expect((await list(auth.outsider)).status).toBe(403);
+        const saved=await save(auth.manager);expect(saved.status).toBe(201);
+        expect(saved.body.data.cohorts).toEqual(plan.cohorts);
+        expect((await list(auth.manager)).body.data).toContainEqual(saved.body.data);
+        expect((await list(auth.student)).status).toBe(403);
+        expect(db.demandSurveys.some(s=>s.id===saved.body.data.id)).toBe(false);
+        const savedRows=structuredClone(db.data.demandMultiCohortDrafts);
+        const savedAuditCount=db.auditLogs.length;
+        const write=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only write failure');});
+        try{expect((await save(auth.manager)).status).toBe(503);expect(db.data.demandMultiCohortDrafts).toEqual(savedRows);expect(db.auditLogs).toHaveLength(savedAuditCount);}
+        finally{write.mockRestore();}
+        const editPath=draftPath+'/'+saved.body.data.id;
+        const revised={...plan,title:'Synthetic revised plan',expectedRevision:1};
+        const edit=(token:string,body:object)=>request(app).put(editPath).set('Authorization',token).send(body);
+        expect((await edit(auth.student,revised)).status).toBe(403);
+        expect((await edit(auth.outsider,revised)).status).toBe(403);
+        expect((await edit(auth.manager,{...revised,targetTermId:'other-term'})).status).toBe(403);
+        const update=await edit(auth.manager,revised);
+        expect(update.status).toBe(200);
+        expect(update.body.data).toMatchObject({id:saved.body.data.id,title:revised.title,revision:2,createdAt:saved.body.data.createdAt});
+        expect((await edit(auth.manager,revised)).status).toBe(409);
+        const editedRows=structuredClone(db.data.demandMultiCohortDrafts),editedAudits=db.auditLogs.length;
+        const failedUpdate=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only update failure');});
+        try{expect((await edit(auth.manager,{...revised,expectedRevision:2})).status).toBe(503);expect(db.data.demandMultiCohortDrafts).toEqual(editedRows);expect(db.auditLogs).toHaveLength(editedAudits);}
+        finally{failedUpdate.mockRestore();}
+        expect((await list(auth.manager)).body.data).toContainEqual(update.body.data);
+      }finally{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(before[2]);}
+    }finally{db.data.curricula=db.curricula.filter(row=>row!==second);db.data.curriculumCourses=db.curriculumCourses.filter(row=>row!==assigned);}
+  });
   it('previews each authorized active cohort without publishing or returning student records',async()=>{
     const draft=db.demandSurveys.find(row=>row.id===id)!;
     const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;
@@ -488,6 +545,38 @@ describe('department course-demand workflow',()=>{
       saved.answers=originalAnswers;
       survey.entryYearIds=originalYears;
       db.data.demandResponses=db.demandResponses.filter(r=>r!==staged&&r!==inconsistent);
+    }
+  });
+  it('aggregates only authorized published same-term surveys without exposing or double-counting accounts',async()=>{
+    const anchor=db.demandSurveys.find(s=>s.id===id)!;
+    const saved=db.demandResponses.find(r=>r.surveyId===id)!;
+    const second={...anchor,id:'aggregate-second-fixture',status:'CLOSED' as const};
+    const foreign={...second,id:'aggregate-foreign-fixture',campusId:'outside-scope'};
+    const otherTerm={...second,id:'aggregate-other-term',targetTermId:'other-term'};
+    const repeated={...saved,id:'aggregate-repeat',surveyId:second.id};
+    db.demandSurveys.push(second,foreign,otherTerm);db.demandResponses.push(repeated);
+    const endpoint='/api/demand/surveys/'+id+'/aggregate';
+    try{
+      const payload={surveyIds:[id,second.id]};
+      const run=(token:string,body:object)=>request(app).post(endpoint).set('Authorization',token).send(body);
+      const manager=db.users.find(u=>u.id===userIds[0])!,permissions=manager.permissions;
+      manager.permissions=['demand.manage'];
+      try{
+        const result=await run(auth.manager,payload);
+        expect(result.status).toBe(200);expect(result.headers['cache-control']).toBe('private, no-store');
+        expect(result.body.data.participantCount).toBe(1);expect(result.body.data.submittedResponseCount).toBe(2);
+        expect(result.text).not.toContain(saved.studentNumber);expect(result.text).not.toContain(saved.userId);
+        for(const denied of [{surveyIds:[id,foreign.id]},{surveyIds:[id,otherTerm.id]},{surveyIds:[id,id]},{surveyIds:[id,'missing']}])expect((await run(auth.manager,denied)).status).toBe(403);
+        expect((await run(auth.student,payload)).status).toBe(403);
+        expect((await run(auth.outsider,payload)).status).toBe(403);
+        const duplicateTerm={...db.academicTerms.find(t=>t.id===anchor.targetTermId)!};
+        db.academicTerms.push(duplicateTerm);
+        try{expect((await run(auth.manager,payload)).status).toBe(409);}
+        finally{db.data.academicTerms=db.academicTerms.filter(t=>t!==duplicateTerm);}
+      }finally{manager.permissions=permissions;}
+    }finally{
+      db.data.demandSurveys=db.demandSurveys.filter(s=>s!==second&&s!==foreign&&s!==otherTerm);
+      db.data.demandResponses=db.demandResponses.filter(r=>r!==repeated);
     }
   });
   it('rejects editing once the manager closes the survey, without losing history',async()=>{
