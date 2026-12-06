@@ -122,6 +122,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [settledDetailKey, setSettledDetailKey] = useState<string | null>(null);
   const [loadedChartId, setLoadedChartId] = useState<string | null>(null);
   const [loadedChartRevision, setLoadedChartRevision] = useState<number | null>(null);
+  const [createChartIssue,setCreateChartIssue]=useState<{chartId:string;revision:number;message:string}|null>(null);
+  const [createChartAttempt,setCreateChartAttempt]=useState(0);
   const refreshVersionRef = useRef(createRequestEpoch());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -190,6 +192,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   // previous academic relationships: the revision must also match.
   const chartReady = Boolean(chartContextId && loadedChartId === chartContextId &&
     loadedChartRevision === detailRevision);
+  const createChartError = role!=='student'&&createChartIssue&&createChartIssue.chartId===chartContextId&&
+    createChartIssue.revision===detailRevision?createChartIssue.message:'';
   const availableDemandTrackIds=activeDemandTrackIds(tracks,curriculum?.majorId??'');
   const newScopeTrackIds=activeDemandTrackIds(tracks,newScope.majorId);
   const availableDemandCourseIds=chartReady && curriculum
@@ -432,21 +436,27 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     setRules([]);
     setLoadedChartId(null);
     setLoadedChartRevision(null);
+    setCreateChartIssue(null);
     if (!curriculumId) return ()=>{active=false};
+    const failChartRead=(message:string)=>{
+      if(!active)return;
+      if(role==='student')setError(message);
+      else setCreateChartIssue({chartId:curriculumId,revision:detailRevision,message});
+    };
     void apiRequest<{courses: CourseAssigned[]; prerequisites:AcademicRule[]; corequisites:AcademicRule[]}>(`/api/curriculum/${encodeURIComponent(curriculumId)}/full`).then(result=>{
       if(!active) return;
       if (!result.success || !result.data || !Array.isArray(result.data.courses) ||
           !Array.isArray(result.data.prerequisites) || !Array.isArray(result.data.corequisites)) {
-        setError(result.error || 'چارت و روابط درسی دریافت نشدند؛ ابتدا اطلاعات را دوباره بررسی کن.');
+        failChartRead(result.error || 'چارت و روابط درسی دریافت نشدند؛ ابتدا اطلاعات را دوباره بررسی کن.');
         return;
       }
       setAssigned(result.data.courses);
       setRules([...result.data.prerequisites,...result.data.corequisites]);
       setLoadedChartId(curriculumId);
       setLoadedChartRevision(detailRevision);
-    });
+    }).catch(()=>failChartRead('ارتباط هنگام دریافت دروس همین چارت قطع شد.'));
     return ()=>{active=false};
-  },[role,survey?.curriculumId,newCurriculum,detailRevision]);
+  },[role,survey?.curriculumId,newCurriculum,detailRevision,createChartAttempt]);
 
   const submit = async () => {
     if(!survey || !detailReady || busy || survey.status !== 'OPEN')return;
@@ -870,11 +880,22 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 برای این رشته و ورودی چارت قابل استفاده پیدا نشد؛ آن را در «چارت‌های تحصیلی» تعریف
                 و منتشر کن، سپس نیازسنجی را بساز.
               </p>}
-              {curriculum&&<p className="mt-2 text-xs leading-6 text-slate-600 dark:text-slate-300">
-                چارت انتخابی: {curriculum.name} · ورودی {yearLabel(curriculum.entryYearId)} ·
-                {curriculum.status==='active'?'فعال':'پیش‌نویس'} ·
-                {chartReady?'دروس چارت بارگذاری شدند':'در حال بررسی دروس همین چارت'}
-              </p>}
+              {curriculum&&<>
+                <p className="mt-2 text-xs leading-6 text-slate-600 dark:text-slate-300">
+                  چارت انتخابی: {curriculum.name} · ورودی {yearLabel(curriculum.entryYearId)} ·
+                  {curriculum.status==='active'?'فعال':'پیش‌نویس'} ·
+                  {chartReady?'دروس چارت بارگذاری شدند':createChartError?'دروس چارت دریافت نشدند':'در حال بررسی دروس همین چارت'}
+                </p>
+                {createChartError&&<div className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                  <p role="alert">{createChartError}</p>
+                  <button type="button" disabled={busy} onClick={()=>{
+                    setCreateChartIssue(null);
+                    setCreateChartAttempt(attempt=>attempt+1);
+                  }} className="mt-2 min-h-11 rounded-lg border border-current px-3 font-bold">
+                    دریافت دوباره درس‌های چارت
+                  </button>
+                </div>}
+              </>}
             </fieldset>
             <fieldset className="rounded-2xl border border-teal-200 p-3 dark:border-teal-900">
               <legend className="px-2 text-sm font-black text-teal-900 dark:text-teal-200">
