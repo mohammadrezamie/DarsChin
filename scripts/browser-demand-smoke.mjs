@@ -355,6 +355,34 @@ try{
     await firstSaved.catch(()=>undefined);
     await first.page.unroute('**/api/student/wishlist');
   }
+  stage='wishlist catalog retry is read-only and keeps saved choices';
+  const catalogMatcher='**/api/student/wishlist/catalog';
+  let catalogReads=0,wishlistWrites=0,catalogUnavailable=true;
+  const countWishlistWrites=request=>{
+    if(new URL(request.url()).pathname===wishlistUrl&&request.method()==='PUT')wishlistWrites++;
+  };
+  first.page.on('request',countWishlistWrites);
+  await first.page.route(catalogMatcher,async route=>{
+    catalogReads++;
+    if(catalogUnavailable)await route.fulfill({status:503,json:{success:false,error:'Synthetic chart unavailable'}});
+    else await route.continue();
+  });
+  await first.page.goto(origin+'/dashboard?tab=wishlist');
+  await first.page.getByRole('alert').filter({hasText:'Synthetic chart unavailable'}).waitFor();
+  const failedReads=catalogReads;
+  assert(failedReads>0);
+  catalogUnavailable=false;
+  assert.equal(await first.page.getByRole('button',{name:/حذف Synthetic planner recovery course/}).count(),0);
+  await first.page.getByRole('button',{name:'دریافت دوباره درس‌های چارت',exact:true}).click();
+  await first.page.getByRole('button',{name:/حذف Synthetic planner recovery course/}).waitFor();
+  await first.page.getByRole('button',{name:'حذف '+template.name+' از سبد',exact:true}).waitFor();
+  assert.equal(await first.page.getByRole('alert').filter({hasText:'Synthetic chart unavailable'}).count(),0);
+  assert.equal(catalogReads,failedReads+1);
+  assert.equal(wishlistWrites,0);
+  assert.deepEqual((await api(first.token,'/api/student/plan')).wishlistCourseIds,[plannerCourseId,courseId]);
+  first.page.off('request',countWishlistWrites);
+  await first.page.unroute(catalogMatcher);
+  pass('A failed wishlist catalog can be reloaded without losing saved choices or writing a plan');
   await api(first.token,wishlistUrl,200,'PUT',{courseIds:[]});
   pass('Switching student workspaces during a wish-list save cannot overwrite a pending choice');
   stage='scoped manager opens real form';

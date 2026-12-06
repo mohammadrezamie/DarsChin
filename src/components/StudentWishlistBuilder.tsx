@@ -31,6 +31,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   curriculumId, wishlistCourseIds, evaluations, recommendations, onSave, courseFirst = false, onSavingChange, locked = false,
 }) => {
   const [catalogResult, setCatalogResult] = useState<{ chartId: string; courses?: BasketCourse[]; error?: string } | null>(null);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [saveError, setSaveError] = useState('');
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
@@ -51,7 +52,12 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
         if (active) setCatalogResult({ chartId: curriculumId, error: 'اتصال برای دریافت درس‌های چارت برقرار نشد.' });
       });
     return () => { active = false; };
-  }, [curriculumId]);
+  }, [curriculumId, catalogAttempt]);
+
+  const retryCatalog = () => {
+    setCatalogResult(null);
+    setCatalogAttempt(attempt => attempt + 1);
+  };
 
   const currentCatalog = catalogResult?.chartId === curriculumId ? catalogResult : null;
   const catalog = currentCatalog?.courses ?? emptyCatalog;
@@ -108,7 +114,16 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
       </header>
 
       {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs dark:border-rose-900 dark:bg-rose-950/30">{saveError}</p>}
-      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+          <p role="alert">{error}</p>
+          {currentCatalog?.error && (
+            <button type="button" onClick={retryCatalog} className="rounded-lg border border-current px-3 py-1 font-bold">
+              دریافت دوباره درس‌های چارت
+            </button>
+          )}
+        </div>
+      )}
       {!loading && !error && outdatedIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
           <p>{outdatedIds.length.toLocaleString('fa-IR')} درس سبد متعلق به چارت فعلی نیست یا قبلاً پاس شده؛ هیچ‌چیز خودکار پاک نشده است. برای ویرایش سبد، اول این موارد را پاک کن.</p>
