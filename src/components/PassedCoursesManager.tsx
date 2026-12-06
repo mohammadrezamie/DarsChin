@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Course, CourseCategory, StudentPassedCourse } from '../types';
 import { apiRequest } from '../utils/api';
+import { catalogSearchKey } from '../utils/catalog-search';
 
 interface EnrichedPassedCourse extends StudentPassedCourse {
   course?: Course;
@@ -149,26 +150,13 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
   const passedIds = new Set(passedCourses.filter(isPassedAttempt).map((pc) => pc.courseId));
   const availableToPass = allCourses.filter((c) => !passedIds.has(c.id));
 
-  // Filter current passed list by search query & category
-  const filteredPassed = passedCourses.filter((pc) => {
-    const name = pc.course?.name || '';
-    const code = pc.course?.code || '';
-    const cat = pc.course?.category || '';
-
-    const matchesSearch = name.includes(searchQuery) || code.includes(searchQuery);
-    const matchesCat = selectedCategory === 'all' || cat === selectedCategory;
-    return matchesSearch && matchesCat;
-  });
-
-  // Filter all courses for interactive checklist view
-  const checklistCourses = allCourses.filter((c) => {
-    const name = c.name || '';
-    const code = c.code || '';
-    const cat = c.category || '';
-    const matchesSearch = name.includes(searchQuery) || code.includes(searchQuery);
-    const matchesCat = selectedCategory === 'all' || cat === selectedCategory;
-    return matchesSearch && matchesCat;
-  });
+  const query = catalogSearchKey(searchQuery);
+  const matchesFilters = (course?: Course) =>
+    (selectedCategory === 'all' || course?.category === selectedCategory) &&
+    (!query || [course?.name, course?.code].some(value =>
+      value !== undefined && catalogSearchKey(value).includes(query)));
+  const filteredPassed = passedCourses.filter(record => matchesFilters(record.course));
+  const checklistCourses = allCourses.filter(matchesFilters);
 
   return (
     <div className="space-y-6">
@@ -263,6 +251,7 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="جست‌وجو در سوابق تحصیلی"
                 placeholder="جستجو در دروس..."
                 className="pr-8 pl-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 text-slate-900 dark:text-white w-44"
               />
