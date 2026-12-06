@@ -10,7 +10,7 @@ import { demandDependencyReport } from '../../src/domain/demand-dependency';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
 import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts, demandSurveyMatchesStudent, demandResponseMatchesBinding } from '../../src/domain/demand-cohort-charts';
-import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
+import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
 import { studentDemandSurvey, type StudentDemandSurvey } from '../../src/domain/student-demand-survey';
 import { activeDemandTrackIds } from '../../src/domain/demand-catalog';
 
@@ -603,6 +603,30 @@ function filteredParticipants(req:AuthenticatedRequest,res:any,download:boolean)
 }
 demandRouter.post('/surveys/:id/participants',(req:AuthenticatedRequest,res)=>filteredParticipants(req,res,false));
 demandRouter.post('/surveys/:id/participants/export',(req:AuthenticatedRequest,res)=>filteredParticipants(req,res,true));
+
+
+function filteredGroupParticipants(req:AuthenticatedRequest,res:any,download:boolean){
+ const group=multiCohortGroupSummary(req.params.id);
+ if(!group)return failure(res,404,'گروه فرم‌ها یافت نشد.');
+ const surveys=db.demandSurveys.filter(s=>s.multiCohortGroupId===req.params.id);
+ if(!surveys.length||!surveys.every(s=>mayManageDemand(req,s)&&mayManageDemand(req,s,true)))
+   return failure(res,403,'دسترسی به اطلاعات شناسایی‌کنندهٔ دانشجویان ندارید.');
+ const filter=participantBody.safeParse(req.body);
+ if(!filter.success)return failure(res,400,'فیلتر گزارش دانشجویان معتبر نیست.');
+ const majorId=surveys[0].majorId;
+ const data=demandGroupParticipants(surveys,db.demandResponses,{
+  cohorts:new Map(db.entryYears.map(y=>[y.id,String(y.year)])),
+  tracks:new Map(db.tracks.filter(t=>t.majorId===majorId).map(t=>[t.id,t.name])),
+  courses:new Map(db.courses.map(c=>[c.id,c])),
+ },filter.data,download);
+ if(download&&data.total>DEMAND_PARTICIPANT_EXPORT_MAX)return failure(res,413,'برای دریافت فایل محدودهٔ گزارش را کوچک‌تر کنید.');
+ const auditCount=db.auditLogs.length;
+ audit(req.user!.id,download?'DEMAND_PERSONAL_FILTERED_REPORT_EXPORTED':'DEMAND_PERSONAL_REPORT_VIEWED',req.params.id);
+ try{db.save();}catch{db.auditLogs.splice(auditCount);return failure(res,503,'ثبت رویداد دسترسی ممکن نیست.');}
+ return res.json({success:true,data:{...data,groupId:req.params.id}});
+}
+demandRouter.post('/multi-cohort-groups/:id/participants',(req:AuthenticatedRequest,res)=>filteredGroupParticipants(req,res,false));
+demandRouter.post('/multi-cohort-groups/:id/participants/export',(req:AuthenticatedRequest,res)=>filteredGroupParticipants(req,res,true));
 
 demandRouter.get('/surveys/:id/export.csv', (req: AuthenticatedRequest, res) => {
   const survey = getSurvey(req.params.id);

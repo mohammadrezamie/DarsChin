@@ -855,3 +855,8 @@ A saved plan is materialized into ordinary single-cohort survey records sharing 
 ## OWN-MULTI-COHORT-GROUP-INTEGRITY-20261206: Guard group lifecycle and private roster
 
 On PR #310, the previous head ebd3949 passed quality, authentication and preview gates but failed the multi-user browser gate. The synthetic report recorded 403 instead of 200 in the group flow; the fixture had requested the identifying participant roster with its management-only account. Preserve the denial and verify the roster with the existing demand.export account. Also block direct individual member edits/status changes in server and demo, require unique group membership and block group creation while the editor has unsaved changes. No production deployment. Exact-head validation pending.
+
+
+## OWN-MULTI-COHORT-ROSTER-20261206: Group-wide participant report
+
+After PR #310 atomically materializes one standard form per cohort and preserves existing student response isolation, add one private group-level roster endpoint and UI. Combine responses across child forms while retaining each response's historical entry-year, official track, and cohort-specific allowed courses. Provide filters by entry year, track, course, graduation self-report, and student identity. Personal data remains gated by explicit `demand.export` plus manager scope. XLSX/CSV exports honor the same filters and 2,000-row cap. Exact-head tests pending.

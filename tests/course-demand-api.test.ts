@@ -280,6 +280,16 @@ describe('department course-demand workflow',()=>{
           .send({studentNumber:'1403123456',anticipatedGraduation:'UNKNOWN',courseIds:[courseId]});
         expect(response.status).toBe(200);
         expect(response.body.data.snapshot.curriculumId).toBe(chart.id);
+        const groupRoster=await request(app).post('/api/demand/multi-cohort-groups/'+groupId+'/participants').set('Authorization',auth.manager).send({page:1});
+        expect(groupRoster.status).toBe(200);expect(groupRoster.body.data.groupId).toBe(groupId);
+        expect(groupRoster.body.data.total).toBe(1);expect(groupRoster.body.data.rows[0].studentNumber).toBe('1403123456');
+        expect(groupRoster.body.data.cohortIds.map((x:any)=>x.id)).toEqual(expect.arrayContaining([chart.entryYearId,year.id]));
+        expect(groupRoster.body.data.rows[0].courses.map((c:any)=>c.id)).toEqual([courseId]);
+        const emptyCohort=await request(app).post('/api/demand/multi-cohort-groups/'+groupId+'/participants').set('Authorization',auth.manager).send({page:1,cohort:year.id});
+        expect(emptyCohort.status).toBe(200);expect(emptyCohort.body.data.total).toBe(0);
+        expect((await request(app).post('/api/demand/multi-cohort-groups/'+groupId+'/participants').set('Authorization',auth.student).send({page:1})).status).toBe(403);
+        const groupExport=await request(app).post('/api/demand/multi-cohort-groups/'+groupId+'/participants/export').set('Authorization',auth.manager).send({page:1});
+        expect(groupExport.status).toBe(200);expect(groupExport.body.data.rows).toHaveLength(1);
         expect((await createGroup(auth.manager,3)).status).toBe(409);
         const closed=await request(app).put('/api/demand/multi-cohort-groups/'+groupId+'/status').set('Authorization',auth.manager).send({status:'CLOSED'});
         expect(closed.status).toBe(200);expect(closed.body.data.status).toBe('CLOSED');
