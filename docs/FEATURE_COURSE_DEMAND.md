@@ -161,3 +161,8 @@ A validated saved plan can now be materialized as one ordinary single-cohort sur
 ### Group lifecycle integrity follow-up
 
 Individual member status and draft-edit endpoints reject grouped surveys, including direct API calls; group operations remain the only lifecycle path. Group membership must have unique survey, cohort and chart identities. Creating a group requires the current saved plan in the manager interface, not unsaved changes. The multi-user browser fixture now explicitly denies the management-only account access to the private roster and uses its separately authorized exporter account to verify the response. No permission was broadened. Exact-head tests pending.
+
+
+## Group-wide private student roster
+
+For an atomically published multi-cohort group, the manager's private participant report combines all child forms while preserving each response's historical entry year, selected track, and that cohort's permitted course list. Filters for entry year, official track, requested course, graduation self-report, and student name/number apply across the group. Rows are deduplicated per student account within each child survey, not across different historical cohorts, so a later cohort change does not rewrite an earlier response. The group report and filtered XLSX/CSV export require both demand-management scope and explicit `demand.export` permission. The internal group ID and other management metadata remain excluded from student-facing survey projections.
