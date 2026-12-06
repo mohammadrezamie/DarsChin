@@ -9,7 +9,7 @@ export function preflightMultiCohortPlan(plan:MultiCohortPlan,charts:readonly Cu
  if(terms.filter(t=>t.id===plan.targetTermId).length!==1)return {ok:false,reason:'invalid-term'} as const;
  if(plan.cohorts.length<2||plan.cohorts.length>MAX_MULTI_COHORTS||plan.cohorts.some(c=>!c.courseIds.length||c.courseIds.length>100||Object.values(c.recommendedMinimumByCourse).some(n=>!Number.isSafeInteger(n)||n<0||n>500)))return {ok:false,reason:'invalid-choices'} as const;
  const binding=resolveDemandCohortCharts(plan,plan.cohorts,charts,years,true);
- if(!binding.ok)return binding;
+ if(binding.ok===false)return {ok:false,reason:binding.reason} as const;
  if(!demandChoicesMatchCohortCharts(binding.chartsByCohort,plan.cohorts,assignments,courses,[],tracks))return {ok:false,reason:'invalid-choices'} as const;
  return {ok:true,cohorts:plan.cohorts.map(c=>({entryYearId:c.entryYearId,curriculumId:c.curriculumId,courseCount:c.courseIds.length})),uniqueCourseCount:new Set(plan.cohorts.flatMap(c=>c.courseIds)).size} as const;
 }

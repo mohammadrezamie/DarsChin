@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-MULTI-COHORT-PREFLIGHT-QA-20261206: End-to-end preparation validation
+
+Fix the TypeScript result-discriminant errors from 1dc7911. Add manager browser coverage with a dedicated second synthetic chart, independent thresholds and no survey mutation; add demo authorization and invalid-plan tests. Save/publish remains disabled until the per-cohort storage and student projection contract is implemented. No deployment.
+
 ## OWN-MULTI-COHORT-PREFLIGHT-20261206: Prepare independent chart choices
 
 After aggregate PR #297 merged as 42db6c2, start the next P0 slice for the existing multi-cohort owner decision: a scoped read-only preflight for 2–20 explicit cohort/chart choices, separate thresholds and unique term identity, with manager UI and synthetic demo. Do not silently widen single-cohort student access. Persistence, publication and integrated tests remain separate. No production deployment.

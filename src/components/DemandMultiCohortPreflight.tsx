@@ -26,15 +26,15 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts}:{scope:DemandA
   <p className="text-sm leading-6">برای هر ورودی درس‌های همان چارت و حدنصاب مستقل را مشخص کنید. این مرحله فقط اعتبارسنجی است؛ هنوز فرم ذخیره یا منتشر نمی‌شود. دامنهٔ این ابزار نیازسنجی عمومی است.</p>
   {ready.length<2?<p className="text-sm">حداقل دو چارت فعال با درس قابل انتخاب لازم است.</p>:ready.map(row=>{
    const choice=selected.find(c=>c.entryYearId===row.entryYearId);
-   return <div key={row.entryYearId} className="min-w-0 rounded-lg border p-2">
+   return <div key={row.entryYearId} data-testid={"multi-cohort-choice-"+row.entryYearId} className="min-w-0 rounded-lg border p-2">
     <label className="flex min-h-11 items-center gap-2 font-bold"><input type="checkbox" checked={!!choice} disabled={!choice&&selected.length>=MAX_MULTI_COHORTS} onChange={e=>setSelected(old=>e.target.checked?[...old,{entryYearId:row.entryYearId,curriculumId:row.chartId!,courseIds:[],recommendedMinimumByCourse:{}}]:old.filter(c=>c.entryYearId!==row.entryYearId))}/>ورودی {row.year?.toLocaleString('fa-IR')||row.entryYearId}</label>
     {choice&&<div className="max-h-64 space-y-2 overflow-auto">
      {row.courses.map(c=><div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2">
-      <label className="flex min-h-11 min-w-0 items-center gap-2 text-sm"><input type="checkbox" checked={choice.courseIds.includes(c.id)} disabled={!choice.courseIds.includes(c.id)&&choice.courseIds.length>=100} onChange={e=>update(row.entryYearId,old=>{
+      <label className="flex min-h-11 min-w-0 items-center gap-2 text-sm"><input data-testid={"multi-cohort-course-"+c.id} type="checkbox" checked={choice.courseIds.includes(c.id)} disabled={!choice.courseIds.includes(c.id)&&choice.courseIds.length>=100} onChange={e=>update(row.entryYearId,old=>{
        const next={...old.recommendedMinimumByCourse};if(!e.target.checked)delete next[c.id];
        return {...old,courseIds:e.target.checked?[...old.courseIds,c.id]:old.courseIds.filter(id=>id!==c.id),recommendedMinimumByCourse:next};
       })}/><span className="break-words">{c.name} · <bdi>{c.code}</bdi></span></label>
-      {choice.courseIds.includes(c.id)&&<label className="text-xs">حدنصاب <input type="number" min={0} max={500} step={1} value={choice.recommendedMinimumByCourse[c.id]??0} className="min-h-11 w-20 rounded-lg border bg-transparent px-2" onChange={e=>update(row.entryYearId,old=>({...old,recommendedMinimumByCourse:{...old.recommendedMinimumByCourse,[c.id]:e.target.valueAsNumber}}))}/></label>}
+      {choice.courseIds.includes(c.id)&&<label className="text-xs">حدنصاب <input data-testid={"multi-cohort-minimum-"+c.id} type="number" min={0} max={500} step={1} value={Number.isNaN(choice.recommendedMinimumByCourse[c.id])?'':choice.recommendedMinimumByCourse[c.id]??0} className="min-h-11 w-20 rounded-lg border bg-transparent px-2" onChange={e=>update(row.entryYearId,old=>({...old,recommendedMinimumByCourse:{...old.recommendedMinimumByCourse,[c.id]:e.target.valueAsNumber}}))}/></label>}
      </div>)}
     </div>}
    </div>;
