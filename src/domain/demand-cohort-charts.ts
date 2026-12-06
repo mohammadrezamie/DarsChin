@@ -1,5 +1,5 @@
 import type { Course, Curriculum, DemandResponse, DemandSurvey, EntryYear, StudentAcademicProfile } from '../types';
-import { demandChartCourseIds, type DemandAssignment } from './demand-catalog';
+import { demandChartCourseIds, uniqueActiveDemandCourses, type DemandAssignment } from './demand-catalog';
 import { surveyAppliesToProfile } from './course-demand';
 import { studentCurriculumCandidates } from './student-curriculum';
 
@@ -75,12 +75,6 @@ type CohortChoices = {
   courseIds: readonly string[];
   recommendedMinimumByCourse: Readonly<Record<string, number>>;
 };
-
-function uniqueActiveDemandCourses(courses: readonly Pick<Course,'id'|'active'>[]) {
-  const byId=new Map<string,boolean>();
-  for(const course of courses)byId.set(course.id, !byId.has(course.id)&&course.active===true);
-  return byId;
-}
 
 /** Freeze the offered catalog separately for each validated cohort binding. */
 export function demandChoicesMatchCohortCharts(
