@@ -129,3 +129,11 @@ Issue #287: main acquired a separate participant report while PR #289 was in pro
 ### Integrated participant report search
 
 Explicitly submit name/number search instead of requesting a private report for every keystroke. Clear all filters with one action; selecting a cohort resets a stale track filter. Display the stored response revision time in Tehran time, with the original timestamp in exports. Preserve the current-main ambiguity guard for chart-bound submissions; saved responses remain readable by their owners.
+
+
+## Same-term cross-survey aggregate
+
+Select 2–20 published surveys from one exact term and academic scope. Each form independently requires manager permission. Use the same historical response scope as other reports (including captured chart pin); deduplicate the latest valid response per account and survey and union requested courses across selected forms. Conflicting historical cohort IDs use a separate bucket. No student identity, answer detail, summed threshold or inferred eligible roster. The displayed aggregate can be exported as a local two-sheet RTL XLSX with counts, form/cohort breakdown and literal labels. Read-only; no storage or publication changes. Exact integrated-head tests pending.
+
+
+The cross-survey aggregate also rejects a missing or ambiguous target-term identity. The browser acceptance exercises selection of two same-term synthetic forms, the unique-account count, the separate ambiguous historical cohort, actual XLSX download and removal of stale results on deselection. These checks are pending execution on the integrated head.

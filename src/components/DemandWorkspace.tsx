@@ -14,6 +14,7 @@ import { DemandFormBuilder } from './DemandFormBuilder';
 import { DemandCourseReport } from './DemandCourseReport';
 import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
+import { DemandTermAggregate } from './DemandTermAggregate';
 import { DemandCapacityPlanner } from './DemandCapacityPlanner';
 import { DemandDependencyPanel } from './DemandDependencyPanel';
 import type { DemandDependencyReport } from '../domain/demand-dependency';
@@ -1173,6 +1174,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             trackName={id=>tracks.find(t=>t.id===id)?.name||id}/>}
           {visibleReport&&<DemandCapacityPlanner key={'capacity-planner:'+currentDetailKey} survey={survey} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}/>}
+          {visibleReport&&<DemandTermAggregate key={JSON.stringify([user?.id,user?.demandScopes,currentDetailKey])} survey={survey} surveys={surveys.filter(isManagedSurvey)} courseName={id=>courseMap.get(id)?.name||id} yearLabel={id=>String(yearLabel(id))}/>}
           {visibleReport&&<DemandComparison key={'survey-comparison:'+currentDetailKey} survey={survey} surveys={surveys.filter(isManagedSurvey)} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}
             surveyLabel={s=>s.title+' · '+(terms.find(t=>t.id===s.targetTermId)?.name||s.targetTermId)+' · '+s.entryYearIds.map(yearLabel).join('، ')+' · '+(s.trackIds.length?s.trackIds.map(id=>tracks.find(t=>t.id===id)?.name||id).join('، '):'مشترک')}/>}

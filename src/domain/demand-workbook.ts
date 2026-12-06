@@ -1,4 +1,5 @@
 import type {DemandSurvey} from '../types';
+import type {DemandAggregate} from './demand-aggregate';
 import {validComparisonReport,type ComparisonReport} from './demand-comparison';
 import {participantExportRows,participantExportHeader,type DemandParticipantPage} from './demand-participants';
 import {storeWorkbookParts} from './workbook-store';
@@ -78,6 +79,18 @@ export function buildParticipantWorkbook(surveyId:string,rows:DemandParticipantP
     ['توضیح','بر اساس مشخصات زمان ثبت پاسخ؛ نیازسنجی ثبت‌نام رسمی نیست.']];
   const records:Cell[][]=[participantExportHeader,...participantExportRows(rows,courseId)];
   return twoSheetWorkbook(overview,records,'درخواست دانشجویان',[32,23,14,24,23,34,18,28]);
+}
+
+export function buildTermAggregateWorkbook(report:DemandAggregate,termId:string,surveyLabel:(id:string)=>string,courseName:(id:string)=>string,yearLabel:(id:string)=>string,exportedAt:string):ArrayBuffer{
+ const overview:Cell[][]=[['مشخصات گزارش','مقدار'],['نیمسال',termId],['زمان خروجی UTC',exportedAt],
+  ['دانشجوی یکتا',report.participantCount],['پاسخ فرم‌ها',report.submittedResponseCount],['با درس درخواستی',report.withRequests],['بدون درس درخواستی',report.withoutRequests],
+  ['توضیح','هر حساب و درس یک‌بار شمرده می‌شود؛ تقاضا ثبت‌نام نیست.'],['محرمانگی','فقط آمار تجمیعی، بدون اطلاعات هویتی.']];
+ for(const f of report.forms)overview.push(['فرم: '+surveyLabel(f.surveyId),f.participantCount]);
+ for(const g of report.cohorts)overview.push(['ورودی: '+(g.entryYearId?yearLabel(g.entryYearId):'نامشخص یا متعارض'),g.participantCount]);
+ const rows:Cell[][]=[['محدوده','نام درس','شناسه درس','تقاضای یکتا']];
+ for(const c of report.byCourse)rows.push(['همه ورودی‌ها',courseName(c.courseId),c.courseId,c.count]);
+ for(const g of report.cohorts)for(const c of g.byCourse)rows.push([g.entryYearId?yearLabel(g.entryYearId):'نامشخص یا متعارض',courseName(c.courseId),c.courseId,c.count]);
+ return twoSheetWorkbook(overview,rows,'تقاضای یکتای دروس',[28,40,25,18]);
 }
 
 function twoSheetWorkbook(overview:Cell[][],records:Cell[][],secondName:string,widths:number[],percentColumn=-1):ArrayBuffer{

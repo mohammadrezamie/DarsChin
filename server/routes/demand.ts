@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { aggregateDemand, validAggregateSelection, DEMAND_AGGREGATE_MAX } from '../../src/domain/demand-aggregate';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '../db/database';
@@ -334,6 +335,18 @@ demandRouter.get('/surveys/:id/report', (req: AuthenticatedRequest, res) => {
   if (!mayManageDemand(req, survey)) return failure(res, 403, 'گزارش این رشته در دسترسی شما نیست.');
   return res.json({ success: true, data: {...summarizeDemand(survey, db.demandResponses),
     dependency:demandDependencyReport(survey,db.curricula,db.curriculumCourses,db.academicRules,db.tracks)} });
+});
+
+// All selected forms must independently pass authorization before any aggregation.
+demandRouter.post('/surveys/:id/aggregate', (req: AuthenticatedRequest,res)=>{
+  const input=z.object({surveyIds:z.array(identifier).min(2).max(DEMAND_AGGREGATE_MAX)}).strict().safeParse(req.body);
+  if(!input.success)return failure(res,400,'فهرست فرم‌های گزارش معتبر نیست.');
+  const anchor=getSurvey(req.params.id);
+  if(!anchor||!mayManageDemand(req,anchor))return failure(res,403,'گزارش تجمیعی در دسترسی شما نیست.');
+  if(!hasUniqueDemandTerm(anchor.targetTermId))return failure(res,409,'نیمسال گزارش تجمیعی معتبر یا یکتا نیست.');
+  const selected=validAggregateSelection(anchor,db.demandSurveys,input.data.surveyIds);
+  if(!selected||selected.some(s=>!mayManageDemand(req,s)))return failure(res,403,'گزارش تجمیعی در دسترسی شما نیست.');
+  return res.json({success:true,data:aggregateDemand(selected,db.demandResponses)});
 });
 
 // Aggregate export for scoped managers; no student names, numbers or row-level records.
