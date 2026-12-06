@@ -1,5 +1,5 @@
 import { aggregateDemand, validAggregateSelection, DEMAND_AGGREGATE_MAX } from '../domain/demand-aggregate';
-import { preflightMultiCohortPlan, MAX_MULTI_COHORTS, type MultiCohortPlan } from '../domain/demand-multi-cohort';
+import { preflightMultiCohortPlan, MAX_MULTI_COHORTS, MAX_MULTI_COHORT_DRAFTS_PER_SCOPE, type MultiCohortPlan, type MultiCohortDraft } from '../domain/demand-multi-cohort';
 import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
 import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
@@ -45,6 +45,7 @@ interface DemoStore {
   importBatches: Row[];
   importRecords: Row[];
   demandSurveys: DemandSurvey[];
+  demandMultiCohortDrafts?: MultiCohortDraft[];
   demandResponses: DemandResponse[];
   smsSettings?: {mode:'log'|'niazpardaz';senderLine:string;otpTemplate:string};
   smsHistory?: Row[];
@@ -488,18 +489,37 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     if(!selected)return fail('گزارش تجمیعی در دسترسی شما نیست.');
     return good(aggregateDemand(selected,s.demandResponses)) as ApiResponse<T>;
   }
-  if(path==='/api/demand/multi-cohort-preflight'&&method==='POST'){
+  if(path==='/api/demand/multi-cohort-drafts'&&method==='GET'){
+    const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
+    const params=new URL(endpoint,'https://demo.invalid').searchParams;
+    const scope={universityId:university.id,campusId:campus.id,degreeLevelId:degree.id,majorId:major.id};
+    if(!managerDemo||Object.entries(scope).some(([k,v])=>params.get(k)!==v)||!params.get('targetTermId'))return fail('دسترسی به طرح این حوزه مجاز نیست.');
+    return good((s.demandMultiCohortDrafts||[]).filter(d=>d.targetTermId===params.get('targetTermId')&&Object.entries(scope).every(([k,v])=>d[k as keyof typeof scope]===v))) as ApiResponse<T>;
+  }
+  const planEdit=/^\/api\/demand\/multi-cohort-drafts\/([^/]+)$/.exec(path);
+  if(((path==='/api/demand/multi-cohort-preflight'||path==='/api/demand/multi-cohort-drafts')&&method==='POST')||(planEdit&&method==='PUT')){
+    const saving=path.endsWith('-drafts')||!!planEdit;
     const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
     const scope={universityId:university.id,campusId:campus.id,degreeLevelId:degree.id,majorId:major.id};
     if(!managerDemo||Object.entries(scope).some(([k,v])=>data[k]!==v)||
-      Object.keys(data).some(k=>![...Object.keys(scope),'targetTermId','cohorts'].includes(k))||
+      Object.keys(data).some(k=>![...Object.keys(scope),'targetTermId','cohorts',...(saving?['title']:[]),...(planEdit?['expectedRevision']:[])].includes(k))||
+      (saving&&(typeof data.title!=='string'||data.title.trim().length<5||data.title.trim().length>160))||
       typeof data.targetTermId!=='string'||!Array.isArray(data.cohorts)||data.cohorts.length>MAX_MULTI_COHORTS||
       data.cohorts.some(c=>!c||typeof c.entryYearId!=='string'||typeof c.curriculumId!=='string'||!Array.isArray(c.courseIds)||c.courseIds.some((id:unknown)=>typeof id!=='string')||
         !c.recommendedMinimumByCourse||typeof c.recommendedMinimumByCourse!=='object'||Array.isArray(c.recommendedMinimumByCourse)||Object.keys(c).some(k=>!['entryYearId','curriculumId','courseIds','recommendedMinimumByCourse'].includes(k))))return fail('طرح نیازسنجی چندورودی معتبر نیست.');
     const result=preflightMultiCohortPlan(data as MultiCohortPlan,(s.collections['/api/curriculum']||[]) as Curriculum[],
       (s.collections['/api/academic/entry-years']||[]) as EntryYear[],(s.collections['/api/curriculum-courses']||[]) as CurriculumCourse[],
       currentCourses(s),demoDemandTracks(s,scope.majorId),s.collections['/api/academic/terms'] as {id:string}[]);
-    return result.ok?good(result) as ApiResponse<T>:fail('چارت یا درس‌های یکی از ورودی‌ها معتبر نیست.');
+    if(!result.ok)return fail('چارت یا درس‌های یکی از ورودی‌ها معتبر نیست.');
+    if(!saving)return good(result) as ApiResponse<T>;
+    const rows=s.demandMultiCohortDrafts||[];
+    const matches=planEdit?rows.filter(d=>d.id===decodeURIComponent(planEdit[1])):[];
+    const original=matches.length===1?matches[0]:undefined;
+    if(planEdit&&(!original||original.targetTermId!==data.targetTermId||Object.entries(scope).some(([k,v])=>original[k as keyof typeof scope]!==v)||!Number.isSafeInteger(data.expectedRevision)||data.expectedRevision!==(original.revision??1)||data.expectedRevision>=Number.MAX_SAFE_INTEGER))return fail('نسخه یا دسترسی طرح معتبر نیست.');
+    if(!planEdit&&rows.filter(d=>d.targetTermId===data.targetTermId).length>=MAX_MULTI_COHORT_DRAFTS_PER_SCOPE)return fail('سقف طرح‌های ذخیره‌شده پر شده است.');
+    const draft:MultiCohortDraft={...scope,targetTermId:data.targetTermId,cohorts:structuredClone(data.cohorts),title:data.title.trim(),id:original?.id||'demo-plan-'+crypto.randomUUID(),createdAt:original?.createdAt||now(),updatedAt:now(),revision:original?(original.revision??1)+1:1};
+    s.demandMultiCohortDrafts=original?rows.map(d=>d===original?draft:d):[...rows,draft];saveStore(s);
+    return good(draft) as ApiResponse<T>;
   }
   if(path==='/api/demand/audience-preview'&&method==='GET'){
     const managerDemo=typeof window!=='undefined'&&(
