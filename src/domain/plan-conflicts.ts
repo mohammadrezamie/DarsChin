@@ -78,9 +78,18 @@ export function normalizedExamStart(raw?: string | null): { date: string; minute
   const hasLocalTimestampSeparator = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T/.test(text);
   // Only a local, minute-precision start is comparable to timetable clock text.
   // Do not guess the local meaning of an offset or round nonzero seconds down.
-  const time = hasLocalTimestampSeparator
-    ? /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T(\d{2}:\d{2})(?::00)?$/.exec(text)?.[1]
-    : /(?:^|[\s\-–،])(\d{1,2}:\d{2})(?=$|[\s\-–،])/.exec(text)?.[1];
+  const hasSpaceTimestampSeparator = /^\d{4}[/-]\d{1,2}[/-]\d{1,2} \d{1,2}:/.test(text);
+  let time: string | undefined;
+  if (hasLocalTimestampSeparator) {
+    time = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T(\d{2}:\d{2})(?::00)?$/.exec(text)?.[1];
+  } else if (hasSpaceTimestampSeparator) {
+    // An attached signed suffix could be a UTC offset, not a local end time.
+    // Do not skip an imprecise start and accidentally promote a later clock.
+    const local = /^\d{4}[/-]\d{1,2}[/-]\d{1,2} (\d{1,2}:\d{2})(?::00)?(?:(?: - | ?– ?)(\d{1,2}:\d{2}))?$/.exec(text);
+    if (local && (!local[2] || clockMinutes(local[2]) !== null)) time = local[1];
+  } else {
+    time = /(?:^|[\s\-–،])(\d{1,2}:\d{2})(?=$|[\s\-–،])/.exec(text)?.[1];
+  }
   const minute = time ? clockMinutes(time) : null;
   const date = minute === null ? null : normalizedExamDate(text)?.gregorianDay;
   return date && minute !== null ? { date, minute } : null;
