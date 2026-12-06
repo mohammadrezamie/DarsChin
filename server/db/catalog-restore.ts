@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { publishedCourseIds, courseAcademicIdentity } from '../../src/domain/published-course-identity';
 import type { DatabaseSchema } from './database';
 import { activeDemandTrackIds, demandChartCourseIds } from '../../src/domain/demand-catalog';
+import { resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
 import { studentCurriculumCandidates, sameCurriculumScope } from '../../src/domain/student-curriculum';
 
 /**
@@ -211,9 +212,17 @@ export function prepareCatalogRestore(current: DatabaseSchema, incoming: unknown
       (survey.status==='DRAFT' && next.status==='archived')){
       throw new InvalidCatalogBackupError('بازیابی، چارت مرتبط با نیازسنجی ثبت‌شده را نامعتبر می‌کند.');
     }
-    // A restore may repair a stale draft, but may not turn any currently valid
-    // choice into a stale one by removing an assignment or deactivating a course.
     if(survey.status==='DRAFT'||survey.status==='OPEN'){
+      // Preserving an ID alone is insufficient: disabling an exact, currently
+      // usable cohort hides open forms and blocks publication of drafts.
+      if(survey.entryYearIds.length===1 && !candidate.entryYears.some(year=>year.id===next.entryYearId&&year.active===true)){
+        const binding={entryYearId:next.entryYearId,curriculumId:survey.curriculumId};
+        if(resolveDemandCohortCharts(survey,[binding],current.curricula,current.entryYears,survey.status==='OPEN').ok){
+          throw new InvalidCatalogBackupError('بازیابی نباید ورودی مرتبط با نیازسنجی باز یا پیش‌نویس را غیرفعال کند.');
+        }
+      }
+      // A restore may repair a stale draft, but may not turn any currently valid
+      // choice into a stale one by removing an assignment or deactivating a course.
       const oldAllowed=demandChartCourseIds(current.curriculumCourses,survey.curriculumId,survey.trackIds??[],
         activeDemandTrackIds(current.tracks,survey.majorId));
       const newAllowed=demandChartCourseIds(candidate.curriculumCourses,survey.curriculumId,survey.trackIds??[],
