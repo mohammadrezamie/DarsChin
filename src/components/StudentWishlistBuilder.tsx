@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
+import { catalogSearchKey } from '../utils/catalog-search';
 import type { CourseEligibilityResult, CourseRecommendation } from '../types';
 
 interface BasketCourse {
@@ -71,9 +72,12 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const outdatedIds = currentCatalog?.courses ? wishlistCourseIds.filter(id => !byId.has(id)) : [];
   const editsDisabled = locked || saving || !currentCatalog?.courses || outdatedIds.length > 0;
   const totalUnits = selected.reduce((n, c) => n + c.units, 0);
-  const normalized = search.trim().toLocaleLowerCase('fa');
+  const searchKeys = useMemo(() => new Map(catalog.map(course => [
+    course.id, [catalogSearchKey(course.name), catalogSearchKey(course.code)],
+  ])), [catalog]);
+  const normalized = catalogSearchKey(search);
   const available = catalog.filter(c => !wishlistCourseIds.includes(c.id) &&
-    (!normalized || c.name.toLocaleLowerCase('fa').includes(normalized) || c.code.toLocaleLowerCase('fa').includes(normalized)))
+    (!normalized || searchKeys.get(c.id)?.some(key => key.includes(normalized))))
     .sort((a, b) => (recByCourse.get(b.id)?.score ?? 0) - (recByCourse.get(a.id)?.score ?? 0) ||
       Number(a.suggestedSemester || 99) - Number(b.suggestedSemester || 99) ||
       a.name.localeCompare(b.name, 'fa'));
