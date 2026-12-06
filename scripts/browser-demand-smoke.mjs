@@ -136,6 +136,14 @@ try{
   );
   const scope={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,
     majorId:chart.majorId,entryYearId:chart.entryYearId};
+  const plannerCourseId='browser-plan-recovery-course', plannerOfferingId='browser-plan-recovery-offering';
+  const plannerCourseName='Synthetic planner recovery course';
+  data.courses.push({...template,id:plannerCourseId,name:plannerCourseName,code:'QA-PLAN-01',units:1});
+  data.curriculumCourses.push({id:'planner-qa-assignment',curriculumId:chart.id,courseId:plannerCourseId,
+    classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+  data.courseOfferings.push({id:plannerOfferingId,termId,campusId:chart.campusId,courseId:plannerCourseId,
+    groupCode:'QA-PLAN',instructor:'Synthetic planner teacher',dayOfWeek:'سه‌شنبه',startTime:'08:00',endTime:'09:00',
+    capacity:30,enrolledCount:0,source:'manual',active:true});
   const accounts=[
     {id:'browser-demand-first',mobile:'09999999991',name:'Synthetic student one',roles:['student']},
     {id:'browser-demand-second',mobile:'09999999992',name:'Synthetic student two',roles:['student']},
@@ -273,6 +281,38 @@ try{
   const endpoint='/api/demand/surveys/'+encodeURIComponent(draft.id);
   for(const student of [first,second,other])assert(!(await api(student.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
   pass('Draft hidden from every student');
+  stage='saved schedule survives an unavailable post-write analysis';
+  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+  await api(first.token,'/api/student/plan',200,'PUT',{selectedOfferingIds:[plannerOfferingId]});
+  await first.page.goto(origin+'/dashboard?tab=offerings');
+  await first.page.getByRole('heading',{name:plannerCourseName,exact:true}).waitFor();
+  const removeOffering=first.page.getByRole('button',{name:'حذف از برنامه',exact:true});
+  await removeOffering.waitFor();
+  let evaluationReads=0,writes=0;
+  const countPlannerWrite=request=>{
+    if(new URL(request.url()).pathname==='/api/student/plan/select'&&request.method()==='POST')writes++;
+  };
+  first.page.on('request',countPlannerWrite);
+  await first.page.route('**/api/eligibility/evaluate',async route=>{
+    evaluationReads++;
+    if(evaluationReads===1)await route.fulfill({status:503,json:{success:false,error:'Synthetic analysis unavailable'}});
+    else await route.continue();
+  });
+  const successfulRemoval=first.page.waitForResponse(r=>new URL(r.url()).pathname==='/api/student/plan/select');
+  await removeOffering.click();
+  assert.equal((await successfulRemoval).status(),200);
+  await first.page.getByRole('alert').filter({hasText:'Synthetic analysis unavailable'}).waitFor();
+  assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,[]);
+  assert.equal(await first.page.getByText(plannerCourseName,{exact:true}).count(),0,'Older actionable eligibility must not appear after analysis fails');
+  await first.page.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await first.page.getByText(plannerCourseName,{exact:true}).waitFor();
+  assert.equal(await first.page.getByRole('alert').filter({hasText:'Synthetic analysis unavailable'}).count(),0);
+  assert.equal(writes,1,'Retry must not repeat the committed plan write');
+  assert.equal(evaluationReads,2);
+  assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,[]);
+  first.page.off('request',countPlannerWrite);
+  await first.page.unroute('**/api/eligibility/evaluate');
+  pass('A failed post-save analysis cannot expose stale course actions or replay the saved change');
   stage='scoped manager opens real form';
   const admin=manager.page;
   await admin.goto(origin+'/admin?tab=demand');

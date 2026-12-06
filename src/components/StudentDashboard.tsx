@@ -89,12 +89,14 @@ export const StudentDashboard: React.FC = () => {
   } | null>(null);
   const [activeTab, setActiveTab] = useState<StudentTab>(() => studentWorkspaceFromSearch(location.search));
   const [loading, setLoading] = useState(true);
+  const [refreshingPlanAnalysis, setRefreshingPlanAnalysis] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [planStatus, setPlanStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const planMutationRef = useRef(false);
   const registrationStageOwnerRef = useRef<string | null>(null);
   const evaluationVersionRef = useRef(0);
+  const pendingPlanAnalysisRef = useRef<number | null>(null);
   const tabButtonsRef = useRef<Partial<Record<StudentTab, HTMLButtonElement | null>>>({});
   const tabStripRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLElement>(null);
@@ -254,6 +256,8 @@ export const StudentDashboard: React.FC = () => {
 
   const fetchDashboardData = async () => {
     const version = ++evaluationVersionRef.current;
+    pendingPlanAnalysisRef.current = null;
+    setRefreshingPlanAnalysis(false);
     setLoading(true);
     setJourneyReady(false);
     setLoadError(null);
@@ -420,6 +424,7 @@ export const StudentDashboard: React.FC = () => {
 
   // Serialize plan writes: simultaneous controls must never overwrite a newer plan.
   const runPlanMutation = async (request: () => Promise<{ success: boolean; error?: string }>) => {
+    if (pendingPlanAnalysisRef.current !== null) return false;
     if (loading || loadError) {
       setPlanError('برنامه هنوز به‌طور معتبر بارگذاری نشده است. ابتدا دریافت دوباره اطلاعات را انجام دهید.');
       return false;
@@ -617,17 +622,45 @@ export const StudentDashboard: React.FC = () => {
     setSelectedOfferingIds(acceptedSelectedIds);
     if (acceptedPriorities) setOfferingPriorities(acceptedPriorities);
     setConflictWarning(null);
+    // Keep the confirmed plan, but never let a second mutation use analysis
+    // calculated before this save. Leave the schedule mounted for keyboard focus.
     const version = ++evaluationVersionRef.current;
-    const evalRes = await apiRequest<any>('/api/eligibility/evaluate', {
-      method: 'POST',
-      body: JSON.stringify({ plannedCourseIds: acceptedSelectedIds }),
-    });
-    if (version !== evaluationVersionRef.current) return;
-    if (evalRes.success && evalRes.data) {
-      setEvaluations(evalRes.data.report?.results || []);
-      setRecommendations(evalRes.data.recommendations || []);
-    } else {
-      setLoadError(evalRes.error || 'تغییر برنامه ثبت شد؛ تحلیل جدید در دسترس نیست. اطلاعات را دوباره دریافت کنید.');
+    pendingPlanAnalysisRef.current = version;
+    setRefreshingPlanAnalysis(true);
+    const unavailable = (message?: string) => {
+      setEvaluations([]);
+      setRecommendations([]);
+      setAcademicLimits(null);
+      setCurrentTerm(null);
+      setLoadError(message || 'تغییر برنامه ثبت شد؛ تحلیل جدید در دسترس نیست. اطلاعات را دوباره دریافت کنید.');
+    };
+    try {
+      const evalRes = await apiRequest<{
+        report?: { results?: CourseEligibilityResult[] };
+        recommendations?: CourseRecommendation[];
+        academicLimits?: AcademicLimitInfo | null;
+        context?: { term?: unknown };
+      }>('/api/eligibility/evaluate', {
+        method: 'POST',
+        body: JSON.stringify({ plannedCourseIds: acceptedSelectedIds }),
+      });
+      if (version !== evaluationVersionRef.current) return;
+      if (evalRes.success && Array.isArray(evalRes.data?.report?.results)) {
+        setEvaluations(evalRes.data.report.results);
+        setRecommendations(evalRes.data.recommendations || []);
+        setAcademicLimits(evalRes.data.academicLimits ?? null);
+        setCurrentTerm(evalRes.data.context?.term ?? null);
+        setLoadError(null);
+      } else {
+        unavailable(evalRes.error);
+      }
+    } catch {
+      if (version === evaluationVersionRef.current) unavailable();
+    } finally {
+      if (pendingPlanAnalysisRef.current === version) {
+        pendingPlanAnalysisRef.current = null;
+        setRefreshingPlanAnalysis(false);
+      }
     }
   };
 
@@ -914,6 +947,7 @@ export const StudentDashboard: React.FC = () => {
             : planStatus === 'error' ? 'برنامه ذخیره نشد.'
             : 'برای ثبت تغییرات از بخش برنامه‌ریز استفاده کنید.'}
         </span>}
+        {refreshingPlanAnalysis && <span role="status">در حال به‌روزرسانی تحلیل برنامه…</span>}
         <span className="font-semibold tabular-nums text-slate-600 dark:text-slate-300">{selectedOfferingIds.length} گروه در برنامهٔ من</span>
       </div>
 
@@ -1016,7 +1050,7 @@ export const StudentDashboard: React.FC = () => {
                 onReorderCourses={handleReorderCourses}
                 onApplySuggestedSchedule={handleApplySuggestedSchedule}
                 academicMaxUnits={academicLimits?.effectiveMaxUnits}
-                planBusy={planStatus === 'saving' || loading}
+                planBusy={planStatus === 'saving' || loading || refreshingPlanAnalysis || Boolean(loadError)}
               />
             )}
 
