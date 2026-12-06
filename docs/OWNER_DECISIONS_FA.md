@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-MULTI-COHORT-PLAN-REVISIONS-20261206: Safe plan editing
+
+PR #309 adds revision-checked replacement of a saved planning record, immutable scope/term, server-side revalidation, rollback, and browser save/reopen/update coverage. A successful edit increments the revision and retains the original ID. No delete or publication. Exact-head tests pending.
+
 ## OWN-MULTI-COHORT-PLANS-20261206: Persist preparation plans separately
 
 PR #308 merged at 0b2ba18 after four successful gates. Store planning records separately from live surveys, with scoped list/create, repeated catalog validation, audit and rollback. Reopen in the manager preview. No student access or publishing, no replacement/delete yet. Catalog changes may make a plan stale; revalidation is mandatory. Exact-head tests pending.

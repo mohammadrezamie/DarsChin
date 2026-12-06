@@ -196,12 +196,33 @@ demandRouter.post('/multi-cohort-drafts',(req:AuthenticatedRequest,res)=>{
  const previous=db.data.demandMultiCohortDrafts;
  const rows=previous||[];
  if(rows.filter(d=>samePlanScope(d,plan)).length>=MAX_MULTI_COHORT_DRAFTS_PER_SCOPE)return failure(res,409,'سقف طرح‌های ذخیره‌شده این حوزه پر شده است.');
- const draft:MultiCohortDraft={...plan,id:'demand-plan-'+randomUUID(),createdAt:fresh(),updatedAt:fresh()};
+ const draft:MultiCohortDraft={...plan,id:'demand-plan-'+randomUUID(),createdAt:fresh(),updatedAt:fresh(),revision:1};
  const auditCount=db.auditLogs.length;
  db.data.demandMultiCohortDrafts=[...rows,draft];
  audit(req.user!.id,'DEMAND_MULTI_COHORT_PLAN_CREATED',draft.id);
  try{db.save();}catch{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(auditCount);return failure(res,503,'طرح ذخیره نشد؛ دوباره تلاش کنید.');}
  return res.status(201).json({success:true,data:draft});
+});
+
+const revisePlanSchema=draftPlanSchema.extend({expectedRevision:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1)}).strict();
+demandRouter.put('/multi-cohort-drafts/:id',(req:AuthenticatedRequest,res)=>{
+ const parsed=revisePlanSchema.safeParse(req.body);
+ if(!parsed.success)return failure(res,400,'ویرایش طرح چندورودی معتبر نیست.');
+ const {expectedRevision,...plan}=parsed.data;
+ const previous=db.data.demandMultiCohortDrafts;
+ const rows=previous||[];
+ const matching=rows.filter(d=>d.id===req.params.id);
+ const original=matching.length===1?matching[0]:undefined;
+ if(!original||!mayManageDemand(req,original)||!mayManageDemand(req,plan)||!samePlanScope(original,plan))
+   return failure(res,403,'ویرایش این طرح در دسترسی شما نیست.');
+ if((original.revision??1)!==expectedRevision)return failure(res,409,'نسخهٔ جدیدتری از طرح وجود دارد؛ دوباره آن را باز کنید.');
+ if(!validateMultiCohortPlan(plan).ok)return failure(res,409,'چارت یا درس‌های طرح تغییر کرده‌اند؛ دوباره بررسی کنید.');
+ const updated:MultiCohortDraft={...plan,id:original.id,createdAt:original.createdAt,updatedAt:fresh(),revision:expectedRevision+1};
+ const auditCount=db.auditLogs.length;
+ db.data.demandMultiCohortDrafts=rows.map(d=>d===original?updated:d);
+ audit(req.user!.id,'DEMAND_MULTI_COHORT_PLAN_UPDATED',updated.id);
+ try{db.save();}catch{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(auditCount);return failure(res,503,'ویرایش ذخیره نشد؛ نسخه قبلی حفظ شد.');}
+ return res.json({success:true,data:updated});
 });
 
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {

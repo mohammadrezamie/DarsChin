@@ -17,4 +17,4 @@ export function preflightMultiCohortPlan(plan:MultiCohortPlan,charts:readonly Cu
 export type MultiCohortPreflight=ReturnType<typeof preflightMultiCohortPlan>;
 
 /** Planning-only record: not a DemandSurvey, and never an open student form. */
-export type MultiCohortDraft=MultiCohortPlan&{id:string;title:string;createdAt:string;updatedAt:string};
+export type MultiCohortDraft=MultiCohortPlan&{id:string;title:string;createdAt:string;updatedAt:string;revision:number};

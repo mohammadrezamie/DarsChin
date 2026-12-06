@@ -225,6 +225,21 @@ describe('department course-demand workflow',()=>{
         const write=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only write failure');});
         try{expect((await save(auth.manager)).status).toBe(503);expect(db.data.demandMultiCohortDrafts).toEqual(savedRows);expect(db.auditLogs).toHaveLength(savedAuditCount);}
         finally{write.mockRestore();}
+        const editPath=draftPath+'/'+saved.body.data.id;
+        const revised={...plan,title:'Synthetic revised plan',expectedRevision:1};
+        const edit=(token:string,body:object)=>request(app).put(editPath).set('Authorization',token).send(body);
+        expect((await edit(auth.student,revised)).status).toBe(403);
+        expect((await edit(auth.outsider,revised)).status).toBe(403);
+        expect((await edit(auth.manager,{...revised,targetTermId:'other-term'})).status).toBe(403);
+        const update=await edit(auth.manager,revised);
+        expect(update.status).toBe(200);
+        expect(update.body.data).toMatchObject({id:saved.body.data.id,title:revised.title,revision:2,createdAt:saved.body.data.createdAt});
+        expect((await edit(auth.manager,revised)).status).toBe(409);
+        const editedRows=structuredClone(db.data.demandMultiCohortDrafts),editedAudits=db.auditLogs.length;
+        const failedUpdate=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only update failure');});
+        try{expect((await edit(auth.manager,{...revised,expectedRevision:2})).status).toBe(503);expect(db.data.demandMultiCohortDrafts).toEqual(editedRows);expect(db.auditLogs).toHaveLength(editedAudits);}
+        finally{failedUpdate.mockRestore();}
+        expect((await list(auth.manager)).body.data).toContainEqual(update.body.data);
       }finally{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(before[2]);}
     }finally{db.data.curricula=db.curricula.filter(row=>row!==second);db.data.curriculumCourses=db.curriculumCourses.filter(row=>row!==assigned);}
   });
