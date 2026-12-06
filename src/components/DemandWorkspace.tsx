@@ -171,6 +171,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const chartReady = Boolean(chartContextId && loadedChartId === chartContextId &&
     loadedChartRevision === detailRevision);
   const availableDemandTrackIds=activeDemandTrackIds(tracks,curriculum?.majorId??'');
+  const newScopeTrackIds=activeDemandTrackIds(tracks,newScope.majorId);
   const availableDemandCourseIds=chartReady && curriculum
     ? demandEligibleCourseIds(assigned,newTrack,courses,availableDemandTrackIds):[];
   const matchingDemandCourseIds=availableDemandCourseIds.filter(id=>{
@@ -795,7 +796,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             </fieldset>
             {user&&newScope.universityId&&newScope.campusId&&newScope.degreeLevelId&&newScope.majorId&&
               <DemandAudiencePreview key={JSON.stringify([user.id,user.demandScopes,detailRevision,newScope.universityId,
-                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope} termId={newTerm} tracks={tracks.filter(t=>availableDemandTrackIds.has(t.id))} onCreated={()=>void refresh()}/>}
+                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope} termId={newTerm} tracks={tracks.filter(t=>newScopeTrackIds.has(t.id))} onCreated={()=>void refresh()}/>}
             <fieldset className="rounded-2xl border border-teal-200 p-3 dark:border-teal-900">
               <legend className="px-2 text-sm font-black text-teal-900 dark:text-teal-200">
                 ۲. انتخاب نسخهٔ چارت و گرایش

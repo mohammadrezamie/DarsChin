@@ -120,8 +120,7 @@ try{
       classification,trackId,suggestedSemester:4,active:true});
   }
   const termId=data.academicTerms.find(t=>t.active)?.id;
-  const alternateYear=data.entryYears.find(y=>y.active&&y.id!==chart.entryYearId)?.id;
-  assert(termId&&alternateYear);
+  assert(termId);
   const preflightYear={id:'browser-demand-preflight-year',year:Math.max(...data.entryYears.map(y=>y.year))+1,active:true};
   const preflightChart={...chart,id:'browser-demand-preflight-chart',entryYearId:preflightYear.id};
   data.entryYears.push(preflightYear);data.curricula.push(preflightChart);
@@ -524,10 +523,11 @@ try{
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
-}catch{
-  // Report only a fixed stage label; do not emit credentials, response bodies,
-  // browser traces, screenshots, fixture content or authorization headers.
-  report.failedStage=stage;console.error('Demand browser check failed at: '+stage);process.exitCode=1;
+}catch(error){
+  // Emit only the assertion class and short message from synthetic QA data.
+  report.failedStage=stage;
+  report.failure=error instanceof Error?{name:error.name,message:error.message.slice(0,240)}:{name:'UnknownError'};
+  console.error('Demand browser check failed at: '+stage+' ('+report.failure.name+')');process.exitCode=1;
 }finally{
   for(const context of contexts)await context.close().catch(()=>{});
   await browser?.close().catch(()=>{});
