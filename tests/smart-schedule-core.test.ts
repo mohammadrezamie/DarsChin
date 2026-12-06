@@ -282,3 +282,33 @@ describe('confirmed credit ceiling for a complete smart proposal', () => {
     }
   });
 });
+
+it('preserves ranking, retained groups and uncertain exams for a wide, bounded search', () => {
+  const weekdays = ['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه'];
+  const chosenCourseIds = Array.from({length:8},(_,i)=>'course-'+i);
+  const two = (n: number) => String(n).padStart(2,'0');
+  const evaluations = chosenCourseIds.flatMap((id,i)=>Array.from({length:18},(_,j)=>({
+    ...mk('g-'+i+'-'+j, id, weekdays[(j+i)%weekdays.length],
+      two(7+i)+':'+two(j%5*5), two(8+i)+':'+two(j%5*3),
+      j%6===0?'2026-04-10 - 08:15:30 - 09:00':j%4===0?'۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰':'2026-04-'+two(11+i)+' '+two(8+j%5)+':00'),
+    units:3, isExtraUnit:false,
+  })));
+  const retained = {...evaluations[0],offeringId:'retained',courseId:'other',startTime:'06:00',endTime:'07:00'};
+  const common = {
+    chosenCourseIds, coursePriorities:[...chosenCourseIds].reverse(), evaluations:[...evaluations,retained],
+    offeringPriorities:Object.fromEntries(chosenCourseIds.map((id,i)=>[id,['g-'+i+'-4','g-'+i+'-11']])),
+    maxDays:3 as const, selectedOfferingIds:[retained.offeringId], academicMaxUnits:28,
+  };
+  const shortest = suggestSmartSchedules({...common,criterion:'fewest-days'});
+  const teachers = suggestSmartSchedules({...common,criterion:'my-teachers'});
+  expect(shortest.approximate && teachers.approximate).toBe(true);
+  expect(shortest.options[0]).toMatchObject({
+    offeringIds:['g-7-12','g-6-13','g-5-4','g-4-0','g-3-12','g-2-13','g-1-14','g-0-0'],
+    days:['شنبه','چهارشنبه'], gapsMinutes:48,
+    unverifiedExamOfferingIds:['g-7-12','g-4-0','g-3-12','g-0-0'],
+  });
+  expect(teachers.options[0]).toMatchObject({
+    offeringIds:['g-7-11','g-6-11','g-5-11','g-4-13','g-3-4','g-2-11','g-1-11','g-0-11'],
+    gapsMinutes:620, preferencePenalty:9, unverifiedExamOfferingIds:[],
+  });
+});
