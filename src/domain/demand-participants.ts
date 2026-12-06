@@ -99,7 +99,7 @@ export function demandGroupParticipants(
   const sortText=(a:string,b:string)=>collator.compare(a,b)||(a<b?-1:a>b?1:0);
   const options=(ids:Iterable<string>,names:ReadonlyMap<string,string>)=>
     [...new Set(ids)].map(id=>({id,label:names.get(id)??id})).sort((a,b)=>sortText(a.label,b.label)||sortText(a.id,b.id));
-  const cohortIds=options(eligible.map(x=>x.response.snapshot.entryYearId),catalog.cohorts);
+  const cohortIds=options(surveys.flatMap(s=>s.entryYearIds),catalog.cohorts);
   const withinCohort=eligible.filter(x=>!filter.cohort||x.response.snapshot.entryYearId===filter.cohort);
   const declaredTracks=options(withinCohort.flatMap(x=>{const id=trackOf(x.response);return id?[id]:[];}),catalog.tracks);
   const search=normalized(filter.query||'');
