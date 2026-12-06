@@ -46,7 +46,7 @@ export function DemandTermAggregate({survey,surveys,courseName,yearLabel}:{surve
    </fieldset>
    <button type="button" className="dc-primary-action min-h-11 rounded-xl border px-4 text-sm font-bold disabled:opacity-50" disabled={!activeIds.length||busy} onClick={()=>void load()}>{busy?'در حال دریافت…':'محاسبه گزارش تجمیعی'}</button>
    {error&&<p role="alert">{error}</p>}
-   {result&&<div className="space-y-3" aria-live="polite">
+   {result&&<div className="space-y-3" aria-live="polite" data-testid="demand-term-aggregate-result">
     <button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold" onClick={exportWorkbook}>دریافت اکسل گزارش تجمیعی</button>
     <div className="grid gap-2 sm:grid-cols-3">{[['دانشجوی یکتا',result.participantCount],['پاسخ فرم‌ها',result.submittedResponseCount],['بدون درس درخواستی',result.withoutRequests]].map(([label,count])=><div key={label} className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800"><p className="text-xs">{label}</p><strong className="text-xl">{n(Number(count))}</strong></div>)}</div>
     <p className="text-xs">تفکیک ورودی بر اساس اطلاعات زمان پاسخ است. اختلاف ورودی در سوابق به‌صورت مستقل نشان داده می‌شود.</p>

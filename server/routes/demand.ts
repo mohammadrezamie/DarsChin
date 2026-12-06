@@ -101,13 +101,18 @@ function surveyChoicesMatchChart(x: SurveyCatalogScope, chart: ReturnType<typeof
     db.curriculumCourses, db.courses, x.trackIds, activeDemandTrackIds(db.tracks,x.majorId));
 }
 
+function hasUniqueDemandTerm(id: string): boolean {
+  // A repeated identity cannot reliably identify the requested academic term.
+  return db.academicTerms.filter(term => term.id === id).length === 1;
+}
+
 // Draft preparation can use an unpublished chart; student-facing publication cannot.
 function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean): string | undefined {
   const validScope = db.universities.some(u => u.id === x.universityId && u.active) &&
     db.campuses.some(c => c.id === x.campusId && c.universityId === x.universityId && c.active) &&
     db.degreeLevels.some(d => d.id === x.degreeLevelId && d.active) &&
     db.majors.some(m => m.id === x.majorId && m.degreeLevelId === x.degreeLevelId && m.active) &&
-    db.academicTerms.some(t => t.id === x.targetTermId);
+    hasUniqueDemandTerm(x.targetTermId);
   if (!validScope || !x.curriculumId) return requireActiveChart
     ? 'انتشار فقط با چارت فعال و نیمسال معتبر همین حوزه ممکن است.'
     : 'حوزه آموزشی، نیمسال یا چارت هدف معتبر نیست.';
@@ -213,7 +218,7 @@ demandRouter.put('/surveys/:id/draft', (req: AuthenticatedRequest, res) => {
     if(!surveyChoicesMatchChart({...survey,courseIds,recommendedMinimumByCourse:minimum},chart))
       return failure(res,400,'درس‌ها یا حدنصاب‌ها با چارت و گرایش این ورودی سازگار نیستند.');
   }
-  if(parsed.data.targetTermId && !db.academicTerms.some(term=>term.id===parsed.data.targetTermId))
+  if(parsed.data.targetTermId && !hasUniqueDemandTerm(parsed.data.targetTermId))
     return failure(res,400,'نیمسال هدف معتبر نیست.');
   const {startsAt,endsAt,...fields}=parsed.data;
   const start=startsAt===undefined?survey.startsAt:startsAt||undefined;
@@ -338,6 +343,7 @@ demandRouter.post('/surveys/:id/aggregate', (req: AuthenticatedRequest,res)=>{
   if(!input.success)return failure(res,400,'فهرست فرم‌های گزارش معتبر نیست.');
   const anchor=getSurvey(req.params.id);
   if(!anchor||!mayManageDemand(req,anchor))return failure(res,403,'گزارش تجمیعی در دسترسی شما نیست.');
+  if(!hasUniqueDemandTerm(anchor.targetTermId))return failure(res,409,'نیمسال گزارش تجمیعی معتبر یا یکتا نیست.');
   const selected=validAggregateSelection(anchor,db.demandSurveys,input.data.surveyIds);
   if(!selected||selected.some(s=>!mayManageDemand(req,s)))return failure(res,403,'گزارش تجمیعی در دسترسی شما نیست.');
   return res.json({success:true,data:aggregateDemand(selected,db.demandResponses)});
