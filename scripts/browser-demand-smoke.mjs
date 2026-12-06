@@ -322,7 +322,13 @@ try{
   await exporterPage.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}).waitFor();
   await exporterPage.getByRole('button',{name:/Synthetic saved cohort plan.*ورودی/}).first().click();
   const groupReport=exporterPage.getByRole('region',{name:'گزارش خصوصی دانشجویان',exact:true});
+  const groupRosterRequest=exporterPage.waitForResponse(r=>new URL(r.url()).pathname.includes('/participants')&&r.request().method()==='POST');
   await groupReport.getByRole('button',{name:'مشاهدهٔ اسامی و درس‌های درخواستی',exact:true}).click();
+  const groupRosterHttp=await groupRosterRequest;
+  const groupRosterPayload=await groupRosterHttp.json();
+  assert.equal(new URL(groupRosterHttp.url()).pathname,'/api/demand/multi-cohort-groups/'+groupId+'/participants','group roster UI must call the group endpoint');
+  assert.equal(groupRosterHttp.status(),200,groupRosterPayload.error||'group roster request failed');
+  assert.equal(groupRosterPayload.data.total,2,JSON.stringify(groupRosterPayload.data));
   await groupReport.getByRole('status').filter({hasText:'2 دانشجو با این فیلترها'}).waitFor();
   await groupReport.getByText('1403123457',{exact:true}).waitFor();
   await groupReport.getByText('1403123458',{exact:true}).waitFor();
