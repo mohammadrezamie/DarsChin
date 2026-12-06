@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { preflightMultiCohortPlan, MAX_MULTI_COHORTS, MAX_MULTI_COHORT_DRAFTS_PER_SCOPE, type MultiCohortDraft } from '../../src/domain/demand-multi-cohort';
+import { aggregateDemand, validAggregateSelection, DEMAND_AGGREGATE_MAX } from '../../src/domain/demand-aggregate';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '../db/database';
@@ -151,6 +153,76 @@ demandRouter.get('/audience-preview', (req: AuthenticatedRequest, res) => {
   if(!activeScope)return failure(res,400,'حوزهٔ آموزشی پیش‌نمایش فعال یا معتبر نیست.');
   return res.json({success:true,data:previewDemandAudience(scope,db.curricula,db.entryYears,
     db.curriculumCourses,db.courses,activeDemandTrackIds(db.tracks,scope.majorId))});
+});
+
+// Read-only preflight: validate every explicit cohort binding before any future write.
+const multiCohortPlanSchema=audienceQuery.extend({
+ targetTermId:identifier,
+ cohorts:z.array(z.object({entryYearId:identifier,curriculumId:identifier,courseIds:z.array(identifier).min(1).max(100),
+ recommendedMinimumByCourse:z.record(z.string(),z.number().int().min(0).max(500))}).strict()).min(2).max(MAX_MULTI_COHORTS)
+}).strict();
+function validateMultiCohortPlan(plan:z.infer<typeof multiCohortPlanSchema>){
+ const activeScope=db.universities.some(u=>u.id===plan.universityId&&u.active)&&
+ db.campuses.some(c=>c.id===plan.campusId&&c.universityId===plan.universityId&&c.active)&&
+ db.degreeLevels.some(d=>d.id===plan.degreeLevelId&&d.active)&&
+ db.majors.some(m=>m.id===plan.majorId&&m.degreeLevelId===plan.degreeLevelId&&m.active);
+ if(!activeScope)return {ok:false,reason:'invalid-scope'} as const;
+ return preflightMultiCohortPlan(plan,db.curricula,db.entryYears,db.curriculumCourses,db.courses,activeDemandTrackIds(db.tracks,plan.majorId),db.academicTerms);
+}
+demandRouter.post('/multi-cohort-preflight',(req:AuthenticatedRequest,res)=>{
+ const parsed=multiCohortPlanSchema.safeParse(req.body);
+ if(!parsed.success)return failure(res,400,'طرح نیازسنجی چندورودی معتبر نیست.');
+ if(!mayManageDemand(req,parsed.data))return failure(res,403,'مدیریت نیازسنجی این حوزه در دسترسی شما نیست.');
+ const data=validateMultiCohortPlan(parsed.data);
+ if(data.ok===false)return failure(res,data.reason==='invalid-scope'?400:409,'چارت، نیمسال، درس‌ها یا حدنصاب یکی از ورودی‌ها معتبر نیست؛ هیچ فرمی ایجاد نشد.');
+ return res.json({success:true,data});
+});
+const draftPlanSchema=multiCohortPlanSchema.extend({title:z.string().trim().min(5).max(160)}).strict();
+const draftListSchema=audienceQuery.extend({targetTermId:identifier}).strict();
+const samePlanScope=(a:MultiCohortDraft,b:z.infer<typeof draftListSchema>)=>a.universityId===b.universityId&&a.campusId===b.campusId&&a.degreeLevelId===b.degreeLevelId&&a.majorId===b.majorId&&a.targetTermId===b.targetTermId;
+demandRouter.get('/multi-cohort-drafts',(req:AuthenticatedRequest,res)=>{
+ const parsed=draftListSchema.safeParse(req.query);
+ if(!parsed.success)return failure(res,400,'حوزه طرح معتبر نیست.');
+ if(!mayManageDemand(req,parsed.data))return failure(res,403,'دسترسی به طرح این حوزه مجاز نیست.');
+ const rows=(db.data.demandMultiCohortDrafts||[]).filter(d=>samePlanScope(d,parsed.data)&&mayManageDemand(req,d));
+ return res.json({success:true,data:rows});
+});
+demandRouter.post('/multi-cohort-drafts',(req:AuthenticatedRequest,res)=>{
+ const parsed=draftPlanSchema.safeParse(req.body);
+ if(!parsed.success)return failure(res,400,'عنوان یا طرح چندورودی معتبر نیست.');
+ const plan=parsed.data;
+ if(!mayManageDemand(req,plan))return failure(res,403,'مدیریت نیازسنجی این حوزه در دسترسی شما نیست.');
+ if(!validateMultiCohortPlan(plan).ok)return failure(res,409,'چارت یا درس‌های طرح تغییر کرده‌اند؛ دوباره بررسی کنید.');
+ const previous=db.data.demandMultiCohortDrafts;
+ const rows=previous||[];
+ if(rows.filter(d=>samePlanScope(d,plan)).length>=MAX_MULTI_COHORT_DRAFTS_PER_SCOPE)return failure(res,409,'سقف طرح‌های ذخیره‌شده این حوزه پر شده است.');
+ const draft:MultiCohortDraft={...plan,id:'demand-plan-'+randomUUID(),createdAt:fresh(),updatedAt:fresh(),revision:1};
+ const auditCount=db.auditLogs.length;
+ db.data.demandMultiCohortDrafts=[...rows,draft];
+ audit(req.user!.id,'DEMAND_MULTI_COHORT_PLAN_CREATED',draft.id);
+ try{db.save();}catch{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(auditCount);return failure(res,503,'طرح ذخیره نشد؛ دوباره تلاش کنید.');}
+ return res.status(201).json({success:true,data:draft});
+});
+
+const revisePlanSchema=draftPlanSchema.extend({expectedRevision:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1)}).strict();
+demandRouter.put('/multi-cohort-drafts/:id',(req:AuthenticatedRequest,res)=>{
+ const parsed=revisePlanSchema.safeParse(req.body);
+ if(!parsed.success)return failure(res,400,'ویرایش طرح چندورودی معتبر نیست.');
+ const {expectedRevision,...plan}=parsed.data;
+ const previous=db.data.demandMultiCohortDrafts;
+ const rows=previous||[];
+ const matching=rows.filter(d=>d.id===req.params.id);
+ const original=matching.length===1?matching[0]:undefined;
+ if(!original||!mayManageDemand(req,original)||!mayManageDemand(req,plan)||!samePlanScope(original,plan))
+   return failure(res,403,'ویرایش این طرح در دسترسی شما نیست.');
+ if((original.revision??1)!==expectedRevision)return failure(res,409,'نسخهٔ جدیدتری از طرح وجود دارد؛ دوباره آن را باز کنید.');
+ if(!validateMultiCohortPlan(plan).ok)return failure(res,409,'چارت یا درس‌های طرح تغییر کرده‌اند؛ دوباره بررسی کنید.');
+ const updated:MultiCohortDraft={...plan,id:original.id,createdAt:original.createdAt,updatedAt:fresh(),revision:expectedRevision+1};
+ const auditCount=db.auditLogs.length;
+ db.data.demandMultiCohortDrafts=rows.map(d=>d===original?updated:d);
+ audit(req.user!.id,'DEMAND_MULTI_COHORT_PLAN_UPDATED',updated.id);
+ try{db.save();}catch{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(auditCount);return failure(res,503,'ویرایش ذخیره نشد؛ نسخه قبلی حفظ شد.');}
+ return res.json({success:true,data:updated});
 });
 
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {
@@ -334,6 +406,18 @@ demandRouter.get('/surveys/:id/report', (req: AuthenticatedRequest, res) => {
   if (!mayManageDemand(req, survey)) return failure(res, 403, 'گزارش این رشته در دسترسی شما نیست.');
   return res.json({ success: true, data: {...summarizeDemand(survey, db.demandResponses),
     dependency:demandDependencyReport(survey,db.curricula,db.curriculumCourses,db.academicRules,db.tracks)} });
+});
+
+// All selected forms must independently pass authorization before any aggregation.
+demandRouter.post('/surveys/:id/aggregate', (req: AuthenticatedRequest,res)=>{
+  const input=z.object({surveyIds:z.array(identifier).min(2).max(DEMAND_AGGREGATE_MAX)}).strict().safeParse(req.body);
+  if(!input.success)return failure(res,400,'فهرست فرم‌های گزارش معتبر نیست.');
+  const anchor=getSurvey(req.params.id);
+  if(!anchor||!mayManageDemand(req,anchor))return failure(res,403,'گزارش تجمیعی در دسترسی شما نیست.');
+  if(!hasUniqueDemandTerm(anchor.targetTermId))return failure(res,409,'نیمسال گزارش تجمیعی معتبر یا یکتا نیست.');
+  const selected=validAggregateSelection(anchor,db.demandSurveys,input.data.surveyIds);
+  if(!selected||selected.some(s=>!mayManageDemand(req,s)))return failure(res,403,'گزارش تجمیعی در دسترسی شما نیست.');
+  return res.json({success:true,data:aggregateDemand(selected,db.demandResponses)});
 });
 
 // Aggregate export for scoped managers; no student names, numbers or row-level records.

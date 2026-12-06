@@ -129,3 +129,25 @@ Issue #287: main acquired a separate participant report while PR #289 was in pro
 ### Integrated participant report search
 
 Explicitly submit name/number search instead of requesting a private report for every keystroke. Clear all filters with one action; selecting a cohort resets a stale track filter. Display the stored response revision time in Tehran time, with the original timestamp in exports. Preserve the current-main ambiguity guard for chart-bound submissions; saved responses remain readable by their owners.
+
+
+## Same-term cross-survey aggregate
+
+Select 2–20 published surveys from one exact term and academic scope. Each form independently requires manager permission. Use the same historical response scope as other reports (including captured chart pin); deduplicate the latest valid response per account and survey and union requested courses across selected forms. Conflicting historical cohort IDs use a separate bucket. No student identity, answer detail, summed threshold or inferred eligible roster. The displayed aggregate can be exported as a local two-sheet RTL XLSX with counts, form/cohort breakdown and literal labels. Read-only; no storage or publication changes. Exact integrated-head tests pending.
+
+
+The cross-survey aggregate also rejects a missing or ambiguous target-term identity. The browser acceptance exercises selection of two same-term synthetic forms, the unique-account count, the separate ambiguous historical cohort, actual XLSX download and removal of stale results on deselection. These checks are pending execution on the integrated head.
+
+
+## Multi-cohort preparation preflight (December 6, 2026)
+
+The owner requires one survey covering selected or all authorized cohorts with different charts. First delivery slice: the manager can choose 2–20 active cohort/chart pairs, choose each cohort's own courses and independent thresholds, and validate the whole general-demand plan against the server catalog and unique target term. No persistence, audit mutation, publication, student eligibility change or new survey schema in this slice. Reject invalid or ambiguous bindings and unauthorized scope; no partial success. Demo uses the same domain validator. Subsequent implementation must introduce explicit per-cohort persisted binding and projection, enforce response choices and historical pins, update catalog reference protections and all reports/exports, and prove atomic lifecycle behavior before enabling publication. Exact-head tests pending.
+
+The preflight browser test selects two distinct active charts and independently sets thresholds, checks catalog isolation, refuses a student request and verifies that the survey list remains unchanged. Fix the result discriminant so the internal chart map is never exposed as a possible successful API response. Invalid numeric entry remains empty and blocks submission. Pending exact-head CI.
+
+
+## Stored multi-cohort planning drafts
+
+A separate optional database collection stores authorized, validated preparation plans with titles and explicit cohort/course/threshold choices. These records are not DemandSurvey records and have no student form, response, reporting or publishing route. The manager lists plans only in the exact selected term and academic scope; saving revalidates the live catalog and writes an audit event atomically, rolling back both on failure. Old databases initialize the collection, and catalog-only restore retains it. Reopening checks the current preview; stale plans are retained and cannot be silently converted. Limit 50 plans per exact scope/term. This slice does not yet support replacing or deleting saved plans or publishing them. Exact-head tests pending.
+
+Stored planning records support optimistic revision checks. Updating the same record requires its current integer revision, unchanged academic scope and term, repeated catalog validation and atomic audit persistence. A stale revision is rejected, not silently overwritten. Reopening and editing the same plan are covered by manager browser acceptance; deletion and publication remain separate.

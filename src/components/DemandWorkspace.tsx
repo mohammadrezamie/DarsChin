@@ -14,6 +14,7 @@ import { DemandFormBuilder } from './DemandFormBuilder';
 import { DemandCourseReport } from './DemandCourseReport';
 import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
+import { DemandTermAggregate } from './DemandTermAggregate';
 import { DemandCapacityPlanner } from './DemandCapacityPlanner';
 import { DemandDependencyPanel } from './DemandDependencyPanel';
 import type { DemandDependencyReport } from '../domain/demand-dependency';
@@ -794,7 +795,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             </fieldset>
             {user&&newScope.universityId&&newScope.campusId&&newScope.degreeLevelId&&newScope.majorId&&
               <DemandAudiencePreview key={JSON.stringify([user.id,user.demandScopes,detailRevision,newScope.universityId,
-                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope}/>}
+                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope} termId={newTerm}/>}
             <fieldset className="rounded-2xl border border-teal-200 p-3 dark:border-teal-900">
               <legend className="px-2 text-sm font-black text-teal-900 dark:text-teal-200">
                 ۲. انتخاب نسخهٔ چارت و گرایش
@@ -1173,6 +1174,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             trackName={id=>tracks.find(t=>t.id===id)?.name||id}/>}
           {visibleReport&&<DemandCapacityPlanner key={'capacity-planner:'+currentDetailKey} survey={survey} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}/>}
+          {visibleReport&&<DemandTermAggregate key={JSON.stringify([user?.id,user?.demandScopes,currentDetailKey])} survey={survey} surveys={surveys.filter(isManagedSurvey)} courseName={id=>courseMap.get(id)?.name||id} yearLabel={id=>String(yearLabel(id))}/>}
           {visibleReport&&<DemandComparison key={'survey-comparison:'+currentDetailKey} survey={survey} surveys={surveys.filter(isManagedSurvey)} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}
             surveyLabel={s=>s.title+' · '+(terms.find(t=>t.id===s.targetTermId)?.name||s.targetTermId)+' · '+s.entryYearIds.map(yearLabel).join('، ')+' · '+(s.trackIds.length?s.trackIds.map(id=>tracks.find(t=>t.id===id)?.name||id).join('، '):'مشترک')}/>}

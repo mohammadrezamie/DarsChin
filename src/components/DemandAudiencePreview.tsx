@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../utils/api';
+import { DemandMultiCohortPreflight } from './DemandMultiCohortPreflight';
 import type { DemandAudienceScope, previewDemandAudience } from '../domain/demand-cohort-charts';
 
 type Preview = ReturnType<typeof previewDemandAudience>;
@@ -10,7 +11,7 @@ const labels = {
   unavailable:'بدون چارت فعالِ یکتا',
 };
 
-export function DemandAudiencePreview({scope}:{scope:DemandAudienceScope}) {
+export function DemandAudiencePreview({scope,termId=''}:{scope:DemandAudienceScope;termId?:string}) {
   const [open,setOpen]=useState(false);
   const [retry,setRetry]=useState(0);
   const [result,setResult]=useState<{data?:Preview;error?:string}>();
@@ -62,6 +63,7 @@ export function DemandAudiencePreview({scope}:{scope:DemandAudienceScope}) {
           </ul>
         </details>}
       </li>)}</ul>}
+      {result?.data&&<DemandMultiCohortPreflight key={JSON.stringify([scope,termId,result.data.cohorts])} scope={scope} termId={termId} cohorts={result.data.cohorts}/>}
     </>}
   </section>;
 }

@@ -2,6 +2,30 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-MULTI-COHORT-PLAN-REVISIONS-20261206: Safe plan editing
+
+PR #309 adds revision-checked replacement of a saved planning record, immutable scope/term, server-side revalidation, rollback, and browser save/reopen/update coverage. A successful edit increments the revision and retains the original ID. No delete or publication. Exact-head tests pending.
+
+## OWN-MULTI-COHORT-PLANS-20261206: Persist preparation plans separately
+
+PR #308 merged at 0b2ba18 after four successful gates. Store planning records separately from live surveys, with scoped list/create, repeated catalog validation, audit and rollback. Reopen in the manager preview. No student access or publishing, no replacement/delete yet. Catalog changes may make a plan stale; revalidation is mandatory. Exact-head tests pending.
+
+## OWN-MULTI-COHORT-PREFLIGHT-QA-20261206: End-to-end preparation validation
+
+Fix the TypeScript result-discriminant errors from 1dc7911. Add manager browser coverage with a dedicated second synthetic chart, independent thresholds and no survey mutation; add demo authorization and invalid-plan tests. Save/publish remains disabled until the per-cohort storage and student projection contract is implemented. No deployment.
+
+## OWN-MULTI-COHORT-PREFLIGHT-20261206: Prepare independent chart choices
+
+After aggregate PR #297 merged as 42db6c2, start the next P0 slice for the existing multi-cohort owner decision: a scoped read-only preflight for 2–20 explicit cohort/chart choices, separate thresholds and unique term identity, with manager UI and synthetic demo. Do not silently widen single-cohort student access. Persistence, publication and integrated tests remain separate. No production deployment.
+
+## OWN-DEMAND-AGGREGATE-BROWSER-20261206: End-to-end workbook acceptance
+
+PR #297 head f90a037 passed all four gates (quality 47603911869, auth 47603911874, demand 47603911856, browser 47603911858). Integrate main 995455e and require a unique target term for cross-survey aggregate. Add browser coverage of two synthetic cohort forms, unique account count, ambiguous cohort bucket, XLSX download, absence of identity/private text and clearing stale results. All current integrated-head gates are still required before merge. No publication or deployment.
+
+## OWN-DEMAND-AGGREGATE-20261206: Same-term cross-survey reporting
+
+PR #297 implements aggregate reporting and XLSX. Integrate current main 000fcf7 (including historical response scope and student projection), correct the year label and API test TypeScript errors, reuse the report scope helper, and export only the displayed authorized aggregate. Keep multi-cohort publication separate. Exact-head tests pending; no deployment.
+
 ## OWN-DEMAND-ROSTER-20261205: Identifiable demand roster
 
 Owner requested individual student course demand with admission cohort and official specialization breakdown. [Issue #287](https://github.com/mohammadrezamie/DarsChin/issues/287), P0. Main received a participant report in parallel with PR #289. The integrated successor extends the existing panel with combined filters, full-result group counts, course drill-down and audited filtered CSV/XLSX. Pending exact-head tests, review and release; no deployment. Multi-cohort creation and cross-survey reporting remain open.
@@ -816,3 +840,8 @@ The owner requested continued development. The previous integration gate passed 
 ## OWN-DEMAND-REPORT-INTEGRATION-20261206: Integrate verified roster with current main
 
 PR #293 has passed all four gates at c9e02ad, including the retried Firefox job. Integrate current main 1aa1245 while preserving its chart-binding ambiguity guard and API regression. Add explicit private roster search, clear-all filters, response timestamp, and browser coverage. No public student identities, production deployment, or multi-cohort publication. Exact integrated-head tests remain required before merge.
+
+
+## OWN-VISUAL-REINTEGRATION-20261206: Preserve the verified demand planning workflow
+
+PR #295 integrates main 7aff855, preserving the term aggregate, multi-cohort preparation and revision-checked saved plans, along with their browser coverage. The prior visual head 978ea07 passed all four gates; exact integrated-head validation and visual approval remain pending. No production deployment.
