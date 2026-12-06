@@ -137,3 +137,8 @@ Select 2–20 published surveys from one exact term and academic scope. Each for
 
 
 The cross-survey aggregate also rejects a missing or ambiguous target-term identity. The browser acceptance exercises selection of two same-term synthetic forms, the unique-account count, the separate ambiguous historical cohort, actual XLSX download and removal of stale results on deselection. These checks are pending execution on the integrated head.
+
+
+## Multi-cohort preparation preflight (December 6, 2026)
+
+The owner requires one survey covering selected or all authorized cohorts with different charts. First delivery slice: the manager can choose 2–20 active cohort/chart pairs, choose each cohort's own courses and independent thresholds, and validate the whole general-demand plan against the server catalog and unique target term. No persistence, audit mutation, publication, student eligibility change or new survey schema in this slice. Reject invalid or ambiguous bindings and unauthorized scope; no partial success. Demo uses the same domain validator. Subsequent implementation must introduce explicit per-cohort persisted binding and projection, enforce response choices and historical pins, update catalog reference protections and all reports/exports, and prove atomic lifecycle behavior before enabling publication. Exact-head tests pending.

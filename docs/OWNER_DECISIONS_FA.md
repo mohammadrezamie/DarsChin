@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-MULTI-COHORT-PREFLIGHT-20261206: Prepare independent chart choices
+
+After aggregate PR #297 merged as 42db6c2, start the next P0 slice for the existing multi-cohort owner decision: a scoped read-only preflight for 2–20 explicit cohort/chart choices, separate thresholds and unique term identity, with manager UI and synthetic demo. Do not silently widen single-cohort student access. Persistence, publication and integrated tests remain separate. No production deployment.
+
 ## OWN-DEMAND-AGGREGATE-BROWSER-20261206: End-to-end workbook acceptance
 
 PR #297 head f90a037 passed all four gates (quality 47603911869, auth 47603911874, demand 47603911856, browser 47603911858). Integrate main 995455e and require a unique target term for cross-survey aggregate. Add browser coverage of two synthetic cohort forms, unique account count, ambiguous cohort bucket, XLSX download, absence of identity/private text and clearing stale results. All current integrated-head gates are still required before merge. No publication or deployment.

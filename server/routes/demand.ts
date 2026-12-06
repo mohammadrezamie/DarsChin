@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { preflightMultiCohortPlan, MAX_MULTI_COHORTS } from '../../src/domain/demand-multi-cohort';
 import { aggregateDemand, validAggregateSelection, DEMAND_AGGREGATE_MAX } from '../../src/domain/demand-aggregate';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -152,6 +153,27 @@ demandRouter.get('/audience-preview', (req: AuthenticatedRequest, res) => {
   if(!activeScope)return failure(res,400,'حوزهٔ آموزشی پیش‌نمایش فعال یا معتبر نیست.');
   return res.json({success:true,data:previewDemandAudience(scope,db.curricula,db.entryYears,
     db.curriculumCourses,db.courses,activeDemandTrackIds(db.tracks,scope.majorId))});
+});
+
+// Read-only preflight: validate every explicit cohort binding before any future write.
+const multiCohortPlanSchema=audienceQuery.extend({
+ targetTermId:identifier,
+ cohorts:z.array(z.object({entryYearId:identifier,curriculumId:identifier,courseIds:z.array(identifier).min(1).max(100),
+ recommendedMinimumByCourse:z.record(z.string(),z.number().int().min(0).max(500))}).strict()).min(2).max(MAX_MULTI_COHORTS)
+}).strict();
+demandRouter.post('/multi-cohort-preflight',(req:AuthenticatedRequest,res)=>{
+ const parsed=multiCohortPlanSchema.safeParse(req.body);
+ if(!parsed.success)return failure(res,400,'طرح نیازسنجی چندورودی معتبر نیست.');
+ const plan=parsed.data;
+ if(!mayManageDemand(req,plan))return failure(res,403,'مدیریت نیازسنجی این حوزه در دسترسی شما نیست.');
+ const activeScope=db.universities.some(u=>u.id===plan.universityId&&u.active)&&
+ db.campuses.some(c=>c.id===plan.campusId&&c.universityId===plan.universityId&&c.active)&&
+ db.degreeLevels.some(d=>d.id===plan.degreeLevelId&&d.active)&&
+ db.majors.some(m=>m.id===plan.majorId&&m.degreeLevelId===plan.degreeLevelId&&m.active);
+ if(!activeScope)return failure(res,400,'حوزه آموزشی معتبر نیست.');
+ const data=preflightMultiCohortPlan(plan,db.curricula,db.entryYears,db.curriculumCourses,db.courses,activeDemandTrackIds(db.tracks,plan.majorId),db.academicTerms);
+ if(!data.ok)return failure(res,409,'چارت، نیمسال، درس‌ها یا حدنصاب یکی از ورودی‌ها معتبر نیست؛ هیچ فرمی ایجاد نشد.');
+ return res.json({success:true,data});
 });
 
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {
