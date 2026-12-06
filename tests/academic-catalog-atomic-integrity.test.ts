@@ -1,14 +1,18 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import request from 'supertest';
 import { db, type DatabaseSchema } from '../server/db/database';
 import { academicRouter } from '../server/routes/academic';
+import { demandRouter } from '../server/routes/demand';
 import { generateToken } from '../server/middleware/auth';
 import type { AcademicRule, Course, StudentAcademicProfile } from '../src/types';
 
 const app = express();
 app.use(express.json());
 app.use('/api/academic', academicRouter);
+app.use('/api/demand', demandRouter);
 const sensitive = 'SYNTHETIC_PRIVATE_PATH:/operator/secrets/.env';
 let previous: DatabaseSchema;
 let rootAuth: string;
@@ -23,7 +27,7 @@ beforeEach(() => {
   const cloned = Object.fromEntries([
     'provinces','universities','campuses','degreeLevels','majors','tracks','entryYears',
     'academicTerms','courses','curricula','studentProfiles','academicRules','courseOfferings',
-    'curriculumCourses','demandSurveys','studentPassedCourses','importRecords'
+    'curriculumCourses','demandSurveys','studentPassedCourses','importRecords','auditLogs'
   ].map(key => [key, structuredClone((previous as unknown as Record<string, unknown>)[key])]));
   db.data = { ...previous, ...cloned };
 });
@@ -43,6 +47,30 @@ const syntheticCourse = (id:string): Course => ({
   id, code:'SYNTHETIC-CAT-'+id, name:'درس آزمایشی مستقل',units:2,
   category:'تخصصی',active:true,
 });
+
+async function draftChoice(course: Course) {
+  const chart=db.curricula.find(c=>c.status==='active'&&db.entryYears.some(y=>y.active&&y.id===c.entryYearId));
+  const term=db.academicTerms[0];
+  if(!chart||!term)throw Error('Missing synthetic chart or term');
+  if(!db.universities.some(u=>u.id===chart.universityId)){
+    db.universities.push({id:chart.universityId,name:'Synthetic university',code:'SYN-U',active:true});
+  }
+  const draft={...chart,id:'synthetic-demand-draft',status:'draft' as const};
+  db.curricula.push(draft);
+  db.courses.push(course);
+  db.curriculumCourses.push({
+    id:'synthetic-demand-choice',curriculumId:draft.id,courseId:course.id,
+    trackId:null,classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true,
+  });
+  const result=await request(app).post('/api/demand/surveys').set('Authorization',rootAuth).send({
+    title:'Synthetic course deactivation survey',description:'',targetTermId:term.id,
+    universityId:draft.universityId,campusId:draft.campusId,degreeLevelId:draft.degreeLevelId,
+    majorId:draft.majorId,curriculumId:draft.id,entryYearIds:[draft.entryYearId],
+    trackIds:[],courseIds:[course.id],recommendedMinimumByCourse:{[course.id]:2},
+  });
+  expect(result.status).toBe(201);
+  return db.demandSurveys.find(s=>s.id===result.body.data.id)!;
+}
 
 describe('academic catalogue validation and irreversible reference protection', () => {
   it('rejects missing or invalid degree, year, term and course payloads before mutation',async()=>{
@@ -91,6 +119,52 @@ describe('academic catalogue validation and irreversible reference protection', 
     const update=await put('/courses/'+course.id,{units:7,isExtraUnit:true});
     spy.mockRestore();notLeaked(update);
     expect(JSON.stringify(db.courses)).toBe(snapshot);
+  });
+
+  it('preserves an authorized draft survey choice when its catalog course is edited',async()=>{
+    const course=syntheticCourse('demand-draft');
+    await draftChoice(course);
+    const dbFile=path.join(process.env.DARSCHYN_DATA_DIR!,'darschyn-db.json');
+    const before=readFileSync(dbFile);
+    const dbBefore=structuredClone(db.data);
+    const save=vi.spyOn(db,'save');
+    const response=await put('/courses/'+course.id,{active:false,name:'Must not partially update'});
+    expect(response.status).toBe(409);
+    expect(response.body.error).toContain('نیازسنجی');
+    expect(db.data).toEqual(dbBefore);
+    expect(readFileSync(dbFile)).toEqual(before);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('protects a valid choice even when a different choice is already stale',async()=>{
+    const course=syntheticCourse('demand-stale-neighbor');
+    const survey=await draftChoice(course);
+    survey.courseIds.push('retired-neighbor');
+    const response=await put('/courses/'+course.id,{active:false});
+    expect(response.status).toBe(409);
+    expect(course.active).toBe(true);
+  });
+
+  it('allows catalog changes that do not invalidate a valid open or draft survey choice',async()=>{
+    const course=syntheticCourse('demand-history');
+    const unrelated=syntheticCourse('demand-unrelated');
+    const survey=await draftChoice(course);
+    db.courses.push(unrelated);
+    expect((await put('/courses/'+unrelated.id,{active:false})).status).toBe(200);
+    expect((await put('/courses/'+course.id,{description:'New description'})).status).toBe(200);
+    course.active=false;
+    expect((await put('/courses/'+course.id,{active:true})).status).toBe(200);
+    survey.status='CLOSED';
+    expect((await put('/courses/'+course.id,{active:false})).status).toBe(200);
+    expect(survey.courseIds).toEqual([course.id]);
+  });
+
+  it('does not freeze a course once its stored draft choice is already unselectable',async()=>{
+    const course=syntheticCourse('demand-unselectable');
+    const survey=await draftChoice(course);
+    db.curriculumCourses.find(x=>x.curriculumId===survey.curriculumId&&x.courseId===course.id)!.active=false;
+    expect((await put('/courses/'+course.id,{active:false})).status).toBe(200);
+    expect(survey.courseIds).toEqual([course.id]);
   });
 
   it('never deletes a course used as a nested prerequisite source',async()=>{

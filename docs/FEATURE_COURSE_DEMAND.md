@@ -108,7 +108,7 @@ In the student survey workspace, refreshing or choosing another form requires co
 
 ## Catalogue restore and survey choices
 
-Restoring a catalogue cannot remove or deactivate a currently valid course choice in an open or draft survey, including by moving its only usable assignment out of the selected track scope. A restore may repair an already unavailable choice without editing saved survey definitions or responses. This check uses the existing single-chart membership rule; it does not enable multi-cohort surveys.
+Restoring a catalogue cannot remove or deactivate a currently valid course choice in an open or draft survey, including by moving its only usable assignment out of the selected track scope. A restore may repair an already unavailable choice without editing saved survey definitions or responses. A direct catalogue edit also refuses to deactivate a currently selectable course on an explicitly bound open or draft survey. Revisit the survey choices before deactivating that course. This check uses the existing single-chart membership rule; it does not enable multi-cohort surveys.
 
 ## General surveys and track electives
 
