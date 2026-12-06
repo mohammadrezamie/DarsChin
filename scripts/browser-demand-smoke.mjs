@@ -313,6 +313,34 @@ try{
   assert.equal((await opened.json()).data.status,'OPEN');
   await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).waitFor({timeout:4000});
   pass('Group stays in the same editor after create and open');
+  stage='discard a delayed group lookup when starting a new plan';
+  const groupPath='/api/demand/multi-cohort-groups/'+groupId;
+  const groupRoute=origin+groupPath;
+  let releaseRead, observedRead, finishedRead;
+  const readGate=new Promise(resolve=>{releaseRead=resolve;});
+  const readObserved=new Promise(resolve=>{observedRead=resolve;});
+  const readFinished=new Promise(resolve=>{finishedRead=resolve;});
+  await admin.route(groupRoute,async route=>{
+    try {
+      const actual=await route.fetch();
+      observedRead(actual.status());
+      await readGate;
+      try { await route.fulfill({response:actual}); }
+      catch { /* The browser may have already cancelled the superseded GET. */ }
+    } finally { finishedRead(); }
+  },{times:1});
+  try {
+    await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
+    assert.equal(await Promise.race([readObserved,delay(5000).then(()=>null)]),200);
+    await preflight.getByRole('button',{name:'شروع طرح جدید',exact:true}).click();
+    releaseRead();
+    await readFinished;
+    await delay(250);
+    assert.equal(await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).count(),0,
+      'A delayed response must not restore lifecycle actions for a cleared plan');
+    assert.equal((await api(manager.token,groupPath)).status,'OPEN','Resetting the editor must not mutate the real group');
+  } finally { releaseRead(); }
+  pass('A stale group response cannot restore actions after starting a new plan');
   stage='project exact cohort and track forms';
   const firstStudentSurveys=await api(first.token,'/api/demand/surveys?view=student');
   const secondStudentSurveys=await api(second.token,'/api/demand/surveys?view=student');
