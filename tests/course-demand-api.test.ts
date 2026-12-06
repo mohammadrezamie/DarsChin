@@ -146,6 +146,46 @@ describe('department course-demand workflow',()=>{
       expect([db.demandSurveys.length,db.auditLogs.length]).toEqual(count);
     }finally{db.data.tracks=db.tracks.filter(row=>row!==track&&row!==duplicate);}
   });
+  it('refuses ambiguous target terms without changing existing survey or audit history',async()=>{
+    const draft=db.demandSurveys.find(row=>row.id===id)!;
+    const term=db.academicTerms.find(row=>row.id===termId)!;
+    const duplicate={...term,name:'Other catalog term',year:term.year+1,active:false};
+    const repaired={...term,id:'test-demand-repaired-term'};
+    const payload={title:'Ambiguous term fixture',targetTermId:termId,universityId:draft.universityId,
+      campusId:draft.campusId,degreeLevelId:draft.degreeLevelId,majorId:draft.majorId,
+      curriculumId:draft.curriculumId,entryYearIds:draft.entryYearIds,courseIds:[courseId]};
+    const create=()=>request(app).post('/api/demand/surveys').set('Authorization',auth.manager).send(payload);
+    const edit=(draftId:string,targetTermId:string)=>request(app).put(`/api/demand/surveys/${draftId}/draft`)
+      .set('Authorization',auth.manager).send({title:'Synthetic term edit',description:'',questions:[],targetTermId});
+    const status=(draftId:string,status:string)=>request(app).put(`/api/demand/surveys/${draftId}/status`)
+      .set('Authorization',auth.manager).send({status});
+    const created=await create();
+    expect(created.status).toBe(201);
+    const draftId=created.body.data.id;
+    createdSurveyIds.push(draftId);
+    db.academicTerms.push(duplicate,repaired);
+    const before=[db.demandSurveys.length,db.auditLogs.length];
+    const original=structuredClone(db.demandSurveys.find(row=>row.id===draftId));
+    try{
+      const invalid=await create();
+      if(invalid.status===201)createdSurveyIds.push(invalid.body.data.id);
+      expect(invalid.status).toBe(400);
+      expect((await edit(draftId,termId)).status).toBe(400);
+      expect((await status(draftId,'OPEN')).status).toBe(409);
+      expect(db.demandSurveys.find(row=>row.id===draftId)).toEqual(original);
+      expect([db.demandSurveys.length,db.auditLogs.length]).toEqual(before);
+      const fixed=await edit(draftId,repaired.id);
+      expect(fixed.status).toBe(200);
+      expect(fixed.body.data.targetTermId).toBe(repaired.id);
+      expect((await status(draftId,'OPEN')).status).toBe(200);
+      db.academicTerms.push({...repaired});
+      expect((await status(draftId,'CLOSED')).status).toBe(200);
+      expect((await status(draftId,'OPEN')).status).toBe(409);
+      expect((await status(draftId,'ARCHIVED')).status).toBe(200);
+    }finally{
+      db.data.academicTerms=db.academicTerms.filter(row=>row!==duplicate&&row.id!==repaired.id);
+    }
+  });
   it('previews each authorized active cohort without publishing or returning student records',async()=>{
     const draft=db.demandSurveys.find(row=>row.id===id)!;
     const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;
