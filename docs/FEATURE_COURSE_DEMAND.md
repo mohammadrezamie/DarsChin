@@ -100,6 +100,8 @@ Managers can prepare a survey draft before its curriculum is active. Opening or 
 
 A survey target must identify exactly one academic term during creation, an explicit target change, or opening and reopening. A missing or duplicate identity cannot be used even if only one of its rows is active. Managers can repair the target on a draft and still close or archive a historical survey; existing submissions are not rewritten.
 
+The manager's term selectors omit all rows sharing an identity. A draft with an unavailable term remains unchanged until the manager explicitly selects a valid replacement and saves. The create wizard does not silently substitute a term invalidated by a later catalog refresh.
+
 ## Draft response-window precision
 
 The draft editor displays dates at local minute precision. Saving other fields does not overwrite unchanged times, including existing seconds or fractions. Changing one bound leaves the other untouched; clearing a populated input explicitly removes that bound. The effective start and end are validated as actual instants.

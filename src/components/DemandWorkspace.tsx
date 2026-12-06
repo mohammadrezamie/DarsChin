@@ -1,5 +1,5 @@
 import { STUDENT_DEMAND_LIST, type StudentDemandSurvey } from '../domain/student-demand-survey';
-import {activeDemandTrackIds,type DemandAssignment} from '../domain/demand-catalog';
+import {activeDemandTrackIds,uniqueDemandTerms,type DemandAssignment} from '../domain/demand-catalog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, ClipboardList, Download, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { apiRequest } from '../utils/api';
@@ -147,6 +147,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [threshold, setThreshold] = useState(15);
 
   const survey = surveys.find(x=>x.id===selectedId);
+  const newTermOptions=terms.filter(term=>term.active!==false);
+  const editTermOptions=terms.filter(term=>term.active!==false||term.id===survey?.targetTermId);
+  const newTermValid=newTermOptions.some(term=>term.id===newTerm);
+  const editTermValid=editTermOptions.some(term=>term.id===editTerm);
   const responseEditable=role==='student'&&studentDemandEditable(survey,windowClock);
   const courseMap = useMemo(()=>new Map(courses.map(c=>[c.id,c])),[courses]);
   const editContextKey=editingSurveyId&&survey?.id===editingSurveyId
@@ -271,7 +275,14 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     // survey detail must be reloaded even if its ID has not changed.
     if (courseResult.success && Array.isArray(courseResult.data)) setCourses(courseResult.data);
     if (meta.success && meta.data) {
-      if (Array.isArray(meta.data.academicTerms)) setTerms(meta.data.academicTerms);
+      if (Array.isArray(meta.data.academicTerms)) {
+        const unique=uniqueDemandTerms(meta.data.academicTerms);
+        setTerms(unique);
+        const available=unique.filter(term=>term.active!==false);
+        setNewTerm(previous=>resetDefaults
+          ? (available.find(term=>term.active===true)??available[0])?.id??''
+          : available.some(term=>term.id===previous)?previous:'');
+      }
       if (Array.isArray(meta.data.entryYears)) setEntryYears(meta.data.entryYears);
       if (Array.isArray(meta.data.tracks)) setTracks(meta.data.tracks);
       if (Array.isArray(meta.data.universities)) setUniversities(meta.data.universities);
@@ -287,9 +298,6 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         setProfile(response.data.profile);
         setStudentNumber(previous => previous || response.data?.profile.studentNumber || '');
       }
-    }
-    if ((resetDefaults || !newTerm) && meta.success && meta.data?.academicTerms?.length) {
-      setNewTerm(meta.data.academicTerms.find(t=>t.active)?.id || meta.data.academicTerms[0].id);
     }
     // A survey must never default to the first chart from an unrelated cohort.
     // The manager explicitly selects all five academic dimensions and a chart version.
@@ -442,7 +450,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   const createSurvey=async()=>{
     if(busy)return;
-    if(!curriculum||!chartReady||!newTerm) {
+    if(!curriculum||!chartReady||!newTermValid) {
       setError('اول حوزهٔ رشته/مقطع/ورودی، چارت و نیمسال هدف را کامل انتخاب کن.');return;
     }
     if(!newCourseIds.length||newCourseIds.some(id=>!availableDemandCourseIds.includes(id))) {
@@ -525,6 +533,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   };
   const saveDraft=async()=>{
     if(!survey||survey.status!=='DRAFT'||editingSurveyId!==survey.id||busy||!editReady)return;
+    if(!editTermValid){setError('یک نیمسال هدف معتبر انتخاب کن.');return;}
     if(!editCourseIds.length||editCourseIds.length>100||editMissingIds.length){
       setError('ابتدا فهرست درس‌های همین چارت را تکمیل کن و درس‌های نامعتبر را حذف کن.');return;
     }
@@ -572,7 +581,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,entryYearId:chart.entryYearId});
     setNewCurriculum(chart.id);
     setNewTrack(target.trackIds[0]||'');
-    setNewTerm(target.targetTermId);
+    setNewTerm(newTermOptions.some(term=>term.id===target.targetTermId)?target.targetTermId:'');
     setNewTitle(target.title+' (نسخه جدید)');
     setNewDescription(target.description);
     setNewQuestions(structuredClone(target.questions||[]));
@@ -841,10 +850,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                     className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700"/>
                 </label>
                 <label className="text-xs font-bold">نیمسال هدف
-                  <select value={newTerm} disabled={busy} onChange={e=>setNewTerm(e.target.value)}
+                  <select value={newTermValid?newTerm:''} disabled={busy} onChange={e=>setNewTerm(e.target.value)}
                     className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700">
                     <option value="">نیمسال هدف را انتخاب کن</option>
-                    {terms.filter(t=>t.active!==false).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+                    {newTermOptions.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
                   </select>
                 </label>
                 <label className="text-xs font-bold">حدنصاب پیشنهادی پیش‌فرض برای هر درس
@@ -922,7 +931,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             <DemandFormBuilder value={newQuestions} onChange={setNewQuestions} disabled={busy}/>
           </div>
           <button type="button"
-            disabled={busy||!curriculum||!chartReady||!newTerm||newTitle.trim().length<5||
+            disabled={busy||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||
               !newCourseIds.length||newCourseIds.length>100||
               newCourseIds.some(id=>!availableDemandCourseIds.includes(id))||
               !parseDemandQuestions(newQuestions).ok}
@@ -1063,9 +1072,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 چارت همین ورودی مبناست؛ افزودن، حذف و تغییر حدنصاب فقط پیش از انتشار ذخیره می‌شود.
               </p>
               <label className="block text-xs font-bold">نیمسال مورد نیازسنجی
-                <select value={editTerm} disabled={busy} onChange={e=>setEditTerm(e.target.value)}
+                <select value={editTermValid?editTerm:''} disabled={busy} onChange={e=>setEditTerm(e.target.value)}
                   className="darschin-field mt-1 min-h-11 w-full">
-                  {terms.filter(t=>t.active!==false||t.id===editTerm).map(term=>
+                  <option value="" disabled>نیمسال هدف معتبر را انتخاب کن</option>
+                  {editTermOptions.map(term=>
                     <option key={term.id} value={term.id}>{term.name}</option>)}
                 </select>
               </label>
@@ -1138,7 +1148,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             <DemandFormBuilder value={editQuestions} onChange={setEditQuestions} disabled={busy}/>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={()=>void saveDraft()}
-                disabled={busy||!editReady||!editTerm||!editCourseIds.length||editCourseIds.length>100||
+                disabled={busy||!editReady||!editTermValid||!editCourseIds.length||editCourseIds.length>100||
                   !!editMissingIds.length||editTitle.trim().length<5||!parseDemandQuestions(editQuestions).ok}
                 className="min-h-11 rounded-xl bg-violet-800 px-4 text-xs font-black text-white disabled:opacity-40">
                 ذخیره تغییرات پیش‌نویس

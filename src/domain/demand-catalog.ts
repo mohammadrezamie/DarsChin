@@ -14,6 +14,13 @@ export function activeDemandTrackIds(tracks:readonly DemandTrack[],majorId:strin
   return active;
 }
 
+/** Exclude every row for a repeated term identity, even an inactive duplicate. */
+export function uniqueDemandTerms<T extends {id:string}>(terms:readonly T[]):T[] {
+  const counts=new Map<string,number>();
+  for(const term of terms)counts.set(term.id,(counts.get(term.id)??0)+1);
+  return terms.filter(term=>counts.get(term.id)===1);
+}
+
 /** Survey choices do not establish enrollment eligibility or major requirements. */
 export function demandAssignmentIsSelectable(
   row:DemandAssignment, trackIds:readonly string[], activeTrackIds:ReadonlySet<string>,
