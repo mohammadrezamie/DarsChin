@@ -14,7 +14,7 @@ describe('the selected multi-cohort group owns its lifecycle controls', () => {
     let firstSignal!: AbortSignal;
     const first = lookup.read('group-A', signal => {
       firstSignal = signal;
-      return new Promise(resolve => { finish = resolve; });
+      return new Promise<{id:string}>(resolve => { finish = resolve; });
     });
     const latest = lookup.read('group-B', async () => ({id:'group-B'}));
     expect(firstSignal.aborted).toBe(true);
