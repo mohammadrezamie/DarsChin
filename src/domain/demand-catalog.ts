@@ -1,4 +1,4 @@
-import type { CourseClassification } from '../types';
+import type { Course, CourseClassification } from '../types';
 
 export type DemandAssignment = {courseId:string;active?:boolean;trackId?:string|null;classification?:CourseClassification};
 type DemandTrack = {id:string;majorId?:string;active?:boolean};
@@ -31,4 +31,11 @@ export function demandChartCourseIds(
     }
   }
   return available;
+}
+
+/** A course is selectable only when its catalog identity is unique and active. */
+export function uniqueActiveDemandCourses(courses: readonly Pick<Course,'id'|'active'>[]): ReadonlyMap<string,boolean> {
+  const byId=new Map<string,boolean>();
+  for(const course of courses)byId.set(course.id, !byId.has(course.id)&&course.active===true);
+  return byId;
 }
