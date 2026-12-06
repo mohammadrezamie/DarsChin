@@ -3,6 +3,7 @@ import {resolveDemandCohortCharts,demandChoicesMatchCohortCharts,type DemandAudi
 import type {DemandAssignment} from './demand-catalog';
 
 export const MAX_MULTI_COHORTS=20;
+export const MAX_MULTI_COHORT_DRAFTS_PER_SCOPE=50;
 export type MultiCohortChoice={entryYearId:string;curriculumId:string;courseIds:string[];recommendedMinimumByCourse:Record<string,number>};
 export type MultiCohortPlan=DemandAudienceScope&{targetTermId:string;cohorts:MultiCohortChoice[]};
 export function preflightMultiCohortPlan(plan:MultiCohortPlan,charts:readonly Curriculum[],years:readonly Pick<EntryYear,'id'|'active'>[],assignments:readonly (DemandAssignment&{curriculumId:string})[],courses:readonly Pick<Course,'id'|'active'>[],tracks:ReadonlySet<string>,terms:readonly {id:string}[]){
@@ -14,3 +15,6 @@ export function preflightMultiCohortPlan(plan:MultiCohortPlan,charts:readonly Cu
  return {ok:true,cohorts:plan.cohorts.map(c=>({entryYearId:c.entryYearId,curriculumId:c.curriculumId,courseCount:c.courseIds.length})),uniqueCourseCount:new Set(plan.cohorts.flatMap(c=>c.courseIds)).size} as const;
 }
 export type MultiCohortPreflight=ReturnType<typeof preflightMultiCohortPlan>;
+
+/** Planning-only record: not a DemandSurvey, and never an open student form. */
+export type MultiCohortDraft=MultiCohortPlan&{id:string;title:string;createdAt:string;updatedAt:string};

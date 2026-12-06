@@ -11,6 +11,7 @@ import { assertExistingDatabasePresent, readPersistedJson, writeDurableJson } fr
 import { resolveBootstrapRoot } from './root-identity';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { prepareCatalogRestore } from './catalog-restore';
+import type { MultiCohortDraft } from '../../src/domain/demand-multi-cohort';
 import {
   User,
   University,
@@ -73,6 +74,7 @@ export interface DatabaseSchema {
   studentPassedCourses: StudentPassedCourse[];
   studentPlans?: StudentPlan[];
   demandSurveys: DemandSurvey[];
+  demandMultiCohortDrafts?: MultiCohortDraft[];
   demandResponses: DemandResponse[];
   importBatches: ImportBatch[];
   importRecords: ImportRecord[];
@@ -100,6 +102,7 @@ const DB_FILE = path.join(DATA_DIR, 'darschyn-db.json');
  */
 export function ensureReviewCollections(data: Partial<DatabaseSchema>): void {
   if (!Array.isArray(data.demandSurveys)) data.demandSurveys = [];
+  if (!Array.isArray(data.demandMultiCohortDrafts)) data.demandMultiCohortDrafts = [];
   if (!Array.isArray(data.smsHistory)) data.smsHistory = [];
   if (!Array.isArray(data.demandResponses)) data.demandResponses = [];
   if (!Array.isArray(data.importBatches)) data.importBatches = [];
@@ -134,6 +137,7 @@ export class LocalDatabase {
     studentProfiles: [],
     studentPassedCourses: [],
     demandSurveys: [],
+    demandMultiCohortDrafts: [],
     demandResponses: [],
     importBatches: [],
     importRecords: [],

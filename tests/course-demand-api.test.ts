@@ -207,6 +207,25 @@ describe('department course-demand workflow',()=>{
       expect((await run(auth.manager,{...plan,cohorts:[plan.cohorts[0],plan.cohorts[0]]})).status).toBe(409);
       expect((await run(auth.manager,{...plan,targetTermId:'missing-term'})).status).toBe(409);
       expect([db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length]).toEqual(before);
+      const previous=db.data.demandMultiCohortDrafts;
+      const draftPath='/api/demand/multi-cohort-drafts';
+      const save=(token:string)=>request(app).post(draftPath).set('Authorization',token).send({...plan,title:'Synthetic saved multi-cohort plan'});
+      const query={universityId:plan.universityId,campusId:plan.campusId,degreeLevelId:plan.degreeLevelId,majorId:plan.majorId,targetTermId:plan.targetTermId};
+      const list=(token:string)=>request(app).get(draftPath).query(query).set('Authorization',token);
+      try{
+        expect((await save(auth.student)).status).toBe(403);
+        expect((await list(auth.outsider)).status).toBe(403);
+        const saved=await save(auth.manager);expect(saved.status).toBe(201);
+        expect(saved.body.data.cohorts).toEqual(plan.cohorts);
+        expect((await list(auth.manager)).body.data).toContainEqual(saved.body.data);
+        expect((await list(auth.student)).status).toBe(403);
+        expect(db.demandSurveys.some(s=>s.id===saved.body.data.id)).toBe(false);
+        const savedRows=structuredClone(db.data.demandMultiCohortDrafts);
+        const savedAuditCount=db.auditLogs.length;
+        const write=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only write failure');});
+        try{expect((await save(auth.manager)).status).toBe(503);expect(db.data.demandMultiCohortDrafts).toEqual(savedRows);expect(db.auditLogs).toHaveLength(savedAuditCount);}
+        finally{write.mockRestore();}
+      }finally{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(before[2]);}
     }finally{db.data.curricula=db.curricula.filter(row=>row!==second);db.data.curriculumCourses=db.curriculumCourses.filter(row=>row!==assigned);}
   });
   it('previews each authorized active cohort without publishing or returning student records',async()=>{

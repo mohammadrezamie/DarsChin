@@ -1,17 +1,46 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {apiRequest} from '../utils/api';
 import type {DemandAudienceScope,previewDemandAudience} from '../domain/demand-cohort-charts';
-import {MAX_MULTI_COHORTS,type MultiCohortChoice,type MultiCohortPreflight} from '../domain/demand-multi-cohort';
+import {MAX_MULTI_COHORTS,type MultiCohortChoice,type MultiCohortPreflight,type MultiCohortDraft} from '../domain/demand-multi-cohort';
 
 export function DemandMultiCohortPreflight({scope,termId,cohorts}:{scope:DemandAudienceScope;termId:string;cohorts:ReturnType<typeof previewDemandAudience>['cohorts']}){
  const ready=cohorts.filter(c=>c.status==='ready'&&c.chartId);
  const [selected,setSelected]=useState<MultiCohortChoice[]>([]);
  const [result,setResult]=useState<{key:string;data?:MultiCohortPreflight;error?:string}>();
  const [busy,setBusy]=useState(false);
+ const [title,setTitle]=useState('');
+ const [drafts,setDrafts]=useState<MultiCohortDraft[]>([]);
+ const [listError,setListError]=useState('');
+ const [saveMessage,setSaveMessage]=useState('');
+ const [listRevision,setListRevision]=useState(0);
  const request=useRef<AbortController|null>(null);
  const key=JSON.stringify([scope.universityId,scope.campusId,scope.degreeLevelId,scope.majorId,termId,selected]);
  useEffect(()=>{request.current?.abort();setBusy(false);return()=>request.current?.abort();},[key]);
  const visible=result?.key===key?result:undefined;
+ useEffect(()=>{
+  if(!termId)return;
+  const controller=new AbortController();
+  const params=new URLSearchParams({universityId:scope.universityId,campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId,targetTermId:termId});
+  setListError('');
+  void (async()=>{try{const r=await apiRequest<MultiCohortDraft[]>('/api/demand/multi-cohort-drafts?'+params,{signal:controller.signal});
+    if(!controller.signal.aborted){if(r.success&&Array.isArray(r.data))setDrafts(r.data);else setListError(r.error||'طرح‌های ذخیره‌شده دریافت نشدند.');}
+  }catch{if(!controller.signal.aborted)setListError('طرح‌های ذخیره‌شده دریافت نشدند.');}})();
+  return()=>controller.abort();
+ },[scope.universityId,scope.campusId,scope.degreeLevelId,scope.majorId,termId,listRevision]);
+ const save=async()=>{
+  if(!visible?.data?.ok||title.trim().length<5||busy)return;
+  request.current?.abort();const controller=new AbortController();request.current=controller;setBusy(true);setSaveMessage('');
+  try{
+   const r=await apiRequest<MultiCohortDraft>('/api/demand/multi-cohort-drafts',{method:'POST',body:JSON.stringify({universityId:scope.universityId,campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId,targetTermId:termId,cohorts:selected,title:title.trim()}),signal:controller.signal});
+   if(!controller.signal.aborted){setSaveMessage(r.success&&r.data?'طرح ذخیره شد؛ هنوز منتشر نشده است.':r.error||'طرح ذخیره نشد.');if(r.success&&r.data)setListRevision(n=>n+1);}
+  }catch{if(!controller.signal.aborted)setSaveMessage('طرح ذخیره نشد؛ فهرست را دوباره بررسی کنید.');}
+  finally{if(!controller.signal.aborted)setBusy(false);}
+ };
+ const restore=(draft:MultiCohortDraft)=>{
+  const valid=draft.cohorts.every(c=>ready.some(row=>row.entryYearId===c.entryYearId&&row.chartId===c.curriculumId&&c.courseIds.every(id=>row.courses.some(course=>course.id===id))));
+  if(!valid){setSaveMessage('چارت یا درس‌های این طرح تغییر کرده‌اند؛ طرح قبلی حفظ شده است.');return;}
+  request.current?.abort();setTitle(draft.title);setSelected(structuredClone(draft.cohorts));setResult(undefined);setSaveMessage('طرح بازیابی شد؛ برای استفاده دوباره اعتبارسنجی کنید.');
+ };
  const update=(id:string,fn:(c:MultiCohortChoice)=>MultiCohortChoice)=>setSelected(old=>old.map(c=>c.entryYearId===id?fn(c):c));
  const run=async()=>{
   request.current?.abort();const controller=new AbortController();request.current=controller;setBusy(true);setResult(undefined);
@@ -23,7 +52,9 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts}:{scope:DemandA
  };
  return <section aria-label="اعتبارسنجی طرح چندورودی" className="space-y-3 rounded-xl border p-3">
   <h4 className="font-bold">آماده‌سازی طرح نیازسنجی چندورودی</h4>
-  <p className="text-sm leading-6">برای هر ورودی درس‌های همان چارت و حدنصاب مستقل را مشخص کنید. این مرحله فقط اعتبارسنجی است؛ هنوز فرم ذخیره یا منتشر نمی‌شود. دامنهٔ این ابزار نیازسنجی عمومی است.</p>
+  <p className="text-sm leading-6">برای هر ورودی درس‌های همان چارت و حدنصاب مستقل را مشخص کنید. طرح می‌تواند ذخیره شود؛ هنوز هیچ فرم دانشجویی ایجاد یا منتشر نمی‌شود. دامنهٔ این ابزار نیازسنجی عمومی است.</p>
+  {listError&&<p role="alert">{listError}</p>}
+  {!!drafts.length&&<div className="space-y-2"><h5 className="font-bold">طرح‌های ذخیره‌شده</h5>{drafts.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"><span className="min-w-0 break-words">{d.title} · {d.cohorts.length.toLocaleString('fa-IR')} ورودی</span><button type="button" className="min-h-11 rounded-lg border px-3 text-sm" disabled={busy} onClick={()=>restore(d)}>بازکردن طرح</button></div>)}</div>}
   {ready.length<2?<p className="text-sm">حداقل دو چارت فعال با درس قابل انتخاب لازم است.</p>:ready.map(row=>{
    const choice=selected.find(c=>c.entryYearId===row.entryYearId);
    return <div key={row.entryYearId} data-testid={"multi-cohort-choice-"+row.entryYearId} className="min-w-0 rounded-lg border p-2">
@@ -41,6 +72,8 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts}:{scope:DemandA
   })}
   <button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" disabled={!termId||selected.length<2||selected.some(c=>!c.courseIds.length||Object.values(c.recommendedMinimumByCourse).some(n=>!Number.isInteger(n)||n<0||n>500))||busy} onClick={()=>void run()}>{busy?'در حال بررسی…':'اعتبارسنجی طرح چندورودی'}</button>
   {visible?.error&&<p role="alert">{visible.error}</p>}
+  {visible?.data?.ok&&<div className="space-y-2"><label className="block text-sm">عنوان طرح<input value={title} maxLength={160} onChange={e=>setTitle(e.target.value)} className="darschin-field mt-1 min-h-11"/></label><button type="button" disabled={busy||title.trim().length<5} className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" onClick={()=>void save()}>ذخیره طرح چندورودی</button></div>}
+  {saveMessage&&<p className="text-sm" aria-live="polite">{saveMessage}</p>}
   {visible?.data?.ok&&<p role="status">طرح {visible.data.cohorts.length.toLocaleString('fa-IR')} ورودی و {visible.data.uniqueCourseCount.toLocaleString('fa-IR')} درس یکتا معتبر است؛ هنوز هیچ فرمی ایجاد نشده است.</p>}
  </section>;
 }
