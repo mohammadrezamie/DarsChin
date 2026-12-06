@@ -244,3 +244,41 @@ describe('eligibility of saved groups that the suggestion would keep', () => {
     expect(proposal.options.map(option => option.offeringIds)).toEqual([['math-a', 'physics-a']]);
   });
 });
+
+describe('confirmed credit ceiling for a complete smart proposal', () => {
+  const withUnits = (row: CourseEligibilityResult, units: number, isExtraUnit = false) => ({ ...row, units, isExtraUnit });
+  const retained = withUnits(mk('kept-credit', 'seminar', 'چهارشنبه', '10:00', '11:00'), 2);
+  const oldMath = withUnits(mk('old-math', 'math', 'شنبه', '14:00', '15:00'), 3);
+  const args = {
+    ...base,
+    evaluations: [retained, withUnits(m1, 3), withUnits(p1, 4), oldMath],
+    selectedOfferingIds: [retained.offeringId, oldMath.offeringId],
+    academicMaxUnits: 8,
+  };
+  it('counts retained courses and one group per chosen course, and withholds an over-limit option', () => {
+    const result = suggestSmartSchedules(args);
+    expect(result.creditLimitBlock).toEqual({ totalUnits: 9, maxUnits: 8 });
+    expect(result.options).toEqual([]);
+  });
+  it('allows the exact limit, without counting replaced sections twice', () => {
+    const result = suggestSmartSchedules({ ...args, academicMaxUnits: 9 });
+    expect(result.creditLimitBlock).toBeNull();
+    expect(result.options.length).toBeGreaterThan(0);
+  });
+  it('uses only explicit extra-unit flags, and never invents missing or inconsistent course facts', () => {
+    for (const evaluations of [
+      [withUnits(retained, 2, true), withUnits(m1, 3), withUnits(p1, 4), oldMath],
+      [{ ...retained, isExtraUnit: undefined }, withUnits(m1, 3), withUnits(p1, 4), oldMath],
+      [retained, withUnits(m1, 3), withUnits(m2, 1), withUnits(p1, 4), oldMath],
+    ]) {
+      const result = suggestSmartSchedules({ ...args, evaluations });
+      expect(result.creditLimitBlock).toBeNull();
+      expect(result.options.length).toBeGreaterThan(0);
+    }
+    for (const academicMaxUnits of [null, 0, NaN, -1, Infinity, '8']) {
+      const result = suggestSmartSchedules({ ...args, academicMaxUnits: academicMaxUnits as number | null });
+      expect(result.creditLimitBlock).toBeNull();
+      expect(result.options.length).toBeGreaterThan(0);
+    }
+  });
+});

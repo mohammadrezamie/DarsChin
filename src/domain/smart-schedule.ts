@@ -30,6 +30,7 @@ export interface SmartScheduleOutcome {
   unverifiedSavedOfferingIds: string[];
   duplicateRetainedCourseIds: string[];
   ineligibleRetainedOfferings: Array<{ offeringId: string; courseName: string; reason: RetainedEligibilityBlock }>;
+  creditLimitBlock: { totalUnits: number; maxUnits: number } | null;
   approximate: boolean;
   retainedTimingsToVerify: Array<{ offeringId: string; courseName: string; classTime: boolean; examTime: boolean }>;
 }
@@ -66,6 +67,15 @@ function compareQuality(a:ScheduleRank,b:ScheduleRank,criterion:ScheduleCriterio
     : preferenceDifference*300+dayDifference*130+gapDifference/4;
 }
 
+// Only enforce the preview ceiling when the current report supplies explicit,
+// consistent credit facts for every group that could represent this course.
+function confirmedCountedUnits(rows: readonly CourseEligibilityResult[]): number | null {
+  const first = rows[0];
+  if (!first || typeof first.isExtraUnit !== 'boolean' || !Number.isFinite(first.units) || first.units < 0 ||
+      rows.some(row => row.units !== first.units || row.isExtraUnit !== first.isExtraUnit)) return null;
+  return first.isExtraUnit ? 0 : first.units;
+}
+
 /** Bounded search; no auto enrollment and no fabricated teacher scores/times. */
 export function suggestSmartSchedules(args:{
   chosenCourseIds:readonly string[];
@@ -76,9 +86,10 @@ export function suggestSmartSchedules(args:{
   criterion:ScheduleCriterion;
   selectedOfferingIds?:readonly string[];
   beamWidth?:number;
+  academicMaxUnits?: number | null;
 }):SmartScheduleOutcome {
   const chosen=orderedChosenCourses(args.chosenCourseIds,args.coursePriorities);
-  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],retainedClashCourseIds:[],retainedConflicts:[],unverifiedSavedOfferingIds:[],duplicateRetainedCourseIds:[],ineligibleRetainedOfferings:[],approximate:false,retainedTimingsToVerify:[]};
+  const result:SmartScheduleOutcome={options:[],missingCourseIds:[],unverifiedTimeCourseIds:[],retainedClashCourseIds:[],retainedConflicts:[],unverifiedSavedOfferingIds:[],duplicateRetainedCourseIds:[],ineligibleRetainedOfferings:[],creditLimitBlock:null,approximate:false,retainedTimingsToVerify:[]};
   if(!chosen.length)return result;
   const chosenIds = new Set(chosen);
   const selectedIds = new Set(args.selectedOfferingIds);
@@ -133,6 +144,22 @@ export function suggestSmartSchedules(args:{
     return {courseId,verified:compatible,preference};
   });
   if(result.missingCourseIds.length||result.unverifiedTimeCourseIds.length||result.retainedClashCourseIds.length)return result;
+  const maxUnits = args.academicMaxUnits;
+  if (typeof maxUnits === 'number' && Number.isFinite(maxUnits) && maxUnits > 0) {
+    // All complete options have one group per chosen course and keep the same
+    // out-of-wishlist rows. Swapping sections does not add another course.
+    const counts = [
+      ...retainedRows.map(row => confirmedCountedUnits([row])),
+      ...groups.map(group => confirmedCountedUnits(group.verified)),
+    ];
+    if (counts.every(count => count !== null)) {
+      const totalUnits = counts.reduce((total, count) => total + count, 0);
+      if (Number.isFinite(totalUnits) && totalUnits > maxUnits) {
+        result.creditLimitBlock = { totalUnits, maxUnits };
+        return result;
+      }
+    }
+  }
   groups.sort((a,b)=>a.verified.length-b.verified.length);
   type State={offerings:CourseEligibilityResult[];days:Array<(typeof CLASS_WEEKDAYS)[number]>;penalty:number;gaps:number};
   let states:State[]=[{offerings:[],days:[],penalty:0,gaps:0}];

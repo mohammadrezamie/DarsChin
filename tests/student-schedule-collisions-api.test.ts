@@ -337,6 +337,41 @@ describe('credit ceiling uses the resulting active-term groups', () => {
     expect(JSON.stringify(db.studentPlans)).toBe(original);
   });
 
+  it('matches the bulk save ceiling using the current eligibility report and explicit exemptions', async () => {
+    constrainCredits(2);
+    const retained = syntheticPrefix + 'alpha', proposed = syntheticPrefix + 'beta-alternative';
+    const ids = [retained, proposed];
+    expect((await authReq('put', '/plan').send({ selectedOfferingIds: [retained] })).status).toBe(200);
+    const snapshot = JSON.stringify(db.studentPlans);
+    const fromCurrentReport = async () => {
+      const response = await request(app).post('/api/eligibility/evaluate').set('Authorization', auth)
+        .send({ plannedCourseIds: [retained] });
+      expect(response.status).toBe(200);
+      const { report, academicLimits } = response.body.data;
+      expect(academicLimits.effectiveMaxUnits).toBe(2);
+      return suggestSmartSchedules({
+        evaluations: report.results, academicMaxUnits: academicLimits.effectiveMaxUnits,
+        chosenCourseIds: [syntheticPrefix + 'beta'], selectedOfferingIds: [retained],
+        coursePriorities: [], offeringPriorities: {}, maxDays: 2, criterion: 'fewest-days',
+      });
+    };
+    const blocked = await fromCurrentReport();
+    expect(blocked.creditLimitBlock).toEqual({ totalUnits: 4, maxUnits: 2 });
+    expect(blocked.options).toEqual([]);
+    const rejected = await authReq('put', '/plan').send({ selectedOfferingIds: ids });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.error).toContain('سقف');
+    expect(JSON.stringify(db.studentPlans)).toBe(snapshot);
+
+    db.data.courses = db.data.courses.map(course =>
+      course.id === syntheticPrefix + 'beta' ? { ...course, isExtraUnit: true } : course);
+    const allowed = await fromCurrentReport();
+    expect(allowed.creditLimitBlock).toBeNull();
+    expect(allowed.options.map(option => option.offeringIds)).toEqual([[proposed]]);
+    expect((await authReq('put', '/plan').send({ selectedOfferingIds: ids })).status).toBe(200);
+    expect(db.studentPlans[0].selectedOfferingIds).toEqual(ids);
+  });
+
   it('allows a section swap at the cap and preserves fallback priority', async () => {
     constrainCredits(2);
     expect((await add('beta')).status).toBe(200);
