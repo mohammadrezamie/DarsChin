@@ -318,6 +318,11 @@ export interface DemandSurvey {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /** Internal membership for an atomically published multi-cohort form group. */
+  multiCohortGroupId?: string;
+  multiCohortGroupTitle?: string;
+  multiCohortGroupSize?: number;
+  multiCohortGroupIndex?: number;
 }
 
 export interface DemandResponse {

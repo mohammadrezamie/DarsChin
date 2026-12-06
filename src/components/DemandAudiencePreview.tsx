@@ -11,7 +11,7 @@ const labels = {
   unavailable:'بدون چارت فعالِ یکتا',
 };
 
-export function DemandAudiencePreview({scope,termId=''}:{scope:DemandAudienceScope;termId?:string}) {
+export function DemandAudiencePreview({scope,termId='',tracks=[],onCreated}:{scope:DemandAudienceScope;termId?:string;tracks?:{id:string;name:string}[];onCreated?:()=>void}) {
   const [open,setOpen]=useState(false);
   const [retry,setRetry]=useState(0);
   const [result,setResult]=useState<{data?:Preview;error?:string}>();
@@ -63,7 +63,7 @@ export function DemandAudiencePreview({scope,termId=''}:{scope:DemandAudienceSco
           </ul>
         </details>}
       </li>)}</ul>}
-      {result?.data&&<DemandMultiCohortPreflight key={JSON.stringify([scope,termId,result.data.cohorts])} scope={scope} termId={termId} cohorts={result.data.cohorts}/>}
+      {result?.data&&<DemandMultiCohortPreflight key={JSON.stringify([scope,termId,result.data.cohorts])} scope={scope} termId={termId} cohorts={result.data.cohorts} tracks={tracks} onCreated={onCreated}/>}
     </>}
   </section>;
 }

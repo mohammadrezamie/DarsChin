@@ -792,3 +792,13 @@ The owner requested continued development. The previous integration gate passed 
 ## OWN-DEMAND-REPORT-INTEGRATION-20261206: Integrate verified roster with current main
 
 PR #293 has passed all four gates at c9e02ad, including the retried Firefox job. Integrate current main 1aa1245 while preserving its chart-binding ambiguity guard and API regression. Add explicit private roster search, clear-all filters, response timestamp, and browser coverage. No public student identities, production deployment, or multi-cohort publication. Exact integrated-head tests remain required before merge.
+
+
+## OWN-MULTI-COHORT-PUBLISH-20261206: Atomic group publication
+
+A saved plan is materialized into ordinary single-cohort survey records sharing one internal group identity. Each child freezes the exact chart, per-cohort course list, thresholds and optional track scope. Group creation and open/close are atomic; individual child lifecycle actions are hidden. Student eligibility is unchanged and students receive only their exact entry-year/track child form. Existing private participant reports and unique-account same-term aggregate are reused. Exact-head tests required; no production deployment.
+
+
+## OWN-MULTI-COHORT-GROUP-INTEGRITY-20261206: Guard group lifecycle and private roster
+
+On PR #310, the previous head ebd3949 passed quality, authentication and preview gates but failed the multi-user browser gate. The synthetic report recorded 403 instead of 200 in the group flow; the fixture had requested the identifying participant roster with its management-only account. Preserve the denial and verify the roster with the existing demand.export account. Also block direct individual member edits/status changes in server and demo, require unique group membership and block group creation while the editor has unsaved changes. No production deployment. Exact-head validation pending.
