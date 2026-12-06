@@ -169,8 +169,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   // previous academic relationships: the revision must also match.
   const chartReady = Boolean(chartContextId && loadedChartId === chartContextId &&
     loadedChartRevision === detailRevision);
+  const availableDemandTrackIds=activeDemandTrackIds(tracks,curriculum?.majorId??'');
   const availableDemandCourseIds=chartReady && curriculum
-    ? demandEligibleCourseIds(assigned,newTrack,courses,activeDemandTrackIds(tracks,curriculum.majorId)):[];
+    ? demandEligibleCourseIds(assigned,newTrack,courses,availableDemandTrackIds):[];
   const matchingDemandCourseIds=availableDemandCourseIds.filter(id=>{
     const search=courseSearch.trim().toLocaleLowerCase('fa');
     const course=courseMap.get(id);
@@ -814,7 +815,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                     onChange={e=>{setNewTrack(e.target.value);setNewCourseIds([]);setThresholdByCourse({});}}
                     className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-2 text-xs dark:border-slate-700">
                     <option value="">تمام ورودی (دروس مشترک و اختیاری گرایش‌های فعال)</option>
-                    {tracks.filter(t=>t.active!==false&&t.majorId===curriculum?.majorId).map(t=>
+                    {tracks.filter(t=>availableDemandTrackIds.has(t.id)).map(t=>
                       <option key={t.id} value={t.id}>فقط گرایش {t.name}</option>)}
                   </select>
                 </label>

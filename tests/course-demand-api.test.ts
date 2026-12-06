@@ -120,6 +120,32 @@ describe('department course-demand workflow',()=>{
       db.data.curricula=db.curricula.filter(row=>row!==duplicate);
     }
   });
+  it('rejects a scoped draft or publication when a track identity is ambiguous across majors',async()=>{
+    const chart=db.curricula.find(c=>c.id==='test-demand-curriculum')!;
+    const track={id:'test-demand-track-identity',majorId:chart.majorId,name:'Test track',code:'TT',active:true};
+    const duplicate={...track,majorId:'other-major',active:false};
+    const payload={title:'Unique track fixture',targetTermId:termId,universityId:chart.universityId,
+      campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,
+      curriculumId:chart.id,entryYearIds:[chart.entryYearId],trackIds:[track.id],courseIds:[courseId]};
+    db.tracks.push(track);
+    const create=()=>request(app).post('/api/demand/surveys').set('Authorization',auth.manager).send(payload);
+    try{
+      const draft=await create();
+      expect(draft.status).toBe(201);
+      const draftId=draft.body.data.id;
+      createdSurveyIds.push(draftId);
+      db.tracks.push(duplicate);
+      const count=[db.demandSurveys.length,db.auditLogs.length];
+      const invalid=await create();
+      if(invalid.status===201)createdSurveyIds.push(invalid.body.data.id);
+      expect(invalid.status).toBe(400);
+      const opened=await request(app).put(`/api/demand/surveys/${draftId}/status`)
+        .set('Authorization',auth.manager).send({status:'OPEN'});
+      expect(opened.status).toBe(409);
+      expect(db.demandSurveys.find(row=>row.id===draftId)?.status).toBe('DRAFT');
+      expect([db.demandSurveys.length,db.auditLogs.length]).toEqual(count);
+    }finally{db.data.tracks=db.tracks.filter(row=>row!==track&&row!==duplicate);}
+  });
   it('previews each authorized active cohort without publishing or returning student records',async()=>{
     const draft=db.demandSurveys.find(row=>row.id===id)!;
     const chart=db.curricula.find(c=>c.id===draft.curriculumId)!;
