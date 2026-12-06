@@ -143,6 +143,96 @@ try{
   await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
   assert.equal(await tokenPresent(),true);
   pass('Authenticated workspace survives reload');
+  stage='draft chart rule respects common and track assignments';
+  const adminToken=await page.evaluate(()=>localStorage.getItem('darschyn_auth_token'));
+  const api=async(endpoint,body)=>{
+    const res=await fetch(origin+endpoint,{method:body?'POST':'GET',signal:AbortSignal.timeout(6000),
+      headers:{Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
+      ...(body?{body:JSON.stringify(body)}:{})});
+    const result=await res.json();
+    assert.equal(result.success,true,endpoint+': '+(result.error||res.status));
+    return result.data;
+  };
+  const data=await fixture();
+  const baseChart=data.curricula.find(chart=>chart.status==='active');
+  assert(baseChart);
+  const [common,sharedTarget,trackTarget,otherSource]=data.courses.filter(course=>course.active).slice(0,4);
+  const {universityId,campusId,degreeLevelId,majorId,entryYearId}=baseChart;
+  const chart=await api('/api/curriculum',{universityId,campusId,degreeLevelId,majorId,entryYearId,
+    name:'Synthetic scoped rule chart',version:'auth-scope-qa'});
+  const trackA=await api('/api/academic/tracks',{majorId,name:'Synthetic first track',code:'AUTH-QA-A'});
+  const trackB=await api('/api/academic/tracks',{majorId,name:'Synthetic second track',code:'AUTH-QA-B'});
+  for(const [course,track] of [[common,null],[sharedTarget,null],[trackTarget,trackA],[otherSource,trackB]]){
+    await api('/api/curriculum/'+chart.id+'/courses',{courseId:course.id,trackId:track?.id,
+      classification:track?'TRACK_REQUIRED':'MAJOR_REQUIRED'});
+  }
+  stage='select synthetic curriculum and track-only target';
+  await page.goto(origin+'/admin?tab=curricula');
+  await page.locator('select').filter({has:page.locator('option[value="'+chart.id+'"]')}).selectOption(chart.id);
+  const openRules=async course=>{
+    if(mobile){
+      const card=page.getByRole('article').filter({has:page.getByText(course.name,{exact:true})});
+      await card.getByRole('button',{name:'تنظیم پیش‌نیاز و هم‌نیاز',exact:true}).click();
+    }else{
+      await page.getByRole('row').filter({has:page.getByText(course.name,{exact:true})})
+        .getByRole('button',{name:/^تنظیم پیش‌نیاز و هم‌نیاز،/}).press('Enter');
+    }
+  };
+  await openRules(trackTarget);
+  const scopes=page.getByRole('combobox',{name:'دامنهٔ قانون',exact:true});
+  stage='track-only rule offers its own scope';
+  await scopes.waitFor({timeout:5000});
+  assert.equal(await scopes.inputValue(),trackA.id);
+  const options=box=>box.locator('option').evaluateAll(nodes=>nodes.map(node=>node.value));
+  assert.deepEqual(await options(scopes),[trackA.id],'Track-only target must not offer a common or unrelated rule');
+  const sources=page.getByRole('combobox',{name:'درس مرتبط',exact:true});
+  assert((await options(sources)).includes(common.id));
+  assert(!(await options(sources)).includes(otherSource.id));
+  const saveRule=page.getByRole('button',{name:'ثبت قانون',exact:true});
+  await sources.selectOption(common.id);
+  const ruleWritten=postResponse('/api/curriculum/rules');
+  await saveRule.click();
+  const ruleResponse=await ruleWritten;
+  assert.equal(ruleResponse.status(),200);
+  assert.equal((await ruleResponse.json()).data.trackId,trackA.id);
+  const ruleRegion=page.getByRole('region',{name:'قوانین درس',exact:true});
+  await ruleRegion.getByText('فقط گرایش: '+trackA.name,{exact:true}).waitFor();
+  stage='switch to shared target and clear stale track source';
+  await openRules(sharedTarget);
+  assert.equal(await scopes.inputValue(),'');
+  assert(!(await options(sources)).includes(otherSource.id));
+  await scopes.selectOption(trackB.id);
+  await sources.selectOption(otherSource.id);
+  await scopes.selectOption('');
+  assert.equal(await sources.inputValue(),'');
+  assert(await saveRule.isDisabled());
+  await sources.selectOption(common.id);
+  const commonWritten=postResponse('/api/curriculum/rules');
+  await saveRule.click();
+  const commonResponse=await commonWritten;
+  assert.equal(commonResponse.status(),200);
+  assert.equal((await commonResponse.json()).data.trackId,null);
+  await ruleRegion.locator('span').filter({hasText:/^مشترک برای همهٔ گرایش‌ها$/}).waitFor();
+  await scopes.selectOption(trackB.id);
+  await sources.selectOption(otherSource.id);
+  await page.getByRole('combobox',{name:'نوع رابطه',exact:true}).selectOption('COREQUISITE');
+  const coreqWritten=postResponse('/api/curriculum/rules');
+  await saveRule.click();
+  const coreqResponse=await coreqWritten;
+  assert.equal(coreqResponse.status(),200);
+  assert.equal((await coreqResponse.json()).data.trackId,trackB.id);
+  const details=await api('/api/curriculum/'+chart.id+'/full');
+  assert.deepEqual(details.prerequisites.map(r=>[r.targetCourseId,r.trackId,r.expression.courseId]),
+    [[trackTarget.id,trackA.id,common.id],[sharedTarget.id,null,common.id]]);
+  assert.deepEqual(details.corequisites.map(r=>[r.targetCourseId,r.trackId,r.expression.courseId]),
+    [[sharedTarget.id,trackB.id,otherSource.id]]);
+  stage='persisted rule shows its track after reload';
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('select').filter({has:page.locator('option[value="'+chart.id+'"]')}).selectOption(chart.id);
+  await openRules(sharedTarget);
+  await page.getByRole('region',{name:'قوانین درس',exact:true})
+    .getByText('فقط گرایش: '+trackB.name,{exact:true}).waitFor();
+  pass('Chart rules persist common and track identities without offering unrelated courses');
   stage='logout';
   const previousToken=await page.evaluate(()=>localStorage.getItem('darschyn_auth_token'));
   if(!previousToken)throw Error('Missing test session');

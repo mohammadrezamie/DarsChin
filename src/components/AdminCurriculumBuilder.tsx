@@ -3,8 +3,12 @@ import { apiRequest } from '../utils/api';
 import { CurriculumVersionControls, activeVersionsFor } from './CurriculumVersionControls';
 import { NewCurriculumForm } from './NewCurriculumForm';
 import { extractSourceCourseIds } from '../utils/academic';
+import { ruleScopeCourseIds } from '../domain/curriculum-rule-scope';
 import { Plus, Search, Layers, ChevronDown, ChevronRight, Edit2, Trash2, Check, X, ShieldAlert, BookOpen, GitFork } from 'lucide-react';
 import { Curriculum, CurriculumCourse, Course, AcademicRule, Track, Major, EntryYear, CourseClassification } from '../types';
+
+type RuleForm = { sourceCourseId: string; relationshipType: 'PREREQUISITE' | 'COREQUISITE'; trackId: string };
+const emptyRule: RuleForm = { sourceCourseId: '', relationshipType: 'PREREQUISITE', trackId: '' };
 
 export const AdminCurriculumBuilder: React.FC = () => {
   const [curricula, setCurricula] = useState<Curriculum[]>([]);
@@ -27,6 +31,9 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [cloneFeedback,setCloneFeedback]=useState('');
   const [selectedCurriculumId, setSelectedCurriculumId] = useState<string | null>(null);
   const detailsRequestRef = useRef(0);
+  const selectedChartRef = useRef<string | null>(null);
+  const ruleWritePending = useRef(false);
+  const [ruleSaving, setRuleSaving] = useState(false);
   
   const [curriculumFull, setCurriculumFull] = useState<any>(null); // Details
   const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
@@ -34,9 +41,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [addCourseForm, setAddCourseForm] = useState({
     courseId: '', trackId: '', suggestedSemester: 1, classification: 'MAJOR_REQUIRED'
   });
-  const [addRuleForm, setAddRuleForm] = useState({
-    sourceCourseId: '', relationshipType: 'PREREQUISITE', conditionType: 'AND', ruleGroup: ''
-  });
+  const [addRuleForm, setAddRuleForm] = useState<RuleForm>(emptyRule);
 
   const matchingCharts=curricula.filter(c=>{
     const major=majors.find(m=>m.id===c.majorId)?.name||'';
@@ -49,8 +54,33 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const activeVersions=selectedChart?activeVersionsFor(selectedChart,curricula):[];
   const isDemo=typeof window!=='undefined'&&(window.location.pathname.startsWith('/demo/')||window.location.hash==='#/demo'||window.location.hash.startsWith('#/demo/'));
   const relevantTracks=tracks.filter(t=>t.active&&t.majorId===selectedChart?.majorId);
-  const chartCourseIds=new Set<string>((curriculumFull?.courses||[]).map((item:CurriculumCourse)=>item.courseId));
-  const relevantRuleCourses=courses.filter(c=>c.active&&chartCourseIds.has(c.id)&&c.id!==activeCourseId);
+  const assignments: CurriculumCourse[]=selectedChart ? curriculumFull.courses : [];
+  const commonRuleTargets=ruleScopeCourseIds(assignments,selectedCurriculumId||'');
+  const scopeOptions=activeCourseId ? [
+    ...(commonRuleTargets.has(activeCourseId)?[{id:'',name:'مشترک برای همهٔ گرایش‌ها'}]:[]),
+    ...relevantTracks.filter(track=>ruleScopeCourseIds(assignments,selectedCurriculumId||'',track.id).has(activeCourseId)),
+  ] : [];
+  const ruleScopeValid=scopeOptions.some(option=>option.id===addRuleForm.trackId);
+  const scopeCourses=ruleScopeValid
+    ? ruleScopeCourseIds(assignments,selectedCurriculumId||'',addRuleForm.trackId)
+    : new Set<string>();
+  const relevantRuleCourses=courses.filter(c=>c.active&&scopeCourses.has(c.id)&&c.id!==activeCourseId);
+  const canWriteRule=editable&&ruleScopeValid&&!ruleSaving&&relevantRuleCourses.some(c=>c.id===addRuleForm.sourceCourseId);
+  const scopeLabel=(trackId?:string|null)=>trackId
+    ? 'فقط گرایش: '+(tracks.find(t=>t.id===trackId)?.name||'گرایش نامشخص')
+    : 'مشترک برای همهٔ گرایش‌ها';
+
+  function selectChart(id:string|null){
+    selectedChartRef.current=id;
+    setSelectedCurriculumId(id);
+  }
+
+  function chooseRuleTarget(assignment:CurriculumCourse){
+    if(ruleWritePending.current)return;
+    setActiveCourseId(assignment.courseId);
+    setAddRuleForm({...emptyRule,trackId:assignment.trackId||''});
+    setOperationError('');
+  }
 
   const fetchData = async () => {
     setLoading(true);
@@ -74,9 +104,10 @@ export const AdminCurriculumBuilder: React.FC = () => {
   }, []);
 
   const loadCurriculumDetails = async (id: string) => {
+    if(selectedChartRef.current!==id)return;
     const requestId=++detailsRequestRef.current;
     const res=await apiRequest(`/api/curriculum/${encodeURIComponent(id)}/full`);
-    if(requestId!==detailsRequestRef.current)return;
+    if(requestId!==detailsRequestRef.current||selectedChartRef.current!==id)return;
     if(res.success)setCurriculumFull(res.data);
     else {setCurriculumFull(null);setOperationError(res.error||'جزئیات چارت دریافت نشد.');}
   };
@@ -91,7 +122,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
     setCloneName('');
     setCloneFeedback('');
     setAddCourseForm({courseId:'',trackId:'',suggestedSemester:1,classification:'MAJOR_REQUIRED'});
-    setAddRuleForm({sourceCourseId:'',relationshipType:'PREREQUISITE',conditionType:'AND',ruleGroup:''});
+    setAddRuleForm(emptyRule);
     setActiveCourseId(null);
     if (selectedCurriculumId) void loadCurriculumDetails(selectedCurriculumId);
   }, [selectedCurriculumId]);
@@ -131,7 +162,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
       }
       const draft=result.data.curriculum;
       setCurricula(old=>[...old,draft]);
-      setSelectedCurriculumId(draft.id);
+      selectChart(draft.id);
       setCloneOpen(false);
       setCloneFeedback('');
       await fetchData();
@@ -173,33 +204,50 @@ export const AdminCurriculumBuilder: React.FC = () => {
   };
 
   const handleAddRule = async () => {
+    const id=selectedCurriculumId;
+    if(!id||!activeCourseId||!canWriteRule||ruleWritePending.current)return;
+    ruleWritePending.current=true;
+    setRuleSaving(true);
     setOperationError('');
-    if(!selectedCurriculumId||!activeCourseId||!editable)return;
-    if(!relevantRuleCourses.some(c=>c.id===addRuleForm.sourceCourseId)){
-      setOperationError('مبدأ پیش‌نیاز یا هم‌نیاز باید درس دیگری از همین چارت باشد.');return;
-    }
-    const res = await apiRequest(`/api/curriculum/rules`, {
-      method: 'POST',
-      body: JSON.stringify({
-        curriculumId: selectedCurriculumId,
-        targetCourseId: activeCourseId,
-        relationshipType: addRuleForm.relationshipType,
-        expression: { type: 'COURSE', courseId: addRuleForm.sourceCourseId }
-      })
-    });
-    if (res.success) {
-      loadCurriculumDetails(selectedCurriculumId!);
-      setAddRuleForm({ sourceCourseId: '', relationshipType: 'PREREQUISITE', conditionType: 'AND', ruleGroup: '' });
-    } else {
-      setOperationError(res.error || 'ثبت قانون انجام نشد.');
+    try {
+      const res = await apiRequest('/api/curriculum/rules', {
+        method: 'POST',
+        body: JSON.stringify({
+          curriculumId: id,
+          targetCourseId: activeCourseId,
+          ...(addRuleForm.trackId ? { trackId: addRuleForm.trackId } : {}),
+          relationshipType: addRuleForm.relationshipType,
+          expression: { type: 'COURSE', courseId: addRuleForm.sourceCourseId },
+        }),
+      });
+      if(selectedChartRef.current!==id)return;
+      if (res.success) {
+        setAddRuleForm(prev=>({...prev,sourceCourseId:''}));
+        await loadCurriculumDetails(id);
+      } else {
+        setOperationError(res.error || 'ثبت قانون انجام نشد.');
+      }
+    } finally {
+      ruleWritePending.current=false;
+      setRuleSaving(false);
     }
   };
-  
+
   const handleRemoveRule = async (ruleId: string) => {
-    if(!editable||!selectedCurriculumId)return;
-    const result=await apiRequest(`/api/curriculum/rules/${ruleId}`, { method: 'DELETE' });
-    if(!result.success){setOperationError(result.error||'حذف قانون انجام نشد.');return;}
-    loadCurriculumDetails(selectedCurriculumId);
+    const id=selectedCurriculumId;
+    if(!editable||!id||ruleWritePending.current)return;
+    ruleWritePending.current=true;
+    setRuleSaving(true);
+    setOperationError('');
+    try {
+      const result=await apiRequest('/api/curriculum/rules/'+encodeURIComponent(ruleId),{method:'DELETE'});
+      if(selectedChartRef.current!==id)return;
+      if(!result.success){setOperationError(result.error||'حذف قانون انجام نشد.');return;}
+      await loadCurriculumDetails(id);
+    } finally {
+      ruleWritePending.current=false;
+      setRuleSaving(false);
+    }
   };
 
   if (loading && !curricula.length) return <div className="p-8 text-center">در حال بارگذاری...</div>;
@@ -208,7 +256,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
     <div dir="rtl" className="darschin-page space-y-4">
       <NewCurriculumForm onCreated={(chart) => {
         setCurricula(prev => [...prev, chart]);
-        setSelectedCurriculumId(chart.id);
+        selectChart(chart.id);
         void fetchData();
       }} />
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-xs border border-slate-200 dark:border-slate-800">
@@ -221,11 +269,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
           <label htmlFor="chart-filter" className="mb-1 block text-sm font-medium">جستجوی چارت بر اساس رشته، ورودی یا عنوان</label>
           <input id="chart-filter" type="search" value={chartSearch} onChange={e=>setChartSearch(e.target.value)}
             className="darschin-field mb-3 min-h-11" placeholder="مثلاً برق ۱۴۰۳"/>
-          <label className="block text-sm font-medium mb-2">چارت‌های فعال و پیش‌نویس:</label>
-          <select 
+          <label htmlFor="chart-selection" className="block text-sm font-medium mb-2">چارت‌های فعال و پیش‌نویس:</label>
+          <select id="chart-selection"
             className="w-full p-2 border rounded-xl dark:bg-slate-800 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-600"
             value={selectedCurriculumId || ''}
-            onChange={(e) => setSelectedCurriculumId(e.target.value)}
+            onChange={(e) => selectChart(e.target.value||null)}
           >
             <option value="">-- یک چارت انتخاب کنید --</option>
             {matchingCharts.map(c => (
@@ -300,7 +348,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
           {cloneFeedback&&<p role="alert" className="mt-2 text-xs font-bold text-rose-700 dark:text-rose-300">{cloneFeedback}</p>}
         </section>}
         {operationError&&<p role="alert" className="mb-4 rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{operationError}</p>}
-        {curriculumFull && (
+        {selectedChart && curriculumFull && (
           <>
           <section aria-label="وضعیت انتشار چارت" className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -393,15 +441,18 @@ export const AdminCurriculumBuilder: React.FC = () => {
                     {curriculumFull.courses.map((cc: any) => (
                       <tr 
                         key={cc.id} 
-                        className={`border-b dark:border-slate-700/50 cursor-pointer transition-colors ${activeCourseId === cc.courseId ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/30'}`}
-                        onClick={()=>{
-                          setActiveCourseId(cc.courseId);
-                          setAddRuleForm(prev=>({...prev,sourceCourseId:''}));
-                          setOperationError('');
-                        }}
+                        className={`border-b dark:border-slate-700/50 cursor-pointer transition-colors ${activeCourseId === cc.courseId && addRuleForm.trackId === (cc.trackId||'') ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/30'}`}
+                        onClick={()=>chooseRuleTarget(cc)}
                       >
                         <td className="p-2 font-mono text-xs">{cc.course?.code}</td>
-                        <td className="p-2 font-bold">{cc.course?.name}</td>
+                        <td className="p-2 font-bold">
+                          <button type="button" disabled={ruleSaving}
+                            aria-label={'تنظیم پیش‌نیاز و هم‌نیاز، '+(cc.course?.name||'درس نامشخص')+'، '+scopeLabel(cc.trackId)}
+                            className="min-h-11 rounded px-1 text-right focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 disabled:opacity-50"
+                            onClick={event=>{event.stopPropagation();chooseRuleTarget(cc);}}>
+                            {cc.course?.name||'درس نامشخص'}
+                          </button>
+                        </td>
                         <td className="p-2 text-xs">
                           {cc.classification === 'MAJOR_REQUIRED' && 'رشته‌ای اجباری'}
                           {cc.classification === 'MAJOR_ELECTIVE' && 'رشته‌ای اختیاری'}
@@ -429,11 +480,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                     {cc.trackId ? relevantTracks.find(t=>t.id===cc.trackId)?.name||'گرایش نامعتبر' : 'مشترک'}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={()=>{
-                      setActiveCourseId(cc.courseId);
-                      setAddRuleForm(prev=>({...prev,sourceCourseId:''}));
-                      setOperationError('');
-                    }} className="min-h-11 rounded-lg bg-teal-700 px-3 text-xs font-bold text-white">
+                    <button type="button" disabled={ruleSaving} onClick={()=>chooseRuleTarget(cc)} className="min-h-11 rounded-lg bg-teal-700 px-3 text-xs font-bold text-white">
                       تنظیم پیش‌نیاز و هم‌نیاز
                     </button>
                     {editable&&<button type="button" aria-label={'حذف درس '+(cc.course?.name||'نامشخص')+' از چارت'}
@@ -453,61 +500,76 @@ export const AdminCurriculumBuilder: React.FC = () => {
                   یک درس را از جدول انتخاب کنید تا قوانین آن را مدیریت کنید.
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div role="region" aria-label="قوانین درس" className="space-y-4">
                   <h3 className="font-bold text-md text-slate-800 dark:text-white border-b pb-2 dark:border-slate-700">
                     قوانین درس: {courses.find(c => c.id === activeCourseId)?.name}
                   </h3>
 
                   <div className="space-y-2">
                     <h4 className="text-xs font-bold text-slate-500">پیش‌نیازها</h4>
-                    {curriculumFull.prerequisites.filter((r: any) => r.targetCourseId === activeCourseId).map((r: any) => (
+                    {curriculumFull.prerequisites.filter((r: AcademicRule) => r.targetCourseId === activeCourseId).map((r: AcademicRule) => (
                       <div key={r.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
-                        <div className="flex items-center gap-1">
-                          <span className="font-mono text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{'درس مرتبط'}</span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
                           <span>{extractSourceCourseIds(r.expression).map(id=>courses.find(c=>c.id===id)?.name||id).join('، ')}</span>
                         </div>
-                        {editable&&<button aria-label="حذف قانون" onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
+                        {editable&&<button aria-label={"حذف قانون، "+scopeLabel(r.trackId)} disabled={ruleSaving} onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
 
                   <div className="space-y-2">
                     <h4 className="text-xs font-bold text-slate-500 mt-4">هم‌نیازها</h4>
-                    {curriculumFull.corequisites.filter((r: any) => r.targetCourseId === activeCourseId).map((r: any) => (
+                    {curriculumFull.corequisites.filter((r: AcademicRule) => r.targetCourseId === activeCourseId).map((r: AcademicRule) => (
                       <div key={r.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
-                        <div className="flex items-center gap-1">
-                          <span className="font-mono text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{'درس مرتبط'}</span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
                           <span>{extractSourceCourseIds(r.expression).map(id=>courses.find(c=>c.id===id)?.name||id).join('، ')}</span>
                         </div>
-                        {editable&&<button aria-label="حذف قانون" onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
+                        {editable&&<button aria-label={"حذف قانون، "+scopeLabel(r.trackId)} disabled={ruleSaving} onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
 
                   {editable&&<div className="mt-6 border-t pt-4 dark:border-slate-700 space-y-3">
                     <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">افزودن قانون جدید</h4>
-                    <select 
-                      className="w-full p-2 border rounded-lg text-xs dark:bg-slate-900 dark:border-slate-700"
+                    <label className="block space-y-1 text-xs">
+                      <span>دامنهٔ قانون</span>
+                      <select disabled={ruleSaving||!scopeOptions.length}
+                        className="block min-h-11 w-full rounded-lg border p-2 dark:bg-slate-900 dark:border-slate-700"
+                        value={ruleScopeValid?addRuleForm.trackId:'unavailable'}
+                        onChange={e=>setAddRuleForm({...addRuleForm,trackId:e.target.value,sourceCourseId:''})}>
+                        {!ruleScopeValid&&<option value="unavailable" disabled>دامنهٔ مجاز را انتخاب کنید</option>}
+                        {scopeOptions.map(scope=><option key={scope.id} value={scope.id}>{scope.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                    <span>درس مرتبط</span>
+                    <select disabled={ruleSaving||!ruleScopeValid}
+                      className="block min-h-11 w-full p-2 border rounded-lg text-xs dark:bg-slate-900 dark:border-slate-700"
                       value={addRuleForm.sourceCourseId}
                       onChange={(e) => setAddRuleForm({...addRuleForm, sourceCourseId: e.target.value})}
                     >
                       <option value="">درس دیگری از همین چارت را انتخاب کن</option>
                       {relevantRuleCourses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
-                    <div className="flex gap-2">
-                      <select 
-                        className="flex-1 p-2 border rounded-lg text-xs dark:bg-slate-900 dark:border-slate-700"
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="flex-1 space-y-1 text-xs"><span>نوع رابطه</span>
+                      <select disabled={ruleSaving}
+                        className="block min-h-11 w-full p-2 border rounded-lg text-xs dark:bg-slate-900 dark:border-slate-700"
                         value={addRuleForm.relationshipType}
-                        onChange={(e) => setAddRuleForm({...addRuleForm, relationshipType: e.target.value})}
+                        onChange={e=>setAddRuleForm({...addRuleForm,relationshipType:e.target.value as RuleForm['relationshipType']})}
                       >
                         <option value="PREREQUISITE">پیش‌نیاز</option>
                         <option value="COREQUISITE">هم‌نیاز</option>
                       </select>
-                      <span className="self-center text-[11px] text-slate-500 dark:text-slate-300">فقط درس‌های همین چارت</span>
+                      </label>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-300">فقط دروس مشترک یا گرایش انتخابی</span>
                     </div>
                     <button type="button"
                       onClick={()=>void handleAddRule()}
-                      disabled={!relevantRuleCourses.some(c=>c.id===addRuleForm.sourceCourseId)}
+                      disabled={!canWriteRule}
                       className="w-full bg-slate-800 hover:bg-slate-900 dark:bg-slate-200 dark:hover:bg-white dark:text-slate-900 text-white rounded-lg text-xs font-bold p-2 flex items-center justify-center gap-1"
                     >
                       <Plus className="w-3.5 h-3.5" /> ثبت قانون
