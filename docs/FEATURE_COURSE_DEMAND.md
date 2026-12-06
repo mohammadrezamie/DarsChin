@@ -156,3 +156,8 @@ Stored planning records support optimistic revision checks. Updating the same re
 ## Atomic multi-cohort publication and student isolation
 
 A validated saved plan can now be materialized as one ordinary single-cohort survey per selected entry year. Each child freezes its exact active chart, course list, independent thresholds and optional single track scope. Children share an internal group identity and are created in one database save. Students continue to receive only the one standard survey matching their active entry-year/chart and selected track; the internal group identity is excluded from the student projection. Managers can inspect each child with existing private participant reports and combine same-term children using the existing unique-account aggregate. Group open/close is atomic: all children must be structurally complete, manager-authorized, in a consistent lifecycle state, and revalidated before opening. Individual child lifecycle/edit controls are hidden to prevent partial publication. No student access is widened and no cross-cohort course list is exposed. Exact-head tests pending.
+
+
+### Group lifecycle integrity follow-up
+
+Individual member status and draft-edit endpoints reject grouped surveys, including direct API calls; group operations remain the only lifecycle path. Group membership must have unique survey, cohort and chart identities. Creating a group requires the current saved plan in the manager interface, not unsaved changes. The multi-user browser fixture now explicitly denies the management-only account access to the private roster and uses its separately authorized exporter account to verify the response. No permission was broadened. Exact-head tests pending.

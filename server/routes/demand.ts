@@ -231,7 +231,9 @@ function multiCohortGroupSummary(id:string){
  const rows=db.demandSurveys.filter(s=>s.multiCohortGroupId===id);
  if(!rows.length)return null;
  const first=rows[0],size=first.multiCohortGroupSize;
- if(!size||rows.length!==size||rows.some(s=>s.multiCohortGroupTitle!==first.multiCohortGroupTitle||
+ if(!Number.isInteger(size)||size!<2||size!>MAX_MULTI_COHORTS||rows.length!==size||
+   new Set(rows.map(s=>s.id)).size!==size||new Set(rows.map(s=>s.entryYearIds[0])).size!==size||
+   new Set(rows.map(s=>s.curriculumId)).size!==size||rows.some(s=>s.entryYearIds.length!==1||!s.curriculumId||s.multiCohortGroupTitle!==first.multiCohortGroupTitle||
    s.multiCohortGroupSize!==size||s.targetTermId!==first.targetTermId||s.universityId!==first.universityId||
    s.campusId!==first.campusId||s.degreeLevelId!==first.degreeLevelId||s.majorId!==first.majorId)||
    new Set(rows.map(s=>s.multiCohortGroupIndex)).size!==size||
@@ -279,8 +281,7 @@ demandRouter.post('/multi-cohort-drafts/:id/create-group',(req:AuthenticatedRequ
 demandRouter.get('/multi-cohort-groups/:id',(req:AuthenticatedRequest,res)=>{
  const group=multiCohortGroupSummary(req.params.id);
  if(!group)return failure(res,404,'گروه فرم‌ها یافت نشد یا ساختار آن ناقص است.');
- const first=db.demandSurveys.find(s=>s.multiCohortGroupId===req.params.id)!;
- if(!mayManageDemand(req,first))return failure(res,403,'دسترسی به گروه فرم‌ها مجاز نیست.');
+ if(!db.demandSurveys.filter(s=>s.multiCohortGroupId===req.params.id).every(s=>mayManageDemand(req,s)))return failure(res,403,'دسترسی به گروه فرم‌ها مجاز نیست.');
  return res.json({success:true,data:group});
 });
 demandRouter.put('/multi-cohort-groups/:id/status',(req:AuthenticatedRequest,res)=>{
@@ -353,6 +354,7 @@ demandRouter.put('/surveys/:id/draft', (req: AuthenticatedRequest, res) => {
   const survey=getSurvey(req.params.id);
   if(!survey)return failure(res,404,'نیازسنجی یافت نشد.');
   if(!mayManageDemand(req,survey))return failure(res,403,'ویرایش فرم این رشته در دسترسی شما نیست.');
+  if(survey.multiCohortGroupId)return failure(res,409,'فرم وابسته به گروه از مسیر مستقل قابل ویرایش نیست.');
   if(survey.status!=='DRAFT'||db.demandResponses.some(item=>item.surveyId===survey.id))
     return failure(res,409,'سؤال‌های فرم پس از انتشار یا ثبت پاسخ قابل تغییر نیستند؛ فرم جدید بسازید.');
   const parsed=draftUpdateSchema.safeParse(req.body);
@@ -397,6 +399,7 @@ demandRouter.put('/surveys/:id/status', (req: AuthenticatedRequest, res) => {
   const survey = getSurvey(req.params.id);
   if (!survey) return failure(res, 404, 'نیازسنجی یافت نشد.');
   if (!mayManageDemand(req, survey)) return failure(res, 403, 'دسترسی مدیر گروه برای این حوزه ندارید.');
+  if(survey.multiCohortGroupId)return failure(res,409,'وضعیت فرم وابسته فقط از مسیر گروه تغییر می‌کند.');
   const input = statusSchema.safeParse(req.body);
   if (!input.success) return failure(res, 400, 'وضعیت جدید معتبر نیست.');
   const changes: Record<string,string[]> = {

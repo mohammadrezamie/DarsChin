@@ -660,6 +660,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const survey = s.demandSurveys.find(row=>row.id===demandRoute[1]);
     if(!survey)return fail('نیازسنجی نمونه یافت نشد.');
     const operation=demandRoute[2];
+    if(survey.multiCohortGroupId&&method==='PUT'&&(operation==='draft'||operation==='status'))return fail('فرم وابسته فقط از مسیر گروه مدیریت می‌شود.');
     if(operation==='draft'&&method==='PUT'){
       if(survey.status!=='DRAFT'||s.demandResponses.some(r=>r.surveyId===survey.id))
         return fail('فرم منتشرشده یا دارای پاسخ قابل تغییر نیست.');

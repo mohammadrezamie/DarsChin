@@ -256,6 +256,9 @@ describe('department course-demand workflow',()=>{
         const children=createdGroup.body.data.surveys as {id:string;status:string;entryYearId:string}[];
         expect(children).toHaveLength(2);children.forEach(child=>createdSurveyIds.push(child.id));
         expect(children.every(child=>child.status==='DRAFT')).toBe(true);
+        expect((await request(app).put('/api/demand/surveys/'+children[0].id+'/status').set('Authorization',auth.manager).send({status:'OPEN'})).status).toBe(409);
+        expect((await request(app).put('/api/demand/surveys/'+children[0].id+'/draft').set('Authorization',auth.manager).send({title:'Independent bypass',description:'',questions:[]})).status).toBe(409);
+        expect(db.demandSurveys.filter(s=>s.multiCohortGroupId===groupId).every(s=>s.status==='DRAFT')).toBe(true);
         expect(db.demandSurveys.filter(s=>s.multiCohortGroupId===groupId)).toHaveLength(2);
         expect((await request(app).get('/api/demand/multi-cohort-groups/'+groupId).set('Authorization',auth.student)).status).toBe(403);
         const groupGet=await request(app).get('/api/demand/multi-cohort-groups/'+groupId).set('Authorization',auth.manager);
