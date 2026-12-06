@@ -536,6 +536,56 @@ try{
   assert(!(await api(other.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
   await api(other.token,endpoint+'/response',404,'PUT',{studentNumber:'1405000003',anticipatedGraduation:'NO',courseIds:[courseId],answers:{choice:'Morning'}});
   pass('Manager opens scoped form; other cohort cannot see or submit it');
+  stage='student demand list failure does not mean there are no forms';
+  const surveyPage=first.page;
+  const surveyListMatcher=url=>url.origin===origin&&url.pathname==='/api/demand/surveys'&&url.searchParams.get('view')==='student';
+  const surveyResponseMatcher=url=>url.origin===origin&&url.pathname===endpoint+'/response';
+  let failList=true,failDetail=true,surveyWrites=0;
+  const listRoute=route=>failList
+    ?route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable survey list'}})
+    :route.fallback();
+  const detailRoute=route=>{
+    if(route.request().method()==='PUT')surveyWrites++;
+    if(failDetail&&route.request().method()==='GET')
+      return route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable saved response'}});
+    return route.fallback();
+  };
+  await surveyPage.route(surveyListMatcher,listRoute);
+  await surveyPage.route(surveyResponseMatcher,detailRoute);
+  await surveyPage.goto(origin+'/dashboard?tab=demand');
+  const listFailure=surveyPage.getByRole('alert').filter({hasText:'Synthetic unavailable survey list'});
+  const detailFailure=surveyPage.getByRole('alert').filter({hasText:'Synthetic unavailable saved response'});
+  const refreshList=surveyPage.getByRole('button',{name:'به‌روزرسانی',exact:true});
+  const emptyList=surveyPage.getByText('فعلاً نیازسنجی قابل دسترسی وجود ندارد.',{exact:true});
+  await listFailure.waitFor();
+  assert.equal(await emptyList.count(),0,'An unavailable list is not a verified empty list');
+  failList=false;
+  await refreshList.click();
+  const surveyChoice=surveyPage.getByRole('button',{name:new RegExp(title)});
+  await surveyChoice.click();
+  await detailFailure.waitFor();
+  stage='student demand detail retry clears stale error and performs no write';
+  const responseSave=surveyPage.getByRole('button',{name:'ثبت/به‌روزرسانی درخواست‌ها',exact:true});
+  assert(await responseSave.isDisabled());
+  failDetail=false;
+  await surveyPage.getByRole('button',{name:'تلاش دوباره برای دریافت اطلاعات همین فرم',exact:true}).click();
+  await detailFailure.waitFor({state:'hidden',timeout:5000});
+  await surveyPage.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert.equal(surveyWrites,0);
+  stage='student demand failed refresh cannot keep a stale form editable';
+  failList=true;
+  await refreshList.click();
+  await listFailure.waitFor();
+  assert(await surveyChoice.isDisabled());
+  assert.equal(await responseSave.count(),0);
+  failList=false;
+  await refreshList.click();
+  await surveyChoice.waitFor();
+  await surveyPage.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert.equal(surveyWrites,0);
+  await surveyPage.unroute(surveyListMatcher,listRoute);
+  await surveyPage.unroute(surveyResponseMatcher,detailRoute);
+  pass('Failed and recovered demand reads never misrepresent availability or mutate a response');
   stage='signed-out student invitation';
   const invitation='/dashboard?tab=demand&survey='+encodeURIComponent(draft.id);
   const invited=await login(accounts[0],invitation);

@@ -107,6 +107,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [rules, setRules] = useState<AcademicRule[]>([]);
   const [report, setReport] = useState<SurveyStats | null>(null);
   const [participantShortcut,setParticipantShortcut]=useState<{key:string|null;id:string;revision:number}|undefined>();
+  const [listState,setListState]=useState<'loading'|'ready'|'error'>('loading');
+  const [listIssue,setListIssue]=useState('');
+  const [detailIssue,setDetailIssue]=useState('');
   const [detailState, setDetailState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [detailRevision, setDetailRevision] = useState(0);
   const [audienceRevision, setAudienceRevision] = useState(0);
@@ -149,7 +152,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [newCourseIds, setNewCourseIds] = useState<string[]>([]);
   const [threshold, setThreshold] = useState(15);
 
-  const survey = surveys.find(x=>x.id===selectedId);
+  const survey = listState==='ready'?surveys.find(x=>x.id===selectedId):undefined;
   const newTermOptions=terms.filter(term=>term.active!==false);
   const editTermOptions=terms.filter(term=>term.active!==false||term.id===survey?.targetTermId);
   const newTermValid=newTermOptions.some(term=>term.id===newTerm);
@@ -241,7 +244,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }
 
   function requestSurveyNavigation(action:SurveyNavigation,button:HTMLButtonElement){
-    if(busy||pendingNavigation||(action.kind==='select'&&action.surveyId===selectedId))return;
+    if(busy||pendingNavigation||listState==='loading'||(action.kind==='select'&&(listState!=='ready'||action.surveyId===selectedId)))return;
     if(unsavedResponse){
       navigationTrigger.current=button;
       setPendingNavigation({action,key:currentDetailKey});
@@ -251,6 +254,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   const refresh = async (resetDefaults = false, options: { keepAudienceOpen?: boolean } = {}) => {
     const requestVersion = refreshVersionRef.current.begin();
+    setListState('loading');
+    setListIssue('');
     // Immediately invalidate visible answers/reports, even if list loading
     // subsequently fails. Never keep a stale form editable during an outage.
     setDetailRevision(value => value + 1);
@@ -261,19 +266,23 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     saveRequestRef.current.invalidate();
     exportRequestRef.current.invalidate();
     setError('');
-    const [list, courseResult, meta, chart] = await Promise.all([
+    const loaded = await Promise.all([
       apiRequest<ListedSurvey[]>(role==='student'?STUDENT_DEMAND_LIST:'/api/demand/surveys'),
       apiRequest<Course[]>('/api/academic/courses'),
       apiRequest<{ academicTerms:Option[]; entryYears:{id:string;year:number;active?:boolean}[]; tracks:Option[];
         universities:Option[];campuses:Option[];degreeLevels:Option[];majors:Option[] }>('/api/academic/all-meta'),
       apiRequest<Curriculum[]>('/api/curriculum'),
-    ]);
+    ] as const).catch(()=>null);
     // An older refresh must never replace a newer request, role, or survey.
     if (!refreshVersionRef.current.isCurrent(requestVersion)) return;
-    if (!list.success || !Array.isArray(list.data)) {
-      setError(list.error || 'فهرست نیازسنجی بارگذاری نشد؛ برای تلاش دوباره به‌روزرسانی کن.');
+    const list=loaded?.[0];
+    if(!loaded||!list?.success||!Array.isArray(list.data)){
+      setListIssue(list?.error||'فهرست نیازسنجی بارگذاری نشد؛ برای تلاش دوباره به‌روزرسانی کن.');
+      setListState('error');
       return;
     }
+    const [,courseResult,meta,chart]=loaded;
+    setListState('ready');
     // A dual-role account can own student history outside its management scope.
     // Keep that history on the student workspace, not as unusable admin rows.
     const visibleSurveys=role==='admin'?list.data.filter(isManagedSurvey):list.data;
@@ -288,7 +297,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     if (courseResult.success && Array.isArray(courseResult.data)) setCourses(courseResult.data);
     if (meta.success && meta.data) {
       if (Array.isArray(meta.data.academicTerms)) {
-        const unique=uniqueDemandTerms(meta.data.academicTerms);
+        const unique=uniqueDemandTerms<Option>(meta.data.academicTerms);
         setTerms(unique);
         const available=unique.filter(term=>term.active!==false);
         setNewTerm(previous=>resetDefaults
@@ -356,6 +365,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   },[role]);
 
   useEffect(()=>{
+    setDetailIssue('');
     if (!survey) {
       setMyResponse(null); setReport(null); setDetailState('idle');
       setSettledDetailKey(null);
@@ -365,6 +375,12 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     }
     const requestedKey = demandDetailKey(role, survey.id, detailRevision);
     let active=true;
+    const markDetailError=(message:string)=>{
+      if(!active)return;
+      setDetailIssue(message);
+      setSettledDetailKey(requestedKey);
+      setDetailState('error');
+    };
     setSettledDetailKey(null);
     setDetailState('loading');
     setMyResponse(null);
@@ -376,9 +392,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       void apiRequest<DemandResponse | null>(`/api/demand/surveys/${survey.id}/response`).then(result=>{
         if(!active) return;
         if (!result.success || !isDemandResponseForContext(result.data, user?.id, survey.id, survey.courseIds,survey.questions||[])) {
-          setError(result.success ? 'پاسخ دریافتی با دانشجو یا این فرم مطابقت ندارد؛ برای حفظ حریم خصوصی امکان ویرایش موقتاً متوقف شد.' : (result.error || 'پاسخ قبلی این نیازسنجی دریافت نشد؛ ذخیره تا بازیابی اطلاعات غیرفعال است.'));
-          setSettledDetailKey(requestedKey);
-          setDetailState('error');
+          markDetailError(result.success ? 'پاسخ دریافتی با دانشجو یا این فرم مطابقت ندارد؛ برای حفظ حریم خصوصی امکان ویرایش موقتاً متوقف شد.' : (result.error || 'پاسخ قبلی این نیازسنجی دریافت نشد؛ ذخیره تا بازیابی اطلاعات غیرفعال است.'));
           return;
         }
         setMyResponse(result.data || null);
@@ -388,20 +402,18 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         setGraduation(result.data?.anticipatedGraduation || 'UNKNOWN');
         setSettledDetailKey(requestedKey);
         setDetailState('ready');
-      });
+      }).catch(()=>markDetailError('پاسخ قبلی این نیازسنجی دریافت نشد؛ ذخیره تا بازیابی اطلاعات غیرفعال است.'));
     } else {
       void apiRequest<SurveyStats>(`/api/demand/surveys/${survey.id}/report`).then(result=>{
         if(!active) return;
         if (!result.success || !result.data) {
-          setError(result.error || 'گزارش نیازسنجی دریافت نشد؛ دوباره تلاش کنید.');
-          setSettledDetailKey(requestedKey);
-          setDetailState('error');
+          markDetailError(result.error || 'گزارش نیازسنجی دریافت نشد؛ دوباره تلاش کنید.');
           return;
         }
         setReport(result.data);
         setSettledDetailKey(requestedKey);
         setDetailState('ready');
-      });
+      }).catch(()=>markDetailError('گزارش نیازسنجی دریافت نشد؛ دوباره تلاش کنید.'));
     }
     return ()=>{active=false};
   },[survey?.id,role,detailRevision,user?.id]);
@@ -730,13 +742,17 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
               {role==='student'?'درس‌های موردنیازت را درخواست کن؛ مشخصات پرونده‌ات دوباره پرسیده نمی‌شود.':'نیازسنجی مستقل برای مدیر گروه؛ آمار تقاضا و ریزگزارش امن دانشجویان.'}
             </p>
           </div>
-          <button type="button" disabled={busy} onClick={e=>requestSurveyNavigation({kind:'refresh'},e.currentTarget)} className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold dark:border-slate-700"><RefreshCw className="h-4 w-4"/> به‌روزرسانی</button>
+          <button type="button" disabled={busy||listState==='loading'} onClick={e=>requestSurveyNavigation({kind:'refresh'},e.currentTarget)} className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold dark:border-slate-700"><RefreshCw className="h-4 w-4"/> به‌روزرسانی</button>
         </div>
         <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
           تقاضا به‌معنی ثبت‌نام قطعی نیست. حدنصاب‌ها فقط شاخص برنامه‌ریزی‌اند؛ تشکیل کلاس یا مجازبودن درس نیاز به تأیید آموزشی دارد.
         </p>
       </div>
 
+      {listState==='error'&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">
+        {listIssue}{surveys.length>0&&' فرم‌های قبلی تا دریافت فهرست تازه غیرفعال‌اند.'}
+      </p>}
+      {currentDetailError&&detailIssue&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">{detailIssue}</p>}
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
       {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{success}</div>}
       {survey && !detailReady && !currentDetailError && <p role="status" aria-live="polite" className="rounded-xl bg-teal-50 p-3 text-xs font-bold text-teal-950 dark:bg-teal-950/40 dark:text-teal-200">در حال دریافت پاسخ و گزارش همین نیازسنجی…</p>}
@@ -958,8 +974,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <h3 className="text-base font-black">{role==='admin'?'پایش نیازسنجی‌ها':'نیازسنجی‌ها و سوابق پاسخ'}</h3>
-        {!surveys.length && <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">فعلاً نیازسنجی قابل دسترسی وجود ندارد.</p>}
-        <div className="mt-3 flex flex-wrap gap-2">{surveys.map(s=><button key={s.id} type="button" disabled={busy} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)} className={`min-h-11 rounded-xl border px-4 text-xs font-bold ${selectedId===s.id?'border-teal-700 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100':'border-slate-200 dark:border-slate-700'}`}>{s.title} · ورودی {yearLabel(s.entryYearIds[0] || curricula.find(c=>c.id===s.curriculumId)?.entryYearId || '')}{s.trackIds.length?' · گرایش '+(tracks.find(t=>t.id===s.trackIds[0])?.name || s.trackIds[0]):' · مشترک'} · {demandPhaseLabels[demandWindowPhase(s,windowClock)]}</button>)}</div>
+        {listState==='loading'&&<p role="status" className="mt-3 p-3 text-sm">در حال دریافت فهرست نیازسنجی‌ها…</p>}
+        {listState==='ready'&&!surveys.length&&<p role="status" className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">فعلاً نیازسنجی قابل دسترسی وجود ندارد.</p>}
+        <div className="mt-3 flex flex-wrap gap-2">{surveys.map(s=><button key={s.id} type="button" disabled={busy||listState!=='ready'} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)} className={`min-h-11 rounded-xl border px-4 text-xs font-bold ${selectedId===s.id?'border-teal-700 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100':'border-slate-200 dark:border-slate-700'}`}>{s.title} · ورودی {yearLabel(s.entryYearIds[0] || curricula.find(c=>c.id===s.curriculumId)?.entryYearId || '')}{s.trackIds.length?' · گرایش '+(tracks.find(t=>t.id===s.trackIds[0])?.name || s.trackIds[0]):' · مشترک'} · {demandPhaseLabels[demandWindowPhase(s,windowClock)]}</button>)}</div>
       </section>
 
       {survey && role==='student' && (
