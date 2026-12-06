@@ -107,7 +107,7 @@ try{
   const courseId=data.curriculumCourses.find(cc=>cc.curriculumId===chart.id&&cc.active!==false&&!cc.trackId&&
     data.courses.some(course=>course.id===cc.courseId&&course.active)).courseId;
   const electiveId='browser-demand-track-elective',requiredId='browser-demand-track-required';
-  const electiveName='Synthetic track elective';
+  const electiveName='Synthetic track elective کامپیوتر';
   const trackId='browser-demand-track';
   const template=data.courses.find(c=>c.id===courseId);
   data.tracks.push({id:trackId,majorId:chart.majorId,name:'Synthetic survey track',code:'QA-TRACK',active:true});
@@ -115,7 +115,7 @@ try{
     [electiveId,electiveName,'TRACK_ELECTIVE'],
     [requiredId,'Synthetic track requirement','TRACK_REQUIRED'],
   ]){
-    data.courses.push({...template,id,name,code:id});
+    data.courses.push({...template,id,name,code:id===electiveId?'QA-42':id});
     data.curriculumCourses.push({id:'assignment-'+id,curriculumId:chart.id,courseId:id,
       classification,trackId,suggestedSemester:4,active:true});
   }
@@ -367,6 +367,23 @@ try{
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
   assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
   pass('Authorized manager previews active cohort charts without creating or publishing a survey');
+  stage='find a chart course across keyboard conventions';
+  await createSection.getByRole('combobox',{name:'سال ورود',exact:true}).selectOption(chart.entryYearId);
+  await createSection.getByRole('combobox',{name:'چارت همین رشته، مقطع و ورودی',exact:true}).selectOption(chart.id);
+  const createSearch=createSection.getByRole('searchbox',{name:'جستجوی درس‌های چارت'});
+  const creationElective=createSection.getByRole('checkbox',{name:new RegExp(electiveName)});
+  await creationElective.waitFor();
+  const previousCreateSelection=await creationElective.isChecked();
+  for(const query of ['كامپيوتر','qa-۴۲','QA-٤٢']){
+    await createSearch.fill(query);
+    await creationElective.waitFor({timeout:4000});
+    assert.equal(await creationElective.isChecked(),previousCreateSelection);
+  }
+  await createSearch.fill('no-matching-course-1337');
+  await createSection.getByText('در درس‌های قابل انتخاب نتیجه‌ای پیدا نشد.',{exact:true}).waitFor();
+  assert.equal(await creationElective.count(),0);
+  await createSearch.fill('');
+  await creationElective.waitFor();
   stage='manager chooses unambiguous target terms';
   const newTerm=createSection.getByRole('combobox',{name:'نیمسال هدف',exact:true});
   assert.equal(await newTerm.locator(`option[value="${ambiguousTermId}"]`).count(),0);
@@ -377,6 +394,22 @@ try{
   const editTerm=termEditor.getByRole('combobox',{name:'نیمسال مورد نیازسنجی',exact:true});
   const saveTerm=termEditor.getByRole('button',{name:'ذخیره تغییرات پیش‌نویس',exact:true});
   await termEditor.getByRole('checkbox',{name:new RegExp(electiveName)}).waitFor();
+  stage='find an existing draft course across keyboard conventions';
+  const draftSearch=termEditor.getByRole('searchbox',{name:'جستجوی دروس پیش‌نویس'});
+  const draftElective=termEditor.getByRole('checkbox',{name:new RegExp(electiveName)});
+  const previousDraftSelection=await draftElective.isChecked();
+  for(const query of ['كامپيوتر','qa-۴۲','QA-٤٢']){
+    await draftSearch.fill(query);
+    await draftElective.waitFor({timeout:4000});
+    assert.equal(await draftElective.isChecked(),previousDraftSelection);
+  }
+  await draftSearch.fill('no-matching-course-1337');
+  await termEditor.getByText('در درس‌های قابل انتخاب نتیجه‌ای پیدا نشد.',{exact:true}).waitFor();
+  assert.equal(await draftElective.count(),0);
+  await draftSearch.fill('');
+  await draftElective.waitFor();
+  pass('Demand create and draft search normalize keyboard variants without changing selection');
+  stage='manager repairs an ambiguous target term';
   assert.equal(await editTerm.locator(`option[value="${ambiguousTermId}"]`).count(),0);
   assert.equal(await editTerm.inputValue(),'');
   assert.equal(await saveTerm.isDisabled(),true);

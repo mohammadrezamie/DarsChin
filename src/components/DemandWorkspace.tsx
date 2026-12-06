@@ -3,6 +3,7 @@ import {activeDemandTrackIds,uniqueDemandTerms,type DemandAssignment} from '../d
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, ClipboardList, Download, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { apiRequest } from '../utils/api';
+import { catalogSearchKey } from '../utils/catalog-search';
 import { useAuth } from '../context/AuthContext';
 import { createRequestEpoch } from '../utils/request-epoch';
 import { demandSurveyIdFromSearch, demandSurveyPath } from '../utils/demand-survey-link';
@@ -155,12 +156,20 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const editTermValid=editTermOptions.some(term=>term.id===editTerm);
   const responseEditable=role==='student'&&studentDemandEditable(survey,windowClock);
   const courseMap = useMemo(()=>new Map(courses.map(c=>[c.id,c])),[courses]);
+  const matchesCourseSearch=(id:string,query:string,includeId=false)=>{
+    if(!query)return true;
+    const course=courseMap.get(id);
+    return [course?.name,course?.code,includeId?id:undefined].some(value=>
+      value!==undefined&&catalogSearchKey(value).includes(query));
+  };
   const editContextKey=editingSurveyId&&survey?.id===editingSurveyId
     ?editingSurveyId+'|'+survey.curriculumId:'';
   const editReady=!!editContextKey&&editLoadedKey===editContextKey;
   const editAvailableIds=editReady&&survey&&isManagedSurvey(survey)
     ?demandEligibleCourseIds(editAssigned,survey.trackIds[0]||'',courses,activeDemandTrackIds(tracks,survey.majorId)):[];
   const editMissingIds=editCourseIds.filter(id=>!editAvailableIds.includes(id));
+  const draftCourseQuery=catalogSearchKey(editSearch);
+  const matchingDraftCourseIds=editAvailableIds.filter(id=>matchesCourseSearch(id,draftCourseQuery));
   const managerCharts=manageableDemandCharts(curricula,user);
   const scopeOptions=demandChartScopeOptions(managerCharts,newScope);
   const scopedCharts=demandChartsForScope(managerCharts,newScope);
@@ -179,11 +188,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const newScopeTrackIds=activeDemandTrackIds(tracks,newScope.majorId);
   const availableDemandCourseIds=chartReady && curriculum
     ? demandEligibleCourseIds(assigned,newTrack,courses,availableDemandTrackIds):[];
-  const matchingDemandCourseIds=availableDemandCourseIds.filter(id=>{
-    const search=courseSearch.trim().toLocaleLowerCase('fa');
-    const course=courseMap.get(id);
-    return !search||[course?.name||'',course?.code||'',id].some(value=>value.toLocaleLowerCase('fa').includes(search));
-  });
+  const newCourseQuery=catalogSearchKey(courseSearch);
+  const matchingDemandCourseIds=availableDemandCourseIds.filter(id=>matchesCourseSearch(id,newCourseQuery,true));
   const currentDetailKey = demandDetailKey(role, survey?.id, detailRevision);
   // A save response may arrive after the selected form has changed. The ref
   // updates during render, before effects get a chance to clean up old data.
@@ -928,6 +934,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                       className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-transparent px-2 text-xs dark:border-slate-700"/>
                   </label>}
                 </div>)}
+                {chartReady&&newCourseQuery&&availableDemandCourseIds.length>0&&matchingDemandCourseIds.length===0&&
+                  <p role="status" className="text-xs text-slate-600 dark:text-slate-300">در درس‌های قابل انتخاب نتیجه‌ای پیدا نشد.</p>}
                 {chartReady&&!availableDemandCourseIds.length&&
                   <p className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                     این چارت/گرایش درس فعال قابل نیازسنجی ندارد؛ ابتدا دروس چارت را تعریف کن.
@@ -1123,12 +1131,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                   placeholder="نام یا کد درس را جستجو کن"
                   className="darschin-field min-h-11 w-full"/>
                 <div className="grid max-h-96 gap-2 overflow-auto sm:grid-cols-2">
-                  {editAvailableIds.filter(id=>{
-                    const query=editSearch.trim().toLocaleLowerCase('fa');
-                    const course=courseMap.get(id);
-                    return !query||[course?.name||'',course?.code||''].some(value=>
-                      value.toLocaleLowerCase('fa').includes(query));
-                  }).map(id=><div key={id}
+                  {draftCourseQuery&&editAvailableIds.length>0&&matchingDraftCourseIds.length===0&&
+                    <p role="status" className="text-xs text-slate-600 dark:text-slate-300">در درس‌های قابل انتخاب نتیجه‌ای پیدا نشد.</p>}
+                  {matchingDraftCourseIds.map(id=><div key={id}
                     className="rounded-xl border border-slate-200 p-2 dark:border-slate-700">
                     <label className="flex min-h-11 items-center gap-2 text-xs font-bold">
                       <input type="checkbox" checked={editCourseIds.includes(id)} disabled={busy}
