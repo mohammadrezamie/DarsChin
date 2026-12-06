@@ -1031,11 +1031,11 @@ export const StudentDashboard: React.FC = () => {
 
       <StudentMobileDock active={activeTab} demandAvailable={demandHistoryAccessible} onSelect={selectMobileWorkspace} />
 
-      <AcademicProfileModal
-        isOpen={isProfileModalOpen}
+      {isProfileModalOpen&&<AcademicProfileModal
+        key={user.id}
         onClose={() => setProfileModalOpen(false)}
         onProfileUpdated={fetchDashboardData}
-      />
+      />}
 
             <ImportOfferingsModal
         isOpen={isImportModalOpen}
