@@ -137,7 +137,7 @@ try{
   const scope={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,
     majorId:chart.majorId,entryYearId:chart.entryYearId};
   const plannerCourseId='browser-plan-recovery-course', plannerOfferingId='browser-plan-recovery-offering';
-  const plannerCourseName='Synthetic planner recovery course';
+  const plannerCourseName='Synthetic planner recovery course کیفیت‌سنجی';
   data.courses.push({...template,id:plannerCourseId,name:plannerCourseName,code:'QA-PLAN-01',units:1});
   data.curriculumCourses.push({id:'planner-qa-assignment',curriculumId:chart.id,courseId:plannerCourseId,
     classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
@@ -317,6 +317,20 @@ try{
   await first.page.goto(origin+'/dashboard?tab=wishlist');
   const firstCourseButton=first.page.getByRole('button',{name:'افزودن '+plannerCourseName+' به سبد',exact:true});
   await firstCourseButton.waitFor();
+  stage='wishlist lookup handles course names and codes from different keyboards';
+  const verifyWishlistSearch=async()=>{
+    const search=first.page.getByRole('textbox',{name:'جست‌وجوی درس برای سبد',exact:true});
+    const addButtons=first.page.getByRole('button',{name:/^افزودن .+ به سبد$/});
+    for(const query of ['كيفيت سنجي','کیفیت‌سنجی','qa-plan-۰۱','QA-PLAN-٠١','QA-PLAN-01']){
+      await search.fill(query);
+      await firstCourseButton.waitFor({timeout:3500});
+      assert.equal(await addButtons.count(),1,'Only the matching course is shown');
+    }
+    await search.fill('QA-PLAN-99');
+    assert.equal(await addButtons.count(),0,'An unmatched code must not pick a different course');
+    await search.clear();
+  };
+  await verifyWishlistSearch();
   let openWishlistWrite=()=>{};
   const gate=new Promise(resolve=>{openWishlistWrite=resolve});
   const wishlistBodies=[];
@@ -338,6 +352,8 @@ try{
   try {
     await registrationNav.click();
     await first.page.waitForURL(/tab=registration/);
+    await verifyWishlistSearch();
+    pass('Both wishlist searches match Persian names and code digits without changing the saved plan');
     const secondCourseButton=first.page.getByRole('button',{name:'افزودن '+template.name+' به سبد',exact:true});
     await secondCourseButton.waitFor();
     assert.equal(await secondCourseButton.isDisabled(),true,'A second workspace must not write a stale wishlist snapshot');
