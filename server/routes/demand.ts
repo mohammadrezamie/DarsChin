@@ -111,8 +111,9 @@ function surveyCatalogError(x: SurveyCatalogScope, requireActiveChart: boolean):
     ? 'انتشار فقط با چارت فعال و نیمسال معتبر همین حوزه ممکن است.'
     : 'حوزه آموزشی، نیمسال یا چارت هدف معتبر نیست.';
   // The live schema still supports one binding. Do not turn on multi-cohort writes here.
+  const activeTrackIds=activeDemandTrackIds(db.tracks,x.majorId);
   if (x.entryYearIds.length !== 1 ||
-      x.trackIds.some(id => !db.tracks.some(t => t.id === id && t.majorId === x.majorId && t.active))) {
+      x.trackIds.some(id => !activeTrackIds.has(id))) {
     return 'ورودی یا گرایش خارج از حوزهٔ چارت است.';
   }
   const resolved = resolveStoredDemandChart(x,requireActiveChart);

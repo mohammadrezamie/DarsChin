@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { activeDemandTrackIds } from '../src/domain/demand-catalog';
 import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts } from '../src/domain/demand-cohort-charts';
 
 const scope={universityId:'u',campusId:'c',degreeLevelId:'d',majorId:'m'};
@@ -114,4 +115,24 @@ it('keeps catalog choices separate for two resolved cohorts and never exposes in
   ],[...items,{...items[4],name:'Another duplicate'}],new Set(['focus']));
   expect(result.cohorts.map(row=>[row.entryYearId,row.courseCount,row.courses.map(course=>course.id)]))
     .toEqual([['later',2,['common','elective']],['early',2,['common','early-only']]]);
+});
+
+it('excludes ambiguous tracks and their elective options regardless of catalog row order',()=>{
+  const tracks=[
+    {id:'focus',majorId:'m',active:true},{id:'focus',majorId:'other',active:false},
+    {id:'other-valid',majorId:'m',active:true},
+  ];
+  for(const rows of [tracks,[...tracks].reverse()]){
+    const active=activeDemandTrackIds(rows,'m');
+    expect([...active]).toEqual(['other-valid']);
+    const result=previewDemandAudience(scope,[{...early,name:'Early',version:'1'}],
+      [{...years[0],year:1402}],[
+        {curriculumId:early.id,courseId:'common'},
+        {curriculumId:early.id,courseId:'elective',trackId:'focus',classification:'TRACK_ELECTIVE'},
+      ],[
+        {id:'common',name:'Common',code:'11',active:true},
+        {id:'elective',name:'Elective',code:'12',active:true},
+      ],active);
+    expect(result.cohorts[0]?.courses.map(course=>course.id)).toEqual(['common']);
+  }
 });
