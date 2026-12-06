@@ -145,6 +145,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [editAssigned,setEditAssigned]=useState<CourseAssigned[]>([]);
   const [editLoadedKey,setEditLoadedKey]=useState('');
   const [editLoadError,setEditLoadError]=useState('');
+  const [editCatalogAttempt,setEditCatalogAttempt]=useState(0);
   const [newTerm, setNewTerm] = useState('');
   const [newCurriculum, setNewCurriculum] = useState('');
   const [newScope,setNewScope]=useState<DemandChartScope>(emptyDemandChartScope);
@@ -535,7 +536,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       '/api/curriculum/'+encodeURIComponent(survey.curriculumId)+'/full'
     ).then(result=>{
       if(!active)return;
-      if(!result.success||!result.data?.courses){
+      if(!result.success||!Array.isArray(result.data?.courses)){
         setEditLoadError(result.error||'بارگذاری درس‌های چارت ویرایش ناموفق بود.');
         return;
       }
@@ -543,7 +544,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       setEditLoadedKey(key);
     }).catch(()=>{if(active)setEditLoadError('ارتباط با سرور هنگام دریافت دروس چارت قطع شد.');});
     return ()=>{active=false;};
-  },[editContextKey,survey?.curriculumId]);
+  },[editContextKey,survey?.curriculumId,editCatalogAttempt]);
 
   const beginDraftEdit=(target:DemandSurvey)=>{
     if(target.status!=='DRAFT')return;
@@ -1118,9 +1119,15 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                     <option key={term.id} value={term.id}>{term.name}</option>)}
                 </select>
               </label>
-              {!editReady&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-                {editLoadError||'در حال دریافت فهرست دروس همین چارت…'}
-              </p>}
+              {!editReady&&<div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                <p role={editLoadError?'alert':'status'}>{editLoadError||'در حال دریافت فهرست دروس همین چارت…'}</p>
+                {editLoadError&&<button type="button" disabled={busy} onClick={()=>{
+                  setEditLoadError('');
+                  setEditCatalogAttempt(attempt=>attempt+1);
+                }} className="mt-2 min-h-10 rounded-lg border border-current px-3 font-bold">
+                  دریافت دوباره درس‌های چارت
+                </button>}
+              </div>}
               {editReady&&<>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold">
