@@ -9,6 +9,7 @@ import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/de
 import type { DemandResponse, DemandSurvey } from '../../src/types';
 import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts, demandSurveyMatchesStudent, demandResponseMatchesBinding } from '../../src/domain/demand-cohort-charts';
 import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
+import { studentDemandSurvey, type StudentDemandSurvey } from '../../src/domain/student-demand-survey';
 import { activeDemandTrackIds } from '../../src/domain/demand-catalog';
 
 export const demandRouter = Router();
@@ -148,13 +149,15 @@ demandRouter.get('/audience-preview', (req: AuthenticatedRequest, res) => {
 
 demandRouter.get('/surveys', (req: AuthenticatedRequest, res) => {
   const profile=db.studentProfiles.find(p=>p.userId===req.user!.id);
-  const list=db.demandSurveys.flatMap(s=>{
+  const studentView=req.query.view==='student';
+  const list=db.demandSurveys.flatMap<StudentDemandSurvey|(DemandSurvey&{canRespond:boolean})>(s=>{
     const response=ownResponse(req,s);
     const canRespond=!!profile&&isOpen(s)&&
       demandSurveyMatchesStudent(s,profile,db.curricula,db.entryYears)&&
       demandResponseMatchesBinding(s,profile,response);
     // Ownership permits historical reads, never a cross-cohort revision.
-    return mayManageDemand(req,s)||canRespond||response?[{...s,canRespond}]:[];
+    if(!studentView&&mayManageDemand(req,s))return [{...s,canRespond}];
+    return canRespond||response?[studentDemandSurvey(s,canRespond)]:[];
   });
   return res.json({success:true,data:list});
 });

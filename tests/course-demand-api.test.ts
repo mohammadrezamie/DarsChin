@@ -206,6 +206,33 @@ describe('department course-demand workflow',()=>{
     const list=await request(app).get('/api/demand/surveys').set('Authorization',auth.student);
     expect(list.body.data.find((s:{id:string})=>s.id===id)?.canRespond).toBe(true);
   });
+  it('projects only student form fields while retaining full scoped management rows',async()=>{
+    const list=async(token:string,suffix='')=>{
+      const response=await request(app).get('/api/demand/surveys'+suffix).set('Authorization',token);
+      expect(response.status).toBe(200);
+      return response.body.data.find((row:{id:string})=>row.id===id);
+    };
+    const student=await list(auth.student);
+    expect(student).toMatchObject({id,curriculumId:'test-demand-curriculum',courseIds:[courseId],canRespond:true});
+    expect(student).not.toHaveProperty('createdBy');
+    expect(student).not.toHaveProperty('recommendedMinimumByCourse');
+    expect(student).not.toHaveProperty('createdAt');
+    expect(student).not.toHaveProperty('updatedAt');
+    const manager=await list(auth.manager);
+    expect(manager).toMatchObject({createdBy:userIds[0],recommendedMinimumByCourse:{[courseId]:2}});
+    expect(manager).toHaveProperty('createdAt');
+    expect(manager).toHaveProperty('updatedAt');
+    expect(await list(auth.manager,'?view=student')).toBeUndefined();
+    expect(await list(auth.outsider)).toBeUndefined();
+    const user=db.users.find(item=>item.id===userIds[1])!;
+    const original={...user};
+    try {
+      Object.assign(user,{roles:['student','admin'],permissions:['demand.manage'],
+        demandScopes:[{campusId:campusKey,degreeLevelId:manager.degreeLevelId,majorId:manager.majorId}]});
+      expect(await list(auth.student)).toMatchObject({createdBy:userIds[0],canRespond:true});
+      expect(await list(auth.student,'?view=student')).toEqual(student);
+    } finally {user.roles=original.roles;user.permissions=original.permissions;user.demandScopes=original.demandScopes;}
+  });
   it('does not expose an otherwise valid survey to students from a different entrance year', async () => {
     const profile = db.studentProfiles.find(p => p.userId === userIds[1])!;
     const originalYear = profile.entryYearId;
@@ -248,7 +275,10 @@ describe('department course-demand workflow',()=>{
     try{
       profile.entryYearId=another.id;
       const list=await request(app).get('/api/demand/surveys').set('Authorization',auth.student);
-      expect(list.body.data.find((s:{id:string})=>s.id===id)).toMatchObject({status:'OPEN',canRespond:false});
+      const historical=list.body.data.find((s:{id:string})=>s.id===id);
+      expect(historical).toMatchObject({status:'OPEN',courseIds:[courseId],canRespond:false});
+      expect(historical).not.toHaveProperty('createdBy');
+      expect(historical).not.toHaveProperty('recommendedMinimumByCourse');
       const history=await request(app).get('/api/demand/surveys/'+id+'/response').set('Authorization',auth.student);
       expect(history.status).toBe(200);
       expect(history.body.data.userId).toBe(userIds[1]);

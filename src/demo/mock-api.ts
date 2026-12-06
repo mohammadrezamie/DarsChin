@@ -12,6 +12,7 @@ import { readDependencySources } from '../domain/course-dependency-insights';
 import { demandDependencyReport } from '../domain/demand-dependency';
 import { summarizeDemand, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
 import { parseDemandQuestions, validateDemandAnswers } from '../domain/demand-form';
+import { studentDemandSurvey } from '../domain/student-demand-survey';
 import type { DemandSurvey, DemandResponse } from '../types';
 import type { AcademicRule } from '../types';
 import type {
@@ -488,15 +489,17 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       currentCourses(s),demoDemandTracks(s,scope.majorId))) as ApiResponse<T>;
   }
   if (path === '/api/demand/surveys' && method === 'GET') {
-    const studentView = typeof window !== 'undefined' && (
-      window.location.pathname === '/demo/student' ||
-      /^#\/demo\/student(?:\?|$)/.test(window.location.hash || '')
-    );
+    const studentView = new URL(endpoint, 'https://demo.invalid').searchParams.get('view')==='student' ||
+      (typeof window !== 'undefined' && (
+        window.location.pathname === '/demo/student' ||
+        /^#\/demo\/student(?:\?|$)/.test(window.location.hash || '')
+      ));
     const rows=s.demandSurveys.map(survey=>({...survey,canRespond:demoSurveyApplies(s,survey)&&
       survey.status==='OPEN'&&(!survey.startsAt||Date.parse(survey.startsAt)<=Date.now())&&
       (!survey.endsAt||Date.parse(survey.endsAt)>=Date.now())}));
     return good(studentView?rows.filter(survey=>survey.canRespond||
-      s.demandResponses.some(response=>response.userId==='demo-student'&&response.surveyId===survey.id)):rows) as ApiResponse<T>;
+      s.demandResponses.some(response=>response.userId==='demo-student'&&response.surveyId===survey.id))
+      .map(survey=>studentDemandSurvey(survey,survey.canRespond)):rows) as ApiResponse<T>;
   }
   if (path === '/api/demand/surveys' && method === 'POST') {
     const chart=s.collections['/api/curriculum'].find(row=>row.id===data.curriculumId);
