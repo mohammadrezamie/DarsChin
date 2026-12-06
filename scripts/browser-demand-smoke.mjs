@@ -293,14 +293,54 @@ try{
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Synthetic saved cohort plan');
   assert.equal(await createGroupButton.isEnabled(),true);
   stage='atomically materialize the saved plan';
-  const groupCreateResponse=await api(manager.token,'/api/demand/multi-cohort-drafts/'+savedPlan.id+'/create-group',201,'POST',{expectedRevision:2});
+  const createdPromise=admin.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/create-group'));
+  await createGroupButton.click();
+  const created=await createdPromise;
+  assert.equal(created.status(),201);
+  const groupCreateResponse=(await created.json()).data;
   assert.equal(groupCreateResponse.status,'DRAFT');assert.equal(groupCreateResponse.surveys.length,2);
   const groupId=groupCreateResponse.id;
+  stage='keep the group editor open after creation';
+  const openGroup=preflight.getByRole('button',{name:'بازکردن همهٔ ورودی‌ها برای دانشجویان',exact:true});
+  await openGroup.waitFor({timeout:4000});
   stage='group member cannot independently open';
   await api(manager.token,'/api/demand/surveys/'+groupCreateResponse.surveys[0].id+'/status',409,'PUT',{status:'OPEN'});
-  stage='atomically open group';
-  const openedGroup=await api(manager.token,'/api/demand/multi-cohort-groups/'+groupId+'/status',200,'PUT',{status:'OPEN'});
-  assert.equal(openedGroup.status,'OPEN');
+  stage='atomically open group through the same still-open editor';
+  const openedPromise=admin.waitForResponse(r=>r.request().method()==='PUT'&&new URL(r.url()).pathname==='/api/demand/multi-cohort-groups/'+groupId+'/status');
+  await openGroup.click();
+  const opened=await openedPromise;
+  assert.equal(opened.status(),200);
+  assert.equal((await opened.json()).data.status,'OPEN');
+  await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).waitFor({timeout:4000});
+  pass('Group stays in the same editor after create and open');
+  stage='discard a delayed group lookup when starting a new plan';
+  const groupPath='/api/demand/multi-cohort-groups/'+groupId;
+  const groupRoute=origin+groupPath;
+  let releaseRead, observedRead, finishedRead;
+  const readGate=new Promise(resolve=>{releaseRead=resolve;});
+  const readObserved=new Promise(resolve=>{observedRead=resolve;});
+  const readFinished=new Promise(resolve=>{finishedRead=resolve;});
+  await admin.route(groupRoute,async route=>{
+    try {
+      const actual=await route.fetch();
+      observedRead(actual.status());
+      await readGate;
+      try { await route.fulfill({response:actual}); }
+      catch { /* The browser may have already cancelled the superseded GET. */ }
+    } finally { finishedRead(); }
+  },{times:1});
+  try {
+    await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
+    assert.equal(await Promise.race([readObserved,delay(5000).then(()=>null)]),200);
+    await preflight.getByRole('button',{name:'شروع طرح جدید',exact:true}).click();
+    releaseRead();
+    await readFinished;
+    await delay(250);
+    assert.equal(await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).count(),0,
+      'A delayed response must not restore lifecycle actions for a cleared plan');
+    assert.equal((await api(manager.token,groupPath)).status,'OPEN','Resetting the editor must not mutate the real group');
+  } finally { releaseRead(); }
+  pass('A stale group response cannot restore actions after starting a new plan');
   stage='project exact cohort and track forms';
   const firstStudentSurveys=await api(first.token,'/api/demand/surveys?view=student');
   const secondStudentSurveys=await api(second.token,'/api/demand/surveys?view=student');

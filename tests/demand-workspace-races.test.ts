@@ -53,7 +53,7 @@ describe('principal isolation and safe role reinitialization', () => {
       'setProfile(null);', "setStudentNumber('');", "setGraduation('UNKNOWN');",
       'setAssigned([]);', 'setRules([]);', 'setLoadedChartId(null);',
       'setNewCourseIds([]);', "setNewCurriculum('');", "setSelectedId('');",
-      'void refresh(true);', 'const refresh = async (resetDefaults = false) =>',
+      'void refresh(true);', 'const refresh = async (resetDefaults = false,',
       'setNewScope(emptyDemandChartScope());', 'setNewTerm(previous=>resetDefaults',
     ]) {
       expect(s).toContain(token);
@@ -82,7 +82,7 @@ describe('private manager CSV export scope', () => {
 describe('refresh fail-closed behavior', () => {
   it('invalidates previous survey detail and outstanding save before any network await', () => {
     const s = source();
-    const refreshStart = s.indexOf('const refresh = async (resetDefaults = false)');
+    const refreshStart = s.indexOf('const refresh = async (resetDefaults = false');
     const refreshEnd = s.indexOf('useEffect(()=>{', refreshStart);
     const body = s.slice(refreshStart, refreshEnd);
     const invalidate = body.indexOf('setDetailRevision(value => value + 1)');
@@ -175,4 +175,12 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain('refreshVersionRef.current.invalidate()');
     expect(s).not.toContain('const stillSelected =');
   });
+});
+
+it('preserves the audience editor only on refreshes following confirmed group actions', () => {
+  const s = source();
+  expect(s).toContain('if (!options.keepAudienceOpen) setAudienceRevision(value => value + 1);');
+  expect(s).toContain('key={JSON.stringify([user.id,user.demandScopes,audienceRevision,newScope.universityId,');
+  expect(s).toContain('onCreated={()=>void refresh(false,{keepAudienceOpen:true})}');
+  expect(s).toContain('setDetailRevision(value => value + 1);');
 });
