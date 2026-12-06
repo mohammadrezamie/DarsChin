@@ -564,6 +564,21 @@ try{
   const recordsSearch=page.getByRole('textbox',{name:'جست‌وجو در سوابق تحصیلی'});
   const addMath=page.getByRole('button',{name:'ثبت قبولی ریاضی عمومی ۲',exact:true});
   await visible(addMath,'Academic history shows the synthetic course catalogue');
+  const recordsCategory=page.getByRole('combobox',{name:'گروه درس در سوابق تحصیلی',exact:true});
+  await layout('Academic history');
+  assert.equal(await recordsCategory.count(),1,'Academic-history category filter must have an accessible name');
+  const options=await recordsCategory.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value));
+  for(const category of ['آزمایشگاه','پروژه','کارآموزی','سایر'])
+    assert(options.includes(category),'Missing supported academic-history category: '+category);
+  await recordsCategory.selectOption('آزمایشگاه');
+  const lab=page.getByRole('button',{name:'ثبت قبولی آزمایشگاه مدار',exact:true});
+  await lab.waitFor({state:'visible'});
+  assert.equal(await page.getByRole('button',{name:/^ثبت قبولی /}).count(),1);
+  await recordsSearch.fill('math2');
+  await visible(page.getByRole('status').filter({hasText:'درسی با این جست‌وجو و گروه پیدا نشد.'}),'Academic history explains a filtered-out catalogue');
+  await recordsSearch.fill('');
+  await recordsCategory.selectOption('all');
+
   await recordsSearch.fill('  رياضي  عمومي ٢  ');
   assert.equal(await addMath.count(),1,'Academic history must match equivalent Persian keyboard forms');
   assert.equal(await page.getByRole('button',{name:/^ثبت قبولی /}).count(),1);
@@ -578,6 +593,11 @@ try{
   assert.equal(await history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}).count(),0);
   await recordsSearch.fill('');
   assert.equal(await history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}).count(),1);
+  await recordsCategory.selectOption('آزمایشگاه');
+  assert.equal(await history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}).count(),0);
+  await recordsCategory.selectOption('all');
+  await visible(history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}),'Changing category does not remove a saved record');
+  await layout('Registered course history');
 
   await page.goto(base+'#/demo',{waitUntil:'domcontentloaded'});
   const sampleSearch=page.getByRole('textbox',{name:'جست‌وجوی درس',exact:true});
