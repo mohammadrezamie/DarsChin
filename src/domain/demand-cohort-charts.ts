@@ -106,12 +106,13 @@ export function demandChoicesMatchCohortCharts(
 
 export type DemandAudienceScope = Scope;
 type AudienceChart = Chart & Pick<Curriculum, 'name' | 'version'>;
-type AudienceCourse = Pick<Course,'id'|'code'|'name'> & {trackIds:string[]};
+type AudienceCourse = Pick<Course,'id'|'code'|'name'>;
+type AudienceCourseOption = AudienceCourse & {trackIds:string[]};
 type AudienceOption = {
   entryYearId: string; year: number | null;
   chartId: string | null; chartName: string | null; chartVersion: string | null;
   status: 'ready' | 'no-courses' | 'ambiguous' | 'unavailable'; courseCount: number | null;
-  courses: AudienceCourse[];
+  courses: AudienceCourseOption[];
 };
 
 /** Read-only catalog preview, never a count of eligible people. */

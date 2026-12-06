@@ -291,8 +291,8 @@ try{
   assert.equal(secondVisible[0].entryYearIds[0],scope.entryYearId);
   assert.equal(otherVisible[0].entryYearIds[0],preflightYear.id);
   assert(!Object.hasOwn(secondVisible[0],'multiCohortGroupId'));
-  const secondResponse=await api(second.token,'/api/demand/surveys/'+secondVisible[0].id+'/response',200,'PUT',{studentNumber:'1403123457',anticipatedGraduation:'UNKNOWN',courseIds:[courseId,electiveId]});
-  assert.equal(secondResponse.snapshot.curriculumId,chart.id);
+  const cohortSecondResponse=await api(second.token,'/api/demand/surveys/'+secondVisible[0].id+'/response',200,'PUT',{studentNumber:'1403123457',anticipatedGraduation:'UNKNOWN',courseIds:[courseId,electiveId]});
+  assert.equal(cohortSecondResponse.snapshot.curriculumId,chart.id);
   const otherResponse=await api(other.token,'/api/demand/surveys/'+otherVisible[0].id+'/response',200,'PUT',{studentNumber:'1403123458',anticipatedGraduation:'UNKNOWN',courseIds:[courseId]});
   assert.equal(otherResponse.snapshot.curriculumId,preflightChart.id);
   const firstParticipants=await api(manager.token,'/api/demand/surveys/'+secondVisible[0].id+'/participants',200,'POST',{page:1});

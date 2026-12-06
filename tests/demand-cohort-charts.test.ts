@@ -93,7 +93,7 @@ it('previews distinct active charts and reports ambiguity without choosing a win
     {curriculumId:later.id,courseId:'track-only',trackId:'focus',classification:'TRACK_REQUIRED'},
   ],[{id:'allowed',active:true,code:'101',name:'Allowed'},{id:'track-only',active:true,code:'102',name:'Track only'}],new Set(['focus']));
   expect(result.cohorts).toEqual([
-    expect.objectContaining({entryYearId:'later',chartId:later.id,status:'ready',courseCount:1,courses:[{id:'allowed',code:'101',name:'Allowed'}]}),
+    expect.objectContaining({entryYearId:'later',chartId:later.id,status:'ready',courseCount:1,courses:[{id:'allowed',code:'101',name:'Allowed',trackIds:[]}]}),
     expect.objectContaining({entryYearId:'early',chartId:null,status:'ambiguous',courseCount:null,courses:[]}),
   ]);
 });
