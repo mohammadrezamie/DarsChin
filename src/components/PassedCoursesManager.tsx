@@ -2,7 +2,7 @@
 // DARSCHYN (درس‌چین) - Passed Courses Manager Component
 // ============================================================================
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckSquare,
   Search,
@@ -33,10 +33,12 @@ interface PassedCoursesManagerProps {
 export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
   onPassedCoursesChanged,
 }) => {
-  const [passedCourses, setPassedCourses] = useState<EnrichedPassedCourse[]>([]);
-  const [allCourses, setAllCourses] = useState<Course[]>([]);
-  const [totalUnits, setTotalUnits] = useState(0);
-  const [categorySummary, setCategorySummary] = useState<Record<string, number>>({});
+  const [snapshot, setSnapshot] = useState<{
+    passedCourses: EnrichedPassedCourse[];
+    allCourses: Course[];
+    totalUnits: number;
+  } | null>(null);
+  const { passedCourses = [], allCourses = [], totalUnits = 0 } = snapshot ?? {};
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CourseCategory | 'all'>('all');
@@ -45,103 +47,117 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
   const [selectedCourseIdToAdd, setSelectedCourseIdToAdd] = useState('');
   const [gradeInput, setGradeInput] = useState('');
   const [attemptStatus, setAttemptStatus] = useState<'PASSED' | 'FAILED' | 'ABSENT'>('FAILED');
-  const [attemptError, setAttemptError] = useState('');
+  const [mutationError, setMutationError] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  const [busy, setBusy] = useState<'read' | 'write' | null>('read');
+  const operation = useRef(false);
+  const dashboardRefreshPending = useRef(false);
 
-  const [loading, setLoading] = useState(true);
-  const [adding, setAdding] = useState(false);
-
-  const fetchPassedData = async () => {
-    setLoading(true);
-    const [passedRes, coursesRes] = await Promise.all([
-      apiRequest<{
-        passedCourses: EnrichedPassedCourse[];
-        totalUnits: number;
-        categorySummary: Record<string, number>;
-      }>('/api/student/passed-courses'),
-      apiRequest<Course[]>('/api/academic/courses'),
-    ]);
-
-    if (passedRes.success && passedRes.data) {
-      setPassedCourses(passedRes.data.passedCourses);
-      setTotalUnits(passedRes.data.totalUnits);
-      setCategorySummary(passedRes.data.categorySummary);
+  const readSnapshot = useCallback(async () => {
+    try {
+      const [history, catalogue] = await Promise.all([
+        apiRequest<{ passedCourses: EnrichedPassedCourse[]; totalUnits: number }>('/api/student/passed-courses'),
+        apiRequest<Course[]>('/api/academic/courses'),
+      ]);
+      if (history.success && catalogue.success && history.data &&
+        Array.isArray(history.data.passedCourses) && Number.isFinite(history.data.totalUnits) &&
+        Array.isArray(catalogue.data)) {
+        setSnapshot({
+          passedCourses: history.data.passedCourses,
+          totalUnits: history.data.totalUnits,
+          allCourses: catalogue.data,
+        });
+        setLoadError(false);
+        return true;
+      }
+    } catch {
+      // A lazy demo module can fail before the live API wrapper is called.
     }
+    setLoadError(true);
+    return false;
+  }, []);
 
-    if (coursesRes.success && coursesRes.data) {
-      setAllCourses(coursesRes.data);
+  const refreshSnapshot = useCallback(async () => {
+    if (operation.current) return false;
+    operation.current = true;
+    setBusy('read');
+    try {
+      return await readSnapshot();
+    } finally {
+      operation.current = false;
+      setBusy(null);
     }
-    setLoading(false);
-  };
+  }, [readSnapshot]);
 
   useEffect(() => {
-    fetchPassedData();
-  }, []);
+    void refreshSnapshot();
+  }, [refreshSnapshot]);
+
+  const notifyDashboard = () => {
+    if (!dashboardRefreshPending.current) return;
+    dashboardRefreshPending.current = false;
+    onPassedCoursesChanged?.();
+  };
+
+  const retryRead = async () => {
+    if (await refreshSnapshot()) notifyDashboard();
+  };
+
+  const canEdit = snapshot !== null && !loadError && busy === null;
+  const mutate = async (endpoint: string, options: RequestInit, verb: 'add' | 'remove', onConfirmed?: () => void) => {
+    if (!canEdit || operation.current) return;
+    operation.current = true;
+    setBusy('write');
+    setMutationError('');
+    try {
+      const res = await apiRequest(endpoint, options).catch(() => ({ success: false, error: '' }));
+      if (res.success) {
+        onConfirmed?.();
+      } else {
+        const warning = verb === 'add' ? 'نتیجهٔ ثبت سابقه تأیید نشد.' : 'نتیجهٔ حذف سابقه تأیید نشد.';
+        setMutationError(res.error ? warning + ' ' + res.error : warning);
+      }
+      // A response can be lost after a write. Re-read records, never replay the write.
+      dashboardRefreshPending.current = true;
+      if (await readSnapshot()) notifyDashboard();
+    } finally {
+      operation.current = false;
+      setBusy(null);
+    }
+  };
 
   const handleAddPassedCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCourseIdToAdd) return;
-    setAttemptError('');
-    setAdding(true);
-
-    const res = await apiRequest('/api/student/passed-courses', {
+    await mutate('/api/student/passed-courses', {
       method: 'POST',
       body: JSON.stringify({
         courseId: selectedCourseIdToAdd,
         grade: gradeInput.trim() ? Number(gradeInput) : undefined,
         status: attemptStatus,
       }),
-    });
-
-    setAdding(false);
-    if (res.success) {
+    }, 'add', () => {
       setSelectedCourseIdToAdd('');
       setGradeInput('');
       setAttemptStatus('FAILED');
-      await fetchPassedData();
-      if (onPassedCoursesChanged) onPassedCoursesChanged();
-    } else {
-      setAttemptError(res.error || 'این سابقه ذخیره نشد. دوباره تلاش کنید.');
-    }
+    });
   };
 
   const handleToggleCoursePassed = async (courseId: string) => {
-    const existing = passedCourses.find((pc) => pc.courseId === courseId &&
-      pc.status !== 'FAILED' && pc.status !== 'ABSENT' && (pc.grade === undefined || pc.grade >= 10));
+    const existing = passedCourses.find(pc => pc.courseId === courseId && isPassedAttempt(pc));
     if (existing) {
-      // Remove it
-      const res = await apiRequest(`/api/student/passed-courses/${existing.id}`, {
-        method: 'DELETE',
-      });
-      if (res.success) {
-        await fetchPassedData();
-        if (onPassedCoursesChanged) onPassedCoursesChanged();
-      }
+      await mutate('/api/student/passed-courses/' + encodeURIComponent(existing.id), { method: 'DELETE' }, 'remove');
     } else {
-      // Add it
-      const res = await apiRequest('/api/student/passed-courses', {
+      await mutate('/api/student/passed-courses', {
         method: 'POST',
         body: JSON.stringify({ courseId }),
-      });
-      if (res.success) {
-        await fetchPassedData();
-        if (onPassedCoursesChanged) onPassedCoursesChanged();
-      }
+      }, 'add');
     }
   };
 
   const handleRemove = async (id: string) => {
-    if (!confirm('آیا از حذف این درس از لیست دروس گذرانده مطمئن هستید؟')) return;
-
-    const res = await apiRequest(`/api/student/passed-courses/${id}`, {
-      method: 'DELETE',
-    });
-
-    if (res.success) {
-      await fetchPassedData();
-      if (onPassedCoursesChanged) onPassedCoursesChanged();
-    } else {
-      alert(res.error || 'خطا در حذف درس.');
-    }
+    if (!canEdit || operation.current || !confirm('آیا از حذف این سابقهٔ درسی مطمئن هستید؟')) return;
+    await mutate('/api/student/passed-courses/' + encodeURIComponent(id), { method: 'DELETE' }, 'remove');
   };
 
   // Filter available courses not yet passed for the dropdown
@@ -160,6 +176,22 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
 
   return (
     <div className="space-y-6">
+      <div role="status" className={busy ? 'text-sm text-slate-600 dark:text-slate-300' : 'sr-only'}>
+        {busy === 'read' ? 'در حال دریافت سوابق تحصیلی…' : busy === 'write' ? 'در حال ثبت تغییر و بررسی سوابق…' : ''}
+      </div>
+      {loadError && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+          <p role="alert" className="flex-1">{snapshot
+            ? 'سوابق به‌روز نشد. آخرین اطلاعات تأییدشده فقط برای مشاهده نمایش داده می‌شود.'
+            : 'دریافت سوابق تحصیلی ممکن نشد. برای دیدن فهرست دوباره تلاش کنید.'}</p>
+          <button type="button" disabled={busy !== null} onClick={() => void retryRead()}
+            className="min-h-11 rounded-lg border border-rose-300 px-3 font-semibold focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-50">
+            تلاش دوباره برای دریافت سوابق
+          </button>
+        </div>
+      )}
+      {mutationError && <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{mutationError}</p>}
+      {snapshot && <>
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/20">
         <CheckCircle2 className="h-5 w-5 text-emerald-700 dark:text-emerald-300"/>
         <span className="font-bold text-slate-900 dark:text-white">{passedIds.size} درس پاس‌شده</span>
@@ -179,7 +211,7 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
         <form onSubmit={handleAddPassedCourse} className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(8rem,1fr)_minmax(7rem,1fr)_auto] md:items-end">
           <label className="space-y-1 text-xs font-semibold">
             <span>نام درس</span>
-            <select required value={selectedCourseIdToAdd} onChange={e => setSelectedCourseIdToAdd(e.target.value)}
+            <select required disabled={!canEdit} value={selectedCourseIdToAdd} onChange={e => setSelectedCourseIdToAdd(e.target.value)}
               className="min-h-11 w-full min-w-0 rounded-xl border border-amber-200 bg-white px-3 text-slate-900 dark:border-amber-800 dark:bg-slate-900 dark:text-white">
               <option value="">انتخاب درس</option>
               {availableToPass.map(course => <option key={course.id} value={course.id}>{course.name} · {course.code}</option>)}
@@ -187,7 +219,7 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
           </label>
           <label className="space-y-1 text-xs font-semibold">
             <span>نتیجهٔ این تلاش</span>
-            <select value={attemptStatus} onChange={e => { setAttemptStatus(e.target.value as 'PASSED' | 'FAILED' | 'ABSENT'); if (e.target.value === 'ABSENT') setGradeInput(''); }}
+            <select disabled={!canEdit} value={attemptStatus} onChange={e => { setAttemptStatus(e.target.value as 'PASSED' | 'FAILED' | 'ABSENT'); if (e.target.value === 'ABSENT') setGradeInput(''); }}
               className="min-h-11 w-full rounded-xl border border-amber-200 bg-white px-3 text-slate-900 dark:border-amber-800 dark:bg-slate-900 dark:text-white">
               <option value="FAILED">مردود شدم</option>
               <option value="PASSED">قبول شدم</option>
@@ -197,16 +229,15 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
           <label className="space-y-1 text-xs font-semibold">
             <span>نمره (اختیاری)</span>
             <input type="number" inputMode="decimal" min="0" max="20" step="0.01"
-              disabled={attemptStatus === 'ABSENT'}
+              disabled={!canEdit || attemptStatus === 'ABSENT'}
               value={gradeInput} onChange={e => setGradeInput(e.target.value)} placeholder="مثلاً ۸٫۵"
               className="min-h-11 w-full rounded-xl border border-amber-200 bg-white px-3 text-slate-900 disabled:opacity-50 dark:border-amber-800 dark:bg-slate-900 dark:text-white" />
           </label>
-          <button type="submit" disabled={adding || !selectedCourseIdToAdd}
+          <button type="submit" disabled={!canEdit || !selectedCourseIdToAdd}
             className="min-h-11 rounded-xl bg-amber-700 px-4 text-xs font-bold text-white focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50">
-            {adding ? 'در حال ثبت…' : 'ثبت این تلاش'}
+            ثبت این تلاش
           </button>
         </form>
-        {attemptError && <p role="alert" className="mt-2 rounded-xl border border-rose-300 bg-rose-50 p-2 text-xs text-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{attemptError}</p>}
       </details>
 
       {/* Main Container with Tabs */}
@@ -299,7 +330,7 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
                     key={course.id}
                     aria-pressed={isPassed}
                     aria-label={(isPassed ? 'حذف قبولی ' : 'ثبت قبولی ') + course.name}
-                    disabled={adding}
+                    disabled={!canEdit}
                     onClick={() => void handleToggleCoursePassed(course.id)}
                     className={`w-full p-3 rounded-2xl border cursor-pointer transition-all flex items-center justify-between gap-2 text-right focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50 ${
                       isPassed
@@ -372,8 +403,9 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <button
-                        onClick={() => handleRemove(pc.id)}
-                        className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
+                        type="button" disabled={!canEdit}
+                        onClick={() => void handleRemove(pc.id)}
+                        className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors disabled:opacity-50"
                         title="حذف این سابقهٔ درسی"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -393,6 +425,7 @@ export const PassedCoursesManager: React.FC<PassedCoursesManagerProps> = ({
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 };
