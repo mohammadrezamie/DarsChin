@@ -93,6 +93,7 @@ export const StudentDashboard: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [planStatus, setPlanStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const planWritesBlocked = planStatus === 'saving' || loading || refreshingPlanAnalysis || Boolean(loadError);
   const planMutationRef = useRef(false);
   const registrationStageOwnerRef = useRef<string | null>(null);
   const evaluationVersionRef = useRef(0);
@@ -239,11 +240,13 @@ export const StudentDashboard: React.FC = () => {
   };
 
   const saveWishlist = async (ids: string[]): Promise<boolean> => {
-    const res = await apiRequest('/api/student/wishlist', { method: 'PUT', body: JSON.stringify({ courseIds: ids }) });
-    if (!res.success) { setPlanError(res.error || 'سبد علاقه‌مندی ذخیره نشد.'); return false; }
-    setWishlistCourseIds(ids);
-    setPlanError(null);
-    return true;
+    // Both wishlist surfaces edit the same saved plan. A local child lock
+    // disappears when navigating away, so serialize at the dashboard boundary.
+    const saved = await runPlanMutation(() => apiRequest('/api/student/wishlist', {
+      method: 'PUT', body: JSON.stringify({ courseIds: ids }),
+    }));
+    if (saved) setWishlistCourseIds(ids);
+    return saved;
   };
 
   // When arriving from the account dashboard without a specific deep link, resume
@@ -1003,7 +1006,7 @@ export const StudentDashboard: React.FC = () => {
             
             {activeTab === 'wishlist' && (
               <StudentWishlistBuilder curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
-                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} />
+                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} locked={planWritesBlocked} />
             )}
 
             {activeTab === 'recommendations' && (
@@ -1050,7 +1053,7 @@ export const StudentDashboard: React.FC = () => {
                 onReorderCourses={handleReorderCourses}
                 onApplySuggestedSchedule={handleApplySuggestedSchedule}
                 academicMaxUnits={academicLimits?.effectiveMaxUnits}
-                planBusy={planStatus === 'saving' || loading || refreshingPlanAnalysis || Boolean(loadError)}
+                planBusy={planWritesBlocked}
               />
             )}
 
