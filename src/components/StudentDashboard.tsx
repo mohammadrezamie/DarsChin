@@ -1015,6 +1015,7 @@ export const StudentDashboard: React.FC = () => {
                 onReorderAlternatives={handleReorderAlternatives}
                 onReorderCourses={handleReorderCourses}
                 onApplySuggestedSchedule={handleApplySuggestedSchedule}
+                academicMaxUnits={academicLimits?.effectiveMaxUnits}
                 planBusy={planStatus === 'saving' || loading}
               />
             )}
