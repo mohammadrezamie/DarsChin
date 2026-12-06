@@ -126,6 +126,14 @@ try{
   data.entryYears.push(preflightYear);data.curricula.push(preflightChart);
   data.curriculumCourses.push({id:'browser-demand-preflight-assignment',curriculumId:preflightChart.id,courseId,
     classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+  const ambiguousTermId='browser-demand-ambiguous-term';
+  const unavailableDraftId='browser-demand-unavailable-term';
+  const unavailableTitle='Synthetic demand term repair';
+  const termTemplate=data.academicTerms.find(row=>row.id===termId);
+  data.academicTerms.unshift(
+    {...termTemplate,id:ambiguousTermId,name:'Synthetic duplicate active term',isCurrent:false},
+    {...termTemplate,id:ambiguousTermId,name:'Synthetic duplicate inactive term',isCurrent:false,active:false},
+  );
   const scope={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,
     majorId:chart.majorId,entryYearId:chart.entryYearId};
   const accounts=[
@@ -142,6 +150,11 @@ try{
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
     data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
   }
+  const fixtureTime=new Date().toISOString();
+  data.demandSurveys.push({...scope,id:unavailableDraftId,title:unavailableTitle,status:'DRAFT',
+    description:'Synthetic repair fixture',targetTermId:ambiguousTermId,curriculumId:chart.id,
+    entryYearIds:[chart.entryYearId],trackIds:[],courseIds:[courseId],recommendedMinimumByCourse:{},
+    questions:[],createdBy:'browser-demand-manager',createdAt:fixtureTime,updatedAt:fixtureTime});
   await writeFile(file,JSON.stringify(data),{mode:0o600});
   env.DARSCHYN_REQUIRE_EXISTING_DB='true';
   await start();
@@ -314,6 +327,29 @@ try{
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
   assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
   pass('Authorized manager previews active cohort charts without creating or publishing a survey');
+  stage='manager chooses unambiguous target terms';
+  const newTerm=createSection.getByRole('combobox',{name:'نیمسال هدف',exact:true});
+  assert.equal(await newTerm.locator(`option[value="${ambiguousTermId}"]`).count(),0);
+  assert.equal(await newTerm.inputValue(),termId);
+  await admin.getByRole('button',{name:new RegExp(unavailableTitle)}).click();
+  await admin.getByRole('button',{name:'ویرایش سؤال‌ها و زمان‌بندی پیش‌نویس',exact:true}).click();
+  const termEditor=admin.getByRole('region',{name:'ویرایش امن فرم پیش‌نویس',exact:true});
+  const editTerm=termEditor.getByRole('combobox',{name:'نیمسال مورد نیازسنجی',exact:true});
+  const saveTerm=termEditor.getByRole('button',{name:'ذخیره تغییرات پیش‌نویس',exact:true});
+  await termEditor.getByRole('checkbox',{name:new RegExp(electiveName)}).waitFor();
+  assert.equal(await editTerm.locator(`option[value="${ambiguousTermId}"]`).count(),0);
+  assert.equal(await editTerm.inputValue(),'');
+  assert.equal(await saveTerm.isDisabled(),true);
+  assert.equal((await api(manager.token,'/api/demand/surveys')).find(s=>s.id===unavailableDraftId).targetTermId,ambiguousTermId);
+  await editTerm.selectOption(termId);
+  const repairPromise=admin.waitForResponse(r=>new URL(r.url()).pathname===`/api/demand/surveys/${unavailableDraftId}/draft`&&r.request().method()==='PUT');
+  await saveTerm.click();
+  const repaired=await repairPromise;
+  assert.equal(repaired.status(),200);
+  assert.equal((await repaired.json()).data.targetTermId,termId);
+  await termEditor.waitFor({state:'hidden'});
+  pass('Ambiguous target terms are excluded, and a draft can be repaired without guessing a replacement');
+
   stage='manager selects draft';
   await admin.getByRole('button',{name:new RegExp(title)}).click();
   stage='manager draft response window roundtrip';

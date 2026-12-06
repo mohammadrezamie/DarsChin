@@ -54,7 +54,7 @@ describe('principal isolation and safe role reinitialization', () => {
       'setAssigned([]);', 'setRules([]);', 'setLoadedChartId(null);',
       'setNewCourseIds([]);', "setNewCurriculum('');", "setSelectedId('');",
       'void refresh(true);', 'const refresh = async (resetDefaults = false) =>',
-      'setNewScope(emptyDemandChartScope());', 'resetDefaults || !newTerm',
+      'setNewScope(emptyDemandChartScope());', 'setNewTerm(previous=>resetDefaults',
     ]) {
       expect(s).toContain(token);
     }
@@ -146,7 +146,7 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain("disabled={busy || !detailReady || !responseEditable}");
     expect(s).toContain("if(!studentDemandEditable(survey))return;");
     expect(s).toContain("survey?.canRespond===true");
-    expect(s).toContain("disabled={busy||!curriculum||!chartReady||!newTerm||newTitle.trim().length<5||");
+    expect(s).toContain("disabled={busy||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||");
     expect(s).toContain("newCourseIds.some(id=>!availableDemandCourseIds.includes(id))");
     expect(s).toContain("disabled={busy} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)}");
     expect(s).toContain('if(busy||pendingNavigation||');
