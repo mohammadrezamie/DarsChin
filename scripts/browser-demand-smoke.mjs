@@ -294,7 +294,8 @@ try{
   assert.equal(cohortSecondResponse.snapshot.curriculumId,chart.id);
   const otherResponse=await api(other.token,'/api/demand/surveys/'+otherVisible[0].id+'/response',200,'PUT',{studentNumber:'1403123458',anticipatedGraduation:'UNKNOWN',courseIds:[courseId]});
   assert.equal(otherResponse.snapshot.curriculumId,preflightChart.id);
-  const firstParticipants=await api(manager.token,'/api/demand/surveys/'+secondVisible[0].id+'/participants',200,'POST',{page:1});
+  await api(manager.token,'/api/demand/surveys/'+secondVisible[0].id+'/participants',403,'POST',{page:1});
+  const firstParticipants=await api(exporter.token,'/api/demand/surveys/'+secondVisible[0].id+'/participants',200,'POST',{page:1});
   assert.equal(firstParticipants.total,1);assert.equal(firstParticipants.rows[0].studentNumber,'1403123457');
   pass('Atomic multi-cohort group opens all cohort forms; each student receives only their exact cohort and track form');
   pass('Independent cohort choices save, reopen and revise the same plan without publication or student access');
