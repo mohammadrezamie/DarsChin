@@ -22,12 +22,13 @@ interface Props {
   onSave: (ids: string[]) => Promise<boolean>;
   courseFirst?: boolean;
   onSavingChange?: (busy: boolean) => void;
+  locked?: boolean;
 }
 
 /** A wish list is NOT a registered plan. It can contain more units than a
  * student may ultimately take, allowing meaningful comparison before section choice. */
 export const StudentWishlistBuilder: React.FC<Props> = ({
-  curriculumId, wishlistCourseIds, evaluations, recommendations, onSave, courseFirst = false, onSavingChange,
+  curriculumId, wishlistCourseIds, evaluations, recommendations, onSave, courseFirst = false, onSavingChange, locked = false,
 }) => {
   const [catalogResult, setCatalogResult] = useState<{ chartId: string; courses?: BasketCourse[]; error?: string } | null>(null);
   const [saveError, setSaveError] = useState('');
@@ -62,7 +63,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const recByCourse = useMemo(() => new Map(recommendations.map(r => [r.courseId, r])), [recommendations]);
   const selected = wishlistCourseIds.map(id => byId.get(id)).filter((c): c is BasketCourse => !!c);
   const outdatedIds = currentCatalog?.courses ? wishlistCourseIds.filter(id => !byId.has(id)) : [];
-  const editsDisabled = saving || !currentCatalog?.courses || outdatedIds.length > 0;
+  const editsDisabled = locked || saving || !currentCatalog?.courses || outdatedIds.length > 0;
   const totalUnits = selected.reduce((n, c) => n + c.units, 0);
   const normalized = search.trim().toLocaleLowerCase('fa');
   const available = catalog.filter(c => !wishlistCourseIds.includes(c.id) &&
@@ -72,7 +73,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
       a.name.localeCompare(b.name, 'fa'));
 
   const mutate = async (ids: string[]) => {
-    if (saving || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
+    if (locked || saving || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
     setSaveError('');
     setSaving(true);
     onSavingChange?.(true);
@@ -111,7 +112,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
       {!loading && !error && outdatedIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
           <p>{outdatedIds.length.toLocaleString('fa-IR')} درس سبد متعلق به چارت فعلی نیست یا قبلاً پاس شده؛ هیچ‌چیز خودکار پاک نشده است. برای ویرایش سبد، اول این موارد را پاک کن.</p>
-          <button type="button" disabled={saving} onClick={() => void mutate(selected.map(item => item.id))}
+          <button type="button" disabled={saving || locked} onClick={() => void mutate(selected.map(item => item.id))}
             className="min-h-11 rounded-xl border border-amber-400 px-3 font-bold focus-visible:ring-2 focus-visible:ring-amber-500">
             پاک‌کردن موارد نامعتبر
           </button>

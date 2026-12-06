@@ -313,6 +313,50 @@ try{
   first.page.off('request',countPlannerWrite);
   await first.page.unroute('**/api/eligibility/evaluate');
   pass('A failed post-save analysis cannot expose stale course actions or replay the saved change');
+  stage='wishlist save stays exclusive across two student workspaces';
+  await first.page.goto(origin+'/dashboard?tab=wishlist');
+  const firstCourseButton=first.page.getByRole('button',{name:'افزودن '+plannerCourseName+' به سبد',exact:true});
+  await firstCourseButton.waitFor();
+  let openWishlistWrite=()=>{};
+  const gate=new Promise(resolve=>{openWishlistWrite=resolve});
+  const wishlistBodies=[];
+  await first.page.route('**/api/student/wishlist',async route=>{
+    if(route.request().method()==='PUT'){
+      wishlistBodies.push(route.request().postDataJSON().courseIds);
+      if(wishlistBodies.length===1)await gate;
+    }
+    await route.continue();
+  });
+  const firstWrite=first.page.waitForRequest(r=>new URL(r.url()).pathname==='/api/student/wishlist'&&r.method()==='PUT');
+  const wishlistUrl='/api/student/wishlist';
+  const firstSaved=first.page.waitForResponse(r=>new URL(r.url()).pathname===wishlistUrl&&r.request().method()==='PUT');
+  await firstCourseButton.click();
+  await firstWrite;
+  const registrationNav=mode==='mobile'
+    ? first.page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}).getByRole('button',{name:'صف ثبت',exact:true})
+    : first.page.getByRole('button',{name:'انتخاب و صف ثبت',exact:true});
+  try {
+    await registrationNav.click();
+    await first.page.waitForURL(/tab=registration/);
+    const secondCourseButton=first.page.getByRole('button',{name:'افزودن '+template.name+' به سبد',exact:true});
+    await secondCourseButton.waitFor();
+    assert.equal(await secondCourseButton.isDisabled(),true,'A second workspace must not write a stale wishlist snapshot');
+    assert.deepEqual((await api(first.token,'/api/student/plan')).wishlistCourseIds??[],[]);
+    openWishlistWrite();
+    assert.equal((await firstSaved).status(),200);
+    await first.page.getByRole('button',{name:/حذف Synthetic planner recovery course/}).waitFor();
+    const secondSaved=first.page.waitForResponse(r=>new URL(r.url()).pathname===wishlistUrl&&r.request().method()==='PUT');
+    await secondCourseButton.click();
+    assert.equal((await secondSaved).status(),200);
+    assert.deepEqual(wishlistBodies,[[plannerCourseId],[plannerCourseId,courseId]]);
+    assert.deepEqual((await api(first.token,'/api/student/plan')).wishlistCourseIds,[plannerCourseId,courseId]);
+  } finally {
+    openWishlistWrite();
+    await firstSaved.catch(()=>undefined);
+    await first.page.unroute('**/api/student/wishlist');
+  }
+  await api(first.token,wishlistUrl,200,'PUT',{courseIds:[]});
+  pass('Switching student workspaces during a wish-list save cannot overwrite a pending choice');
   stage='scoped manager opens real form';
   const admin=manager.page;
   await admin.goto(origin+'/admin?tab=demand');
