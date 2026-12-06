@@ -329,14 +329,12 @@ try{
   assert.equal(new URL(groupRosterHttp.url()).pathname,'/api/demand/multi-cohort-groups/'+groupId+'/participants','group roster UI must call the group endpoint');
   assert.equal(groupRosterHttp.status(),200,groupRosterPayload.error||'group roster request failed');
   assert.equal(groupRosterPayload.data.total,2,JSON.stringify(groupRosterPayload.data));
-  const groupReportStatus=groupReport.getByRole('status').filter({hasText:'دانشجو با این فیلترها'});
+  const groupReportStatus=groupReport.getByRole('status').filter({hasText:/۲ دانشجو با این فیلترها/});
   await groupReportStatus.waitFor();
-  assert.match(await groupReportStatus.innerText(),/۲/);
   await groupReport.getByText('1403123457',{exact:true}).waitFor();
   await groupReport.getByText('1403123458',{exact:true}).waitFor();
   await groupReport.getByRole('combobox',{name:'درس درخواستی'}).selectOption(electiveId);
-  await groupReportStatus.waitFor();
-  assert.match(await groupReportStatus.innerText(),/۱/);
+  await groupReport.getByRole('status').filter({hasText:/۱ دانشجو با این فیلترها/}).waitFor();
   pass('Authorized manager sees one private roster across all cohorts, with course filters and historical cohort/track details');
   pass('Atomic multi-cohort group opens all cohort forms; each student receives only their exact cohort and track form');
   pass('Independent cohort choices save, reopen and revise the same plan without publication or student access');
