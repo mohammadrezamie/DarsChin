@@ -4,6 +4,7 @@ import request from 'supertest';
 import { db, type DatabaseSchema } from '../server/db/database';
 import { studentRouter } from '../server/routes/student';
 import { eligibilityRouter } from '../server/routes/eligibility';
+import { suggestSmartSchedules } from '../src/domain/smart-schedule';
 import { generateToken } from '../server/middleware/auth';
 import type { User, StudentAcademicProfile, Course, CourseOffering, CurriculumCourse } from '../src/types';
 
@@ -63,6 +64,37 @@ beforeEach(()=>{
 });
 afterEach(()=>{vi.restoreAllMocks();db.data=previous;});
 describe('server-enforced clash safety for real course plans',()=>{
+  it('identifies a retained passed course that the real save route would reject without changing the saved plan', async () => {
+    const retained = syntheticPrefix + 'alpha', proposed = syntheticPrefix + 'beta-alternative';
+    const initial = await authReq('put', '/plan').send({ selectedOfferingIds: [retained] });
+    expect(initial.status).toBe(200);
+    db.data.studentPassedCourses = [{
+      id: syntheticPrefix + 'passed-alpha', userId, courseId: retained,
+      status: 'PASSED', grade: 15, passedAt: new Date().toISOString(),
+    }];
+    const response = await request(app).post('/api/eligibility/evaluate').set('Authorization', auth).send({});
+    expect(response.status).toBe(200);
+    const evaluations = response.body.data.report.results;
+    const rejected = await authReq('put', '/plan').send({ selectedOfferingIds: [retained, proposed] });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.invalidIds).toEqual([retained]);
+    const args = {
+      evaluations, chosenCourseIds: [syntheticPrefix + 'beta'], coursePriorities: [], offeringPriorities: {},
+      maxDays: 2 as const, criterion: 'fewest-days' as const, selectedOfferingIds: [retained],
+    };
+    const proposal = suggestSmartSchedules(args);
+    expect(proposal.options).toEqual([]);
+    expect(proposal.ineligibleRetainedOfferings).toEqual([
+      { offeringId: retained, courseName: 'Synthetic alpha', reason: 'ALREADY_PASSED' },
+    ]);
+    expect(db.studentPlans[0].selectedOfferingIds).toEqual([retained]);
+    const removed = await authReq('post', '/plan/select').send({ action: 'remove', offeringId: retained });
+    expect(removed.status).toBe(200);
+    const next = suggestSmartSchedules({ ...args, selectedOfferingIds: [] });
+    expect(next.options.some(option => option.offeringIds.includes(proposed))).toBe(true);
+    expect((await authReq('put', '/plan').send({ selectedOfferingIds: [proposed] })).status).toBe(200);
+  });
+
   it('rejects class overlaps on bulk PUT before writing any student plan',async()=>{
     const bad=await authReq('put','/plan').send({selectedOfferingIds:[
       syntheticPrefix+'alpha',syntheticPrefix+'beta']});

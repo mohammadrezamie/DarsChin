@@ -14,6 +14,11 @@ interface Props {
 }
 const presenceDayOptions = [2, 3, 4, 5] as const satisfies readonly PresenceDays[];
 const maxSupportedDays = presenceDayOptions[presenceDayOptions.length - 1];
+const retainedEligibilityLabels = {
+  ALREADY_PASSED: 'قبلاً پاس شده',
+  NOT_IN_CURRICULUM: 'در چارت فعلی نیست',
+  NEEDS_REVIEW: 'نیاز به بررسی آموزشی دارد',
+} as const;
 
 export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: boolean): string {
   const result = approximate
@@ -100,6 +105,17 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           فهرست ارائه‌ها و برنامهٔ ذخیره‌شده را دوباره بررسی کن. هیچ گروهی حذف نشده است.
         </p>
       )}
+      {results.ineligibleRetainedOfferings.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+          <p>این گروه‌های ذخیره‌شده با وضعیت فعلی قابل نگه‌داشتن در پیشنهاد نیستند:</p>
+          <ul className="list-disc ps-4">
+            {results.ineligibleRetainedOfferings.map(({ offeringId, courseName, reason }) => (
+              <li key={offeringId}>{courseName}: {retainedEligibilityLabels[reason]}</li>
+            ))}
+          </ul>
+          <p>اول برنامهٔ ذخیره‌شده یا اطلاعات آموزشی را بررسی کن. هیچ گروهی خودکار حذف نشده است.</p>
+        </div>
+      )}
       {results.duplicateRetainedCourseIds.length > 0 && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           در برنامهٔ ذخیره‌شده برای این درس‌ها بیش از یک گروه وجود دارد: {results.duplicateRetainedCourseIds.map(id =>
@@ -128,7 +144,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         </p>
       )}
       {!results.options.length&&!results.missingCourseIds.length&&!results.unverifiedTimeCourseIds.length&&!results.retainedClashCourseIds.length&&!results.retainedConflicts.length
-        &&!results.unverifiedSavedOfferingIds.length&&!results.duplicateRetainedCourseIds.length&&
+        &&!results.unverifiedSavedOfferingIds.length&&!results.duplicateRetainedCourseIds.length&&!results.ineligibleRetainedOfferings.length&&
         <p className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           {smartScheduleEmptyMessage(maxDays,results.approximate)}
         </p>}
