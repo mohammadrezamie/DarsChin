@@ -184,7 +184,9 @@ describe('server-enforced clash safety for real course plans',()=>{
   it.each([
     ['2026-04-10 09:00-03:30', 200],
     ['2026-04-10 09:00:00', 409],
-  ])('does not block a saved plan unless the space-separated start is verified: %s', async (examDate, status) => {
+    ['2026-04-10 - 08:15:30 - 09:00', 200],
+    ['2026-04-10 - 09:00:00 - 10:00', 409],
+  ])('does not block a saved plan unless the announced local start is verified: %s', async (examDate, status) => {
     db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.examDate = '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰';
     db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'gamma')!.examDate = examDate;
     const selectedOfferingIds = [syntheticPrefix + 'alpha', syntheticPrefix + 'gamma'];

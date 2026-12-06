@@ -101,3 +101,31 @@ describe('authoritative clash engine for confirmed course selections', () => {
     expect(detectPlanConflicts([row('a','one'),row('b','one')])).toEqual([]);
   });
 });
+
+describe('decorated local exam announcements', () => {
+  it.each([
+    '2026-04-10 - 08:15:30 - 09:00',
+    '۲۰۲۶/۰۴/۱۰، ۰۸:۱۵:۰۰.۵ – ۰۹:۰۰',
+    '2026-04-10 – 08:15-09:00',
+    '2026-04-10 - 08:15 UTC - 09:00',
+    '2026-04-10 - unavailable - 09:00',
+  ])('does not turn a suffix or end time into the start: %s', (examDate) => {
+    for (const other of ['2026-04-10T08:15', '2026-04-10T09:00']) {
+      expect(detectPlanConflicts([
+        row('a', 'course-a', { dayOfWeek: 'شنبه', examDate }),
+        row('b', 'course-b', { dayOfWeek: 'یکشنبه', examDate: other }),
+      ])).toEqual([]);
+    }
+  });
+
+  it.each([
+    '2026-04-10 - 08:15:00 - 09:00',
+    '۱۴۰۵/۰۱/۲۱، ۰۸:۱۵ – ۰۹:۰۰',
+    '2026-04-10-08:15',
+  ])('uses the verified start of an unambiguous date and time: %s', (examDate) => {
+    expect(detectPlanConflicts([
+      row('a', 'course-a', { dayOfWeek: 'شنبه', examDate }),
+      row('b', 'course-b', { dayOfWeek: 'یکشنبه', examDate: '2026-04-10T08:15' }),
+    ])).toMatchObject([{ kind: 'EXAM', offeringIds: ['a', 'b'] }]);
+  });
+});
