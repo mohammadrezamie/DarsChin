@@ -54,3 +54,23 @@
 - preview روی SHA دقیق، ۳۲۰/۳۹۰/۷۶۸/۱۴۴۰، روز/شب، مرورگر موبایل و کاهش حرکت؛ تأیید بصری مالک پیش از ادعای تکمیل.
 
 **مرز فعلی:** این سند نیازمندی و طراحی محتواست؛ هنوز لندینگ در این PR تغییر نکرده و نمونه‌های فایل مالک دریافت نشده‌اند.
+
+
+## December 6, 2026 — visual comfort correction
+
+Owner feedback (#294) supersedes the earlier strict palette requirement: university blue is an accent, not a restriction. The proposed implementation uses a neutral light canvas `#F5F7FA`, white surfaces, graphite dark canvas `#171C24`, elevated dark surfaces `#222A36`, subdued text and a muted blue accent. Remove the conflicting jade/saffron gradients and unnecessary glow. Semantic success, warning and error colors remain independent. Existing legacy teal brand utilities map to blue to keep shared screens coherent; review any exceptional categorical uses. Browser chrome, app shell and PWA metadata use the same palette. Core text contrast and rendered theme checks are included; full component-level visual/contrast review and owner acceptance remain open. No live deployment is claimed.
+
+
+### Liquid Glass refinement
+
+The owner explicitly requested a richer visual language and Apple-inspired Liquid Glass. This iteration uses bounded translucent navigation and landing panels, inset highlights, restrained optical shadows, blue/violet/aqua accents and a shared original vector logo representing a book and arranged course tiles. Data-heavy cards remain opaque. Reduced-transparency, higher-contrast, print and mobile fallbacks are included. The bundled variable Persian font remains in use with a refined heading hierarchy; a distinct licensed display typeface and optional text-free illustration are future review items. This is a web approximation, not Apple's native rendering engine. Previous CI failure details: four tests pinned the old palette and the browser compared `#fff` to `#ffffff`; assertions now verify the new palette and normalize short hex notation. New-head CI and actual visual review remain pending.
+
+
+### Preferred concept and text-free artwork policy
+
+The owner prefers the second brand concept: layered course/term tiles topped with a graduation cap, blue/violet/aqua glass and a small gold accent. The initial production-friendly vector reinterpretation replaces the provisional icon on this review branch; the owner has not yet approved the final logo. The Persian wordmark is real Unicode text with locally hosted type, not image-generated lettering. All future generated imagery must be free of text; overlay labels, headings, numbers and controls as live text. Reuse local scalable assets, provide reduced-motion alternatives, and keep interactive controls semantic. No generated raster assets or new typeface binaries are introduced in this slice.
+
+
+### Product positioning correction and tactile glass controls
+
+Owner clarification: demand is an urgent departmental delivery milestone, not the main product story. The public landing now leads with the academic planning suite (curriculum, rules, recommendations, schedule, records and registration preparation) and places demand as a compact supporting module after the main showcases. Demand functionality and access control are unchanged. Shared action controls use tinted translucent fills, capsule geometry, rim reflection, depth and restrained press feedback, with solid contrast fallbacks. This is an optical CSS web approximation rather than Apple's native refraction engine. No new raster art or typeface in this change. Exact-head CI and live visual review remain pending; do not promote to production.

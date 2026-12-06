@@ -175,6 +175,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const chartReady = Boolean(chartContextId && loadedChartId === chartContextId &&
     loadedChartRevision === detailRevision);
   const availableDemandTrackIds=activeDemandTrackIds(tracks,curriculum?.majorId??'');
+  const newScopeTrackIds=activeDemandTrackIds(tracks,newScope.majorId);
   const availableDemandCourseIds=chartReady && curriculum
     ? demandEligibleCourseIds(assigned,newTrack,courses,availableDemandTrackIds):[];
   const matchingDemandCourseIds=availableDemandCourseIds.filter(id=>{
@@ -711,10 +712,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   return (
     <div className="darschin-page space-y-5" dir="rtl">
-      <div className="rounded-2xl border border-teal-200 bg-gradient-to-l from-teal-50 to-white p-5 dark:border-teal-950 dark:from-teal-950/50 dark:to-slate-900">
+      <div className="dc-workspace-hero dc-workspace-section rounded-2xl border p-5" data-tone="aqua">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-xl font-black text-slate-950 dark:text-white"><ClipboardList className="h-6 w-6 text-teal-800 dark:text-teal-300"/> نیازسنجی دروس ترم آینده</h2>
+            <h2 className="flex items-center gap-2 text-xl font-black text-slate-950 dark:text-white"><span className="dc-workspace-icon" data-tone="aqua"><ClipboardList className="h-6 w-6" aria-hidden="true"/></span> نیازسنجی دروس ترم آینده</h2>
             <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">
               {role==='student'?'درس‌های موردنیازت را درخواست کن؛ مشخصات پرونده‌ات دوباره پرسیده نمی‌شود.':'نیازسنجی مستقل برای مدیر گروه؛ آمار تقاضا و ریزگزارش امن دانشجویان.'}
             </p>
@@ -804,7 +805,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             </fieldset>
             {user&&newScope.universityId&&newScope.campusId&&newScope.degreeLevelId&&newScope.majorId&&
               <DemandAudiencePreview key={JSON.stringify([user.id,user.demandScopes,detailRevision,newScope.universityId,
-                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope} termId={newTerm}/>}
+                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope} termId={newTerm} tracks={tracks.filter(t=>newScopeTrackIds.has(t.id))} onCreated={()=>void refresh()}/>}
             <fieldset className="rounded-2xl border border-teal-200 p-3 dark:border-teal-900">
               <legend className="px-2 text-sm font-black text-teal-900 dark:text-teal-200">
                 ۲. انتخاب نسخهٔ چارت و گرایش
@@ -1004,8 +1005,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h3 className="text-lg font-black">{survey.title}</h3><p className="text-xs text-slate-500 dark:text-slate-400">وضعیت: {demandPhaseLabels[demandWindowPhase(survey,windowClock)]} · نیمسال: {terms.find(t=>t.id===survey.targetTermId)?.name || survey.targetTermId}</p></div>
             <div className="flex flex-wrap gap-2">
-              {(survey.status==='DRAFT'||survey.status==='CLOSED')&&<button disabled={busy} type="button" onClick={()=>void updateStatus('OPEN')} className="min-h-11 rounded-xl bg-teal-800 px-3 text-xs font-bold text-white">بازکردن برای دانشجویان</button>}
-              {survey.status==='DRAFT'&&<button disabled={busy} type="button"
+              {!survey.multiCohortGroupId&&(survey.status==='DRAFT'||survey.status==='CLOSED')&&<button disabled={busy} type="button" onClick={()=>void updateStatus('OPEN')} className="min-h-11 rounded-xl bg-teal-800 px-3 text-xs font-bold text-white">بازکردن برای دانشجویان</button>}
+              {!survey.multiCohortGroupId&&survey.status==='DRAFT'&&<button disabled={busy} type="button"
                 onClick={()=>beginDraftEdit(survey)}
                 className="min-h-11 rounded-xl border border-violet-400 px-3 text-xs font-bold text-violet-900 dark:text-violet-200">
                 ویرایش سؤال‌ها و زمان‌بندی پیش‌نویس
@@ -1019,8 +1020,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 className="min-h-11 rounded-xl border border-indigo-300 px-3 text-xs font-bold text-indigo-900 dark:text-indigo-200">
                 استفاده از این فرم به‌عنوان الگو
               </button>
-              {survey.status==='OPEN'&&<button disabled={busy} type="button" onClick={()=>void updateStatus('CLOSED')} className="min-h-11 rounded-xl border border-amber-400 px-3 text-xs font-bold text-amber-700">بستن نیازسنجی</button>}
-              {survey.status==='CLOSED'&&<button disabled={busy} type="button" onClick={()=>void updateStatus('ARCHIVED')} className="min-h-11 rounded-xl border border-slate-300 px-3 text-xs font-bold">آرشیو</button>}
+              {!survey.multiCohortGroupId&&survey.status==='OPEN'&&<button disabled={busy} type="button" onClick={()=>void updateStatus('CLOSED')} className="min-h-11 rounded-xl border border-amber-400 px-3 text-xs font-bold text-amber-700">بستن نیازسنجی</button>}
+              {!survey.multiCohortGroupId&&survey.status==='CLOSED'&&<button disabled={busy} type="button" onClick={()=>void updateStatus('ARCHIVED')} className="min-h-11 rounded-xl border border-slate-300 px-3 text-xs font-bold">آرشیو</button>}
               <button type="button" disabled={busy||!detailReady} onClick={()=>void exportSummary()}
                 className="flex min-h-11 items-center gap-2 rounded-xl border border-teal-400 px-3 text-xs font-bold text-teal-900 dark:text-teal-200">
                 <Download className="h-4 w-4"/> گزارش تجمیعی بدون نام دانشجو

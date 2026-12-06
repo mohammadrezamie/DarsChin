@@ -54,9 +54,9 @@ async function api(token,route,status=200,method='GET',body){
   const res=await fetch(origin+route,{method,signal:AbortSignal.timeout(5000),
     headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     ...(body===undefined?{}:{body:JSON.stringify(body)})});
-  assert.equal(res.status,status);
   if(route.startsWith('/api/demand/'))assert.match(res.headers.get('cache-control')||'',/no-store/);
   const payload=await res.json();
+  assert.equal(res.status,status,method+' '+route+': '+(payload.error||'unexpected response'));
   if(status<300)assert.equal(payload.success,true);
   return payload.data;
 }
@@ -120,8 +120,7 @@ try{
       classification,trackId,suggestedSemester:4,active:true});
   }
   const termId=data.academicTerms.find(t=>t.active)?.id;
-  const alternateYear=data.entryYears.find(y=>y.active&&y.id!==chart.entryYearId)?.id;
-  assert(termId&&alternateYear);
+  assert(termId);
   const preflightYear={id:'browser-demand-preflight-year',year:Math.max(...data.entryYears.map(y=>y.year))+1,active:true};
   const preflightChart={...chart,id:'browser-demand-preflight-chart',entryYearId:preflightYear.id};
   data.entryYears.push(preflightYear);data.curricula.push(preflightChart);
@@ -197,7 +196,7 @@ try{
   const profile={...scope,currentTermId:termId,isTrackSelected:false,desiredTrackIds:[]};
   await api(first.token,'/api/student/profile',200,'PUT',profile);
   await api(second.token,'/api/student/profile',200,'PUT',{...profile,isTrackSelected:true,selectedTrackId:trackId});
-  await api(other.token,'/api/student/profile',200,'PUT',{...profile,entryYearId:alternateYear});
+  await api(other.token,'/api/student/profile',200,'PUT',{...profile,entryYearId:preflightYear.id});
   const title='Synthetic demand acceptance';
   const startsAt='2020-03-08T06:59:12.345Z',endsAt='2099-12-10T12:00:23.456Z';
   const draft=await api(manager.token,'/api/demand/surveys',201,'POST',{...scope,entryYearId:undefined,
@@ -238,8 +237,10 @@ try{
   const beforePreflight=(await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort();
   await firstBinding.getByRole('checkbox').first().check();
   await secondBinding.getByRole('checkbox').first().check();
+  await firstBinding.getByTestId('multi-cohort-track-'+scope.entryYearId).selectOption(trackId);
   assert.equal(await validate.isEnabled(),false);
   await firstBinding.getByTestId('multi-cohort-course-'+courseId).check();
+  await firstBinding.getByTestId('multi-cohort-course-'+electiveId).check();
   await secondBinding.getByTestId('multi-cohort-course-'+courseId).check();
   await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('2');
   await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('5');
@@ -251,6 +252,8 @@ try{
   const submittedPlan=preflightResponse.request().postDataJSON();
   assert.equal(submittedPlan.cohorts.length,2);
   assert.deepEqual(submittedPlan.cohorts.map(c=>c.recommendedMinimumByCourse[courseId]),[2,5]);
+  assert.deepEqual(submittedPlan.cohorts.map(c=>c.trackIds),[[trackId],[]]);
+  assert.deepEqual(submittedPlan.cohorts.map(c=>c.courseIds.includes(electiveId)),[true,false]);
   await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
   await api(first.token,'/api/demand/multi-cohort-preflight',403,'POST',submittedPlan);
   assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
@@ -283,6 +286,43 @@ try{
   assert.equal(revisedPlan.revision,2);
   assert.equal(revisedPlan.cohorts[1].recommendedMinimumByCourse[courseId],7);
   assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
+  const createGroupButton=preflight.getByRole('button',{name:'ساخت پیش‌نویس فرم‌ها برای همهٔ ورودی‌ها',exact:true});
+  await createGroupButton.waitFor();
+  await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Unsaved synthetic title');
+  assert.equal(await createGroupButton.isEnabled(),false,'Unsaved title must block group creation');
+  await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Synthetic saved cohort plan');
+  assert.equal(await createGroupButton.isEnabled(),true);
+  stage='atomically materialize the saved plan';
+  const groupCreateResponse=await api(manager.token,'/api/demand/multi-cohort-drafts/'+savedPlan.id+'/create-group',201,'POST',{expectedRevision:2});
+  assert.equal(groupCreateResponse.status,'DRAFT');assert.equal(groupCreateResponse.surveys.length,2);
+  const groupId=groupCreateResponse.id;
+  stage='group member cannot independently open';
+  await api(manager.token,'/api/demand/surveys/'+groupCreateResponse.surveys[0].id+'/status',409,'PUT',{status:'OPEN'});
+  stage='atomically open group';
+  const openedGroup=await api(manager.token,'/api/demand/multi-cohort-groups/'+groupId+'/status',200,'PUT',{status:'OPEN'});
+  assert.equal(openedGroup.status,'OPEN');
+  stage='project exact cohort and track forms';
+  const firstStudentSurveys=await api(first.token,'/api/demand/surveys?view=student');
+  const secondStudentSurveys=await api(second.token,'/api/demand/surveys?view=student');
+  const otherStudentSurveys=await api(other.token,'/api/demand/surveys?view=student');
+  const groupTitle='Synthetic saved cohort plan';
+  assert.equal(firstStudentSurveys.filter(s=>s.title.startsWith(groupTitle)).length,0,'unselected track must not receive the scoped cohort form');
+  const secondVisible=secondStudentSurveys.filter(s=>s.title.startsWith(groupTitle));
+  const otherVisible=otherStudentSurveys.filter(s=>s.title.startsWith(groupTitle));
+  assert.equal(secondVisible.length,1);assert.equal(otherVisible.length,1);
+  assert.equal(secondVisible[0].entryYearIds[0],scope.entryYearId);
+  assert.equal(otherVisible[0].entryYearIds[0],preflightYear.id);
+  assert(!Object.hasOwn(secondVisible[0],'multiCohortGroupId'));
+  stage='submit isolated cohort responses';
+  const cohortSecondResponse=await api(second.token,'/api/demand/surveys/'+secondVisible[0].id+'/response',200,'PUT',{studentNumber:'1403123457',anticipatedGraduation:'UNKNOWN',courseIds:[courseId,electiveId]});
+  assert.equal(cohortSecondResponse.snapshot.curriculumId,chart.id);
+  const otherResponse=await api(other.token,'/api/demand/surveys/'+otherVisible[0].id+'/response',200,'PUT',{studentNumber:'1403123458',anticipatedGraduation:'UNKNOWN',courseIds:[courseId]});
+  assert.equal(otherResponse.snapshot.curriculumId,preflightChart.id);
+  stage='group member private roster authorization';
+  await api(manager.token,'/api/demand/surveys/'+secondVisible[0].id+'/participants',403,'POST',{page:1});
+  const firstParticipants=await api(exporter.token,'/api/demand/surveys/'+secondVisible[0].id+'/participants',200,'POST',{page:1});
+  assert.equal(firstParticipants.total,1);assert.equal(firstParticipants.rows[0].studentNumber,'1403123457');
+  pass('Atomic multi-cohort group opens all cohort forms; each student receives only their exact cohort and track form');
   pass('Independent cohort choices save, reopen and revise the same plan without publication or student access');
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
   assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
@@ -532,10 +572,11 @@ try{
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
-}catch{
-  // Report only a fixed stage label; do not emit credentials, response bodies,
-  // browser traces, screenshots, fixture content or authorization headers.
-  report.failedStage=stage;console.error('Demand browser check failed at: '+stage);process.exitCode=1;
+}catch(error){
+  // Emit only the assertion class and short message from synthetic QA data.
+  report.failedStage=stage;
+  report.failure=error instanceof Error?{name:error.name,message:error.message.slice(0,240)}:{name:'UnknownError'};
+  console.error('Demand browser check failed at: '+stage+' ('+report.failure.name+')');process.exitCode=1;
 }finally{
   for(const context of contexts)await context.close().catch(()=>{});
   await browser?.close().catch(()=>{});

@@ -30,6 +30,54 @@ PR #297 implements aggregate reporting and XLSX. Integrate current main 000fcf7 
 
 Owner requested individual student course demand with admission cohort and official specialization breakdown. [Issue #287](https://github.com/mohammadrezamie/DarsChin/issues/287), P0. Main received a participant report in parallel with PR #289. The integrated successor extends the existing panel with combined filters, full-result group counts, course drill-down and audited filtered CSV/XLSX. Pending exact-head tests, review and release; no deployment. Multi-cohort creation and cross-survey reporting remain open.
 
+## OWN-INTERACTIVE-HERO-20261206: Demonstrate core planning, not marketing claims
+
+PR #295 introduces layered optical artwork behind the native landing plan controls, category-tinted selections, attendance-day count and an interactive sample conflict resolved through the existing detectPlanConflicts domain engine. All sample records remain fictional; no live API, real registration, eligibility claim, generated text or external image request. Browser regression clicks a deliberately overlapping sample course, verifies the warning and removes it. Exact-head tests and visual approval pending. Demand delivery remains separate from public positioning; no production deployment.
+
+## OWN-DISPLAY-TYPE-20261206: Local Persian display typography
+
+On PR #295, introduce the original Estedad variable WOFF2 for the wordmark and major display headings while retaining the existing local Vazirmatn reading face for forms, tables and body copy. Source: aminabedi68/Estedad at cec98500d306944a613b4622f2f8cc126be6c864, blob 9fe77153f4b5fb25a3d32219edfc09c534eec361; SIL OFL 1.1 included. No third-party font requests, no generated text, no changes to academic logic. Browser check confirms actual local font loading; improve selected theme capsule reflection. Exact-head tests and visual acceptance pending. No production deployment.
+
+## OWN-OPTICAL-DIALOGS-20261206: Consistent form and dialog surfaces
+
+Continuation of PR #295: refine academic profile, offering import, extension and password dialogs with optical rims, quiet backdrop blur, larger touch targets, solid readable form fields and a visible close control. Keep role, save, import and password handlers unchanged. The previous f2b39d4 head passed quality, auth and multi-user demand gates but all browser matrices stopped on a reduced-motion assertion expecting literal 0s despite the existing 0.01ms accessibility fallback. Compare numeric duration across browser serializations instead (maximum 0.1ms); retain the functional check. Add dark profile dialog visual capture and horizontal fit check. Exact-head tests pending; no deployment or new raster/font assets.
+
+## OWN-WORKSPACE-GLASS-20261206: Consistent tactile workspace controls
+
+Continuation of PR #295: restore the student workspace heading required by the existing student-first contract, expose the simulated manager demand link only in the isolated static preview (production access remains role-gated), and extend optical capsule controls to schedule generation, attendance-day selection, registration queue, student actions and manager navigation. Keep disabled states, ARIA, labels and all planning/auth handlers unchanged. Avoid per-tab blur for performance; focus, forced-color and reduced-motion fallbacks preserved. Previous head 25fcc92 had 1043 passing tests and one heading assertion failure; the heading is restored rather than weakening the test. Exact new-head CI and owner visual review pending. No production deployment.
+
+## OWN-PRODUCT-POSITIONING-20261206: Delivery urgency is not product identity
+
+Owner clarified that course-demand surveys are an urgent departmental delivery obligation, not the flagship product or primary public marketing theme. Keep demand P0 functional work and privacy requirements unchanged (#287 and its follow-ups), while positioning DarsChin as a comprehensive academic planning platform: curriculum and academic record, rule/eligibility analysis, recommendations, course/group comparison, conflict checking, weekly schedules and manual registration preparation. Do not promise unimplemented capabilities or official enrollment. On PR #295, move the demand entry after the main product demonstrations and compact it to a supporting module; make glass controls lighter, pill-shaped and tactile with optical edge highlights, readable text, accessible focus and reduced-motion/transparency fallbacks. Exact-head tests and owner review pending. This supersedes the earlier marketing emphasis in OWN-LANDING-VISUAL-20261206, not its functional delivery priority.
+
+## OWN-LANDING-VISUAL-20261206: Expressive product landing and demand entry
+
+Continue #294 / PR #295 with a first-class demand overview on the public landing page, safe links to synthetic student/manager demos only when enabled, and a consistent set of blue/violet/aqua/amber feature accents. Keep actual educational status colors independent, text live and semantic, and reduced-motion behavior intact. Capture the demand overview in both themes in the existing isolated browser suite. No new raster art or font binary is introduced; exact-head CI and owner visual review remain pending. No production deployment.
+
+## OWN-AUTH-VISUAL-20261206: Consistent entry experience
+
+Continuation of #294 / PR #295: unify sign-in, registration and recovery with a responsive shared auth frame, real Persian wordmark, text-free original course-grid SVG, theme selector, readable opaque form surfaces, labelled fields and semantic autofill. Preserve CAPTCHA and authentication logic. Add dark login preview capture; no external image/font requests or new font binaries. No generated text, no deployment; exact-head checks and visual review pending.
+
+## OWN-BRAND-DIRECTION-20261206: Concept two and text-free generated imagery
+
+The owner prefers the second visual concept (stacked learning layers and a graduation cap, with blue, violet, aqua and a restrained gold accent) over the third. Treat this as the preferred direction, not final logo approval. All generated visual assets must be text-free: no Persian, English, numerals, labels or UI copy baked into generated illustrations, symbols, button artwork or animation frames. Author text directly in the application or in human-controlled vector/typographic work. GPT Image may be used for any useful non-text visual component, including frame sequences; use accessible native controls, optimized local assets and reduced-motion fallbacks rather than replacing interactive UI with images. The first implementation reinterprets concept two as a scalable original SVG with live Persian wordmark, shared landing/nav/auth icon and existing PWA asset. Owner visual acceptance and exact-head CI remain pending. [Issue #294](https://github.com/mohammadrezamie/DarsChin/issues/294), PR #295.
+
+## OWN-BRAND-CONCEPTS-20261206: Conceptual Persian wordmark exploration
+
+Owner requested multiple conceptually distinct logo alternatives for selection, including bespoke Persian lettering that expresses arranging courses. The existing vector icon is provisional and must not be presented as the final identity. Explore legible custom letterforms, an integrated book/course-grid concept and an abstract arrangement mark; present choices to the owner before replacement. Visual identity design is delegated. Related [#294](https://github.com/mohammadrezamie/DarsChin/issues/294) and PR #295. In parallel, the workspace refinement adds categorical color, shared glass navigation and new dark-mode browser captures; pending exact-head verification.
+
+## OWN-LIQUID-GLASS-20261206: Expressive visual identity
+
+Owner requested a more colorful, premium design, distinctive Persian typography and a proper logo, with Apple-inspired Liquid Glass as the visual direction. Text-free GPT Image artwork and frame animation may be used when useful; do not make assets a prerequisite for readable UI. The proposed follow-up on #294 / PR #295 adds reusable optical glass, violet/aqua/blue feature accents, a new original vector mark shared by navigation and PWA, and refined variable-font hierarchy. Keeps opaque data surfaces, accessibility fallbacks and restrained motion. No new font binary or generated raster artwork added in this slice. Pending exact-SHA tests and visual approval.
+
+## OWN-VISUAL-COMFORT-20261206: Comfortable light and dark themes
+
+Owner reported that both themes are unpleasant and the dark theme causes eye discomfort. University blue is a reference, not a restriction: use an understated, modern visual language with neutral backgrounds, limited accents, clear hierarchy and restrained decoration. P0 for v1.0; [Issue #294](https://github.com/mohammadrezamie/DarsChin/issues/294). First implementation replaces conflicting jade/saffron styling, aligns legacy brand utilities and browser chrome, and adds token/preview regression checks. Pending exact-SHA visual review and individual component contrast audit; no deployment. Supersedes the previous fixed jade/saffron palette; earlier decisions are retained as history.
+
+## OWN-VISUAL-INTEGRATION-20261206: Current-main integration
+
+The four exact-head gates for 6d10485 passed. Integrate the visual branch with main 995455e, preserving the student survey projection, historical response scope, term identity validation and participant report. Keep this branch in review until the integrated-head gates and visual acceptance are complete. No production deployment.
+
 ## OWN-GITHUB-PUBLICATION-20261202: English GitHub authoring
 
 The owner directed that newly authored GitHub documentation, issues, PRs, and development records be English. This updates the previous GitHub language rule without changing the Persian application, fixtures, or historical source text. The [publication policy](GITHUB_PUBLICATION_LANGUAGE.md) defines the staged migration and retained checks. Status: first transition batch proposed for review; legacy documents remain tracked for migration.
@@ -792,3 +840,18 @@ The owner requested continued development. The previous integration gate passed 
 ## OWN-DEMAND-REPORT-INTEGRATION-20261206: Integrate verified roster with current main
 
 PR #293 has passed all four gates at c9e02ad, including the retried Firefox job. Integrate current main 1aa1245 while preserving its chart-binding ambiguity guard and API regression. Add explicit private roster search, clear-all filters, response timestamp, and browser coverage. No public student identities, production deployment, or multi-cohort publication. Exact integrated-head tests remain required before merge.
+
+
+## OWN-VISUAL-REINTEGRATION-20261206: Preserve the verified demand planning workflow
+
+PR #295 integrates main 7aff855, preserving the term aggregate, multi-cohort preparation and revision-checked saved plans, along with their browser coverage. The prior visual head 978ea07 passed all four gates; exact integrated-head validation and visual approval remain pending. No production deployment.
+
+
+## OWN-MULTI-COHORT-PUBLISH-20261206: Atomic group publication
+
+A saved plan is materialized into ordinary single-cohort survey records sharing one internal group identity. Each child freezes the exact chart, per-cohort course list, thresholds and optional track scope. Group creation and open/close are atomic; individual child lifecycle actions are hidden. Student eligibility is unchanged and students receive only their exact entry-year/track child form. Existing private participant reports and unique-account same-term aggregate are reused. Exact-head tests required; no production deployment.
+
+
+## OWN-MULTI-COHORT-GROUP-INTEGRITY-20261206: Guard group lifecycle and private roster
+
+On PR #310, the previous head ebd3949 passed quality, authentication and preview gates but failed the multi-user browser gate. The synthetic report recorded 403 instead of 200 in the group flow; the fixture had requested the identifying participant roster with its management-only account. Preserve the denial and verify the roster with the existing demand.export account. Also block direct individual member edits/status changes in server and demo, require unique group membership and block group creation while the editor has unsaved changes. No production deployment. Exact-head validation pending.

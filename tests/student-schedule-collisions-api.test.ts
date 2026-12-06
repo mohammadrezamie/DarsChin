@@ -149,6 +149,19 @@ describe('server-enforced clash safety for real course plans',()=>{
     expect(JSON.stringify(db.studentPlans)).toBe(snapshot);
   });
 
+  it.each([
+    ['2026-04-10 09:00-03:30', 200],
+    ['2026-04-10 09:00:00', 409],
+  ])('does not block a saved plan unless the space-separated start is verified: %s', async (examDate, status) => {
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.examDate = '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰';
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'gamma')!.examDate = examDate;
+    const selectedOfferingIds = [syntheticPrefix + 'alpha', syntheticPrefix + 'gamma'];
+    const result = await authReq('put', '/plan').send({ selectedOfferingIds });
+    expect(result.status).toBe(status);
+    if (status === 200) expect(result.body.data.selectedOfferingIds).toEqual(selectedOfferingIds);
+    else expect(result.body.conflicts.map((row: { kind: string }) => row.kind)).toEqual(['EXAM']);
+  });
+
   it('keeps different exam start times on the same physical day selectable', async () => {
     db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.examDate = '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰';
     db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'gamma')!.examDate = '2026-04-10T09:30:00';

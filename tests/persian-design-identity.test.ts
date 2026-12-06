@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
 const css = read('src/index.css');
-const light = css.slice(css.indexOf('/*\n * هویت بصری درس‌چین'));
+const light = css.slice(css.indexOf('/*\n * Liquid Glass foundation:'));
 const darkStart = light.indexOf(':root.dark {');
 const tokensLight = light.slice(0, darkStart);
 const tokensDark = light.slice(darkStart, light.indexOf('@layer base', darkStart));
@@ -24,7 +24,7 @@ const contrast = (a: string, b: string) => {
   return (top + .05) / (bottom + .05);
 };
 
-describe('هویت بصری فیروزه‌ای/زعفرانی درس‌چین', () => {
+describe('Liquid Glass visual identity', () => {
   it('متن اصلی و رنگ برند در روز و شب حداقل کنتراست AA را دارند', () => {
     const dayPaper = hex(tokensLight, '--darschin-surface');
     const nightPaper = hex(tokensDark, '--darschin-surface');
@@ -58,16 +58,17 @@ describe('هویت بصری فیروزه‌ای/زعفرانی درس‌چین',
     expect(css).toContain('@media print');
     const theme = read('src/context/ThemeContext.tsx');
     const html = read('index.html');
-    expect(theme).toContain("isDark ? '#0a1b1d' : '#f4faf7'");
-    expect(html).toContain("dark ? '#0a1b1d' : '#f4faf7'");
-    expect(html).toContain('name="theme-color" content="#f4faf7"');
+    expect(theme).toContain("isDark ? '#171c24' : '#f5f7fa'");
+    expect(html).toContain("dark ? '#171c24' : '#f5f7fa'");
+    expect(html).toContain('name="theme-color" content="#f5f7fa"');
   });
 
   it('نقاط ورود کاربر واقعاً از استایل جدید استفاده می‌کنند', () => {
     expect(read('src/pages/Landing.tsx')).toContain('dc-landing-header');
     expect(read('src/pages/Landing.tsx')).toContain('dc-demo-entry');
     expect(read('src/pages/landing-sections/HeroSection.tsx')).toContain('dc-hero-preview');
-    expect(read('src/components/Navbar.tsx')).toContain('dc-brand-mark');
+    expect(read('src/components/Navbar.tsx')).toContain('<BrandMark');
+    expect(read('src/components/BrandMark.tsx')).toContain('dc-brand-mark');
     expect(read('src/components/StudentMobileDock.tsx')).toContain('dc-student-dock');
     expect(read('src/components/StudentJourneyStepper.tsx')).toContain('dc-stepper');
   });

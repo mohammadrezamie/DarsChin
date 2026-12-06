@@ -72,6 +72,25 @@ describe('authoritative clash engine for confirmed course selections', () => {
       ])).toEqual([]);
     },
   );
+  it.each([
+    '2026-04-10 09:00-03:30', '2026-04-10 09:00 -03:30', '2026-04-10 09:00 +03:30',
+    '2026-04-10 09:00:30 - 09:00', '2026-04-10 09:00 UTC',
+    '2026-04-10 09:00:00.500 - 09:00',
+  ])('does not treat a space-separated uncertain timestamp as a local exam start: %s', (examDate) => {
+    expect(detectPlanConflicts([
+      row('a', 'course-a', {dayOfWeek: 'شنبه', examDate: '2026-04-10T09:00'}),
+      row('b', 'course-b', {dayOfWeek: 'یکشنبه', examDate}),
+    ])).toEqual([]);
+  });
+  it.each(['2026-04-10 09:00', '2026-04-10 09:00:00', '2026-04-10 09:00 - 10:00',
+    '2026-04-10 09:00–10:00', '1405/01/21 - 09:00 - 10:00'])(
+    'preserves a verified local start in %s', (examDate) => {
+      expect(detectPlanConflicts([
+        row('a', 'course-a', {dayOfWeek: 'شنبه', examDate: '2026-04-10T09:00'}),
+        row('b', 'course-b', {dayOfWeek: 'یکشنبه', examDate}),
+      ]).map(conflict => conflict.kind)).toEqual(['EXAM']);
+    },
+  );
   it('does not invent a definite clash from an unannounced timetable or date-only exam', () => {
     expect(detectPlanConflicts([
       row('a','course-a',{dayOfWeek:'',startTime:'',endTime:'',examDate:'۱۴۰۵/۱۰/۲۱'}),

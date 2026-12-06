@@ -83,6 +83,13 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(unfolded.match(/تبدیل زمان محلی تهران به زمان دقیق قابل تأیید نیست/g)).toHaveLength(2);
   });
 
+  it('exports an offset-bearing space-separated timestamp only as a transparent date reminder', () => {
+    const calendar = generateExamsICS([event('Offset', '2026-04-10 09:00-03:30')]);
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
+    expect(calendar).toContain('TRANSP:TRANSPARENT');
+    expect(calendar).not.toContain('DTSTART:20260410T053000Z');
+  });
+
   it('keeps date-only reminders transparent and rejects impossible calendar dates', () => {
     const calendar = generateExamsICS([
       event('Gregorian', '2026-04-10T08:30:00'),

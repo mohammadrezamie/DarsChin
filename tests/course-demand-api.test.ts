@@ -194,8 +194,8 @@ describe('department course-demand workflow',()=>{
     const assigned={...db.curriculumCourses.find(row=>row.curriculumId===chart.id&&row.courseId===courseId)!,id:'test-multi-preflight-assignment',curriculumId:second.id};
     db.curricula.push(second);db.curriculumCourses.push(assigned);
     const plan={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,targetTermId:termId,
-      cohorts:[{entryYearId:chart.entryYearId,curriculumId:chart.id,courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2}},
-      {entryYearId:year.id,curriculumId:second.id,courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:5}}]};
+      cohorts:[{entryYearId:chart.entryYearId,curriculumId:chart.id,trackIds:[],courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2}},
+      {entryYearId:year.id,curriculumId:second.id,trackIds:[],courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:5}}]};
     const before=[db.demandSurveys.length,db.demandResponses.length,db.auditLogs.length];
     const run=(token:string,body:object)=>request(app).post('/api/demand/multi-cohort-preflight').set('Authorization',token).send(body);
     try{
@@ -240,6 +240,49 @@ describe('department course-demand workflow',()=>{
         try{expect((await edit(auth.manager,{...revised,expectedRevision:2})).status).toBe(503);expect(db.data.demandMultiCohortDrafts).toEqual(editedRows);expect(db.auditLogs).toHaveLength(editedAudits);}
         finally{failedUpdate.mockRestore();}
         expect((await list(auth.manager)).body.data).toContainEqual(update.body.data);
+
+        const createGroupPath=draftPath+'/'+saved.body.data.id+'/create-group';
+        const createGroup=(token:string,expectedRevision:number)=>request(app).post(createGroupPath).set('Authorization',token).send({expectedRevision});
+        const surveyCountBeforeGroup=db.demandSurveys.length;
+        const planBeforeGroup=structuredClone(db.data.demandMultiCohortDrafts!.find(d=>d.id===saved.body.data.id));
+        const auditBeforeGroup=db.auditLogs.length;
+        const failedCreate=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only group write failure');});
+        try{expect((await createGroup(auth.manager,2)).status).toBe(503);expect(db.demandSurveys).toHaveLength(surveyCountBeforeGroup);expect(db.data.demandMultiCohortDrafts!.find(d=>d.id===saved.body.data.id)).toEqual(planBeforeGroup);expect(db.auditLogs).toHaveLength(auditBeforeGroup);}
+        finally{failedCreate.mockRestore();}
+        expect((await createGroup(auth.student,2)).status).toBe(404);
+        const createdGroup=await createGroup(auth.manager,2);
+        expect(createdGroup.status).toBe(201);
+        const groupId=createdGroup.body.data.id as string;createdSurveyIds.push(groupId);
+        const children=createdGroup.body.data.surveys as {id:string;status:string;entryYearId:string}[];
+        expect(children).toHaveLength(2);children.forEach(child=>createdSurveyIds.push(child.id));
+        expect(children.every(child=>child.status==='DRAFT')).toBe(true);
+        expect((await request(app).put('/api/demand/surveys/'+children[0].id+'/status').set('Authorization',auth.manager).send({status:'OPEN'})).status).toBe(409);
+        expect((await request(app).put('/api/demand/surveys/'+children[0].id+'/draft').set('Authorization',auth.manager).send({title:'Independent bypass',description:'',questions:[]})).status).toBe(409);
+        expect(db.demandSurveys.filter(s=>s.multiCohortGroupId===groupId).every(s=>s.status==='DRAFT')).toBe(true);
+        expect(db.demandSurveys.filter(s=>s.multiCohortGroupId===groupId)).toHaveLength(2);
+        expect((await request(app).get('/api/demand/multi-cohort-groups/'+groupId).set('Authorization',auth.student)).status).toBe(403);
+        const groupGet=await request(app).get('/api/demand/multi-cohort-groups/'+groupId).set('Authorization',auth.manager);
+        expect(groupGet.status).toBe(200);expect(groupGet.body.data.status).toBe('DRAFT');
+        const secondStatus=second.status;second.status='draft';
+        try{
+          const rejected=await request(app).put('/api/demand/multi-cohort-groups/'+groupId+'/status').set('Authorization',auth.manager).send({status:'OPEN'});
+          expect(rejected.status).toBe(409);
+          expect(db.demandSurveys.filter(s=>s.multiCohortGroupId===groupId).every(s=>s.status==='DRAFT')).toBe(true);
+        }finally{second.status=secondStatus;}
+        const opened=await request(app).put('/api/demand/multi-cohort-groups/'+groupId+'/status').set('Authorization',auth.manager).send({status:'OPEN'});
+        expect(opened.status).toBe(200);expect(opened.body.data.status).toBe('OPEN');
+        const studentRows=(await request(app).get('/api/demand/surveys?view=student').set('Authorization',auth.student)).body.data as any[];
+        const groupStudentRows=studentRows.filter(s=>s.title.startsWith(revised.title));
+        expect(groupStudentRows).toHaveLength(1);
+        expect(groupStudentRows[0].entryYearIds).toEqual([chart.entryYearId]);
+        expect(groupStudentRows[0]).not.toHaveProperty('multiCohortGroupId');
+        const response=await request(app).put('/api/demand/surveys/'+groupStudentRows[0].id+'/response').set('Authorization',auth.student)
+          .send({studentNumber:'1403123456',anticipatedGraduation:'UNKNOWN',courseIds:[courseId]});
+        expect(response.status).toBe(200);
+        expect(response.body.data.snapshot.curriculumId).toBe(chart.id);
+        expect((await createGroup(auth.manager,3)).status).toBe(409);
+        const closed=await request(app).put('/api/demand/multi-cohort-groups/'+groupId+'/status').set('Authorization',auth.manager).send({status:'CLOSED'});
+        expect(closed.status).toBe(200);expect(closed.body.data.status).toBe('CLOSED');
       }finally{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(before[2]);}
     }finally{db.data.curricula=db.curricula.filter(row=>row!==second);db.data.curriculumCourses=db.curriculumCourses.filter(row=>row!==assigned);}
   });
@@ -258,7 +301,7 @@ describe('department course-demand workflow',()=>{
       expect(response.status).toBe(200);
       expect(response.headers['cache-control']).toBe('private, no-store');
       expect(response.body.data).toEqual({cohorts:expect.arrayContaining([
-        expect.objectContaining({entryYearId:chart.entryYearId,chartId:chart.id,status:'ready',courseCount:1,courses:[{id:catalogId,code,name}]}),
+        expect.objectContaining({entryYearId:chart.entryYearId,chartId:chart.id,status:'ready',courseCount:1,courses:[{id:catalogId,code,name,trackIds:[]}]}),
         expect.objectContaining({entryYearId:year.id,chartId:second.id,status:'no-courses',courseCount:0,courses:[]}),
       ])});
       expect(response.text).not.toContain('studentNumber');

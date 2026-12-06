@@ -199,25 +199,25 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div className="dc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
       <div
         id="academicProfileModalContainer"
         role="dialog"
         aria-modal="true"
         aria-label="تنظیمات پروندهٔ تحصیلی"
-        className="darschin-dialog darschin-page bg-liquid-glass w-full max-w-2xl rounded-3xl p-4 shadow-xl sm:p-6 relative my-4"
+        className="darschin-dialog dc-optical-dialog darschin-page bg-liquid-glass w-full max-w-2xl rounded-3xl p-4 shadow-xl sm:p-6 relative my-4"
       >
         <button
           id="btnCloseProfileModal"
           type="button"
           aria-label="بستن تنظیمات پروندهٔ تحصیلی"
           onClick={onClose}
-          className="absolute top-3 left-3 flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white sm:top-4 sm:left-4"
+          className="dc-dialog-close absolute top-3 left-3 sm:top-4 sm:left-4"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="dc-dialog-heading flex items-center gap-3 mb-6 pb-4 pl-12 border-b">
           <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400 flex items-center justify-center">
             <GraduationCap className="w-5 h-5" />
           </div>
@@ -270,7 +270,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   disabled={scopeLocked||saving}
                   value={provinceId}
                   onChange={(e) => setProvinceId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-teal-600 text-slate-900 dark:text-white"
+                  className="darschin-field dc-dialog-field text-sm"
                 >
                   <option value="">-- همه واحدها / واحدهای مستقل --</option>
                   {provinces.map((p) => (
@@ -292,7 +292,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   value={campusId}
                   onChange={(e) => setCampusId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-teal-600 text-slate-900 dark:text-white"
+                  className="darschin-field dc-dialog-field text-sm"
                 >
                   <option value="">-- انتخاب واحد --</option>
                   {filteredCampuses.map((c) => (
@@ -314,7 +314,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   value={degreeLevelId}
                   onChange={(e) => setDegreeLevelId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-teal-600 text-slate-900 dark:text-white"
+                  className="darschin-field dc-dialog-field text-sm"
                 >
                   <option value="">-- انتخاب مقطع --</option>
                   {degreeLevels.map((d) => (
@@ -336,7 +336,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   value={majorId}
                   onChange={(e) => setMajorId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-teal-600 text-slate-900 dark:text-white"
+                  className="darschin-field dc-dialog-field text-sm"
                 >
                   <option value="">-- انتخاب رشته --</option>
                   {filteredMajors.map((m) => (
@@ -358,7 +358,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   value={entryYearId}
                   onChange={(e) => setEntryYearId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-teal-600 text-slate-900 dark:text-white"
+                  className="darschin-field dc-dialog-field text-sm"
                 >
                   <option value="">-- انتخاب سال ورود --</option>
                   {entryYears.map((y) => (
@@ -378,7 +378,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   id="selectProfileCurrentTerm"
                   value={currentTermId}
                   onChange={(e) => setCurrentTermId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-teal-600 text-slate-900 dark:text-white"
+                  className="darschin-field dc-dialog-field text-sm"
                 >
                   {terms.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -453,7 +453,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                     value={selectedTrackId}
                     onChange={(e) => setSelectedTrackId(e.target.value)}
                     required
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-teal-600 text-slate-900 dark:text-white"
+                    className="darschin-field dc-dialog-field text-sm"
                   >
                     <option value="">-- انتخاب گرایش رسمی --</option>
                     {filteredTracks.map((t) => (
@@ -519,7 +519,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                 id="btnSaveAcademicProfile"
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 bg-teal-700 shadow-lg shadow-teal-600/20 active:scale-95 transition-all hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs"
+                className="px-5 py-2 dc-primary-action disabled:opacity-50 text-sm font-bold"
               >
                 {saving ? 'در حال ذخیره...' : 'ذخیره پرونده تحصیلی'}
               </button>

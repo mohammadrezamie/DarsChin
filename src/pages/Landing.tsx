@@ -1,7 +1,9 @@
+import { BrandMark } from '../components/BrandMark';
+import { BrandWordmark } from '../components/BrandWordmark';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { publicDemoEnabled } from '../config/demo-availability';
-import { ArrowLeft, GraduationCap, Menu, X } from 'lucide-react';
+import { ArrowLeft, Menu, X } from 'lucide-react';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { HeroSection } from './landing-sections/HeroSection';
 import { EligibilitySection } from './landing-sections/EligibilitySection';
@@ -9,6 +11,7 @@ import { RecommendationSection } from './landing-sections/RecommendationSection'
 import { ScheduleSection } from './landing-sections/ScheduleSection';
 import { SyncSection } from './landing-sections/SyncSection';
 import { DashboardShowcaseSection } from './landing-sections/DashboardShowcaseSection';
+import { DemandShowcaseSection } from './landing-sections/DemandShowcaseSection';
 
 const Landing: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -62,8 +65,8 @@ const Landing: React.FC = () => {
               <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
           <Link to="/" aria-label="صفحه اصلی درس‌چین" className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl dc-brand-mark text-white shadow-lg shadow-teal-700/20 sm:h-10 sm:w-10"><GraduationCap className="h-5 w-5" /></span>
-            <span><span className="block text-lg font-black leading-tight dc-brand-name">درس‌چین</span><span className="hidden text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:block">دستیار برنامه‌ریزی تحصیلی</span></span>
+            <BrandMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10"/>
+            <span><span className="block text-lg font-black leading-tight dc-brand-name"><BrandWordmark/></span><span className="hidden text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:block">دستیار برنامه‌ریزی تحصیلی</span></span>
           </Link>
           </div>
 
@@ -80,7 +83,7 @@ const Landing: React.FC = () => {
             <ThemeToggle />
             {publicDemoEnabled && <Link to="/demo/student" className="hidden lg:inline-flex min-h-10 items-center rounded-xl border border-teal-200 bg-teal-50 px-3 text-sm font-extrabold text-teal-800 hover:bg-teal-100 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-200">تست رایگان دمو</Link>}
             <Link to="/login" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-2.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:px-3 sm:text-sm dark:text-slate-200 dark:hover:bg-slate-800">ورود</Link>
-            <Link to="/register" className="hidden sm:inline-flex items-center gap-2 rounded-xl bg-teal-700 px-3.5 py-2.5 text-sm font-extrabold text-white shadow-md shadow-teal-700/20 transition hover:-translate-y-0.5 hover:bg-teal-800 sm:px-4">
+            <Link to="/register" className="hidden sm:inline-flex items-center gap-2 rounded-full dc-primary-action px-3.5 py-2.5 text-sm font-extrabold transition sm:px-4">
               ثبت‌نام <ArrowLeft className="h-4 w-4" />
             </Link>
           </div>
@@ -112,6 +115,7 @@ const Landing: React.FC = () => {
                 { href: '#schedule', label: 'برنامه هفتگی' },
                 { href: '#data-flow', label: 'ورود داده' },
                 { href: '#workspaces', label: 'امکانات سامانه' },
+                { href: '#demand-showcase', label: 'ابزار نیازسنجی' },
               ].map(item => (
                 <a key={item.href} href={item.href} onClick={closeMenu}
                   className="flex min-h-12 items-center rounded-xl px-4 text-slate-800 hover:bg-teal-50 dark:text-slate-100 dark:hover:bg-slate-800">
@@ -125,7 +129,7 @@ const Landing: React.FC = () => {
               <Link to="/help" onClick={closeMenu} className="mt-3 flex min-h-12 items-center rounded-xl px-4 text-slate-800 hover:bg-teal-50 dark:text-slate-100 dark:hover:bg-slate-800">راهنمای استفاده و سؤالات متداول</Link>
               <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
                 <Link to="/login" onClick={closeMenu} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-300 text-slate-900 dark:border-slate-700 dark:text-white">ورود</Link>
-                <Link to="/register" onClick={closeMenu} className="flex min-h-12 items-center justify-center rounded-xl bg-teal-700 text-white">ثبت‌نام</Link>
+                <Link to="/register" onClick={closeMenu} className="flex min-h-12 items-center justify-center rounded-full dc-primary-action">ثبت‌نام</Link>
               </div>
             </div>
           </nav>
@@ -135,26 +139,26 @@ const Landing: React.FC = () => {
       <main>
         <HeroSection />
         {publicDemoEnabled && <section aria-label="انتخاب دسترسی دمو" className="darschin-demo-entry relative mx-auto -mt-3 mb-10 max-w-7xl px-3 sm:px-6 lg:px-8">
-          <div className="darschin-demo-entry__body dc-demo-entry grid min-w-0 gap-4 rounded-[1.75rem] border border-teal-200/80 bg-gradient-to-br from-white via-teal-50/80 to-emerald-50/60 p-4 shadow-[0_22px_60px_-32px_rgba(37,99,235,0.35)] sm:grid-cols-[1fr_auto] sm:items-center sm:p-7 dark:border-teal-950/70 dark:from-slate-900 dark:via-slate-900 dark:to-teal-950/40">
+          <div className="darschin-demo-entry__body dc-demo-entry grid min-w-0 gap-4 rounded-[1.75rem] border border-teal-200/80 p-4 shadow-[0_22px_60px_-32px_rgba(37,99,235,0.35)] sm:grid-cols-[1fr_auto] sm:items-center sm:p-7 dark:border-teal-950/70">
             <div>
               <p className="text-xs font-black tracking-wide text-teal-800 dark:text-teal-300">پایلوت دانشگاه آزاد · مهندسی برق کارشناسی · علوم و تحقیقات</p>
               <h2 className="mt-2 text-xl font-black text-slate-950 sm:text-2xl dark:text-white">بدون ساخت حساب، میز کار دانشجو را امتحان کن</h2>
               <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">دموی دانشجو با اطلاعات ساختگی کار می‌کند؛ می‌توانی بدون رمز، شماره یا ثبت‌نام امتحانش کنی. هیچ درسی در دانشگاه ثبت نمی‌شود.</p>
             </div>
             <div className="darschin-demo-entry__actions sm:justify-end">
-              <Link to="/demo/student" className="inline-flex min-h-12 min-w-0 flex-[1_1_130px] items-center justify-center rounded-xl bg-teal-800 px-4 text-center text-sm font-black leading-6 text-white shadow-lg shadow-teal-800/15 transition hover:-translate-y-0.5 hover:bg-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:flex-none sm:px-5">ورود دمو دانشجو</Link>
-              <Link to="/demo" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300 sm:flex-none">برنامه‌ریز ساده</Link>
+              <Link to="/demo/student" className="inline-flex min-h-12 min-w-0 flex-[1_1_130px] items-center justify-center rounded-full dc-primary-action px-4 text-center text-sm font-black leading-6 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:flex-none sm:px-5">ورود دمو دانشجو</Link>
+              <Link to="/demo" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full dc-secondary-action px-4 text-sm font-bold sm:flex-none">برنامه‌ریز ساده</Link>
             </div>
           </div>
         </section>}
+        <DashboardShowcaseSection />
         <EligibilitySection />
         <RecommendationSection />
         <ScheduleSection />
         <SyncSection />
-        <DashboardShowcaseSection />
+        <DemandShowcaseSection />
 
         <section className="dc-final-cta relative overflow-hidden bg-slate-950 px-4 py-20 text-center text-white sm:px-6 sm:py-28 lg:px-8">
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-l from-teal-950/70 via-slate-950 to-amber-950/50" />
           <div className="relative mx-auto max-w-4xl">
             <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-teal-200">قدم بعدی، برنامه‌ریزی دقیق‌تر</span>
             <h2 className="mb-6 text-3xl font-black leading-tight sm:text-4xl md:text-5xl">مسیر تحصیلی‌ات را یک‌جا ببین</h2>
