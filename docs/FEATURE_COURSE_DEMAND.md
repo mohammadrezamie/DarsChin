@@ -98,6 +98,8 @@ Use [academic rules intake](ACADEMIC_RULES_INTAKE_FA.md) for rule decisions, one
 
 Managers can prepare a survey draft before its curriculum is active. Opening or reopening the survey rechecks the exact active curriculum, its cohort and track, the target term, and the course assignments and catalog entries. A stale selection returns a conflict before creating an audit entry or changing what students can see. Existing surveys can still be closed or archived when their catalog changes. This does not change survey answers, registration, or academic rules.
 
+A survey target must identify exactly one academic term during creation, an explicit target change, or opening and reopening. A missing or duplicate identity cannot be used even if only one of its rows is active. Managers can repair the target on a draft and still close or archive a historical survey; existing submissions are not rewritten.
+
 ## Draft response-window precision
 
 The draft editor displays dates at local minute precision. Saving other fields does not overwrite unchanged times, including existing seconds or fractions. Changing one bound leaves the other untouched; clearing a populated input explicitly removes that bound. The effective start and end are validated as actual instants.
