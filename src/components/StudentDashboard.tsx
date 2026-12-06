@@ -948,7 +948,7 @@ export const StudentDashboard: React.FC = () => {
               بررسی یا اصلاح پرونده
             </button>
           </div>
-        ) : loading && activeTab !== 'demand' && activeTab !== 'support' ? (
+        ) : loading && activeTab !== 'demand' && activeTab !== 'support' && activeTab !== 'passed' ? (
           <div className="flex flex-col items-center justify-center py-20 text-slate-400 gap-3">
             <div className="w-8 h-8 border-4 border-slate-200 border-t-teal-600 rounded-full animate-spin" />
             <span className="text-xs font-medium">در حال بارگذاری و تحلیل داده‌ها...</span>
@@ -1022,7 +1022,7 @@ export const StudentDashboard: React.FC = () => {
 
             {activeTab === 'demand' && <DemandWorkspace role="student" />}
             {activeTab === 'passed' && (
-              <PassedCoursesManager onPassedCoursesChanged={fetchDashboardData} />
+              <PassedCoursesManager key={user?.id} onPassedCoursesChanged={fetchDashboardData} />
             )}
             {activeTab === 'support' && <StudentHelpCenter />}
           </>

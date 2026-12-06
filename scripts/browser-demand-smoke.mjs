@@ -642,6 +642,67 @@ try{
   }
   await verifyReport(1);
   pass('Closed history remains reachable, immutable and persistent after server restart');
+  stage='academic history distinguishes unavailable and confirmed data';
+  const recordPage=first.page,historyPath='/api/student/passed-courses';
+  let failHistoryRead=true,failCatalogue=false,failWrite=false,writeCount=0;
+  let releaseWrite,onWriteStarted;
+  const failRead=route=>route.fulfill({status:503,json:{success:false,error:'Synthetic service interruption'}});
+  await recordPage.route(url=>url.origin===origin&&url.pathname===historyPath,async route=>{
+    if(route.request().method()==='POST'){
+      writeCount++;
+      if(failWrite){
+        onWriteStarted();
+        await new Promise(resolve=>{releaseWrite=resolve;});
+        return failRead(route);
+      }
+    }
+    if(route.request().method()==='GET'&&failHistoryRead)return failRead(route);
+    return route.fallback();
+  });
+  await recordPage.route(url=>url.origin===origin&&url.pathname==='/api/academic/courses',route=>
+    failCatalogue?failRead(route):route.fallback());
+  const retryHistory=recordPage.getByRole('button',{name:'تلاش دوباره برای دریافت سوابق',exact:true});
+  const addHistory=recordPage.getByRole('button',{name:'ثبت قبولی '+template.name,exact:true});
+  const savedHistory=recordPage.getByRole('button',{name:'حذف قبولی '+template.name,exact:true});
+  await recordPage.goto(origin+'/dashboard?tab=passed');
+  await retryHistory.waitFor({timeout:5000});
+  assert.equal(await addHistory.count(),0,'An incomplete first load must not display unchecked catalogue rows');
+  assert.equal(await recordPage.getByText('0 درس پاس‌شده',{exact:true}).count(),0);
+  failHistoryRead=false;
+  await retryHistory.click();
+  await addHistory.waitFor();
+  stage='academic history serializes a failed write';
+  failWrite=true;
+  const started=new Promise(resolve=>{onWriteStarted=resolve;});
+  await addHistory.click();
+  let startedTimer;
+  try {
+    await Promise.race([started,new Promise((_,reject)=>{
+      startedTimer=setTimeout(()=>reject(new Error('Pending history write never reached the isolated route')),5000);
+    })]);
+  } finally { clearTimeout(startedTimer); }
+  assert(await addHistory.isDisabled());
+  await addHistory.dispatchEvent('click');
+  releaseWrite();
+  await recordPage.getByRole('alert').filter({hasText:'نتیجهٔ ثبت سابقه تأیید نشد'}).waitFor();
+  assert.equal(writeCount,1,'A second click during a pending mutation must not send another write');
+  assert.deepEqual((await api(first.token,historyPath)).passedCourses,[]);
+  stage='academic history retries a read without repeating a saved write';
+  failWrite=false;failCatalogue=true;
+  await addHistory.click();
+  await retryHistory.waitFor();
+  assert(await addHistory.isDisabled(),'Last verified rows must stay read-only after a failed refresh');
+  assert.equal(await savedHistory.count(),0,'Do not blend a new history response with a stale catalogue');
+  assert.equal((await api(first.token,historyPath)).passedCourses.length,1);
+  failCatalogue=false;
+  await retryHistory.click();
+  await savedHistory.waitFor();
+  assert.equal(writeCount,2,'Retry after a refresh failure must read, not repeat the successful write');
+  assert.deepEqual((await api(second.token,historyPath)).passedCourses,[]);
+  await savedHistory.click();
+  await addHistory.waitFor();
+  assert.deepEqual((await api(first.token,historyPath)).passedCourses,[]);
+  pass('Academic history distinguishes unavailable, stale and confirmed records without repeating a write');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
