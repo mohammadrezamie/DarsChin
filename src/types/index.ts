@@ -331,6 +331,8 @@ export interface DemandResponse {
   answers?: DemandFormAnswers;
   /** Context at time of submission: never inferred to be officially verified. */
   snapshot: {
+    /** Exact chart bound by the accepted form; absent in historical or unbound responses. */
+    curriculumId?: string;
     studentName: string;
     campusId: string;
     majorId: string;

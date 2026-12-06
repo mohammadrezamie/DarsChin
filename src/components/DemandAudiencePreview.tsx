@@ -29,21 +29,38 @@ export function DemandAudiencePreview({scope}:{scope:DemandAudienceScope}) {
     return ()=>controller.abort();
   },[open,retry,universityId,campusId,degreeLevelId,majorId]);
 
+  const sameCourseCohorts=new Map<string,number>();
+  for(const row of result?.data?.cohorts??[])for(const course of row.courses??[])
+    sameCourseCohorts.set(course.id,(sameCourseCohorts.get(course.id)??0)+1);
+
   return <section aria-label="پیش‌نمایش چارت ورودی‌ها" className="space-y-2 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
     <button type="button" aria-expanded={open} className="min-h-11 rounded-lg border px-3 text-sm font-bold"
       onClick={()=>{setResult(undefined);setOpen(x=>!x);}}>{open?'بستن مقایسهٔ ورودی‌ها':'مقایسهٔ چارت ورودی‌های این رشته'}</button>
     {open&&<>
-      <p className="text-sm leading-6">تعداد درس‌های قابل انتخاب از چارت هر ورودی برای نیازسنجی عمومی؛ نه تعداد دانشجو. این پیش‌نمایش فرم چندورودی نمی‌سازد.</p>
+      <p className="text-sm leading-6">درس‌های قابل انتخاب از چارت هر ورودی برای نیازسنجی عمومی؛ نه تعداد دانشجو. این پیش‌نمایش فرم چندورودی نمی‌سازد.</p>
       {!result&&<p role="status">در حال دریافت چارت ورودی‌ها…</p>}
       {result?.error&&<><p role="alert">{result.error}</p>
         <button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>{setResult(undefined);setRetry(n=>n+1);}}>تلاش دوباره</button></>}
       {result?.data?.cohorts.length===0&&<p role="status">چارتی برای این رشته پیدا نشد.</p>}
-      {result?.data&&<ul className="grid gap-2 sm:grid-cols-2">{result.data.cohorts.map(row=><li key={row.entryYearId}
+      {result?.data&&<ul className="grid gap-2 sm:grid-cols-2">{result.data.cohorts.map(row=><li key={row.entryYearId} data-testid={'demand-audience-cohort-'+row.entryYearId}
         className="break-words rounded-lg border border-slate-300 p-2 text-sm dark:border-slate-700">
         <p className="font-bold">{row.year===null?'سال ورود نامشخص':'ورودی '+row.year.toLocaleString('fa-IR')}</p>
         <p>{labels[row.status]}</p>
         {row.chartName&&<p>{row.chartName}{row.chartVersion&&<> · <bdi>{row.chartVersion}</bdi></>}</p>}
         {row.courseCount!==null&&<p aria-label="تعداد درس‌های قابل انتخاب">{row.courseCount.toLocaleString('fa-IR')} درس</p>}
+        {!!row.courses?.length&&<details className="mt-2">
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold">نمایش درس‌های این چارت</summary>
+          <ul aria-label="درس‌های قابل انتخاب این چارت" tabIndex={0} className="max-h-56 divide-y overflow-auto rounded-md border px-2">
+            {row.courses.map(course=>{
+              const others=(sameCourseCohorts.get(course.id)??1)-1;
+              return <li key={course.id} className="grid gap-1 py-2">
+                <span>{course.name}</span>
+                {course.code&&<bdi dir="ltr" className="justify-self-start text-xs">{course.code}</bdi>}
+                {others>0&&<small>مشترک با {others.toLocaleString('fa-IR')} ورودی دیگر در این پیش‌نمایش</small>}
+              </li>;
+            })}
+          </ul>
+        </details>}
       </li>)}</ul>}
     </>}
   </section>;

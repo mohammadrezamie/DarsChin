@@ -1,3 +1,4 @@
+import { reportableDemandResponses } from './demand-report-scope';
 import type { DemandResponse, DemandSurvey } from '../types';
 
 export type DemandParticipantFilter = {
@@ -25,11 +26,7 @@ export function demandParticipants(
 ) {
   const trackOf = (r: DemandResponse) => r.snapshot.isTrackSelected && r.snapshot.selectedTrackId
     ? r.snapshot.selectedTrackId : null;
-  const scoped = responses.filter(r =>
-    r.surveyId === survey.id && r.snapshot.campusId === survey.campusId && r.snapshot.majorId === survey.majorId &&
-    (!survey.entryYearIds.length || survey.entryYearIds.includes(r.snapshot.entryYearId)) &&
-    (!survey.trackIds.length || survey.trackIds.some(id => id === trackOf(r))),
-  );
+  const scoped = reportableDemandResponses(survey, responses);
   const unique=new Map<string,DemandResponse>();
   for(const r of scoped){const old=unique.get(r.userId);if(!old||r.updatedAt>old.updatedAt||(r.updatedAt===old.updatedAt&&r.id>old.id))unique.set(r.userId,r);}
   const eligible=[...unique.values()];

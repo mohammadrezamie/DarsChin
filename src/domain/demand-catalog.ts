@@ -1,10 +1,17 @@
-import type { CourseClassification } from '../types';
+import type { Course, CourseClassification } from '../types';
 
 export type DemandAssignment = {courseId:string;active?:boolean;trackId?:string|null;classification?:CourseClassification};
 type DemandTrack = {id:string;majorId?:string;active?:boolean};
 
 export function activeDemandTrackIds(tracks:readonly DemandTrack[],majorId:string):ReadonlySet<string>{
-  return new Set(tracks.filter(track=>track.active===true&&track.majorId===majorId).map(track=>track.id));
+  const seen=new Set<string>(), active=new Set<string>();
+  for(const track of tracks){
+    // Track IDs are global; a second row makes the identity unusable even if inactive.
+    if(seen.has(track.id))active.delete(track.id);
+    else if(track.active===true&&track.majorId===majorId)active.add(track.id);
+    seen.add(track.id);
+  }
+  return active;
 }
 
 /** Survey choices do not establish enrollment eligibility or major requirements. */
@@ -31,4 +38,11 @@ export function demandChartCourseIds(
     }
   }
   return available;
+}
+
+/** A course is selectable only when its catalog identity is unique and active. */
+export function uniqueActiveDemandCourses(courses: readonly Pick<Course,'id'|'active'>[]): ReadonlyMap<string,boolean> {
+  const byId=new Map<string,boolean>();
+  for(const course of courses)byId.set(course.id, !byId.has(course.id)&&course.active===true);
+  return byId;
 }

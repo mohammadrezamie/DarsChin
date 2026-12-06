@@ -1,3 +1,4 @@
+import { reportableDemandResponses } from './demand-report-scope';
 import type {
   AcademicRule, DemandResponse, DemandSurvey, DemandManagerScope,
   StudentAcademicProfile, User,
@@ -58,7 +59,7 @@ export type DemandParticipationStats={
 };
 
 export function summarizeDemand(survey: DemandSurvey, responses: DemandResponse[]) {
-  const relevant = responses.filter(r => r.surveyId === survey.id);
+  const relevant = reportableDemandResponses(survey, responses);
   const surveyCourseIds=new Set(survey.courseIds);
   const participation:DemandParticipationStats={
     withCourseRequests:0,withoutCourseRequests:0,totalCourseRequests:0,
@@ -100,7 +101,7 @@ export function exportDemandCsv(survey: DemandSurvey, responses: DemandResponse[
   const rows = [
     ['نام دانشجو','شماره دانشجویی','ورودی','رشته','انتخاب رسمی گرایش','گرایش','اظهار ترم آخر','نام درس','کد/شناسه درس','آخرین ویرایش'].map(safeCell).join(','),
   ];
-  for (const r of responses.filter(x => x.surveyId === survey.id)) {
+  for (const r of reportableDemandResponses(survey, responses)) {
     // A submitted empty selection still counts as a participating student.
     // Omitting that row makes the personal export contradict the aggregate.
     for (const courseId of r.courseIds.length > 0 ? r.courseIds : [null]) {
@@ -177,7 +178,7 @@ export function exportDemandAnswersCsv(
   const questions=survey.questions||[];
   const header=['نام دانشجو','شماره دانشجویی','زمان پاسخ',...questions.map(q=>q.title)];
   const rows=[header.map(safeCell).join(',')];
-  for(const response of responses.filter(item=>item.surveyId===survey.id)){
+  for(const response of reportableDemandResponses(survey, responses)){
     rows.push([
       response.snapshot.studentName,response.studentNumber,response.updatedAt,
       ...questions.map(q=>{

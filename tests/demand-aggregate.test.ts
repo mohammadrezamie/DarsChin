@@ -14,6 +14,14 @@ describe('same-term unique demand aggregation',()=>{
   expect(r.cohorts.reduce((n,g)=>n+g.participantCount,0)).toBe(3);
   expect(JSON.stringify(r)).not.toContain('synthetic-number');
  });
+ it('excludes a captured chart pin that contradicts the selected form',()=>{
+  const a={...survey('s1','1402'),curriculumId:'chart-one'},b=survey('s2','1403');
+  const good=response(a,'valid','1',['a']);
+  const wrong={...response(a,'invalid','2',['b']),snapshot:{...good.snapshot,curriculumId:'wrong-chart'}};
+  const r=aggregateDemand([a,b],[good,wrong]);
+  expect(r.participantCount).toBe(1);
+  expect(r.byCourse.find(c=>c.courseId==='b')?.count).toBe(0);
+ });
  it('rejects duplicate IDs, draft, foreign scope and different terms',()=>{
   const a=survey('s1','1402'),b=survey('s2','1403');
   expect(validAggregateSelection(a,[a,b],['s1','s2'])).toEqual([a,b]);

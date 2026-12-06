@@ -1,5 +1,5 @@
 import type { Course, Curriculum, User } from '../types';
-import { demandAssignmentIsSelectable, type DemandAssignment } from './demand-catalog';
+import { demandAssignmentIsSelectable, uniqueActiveDemandCourses, type DemandAssignment } from './demand-catalog';
 
 export interface DemandChartScope {
   universityId: string;
@@ -54,8 +54,8 @@ export function demandEligibleCourseIds(
   assignments:readonly DemandCourseRow[],trackId:string,
   courses:readonly Pick<Course,'id'|'active'>[], activeTrackIds:ReadonlySet<string>,
 ):string[] {
-  const active=new Set(courses.filter(c=>c.active).map(c=>c.id));
-  return [...new Set(assignments.filter(r=>active.has(r.courseId)&&
+  const active=uniqueActiveDemandCourses(courses);
+  return [...new Set(assignments.filter(r=>active.get(r.courseId)===true&&
     demandAssignmentIsSelectable(r,trackId?[trackId]:[],activeTrackIds)).map(r=>r.courseId))];
 }
 export function demandCourseThresholds(

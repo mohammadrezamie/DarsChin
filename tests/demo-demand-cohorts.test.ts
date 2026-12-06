@@ -48,6 +48,17 @@ describe('different entrance cohorts never receive each other\'s academic demand
     vi.stubGlobal('window',{location:{pathname:'/DarsChin/',hash:'#/demo/admin?tab=demand'}});
     expect((await browserDemoRequest<any[]>('/api/demand/surveys')).data).toHaveLength(4);
   });
+  it('uses the same explicit student projection and keeps manager metadata',async()=>{
+    const path='/api/demand/surveys';
+    const student=(await browserDemoRequest<any[]>(path)).data[0];
+    const fields=['createdBy','recommendedMinimumByCourse','createdAt','updatedAt'];
+    expect(student).toMatchObject({id:'demo-demand-fall',canRespond:true});
+    for(const field of fields)expect(student).not.toHaveProperty(field);
+    vi.stubGlobal('window',{location:{pathname:'/demo/admin'}});
+    const manager=(await browserDemoRequest<any[]>(path)).data.find(row=>row.id===student.id);
+    for(const field of fields)expect(manager).toHaveProperty(field);
+    expect((await browserDemoRequest<any[]>(path+'?view=student')).data).toEqual([student]);
+  });
   it('shows 1403 survey and hides 1402, then swaps safely after switching demo profile', async () => {
     const first = await browserDemoRequest<any[]>('/api/demand/surveys');
     expect(first.data?.map(item => item.id)).toEqual(['demo-demand-fall']);

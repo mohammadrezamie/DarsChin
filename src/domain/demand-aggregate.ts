@@ -1,4 +1,5 @@
 import type {DemandSurvey,DemandResponse} from '../types';
+import {reportableDemandResponses} from './demand-report-scope';
 
 export const DEMAND_AGGREGATE_MAX=20;
 export function sameDemandTermScope(a:DemandSurvey,b:DemandSurvey){
@@ -23,13 +24,9 @@ export function validAggregateSelection(anchor:DemandSurvey,surveys:readonly Dem
  * effective response; requested courses are the union across selected forms.
  * A person whose historical cohort differs across forms is not reassigned. */
 export function aggregateDemand(surveys:readonly DemandSurvey[],responses:readonly DemandResponse[]){
-  const bySurvey=new Map(surveys.map(s=>[s.id,s]));
   const latest=new Map<string,Map<string,DemandResponse>>();
-  for(const r of responses){
-    const s=bySurvey.get(r.surveyId);
-    if(!s||!r.userId||r.snapshot.campusId!==s.campusId||r.snapshot.majorId!==s.majorId||
-      (s.entryYearIds.length&&!s.entryYearIds.includes(r.snapshot.entryYearId))||
-      (s.trackIds.length&&(!r.snapshot.isTrackSelected||!r.snapshot.selectedTrackId||!s.trackIds.includes(r.snapshot.selectedTrackId))))continue;
+  for(const s of surveys)for(const r of reportableDemandResponses(s,responses)){
+    if(!r.userId)continue;
     let users=latest.get(s.id);if(!users){users=new Map();latest.set(s.id,users);}
     const old=users.get(r.userId);
     const time=Date.parse(r.updatedAt),oldTime=old?Date.parse(old.updatedAt):NaN;

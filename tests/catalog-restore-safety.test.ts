@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import request from 'supertest';
 import { InvalidCatalogBackupError, prepareCatalogRestore } from '../server/db/catalog-restore';
 import type { DatabaseSchema } from '../server/db/database';
 
@@ -285,6 +287,93 @@ describe('Catalogue restore protects referenced curriculum versions',()=>{
     current.demandSurveys[0].status='CLOSED';
     expect(prepareCatalogRestore(current,{...uploaded(current),curricula:[{...current.curricula[0],status:'archived'}]}).demandSurveys)
       .toBe(current.demandSurveys);
+  });
+});
+
+describe('Catalogue restore preserves survey-bound cohort availability',()=>{
+  function boundSurvey(status: DatabaseSchema['demandSurveys'][number]['status']) {
+    const current=fixture();
+    current.entryYears=[
+      {id:'entry',year:1403,active:true},
+      {id:'unrelated-entry',year:1404,active:true},
+    ];
+    Object.assign(current.curricula[0],{status:status==='DRAFT'?'draft':'active',version:'v1'});
+    Object.assign(current.courses[0],{active:true});
+    Object.assign(current.demandSurveys[0],{curriculumId:'chart',universityId:'u',campusId:'camp',
+      degreeLevelId:'deg',entryYearIds:['entry'],trackIds:[],status});
+    return current;
+  }
+  function changeYear(current: DatabaseSchema,id:string,active:boolean){
+    return {...uploaded(current),courses:current.courses,entryYears:current.entryYears.map(year=>
+      year.id===id?{...year,active}:year)};
+  }
+
+  it('rejects a draft cohort deactivation before changing any catalogue or survey state',()=>{
+    const current=boundSurvey('DRAFT');
+    const before=structuredClone(current);
+    expect(()=>prepareCatalogRestore(current,changeYear(current,'entry',false)))
+      .toThrow(InvalidCatalogBackupError);
+    expect(current).toEqual(before);
+  });
+
+  it('lets an authenticated student continue to see the open survey after a rejected root restore',async()=>{
+    const dir=temporary();
+    vi.stubEnv('DARSCHYN_DATA_DIR',dir);
+    vi.stubEnv('ROOT_OWNER_MOBILE','09999999999');
+    vi.stubEnv('JWT_SECRET','test-only-catalog-restore-synthetic-session-key');
+    vi.resetModules();
+    const {db}=await import('../server/db/database');
+    const {adminRouter}=await import('../server/routes/admin');
+    const {demandRouter}=await import('../server/routes/demand');
+    const {generateToken}=await import('../server/middleware/auth');
+    const current=boundSurvey('OPEN');
+    // This student has not already submitted a response; visibility requires a live cohort.
+    current.demandResponses=[];
+    current.users.push({id:'usr-super',name:'Synthetic root',mobile:'09999999999',
+      roles:['super-admin'],createdAt:new Date(0).toISOString()});
+    db.data=current;
+    db.save();
+    const dbPath=path.join(dir,'darschyn-db.json');
+    const original=fs.readFileSync(dbPath);
+    const app=express();
+    app.use(express.json());
+    app.use('/api/admin',adminRouter);
+    app.use('/api/demand',demandRouter);
+    const studentAuth='Bearer '+generateToken(current.users[0]);
+    const rootAuth='Bearer '+generateToken(current.users[1]);
+    const list=()=>request(app).get('/api/demand/surveys').set('Authorization',studentAuth);
+    const before=await list();
+    expect(before.status).toBe(200);
+    expect(before.body.data).toMatchObject([{id:'survey',canRespond:true}]);
+    const restore=await request(app).post('/api/admin/restore').set('Authorization',rootAuth)
+      .send(changeYear(current,'entry',false));
+    expect(restore.status).toBe(400);
+    expect(restore.body.success).toBe(false);
+    expect(db.data).toBe(current);
+    expect(fs.readFileSync(dbPath)).toEqual(original);
+    const after=await list();
+    expect(after.status).toBe(200);
+    expect(after.body.data).toEqual(before.body.data);
+  });
+
+  it('allows deactivating an unrelated year and repairing an already inactive bound year',()=>{
+    const current=boundSurvey('OPEN');
+    const unrelated=prepareCatalogRestore(current,changeYear(current,'unrelated-entry',false));
+    expect(unrelated.entryYears.map(year=>year.active)).toEqual([true,false]);
+    expect(unrelated.demandSurveys).toBe(current.demandSurveys);
+    current.entryYears[0].active=false;
+    const repaired=prepareCatalogRestore(current,changeYear(current,'entry',true));
+    expect(repaired.entryYears[0].active).toBe(true);
+    expect(repaired.demandSurveys).toBe(current.demandSurveys);
+    expect(repaired.demandResponses).toBe(current.demandResponses);
+  });
+
+  it.each(['CLOSED','ARCHIVED'] as const)('preserves %s history without freezing the cohort activity flag',status=>{
+    const current=boundSurvey(status);
+    const next=prepareCatalogRestore(current,changeYear(current,'entry',false));
+    expect(next.entryYears[0].active).toBe(false);
+    expect(next.demandSurveys).toBe(current.demandSurveys);
+    expect(next.demandResponses).toBe(current.demandResponses);
   });
 });
 

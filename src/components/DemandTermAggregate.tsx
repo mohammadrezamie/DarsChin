@@ -1,17 +1,19 @@
 import React,{useEffect,useRef,useState} from 'react';
 import type {DemandSurvey} from '../types';
 import {apiRequest} from '../utils/api';
+import {buildTermAggregateWorkbook,demandWorkbookMime} from '../domain/demand-workbook';
 import {aggregateCandidates,DEMAND_AGGREGATE_MAX,type DemandAggregate} from '../domain/demand-aggregate';
 
 export function DemandTermAggregate({survey,surveys,courseName,yearLabel}:{survey:DemandSurvey;surveys:readonly DemandSurvey[];courseName:(id:string)=>string;yearLabel:(id:string)=>string}){
  const candidates=aggregateCandidates(survey,surveys);
  const [chosen,setChosen]=useState<string[]>([]);
- const [result,setResult]=useState<DemandAggregate>();
+ const [stored,setResult]=useState<{key:string;data:DemandAggregate}>();
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const request=useRef<AbortController|null>(null);
  const activeIds=chosen.filter(id=>candidates.some(s=>s.id===id));
- const key=JSON.stringify([survey.id,activeIds,candidates.map(s=>[s.id,s.updatedAt,s.status])]);
+ const key=JSON.stringify([survey.id,survey.updatedAt,survey.status,activeIds,candidates.map(s=>[s.id,s.updatedAt,s.status])]);
+ const result=stored?.key===key?stored.data:undefined;
  useEffect(()=>{request.current?.abort();setResult(undefined);setError('');setBusy(false);return()=>request.current?.abort();},[key]);
  const load=async()=>{
   request.current?.abort();const controller=new AbortController();request.current=controller;
@@ -20,9 +22,17 @@ export function DemandTermAggregate({survey,surveys,courseName,yearLabel}:{surve
    const r=await apiRequest<DemandAggregate>('/api/demand/surveys/'+encodeURIComponent(survey.id)+'/aggregate',{method:'POST',body:JSON.stringify({surveyIds:ids}),signal:controller.signal});
    if(controller.signal.aborted)return;
    if(!r.success||!r.data||JSON.stringify(r.data.surveyIds)!==JSON.stringify(ids)){setError(r.error||'گزارش تجمیعی دریافت نشد.');return;}
-   setResult(r.data);
+   setResult({key,data:r.data});
   }catch{if(!controller.signal.aborted)setError('گزارش تجمیعی دریافت نشد.');}
   finally{if(!controller.signal.aborted)setBusy(false);}
+ };
+ const exportWorkbook=()=>{
+  if(!result)return;
+  const labels=new Map([survey,...candidates].map(s=>[s.id,s.title]));
+  const bytes=buildTermAggregateWorkbook(result,survey.targetTermId,id=>labels.get(id)||id,courseName,yearLabel,new Date().toISOString());
+  const url=URL.createObjectURL(new Blob([bytes],{type:demandWorkbookMime}));
+  try{const a=document.createElement('a');a.href=url;a.download='darschin-term-demand.xlsx';document.body.appendChild(a);a.click();a.remove();}
+  finally{window.setTimeout(()=>URL.revokeObjectURL(url),2000);}
  };
  if(survey.status==='DRAFT')return null;
  const n=(v:number)=>v.toLocaleString('fa-IR');
@@ -37,6 +47,7 @@ export function DemandTermAggregate({survey,surveys,courseName,yearLabel}:{surve
    <button type="button" className="dc-primary-action min-h-11 rounded-xl border px-4 text-sm font-bold disabled:opacity-50" disabled={!activeIds.length||busy} onClick={()=>void load()}>{busy?'در حال دریافت…':'محاسبه گزارش تجمیعی'}</button>
    {error&&<p role="alert">{error}</p>}
    {result&&<div className="space-y-3" aria-live="polite">
+    <button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold" onClick={exportWorkbook}>دریافت اکسل گزارش تجمیعی</button>
     <div className="grid gap-2 sm:grid-cols-3">{[['دانشجوی یکتا',result.participantCount],['پاسخ فرم‌ها',result.submittedResponseCount],['بدون درس درخواستی',result.withoutRequests]].map(([label,count])=><div key={label} className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800"><p className="text-xs">{label}</p><strong className="text-xl">{n(Number(count))}</strong></div>)}</div>
     <p className="text-xs">تفکیک ورودی بر اساس اطلاعات زمان پاسخ است. اختلاف ورودی در سوابق به‌صورت مستقل نشان داده می‌شود.</p>
     {result.cohorts.map(g=><details key={g.entryYearId??'ambiguous'} className="rounded-xl border p-3"><summary className="cursor-pointer font-bold">{g.entryYearId?yearLabel(g.entryYearId):'ورودی نامشخص یا متعارض'} · {n(g.participantCount)} نفر</summary><ul className="mt-2 space-y-1 text-sm">{g.byCourse.map(c=><li key={c.courseId}>{courseName(c.courseId)} · {n(c.count)} نفر</li>)}</ul></details>)}

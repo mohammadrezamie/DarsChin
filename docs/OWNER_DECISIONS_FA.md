@@ -4,7 +4,7 @@
 
 ## OWN-DEMAND-AGGREGATE-20261206: Same-term cross-survey reporting
 
-Follow-up to #154 and #287 after PR #293 merged (3b82df9). Build a scoped read-only aggregate across explicitly chosen published forms of the same term and academic scope, deduplicate account/course demand, preserve ambiguous historical cohorts separately, return aggregate-only data, and keep publication per cohort unchanged. No production deployment. Exact-head tests pending.
+PR #297 implements aggregate reporting and XLSX. Integrate current main 000fcf7 (including historical response scope and student projection), correct the year label and API test TypeScript errors, reuse the report scope helper, and export only the displayed authorized aggregate. Keep multi-cohort publication separate. Exact-head tests pending; no deployment.
 
 ## OWN-DEMAND-ROSTER-20261205: Identifiable demand roster
 
