@@ -631,6 +631,44 @@ try{
   await addCircuits.waitFor();
   assert.deepEqual(await readDemoPlan(),startingPlan,'Removing the demo choice must leave the prior plan intact');
 
+  const priorDemo = await page.evaluate(() => localStorage.getItem('darschin_browser_mock_pilot_v4'));
+  try {
+    for (const sample of [
+      { saved: '۱۴۰۵/۰۱/۲۱', candidate: '۱۴۰۵/۰۱/۲۱', label: /همزمانی روز امتحان/, not: /تداخل دقیق زمان امتحان/ },
+      { saved: '۱۴۰۵/۱/۲۱ - ۰۹:۰۰', candidate: '2026-04-10T09:00:00', label: /تداخل دقیق زمان امتحان/, not: /همزمانی روز امتحان/ },
+      { saved: '', candidate: '', classClash: true, label: /تداخل زمان کلاس/ },
+    ]) {
+      await page.evaluate(({ priorDemo, saved, candidate, classClash }) => {
+        const fixture = JSON.parse(priorDemo);
+        const list = fixture.collections['/api/offerings'];
+        Object.assign(list.find(row => row.id === 'off-math2'), {
+          examDate: saved, dayOfWeek: classClash ? 'سه‌شنبه' : 'شنبه', startTime: '۰۹:۰۰', endTime: '۱۰:۳۰',
+        });
+        Object.assign(list.find(row => row.id === 'off-physics'), {
+          examDate: candidate, dayOfWeek: classClash ? 'سهشنبه' : 'یکشنبه',
+          startTime: '09:20', endTime: '11:00', instructor: 'Fixture Physics',
+        });
+        Object.assign(fixture.plan, { wishlistCourseIds: ['physics', 'math2'], journeyStep: 6, selectedOfferingIds: ['off-math2'] });
+        localStorage.setItem('darschin_browser_mock_pilot_v4', JSON.stringify(fixture));
+      }, { priorDemo, saved: sample.saved, candidate: sample.candidate, classClash: sample.classClash });
+      await page.goto(base + '#/demo/student?tab=recommendations', { waitUntil: 'domcontentloaded' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      const card = page.getByText('استاد: Fixture Physics', { exact: true })
+        .locator('xpath=ancestor::div[.//button[normalize-space(.)="افزودن به برنامه"]][1]');
+      await card.getByRole('button', { name: 'افزودن به برنامه', exact: true }).click();
+      const warning = page.getByRole('alertdialog', { name: 'هشدار تداخل برنامه' });
+      await warning.waitFor();
+      assert.match(await warning.innerText(), sample.label);
+      if (sample.not) assert.doesNotMatch(await warning.innerText(), sample.not);
+      await warning.getByRole('button', { name: 'انصراف', exact: true }).click();
+      assert.deepEqual((await readDemoPlan()).selected, ['off-math2']);
+    }
+    await layout('Manual group warnings agree with the shared conflict rules');
+    console.log('PASS: Date-only, cross-calendar and localized class warnings never rewrite the plan on cancellation');
+  } finally {
+    await page.evaluate(priorDemo => localStorage.setItem('darschin_browser_mock_pilot_v4', priorDemo), priorDemo);
+  }
+
   await page.goto(base+'#/demo',{waitUntil:'domcontentloaded'});
   const sampleSearch=page.getByRole('textbox',{name:'جست‌وجوی درس',exact:true});
   await visible(sampleSearch,'Public timetable sample search is available');
