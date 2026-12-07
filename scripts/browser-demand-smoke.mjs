@@ -144,6 +144,18 @@ try{
   data.courseOfferings.push({id:plannerOfferingId,termId,campusId:chart.campusId,courseId:plannerCourseId,
     groupCode:'QA-PLAN',instructor:'Synthetic planner teacher',dayOfWeek:'سه‌شنبه',startTime:'08:00',endTime:'09:00',
     capacity:30,enrolledCount:0,source:'manual',active:true});
+  const attendanceCourses = [
+    {id:'browser-attendance-same',day:'سه‌شنبه',name:'Synthetic same-day section'},
+    {id:'browser-attendance-other',day:'چهارشنبه',name:'Synthetic second-day section'},
+  ];
+  for (const {id,day,name} of attendanceCourses) {
+    data.courses.push({...template,id,name,code:id,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
+      groupCode:id,instructor:'Synthetic attendance teacher',dayOfWeek:day,startTime:'10:00',endTime:'11:00',
+      capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
   const accounts=[
     {id:'browser-demand-first',mobile:'09999999991',name:'Synthetic student one',roles:['student']},
     {id:'browser-demand-second',mobile:'09999999992',name:'Synthetic student two',roles:['student']},
@@ -1235,6 +1247,50 @@ try{
   await addHistory.waitFor();
   assert.deepEqual((await api(first.token,historyPath)).passedCourses,[]);
   pass('Academic history distinguishes unavailable, stale and confirmed records without repeating a write');
+  stage='smart scheduler respects a strict one-day cap without saving a plan';
+  const planPath='/api/student/plan';
+  const previousPlans=await Promise.all([first,second].map(s=>api(s.token,planPath)));
+  const plannerPage=first.page;
+  const smart=plannerPage.getByRole('region',{name:'ساخت برنامهٔ پیشنهادی',exact:true});
+  const stepToPreferences=plannerPage.getByRole('button',{name:/مرحله بعد: اولویت استاد/});
+  const proposal=smart.getByRole('button',{name:'اعمال این ترکیب در برنامه من',exact:true});
+  const one=smart.getByRole('button',{name:'حداکثر ۱ روز',exact:true});
+  const two=smart.getByRole('button',{name:'حداکثر ۲ روز',exact:true});
+  const generate=smart.getByRole('button',{name:'پیشنهاد برنامه‌ها',exact:true});
+  const unavailable=smart.getByText(/ترکیب کاملِ بدون تداخل قطعی پیدا نشد/);
+  const relatedWrites=[];
+  const onPlannerWrite=request=>{
+    if(new URL(request.url()).pathname===planPath&&request.method()!=='GET')relatedWrites.push(request.method());
+  };
+  plannerPage.on('request',onPlannerWrite);
+  async function showAttendance(secondCourse) {
+    await api(first.token,wishlistUrl,200,'PUT',{courseIds:[plannerCourseId,secondCourse.id]});
+    await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+    await plannerPage.goto(origin+'/dashboard?tab=registration');
+    await smart.or(stepToPreferences).waitFor();
+    if(await stepToPreferences.isVisible())await stepToPreferences.click();
+    await one.click();
+    assert.equal(await one.getAttribute('aria-pressed'),'true');
+    await generate.click();
+  }
+  await showAttendance(attendanceCourses[1]);
+  await unavailable.waitFor();
+  assert.equal(await proposal.count(),0);
+  await two.click();
+  await proposal.waitFor();
+  await smart.getByRole('listitem').filter({hasText:attendanceCourses[1].name}).waitFor();
+  await smart.getByText(/۲ روز حضور برای درس‌های فهرست/).waitFor();
+  await showAttendance(attendanceCourses[0]);
+  await proposal.waitFor();
+  await smart.getByRole('listitem').filter({hasText:attendanceCourses[0].name}).waitFor();
+  await smart.getByText(/۱ روز حضور برای درس‌های فهرست/).waitFor();
+  assert.equal(await unavailable.count(),0);
+  assert.deepEqual(relatedWrites,[]);
+  for(const [index,student] of [first,second].entries()){
+    assert.deepEqual((await api(student.token,planPath)).selectedOfferingIds,previousPlans[index].selectedOfferingIds);
+  }
+  plannerPage.off('request',onPlannerWrite);
+  pass('Authenticated smart scheduling accepts a genuine one-day combination, rejects a two-day combination under that cap, and never saves automatically');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
