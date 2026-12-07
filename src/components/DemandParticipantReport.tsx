@@ -22,7 +22,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   const exportRequest=useRef<AbortController|null>(null);
   const [rev,setRev]=useState(0);
   const [options,setOptions]=useState<Pick<DemandParticipantPage,'cohortIds'|'declaredTracks'|'hasUndeclared'>>();
-  const [result,setResult]=useState<{key:string; data?:DemandParticipantPage; error?:string}>();
+  const [result,setResult]=useState<{key:string; data?:DemandParticipantPage&{uniqueStudentCount?:number}; error?:string}>();
   const reportId=groupId||surveyId;
   const reportBase=groupId?'/api/demand/multi-cohort-groups/'+encodeURIComponent(groupId):'/api/demand/surveys/'+encodeURIComponent(surveyId);
   const requestKey=JSON.stringify([reportId,cohort,track,query,course,graduation,page,rev]);
@@ -41,7 +41,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
     const stillCurrent=()=>!controller.signal.aborted&&active.current===requestKey;
     void (async()=>{
       try{
-        const r=await apiRequest<DemandParticipantPage>(reportBase+
+        const r=await apiRequest<DemandParticipantPage&{uniqueStudentCount?:number}>(reportBase+
           '/participants',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
         if(!stillCurrent())return;
         if(!r.success||!r.data){setResult({key:requestKey,error:r.error||'گزارش دانشجویان دریافت نشد.'});return;}
@@ -106,7 +106,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
       {visible?.error&&<div><p role="alert">{visible.error}</p>
         <button type="button" className={control} onClick={()=>setRev(x=>x+1)}>تلاش دوباره</button></div>}
       {data&&<div className="space-y-3">
-        <p role="status">{data.total.toLocaleString('fa-IR')} دانشجو با این فیلترها</p>
+        <p role="status">{(data.uniqueStudentCount??data.total).toLocaleString('fa-IR')} دانشجو با این فیلترها{groupId&&data.uniqueStudentCount!==undefined&&data.uniqueStudentCount!==data.total&&` (${data.total.toLocaleString('fa-IR')} سابقهٔ پاسخ)`}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={control} disabled={exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('xlsx')}>دریافت اکسل فیلترشده</button>
           <button type="button" className={control} disabled={exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('csv')}>دریافت CSV فیلترشده</button>
