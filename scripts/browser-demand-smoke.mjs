@@ -1474,6 +1474,62 @@ try{
     assert.doesNotMatch(event,/^DTSTART:/m);
   }
   pass('Verified exams alone can block saves; uncertain clocks export as date-only reminders');
+  stage='confirmed plan reset preserves the open exam calendar and does not repeat the write';
+  const resetPage=first.page,resetPlan=resetPage.locator('#btnClearSchedule');
+  const plannerWorkspace=resetPage.getByRole('region',{name:'برنامه‌ریز و جدول زمانی',exact:true});
+  const resetDialog=resetPage.getByRole('alertdialog',{name:'پاک‌کردن برنامهٔ انتخابی؟'});
+  const confirmReset=resetDialog.getByRole('button',{name:'بله، پاک کن',exact:true});
+  const emptyExams=resetPage.getByText('برای نمایش تقویم امتحانات، ابتدا گروه‌های موردنظر را به برنامه اضافه کن.',{exact:true});
+  const beforeReset=await api(first.token,planPath);
+  relatedWrites.length=0;
+  resetPage.on('request',onPlannerWrite);
+  await resetPlan.focus();
+  await resetPlan.press('Enter');
+  assert.equal(await resetDialog.getByRole('button',{name:'انصراف',exact:true}).evaluate(el=>document.activeElement===el),true);
+  await resetPage.keyboard.press('Escape');
+  await resetDialog.waitFor({state:'hidden'});
+  assert.equal(await resetPlan.evaluate(el=>document.activeElement===el),true);
+  assert.deepEqual(relatedWrites,[]);
+  const resetWriteFailure=route=>route.request().method()==='PUT'
+    ?route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable plan reset'}})
+    :route.fallback();
+  const resetPlanRoute=url=>url.origin===origin&&url.pathname===planPath;
+  await resetPage.route(resetPlanRoute,resetWriteFailure);
+  await resetPlan.click();
+  await confirmReset.click();
+  await resetDialog.getByRole('alert').filter({hasText:'Synthetic unavailable plan reset'}).waitFor();
+  assert.deepEqual(await api(first.token,planPath),beforeReset);
+  await resetPage.unroute(resetPlanRoute,resetWriteFailure);
+  let releaseResetAnalysis=()=>{};
+  const heldResetAnalysis=new Promise(resolve=>{releaseResetAnalysis=resolve;});
+  let resetReads=0;
+  const resetAnalysis=async route=>{resetReads++;await heldResetAnalysis;await failAnalysis(route);};
+  await resetPage.route(analysisPath,resetAnalysis);
+  const resetSaved=resetPage.waitForResponse(isSave);
+  const resetRead=resetPage.waitForRequest(isAnalysis);
+  try{
+    await confirmReset.click();
+    assert.equal((await resetSaved).status(),200);
+    await resetRead;
+    assert.equal(await emptyExams.isVisible(),true,'A confirmed reset must keep the selected exam calendar mounted.');
+    assert.equal(await plannerWorkspace.evaluate(el=>document.activeElement===el),true,'After its trigger disappears, move focus to the retained workspace.');
+    const saved=await api(first.token,planPath);
+    assert.deepEqual(saved.selectedOfferingIds,[]);
+    assert.deepEqual(saved.coursePriorities,[]);
+    assert.deepEqual(saved.offeringPriorities,{});
+    assert.deepEqual(saved.wishlistCourseIds,beforeReset.wishlistCourseIds);
+    assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
+  }finally{releaseResetAnalysis();}
+  await failure.waitFor();
+  assert.equal(await emptyExams.isVisible(),true);
+  await resetPage.unroute(analysisPath,resetAnalysis);
+  await failure.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await failure.waitFor({state:'hidden'});
+  await emptyExams.waitFor();
+  assert.equal(resetReads,1);
+  assert.deepEqual(relatedWrites,['PUT','PUT'],'Only the rejected attempt and explicit confirmation can write.');
+  resetPage.off('request',onPlannerWrite);
+  pass('Clearing the plan preserves the open exam calendar and focus; analysis retry never clears twice');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
