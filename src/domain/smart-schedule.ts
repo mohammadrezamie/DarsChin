@@ -34,22 +34,6 @@ export interface SmartScheduleOutcome {
   approximate: boolean;
   retainedTimingsToVerify: Array<{ offeringId: string; courseName: string; classTime: boolean; examTime: boolean }>;
 }
-function gaps(
-  offerings: readonly CourseEligibilityResult[],
-  session: (offering: CourseEligibilityResult) => ReturnType<typeof preparePlanOffering>['session'],
-) {
-  const byDay = new Map<string,{start:number;end:number}[]>();
-  for(const o of offerings) {
-    const t=session(o);if(!t)continue;
-    const list=byDay.get(t.day)||[];list.push(t);byDay.set(t.day,list);
-  }
-  let total=0;
-  for(const list of byDay.values()){
-    list.sort((a,b)=>a.start-b.start);
-    for(let i=1;i<list.length;i++)total+=Math.max(0,list[i].start-list[i-1].end);
-  }
-  return total;
-}
 const conflictInput=(o:CourseEligibilityResult)=>({
   id:o.offeringId,courseId:o.courseId,dayOfWeek:o.dayOfWeek,
   startTime:o.startTime,endTime:o.endTime,examDate:o.examDate,
@@ -133,15 +117,22 @@ export function suggestSmartSchedules(args:{
   result.retainedConflicts = detectPlanConflicts(retained.map(item => item.offering));
   if (result.retainedConflicts.length || result.unverifiedSavedOfferingIds.length ||
       result.duplicateRetainedCourseIds.length || result.ineligibleRetainedOfferings.length) return result;
+  const availableByCourse = new Map<string, CourseEligibilityResult[]>();
+  for (const row of args.evaluations) {
+    if (!chosenIds.has(row.courseId) || !canPrioritizeOffering(row)) continue;
+    const available = availableByCourse.get(row.courseId);
+    if (available) available.push(row);
+    else availableByCourse.set(row.courseId, [row]);
+  }
   const groups=chosen.map(courseId=>{
-    const eligible=args.evaluations.filter(o=>o.courseId===courseId&&canPrioritizeOffering(o));
+    const eligible=availableByCourse.get(courseId) ?? [];
     const verified=eligible.filter(o=>session(o)!==null);
     if(!eligible.length)result.missingCourseIds.push(courseId);
     else if(!verified.length)result.unverifiedTimeCourseIds.push(courseId);
     const ranks=args.offeringPriorities[courseId]||[];
-    const preference=(o:CourseEligibilityResult)=>{
-      const i=ranks.indexOf(o.offeringId);return i>=0?i:ranks.length?ranks.length+1:0;
-    };
+    const firstRank = new Map<string, number>();
+    ranks.forEach((id, rank) => { if (!firstRank.has(id)) firstRank.set(id, rank); });
+    const preference=(o:CourseEligibilityResult)=>firstRank.get(o.offeringId) ?? (ranks.length ? ranks.length+1 : 0);
     const compatible = verified.filter(row => {
       const proposed = prepared(row);
       return retained.every(saved => !preparedOfferingsConflict(saved, proposed));
@@ -168,26 +159,43 @@ export function suggestSmartSchedules(args:{
     }
   }
   groups.sort((a,b)=>a.verified.length-b.verified.length);
-  type State={offerings:CourseEligibilityResult[];days:Array<(typeof CLASS_WEEKDAYS)[number]>;penalty:number;gaps:number};
-  let states:State[]=[{offerings:[],days:[],penalty:0,gaps:0}];
+  type State=ScheduleRank&{offerings:CourseEligibilityResult[]; days:Array<(typeof CLASS_WEEKDAYS)[number]>; tieKey:string};
+  let states:State[]=[{offerings:[],days:[],preferencePenalty:0,gapsMinutes:0,tieKey:''}];
   const width=Math.max(1,Math.min(args.beamWidth??180,400));
   for(const group of groups) {
     const next:State[]=[];
-    for(const state of states)for(const offering of group.verified){
-      const candidate=prepared(offering);
-      const days=[...new Set([...state.days,candidate.session!.day])]
+    const candidates = group.verified.map(offering => ({
+      offering, candidate: prepared(offering), preference: group.preference(offering),
+    }));
+    for(const state of states)for(const {offering,candidate,preference} of candidates){
+      const session = candidate.session!;
+      const existingDay = state.days.includes(session.day);
+      if(!existingDay && state.days.length+1>args.maxDays)continue;
+      let previousEnd = -1;
+      let nextStart = -1;
+      let blocked = false;
+      for (const previous of state.offerings) {
+        const other = prepared(previous);
+        if (preparedOfferingsConflict(other,candidate)) { blocked = true; break; }
+        const neighbor = other.session!;
+        if (neighbor.day !== session.day) continue;
+        if (neighbor.end <= session.start) previousEnd = Math.max(previousEnd, neighbor.end);
+        if (neighbor.start >= session.end && (nextStart === -1 || neighbor.start < nextStart)) nextStart = neighbor.start;
+      }
+      if (blocked) continue;
+      // A new class only changes the gap to its immediate same-day neighbors.
+      const addedGap = previousEnd !== -1 && nextStart !== -1
+        ? session.start - session.end
+        : previousEnd !== -1 ? session.start - previousEnd
+        : nextStart !== -1 ? nextStart - session.end
+        : 0;
+      const days = existingDay ? state.days : [...state.days,session.day]
         .sort((a,b)=>CLASS_WEEKDAYS.indexOf(a)-CLASS_WEEKDAYS.indexOf(b));
-      if(days.length>args.maxDays)continue;
-      // Each retained beam state was already conflict-free. Check only its new pairs.
-      if(state.offerings.some(previous=>preparedOfferingsConflict(prepared(previous),candidate)))continue;
-      const offerings=[...state.offerings,offering];
-      next.push({offerings,days,penalty:state.penalty+group.preference(offering),gaps:gaps(offerings,session)});
+      next.push({offerings:[...state.offerings,offering],days,
+        preferencePenalty:state.preferencePenalty+preference,gapsMinutes:state.gapsMinutes+addedGap,
+        tieKey:state.offerings.length ? state.tieKey+'|'+offering.offeringId : offering.offeringId});
     }
-    const rank=(state:State):ScheduleRank=>({
-      days:state.days,gapsMinutes:state.gaps,preferencePenalty:state.penalty,
-    });
-    next.sort((a,b)=>compareQuality(rank(a),rank(b),args.criterion)||
-      a.offerings.map(o=>o.offeringId).join('|').localeCompare(b.offerings.map(o=>o.offeringId).join('|')));
+    next.sort((a,b)=>compareQuality(a,b,args.criterion)||a.tieKey.localeCompare(b.tieKey));
     if(next.length>width)result.approximate=true;
     states=next.slice(0,width);
     if(!states.length)break;
@@ -196,7 +204,7 @@ export function suggestSmartSchedules(args:{
   result.options=states.map(s=>{
     const offerings=chosen.map(id=>s.offerings.find(o=>o.courseId===id)!).filter(Boolean);
     return {offerings,offeringIds:offerings.map(o=>o.offeringId),days:s.days,
-      gapsMinutes:s.gaps,preferencePenalty:s.penalty};
+      gapsMinutes:s.gapsMinutes,preferencePenalty:s.preferencePenalty};
   }).filter(s=>{
     if(s.offerings.length!==chosen.length)return false;
     const key=s.offeringIds.join('|');

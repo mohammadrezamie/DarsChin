@@ -57,3 +57,10 @@ The scheduler also withholds a suggestion that would retain a group the current 
 ### Classes outside the timetable grid
 
 The weekly grid covers 07:00–20:00. Its off-grid list distinguishes known times outside that range from incomplete or invalid time ranges and unknown weekdays. It does not show invalid ranges as confirmed clock times. These entries stay in the saved plan and print view, and conflict validation is unchanged.
+
+## Bounded search work
+
+The planner indexes selectable sections by course once and scores a proposed
+insertion using its nearest same-day class neighbors. It reuses the same
+time-conflict predicate and stable ranking keys. This changes neither the
+beam width and its approximation indicator nor the rules for applying a proposal.

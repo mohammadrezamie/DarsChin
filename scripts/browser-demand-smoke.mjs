@@ -1313,6 +1313,7 @@ try{
   await proposal.waitFor();
   await smart.getByRole('listitem').filter({hasText:attendanceCourses[0].name}).waitFor();
   await smart.getByText(/۱ روز حضور برای درس‌های فهرست/).waitFor();
+  await smart.getByText(/فاصلهٔ بین کلاس‌های فهرست ۶۰ دقیقه/).waitFor();
   assert.equal(await unavailable.count(),0);
   assert.deepEqual(relatedWrites,[]);
   for(const [index,student] of [first,second].entries()){
