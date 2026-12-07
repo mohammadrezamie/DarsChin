@@ -119,9 +119,9 @@ describe('compact manual Educationalyar registration queue', () => {
     expect(component).toContain('const rulesReady=Boolean(curriculumId)&&Boolean(profile?.userId)&&');
     expect(component).toContain('verifiedContextKey===academicContextKey&&!loading&&!error');
     expect(component).toContain('const next=rulesReady&&progressReady?queue.steps.find');
-    expect(component).toContain('disabled={!rulesReady||!next?.copyCode||planBusy}');
+    expect(component).toContain('disabled={sortMode||!rulesReady||!next?.copyCode||planBusy}');
     expect(component).toContain('disabled={!rulesReady||!step.ready||!step.copyCode||locked||planBusy}');
-    expect(component).toContain('disabled={!rulesReady||!step.ready||locked||planBusy}');
+    expect(component).toContain('disabled={sortMode||!rulesReady||!step.ready||locked||planBusy}');
     expect(component).toContain('aria-label={`کپی شماره گروه ${step.courseName}`}');
     expect(component).toContain('کپی سریع تا دریافت اطلاعات غیرفعال است');
     expect(component).toContain('کپی سریع پس از بررسی فعال می‌شود');

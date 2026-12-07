@@ -185,6 +185,25 @@ try{
       groupCode:suffix,instructor:'Synthetic QA',dayOfWeek,startTime:'08:00',endTime:'09:00',examDate,
       capacity:30,enrolledCount:0,source:'manual',active:true});
   }
+  const queueCourses=[
+    {id:'browser-queue-target',name:'Synthetic queue dependent course',dayOfWeek:'شنبه'},
+    {id:'browser-queue-pending',name:'Synthetic queue course without a group',dayOfWeek:null},
+    {id:'browser-queue-independent',name:'Synthetic queue independent course',dayOfWeek:'یکشنبه'},
+    {id:'browser-queue-corequisite',name:'Synthetic queue corequisite',dayOfWeek:'دوشنبه'},
+  ];
+  for(const [index,{id,name,dayOfWeek}] of queueCourses.entries()){
+    const code='QAQUEUE'+(index+1);
+    data.courses.push({...template,id,name,code,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    if(dayOfWeek)data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
+      groupCode:'0'+(index+1),rawCourseCode:code,instructor:'Synthetic queue teacher',
+      dayOfWeek,startTime:'11:00',endTime:'12:00',capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
+  data.academicRules.push({id:'browser-queue-corequisite-rule',curriculumId:chart.id,
+    targetCourseId:queueCourses[0].id,relationshipType:'COREQUISITE',
+    expression:{type:'COURSE',courseId:queueCourses[3].id}});
+
   const accounts=[
     {id:'browser-demand-first',mobile:'09999999991',name:'Synthetic student one',roles:['student']},
     {id:'browser-demand-second',mobile:'09999999992',name:'Synthetic student two',roles:['student']},
@@ -1848,6 +1867,67 @@ try{
   assert.deepEqual(relatedWrites,['PUT','PUT'],'Only the rejected attempt and explicit confirmation can write.');
   resetPage.off('request',onPlannerWrite);
   pass('Clearing the plan preserves the open exam calendar and focus; analysis retry never clears twice');
+  stage='editing registration priorities never saves the corequisite-adjusted execution order';
+  const [dependent,pending,independent,corequisite]=queueCourses;
+  const preferred=queueCourses.map(course=>course.id);
+  const selected=[dependent,independent,corequisite].map(course=>'off-'+course.id);
+  // A student without a persisted plan receives a fresh default timestamp on GET.
+  const planChoices=({selectedOfferingIds,coursePriorities,offeringPriorities,wishlistCourseIds})=>
+    ({selectedOfferingIds,coursePriorities,offeringPriorities,wishlistCourseIds});
+  const otherPlanBeforeReorder=planChoices(await api(second.token,planPath));
+  await api(first.token,'/api/student/wishlist',200,'PUT',{courseIds:preferred});
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:selected,coursePriorities:preferred});
+  const queuePage=first.page;
+  await queuePage.goto(origin+'/dashboard?tab=registration');
+  const preferences=queuePage.getByRole('button',{name:/۲\. استاد و صف ثبت/});
+  await preferences.waitFor();
+  if((await preferences.getAttribute('aria-current'))!=='step')await preferences.click();
+  const queue=queuePage.getByRole('region',{name:'صف سریع ثبت دروس',exact:true});
+  const list=queue.getByRole('list',{name:'ترتیب ثبت دروس',exact:true});
+  const order=()=>list.locator(':scope > li strong').allTextContents();
+  const next=queue.getByRole('button',{name:'کپی کد درس بعدی',exact:true});
+  const ready=async()=>{
+    await list.getByText(dependent.name,{exact:true}).waitFor();
+    await queuePage.waitForFunction(()=>!document.querySelector('[aria-label="کپی کد درس بعدی"]')?.disabled);
+  };
+  await ready();
+  assert.deepEqual(await order(),[independent.name,corequisite.name,dependent.name]);
+  const dependentCopy=queue.getByRole('button',{name:'کپی کد '+dependent.name,exact:true});
+  assert.equal(await dependentCopy.isDisabled(),true,'An unmarked corequisite must still lock its dependent.');
+  await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
+  assert.deepEqual(await order(),[dependent.name,independent.name,corequisite.name],
+    'Editing must start from the saved preferences, not the adjusted registration order.');
+  assert.equal(await next.isDisabled(),true,'Quick copy must not imply that the preference view is a runnable order.');
+  const saves=[];
+  const onQueueWrite=request=>{
+    if(new URL(request.url()).pathname===planPath&&request.method()==='PUT')saves.push(request.postDataJSON());
+  };
+  queuePage.on('request',onQueueWrite);
+  const down=queue.getByRole('button',{name:'انتقال '+dependent.name+' به پایین',exact:true});
+  const planned=[independent.id,pending.id,dependent.id,corequisite.id];
+  const savedReorder=queuePage.waitForResponse(isSave);
+  await down.click();
+  assert.equal((await savedReorder).status(),200);
+  await queue.getByText('ترتیب دلخواه ذخیره شد؛ تقدم همنیازها در صورت نیاز رعایت می‌شود.',{exact:true}).waitFor();
+  queuePage.off('request',onQueueWrite);
+  assert.deepEqual(saves,[{coursePriorities:planned}]);
+  assert.deepEqual(await order(),[independent.name,dependent.name,corequisite.name]);
+  await queue.getByRole('button',{name:'اتمام چیدمان',exact:true}).click();
+  assert.deepEqual(await order(),[independent.name,corequisite.name,dependent.name]);
+  assert.equal(await dependentCopy.isDisabled(),true);
+  assert.equal(await next.isEnabled(),true);
+  const reorderedPlan=await api(first.token,planPath);
+  assert.deepEqual(reorderedPlan.coursePriorities,planned);
+  assert.deepEqual(reorderedPlan.selectedOfferingIds,selected);
+  assert.deepEqual(reorderedPlan.wishlistCourseIds,preferred);
+  assert.deepEqual(planChoices(await api(second.token,planPath)),otherPlanBeforeReorder);
+  await queuePage.reload();
+  await preferences.waitFor();
+  if((await preferences.getAttribute('aria-current'))!=='step')await preferences.click();
+  await ready();
+  await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
+  assert.deepEqual(await order(),[independent.name,dependent.name,corequisite.name]);
+  pass('Registration sorts saved preferences separately from corequisite order and preserves courses without a group');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
