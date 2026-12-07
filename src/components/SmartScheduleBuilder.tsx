@@ -13,7 +13,7 @@ interface Props {
   academicMaxUnits?: number | null;
   onApply: (ids: string[]) => Promise<boolean>;
 }
-const presenceDayOptions = [2, 3, 4, 5] as const satisfies readonly PresenceDays[];
+const presenceDayOptions = [1, 2, 3, 4, 5] as const satisfies readonly PresenceDays[];
 const maxSupportedDays = presenceDayOptions[presenceDayOptions.length - 1];
 const retainedEligibilityLabels = {
   ALREADY_PASSED: 'قبلاً پاس شده',

@@ -3,7 +3,7 @@ import { CLASS_WEEKDAYS, detectPlanConflicts, preparePlanOffering, preparedOffer
 import type { PlanConflict } from './plan-conflicts';
 import { canPrioritizeOffering, orderedChosenCourses } from './student-flow-stage';
 
-export type PresenceDays = 2 | 3 | 4 | 5;
+export type PresenceDays = 1 | 2 | 3 | 4 | 5;
 export type ScheduleCriterion = 'fewest-days' | 'my-teachers';
 export interface SmartScheduleOption {
   offeringIds: string[];
