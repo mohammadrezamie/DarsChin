@@ -170,7 +170,7 @@ try{
       capacity:30,enrolledCount:0,source:'manual',active:true});
   }
   const examCases=[
-    ['verified','Verified start QA','شنبه','۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰'],
+    ['verified','Verified start QA','شنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰'],
     ['reversed','Reversed range QA','یکشنبه','2026-04-10 09:00 - 08:59'],
     ['equal','Equal range QA','دوشنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰'],
     ['confirmed','Confirmed overlap QA','چهارشنبه','2026-04-10 09:00 - 10:00'],
@@ -1536,7 +1536,7 @@ try{
   await first.page.getByText('همزمانی تاریخ آزمون:',{exact:true}).first().waitFor();
   assert.equal(await first.page.getByText('تداخل دقیق آزمون:',{exact:true}).count(),0);
   assert.equal(await first.page.getByText('ساعت نامشخص',{exact:true}).count(),2);
-  assert.equal(await first.page.getByText('ساعت ۰۹:۰۰',{exact:true}).count(),1);
+  assert.equal(await first.page.getByText('۰۹:۰۰–۱۰:۳۰',{exact:true}).count(),1);
   const examDownload=first.page.waitForEvent('download');
   await first.page.locator('#btnExportICS').click();
   const examCalendar=await examDownload;
@@ -1545,13 +1545,14 @@ try{
   const examEvents=calendarText.split('BEGIN:VEVENT').slice(1);
   assert.equal(examEvents.length,3);
   assert.match(examEvents.find(event=>event.includes('Verified start QA')), /^DTSTART:20260410T053000Z\r?$/m);
+  assert.match(examEvents.find(event=>event.includes('Verified start QA')), /^DTEND:20260410T070000Z\r?$/m);
   for(const name of ['Reversed range QA','Equal range QA']){
     const event=examEvents.find(event=>event.includes(name));
     assert.match(event,/^DTSTART;VALUE=DATE:20260410\r?$/m);
     assert.match(event,/^TRANSP:TRANSPARENT\r?$/m);
     assert.doesNotMatch(event,/^DTSTART:/m);
   }
-  pass('Verified exams alone can block saves; uncertain clocks export as date-only reminders');
+  pass('Verified exam ranges keep their end in downloads; uncertain clocks stay date-only without changing save rules');
   stage='confirmed plan reset preserves the open exam calendar and does not repeat the write';
   const resetPage=first.page,resetPlan=resetPage.locator('#btnClearSchedule');
   const plannerWorkspace=resetPage.getByRole('region',{name:'برنامه‌ریز و جدول زمانی',exact:true});
