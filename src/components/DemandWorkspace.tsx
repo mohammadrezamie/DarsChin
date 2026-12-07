@@ -15,6 +15,7 @@ import { DemandFormBuilder } from './DemandFormBuilder';
 import { DemandCourseReport, defaultDemandCourseReportFilters, type DemandCourseReportFilters } from './DemandCourseReport';
 import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
+import { comparisonCandidates } from '../domain/demand-comparison';
 import { DemandTermAggregate } from './DemandTermAggregate';
 import { aggregateCandidates } from '../domain/demand-aggregate';
 import { DemandCapacityPlanner, emptyCapacityScenario, type CapacityScenarioInputs } from './DemandCapacityPlanner';
@@ -281,6 +282,21 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       scope:capacityScope,
       filters:{...(previous?.scope===capacityScope?previous.filters:defaultDemandCourseReportFilters),...changes},
     }));
+  }
+  // The comparison report is revision-local. Only the baseline's identity
+  // survives a retry, and only while a confirmed managed list allows it.
+  const [comparisonDraft,setComparisonDraft]=useState<{scope:string;id:string}|null>(null);
+  const selectedComparisonId=comparisonDraft?.scope===capacityScope?comparisonDraft.id:'';
+  useEffect(()=>{
+    setComparisonDraft(previous=>{
+      if(!previous||previous.scope!==capacityScope)return null;
+      if(listState!=='ready')return previous;
+      if(!survey||role!=='admin'||!isManagedSurvey(survey))return null;
+      return comparisonCandidates(survey,surveys.filter(isManagedSurvey)).some(candidate=>candidate.id===previous.id)?previous:null;
+    });
+  },[capacityScope,listState,role,survey,surveys]);
+  function selectComparison(id:string){
+    setComparisonDraft(id?{scope:capacityScope,id}:null);
   }
   // The aggregate output belongs to the current detail revision. Only keep
   // the manually selected IDs across a transient refresh of the same form.
@@ -1376,7 +1392,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           {visibleReport&&<DemandTermAggregate key={JSON.stringify(['term-aggregate',user?.id,user?.demandScopes,currentDetailKey])} survey={survey} surveys={surveys.filter(isManagedSurvey)} chosen={aggregateIds}
             updateChosen={updateAggregateIds} courseName={id=>courseMap.get(id)?.name||id} yearLabel={id=>String(yearLabel(id))}/>}
           {visibleReport&&<DemandComparison key={'survey-comparison:'+currentDetailKey} survey={survey} surveys={surveys.filter(isManagedSurvey)} report={visibleReport}
-            courseName={id=>courseMap.get(id)?.name||id}
+            selected={selectedComparisonId} onSelect={selectComparison} courseName={id=>courseMap.get(id)?.name||id}
             surveyLabel={s=>s.title+' · '+(terms.find(t=>t.id===s.targetTermId)?.name||s.targetTermId)+' · '+s.entryYearIds.map(yearLabel).join('، ')+' · '+(s.trackIds.length?s.trackIds.map(id=>tracks.find(t=>t.id===id)?.name||id).join('، '):'مشترک')}/>}
           {!!visibleReport?.byQuestion?.length&&<section aria-label="آمار سؤال‌های فرم" className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
