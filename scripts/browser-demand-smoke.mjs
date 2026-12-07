@@ -415,6 +415,15 @@ try{
   for(const [index,value] of [scope.universityId,scope.campusId,scope.degreeLevelId,scope.majorId].entries())
     await scopeInputs.nth(index).selectOption(value);
   const preview=createSection.getByRole('region',{name:'پیش‌نمایش چارت ورودی‌ها',exact:true});
+  let failDraftList=true;
+  const draftListPattern='**/api/demand/multi-cohort-drafts?*';
+  const listRequests=[];
+  await admin.route(draftListPattern,async route=>{
+    const method=route.request().method();
+    listRequests.push(method);
+    if(failDraftList&&method==='GET')await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({success:false,error:'Synthetic saved draft list unavailable'})});
+    else await route.continue();
+  });
   const previewRequest=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/audience-preview');
   await preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true}).click();
   assert.equal((await previewRequest).status(),200);
@@ -457,6 +466,25 @@ try{
   await validate.click();
   await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Synthetic saved cohort plan');
+  stage='saved multi-cohort list retries without losing the current unsaved plan';
+  const savedListRetry=preflight.getByRole('button',{name:'تلاش دوباره برای فهرست طرح‌ها',exact:true});
+  await savedListRetry.waitFor({timeout:5000});
+  assert.equal(await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).count(),0);
+  assert.equal(await preflight.getByText('طرح ذخیره‌شده‌ای در این حوزه و نیمسال نیست.',{exact:true}).count(),0);
+  const retryResponse=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-drafts'&&r.request().method()==='GET');
+  const readsBeforeRetry=listRequests.length;
+  assert(readsBeforeRetry>=1&&listRequests.every(method=>method==='GET'));
+  failDraftList=false;
+  await savedListRetry.click();
+  assert.equal((await retryResponse).status(),200);
+  await preflight.getByText('طرح ذخیره‌شده‌ای در این حوزه و نیمسال نیست.',{exact:true}).waitFor();
+  assert.deepEqual(listRequests.slice(readsBeforeRetry),['GET']);
+  assert.equal(await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).inputValue(),'Synthetic saved cohort plan');
+  assert.equal(await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'2');
+  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'6');
+  assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
+  await admin.unroute(draftListPattern);
+  pass('A failed saved-plan list reloads without replaying writes, losing inputs or inventing empty results');
   const savePlanResponse=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-drafts'&&r.request().method()==='POST');
   await preflight.getByRole('button',{name:'ذخیره طرح چندورودی',exact:true}).click();
   const savedPlanResponse=await savePlanResponse;
@@ -508,9 +536,37 @@ try{
   assert.equal((await opened.json()).data.status,'OPEN');
   await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).waitFor({timeout:4000});
   pass('Group stays in the same editor after create and open');
-  stage='discard a delayed group lookup when starting a new plan';
+  stage='retry a failed group lookup without reissuing a group mutation';
   const groupPath='/api/demand/multi-cohort-groups/'+groupId;
   const groupRoute=origin+groupPath;
+  const retryGroupRead=preflight.getByRole('button',{name:'تلاش دوباره برای وضعیت گروه فرم‌ها',exact:true});
+  await admin.route(groupRoute,route=>route.fulfill({status:503,contentType:'application/json',
+    body:JSON.stringify({success:false,error:'Synthetic group read unavailable'})}),{times:1});
+  await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
+  await retryGroupRead.waitFor({timeout:5000});
+  assert.equal(await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).count(),0);
+  assert.equal(await preflight.getByRole('button',{name:'شروع طرح جدید',exact:true}).isEnabled(),true);
+  const postRetryMethods=[];
+  const captureRetryMethods=r=>{
+    const routePath=new URL(r.url()).pathname;
+    if(routePath.startsWith('/api/demand/multi-cohort-'))postRetryMethods.push([r.method(),routePath]);
+  };
+  admin.on('request',captureRetryMethods);
+  const currentGroupRead=admin.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===groupPath);
+  await retryGroupRead.click();
+  const recoveredGroup=await currentGroupRead;
+  assert.equal(recoveredGroup.status(),200);
+  assert.equal((await recoveredGroup.json()).data.id,groupId);
+  await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).waitFor();
+  assert.equal(await retryGroupRead.count(),0);
+  admin.off('request',captureRetryMethods);
+  assert.deepEqual(postRetryMethods,[['GET',groupPath]],'Recover state with one read and no write');
+  pass('Failed group lookup remains non-actionable and can recover the same group without replaying a mutation');
+  stage='discard a delayed group retry when starting a new plan';
+  await admin.route(groupRoute,route=>route.fulfill({status:503,contentType:'application/json',
+    body:JSON.stringify({success:false,error:'Synthetic second group read unavailable'})}),{times:1});
+  await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
+  await retryGroupRead.waitFor();
   let releaseRead, observedRead, finishedRead;
   const readGate=new Promise(resolve=>{releaseRead=resolve;});
   const readObserved=new Promise(resolve=>{observedRead=resolve;});
@@ -525,7 +581,7 @@ try{
     } finally { finishedRead(); }
   },{times:1});
   try {
-    await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
+    await retryGroupRead.click();
     assert.equal(await Promise.race([readObserved,delay(5000).then(()=>null)]),200);
     await preflight.getByRole('button',{name:'شروع طرح جدید',exact:true}).click();
     releaseRead();
@@ -535,7 +591,7 @@ try{
       'A delayed response must not restore lifecycle actions for a cleared plan');
     assert.equal((await api(manager.token,groupPath)).status,'OPEN','Resetting the editor must not mutate the real group');
   } finally { releaseRead(); }
-  pass('A stale group response cannot restore actions after starting a new plan');
+  pass('A stale explicit group retry cannot restore actions after starting a new plan');
   stage='project exact cohort and track forms';
   const firstStudentSurveys=await api(first.token,'/api/demand/surveys?view=student');
   const secondStudentSurveys=await api(second.token,'/api/demand/surveys?view=student');
