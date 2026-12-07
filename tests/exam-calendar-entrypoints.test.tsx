@@ -47,6 +47,22 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(calendar).not.toContain('Synthetic Overflow');
     expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(3);
   });
+  it('keeps an announced exam end in the visible local range and in the calendar download', () => {
+    const row = event('Announced range', '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰');
+    const html = renderToStaticMarkup(<ExamCalendar selectedItems={[row]} />);
+    expect(html).toContain('۰۹:۰۰–۱۰:۳۰');
+    const calendar = generateExamsICS([row]);
+    expect(calendar).toContain('DTSTART:20260410T053000Z');
+    expect(calendar).toContain('DTEND:20260410T070000Z');
+  });
+
+  it('cannot add an end instant when Tehran repeats the announced end clock', () => {
+    const calendar = generateExamsICS([event('Repeated end', '2021-09-21 22:00 - 23:30')]);
+    expect(calendar).toContain('DTSTART:20210921T173000Z');
+    expect(calendar).not.toContain('DTEND');
+    expect(calendar.replace(/\r\n[ \t]/g, '')).toContain('زمان پایان دقیق قابل تأیید نیست');
+  });
+
   it('round-trips long bilingual calendar fields without splitting UTF-8 characters', () => {
     const title = 'آزمایشگاه معماری کامپیوتر؛ Computer Architecture, Lab 🧪 '.repeat(3).trim();
     const instructor = 'نام خانوادگی, Family;Name' + '\n' + 'گروه دوم';

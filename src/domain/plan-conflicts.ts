@@ -72,8 +72,8 @@ export function normalizedExamDate(raw?: string | null): { day: string; gregoria
   return null;
 }
 
-/** Read the announced local exam start without guessing a clock when none is comparable. */
-export function normalizedExamStart(raw?: string | null): { date: string; minute: number } | null {
+/** Read only announced local exam clocks; do not infer a missing end. */
+export function normalizedExamWindow(raw?: string | null): { date: string; minute: number; end: number | null } | null {
   const text = toLatin((raw || '').trim()).replace(/\s+/g, ' ');
   // Read the start immediately after the date. Never scan forward: if the
   // start is ambiguous, a later clock may be an end time or a UTC offset.
@@ -83,13 +83,17 @@ export function normalizedExamStart(raw?: string | null): { date: string; minute
   const time = iso?.[1] ?? local?.[1];
   const minute = time ? clockMinutes(time) : null;
   if (minute === null) return null;
-  if (local?.[2]) {
-    const end = clockMinutes(local[2]);
-    // Without an explicit end date, only a forward same-day range is verified.
-    if (end === null || end <= minute) return null;
-  }
+  const end = local?.[2] ? clockMinutes(local[2]) : null;
+  // Without an explicit end date, only a forward same-day range is verified.
+  if (local?.[2] && (end === null || end <= minute)) return null;
   const date = normalizedExamDate(text)?.gregorianDay;
-  return date ? { date, minute } : null;
+  return date ? { date, minute, end } : null;
+}
+
+/** Conflict detection compares the explicitly announced start, as before. */
+export function normalizedExamStart(raw?: string | null): { date: string; minute: number } | null {
+  const window = normalizedExamWindow(raw);
+  return window ? { date: window.date, minute: window.minute } : null;
 }
 
 /** Parse one offering once before comparing it with many alternatives. */

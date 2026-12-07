@@ -8,7 +8,7 @@ interface ExamCalendarProps {
 }
 
 export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => {
-  const examGroups = new Map<string, { day: string; items: { item: CourseEligibilityResult; start: number | null }[] }>();
+  const examGroups = new Map<string, { day: string; items: { item: CourseEligibilityResult; start: number | null; end: number | null }[] }>();
   const noExam: CourseEligibilityResult[] = [];
 
   for (const item of selectedItems) {
@@ -18,12 +18,13 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
       continue;
     }
     const group = examGroups.get(exam.gregorianDay) ?? { day: exam.day, items: [] };
-    group.items.push({ item, start: exam.start });
+    group.items.push({ item, start: exam.start, end: exam.end });
     examGroups.set(exam.gregorianDay, group);
   }
 
   const sortedDates = [...examGroups.keys()].sort();
   const formatClockPart = new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format;
+  const formatClock = (minute: number) => formatClockPart(Math.floor(minute / 60)) + ':' + formatClockPart(minute % 60);
 
   return (
     <div className="bg-liquid-glass rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
@@ -65,15 +66,14 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
                   {day}
                 </div>
                 <div className="space-y-3">
-                  {items.map(({ item, start }) => {
-                     const timePart = start === null ? 'نامشخص'
-                       : formatClockPart(Math.floor(start / 60)) + ':' + formatClockPart(start % 60);
+                  {items.map(({ item, start, end }) => {
+                     const timePart = start === null ? 'نامشخص' : formatClock(start);
                      return (
                        <div key={item.offeringId} className="flex flex-col gap-1.5 bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/50 shadow-xs">
                          <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">{item.courseName}</span>
                          <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 font-medium">
                            <Clock className="w-3.5 h-3.5" />
-                           ساعت {timePart}
+                           ساعت {end === null ? timePart : <bdi dir="ltr">{timePart}–{formatClock(end)}</bdi>}
                          </span>
                        </div>
                      );
