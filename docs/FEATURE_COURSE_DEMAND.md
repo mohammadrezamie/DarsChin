@@ -100,7 +100,7 @@ Managers can prepare a survey draft before its curriculum is active. Opening or 
 
 A survey target must identify exactly one academic term during creation, an explicit target change, or opening and reopening. A missing or duplicate identity cannot be used even if only one of its rows is active. Managers can repair the target on a draft and still close or archive a historical survey; existing submissions are not rewritten.
 
-The manager's term selectors omit all rows sharing an identity. A draft with an unavailable term remains unchanged until the manager explicitly selects a valid replacement and saves. The create wizard does not silently substitute a term invalidated by a later catalog refresh.
+The manager's term selectors omit all rows sharing an identity. A draft with an unavailable term remains unchanged until the manager explicitly selects a valid replacement and saves. The create wizard does not silently substitute a term invalidated by a later catalog refresh. It also refuses a chart response whose identifier does not match the current selection, leaves the draft unchanged, and allows the same read to be retried.
 
 ## Draft response-window precision
 

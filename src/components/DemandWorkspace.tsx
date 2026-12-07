@@ -443,11 +443,15 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       if(role==='student')setError(message);
       else setCreateChartIssue({chartId:curriculumId,revision:detailRevision,message});
     };
-    void apiRequest<{courses: CourseAssigned[]; prerequisites:AcademicRule[]; corequisites:AcademicRule[]}>(`/api/curriculum/${encodeURIComponent(curriculumId)}/full`).then(result=>{
+    void apiRequest<{curriculum?:{id:string}; courses:CourseAssigned[]; prerequisites:AcademicRule[]; corequisites:AcademicRule[]}>(`/api/curriculum/${encodeURIComponent(curriculumId)}/full`).then(result=>{
       if(!active) return;
       if (!result.success || !result.data || !Array.isArray(result.data.courses) ||
           !Array.isArray(result.data.prerequisites) || !Array.isArray(result.data.corequisites)) {
         failChartRead(result.error || 'چارت و روابط درسی دریافت نشدند؛ ابتدا اطلاعات را دوباره بررسی کن.');
+        return;
+      }
+      if(role==='admin'&&result.data.curriculum?.id!==curriculumId){
+        failChartRead('پاسخ دریافتی مربوط به چارت انتخاب‌شده نیست؛ دوباره تلاش کن.');
         return;
       }
       setAssigned(result.data.courses);
