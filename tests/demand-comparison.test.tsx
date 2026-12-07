@@ -33,8 +33,19 @@ describe('independent aggregate demand comparison',()=>{
     const empty={...x,participantCount:0,byCourse:x.byCourse.map(row=>({...row,count:0}))};
     expect(compareDemandReports(empty,y).every(r=>r.currentShare===null&&r.differencePoints===null)).toBe(true);
   });
-  it('renders only the allowed comparison choices and explains the denominator',()=>{
-    const html=renderToStaticMarkup(<DemandComparison survey={a} surveys={[a,b,survey('foreign',{majorId:'other'})]} report={x} courseName={id=>id} surveyLabel={s=>s.title}/>);
-    expect(html).toContain('baseline');expect(html).not.toContain('foreign');expect(html).toContain('نه کل دانشجویان واجد شرایط');
+  it('renders an allowed retained baseline without any rows before it is read',()=>{
+    const html=renderToStaticMarkup(<DemandComparison survey={a} surveys={[a,b,survey('foreign',{majorId:'other'})]} report={x}
+      selected={b.id} onSelect={()=>{}} courseName={id=>id} surveyLabel={s=>s.title}/>);
+    expect(html).toContain('<option value="baseline" selected="">');
+    expect(html).not.toContain('foreign');
+    expect(html).toContain('نه کل دانشجویان واجد شرایط');
+    expect(html).not.toContain('<table');
+  });
+  it('does not render a retained ID that is no longer an allowed comparison choice',()=>{
+    const html=renderToStaticMarkup(<DemandComparison survey={a} surveys={[a,b,survey('foreign',{majorId:'other'})]} report={x}
+      selected="foreign" onSelect={()=>{}} courseName={id=>id} surveyLabel={s=>s.title}/>);
+    expect(html).toContain('<option value="" selected="">');
+    expect(html).not.toContain('foreign');
+    expect(html).not.toContain('<table');
   });
 });

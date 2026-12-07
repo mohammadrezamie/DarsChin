@@ -1399,6 +1399,69 @@ try{
   assert.deepEqual(demandChanges,[],'Course filters and report retry must not write demand data');
   admin.off('request',trackDemandChanges);
   pass('Course report search, status and sort survive same-form retry without stale rows or cross-form carries');
+  stage='baseline choice survives current report recovery without stale comparison rows';
+  const comparePanel=admin.getByRole('region',{name:'مقایسه نیازسنجی‌ها',exact:true});
+  const baselinePicker=comparePanel.getByRole('combobox');
+  const compareRows=comparePanel.getByRole('table');
+  const baselineReportUrl=origin+'/api/demand/surveys/'+encodeURIComponent(alternate.id)+'/report';
+  const baselineCalls=[];
+  let releaseBaseline, observeBaseline;
+  const baselineHeld=new Promise(resolve=>{observeBaseline=resolve;});
+  const allowBaseline=new Promise(resolve=>{releaseBaseline=resolve;});
+  demandChanges.length=0;
+  admin.on('request',trackDemandChanges);
+  await admin.route(baselineReportUrl,async route=>{
+    baselineCalls.push(route.request().method());
+    if(baselineCalls.length!==2)return route.continue();
+    try{
+      const response=await route.fetch();
+      observeBaseline(response.status());
+      await allowBaseline;
+      await route.fulfill({response}).catch(()=>{});
+    }catch{observeBaseline(0);}
+  });
+  await baselinePicker.selectOption(alternate.id);
+  await compareRows.waitFor();
+  await admin.route(reportUrl,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic report unavailable'})}),{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await retryCapacityReport.waitFor();
+  assert.equal(await compareRows.count(),0,'Current-form failure must hide every stale comparison row');
+  assert.deepEqual(baselineCalls,['GET'],'A failed current report must not refresh the baseline');
+  try{
+    await retryCapacityReport.click();
+    await baselinePicker.waitFor();
+    assert.equal(await baselinePicker.inputValue(),alternate.id,'The same form must retain the selected comparison baseline');
+    assert.equal(await Promise.race([baselineHeld,delay(5000).then(()=>null)]),200);
+    assert.equal(await compareRows.count(),0,'Previous baseline rows must stay hidden while the fresh GET is pending');
+  }finally{releaseBaseline();}
+  await compareRows.waitFor();
+  assert.deepEqual(baselineCalls,['GET','GET']);
+  await admin.route(origin+'/api/demand/surveys',async route=>{
+    const response=await route.fetch(),payload=await response.json();
+    return route.fulfill({response,json:{...payload,data:payload.data.filter(item=>item.id!==alternate.id)}});
+  },{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await baselinePicker.waitFor();
+  assert.equal(await baselinePicker.inputValue(),'');
+  assert.equal(await compareRows.count(),0);
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await baselinePicker.locator('option[value="'+alternate.id+'"]').waitFor({state:'attached'});
+  assert.equal(await baselinePicker.inputValue(),'','A baseline removed from a confirmed list cannot be resurrected');
+  assert.deepEqual(baselineCalls,['GET','GET']);
+  await baselinePicker.selectOption(alternate.id);
+  await compareRows.waitFor();
+  assert.deepEqual(baselineCalls,['GET','GET','GET']);
+  await admin.unroute(baselineReportUrl);
+  await admin.getByRole('button',{name:new RegExp(alternateTitle)}).click();
+  await baselinePicker.waitFor();
+  assert.equal(await baselinePicker.inputValue(),'','A different current form must not inherit the previous baseline');
+  await admin.getByRole('button',{name:new RegExp(title)}).click();
+  await baselinePicker.waitFor();
+  assert.equal(await baselinePicker.inputValue(),'','Returning from a different form must not restore its former baseline');
+  assert.equal(await compareRows.count(),0);
+  assert.deepEqual(demandChanges,[],'Comparison recovery must be read-only');
+  admin.off('request',trackDemandChanges);
+  pass('Comparison restores an eligible baseline, fetches fresh rows, and never restores a removed or cross-form choice');
   stage='verified personal participant report';
   const privatePage=exporter.page;
   await privatePage.goto(origin+'/admin?tab=demand');
