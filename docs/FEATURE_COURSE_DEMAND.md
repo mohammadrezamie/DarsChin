@@ -163,3 +163,9 @@ A validated saved plan can now be materialized as one ordinary single-cohort sur
 ### Group lifecycle integrity follow-up
 
 Individual member status and draft-edit endpoints reject grouped surveys, including direct API calls; group operations remain the only lifecycle path. Group membership must have unique survey, cohort and chart identities. Creating a group requires the current saved plan in the manager interface, not unsaved changes. The multi-user browser fixture now explicitly denies the management-only account access to the private roster and uses its separately authorized exporter account to verify the response. No permission was broadened. Exact-head tests pending.
+
+### Saved planning list recovery
+
+A failed saved-plan list is not an empty list. Retry reads the exact manager scope and term without clearing unsaved title, cohort choices or thresholds, rerunning validation, or resending a write. The manager can reopen only records from the latest verified list.
+
+If a restored plan's group status cannot be read, the manager can retry that exact group lookup in place. Lifecycle controls remain unavailable until the verified matching group returns. Retry does not create, open, close or archive a group, and changing the selected plan cancels the lookup.
