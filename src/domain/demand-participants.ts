@@ -129,7 +129,7 @@ export function demandGroupParticipants(
           const course=catalog.courses.get(id);return {id,code:course?.code||id,name:course?.name??id};
         })};
     });
-  return {rows,total:relevant.length,page:filter.page,pageSize:DEMAND_PARTICIPANT_PAGE_SIZE,
+  return {rows,total:relevant.length,uniqueStudentCount:new Set(relevant.map(({response})=>response.userId)).size,page:filter.page,pageSize:DEMAND_PARTICIPANT_PAGE_SIZE,
     groups:[...groups.values()].sort((a,b)=>sortText(a.cohortLabel,b.cohortLabel)||sortText(a.trackLabel||'',b.trackLabel||'')),
     cohortIds,declaredTracks,hasUndeclared:withinCohort.some(x=>trackOf(x.response)===null)};
 }
