@@ -75,6 +75,26 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     ]});
     expect(collision.options).toEqual([]);
   });
+  it('updates gaps when classes are inserted before, after or between existing classes', () => {
+    const rows = [
+      mk('a', 'a', 'شنبه', '09:00', '10:00'),
+      mk('b', 'b', 'شنبه', '12:00', '13:00'),
+      mk('c', 'c', 'شنبه', '10:15', '11:45'),
+      mk('d', 'd', 'شنبه', '08:00', '08:50'),
+      mk('e', 'e', 'شنبه', '13:10', '14:00'),
+      mk('f', 'f', 'دوشنبه', '07:00', '08:00'),
+    ];
+    const chosen = rows.map(row => row.courseId);
+    for (const coursePriorities of [chosen, [...chosen].reverse(), ['c', 'd', 'f', 'b', 'e', 'a']]) {
+      const result = suggestSmartSchedules({
+        ...base, chosenCourseIds: chosen, coursePriorities, evaluations: rows, offeringPriorities: {},
+      });
+      expect(result.options).toHaveLength(1);
+      expect(result.options[0]?.days).toEqual(['شنبه', 'دوشنبه']);
+      expect(result.options[0]?.gapsMinutes).toBe(50);
+    }
+  });
+
   it('offers only groups compatible with saved classes outside the wishlist', () => {
     const saved = mk('kept', 'project', 'شنبه', '09:00', '10:00', '۱۴۰۵/۱۱/۱۰ - ۰۸:۰۰');
     const replaced = mk('previous-math', 'math', 'دوشنبه', '10:00', '12:00');
