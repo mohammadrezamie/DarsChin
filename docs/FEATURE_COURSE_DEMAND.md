@@ -112,6 +112,8 @@ The manager's term selectors omit all rows sharing an identity. A draft with an 
 
 ## Draft response-window precision
 
+The manager cannot reopen the same draft editor or publish the previously saved version while that draft is being edited. Save or cancel the edit before opening the form to students. A successful save updates the draft but does not publish it.
+
 The draft editor displays dates at local minute precision. Saving other fields does not overwrite unchanged times, including existing seconds or fractions. Changing one bound leaves the other untouched; clearing a populated input explicitly removes that bound. The effective start and end are validated as actual instants.
 
 ## Unsaved student response navigation

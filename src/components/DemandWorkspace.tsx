@@ -169,6 +169,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [threshold, setThreshold] = useState(15);
 
   const survey = listState==='ready'?surveys.find(x=>x.id===selectedId):undefined;
+  const selectedDraftIsEditing=survey?.status==='DRAFT'&&editingSurveyId===survey.id;
   const newTermOptions=terms.filter(term=>term.active!==false);
   const editTermOptions=terms.filter(term=>term.active!==false||term.id===survey?.targetTermId);
   const newTermValid=newTermOptions.some(term=>term.id===newTerm);
@@ -602,7 +603,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   },[editContextKey,survey?.curriculumId,editCatalogAttempt]);
 
   const beginDraftEdit=(target:DemandSurvey)=>{
-    if(target.status!=='DRAFT')return;
+    if(busy||target.status!=='DRAFT'||editingSurveyId===target.id)return;
     setEditingSurveyId(target.id);
     setEditTitle(target.title);
     setEditDescription(target.description);
@@ -705,7 +706,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }
 
   const updateStatus=async(next:'OPEN'|'CLOSED'|'ARCHIVED')=>{
-    if(!survey)return;
+    if(!survey||busy||(next==='OPEN'&&selectedDraftIsEditing))return;
     setBusy(true);setError('');setSuccess('');
     const r=await apiRequest<DemandSurvey>(`/api/demand/surveys/${survey.id}/status`,{
       method:'PUT',body:JSON.stringify({status:next}),
@@ -1133,8 +1134,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h3 className="text-lg font-black">{survey.title}</h3><p className="text-xs text-slate-500 dark:text-slate-400">وضعیت: {demandPhaseLabels[demandWindowPhase(survey,windowClock)]} · نیمسال: {terms.find(t=>t.id===survey.targetTermId)?.name || survey.targetTermId}</p></div>
             <div className="flex flex-wrap gap-2">
-              {!survey.multiCohortGroupId&&(survey.status==='DRAFT'||survey.status==='CLOSED')&&<button disabled={busy} type="button" onClick={()=>void updateStatus('OPEN')} className="min-h-11 rounded-xl bg-teal-800 px-3 text-xs font-bold text-white">بازکردن برای دانشجویان</button>}
-              {!survey.multiCohortGroupId&&survey.status==='DRAFT'&&<button disabled={busy} type="button"
+              {!survey.multiCohortGroupId&&(survey.status==='DRAFT'||survey.status==='CLOSED')&&<button disabled={busy||selectedDraftIsEditing} type="button" onClick={()=>void updateStatus('OPEN')} className="min-h-11 rounded-xl bg-teal-800 px-3 text-xs font-bold text-white">بازکردن برای دانشجویان</button>}
+              {!survey.multiCohortGroupId&&survey.status==='DRAFT'&&<button disabled={busy||selectedDraftIsEditing} aria-expanded={selectedDraftIsEditing} type="button"
                 onClick={()=>beginDraftEdit(survey)}
                 className="min-h-11 rounded-xl border border-violet-400 px-3 text-xs font-bold text-violet-900 dark:text-violet-200">
                 ویرایش سؤال‌ها و زمان‌بندی پیش‌نویس
@@ -1185,6 +1186,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             aria-label="ویرایش امن فرم پیش‌نویس"
             className="space-y-3 rounded-2xl border border-violet-300 bg-violet-50/30 p-3 dark:border-violet-800 dark:bg-violet-950/20">
             <h4 className="text-sm font-black">ویرایش پیش‌نویس فرم</h4>
+            <p role="status" className="text-xs font-semibold text-violet-900 dark:text-violet-200">
+              برای بازکردن فرم، ابتدا ویرایش را ذخیره یا لغو کن.
+            </p>
             <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">
               تمام اجزای پیش‌نویس، از جمله نیمسال هدف، دروس، حدنصاب‌ها، زمان‌بندی و سؤال‌ها قابل اصلاح‌اند.
               رشته و ورودی همین فرم ثابت می‌مانند تا تقاضای ورودی‌ها مخلوط نشود.
@@ -1298,7 +1302,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 className="min-h-11 rounded-xl bg-violet-800 px-4 text-xs font-black text-white disabled:opacity-40">
                 ذخیره تغییرات پیش‌نویس
               </button>
-              <button type="button" onClick={()=>setEditingSurveyId('')}
+              <button type="button" disabled={busy} onClick={()=>setEditingSurveyId('')}
                 className="min-h-11 rounded-xl border border-slate-300 px-4 text-xs font-bold">
                 انصراف
               </button>
