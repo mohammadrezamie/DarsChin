@@ -16,6 +16,7 @@ import { DemandCourseReport } from './DemandCourseReport';
 import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
 import { DemandTermAggregate } from './DemandTermAggregate';
+import { aggregateCandidates } from '../domain/demand-aggregate';
 import { DemandCapacityPlanner, emptyCapacityScenario, type CapacityScenarioInputs } from './DemandCapacityPlanner';
 import { DemandDependencyPanel } from './DemandDependencyPanel';
 import type { DemandDependencyReport } from '../domain/demand-dependency';
@@ -270,6 +271,26 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const capacityInputs=capacityDraft?.scope===capacityScope?capacityDraft.inputs:emptyCapacityScenario;
   function updateCapacityInputs(update:(previous:CapacityScenarioInputs)=>CapacityScenarioInputs){
     setCapacityDraft(previous=>({scope:capacityScope,inputs:update(previous?.scope===capacityScope?previous.inputs:emptyCapacityScenario)}));
+  }
+  // The aggregate output belongs to the current detail revision. Only keep
+  // the manually selected IDs across a transient refresh of the same form.
+  const [aggregateDraft,setAggregateDraft]=useState<{scope:string;ids:string[]}|null>(null);
+  const aggregateIds=aggregateDraft?.scope===capacityScope?aggregateDraft.ids:[];
+  useEffect(()=>{
+    setAggregateDraft(previous=>{
+      if(!previous||previous.scope!==capacityScope)return null;
+      if(listState!=='ready')return previous;
+      if(!survey||role!=='admin'||!isManagedSurvey(survey))return null;
+      const eligible=new Set(aggregateCandidates(survey,surveys.filter(isManagedSurvey)).map(candidate=>candidate.id));
+      const ids=previous.ids.filter(id=>eligible.has(id));
+      return ids.length===previous.ids.length?previous:ids.length?{scope:capacityScope,ids}:null;
+    });
+  },[capacityScope,listState,role,survey,surveys]);
+  function updateAggregateIds(update:(previous:string[])=>string[]){
+    setAggregateDraft(previous=>{
+      const ids=update(previous?.scope===capacityScope?previous.ids:[]);
+      return ids.length?{scope:capacityScope,ids}:null;
+    });
   }
   // A saved number belongs to its response; a new form uses the latest profile.
   const studentNumber = studentNumberDraft ?? visibleResponse?.studentNumber ?? profileStudentNumber;
@@ -1341,7 +1362,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             trackName={id=>tracks.find(t=>t.id===id)?.name||id}/>}
           {visibleReport&&<DemandCapacityPlanner key={capacityScope} survey={survey} report={visibleReport}
             inputs={capacityInputs} updateInputs={updateCapacityInputs} courseName={id=>courseMap.get(id)?.name||id}/>}
-          {visibleReport&&<DemandTermAggregate key={JSON.stringify(['term-aggregate',user?.id,user?.demandScopes,currentDetailKey])} survey={survey} surveys={surveys.filter(isManagedSurvey)} courseName={id=>courseMap.get(id)?.name||id} yearLabel={id=>String(yearLabel(id))}/>}
+          {visibleReport&&<DemandTermAggregate key={JSON.stringify(['term-aggregate',user?.id,user?.demandScopes,currentDetailKey])} survey={survey} surveys={surveys.filter(isManagedSurvey)} chosen={aggregateIds}
+            updateChosen={updateAggregateIds} courseName={id=>courseMap.get(id)?.name||id} yearLabel={id=>String(yearLabel(id))}/>}
           {visibleReport&&<DemandComparison key={'survey-comparison:'+currentDetailKey} survey={survey} surveys={surveys.filter(isManagedSurvey)} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}
             surveyLabel={s=>s.title+' · '+(terms.find(t=>t.id===s.targetTermId)?.name||s.targetTermId)+' · '+s.entryYearIds.map(yearLabel).join('، ')+' · '+(s.trackIds.length?s.trackIds.map(id=>tracks.find(t=>t.id===id)?.name||id).join('، '):'مشترک')}/>}
