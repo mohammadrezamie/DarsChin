@@ -44,6 +44,14 @@ An exam date is not a valid comparison key if it has a three-digit day, is joine
 
 The planner and plan-save API compare a clearly recorded same-day exam start across the standard timetable string and a local date/time joined by `T` (for example, `1405-10-21T09:00:00`). The time is a local clock value, not a calendar conversion. Zoned timestamps, nonzero seconds, invalid times, or extra qualifiers are not inferred to be an exact minute-level match. Same-day warnings remain available where the day itself is valid. The smart planner excludes confirmed clashes, and the server also rejects them before saving. A reversed or zero-length start/end range without a separate end date has no verified start; retain the valid day as a calendar reminder without creating a hard time conflict. The student calendar displays a valid announced same-day range. Its download includes the end only when both local clocks resolve to unique, chronological Tehran instants; it never invents a duration. This does not change the same-start rule for saving plans.
 
+## Validating the group report
+
+The student workspace uses group IDs to match saved and proposed sections. A
+report with missing or duplicate group identities is not applied, even after
+a successful HTTP response. Pending proposals cannot be applied to that
+report. The last confirmed server plan remains unchanged; retry fetches the
+analysis again without repeating a save.
+
 ## Empty smart-scheduler results
 
 When all explored combinations fail, the student sees guidance tied to the currently available groups and chosen day cap. Raising the cap is suggested only when a higher setting exists. At the maximum, the action is to review alternative groups or the chosen courses. If the bounded search was truncated rather than exhausted, the interface says that other options might exist. No option is applied or saved automatically.
