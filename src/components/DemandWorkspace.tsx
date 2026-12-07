@@ -12,7 +12,7 @@ import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-c
 import { hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
 import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } from '../domain/demand-form';
 import { DemandFormBuilder } from './DemandFormBuilder';
-import { DemandCourseReport } from './DemandCourseReport';
+import { DemandCourseReport, defaultDemandCourseReportFilters, type DemandCourseReportFilters } from './DemandCourseReport';
 import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
 import { DemandTermAggregate } from './DemandTermAggregate';
@@ -271,6 +271,16 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const capacityInputs=capacityDraft?.scope===capacityScope?capacityDraft.inputs:emptyCapacityScenario;
   function updateCapacityInputs(update:(previous:CapacityScenarioInputs)=>CapacityScenarioInputs){
     setCapacityDraft(previous=>({scope:capacityScope,inputs:update(previous?.scope===capacityScope?previous.inputs:emptyCapacityScenario)}));
+  }
+  // Keep the reading controls, not report data, when this same form is retried.
+  const [courseReportDraft,setCourseReportDraft]=useState<{scope:string;filters:DemandCourseReportFilters}|null>(null);
+  useEffect(()=>setCourseReportDraft(previous=>previous?.scope===capacityScope?previous:null),[capacityScope]);
+  const courseReportFilters=courseReportDraft?.scope===capacityScope?courseReportDraft.filters:defaultDemandCourseReportFilters;
+  function updateCourseReportFilters(changes:Partial<DemandCourseReportFilters>){
+    setCourseReportDraft(previous=>({
+      scope:capacityScope,
+      filters:{...(previous?.scope===capacityScope?previous.filters:defaultDemandCourseReportFilters),...changes},
+    }));
   }
   // The aggregate output belongs to the current detail revision. Only keep
   // the manually selected IDs across a transient refresh of the same form.
@@ -1350,7 +1360,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             scopeLabel={[survey.universityId,survey.campusId,survey.degreeLevelId,survey.majorId,
               survey.entryYearIds.map(yearLabel).join('، '),terms.find(t=>t.id===survey.targetTermId)?.name||survey.targetTermId].join(' · ')}
             courseLabel={id=>({name:courseMap.get(id)?.name||id,code:courseMap.get(id)?.code||id})}/>}
-          {visibleReport&&<DemandCourseReport key={'course-report:'+currentDetailKey} onViewStudents={(user?.roles?.includes('super-admin')||user?.permissions?.includes('demand.export'))?id=>{
+          {visibleReport&&<DemandCourseReport key={'course-report:'+currentDetailKey}
+            filters={courseReportFilters} onChangeFilters={updateCourseReportFilters} onViewStudents={(user?.roles?.includes('super-admin')||user?.permissions?.includes('demand.export'))?id=>{
             setParticipantShortcut(old=>({key:currentDetailKey,id,revision:(old?.revision||0)+1}));
             document.getElementById('demand-participant-report')?.scrollIntoView({block:'start'});
           }:undefined} rows={visibleReport?.byCourse.map(item=>({
