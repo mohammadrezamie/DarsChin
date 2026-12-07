@@ -133,6 +133,12 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const invitationTrigger=useRef<HTMLButtonElement|null>(null);
   const invitationRequest=useRef(createRequestEpoch());
 
+  const [pendingTemplate,setPendingTemplate]=useState<string|null>(null);
+  const templateDialog=useRef<HTMLDialogElement>(null);
+  const keepTemplateDraft=useRef<HTMLButtonElement>(null);
+  const templateTrigger=useRef<HTMLButtonElement|null>(null);
+  const createTitleInput=useRef<HTMLInputElement>(null);
+
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newQuestions,setNewQuestions]=useState<DemandFormQuestion[]>([]);
@@ -208,6 +214,21 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const currentDetailKey = demandDetailKey(role, survey?.id, detailRevision);
   const invitationKey=role==='admin'&&listState==='ready'&&survey?.status==='OPEN'
     ?JSON.stringify([user?.id,user?.demandScopes,currentDetailKey]):'';
+  const templateKey=role==='admin'&&survey&&isManagedSurvey(survey)
+    ?JSON.stringify([user?.id,user?.demandScopes,currentDetailKey]):'';
+  const defaultCreateTerm=(newTermOptions.find(term=>term.active===true)??newTermOptions[0])?.id??'';
+  const templateWouldReplace=Boolean(newTitle||newDescription||newQuestions.length||
+    newStartsAt||newEndsAt||newCurriculum||newTrack||newCourseIds.length||
+    Object.keys(thresholdByCourse).length||Object.values(newScope).some(Boolean)||
+    (newTerm!==defaultCreateTerm&&newTermOptions.length));
+  useEffect(()=>{
+    const dialog=templateDialog.current;
+    if(!pendingTemplate||!dialog)return;
+    if(pendingTemplate!==templateKey){setPendingTemplate(null);return;}
+    dialog.showModal();
+    keepTemplateDraft.current?.focus();
+    return ()=>{if(dialog.open)dialog.close();};
+  },[pendingTemplate,templateKey]);
   const activeInvitationKey=useRef(invitationKey);
   activeInvitationKey.current=invitationKey;
   const visibleInvitation=invitation?.key===invitationKey?invitation:null;
@@ -663,8 +684,25 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     setThresholdByCourse({...target.recommendedMinimumByCourse});
     setNewStartsAt('');
     setNewEndsAt('');
+    setCourseSearch('');
+    setError('');
     setSuccess('الگوی فرم به سازنده منتقل شد؛ چارت و دروس را پیش از ثبت دوباره بررسی کن. هیچ پاسخی کپی نشده است.');
+    createTitleInput.current?.focus();
   };
+  function requestTemplateCopy(trigger:HTMLButtonElement){
+    if(!survey||!isManagedSurvey(survey)||!templateKey||pendingTemplate||busy)return;
+    if(templateWouldReplace){
+      templateTrigger.current=trigger;
+      setPendingTemplate(templateKey);
+    }else copySurveyTemplate(survey);
+  }
+  function finishTemplateCopy(confirmed:boolean){
+    if(templateDialog.current?.open)templateDialog.current.close();
+    setPendingTemplate(null);
+    if(confirmed&&pendingTemplate&&pendingTemplate===templateKey&&survey&&isManagedSurvey(survey)&&!busy){
+      copySurveyTemplate(survey);
+    }else templateTrigger.current?.focus();
+  }
 
   const updateStatus=async(next:'OPEN'|'CLOSED'|'ARCHIVED')=>{
     if(!survey)return;
@@ -934,7 +972,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
               </legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-xs font-bold">عنوان نیازسنجی
-                  <input maxLength={160} value={newTitle} disabled={busy}
+                  <input ref={createTitleInput} maxLength={160} value={newTitle} disabled={busy}
                     onChange={e=>setNewTitle(e.target.value)} placeholder="مثلاً نیازسنجی برق ورودی ۱۴۰۴"
                     className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700"/>
                 </label>
@@ -1106,7 +1144,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 className="min-h-11 rounded-xl border border-teal-300 px-3 text-xs font-bold text-teal-900 dark:text-teal-200">
                 کپی لینک امن فرم برای دانشجویان
               </button>}
-              <button disabled={busy} type="button" onClick={()=>copySurveyTemplate(survey)}
+              <button disabled={busy} type="button" onClick={event=>requestTemplateCopy(event.currentTarget)}
                 className="min-h-11 rounded-xl border border-indigo-300 px-3 text-xs font-bold text-indigo-900 dark:text-indigo-200">
                 استفاده از این فرم به‌عنوان الگو
               </button>
@@ -1324,6 +1362,21 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-300"><ShieldCheck className="h-4 w-4"/> گزارش ریز فقط برای مدیر دارای مجوز صادر می‌شود؛ این آمار تشکیل کلاس نیست.</p>
         </section>
       )}
+      {role==='admin'&&<dialog ref={templateDialog} role="alertdialog" aria-modal="true"
+        aria-labelledby="demand-template-title" aria-describedby="demand-template-desc"
+        onCancel={event=>{event.preventDefault();finishTemplateCopy(false);}}
+        className="darschin-dialog m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 backdrop:bg-black/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <h3 id="demand-template-title" className="font-black">جایگزینی پیش‌نویس با الگو؟</h3>
+        <p id="demand-template-desc" className="my-3 text-sm leading-7">
+          الگو جای پیش‌نویس ثبت‌نشدهٔ نیازسنجی جدید را می‌گیرد. فرم ذخیره‌شده و پاسخ‌های دانشجویان تغییر نمی‌کنند.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button ref={keepTemplateDraft} type="button" onClick={()=>finishTemplateCopy(false)}
+            className="min-h-11 rounded-xl bg-teal-800 px-4 text-sm font-bold text-white">ادامهٔ ویرایش پیش‌نویس</button>
+          <button type="button" onClick={()=>finishTemplateCopy(true)}
+            className="min-h-11 rounded-xl border border-rose-400 px-4 text-sm font-bold">جایگزینی با الگو</button>
+        </div>
+      </dialog>}
       {role==='student'&&<dialog ref={reviewDraftDialog} role="alertdialog" aria-modal="true"
         aria-labelledby="demand-unsaved-title" aria-describedby="demand-unsaved-desc"
         onCancel={e=>{e.preventDefault();finishReview(false);}}

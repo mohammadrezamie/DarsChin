@@ -912,6 +912,44 @@ try{
   assert.equal(shareWrites,0);
   admin.off('request',onShareWrite);
   pass('A scoped manager can copy an exact invitation manually when clipboard access fails; late errors cannot relabel a different form');
+  {
+    stage='template use does not replace an in-progress manager draft without confirmation';
+    const createBuilder=admin.getByRole('region',{name:'تعریف نیازسنجی برای رشته و ورودی مستقل',exact:true});
+    const createTitle=createBuilder.getByRole('textbox',{name:'عنوان نیازسنجی',exact:true});
+    const createDescription=createBuilder.getByRole('textbox',{name:'توضیحات و اطلاعیه',exact:true});
+    const createStarts=createBuilder.locator('input[type=datetime-local]').first();
+    const reuse=admin.getByRole('button',{name:'استفاده از این فرم به‌عنوان الگو',exact:true});
+    const replaceTemplate=admin.getByRole('alertdialog',{name:'جایگزینی پیش‌نویس با الگو؟',exact:true});
+    const keepTemplate=replaceTemplate.getByRole('button',{name:'ادامهٔ ویرایش پیش‌نویس',exact:true});
+    let templateWrites=0;
+    const onTemplateWrite=request=>{
+      if(request.method()!=='GET'&&new URL(request.url()).pathname.startsWith('/api/demand/'))templateWrites++;
+    };
+    admin.on('request',onTemplateWrite);
+    await createTitle.fill('Unsaved manager draft');
+    await createDescription.fill('Unsaved details');
+    await createStarts.fill('2099-12-30T09:00');
+    await reuse.focus();
+    await reuse.press('Enter');
+    await keepTemplate.waitFor({timeout:5000});
+    assert.equal(await keepTemplate.evaluate(el=>document.activeElement===el),true);
+    await admin.keyboard.press('Escape');
+    await replaceTemplate.waitFor({state:'hidden'});
+    assert.equal(await reuse.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await createTitle.inputValue(),'Unsaved manager draft');
+    assert.equal(await createDescription.inputValue(),'Unsaved details');
+    assert.equal(await createStarts.inputValue(),'2099-12-30T09:00');
+    await reuse.click();
+    await replaceTemplate.getByRole('button',{name:'جایگزینی با الگو',exact:true}).click();
+    await replaceTemplate.waitFor({state:'hidden'});
+    assert.equal(await createTitle.inputValue(),title+' (نسخه جدید)');
+    assert.equal(await createTitle.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await createDescription.inputValue(),'Edited description');
+    assert.equal(await createStarts.inputValue(),'');
+    assert.equal(templateWrites,0);
+    admin.off('request',onTemplateWrite);
+    pass('Copying a saved demand template preserves an unsaved draft until confirmation, with no writes');
+  }
   stage='student demand list failure does not mean there are no forms';
   const surveyPage=first.page;
   const surveyListMatcher=url=>url.origin===origin&&url.pathname==='/api/demand/surveys'&&url.searchParams.get('view')==='student';

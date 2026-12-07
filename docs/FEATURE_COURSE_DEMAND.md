@@ -28,12 +28,17 @@ Server-side profile scope and structural keys, not a title label, control which 
 5. Produce a Persian, Excel-compatible UTF-8 BOM CSV with formula-injection protection, one row per student and requested course. Include name, student number, cohort, major, official track status, track, self-reported final term, course code/name and response time. Keep aggregate exports separate. Detailed exports require `demand.export` and an audit record. XLSX/PDF was a later phase.
 6. Thresholds assist capacity planning; they are neither academic rules nor guarantees. Forecasts and cross-period comparisons need reliable history.
 
-## Student workflow
-
-- A signed-in student sees only applicable surveys and has one effective response per survey. Resubmission replaces it and cannot add another vote.
 - Managers can copy an invitation for the selected open form. If the browser
   blocks the clipboard, the exact invitation is available as selectable,
   read-only text. Switching forms clears it; a link does not grant student access.
+- Copying a saved form as a template requires confirmation before replacing an
+  in-progress new-form draft. Cancel keeps all local selections and fields.
+  Confirm copies only the template into the builder; it neither saves nor
+  publishes and never copies student responses.
+
+## Student workflow
+
+- A signed-in student sees only applicable surveys and has one effective response per survey. Resubmission replaces it and cannot add another vote.
 - The protected academic profile supplies account name, student number, university, campus, degree, major, cohort, track declaration or preference, and possible final term. Anticipated graduation is self-reported, not a binding determination.
 - Restrict selection to the survey's allowed courses in the applicable chart. Mark completed or out-of-chart courses for review. Prerequisite, corequisite, unsuccessful-attempt and exception rules require approval before use in the shared engine; demo data is not authoritative.
 - Explain recommendation scores using direct and indirect courses unlocked, suggested term, completion status and aggregate demand without identifying other students. These recommendations are not permission to enroll.
