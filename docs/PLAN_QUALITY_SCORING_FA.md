@@ -53,3 +53,7 @@ A confirmed overlap between two saved groups outside the current wishlist cannot
 When a saved group does not appear in the current evaluation, its course and ability to stay cannot be verified. The planner withholds complete suggestions, asks the student to review the current offerings and saved plan, and does not remove any group. It separately identifies courses with multiple retained groups because a whole-plan save permits only one group per course. Existing groups of a course being replaced within the wishlist are not counted as retained.
 
 The scheduler also withholds a suggestion that would retain a group the current academic report marks as already passed, outside the active curriculum, or requiring data review. It names the saved group and the reason without editing the saved plan. A group being replaced in the wishlist is not retained. The whole-plan API remains authoritative for prerequisite or corequisite conditions that might change when proposed courses are included.
+
+### Classes outside the timetable grid
+
+The weekly grid covers 07:00–20:00. Its off-grid list distinguishes known times outside that range from incomplete or invalid time ranges and unknown weekdays. It does not show invalid ranges as confirmed clock times. These entries stay in the saved plan and print view, and conflict validation is unchanged.

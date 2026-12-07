@@ -156,6 +156,19 @@ try{
       groupCode:id,instructor:'Synthetic attendance teacher',dayOfWeek:day,startTime:'10:00',endTime:'11:00',
       capacity:30,enrolledCount:0,source:'manual',active:true});
   }
+  const offGridCourses=[
+    {id:'browser-offgrid-early',name:'Synthetic early class',day:'شنبه',start:'06:45',end:'09:00'},
+    {id:'browser-offgrid-invalid',name:'Synthetic invalid class interval',day:'جمعه',start:'12:00',end:'10:00'},
+    {id:'browser-offgrid-missing',name:'Synthetic incomplete class interval',day:'دوشنبه',start:'15:45',end:''},
+  ];
+  for (const {id,name,day,start,end} of offGridCourses) {
+    data.courses.push({...template,id,name,code:id,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
+      groupCode:id,instructor:'Synthetic timetable teacher',dayOfWeek:day,startTime:start,endTime:end,
+      capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
   const accounts=[
     {id:'browser-demand-first',mobile:'09999999991',name:'Synthetic student one',roles:['student']},
     {id:'browser-demand-second',mobile:'09999999992',name:'Synthetic student two',roles:['student']},
@@ -1291,6 +1304,32 @@ try{
   }
   plannerPage.off('request',onPlannerWrite);
   pass('Authenticated smart scheduling accepts a genuine one-day combination, rejects a two-day combination under that cap, and never saves automatically');
+  stage='timetable separates valid off-grid times from invalid or incomplete times';
+  const offGridPlan=offGridCourses.map(course=>'off-'+course.id);
+  const secondUnchanged=(await api(second.token,planPath)).selectedOfferingIds;
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:offGridPlan});
+  await first.page.goto(origin+'/dashboard?tab=schedule');
+  await first.page.locator('#tabPlannerTimetable').click();
+  const offGrid=first.page.getByRole('region',{name:'کلاس‌های بدون زمان یا خارج از محدوده',exact:true});
+  const getClass=name=>offGrid.getByText(name,{exact:true});
+  for(const course of offGridCourses)await getClass(course.name).waitFor();
+  const valid=await getClass(offGridCourses[0].name).locator('..').innerText();
+  const invalid=await getClass(offGridCourses[1].name).locator('..').innerText();
+  const missing=await getClass(offGridCourses[2].name).locator('..').innerText();
+  assert.match(valid,/06:45–09:00/);
+  assert.match(valid,/خارج از ساعت نمایش جدول/);
+  assert.match(invalid,/بازهٔ ساعت معتبر نیست/);
+  assert.doesNotMatch(invalid,/12:00|10:00/);
+  assert.match(missing,/ساعت کلاس کامل نیست/);
+  assert.doesNotMatch(missing,/15:45/);
+  await first.page.emulateMedia({media:'print'});
+  try{
+    for(const course of offGridCourses)assert(await getClass(course.name).isVisible());
+    assert.match(await getClass(offGridCourses[0].name).locator('..').innerText(),/06:45–09:00/);
+  }finally{await first.page.emulateMedia({media:'screen'});}
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,offGridPlan);
+  assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondUnchanged);
+  pass('Timetable marks invalid and incomplete intervals, retains valid off-grid times, and preserves both saved plans on screen and print');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');

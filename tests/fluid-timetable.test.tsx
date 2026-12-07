@@ -120,6 +120,11 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
     expect(html).toContain('20:00');
     for (const row of [unknown, before, late, invalid]) expect(html).toContain(row.title);
     expect(html).toContain('خارج از بازه');
+    expect(html.match(/خارج از ساعت نمایش جدول/g)).toHaveLength(2);
+    expect(html).toContain('بازهٔ ساعت معتبر نیست');
+    expect(html).not.toContain('12:00–10:00');
+    expect(html).toContain('06:30–08:30');
+    expect(html).toContain('19:30–20:30');
   });
   it.each([' يك شنبه ', ' يک شنبه '])('plots an imported weekday spelling %s in both timetable layouts', day => {
     const imported = { ...a, day, start: '٠٨:٠٥', end: '۰۹:۱۵' };
