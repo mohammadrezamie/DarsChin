@@ -872,6 +872,46 @@ try{
   assert(!(await api(other.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
   await api(other.token,endpoint+'/response',404,'PUT',{studentNumber:'1405000003',anticipatedGraduation:'NO',courseIds:[courseId],answers:{choice:'Morning'}});
   pass('Manager opens scoped form; other cohort cannot see or submit it');
+  stage='manager can share a confirmed demand form when clipboard access fails';
+  await admin.evaluate(()=>{
+    let count=0;
+    window.qaSharedLinks=[];
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async url=>{
+      window.qaSharedLinks.push(url);
+      if(++count===1)throw new DOMException('Synthetic clipboard denial','NotAllowedError');
+      if(count===2)await new Promise((_,reject)=>{window.qaDenyClipboard=()=>reject(new DOMException('Synthetic late denial','NotAllowedError'));});
+    }}});
+  });
+  const expectedShare=origin+'/dashboard?tab=demand&survey='+encodeURIComponent(draft.id);
+  const share=admin.getByRole('button',{name:'کپی لینک امن فرم برای دانشجویان',exact:true});
+  const shareField=admin.getByRole('textbox',{name:'لینک این فرم برای دانشجویان',exact:true});
+  const manualShare=admin.getByText('کپی خودکار انجام نشد؛ لینک را دستی کپی کنید.',{exact:true});
+  let shareWrites=0;
+  const onShareWrite=request=>{if(request.method()!=='GET'&&new URL(request.url()).pathname.startsWith('/api/demand/'))shareWrites++;};
+  admin.on('request',onShareWrite);
+  await share.focus();
+  await share.press('Enter');
+  await manualShare.waitFor({timeout:5000});
+  assert.equal(await shareField.inputValue(),expectedShare);
+  assert.equal(await shareField.evaluate(el=>el.readOnly && document.activeElement===el && el.selectionStart===0 && el.selectionEnd===el.value.length),true);
+  await share.click();
+  await admin.waitForFunction(()=>typeof window.qaDenyClipboard==='function');
+  await admin.getByRole('button',{name:new RegExp(unavailableTitle)}).click();
+  await admin.getByRole('heading',{name:unavailableTitle,exact:true}).waitFor();
+  await admin.evaluate(async()=>{
+    window.qaDenyClipboard();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+  assert.equal(await shareField.count(),0);
+  assert.equal(await manualShare.count(),0);
+  await admin.getByRole('button',{name:new RegExp(title)}).click();
+  await share.click();
+  await admin.getByText(/لینک ورود به همین فرم کپی شد/).waitFor();
+  assert.equal(await shareField.inputValue(),expectedShare);
+  assert.deepEqual(await admin.evaluate(()=>window.qaSharedLinks),[expectedShare,expectedShare,expectedShare]);
+  assert.equal(shareWrites,0);
+  admin.off('request',onShareWrite);
+  pass('A scoped manager can copy an exact invitation manually when clipboard access fails; late errors cannot relabel a different form');
   stage='student demand list failure does not mean there are no forms';
   const surveyPage=first.page;
   const surveyListMatcher=url=>url.origin===origin&&url.pathname==='/api/demand/surveys'&&url.searchParams.get('view')==='student';

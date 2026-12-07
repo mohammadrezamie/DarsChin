@@ -128,6 +128,11 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [invitation,setInvitation]=useState<{key:string;url:string;copy:'pending'|'copied'|'manual'}|null>(null);
+  const invitationField=useRef<HTMLInputElement>(null);
+  const invitationTrigger=useRef<HTMLButtonElement|null>(null);
+  const invitationRequest=useRef(createRequestEpoch());
+
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newQuestions,setNewQuestions]=useState<DemandFormQuestion[]>([]);
@@ -201,6 +206,21 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const newCourseQuery=catalogSearchKey(courseSearch);
   const matchingDemandCourseIds=availableDemandCourseIds.filter(id=>matchesCourseSearch(id,newCourseQuery,true));
   const currentDetailKey = demandDetailKey(role, survey?.id, detailRevision);
+  const invitationKey=role==='admin'&&listState==='ready'&&survey?.status==='OPEN'
+    ?JSON.stringify([user?.id,user?.demandScopes,currentDetailKey]):'';
+  const activeInvitationKey=useRef(invitationKey);
+  activeInvitationKey.current=invitationKey;
+  const visibleInvitation=invitation?.key===invitationKey?invitation:null;
+  useEffect(()=>{
+    setInvitation(null);
+    return ()=>invitationRequest.current.invalidate();
+  },[invitationKey]);
+  useEffect(()=>{
+    if(visibleInvitation?.copy==='manual'&&document.activeElement===invitationTrigger.current){
+      invitationField.current?.focus();
+    }
+  },[visibleInvitation]);
+
   // A save response may arrive after the selected form has changed. The ref
   // updates during render, before effects get a chance to clean up old data.
   const activeDetailKeyRef = useRef(currentDetailKey);
@@ -610,15 +630,22 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     }catch{setError('ذخیرهٔ تغییرات به‌دلیل قطع ارتباط انجام نشد.');}
     finally{setBusy(false);}
   };
-  const shareSurvey=async(target:DemandSurvey)=>{
-    if(target.status!=='OPEN'||typeof window==='undefined')return;
+  const shareSurvey=async(target:DemandSurvey,trigger:HTMLButtonElement)=>{
+    if(!invitationKey||target.status!=='OPEN'||typeof window==='undefined')return;
     const path=demandSurveyPath(target.id);
     if(!path){setError('لینک این فرم در دسترس نیست.');return;}
-    const url=new URL(path,window.location.origin);
-    try {
-      await navigator.clipboard.writeText(url.toString());
-      setSuccess('لینک ورود به همین فرم کپی شد. دانشجو باید با حساب واقعی و ورودی مرتبط وارد شود.');
-    } catch {setError('کپی لینک در این مرورگر فعال نیست؛ از HTTPS و مجوز کلیپ‌بورد استفاده کن.');}
+    const url=new URL(path,window.location.origin).toString();
+    const key=invitationKey,ticket=invitationRequest.current.begin();
+    const stillCurrent=()=>activeInvitationKey.current===key&&invitationRequest.current.isCurrent(ticket);
+    invitationTrigger.current=trigger;
+    // Show an actionable local fallback even while the clipboard is pending.
+    setInvitation({key,url,copy:'pending'});
+    try{
+      await navigator.clipboard.writeText(url);
+      if(stillCurrent())setInvitation({key,url,copy:'copied'});
+    }catch{
+      if(stillCurrent())setInvitation({key,url,copy:'manual'});
+    }
   };
 
   const copySurveyTemplate=(target:DemandSurvey)=>{
@@ -1075,7 +1102,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 ویرایش سؤال‌ها و زمان‌بندی پیش‌نویس
               </button>}
               {survey.status==='OPEN'&&<button disabled={busy} type="button"
-                onClick={()=>void shareSurvey(survey)}
+                onClick={event=>void shareSurvey(survey,event.currentTarget)}
                 className="min-h-11 rounded-xl border border-teal-300 px-3 text-xs font-bold text-teal-900 dark:text-teal-200">
                 کپی لینک امن فرم برای دانشجویان
               </button>}
@@ -1102,6 +1129,18 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 </button>}
             </div>
           </div>
+          {visibleInvitation&&<div className="space-y-2 rounded-xl border border-teal-300 p-3 dark:border-teal-900">
+            <label className="block text-sm font-bold">
+              لینک این فرم برای دانشجویان
+              <input ref={invitationField} type="text" readOnly dir="ltr" value={visibleInvitation.url}
+                onFocus={event=>event.currentTarget.select()}
+                className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-3 text-left text-sm dark:border-slate-700 dark:bg-slate-950"/>
+            </label>
+            <p role="status" className="text-xs font-semibold">{visibleInvitation.copy==='copied'?'لینک ورود به همین فرم کپی شد.'
+              :visibleInvitation.copy==='manual'?'کپی خودکار انجام نشد؛ لینک را دستی کپی کنید.'
+              :'در حال تلاش برای کپی؛ می‌توانید لینک را دستی هم کپی کنید.'}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">باز کردن لینک به حساب دانشجو و ورودی مرتبط نیاز دارد.</p>
+          </div>}
           {detailReady&&user&&(user.permissions?.includes('demand.export')||user.roles?.includes('super-admin'))&&
             <DemandParticipantReport key={JSON.stringify([user.id,user.demandScopes,currentDetailKey])} surveyId={survey.id} courses={survey.courseIds.map(id=>({id,name:courseMap.get(id)?.name||id}))} shortcut={participantShortcut?.key===currentDetailKey?participantShortcut:undefined}/>}
           {survey.status==='DRAFT'&&editingSurveyId===survey.id&&<section
