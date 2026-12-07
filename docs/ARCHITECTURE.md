@@ -37,6 +37,7 @@ This is the separation of responsibilities, not a claim that every link is live.
 - Do not duplicate academic rules in an adapter, the client, or the extension. The domain logic and server validation are authoritative.
 - Failed or incomplete sync must not deactivate offerings absent from that input.
 - Repeating the same complete input must not create duplicates.
+- A failed or invalid wishlist catalog read is not an empty catalog. The UI preserves confirmed saved counts and waits for a valid read before offering edits or cleanup.
 - A job and its snapshot are available only to an authorized owner, and history must remain correct after restart.
 - Keep secrets and private data protected. Do not put real student records in source, error messages, logs, or demos.
 - An HTTP success does not prove that extraction from an external service is correct.

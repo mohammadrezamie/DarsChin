@@ -599,6 +599,38 @@ try{
   await visible(history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}),'Changing category does not remove a saved record');
   await layout('Registered course history');
 
+  await page.goto(base+'#/demo/student?tab=wishlist',{waitUntil:'domcontentloaded'});
+  const wishlist=page.getByRole('region',{name:/سبد|علاقه‌مندی/}).filter({has:page.getByRole('heading',{name:'درس‌های قابل افزودن به سبد',exact:true})});
+  const wishlistSearch=wishlist.getByRole('textbox',{name:'جست‌وجوی درس برای سبد',exact:true});
+  const addCircuits=wishlist.getByRole('button',{name:'افزودن مدارهای الکتریکی ۱ به سبد',exact:true});
+  const removeCircuits=wishlist.getByRole('button',{name:'حذف مدارهای الکتریکی ۱ از سبد',exact:true});
+  // Inspect only the synthetic browser store, not an authenticated user record.
+  const readDemoPlan=()=>page.evaluate(()=>{
+    const plan=JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')||'null')?.plan;
+    return plan&&{wishlist:plan.wishlistCourseIds??[],selected:plan.selectedOfferingIds};
+  });
+  await visible(addCircuits,'Signed-out demo wishlist loads the synthetic catalogue');
+  // A brand-new demo materializes its fixture only after the first write.
+  const startingPlan=await readDemoPlan()??{wishlist:[],selected:['off-math2','off-physics']};
+  assert(Array.isArray(startingPlan.selected));
+  assert.equal(await removeCircuits.count(),0,'The new demo choice must start unsaved');
+  await wishlistSearch.fill('  مدارهاي  الكتريكي  ١  ');
+  assert.equal(await addCircuits.count(),1,'Wishlist must match the equivalent Persian spelling');
+  await wishlistSearch.fill('demo-۱۰۲');
+  assert.equal(await addCircuits.count(),1,'Wishlist must match localized course code digits');
+  await addCircuits.click();
+  await visible(removeCircuits,'The demo can save a wishlist choice separately from the weekly plan');
+  const savedDemoPlan=await readDemoPlan();
+  assert.deepEqual(savedDemoPlan.selected,startingPlan.selected,'A wishlist edit cannot change selected groups');
+  assert.equal(savedDemoPlan.wishlist.length,startingPlan.wishlist.length+1);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await visible(removeCircuits,'The isolated demo restores the saved wishlist after reload');
+  assert.deepEqual(await readDemoPlan(),savedDemoPlan);
+  await layout('Student demo wishlist');
+  await removeCircuits.click();
+  await addCircuits.waitFor();
+  assert.deepEqual(await readDemoPlan(),startingPlan,'Removing the demo choice must leave the prior plan intact');
+
   await page.goto(base+'#/demo',{waitUntil:'domcontentloaded'});
   const sampleSearch=page.getByRole('textbox',{name:'جست‌وجوی درس',exact:true});
   await visible(sampleSearch,'Public timetable sample search is available');

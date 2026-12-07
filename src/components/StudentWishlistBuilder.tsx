@@ -9,11 +9,26 @@ interface BasketCourse {
   name: string;
   code: string;
   units: number;
-  category: string;
-  suggestedSemester?: number;
+  suggestedSemester?: number | null;
 }
 
 const emptyCatalog: readonly BasketCourse[] = [];
+const invalidCatalogMessage = 'فهرست درس‌های چارت ناقص یا ناسازگار است.';
+
+function isWishlistCatalog(data: unknown): data is BasketCourse[] {
+  if (!Array.isArray(data)) return false;
+  const ids = new Set<string>();
+  for (const raw of data) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    const { id, name, code, units, suggestedSemester } = raw as Record<string, unknown>;
+    if (typeof id !== 'string' || !id.trim() || ids.has(id) ||
+        typeof name !== 'string' || !name.trim() || typeof code !== 'string' ||
+        typeof units !== 'number' || !Number.isFinite(units) || units < 0 ||
+        (suggestedSemester != null && (typeof suggestedSemester !== 'number' || !Number.isFinite(suggestedSemester)))) return false;
+    ids.add(id);
+  }
+  return true;
+}
 
 interface Props {
   curriculumId: string | null;
@@ -40,11 +55,14 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
     let active = true;
     setCatalogResult(null);
     if (!curriculumId) return;
-    void apiRequest<BasketCourse[]>('/api/student/wishlist/catalog')
+    void apiRequest<unknown>('/api/student/wishlist/catalog')
       .then(response => {
         if (!active) return;
-        if (response.success && Array.isArray(response.data)) {
-          setCatalogResult({ chartId: curriculumId, courses: response.data });
+        if (response.success) {
+          // A partial catalog can make real saved selections look obsolete.
+          setCatalogResult(isWishlistCatalog(response.data)
+            ? { chartId: curriculumId, courses: response.data }
+            : { chartId: curriculumId, error: invalidCatalogMessage });
         } else {
           setCatalogResult({ chartId: curriculumId, error: response.error || 'فهرست دروس چارت در دسترس نیست.' });
         }
@@ -111,9 +129,14 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
               این‌ها <strong>انتخاب واحد نهایی نیستند</strong>؛ پیش‌نیاز، ظرفیت، استاد، تداخل و سقف واحد هنگام ساخت برنامهٔ نهایی جداگانه بررسی می‌شوند.</>}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-bold text-emerald-950 dark:text-emerald-200">
-          <span>{selected.length.toLocaleString('fa-IR')} {courseFirst ? 'درس انتخاب‌شده' : 'درس علاقه‌مندی'}</span>
-          <span aria-hidden="true">·</span>
-          <span>{totalUnits.toLocaleString('fa-IR')} واحد پیشنهادی، غیرالزام‌آور</span>
+          {currentCatalog?.courses ? <>
+            <span>{selected.length.toLocaleString('fa-IR')} {courseFirst ? 'درس انتخاب‌شده' : 'درس علاقه‌مندی'}</span>
+            <span aria-hidden="true">·</span>
+            <span>{totalUnits.toLocaleString('fa-IR')} واحد پیشنهادی، غیرالزام‌آور</span>
+          </> : <>
+            <span>{wishlistCourseIds.length.toLocaleString('fa-IR')} درس ذخیره‌شده</span>
+            <span>جزئیات واحدها پس از دریافت چارت مشخص می‌شود.</span>
+          </>}
         </div>
       </header>
 
