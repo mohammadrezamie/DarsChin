@@ -633,11 +633,11 @@ try{
 
   const priorDemo = await page.evaluate(() => localStorage.getItem('darschin_browser_mock_pilot_v4'));
   try {
-    for (const sample of [
+    for (const [index, sample] of [
       { saved: '۱۴۰۵/۰۱/۲۱', candidate: '۱۴۰۵/۰۱/۲۱', label: /همزمانی روز امتحان/, not: /تداخل دقیق زمان امتحان/ },
       { saved: '۱۴۰۵/۱/۲۱ - ۰۹:۰۰', candidate: '2026-04-10T09:00:00', label: /تداخل دقیق زمان امتحان/, not: /همزمانی روز امتحان/ },
       { saved: '', candidate: '', classClash: true, label: /تداخل زمان کلاس/ },
-    ]) {
+    ].entries()) {
       await page.evaluate(({ priorDemo, saved, candidate, classClash }) => {
         const fixture = JSON.parse(priorDemo);
         const list = fixture.collections['/api/offerings'];
@@ -651,9 +651,15 @@ try{
         Object.assign(fixture.plan, { wishlistCourseIds: ['physics', 'math2'], journeyStep: 6, selectedOfferingIds: ['off-math2'] });
         localStorage.setItem('darschin_browser_mock_pilot_v4', JSON.stringify(fixture));
       }, { priorDemo, saved: sample.saved, candidate: sample.candidate, classClash: sample.classClash });
-      await page.goto(base + '#/demo/student?tab=recommendations', { waitUntil: 'domcontentloaded' });
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      const card = page.getByText('استاد: Fixture Physics', { exact: true })
+      // A new document must read the synthetic fixture before evaluating.
+      // Avoid reloading an unresolved same-document hash navigation.
+      const target = new URL(base);
+      target.searchParams.set('warningCase', String(index + 1));
+      target.hash = '/demo/student?tab=recommendations';
+      await page.goto(target.href, { waitUntil: 'domcontentloaded' });
+      const workspace = page.getByRole('region', { name: 'پیشنهاد هوشمند انتخاب واحد', exact: true });
+      await workspace.waitFor({ state: 'visible' });
+      const card = workspace.getByText('استاد: Fixture Physics', { exact: true })
         .locator('xpath=ancestor::div[.//button[normalize-space(.)="افزودن به برنامه"]][1]');
       await card.getByRole('button', { name: 'افزودن به برنامه', exact: true }).click();
       const warning = page.getByRole('alertdialog', { name: 'هشدار تداخل برنامه' });
