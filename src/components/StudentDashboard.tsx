@@ -500,9 +500,9 @@ export const StudentDashboard: React.FC = () => {
     if (await syncPlanToServer({ selectedOfferingIds:newSelected, offeringPriorities:newOfferingPriorities })) {
       setSelectedOfferingIds(newSelected);
       setOfferingPriorities(newOfferingPriorities);
-      // The primary section changed; refresh server-derived prerequisites,
-      // schedule conflicts and recommendations for the actual saved plan.
-      void fetchDashboardData();
+      // A primary change is already committed; recheck only the confirmed plan
+      // so the student's teacher controls and attendance preference stay open.
+      void refreshConfirmedPlanAnalysis(newSelected);
     }
   };
 

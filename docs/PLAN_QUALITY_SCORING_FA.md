@@ -73,3 +73,7 @@ workspace retains the current option and attendance preference while fresh
 eligibility data is read. If that read fails, outdated options are not
 actionable. Retrying reads the confirmed plan's eligibility again in place;
 it does not replay the plan write.
+
+A manual primary-section change uses the same in-place refresh after the
+server confirms the write. It keeps the registration workspace and attendance
+preference open, and read recovery does not submit the primary choice again.
