@@ -186,7 +186,9 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain('setRules([]);');
     expect(s).toContain('setLoadedChartId(curriculumId);');
     expect(s).toContain('setLoadedChartRevision(detailRevision);');
-    expect(s).toContain('},[role,survey?.curriculumId,newCurriculum,detailRevision]);');
+    expect(s).toContain('},[role,survey?.curriculumId,newCurriculum,detailRevision,createChartAttempt]);');
+    expect(s).toContain('createChartIssue.chartId===chartContextId');
+    expect(s).toContain('createChartIssue.revision===detailRevision');
     expect(s).toContain('روابط درسی هنوز بارگذاری نشده‌اند');
   });
 

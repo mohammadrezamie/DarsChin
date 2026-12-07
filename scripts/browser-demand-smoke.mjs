@@ -562,12 +562,67 @@ try{
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
   assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
   pass('Authorized manager previews active cohort charts without creating or publishing a survey');
-  stage='find a chart course across keyboard conventions';
+  stage='manager retries the selected chart without resetting a new survey';
   await createSection.getByRole('combobox',{name:'سال ورود',exact:true}).selectOption(chart.entryYearId);
-  await createSection.getByRole('combobox',{name:'چارت همین رشته، مقطع و ورودی',exact:true}).selectOption(chart.id);
+  const createChart=createSection.getByRole('combobox',{name:'چارت همین رشته، مقطع و ورودی',exact:true});
+  if(await createChart.inputValue()===chart.id)await createChart.selectOption('');
+  const createChartPath='/api/curriculum/'+encodeURIComponent(chart.id)+'/full';
+  const createChartMatch=url=>url.origin===origin&&url.pathname===createChartPath;
+  let createChartReads=0,wizardWrites=0,createChartResponse='unavailable';
+  const countWizardWrites=request=>{
+    if(new URL(request.url()).pathname==='/api/demand/surveys'&&request.method()==='POST')wizardWrites++;
+  };
+  admin.on('request',countWizardWrites);
+  await admin.route(createChartMatch,async route=>{
+    createChartReads++;
+    if(createChartResponse==='unavailable'){
+      return route.fulfill({status:503,json:{success:false,error:'Synthetic new survey chart unavailable'}});
+    }
+    if(createChartResponse==='wrong-chart'){
+      const response=await route.fetch();
+      const body=await response.json();
+      assert.equal(body.data.curriculum.id,chart.id);
+      return route.fulfill({response,json:{...body,data:{...body.data,
+        curriculum:{...body.data.curriculum,id:preflightChart.id}}}});
+    }
+    return route.continue();
+  });
+  const createDescription=createSection.getByRole('textbox',{name:'توضیحات و اطلاعیه',exact:true});
+  const oldCreateDescription=await createDescription.inputValue();
+  const typedCreateDescription='Synthetic unsaved survey guidance';
+  await createDescription.fill(typedCreateDescription);
+  const beforeRetrySurveys=(await api(manager.token,'/api/demand/surveys')).map(item=>item.id).sort();
+  await createChart.selectOption(chart.id);
+  await admin.getByText('Synthetic new survey chart unavailable',{exact:true}).waitFor();
   const createSearch=createSection.getByRole('searchbox',{name:'جستجوی درس‌های چارت'});
   const creationElective=createSection.getByRole('checkbox',{name:new RegExp(electiveName)});
+  assert.equal(await createSearch.isDisabled(),true);
+  assert.equal(await createSection.getByRole('button',{name:'ساخت نیازسنجی مستقل برای همین ورودی',exact:true}).isDisabled(),true);
+  const failedCreationReads=createChartReads;
+  assert(failedCreationReads>0);
+  const retryChart=createSection.getByRole('button',{name:'دریافت دوباره درس‌های چارت',exact:true});
+  createChartResponse='wrong-chart';
+  await retryChart.click({timeout:4000});
+  await admin.getByText('پاسخ دریافتی مربوط به چارت انتخاب‌شده نیست؛ دوباره تلاش کن.',{exact:true}).waitFor({timeout:5000});
+  assert.equal(await createSearch.isDisabled(),true);
+  assert.equal(await creationElective.count(),0);
+  assert.equal(await createDescription.inputValue(),typedCreateDescription);
+  assert.equal(await createChart.inputValue(),chart.id);
+  createChartResponse='correct-chart';
+  await retryChart.click({timeout:4000});
   await creationElective.waitFor();
+  assert.equal(await createSearch.isEnabled(),true);
+  assert.equal(await createChart.inputValue(),chart.id);
+  assert.equal(await createDescription.inputValue(),typedCreateDescription);
+  assert.equal(await admin.getByText('Synthetic new survey chart unavailable',{exact:true}).count(),0);
+  assert.equal(createChartReads,failedCreationReads+2);
+  assert.equal(wizardWrites,0);
+  assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(item=>item.id).sort(),beforeRetrySurveys);
+  await createDescription.fill(oldCreateDescription);
+  admin.off('request',countWizardWrites);
+  await admin.unroute(createChartMatch);
+  pass('New demand survey reloads the same chart without discarding fields or creating a draft');
+  stage='find a chart course across keyboard conventions';
   const previousCreateSelection=await creationElective.isChecked();
   for(const query of ['كامپيوتر','qa-۴۲','QA-٤٢']){
     await createSearch.fill(query);
