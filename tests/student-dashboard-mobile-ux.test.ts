@@ -95,16 +95,17 @@ describe('student-facing responsive dashboard and conflict UX',()=>{
     expect(dashboard).toContain('درخواست ثبت با بررسی سرور');
   });
 
-  it('re-evaluates the persisted selection after a successful primary-group change',()=>{
+  it('re-evaluates the persisted selection in place after a successful primary-group change',()=>{
     const dashboard=source('src/components/StudentDashboard.tsx');
     const begin=dashboard.indexOf('const handleSelectPrimaryOffering = async');
-    const end=dashboard.indexOf('const handleAddFallbackOffering = async',begin);
+    const end=dashboard.indexOf('const handleApplySuggestedSchedule = async',begin);
     expect(begin).toBeGreaterThan(0);
     expect(end).toBeGreaterThan(begin);
     const update=dashboard.slice(begin,end);
     expect(update).toContain('syncPlanToServer({ selectedOfferingIds:newSelected, offeringPriorities:newOfferingPriorities })');
     expect(update).toContain('setSelectedOfferingIds(newSelected)');
-    expect(update).toContain('void fetchDashboardData();');
+    expect(update).toContain('void refreshConfirmedPlanAnalysis(newSelected);');
+    expect(update).not.toContain('fetchDashboardData()');
   });
 
   it('does not leak a previous account plan or stale academic limits during reload',()=>{
