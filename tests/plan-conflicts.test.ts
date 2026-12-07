@@ -72,6 +72,25 @@ describe('authoritative clash engine for confirmed course selections', () => {
       ])).toEqual([]);
     },
   );
+  it.each([
+    '2026-04-10 09:00-03:30', '2026-04-10 09:00 -03:30', '2026-04-10 09:00 +03:30',
+    '2026-04-10 09:00:30 - 09:00', '2026-04-10 09:00 UTC',
+    '2026-04-10 09:00:00.500 - 09:00',
+  ])('does not treat a space-separated uncertain timestamp as a local exam start: %s', (examDate) => {
+    expect(detectPlanConflicts([
+      row('a', 'course-a', {dayOfWeek: 'شنبه', examDate: '2026-04-10T09:00'}),
+      row('b', 'course-b', {dayOfWeek: 'یکشنبه', examDate}),
+    ])).toEqual([]);
+  });
+  it.each(['2026-04-10 09:00', '2026-04-10 09:00:00', '2026-04-10 09:00 - 10:00',
+    '2026-04-10 09:00–10:00', '1405/01/21 - 09:00 - 10:00'])(
+    'preserves a verified local start in %s', (examDate) => {
+      expect(detectPlanConflicts([
+        row('a', 'course-a', {dayOfWeek: 'شنبه', examDate: '2026-04-10T09:00'}),
+        row('b', 'course-b', {dayOfWeek: 'یکشنبه', examDate}),
+      ]).map(conflict => conflict.kind)).toEqual(['EXAM']);
+    },
+  );
   it('does not invent a definite clash from an unannounced timetable or date-only exam', () => {
     expect(detectPlanConflicts([
       row('a','course-a',{dayOfWeek:'',startTime:'',endTime:'',examDate:'۱۴۰۵/۱۰/۲۱'}),
@@ -80,5 +99,35 @@ describe('authoritative clash engine for confirmed course selections', () => {
   });
   it('keeps alternative sections of the same course out of pairwise collision detection', () => {
     expect(detectPlanConflicts([row('a','one'),row('b','one')])).toEqual([]);
+  });
+});
+
+describe('decorated local exam announcements', () => {
+  it.each([
+    '2026-04-10 - 08:15:30 - 09:00',
+    '۲۰۲۶/۰۴/۱۰، ۰۸:۱۵:۰۰.۵ – ۰۹:۰۰',
+    '2026-04-10 – 08:15-09:00',
+    '2026-04-10 - 08:15 UTC - 09:00',
+    '2026-04-10 - unavailable - 09:00',
+    '2026-04-10 - 08:15 - 08:14',
+    '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰',
+  ])('does not turn a suffix or end time into the start: %s', (examDate) => {
+    for (const other of ['2026-04-10T08:15', '2026-04-10T09:00']) {
+      expect(detectPlanConflicts([
+        row('a', 'course-a', { dayOfWeek: 'شنبه', examDate }),
+        row('b', 'course-b', { dayOfWeek: 'یکشنبه', examDate: other }),
+      ])).toEqual([]);
+    }
+  });
+
+  it.each([
+    '2026-04-10 - 08:15:00 - 09:00',
+    '۱۴۰۵/۰۱/۲۱، ۰۸:۱۵ – ۰۹:۰۰',
+    '2026-04-10-08:15',
+  ])('uses the verified start of an unambiguous date and time: %s', (examDate) => {
+    expect(detectPlanConflicts([
+      row('a', 'course-a', { dayOfWeek: 'شنبه', examDate }),
+      row('b', 'course-b', { dayOfWeek: 'یکشنبه', examDate: '2026-04-10T08:15' }),
+    ])).toMatchObject([{ kind: 'EXAM', offeringIds: ['a', 'b'] }]);
   });
 });

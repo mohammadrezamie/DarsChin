@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
+import { catalogSearchKey } from '../utils/catalog-search';
 import type { CourseEligibilityResult, CourseRecommendation } from '../types';
 
 interface BasketCourse {
@@ -8,11 +9,26 @@ interface BasketCourse {
   name: string;
   code: string;
   units: number;
-  category: string;
-  suggestedSemester?: number;
+  suggestedSemester?: number | null;
 }
 
 const emptyCatalog: readonly BasketCourse[] = [];
+const invalidCatalogMessage = 'فهرست درس‌های چارت ناقص یا ناسازگار است.';
+
+function isWishlistCatalog(data: unknown): data is BasketCourse[] {
+  if (!Array.isArray(data)) return false;
+  const ids = new Set<string>();
+  for (const raw of data) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    const { id, name, code, units, suggestedSemester } = raw as Record<string, unknown>;
+    if (typeof id !== 'string' || !id.trim() || ids.has(id) ||
+        typeof name !== 'string' || !name.trim() || typeof code !== 'string' ||
+        typeof units !== 'number' || !Number.isFinite(units) || units < 0 ||
+        (suggestedSemester != null && (typeof suggestedSemester !== 'number' || !Number.isFinite(suggestedSemester)))) return false;
+    ids.add(id);
+  }
+  return true;
+}
 
 interface Props {
   curriculumId: string | null;
@@ -22,14 +38,16 @@ interface Props {
   onSave: (ids: string[]) => Promise<boolean>;
   courseFirst?: boolean;
   onSavingChange?: (busy: boolean) => void;
+  locked?: boolean;
 }
 
 /** A wish list is NOT a registered plan. It can contain more units than a
  * student may ultimately take, allowing meaningful comparison before section choice. */
 export const StudentWishlistBuilder: React.FC<Props> = ({
-  curriculumId, wishlistCourseIds, evaluations, recommendations, onSave, courseFirst = false, onSavingChange,
+  curriculumId, wishlistCourseIds, evaluations, recommendations, onSave, courseFirst = false, onSavingChange, locked = false,
 }) => {
   const [catalogResult, setCatalogResult] = useState<{ chartId: string; courses?: BasketCourse[]; error?: string } | null>(null);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [saveError, setSaveError] = useState('');
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
@@ -37,11 +55,14 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
     let active = true;
     setCatalogResult(null);
     if (!curriculumId) return;
-    void apiRequest<BasketCourse[]>('/api/student/wishlist/catalog')
+    void apiRequest<unknown>('/api/student/wishlist/catalog')
       .then(response => {
         if (!active) return;
-        if (response.success && Array.isArray(response.data)) {
-          setCatalogResult({ chartId: curriculumId, courses: response.data });
+        if (response.success) {
+          // A partial catalog can make real saved selections look obsolete.
+          setCatalogResult(isWishlistCatalog(response.data)
+            ? { chartId: curriculumId, courses: response.data }
+            : { chartId: curriculumId, error: invalidCatalogMessage });
         } else {
           setCatalogResult({ chartId: curriculumId, error: response.error || 'فهرست دروس چارت در دسترس نیست.' });
         }
@@ -50,7 +71,12 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
         if (active) setCatalogResult({ chartId: curriculumId, error: 'اتصال برای دریافت درس‌های چارت برقرار نشد.' });
       });
     return () => { active = false; };
-  }, [curriculumId]);
+  }, [curriculumId, catalogAttempt]);
+
+  const retryCatalog = () => {
+    setCatalogResult(null);
+    setCatalogAttempt(attempt => attempt + 1);
+  };
 
   const currentCatalog = catalogResult?.chartId === curriculumId ? catalogResult : null;
   const catalog = currentCatalog?.courses ?? emptyCatalog;
@@ -62,17 +88,20 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const recByCourse = useMemo(() => new Map(recommendations.map(r => [r.courseId, r])), [recommendations]);
   const selected = wishlistCourseIds.map(id => byId.get(id)).filter((c): c is BasketCourse => !!c);
   const outdatedIds = currentCatalog?.courses ? wishlistCourseIds.filter(id => !byId.has(id)) : [];
-  const editsDisabled = saving || !currentCatalog?.courses || outdatedIds.length > 0;
+  const editsDisabled = locked || saving || !currentCatalog?.courses || outdatedIds.length > 0;
   const totalUnits = selected.reduce((n, c) => n + c.units, 0);
-  const normalized = search.trim().toLocaleLowerCase('fa');
+  const searchKeys = useMemo(() => new Map(catalog.map(course => [
+    course.id, [catalogSearchKey(course.name), catalogSearchKey(course.code)],
+  ])), [catalog]);
+  const normalized = catalogSearchKey(search);
   const available = catalog.filter(c => !wishlistCourseIds.includes(c.id) &&
-    (!normalized || c.name.toLocaleLowerCase('fa').includes(normalized) || c.code.toLocaleLowerCase('fa').includes(normalized)))
+    (!normalized || searchKeys.get(c.id)?.some(key => key.includes(normalized))))
     .sort((a, b) => (recByCourse.get(b.id)?.score ?? 0) - (recByCourse.get(a.id)?.score ?? 0) ||
       Number(a.suggestedSemester || 99) - Number(b.suggestedSemester || 99) ||
       a.name.localeCompare(b.name, 'fa'));
 
   const mutate = async (ids: string[]) => {
-    if (saving || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
+    if (locked || saving || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
     setSaveError('');
     setSaving(true);
     onSavingChange?.(true);
@@ -100,18 +129,32 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
               این‌ها <strong>انتخاب واحد نهایی نیستند</strong>؛ پیش‌نیاز، ظرفیت، استاد، تداخل و سقف واحد هنگام ساخت برنامهٔ نهایی جداگانه بررسی می‌شوند.</>}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-bold text-emerald-950 dark:text-emerald-200">
-          <span>{selected.length.toLocaleString('fa-IR')} {courseFirst ? 'درس انتخاب‌شده' : 'درس علاقه‌مندی'}</span>
-          <span aria-hidden="true">·</span>
-          <span>{totalUnits.toLocaleString('fa-IR')} واحد پیشنهادی، غیرالزام‌آور</span>
+          {currentCatalog?.courses ? <>
+            <span>{selected.length.toLocaleString('fa-IR')} {courseFirst ? 'درس انتخاب‌شده' : 'درس علاقه‌مندی'}</span>
+            <span aria-hidden="true">·</span>
+            <span>{totalUnits.toLocaleString('fa-IR')} واحد پیشنهادی، غیرالزام‌آور</span>
+          </> : <>
+            <span>{wishlistCourseIds.length.toLocaleString('fa-IR')} درس ذخیره‌شده</span>
+            <span>جزئیات واحدها پس از دریافت چارت مشخص می‌شود.</span>
+          </>}
         </div>
       </header>
 
       {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs dark:border-rose-900 dark:bg-rose-950/30">{saveError}</p>}
-      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+          <p role="alert">{error}</p>
+          {currentCatalog?.error && (
+            <button type="button" onClick={retryCatalog} className="rounded-lg border border-current px-3 py-1 font-bold">
+              دریافت دوباره درس‌های چارت
+            </button>
+          )}
+        </div>
+      )}
       {!loading && !error && outdatedIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
           <p>{outdatedIds.length.toLocaleString('fa-IR')} درس سبد متعلق به چارت فعلی نیست یا قبلاً پاس شده؛ هیچ‌چیز خودکار پاک نشده است. برای ویرایش سبد، اول این موارد را پاک کن.</p>
-          <button type="button" disabled={saving} onClick={() => void mutate(selected.map(item => item.id))}
+          <button type="button" disabled={saving || locked} onClick={() => void mutate(selected.map(item => item.id))}
             className="min-h-11 rounded-xl border border-amber-400 px-3 font-bold focus-visible:ring-2 focus-visible:ring-amber-500">
             پاک‌کردن موارد نامعتبر
           </button>

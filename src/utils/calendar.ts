@@ -1,9 +1,11 @@
-import { normalizedExamDate, normalizedExamStart } from '../domain/plan-conflicts';
+import { normalizedExamDate, normalizedExamWindow } from '../domain/plan-conflicts';
 import type { CourseEligibilityResult } from '../types';
 
 export function calendarExam(raw?: string | null) {
   const date = normalizedExamDate(raw);
-  return date ? { ...date, start: normalizedExamStart(raw)?.minute ?? null } : null;
+  if (!date) return null;
+  const window = normalizedExamWindow(raw);
+  return { ...date, start: window?.minute ?? null, end: window?.end ?? null };
 }
 
 const escapeText = (value: string) => value
@@ -71,13 +73,18 @@ export function generateExamsICS(courses: readonly ExportExam[]): string {
     if (!exam) continue;
 
     const start = exam.start === null ? null : tehranExamInstant(exam.gregorianDay, exam.start);
-    const timingNote = start ? '' : exam.start === null ? ' - ساعت امتحان نامشخص است.'
-      : ' - تبدیل زمان محلی تهران به زمان دقیق قابل تأیید نیست؛ ساعت اعلام‌شده را جداگانه بررسی کن.';
+    const candidateEnd = start && exam.end !== null ? tehranExamInstant(exam.gregorianDay, exam.end) : null;
+    const end = start && candidateEnd && candidateEnd > start ? candidateEnd : null;
+    const timingNote = start
+      ? exam.end !== null && !end ? ' - زمان پایان دقیق قابل تأیید نیست؛ ساعت اعلام‌شده را جداگانه بررسی کن.' : ''
+      : exam.start === null ? ' - ساعت امتحان نامشخص است.'
+        : ' - تبدیل زمان محلی تهران به زمان دقیق قابل تأیید نیست؛ ساعت اعلام‌شده را جداگانه بررسی کن.';
 
     lines.push('BEGIN:VEVENT',
       `UID:${escapeText(course.offeringId || course.courseId)}-${exam.gregorianDay}@darschyn.local`,
       `DTSTAMP:${dtStamp}`,
       start ? `DTSTART:${start}` : `DTSTART;VALUE=DATE:${exam.gregorianDay}`,
+      ...(end ? [`DTEND:${end}`] : []),
       `SUMMARY:${escapeText(`امتحان ${course.courseName}`)}`,
       `DESCRIPTION:${escapeText(`تاریخ امتحان: ${course.examDate} - استاد: ${course.instructor || 'نامشخص'}${timingNote}`)}`);
     // Date-only reminders are not a claim that the exam occupies the whole day.

@@ -42,12 +42,52 @@ An exam date is not a valid comparison key if it has a three-digit day, is joine
 
 ## Local timestamp exam starts
 
-The planner and plan-save API compare a clearly recorded same-day exam start across the standard timetable string and a local date/time joined by `T` (for example, `1405-10-21T09:00:00`). The time is a local clock value, not a calendar conversion. Zoned timestamps, nonzero seconds, invalid times, or extra qualifiers are not inferred to be an exact minute-level match. Same-day warnings remain available where the day itself is valid. The smart planner excludes confirmed clashes, and the server also rejects them before saving.
+The planner and plan-save API compare a clearly recorded same-day exam start across the standard timetable string and a local date/time joined by `T` (for example, `1405-10-21T09:00:00`). The time is a local clock value, not a calendar conversion. Zoned timestamps, nonzero seconds, invalid times, or extra qualifiers are not inferred to be an exact minute-level match. Same-day warnings remain available where the day itself is valid. The smart planner excludes confirmed clashes, and the server also rejects them before saving. A reversed or zero-length start/end range without a separate end date has no verified start; retain the valid day as a calendar reminder without creating a hard time conflict. The student calendar displays a valid announced same-day range. Its download includes the end only when both local clocks resolve to unique, chronological Tehran instants; it never invents a duration. This does not change the same-start rule for saving plans. The manual add-group dialog uses the same class and exam conflict checks: identical date-only entries warn about a shared day, not a confirmed clash, and equivalent Persian and Gregorian dates can match when both clocks are known.
+
+## Validating the group report
+
+The student workspace uses group IDs to match saved and proposed sections. A
+report with missing or duplicate group identities is not applied, even after
+a successful HTTP response. Pending proposals cannot be applied to that
+report. The last confirmed server plan remains unchanged; retry fetches the
+analysis again without repeating a save.
 
 ## Empty smart-scheduler results
 
 When all explored combinations fail, the student sees guidance tied to the currently available groups and chosen day cap. Raising the cap is suggested only when a higher setting exists. At the maximum, the action is to review alternative groups or the chosen courses. If the bounded search was truncated rather than exhausted, the interface says that other options might exist. No option is applied or saved automatically.
 
-A confirmed overlap between two saved groups outside the current wishlist cannot be fixed by choosing different wishlist groups. The smart planner identifies those retained courses and withholds suggestions that could not be saved until the overlap is resolved. An unverified time is not a confirmed overlap, and a group being replaced within the wishlist is not considered retained. The attendance cap still applies only to the wishlist.
+A confirmed overlap between two saved groups outside the current wishlist cannot be fixed by choosing different wishlist groups. The smart planner identifies those retained courses and withholds suggestions that could not be saved until the overlap is resolved. An unverified time is not a confirmed overlap, and a group being replaced within the wishlist is not considered retained. The attendance cap still applies only to the wishlist. Students can set a strict cap of one through five days; three remains the default.
 
 When a saved group does not appear in the current evaluation, its course and ability to stay cannot be verified. The planner withholds complete suggestions, asks the student to review the current offerings and saved plan, and does not remove any group. It separately identifies courses with multiple retained groups because a whole-plan save permits only one group per course. Existing groups of a course being replaced within the wishlist are not counted as retained.
+
+The scheduler also withholds a suggestion that would retain a group the current academic report marks as already passed, outside the active curriculum, or requiring data review. It names the saved group and the reason without editing the saved plan. A group being replaced in the wishlist is not retained. The whole-plan API remains authoritative for prerequisite or corequisite conditions that might change when proposed courses are included.
+
+### Classes outside the timetable grid
+
+The weekly grid covers 07:00–20:00. Its off-grid list distinguishes known times outside that range from incomplete or invalid time ranges and unknown weekdays. It does not show invalid ranges as confirmed clock times. These entries stay in the saved plan and print view, and conflict validation is unchanged.
+
+## Bounded search work
+
+The planner indexes selectable sections by course once and scores a proposed
+insertion using its nearest same-day class neighbors. It reuses the same
+time-conflict predicate and stable ranking keys. This changes neither the
+beam width and its approximation indicator nor the rules for applying a proposal.
+
+
+## Refresh the confirmed plan after applying a suggestion
+
+Applying a suggestion still makes one server-validated plan write. The
+workspace retains the current option and attendance preference while fresh
+eligibility data is read. If that read fails, outdated options are not
+actionable. Retrying reads the confirmed plan's eligibility again in place;
+it does not replay the plan write.
+
+A manual primary-section change uses the same in-place refresh after the
+server confirms the write. It keeps the registration workspace and attendance
+preference open, and read recovery does not submit the primary choice again.
+
+Clearing a plan still requires explicit confirmation and one successful plan
+write. It clears the selected groups and priorities, but not the wishlist.
+The chosen timetable or exam view remains open while the empty plan is
+rechecked. If the clear trigger disappears, focus returns to the
+planner region. An unavailable analysis can be retried without clearing again.

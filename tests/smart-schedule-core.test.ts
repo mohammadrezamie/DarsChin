@@ -25,6 +25,14 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     expect(result.options[0].offerings.map(o=>o.courseId)).toEqual(['math','physics']);
     expect(result.options.every(s=>s.days.length<=2)).toBe(true);
   });
+  it('honors a strict one-day cap even when preferred instructors require a second day', () => {
+    const fit = suggestSmartSchedules({ ...base, maxDays: 1, criterion: 'my-teachers' });
+    expect(fit.options.map(option => option.offeringIds)).toEqual([['math-a', 'physics-a']]);
+    expect(fit.options[0]?.days).toEqual(['شنبه']);
+    const noFit = suggestSmartSchedules({ ...base, maxDays: 1, evaluations: [m1, p2] });
+    expect(noFit.options).toEqual([]);
+    expect(noFit.approximate).toBe(false);
+  });
   it('ranks imported Arabic weekday variants as the same canonical day without inventing a conflict', () => {
     const result = suggestSmartSchedules({
       ...base, evaluations: [
@@ -67,6 +75,26 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     ]});
     expect(collision.options).toEqual([]);
   });
+  it('updates gaps when classes are inserted before, after or between existing classes', () => {
+    const rows = [
+      mk('a', 'a', 'شنبه', '09:00', '10:00'),
+      mk('b', 'b', 'شنبه', '12:00', '13:00'),
+      mk('c', 'c', 'شنبه', '10:15', '11:45'),
+      mk('d', 'd', 'شنبه', '08:00', '08:50'),
+      mk('e', 'e', 'شنبه', '13:10', '14:00'),
+      mk('f', 'f', 'دوشنبه', '07:00', '08:00'),
+    ];
+    const chosen = rows.map(row => row.courseId);
+    for (const coursePriorities of [chosen, [...chosen].reverse(), ['c', 'd', 'f', 'b', 'e', 'a']]) {
+      const result = suggestSmartSchedules({
+        ...base, chosenCourseIds: chosen, coursePriorities, evaluations: rows, offeringPriorities: {},
+      });
+      expect(result.options).toHaveLength(1);
+      expect(result.options[0]?.days).toEqual(['شنبه', 'دوشنبه']);
+      expect(result.options[0]?.gapsMinutes).toBe(50);
+    }
+  });
+
   it('offers only groups compatible with saved classes outside the wishlist', () => {
     const saved = mk('kept', 'project', 'شنبه', '09:00', '10:00', '۱۴۰۵/۱۱/۱۰ - ۰۸:۰۰');
     const replaced = mk('previous-math', 'math', 'دوشنبه', '10:00', '12:00');
@@ -173,6 +201,17 @@ describe('exam coverage of each student schedule suggestion', () => {
     expect(suggestions.get('invalid')).toEqual(['invalid']);
     expect(suggestions.get('valid-local')).toEqual([]);
   });
+  it('flags an invalid exam range for verification without removing the candidate schedule', () => {
+    const result = suggestSmartSchedules({
+      ...base, evaluations: [
+        mk('known', 'math', 'شنبه', '08:00', '10:00', '۱۴۰۵/۰۱/۲۱ - ۰۸:۰۰'),
+        mk('invalid-range', 'physics', 'شنبه', '10:00', '12:00', '2026-04-10 08:00 - 07:59'),
+      ],
+    });
+    expect(result.options).toHaveLength(1);
+    expect(result.options[0].offeringIds).toEqual(['known', 'invalid-range']);
+    expect(result.options[0].unverifiedExamOfferingIds).toEqual(['invalid-range']);
+  });
 });
 
 it('withholds suggestions when a saved group has no current evaluation', () => {
@@ -204,4 +243,111 @@ it('does not propose a whole plan that retains two groups of one course', () => 
   });
   expect(replacement.duplicateRetainedCourseIds).toEqual([]);
   expect(replacement.options).not.toEqual([]);
+});
+
+
+describe('eligibility of saved groups that the suggestion would keep', () => {
+  it.each(['ALREADY_PASSED', 'NOT_IN_CURRICULUM', 'NEEDS_REVIEW'] as const)(
+    'withholds a suggestion that would retain a group marked %s',
+    (overallStatus) => {
+      const retained = {
+        ...mk('saved-seminar', 'seminar', 'چهارشنبه'),
+        overallStatus, isEligible: false, canSelect: false,
+      };
+      const args = { ...base, selectedOfferingIds: [retained.offeringId], evaluations: [retained, ...base.evaluations] };
+      const proposal = suggestSmartSchedules(args);
+      expect(proposal.options).toEqual([]);
+      expect(proposal.ineligibleRetainedOfferings).toEqual([
+        { offeringId: 'saved-seminar', courseName: 'seminar', reason: overallStatus },
+      ]);
+      expect(suggestSmartSchedules({ ...args, selectedOfferingIds: [] }).options.length).toBeGreaterThan(0);
+    },
+  );
+
+  it('lets a valid group replace an ineligible saved group of a requested course', () => {
+    const savedMath = { ...m2, overallStatus: 'NEEDS_REVIEW' as const, isEligible: false, canSelect: false };
+    const proposal = suggestSmartSchedules({ ...base, evaluations: [m1, savedMath, p1], selectedOfferingIds: [savedMath.offeringId] });
+    expect(proposal.ineligibleRetainedOfferings).toEqual([]);
+    expect(proposal.options.map(option => option.offeringIds)).toEqual([['math-a', 'physics-a']]);
+  });
+
+  it('leaves potentially resolvable corequisites to whole-plan validation', () => {
+    const retained = {
+      ...mk('later-lab', 'laboratory', 'چهارشنبه'),
+      overallStatus: 'BLOCKED_COREQUISITE' as const, isEligible: false, canSelect: false,
+    };
+    const proposal = suggestSmartSchedules({
+      ...base, evaluations: [retained, m1, p1], selectedOfferingIds: [retained.offeringId],
+    });
+    expect(proposal.ineligibleRetainedOfferings).toEqual([]);
+    expect(proposal.options.map(option => option.offeringIds)).toEqual([['math-a', 'physics-a']]);
+  });
+});
+
+describe('confirmed credit ceiling for a complete smart proposal', () => {
+  const withUnits = (row: CourseEligibilityResult, units: number, isExtraUnit = false) => ({ ...row, units, isExtraUnit });
+  const retained = withUnits(mk('kept-credit', 'seminar', 'چهارشنبه', '10:00', '11:00'), 2);
+  const oldMath = withUnits(mk('old-math', 'math', 'شنبه', '14:00', '15:00'), 3);
+  const args = {
+    ...base,
+    evaluations: [retained, withUnits(m1, 3), withUnits(p1, 4), oldMath],
+    selectedOfferingIds: [retained.offeringId, oldMath.offeringId],
+    academicMaxUnits: 8,
+  };
+  it('counts retained courses and one group per chosen course, and withholds an over-limit option', () => {
+    const result = suggestSmartSchedules(args);
+    expect(result.creditLimitBlock).toEqual({ totalUnits: 9, maxUnits: 8 });
+    expect(result.options).toEqual([]);
+  });
+  it('allows the exact limit, without counting replaced sections twice', () => {
+    const result = suggestSmartSchedules({ ...args, academicMaxUnits: 9 });
+    expect(result.creditLimitBlock).toBeNull();
+    expect(result.options.length).toBeGreaterThan(0);
+  });
+  it('uses only explicit extra-unit flags, and never invents missing or inconsistent course facts', () => {
+    for (const evaluations of [
+      [withUnits(retained, 2, true), withUnits(m1, 3), withUnits(p1, 4), oldMath],
+      [{ ...retained, isExtraUnit: undefined }, withUnits(m1, 3), withUnits(p1, 4), oldMath],
+      [retained, withUnits(m1, 3), withUnits(m2, 1), withUnits(p1, 4), oldMath],
+    ]) {
+      const result = suggestSmartSchedules({ ...args, evaluations });
+      expect(result.creditLimitBlock).toBeNull();
+      expect(result.options.length).toBeGreaterThan(0);
+    }
+    for (const academicMaxUnits of [null, 0, NaN, -1, Infinity, '8']) {
+      const result = suggestSmartSchedules({ ...args, academicMaxUnits: academicMaxUnits as number | null });
+      expect(result.creditLimitBlock).toBeNull();
+      expect(result.options.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+it('preserves ranking, retained groups and uncertain exams for a wide, bounded search', () => {
+  const weekdays = ['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه'];
+  const chosenCourseIds = Array.from({length:8},(_,i)=>'course-'+i);
+  const two = (n: number) => String(n).padStart(2,'0');
+  const evaluations = chosenCourseIds.flatMap((id,i)=>Array.from({length:18},(_,j)=>({
+    ...mk('g-'+i+'-'+j, id, weekdays[(j+i)%weekdays.length],
+      two(7+i)+':'+two(j%5*5), two(8+i)+':'+two(j%5*3),
+      j%6===0?'2026-04-10 - 08:15:30 - 09:00':j%4===0?'۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰':'2026-04-'+two(11+i)+' '+two(8+j%5)+':00'),
+    units:3, isExtraUnit:false,
+  })));
+  const retained = {...evaluations[0],offeringId:'retained',courseId:'other',startTime:'06:00',endTime:'07:00'};
+  const common = {
+    chosenCourseIds, coursePriorities:[...chosenCourseIds].reverse(), evaluations:[...evaluations,retained],
+    offeringPriorities:Object.fromEntries(chosenCourseIds.map((id,i)=>[id,['g-'+i+'-4','g-'+i+'-11']])),
+    maxDays:3 as const, selectedOfferingIds:[retained.offeringId], academicMaxUnits:28,
+  };
+  const shortest = suggestSmartSchedules({...common,criterion:'fewest-days'});
+  const teachers = suggestSmartSchedules({...common,criterion:'my-teachers'});
+  expect(shortest.approximate && teachers.approximate).toBe(true);
+  expect(shortest.options[0]).toMatchObject({
+    offeringIds:['g-7-12','g-6-13','g-5-4','g-4-0','g-3-12','g-2-13','g-1-14','g-0-0'],
+    days:['شنبه','چهارشنبه'], gapsMinutes:48,
+    unverifiedExamOfferingIds:['g-7-12','g-4-0','g-3-12','g-0-0'],
+  });
+  expect(teachers.options[0]).toMatchObject({
+    offeringIds:['g-7-11','g-6-11','g-5-11','g-4-13','g-3-4','g-2-11','g-1-11','g-0-11'],
+    gapsMinutes:620, preferencePenalty:9, unverifiedExamOfferingIds:[],
+  });
 });

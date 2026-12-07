@@ -10,10 +10,16 @@ interface Props {
   evaluations: CourseEligibilityResult[];
   offeringPriorities: Record<string,string[]>;
   busy: boolean;
+  academicMaxUnits?: number | null;
   onApply: (ids: string[]) => Promise<boolean>;
 }
-const presenceDayOptions = [2, 3, 4, 5] as const satisfies readonly PresenceDays[];
+const presenceDayOptions = [1, 2, 3, 4, 5] as const satisfies readonly PresenceDays[];
 const maxSupportedDays = presenceDayOptions[presenceDayOptions.length - 1];
+const retainedEligibilityLabels = {
+  ALREADY_PASSED: 'قبلاً پاس شده',
+  NOT_IN_CURRICULUM: 'در چارت فعلی نیست',
+  NEEDS_REVIEW: 'نیاز به بررسی آموزشی دارد',
+} as const;
 
 export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: boolean): string {
   const result = approximate
@@ -27,7 +33,7 @@ export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: bo
 
 /** A suggestion is a local preview until the student explicitly confirms it. */
 export const SmartScheduleBuilder: React.FC<Props> = ({
-  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,onApply,
+  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,academicMaxUnits,onApply,
 }) => {
   const attendanceScopeId = useId();
   const [maxDays,setMaxDays]=useState<PresenceDays>(3);
@@ -36,8 +42,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
   const [applying,setApplying]=useState(false);
   const [feedback,setFeedback]=useState('');
   const results=useMemo(()=>show?suggestSmartSchedules({
-    chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion,
-  }):null,[show,chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion]);
+    chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion,academicMaxUnits,
+  }):null,[show,chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion,academicMaxUnits]);
   const apply=async(ids:string[])=>{
     if(busy||applying)return;
     setFeedback('');setApplying(true);
@@ -100,6 +106,17 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           فهرست ارائه‌ها و برنامهٔ ذخیره‌شده را دوباره بررسی کن. هیچ گروهی حذف نشده است.
         </p>
       )}
+      {results.ineligibleRetainedOfferings.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+          <p>این گروه‌های ذخیره‌شده با وضعیت فعلی قابل نگه‌داشتن در پیشنهاد نیستند:</p>
+          <ul className="list-disc ps-4">
+            {results.ineligibleRetainedOfferings.map(({ offeringId, courseName, reason }) => (
+              <li key={offeringId}>{courseName}: {retainedEligibilityLabels[reason]}</li>
+            ))}
+          </ul>
+          <p>اول برنامهٔ ذخیره‌شده یا اطلاعات آموزشی را بررسی کن. هیچ گروهی خودکار حذف نشده است.</p>
+        </div>
+      )}
       {results.duplicateRetainedCourseIds.length > 0 && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           در برنامهٔ ذخیره‌شده برای این درس‌ها بیش از یک گروه وجود دارد: {results.duplicateRetainedCourseIds.map(id =>
@@ -127,8 +144,16 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           گروه‌های ذخیره‌شده یا فهرست درس‌ها را بررسی کن؛ افزایش سقف روز حضور این تداخل را رفع نمی‌کند.
         </p>
       )}
+      {results.creditLimitBlock && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+          درس‌های فهرست همراه با گروه‌هایی که در برنامه می‌مانند
+          {' '} {results.creditLimitBlock.totalUnits.toLocaleString('fa-IR')} واحد می‌شوند؛
+          سقف تأییدشدهٔ این ترم {results.creditLimitBlock.maxUnits.toLocaleString('fa-IR')} واحد است.
+          فهرست درس‌ها یا گروه‌های ذخیره‌شده را بازبینی کن. هیچ گروهی حذف نشده است.
+        </p>
+      )}
       {!results.options.length&&!results.missingCourseIds.length&&!results.unverifiedTimeCourseIds.length&&!results.retainedClashCourseIds.length&&!results.retainedConflicts.length
-        &&!results.unverifiedSavedOfferingIds.length&&!results.duplicateRetainedCourseIds.length&&
+        &&!results.unverifiedSavedOfferingIds.length&&!results.duplicateRetainedCourseIds.length&&!results.ineligibleRetainedOfferings.length&&!results.creditLimitBlock&&
         <p className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           {smartScheduleEmptyMessage(maxDays,results.approximate)}
         </p>}

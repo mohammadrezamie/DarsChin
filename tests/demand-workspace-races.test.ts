@@ -50,11 +50,11 @@ describe('principal isolation and safe role reinitialization', () => {
   it('clears old identity fields and never guesses a chart on role reset', () => {
     const s = source();
     for (const token of [
-      'setProfile(null);', "setStudentNumber('');", "setGraduation('UNKNOWN');",
+      'setProfile(null);', 'setStudentNumberDraft(null);', "setProfileStudentNumber('');", "setGraduation('UNKNOWN');",
       'setAssigned([]);', 'setRules([]);', 'setLoadedChartId(null);',
       'setNewCourseIds([]);', "setNewCurriculum('');", "setSelectedId('');",
-      'void refresh(true);', 'const refresh = async (resetDefaults = false) =>',
-      'setNewScope(emptyDemandChartScope());', 'resetDefaults || !newTerm',
+      'void refresh(true);', 'const refresh = async (resetDefaults = false,',
+      'setNewScope(emptyDemandChartScope());', 'setNewTerm(previous=>resetDefaults',
     ]) {
       expect(s).toContain(token);
     }
@@ -82,7 +82,7 @@ describe('private manager CSV export scope', () => {
 describe('refresh fail-closed behavior', () => {
   it('invalidates previous survey detail and outstanding save before any network await', () => {
     const s = source();
-    const refreshStart = s.indexOf('const refresh = async (resetDefaults = false)');
+    const refreshStart = s.indexOf('const refresh = async (resetDefaults = false');
     const refreshEnd = s.indexOf('useEffect(()=>{', refreshStart);
     const body = s.slice(refreshStart, refreshEnd);
     const invalidate = body.indexOf('setDetailRevision(value => value + 1)');
@@ -93,7 +93,17 @@ describe('refresh fail-closed behavior', () => {
     expect(network).toBeGreaterThan(invalidate);
     expect(network).toBeGreaterThan(preventSave);
     expect(body.match(/setDetailRevision\(value => value \+ 1\)/g)).toHaveLength(1);
-    expect(body).toContain('if (!list.success || !Array.isArray(list.data))');
+    const listLoading=body.indexOf("setListState('loading')");
+    const invalidList=body.indexOf('if(!loaded||!list?.success||!Array.isArray(list.data))');
+    const listError=body.indexOf("setListState('error')");
+    const listReady=body.indexOf("setListState('ready')");
+    expect(listLoading).toBeGreaterThan(0);
+    expect(listLoading).toBeLessThan(network);
+    expect(invalidList).toBeGreaterThan(network);
+    expect(listError).toBeGreaterThan(invalidList);
+    expect(listReady).toBeGreaterThan(listError);
+    expect(s).toContain("listState==='ready'?surveys.find");
+    expect(s).toContain("listState==='ready'&&!surveys.length");
   });
 });
 
@@ -139,6 +149,16 @@ describe('demand UI account/survey guards', () => {
     expect(s).not.toContain("},[survey?.id,role,profile?.studentNumber]);");
   });
 
+  it('separates the editable number, saved response number and confirmed profile number', () => {
+    const s=source();
+    expect(s).toContain('studentNumberDraft ?? visibleResponse?.studentNumber ?? profileStudentNumber');
+    expect(s).toContain('setStudentNumberDraft(e.target.value)');
+    expect(s).toContain("setDetailIssue('');\n    setStudentNumberDraft(null);");
+    expect(s).toContain('numberVersion === studentNumberWriteVersion.current');
+    expect(s).toContain('studentNumberWriteVersion.current += 1;');
+    expect(s).toContain('setProfileStudentNumber(r.data.studentNumber);');
+  });
+
   it('does not allow edits before confirmed response loading or after survey closes', () => {
     const s=source();
     expect(s).toContain("if(!survey || !detailReady || busy || survey.status !== 'OPEN')return;");
@@ -146,9 +166,11 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain("disabled={busy || !detailReady || !responseEditable}");
     expect(s).toContain("if(!studentDemandEditable(survey))return;");
     expect(s).toContain("survey?.canRespond===true");
-    expect(s).toContain("disabled={busy||!curriculum||!chartReady||!newTerm||newTitle.trim().length<5||");
+    expect(s).toContain("disabled={busy||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||");
     expect(s).toContain("newCourseIds.some(id=>!availableDemandCourseIds.includes(id))");
-    expect(s).toContain("disabled={busy} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)}");
+    expect(s).toContain("disabled={busy||listState!=='ready'} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)}");
+    expect(s).toContain("currentDetailError&&detailIssue");
+    expect(s).toContain("setDetailIssue('');");
     expect(s).toContain('if(busy||pendingNavigation||');
     expect(s).toContain('pending.key===currentDetailKey&&!busy');
     expect(s).toContain("currentDetailError");
@@ -164,7 +186,9 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain('setRules([]);');
     expect(s).toContain('setLoadedChartId(curriculumId);');
     expect(s).toContain('setLoadedChartRevision(detailRevision);');
-    expect(s).toContain('},[role,survey?.curriculumId,newCurriculum,detailRevision]);');
+    expect(s).toContain('},[role,survey?.curriculumId,newCurriculum,detailRevision,createChartAttempt]);');
+    expect(s).toContain('createChartIssue.chartId===chartContextId');
+    expect(s).toContain('createChartIssue.revision===detailRevision');
     expect(s).toContain('روابط درسی هنوز بارگذاری نشده‌اند');
   });
 
@@ -175,4 +199,12 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain('refreshVersionRef.current.invalidate()');
     expect(s).not.toContain('const stillSelected =');
   });
+});
+
+it('preserves the audience editor only on refreshes following confirmed group actions', () => {
+  const s = source();
+  expect(s).toContain('if (!options.keepAudienceOpen) setAudienceRevision(value => value + 1);');
+  expect(s).toContain('key={JSON.stringify([user.id,user.demandScopes,audienceRevision,newScope.universityId,');
+  expect(s).toContain('onCreated={()=>void refresh(false,{keepAudienceOpen:true})}');
+  expect(s).toContain('setDetailRevision(value => value + 1);');
 });

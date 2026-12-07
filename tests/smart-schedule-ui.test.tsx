@@ -5,7 +5,7 @@ import { SmartScheduleBuilder, smartScheduleEmptyMessage } from '../src/componen
 
 describe('student smart scheduler empty-result guidance', () => {
   it('only suggests increasing the attendance cap while there is room to increase it', () => {
-    for (const days of [2, 3, 4] as const) {
+    for (const days of [1, 2, 3, 4] as const) {
       expect(smartScheduleEmptyMessage(days, false)).toContain('سقف روز حضور را افزایش بده');
     }
     const atMaximum = smartScheduleEmptyMessage(5, false);
@@ -26,5 +26,6 @@ it('labels the attendance cap for the wishlist rather than the whole saved timet
     selectedOfferingIds={['outside']} evaluations={[]} offeringPriorities={{}} busy={false}
     onApply={async () => true} />);
   expect(html).toContain('aria-label="حداکثر روز حضور برای درس‌های فهرست"');
+  expect(html).toContain('حداکثر ۱ روز');
   expect(html).toContain('گروه‌های ذخیره‌شدهٔ خارج از فهرست در برنامه می‌مانند');
 });

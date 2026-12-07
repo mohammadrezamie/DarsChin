@@ -28,6 +28,14 @@ Server-side profile scope and structural keys, not a title label, control which 
 5. Produce a Persian, Excel-compatible UTF-8 BOM CSV with formula-injection protection, one row per student and requested course. Include name, student number, cohort, major, official track status, track, self-reported final term, course code/name and response time. Keep aggregate exports separate. Detailed exports require `demand.export` and an audit record. XLSX/PDF was a later phase.
 6. Thresholds assist capacity planning; they are neither academic rules nor guarantees. Forecasts and cross-period comparisons need reliable history.
 
+- Managers can copy an invitation for the selected open form. If the browser
+  blocks the clipboard, the exact invitation is available as selectable,
+  read-only text. Switching forms clears it; a link does not grant student access.
+- Copying a saved form as a template requires confirmation before replacing an
+  in-progress new-form draft. Cancel keeps all local selections and fields.
+  Confirm copies only the template into the builder; it neither saves nor
+  publishes and never copies student responses.
+
 ## Student workflow
 
 - A signed-in student sees only applicable surveys and has one effective response per survey. Resubmission replaces it and cannot add another vote.
@@ -100,7 +108,11 @@ Managers can prepare a survey draft before its curriculum is active. Opening or 
 
 A survey target must identify exactly one academic term during creation, an explicit target change, or opening and reopening. A missing or duplicate identity cannot be used even if only one of its rows is active. Managers can repair the target on a draft and still close or archive a historical survey; existing submissions are not rewritten.
 
+The manager's term selectors omit all rows sharing an identity. A draft with an unavailable term remains unchanged until the manager explicitly selects a valid replacement and saves. The create wizard does not silently substitute a term invalidated by a later catalog refresh. It also refuses a chart response whose identifier does not match the current selection, leaves the draft unchanged, and allows the same read to be retried.
+
 ## Draft response-window precision
+
+The manager cannot reopen the same draft editor or publish the previously saved version while that draft is being edited. Save or cancel the edit before opening the form to students. A successful save updates the draft but does not publish it.
 
 The draft editor displays dates at local minute precision. Saving other fields does not overwrite unchanged times, including existing seconds or fractions. Changing one bound leaves the other untouched; clearing a populated input explicitly removes that bound. The effective start and end are validated as actual instants.
 
@@ -117,6 +129,8 @@ Restoring a catalogue cannot remove or deactivate a currently valid course choic
 For the exact cohort chart, a general survey may offer common courses and active assignments explicitly classified as electives in an active track of the same major. A student does not need to declare that track to request a course selected by the manager. Other tracks' required or unclassified assignments remain excluded. An explicitly track-scoped form still targets its selected track and keeps the existing track audience. These choices record demand only, not eligibility, credits or registration. Survey creation, draft edits, publication and catalogue restore use the same choice rule. The current creation flow still supports one cohort per survey.
 
 ## Aggregate Excel workbook
+
+Capacity scenario assumptions are temporary. A report refresh or retry for the same selected form retains the inputs, but does not show calculated results while the report is unavailable. A refreshed report is used for the next calculation. Selecting another form starts a fresh scenario; assumptions are not saved to the server or to the academic offering.
 
 The manager report can export its currently displayed authorized aggregate as a real XLSX workbook with a scope/metadata sheet and a course statistics sheet. The file is generated locally in the browser, including the isolated demo, with numeric counts, numeric percentages, literal text cells, a frozen course header and RTL worksheets. It does not retrieve any additional records or include student identity or private text. Missing denominators and undefined threshold gaps remain blank. Refresh the report before export if current counts are needed. This first workbook does not yet include question aggregates, dependency analysis, capacity scenarios or a PDF export.
 
@@ -136,7 +150,7 @@ Explicitly submit name/number search instead of requesting a private report for 
 Select 2–20 published surveys from one exact term and academic scope. Each form independently requires manager permission. Use the same historical response scope as other reports (including captured chart pin); deduplicate the latest valid response per account and survey and union requested courses across selected forms. Conflicting historical cohort IDs use a separate bucket. No student identity, answer detail, summed threshold or inferred eligible roster. The displayed aggregate can be exported as a local two-sheet RTL XLSX with counts, form/cohort breakdown and literal labels. Read-only; no storage or publication changes. Exact integrated-head tests pending.
 
 
-The cross-survey aggregate also rejects a missing or ambiguous target-term identity. The browser acceptance exercises selection of two same-term synthetic forms, the unique-account count, the separate ambiguous historical cohort, actual XLSX download and removal of stale results on deselection. These checks are pending execution on the integrated head.
+The browser does not show or export an incomplete report. If the read fails or the returned selection and totals are inconsistent, the manager can recompute the same selection without saving any changes. The cross-survey aggregate also rejects a missing or ambiguous target-term identity. The browser acceptance exercises selection of two same-term synthetic forms, the unique-account count, the separate ambiguous historical cohort, actual XLSX download and removal of stale results on deselection. These checks are pending execution on the integrated head.
 
 
 ## Multi-cohort preparation preflight (December 6, 2026)
@@ -166,3 +180,13 @@ Individual member status and draft-edit endpoints reject grouped surveys, includ
 ## Group-wide private student roster
 
 For an atomically published multi-cohort group, the manager's private participant report combines all child forms while preserving each response's historical entry year, selected track, and that cohort's permitted course list. Filters for entry year, official track, requested course, graduation self-report, and student name/number apply across the group. Rows are deduplicated per student account within each child survey, not across different historical cohorts, so a later cohort change does not rewrite an earlier response. The group report and filtered XLSX/CSV export require both demand-management scope and explicit `demand.export` permission. The internal group ID and other management metadata remain excluded from student-facing survey projections.
+
+### Saved planning list recovery
+
+A failed saved-plan list is not an empty list. Retry reads the exact manager scope and term without clearing unsaved title, cohort choices or thresholds, rerunning validation, or resending a write. The manager can reopen only records from the latest verified list.
+
+If a restored plan's group status cannot be read, the manager can retry that exact group lookup in place. Lifecycle controls remain unavailable until the verified matching group returns. Retry does not create, open, close or archive a group, and changing the selected plan cancels the lookup.
+
+### Same-term aggregate report recovery
+
+During a refresh or retry of the same managed form, the selected companion forms are retained only while they remain eligible in the confirmed list. The previous report and workbook are discarded, and the manager must explicitly calculate again. Switching the form, account or managed scope starts a new selection.

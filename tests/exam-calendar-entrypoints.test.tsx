@@ -47,6 +47,22 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(calendar).not.toContain('Synthetic Overflow');
     expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(3);
   });
+  it('keeps an announced exam end in the visible local range and in the calendar download', () => {
+    const row = event('Announced range', '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰');
+    const html = renderToStaticMarkup(<ExamCalendar selectedItems={[row]} />);
+    expect(html).toContain('۰۹:۰۰–۱۰:۳۰');
+    const calendar = generateExamsICS([row]);
+    expect(calendar).toContain('DTSTART:20260410T053000Z');
+    expect(calendar).toContain('DTEND:20260410T070000Z');
+  });
+
+  it('cannot add an end instant when Tehran repeats the announced end clock', () => {
+    const calendar = generateExamsICS([event('Repeated end', '2021-09-21 22:00 - 23:30')]);
+    expect(calendar).toContain('DTSTART:20210921T173000Z');
+    expect(calendar).not.toContain('DTEND');
+    expect(calendar.replace(/\r\n[ \t]/g, '')).toContain('زمان پایان دقیق قابل تأیید نیست');
+  });
+
   it('round-trips long bilingual calendar fields without splitting UTF-8 characters', () => {
     const title = 'آزمایشگاه معماری کامپیوتر؛ Computer Architecture, Lab 🧪 '.repeat(3).trim();
     const instructor = 'نام خانوادگی, Family;Name' + '\n' + 'گروه دوم';
@@ -82,6 +98,34 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(calendar.match(/TRANSP:TRANSPARENT/g)).toHaveLength(2);
     expect(unfolded.match(/تبدیل زمان محلی تهران به زمان دقیق قابل تأیید نیست/g)).toHaveLength(2);
   });
+
+  it('exports an offset-bearing space-separated timestamp only as a transparent date reminder', () => {
+    const calendar = generateExamsICS([event('Offset', '2026-04-10 09:00-03:30')]);
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
+    expect(calendar).toContain('TRANSP:TRANSPARENT');
+    expect(calendar).not.toContain('DTSTART:20260410T053000Z');
+  });
+
+  it('keeps a date-only reminder when a decorated range has an imprecise start', () => {
+    const calendar = generateExamsICS([event('Decorated range', '2026-04-10 - 08:15:30 - 09:00')]);
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
+    expect(calendar).toContain('TRANSP:TRANSPARENT');
+    expect(calendar).not.toContain('DTSTART:20260410T053000Z');
+  });
+
+  it.each(['2026-04-10 - 08:15 - 08:14', '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰'])(
+    'retains the day but does not publish a timed event for an invalid range: %s',
+    (examDate) => {
+      const row = event('Invalid range', examDate);
+      const html = renderToStaticMarkup(<ExamCalendar selectedItems={[row]} />);
+      expect(html).toContain('Synthetic Invalid range');
+      expect(html).toContain('نامشخص');
+      const calendar = generateExamsICS([row]);
+      expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
+      expect(calendar).toContain('TRANSP:TRANSPARENT');
+      expect(calendar).not.toContain('DTSTART:');
+    },
+  );
 
   it('keeps date-only reminders transparent and rejects impossible calendar dates', () => {
     const calendar = generateExamsICS([

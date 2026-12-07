@@ -4,6 +4,7 @@ import request from 'supertest';
 import { db, type DatabaseSchema } from '../server/db/database';
 import { studentRouter } from '../server/routes/student';
 import { eligibilityRouter } from '../server/routes/eligibility';
+import { suggestSmartSchedules } from '../src/domain/smart-schedule';
 import { generateToken } from '../server/middleware/auth';
 import type { User, StudentAcademicProfile, Course, CourseOffering, CurriculumCourse } from '../src/types';
 
@@ -63,6 +64,37 @@ beforeEach(()=>{
 });
 afterEach(()=>{vi.restoreAllMocks();db.data=previous;});
 describe('server-enforced clash safety for real course plans',()=>{
+  it('identifies a retained passed course that the real save route would reject without changing the saved plan', async () => {
+    const retained = syntheticPrefix + 'alpha', proposed = syntheticPrefix + 'beta-alternative';
+    const initial = await authReq('put', '/plan').send({ selectedOfferingIds: [retained] });
+    expect(initial.status).toBe(200);
+    db.data.studentPassedCourses = [{
+      id: syntheticPrefix + 'passed-alpha', userId, courseId: retained,
+      status: 'PASSED', grade: 15, passedAt: new Date().toISOString(),
+    }];
+    const response = await request(app).post('/api/eligibility/evaluate').set('Authorization', auth).send({});
+    expect(response.status).toBe(200);
+    const evaluations = response.body.data.report.results;
+    const rejected = await authReq('put', '/plan').send({ selectedOfferingIds: [retained, proposed] });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.invalidIds).toEqual([retained]);
+    const args = {
+      evaluations, chosenCourseIds: [syntheticPrefix + 'beta'], coursePriorities: [], offeringPriorities: {},
+      maxDays: 2 as const, criterion: 'fewest-days' as const, selectedOfferingIds: [retained],
+    };
+    const proposal = suggestSmartSchedules(args);
+    expect(proposal.options).toEqual([]);
+    expect(proposal.ineligibleRetainedOfferings).toEqual([
+      { offeringId: retained, courseName: 'Synthetic alpha', reason: 'ALREADY_PASSED' },
+    ]);
+    expect(db.studentPlans[0].selectedOfferingIds).toEqual([retained]);
+    const removed = await authReq('post', '/plan/select').send({ action: 'remove', offeringId: retained });
+    expect(removed.status).toBe(200);
+    const next = suggestSmartSchedules({ ...args, selectedOfferingIds: [] });
+    expect(next.options.some(option => option.offeringIds.includes(proposed))).toBe(true);
+    expect((await authReq('put', '/plan').send({ selectedOfferingIds: [proposed] })).status).toBe(200);
+  });
+
   it('rejects class overlaps on bulk PUT before writing any student plan',async()=>{
     const bad=await authReq('put','/plan').send({selectedOfferingIds:[
       syntheticPrefix+'alpha',syntheticPrefix+'beta']});
@@ -147,6 +179,23 @@ describe('server-enforced clash safety for real course plans',()=>{
     expect(single.status).toBe(409);
     expect(single.body.conflicts.map((row: { kind: string }) => row.kind)).toEqual(['EXAM']);
     expect(JSON.stringify(db.studentPlans)).toBe(snapshot);
+  });
+
+  it.each([
+    ['2026-04-10 09:00-03:30', 200],
+    ['2026-04-10 09:00:00', 409],
+    ['2026-04-10 - 08:15:30 - 09:00', 200],
+    ['2026-04-10 - 09:00:00 - 10:00', 409],
+    ['2026-04-10 - 09:00 - 08:59', 200],
+    ['۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰', 200],
+  ])('does not block a saved plan unless the announced local start is verified: %s', async (examDate, status) => {
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.examDate = '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰';
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'gamma')!.examDate = examDate;
+    const selectedOfferingIds = [syntheticPrefix + 'alpha', syntheticPrefix + 'gamma'];
+    const result = await authReq('put', '/plan').send({ selectedOfferingIds });
+    expect(result.status).toBe(status);
+    if (status === 200) expect(result.body.data.selectedOfferingIds).toEqual(selectedOfferingIds);
+    else expect(result.body.conflicts.map((row: { kind: string }) => row.kind)).toEqual(['EXAM']);
   });
 
   it('keeps different exam start times on the same physical day selectable', async () => {
@@ -290,6 +339,41 @@ describe('credit ceiling uses the resulting active-term groups', () => {
     expect(result.status).toBe(400);
     expect(result.body.error).toContain('سقف');
     expect(JSON.stringify(db.studentPlans)).toBe(original);
+  });
+
+  it('matches the bulk save ceiling using the current eligibility report and explicit exemptions', async () => {
+    constrainCredits(2);
+    const retained = syntheticPrefix + 'alpha', proposed = syntheticPrefix + 'beta-alternative';
+    const ids = [retained, proposed];
+    expect((await authReq('put', '/plan').send({ selectedOfferingIds: [retained] })).status).toBe(200);
+    const snapshot = JSON.stringify(db.studentPlans);
+    const fromCurrentReport = async () => {
+      const response = await request(app).post('/api/eligibility/evaluate').set('Authorization', auth)
+        .send({ plannedCourseIds: [retained] });
+      expect(response.status).toBe(200);
+      const { report, academicLimits } = response.body.data;
+      expect(academicLimits.effectiveMaxUnits).toBe(2);
+      return suggestSmartSchedules({
+        evaluations: report.results, academicMaxUnits: academicLimits.effectiveMaxUnits,
+        chosenCourseIds: [syntheticPrefix + 'beta'], selectedOfferingIds: [retained],
+        coursePriorities: [], offeringPriorities: {}, maxDays: 2, criterion: 'fewest-days',
+      });
+    };
+    const blocked = await fromCurrentReport();
+    expect(blocked.creditLimitBlock).toEqual({ totalUnits: 4, maxUnits: 2 });
+    expect(blocked.options).toEqual([]);
+    const rejected = await authReq('put', '/plan').send({ selectedOfferingIds: ids });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.error).toContain('سقف');
+    expect(JSON.stringify(db.studentPlans)).toBe(snapshot);
+
+    db.data.courses = db.data.courses.map(course =>
+      course.id === syntheticPrefix + 'beta' ? { ...course, isExtraUnit: true } : course);
+    const allowed = await fromCurrentReport();
+    expect(allowed.creditLimitBlock).toBeNull();
+    expect(allowed.options.map(option => option.offeringIds)).toEqual([[proposed]]);
+    expect((await authReq('put', '/plan').send({ selectedOfferingIds: ids })).status).toBe(200);
+    expect(db.studentPlans[0].selectedOfferingIds).toEqual(ids);
   });
 
   it('allows a section swap at the cap and preserves fallback priority', async () => {

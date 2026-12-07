@@ -107,7 +107,7 @@ try{
   const courseId=data.curriculumCourses.find(cc=>cc.curriculumId===chart.id&&cc.active!==false&&!cc.trackId&&
     data.courses.some(course=>course.id===cc.courseId&&course.active)).courseId;
   const electiveId='browser-demand-track-elective',requiredId='browser-demand-track-required';
-  const electiveName='Synthetic track elective';
+  const electiveName='Synthetic track elective کامپیوتر';
   const trackId='browser-demand-track';
   const template=data.courses.find(c=>c.id===courseId);
   data.tracks.push({id:trackId,majorId:chart.majorId,name:'Synthetic survey track',code:'QA-TRACK',active:true});
@@ -115,7 +115,7 @@ try{
     [electiveId,electiveName,'TRACK_ELECTIVE'],
     [requiredId,'Synthetic track requirement','TRACK_REQUIRED'],
   ]){
-    data.courses.push({...template,id,name,code:id});
+    data.courses.push({...template,id,name,code:id===electiveId?'QA-42':id});
     data.curriculumCourses.push({id:'assignment-'+id,curriculumId:chart.id,courseId:id,
       classification,trackId,suggestedSemester:4,active:true});
   }
@@ -126,8 +126,65 @@ try{
   data.entryYears.push(preflightYear);data.curricula.push(preflightChart);
   data.curriculumCourses.push({id:'browser-demand-preflight-assignment',curriculumId:preflightChart.id,courseId,
     classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+  const ambiguousTermId='browser-demand-ambiguous-term';
+  const unavailableDraftId='browser-demand-unavailable-term';
+  const unavailableTitle='Synthetic demand term repair';
+  const termTemplate=data.academicTerms.find(row=>row.id===termId);
+  data.academicTerms.unshift(
+    {...termTemplate,id:ambiguousTermId,name:'Synthetic duplicate active term',isCurrent:false},
+    {...termTemplate,id:ambiguousTermId,name:'Synthetic duplicate inactive term',isCurrent:false,active:false},
+  );
   const scope={universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,
     majorId:chart.majorId,entryYearId:chart.entryYearId};
+  const plannerCourseId='browser-plan-recovery-course', plannerOfferingId='browser-plan-recovery-offering';
+  const plannerCourseName='Synthetic planner recovery course کیفیت‌سنجی';
+  data.courses.push({...template,id:plannerCourseId,name:plannerCourseName,code:'QA-PLAN-01',units:1});
+  data.curriculumCourses.push({id:'planner-qa-assignment',curriculumId:chart.id,courseId:plannerCourseId,
+    classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+  data.courseOfferings.push({id:plannerOfferingId,termId,campusId:chart.campusId,courseId:plannerCourseId,
+    groupCode:'QA-PLAN',instructor:'Synthetic planner teacher',dayOfWeek:'سه‌شنبه',startTime:'08:00',endTime:'09:00',
+    capacity:30,enrolledCount:0,source:'manual',active:true});
+  const attendanceCourses = [
+    {id:'browser-attendance-same',day:'سه‌شنبه',name:'Synthetic same-day section'},
+    {id:'browser-attendance-other',day:'چهارشنبه',name:'Synthetic second-day section'},
+  ];
+  for (const {id,day,name} of attendanceCourses) {
+    data.courses.push({...template,id,name,code:id,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
+      groupCode:id,instructor:'Synthetic attendance teacher',dayOfWeek:day,startTime:'10:00',endTime:'11:00',
+      capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
+  const offGridCourses=[
+    {id:'browser-offgrid-early',name:'Synthetic early class',day:'شنبه',start:'06:45',end:'09:00'},
+    {id:'browser-offgrid-invalid',name:'Synthetic invalid class interval',day:'جمعه',start:'12:00',end:'10:00'},
+    {id:'browser-offgrid-missing',name:'Synthetic incomplete class interval',day:'دوشنبه',start:'15:45',end:''},
+  ];
+  for (const {id,name,day,start,end} of offGridCourses) {
+    data.courses.push({...template,id,name,code:id,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
+      groupCode:id,instructor:'Synthetic timetable teacher',dayOfWeek:day,startTime:start,endTime:end,
+      capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
+  const examCases=[
+    ['verified','Verified start QA','شنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰'],
+    ['reversed','Reversed range QA','یکشنبه','2026-04-10 09:00 - 08:59'],
+    ['equal','Equal range QA','دوشنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰'],
+    ['confirmed','Confirmed overlap QA','چهارشنبه','2026-04-10 09:00 - 10:00'],
+  ];
+  const examOfferingId=suffix=>'off-browser-exam-'+suffix;
+  for(const [suffix,name,dayOfWeek,examDate] of examCases){
+    const id='browser-exam-'+suffix;
+    data.courses.push({...template,id,name,code:id,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    data.courseOfferings.push({id:examOfferingId(suffix),termId,campusId:chart.campusId,courseId:id,
+      groupCode:suffix,instructor:'Synthetic QA',dayOfWeek,startTime:'08:00',endTime:'09:00',examDate,
+      capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
   const accounts=[
     {id:'browser-demand-first',mobile:'09999999991',name:'Synthetic student one',roles:['student']},
     {id:'browser-demand-second',mobile:'09999999992',name:'Synthetic student two',roles:['student']},
@@ -142,6 +199,11 @@ try{
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
     data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
   }
+  const fixtureTime=new Date().toISOString();
+  data.demandSurveys.push({...scope,id:unavailableDraftId,title:unavailableTitle,status:'DRAFT',
+    description:'Synthetic repair fixture',targetTermId:ambiguousTermId,curriculumId:chart.id,
+    entryYearIds:[chart.entryYearId],trackIds:[],courseIds:[courseId],recommendedMinimumByCourse:{},
+    questions:[],createdBy:'browser-demand-manager',createdAt:fixtureTime,updatedAt:fixtureTime});
   await writeFile(file,JSON.stringify(data),{mode:0o600});
   env.DARSCHYN_REQUIRE_EXISTING_DB='true';
   await start();
@@ -183,7 +245,74 @@ try{
   const profile={...scope,currentTermId:termId,isTrackSelected:false,desiredTrackIds:[]};
   await api(first.token,'/api/student/profile',200,'PUT',profile);
   await api(second.token,'/api/student/profile',200,'PUT',{...profile,isTrackSelected:true,selectedTrackId:trackId});
-  await api(other.token,'/api/student/profile',200,'PUT',{...profile,entryYearId:preflightYear.id});
+  stage='new student saves explicitly selected academic scope';
+  const studentProfile='/api/student/profile';
+  const editProfile=(page)=>page.getByRole('button',{name:'پروندهٔ تحصیلی',exact:true});
+  const profileDialog=(page)=>page.getByRole('dialog',{name:'تنظیمات پروندهٔ تحصیلی',exact:true});
+  const closeProfile=(dialog)=>dialog.getByRole('button',{name:'بستن تنظیمات پروندهٔ تحصیلی',exact:true});
+  assert.equal((await api(other.token,studentProfile)).profile,null);
+  await other.page.goto(origin+'/dashboard?tab=demand');
+  const firstProfileDialog=profileDialog(other.page);
+  await editProfile(other.page).click();
+  await firstProfileDialog.waitFor();
+  await firstProfileDialog.locator('#selectProfileCampus').selectOption(scope.campusId);
+  await firstProfileDialog.locator('#selectProfileDegree').selectOption(scope.degreeLevelId);
+  await firstProfileDialog.locator('#selectProfileMajor').selectOption(scope.majorId);
+  await firstProfileDialog.locator('#selectProfileEntryYear').selectOption(preflightYear.id);
+  await firstProfileDialog.locator('#selectProfileCurrentTerm').selectOption(termId);
+  const createdProfile=other.page.waitForResponse(r=>new URL(r.url()).pathname===studentProfile&&r.request().method()==='PUT',{timeout:6000});
+  await firstProfileDialog.locator('#btnSaveAcademicProfile').click();
+  assert.equal((await createdProfile).status(),200);
+  await firstProfileDialog.waitFor({state:'hidden'});
+  const persistedProfile=(await api(other.token,studentProfile)).profile;
+  assert.equal(persistedProfile.universityId,scope.universityId);
+  assert.equal(persistedProfile.campusId,scope.campusId);
+  assert.equal(persistedProfile.majorId,scope.majorId);
+  assert.equal(persistedProfile.entryYearId,preflightYear.id);
+  assert.equal(persistedProfile.currentTermId,termId);
+  pass('A new student can complete onboarding using the university of the selected campus');
+  stage='a failed profile read cannot appear to be first-time setup';
+  const profileRead=first.page.waitForResponse(r=>new URL(r.url()).pathname===studentProfile&&r.request().method()==='GET');
+  await first.page.goto(origin+'/dashboard?tab=demand');
+  assert.equal((await profileRead).status(),200);
+  let profileFailed=true,profileWrites=0;
+  const pathMatcher=url=>url.origin===origin&&url.pathname===studentProfile;
+  const profileRoute=route=>{
+    if(route.request().method()==='PUT')profileWrites++;
+    if(profileFailed&&route.request().method()==='GET')
+      return route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable profile'}});
+    return route.fallback();
+  };
+  await first.page.route(pathMatcher,profileRoute);
+  await editProfile(first.page).click();
+  const existingProfileDialog=profileDialog(first.page);
+  const retryProfile=existingProfileDialog.getByRole('button',{name:'تلاش دوباره برای دریافت پرونده',exact:true});
+  await retryProfile.waitFor({timeout:5000});
+  assert.equal(await existingProfileDialog.locator('#btnSaveAcademicProfile').count(),0);
+  assert.equal(await existingProfileDialog.locator('#selectProfileCampus').count(),0);
+  profileFailed=false;
+  await retryProfile.click();
+  const loadedCampus=existingProfileDialog.locator('#selectProfileCampus');
+  await loadedCampus.waitFor();
+  assert.equal(await loadedCampus.inputValue(),scope.campusId);
+  assert.equal(await existingProfileDialog.locator('#selectProfileMajor').inputValue(),scope.majorId);
+  assert.equal(await existingProfileDialog.locator('#selectProfileEntryYear').inputValue(),scope.entryYearId);
+  assert.equal(profileWrites,0);
+  await closeProfile(existingProfileDialog).click();
+  const metaMatcher=url=>url.origin===origin&&url.pathname==='/api/academic/all-meta';
+  const unavailableMeta=route=>route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable catalogue'}});
+  await first.page.route(metaMatcher,unavailableMeta);
+  await editProfile(first.page).click();
+  await retryProfile.waitFor({timeout:5000});
+  assert.equal(await existingProfileDialog.locator('#btnSaveAcademicProfile').count(),0);
+  await first.page.unroute(metaMatcher,unavailableMeta);
+  await retryProfile.click();
+  await loadedCampus.waitFor();
+  assert.equal(await loadedCampus.inputValue(),scope.campusId);
+  assert.equal(profileWrites,0);
+  await closeProfile(existingProfileDialog).click();
+  await first.page.unroute(pathMatcher,profileRoute);
+  pass('Either prerequisite read failure blocks editing until the existing profile and catalogue are verified');
   const title='Synthetic demand acceptance';
   const startsAt='2020-03-08T06:59:12.345Z',endsAt='2099-12-10T12:00:23.456Z';
   const draft=await api(manager.token,'/api/demand/surveys',201,'POST',{...scope,entryYearId:undefined,
@@ -193,6 +322,148 @@ try{
   const endpoint='/api/demand/surveys/'+encodeURIComponent(draft.id);
   for(const student of [first,second,other])assert(!(await api(student.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
   pass('Draft hidden from every student');
+  stage='saved schedule survives an unavailable post-write analysis';
+  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+  await api(first.token,'/api/student/plan',200,'PUT',{selectedOfferingIds:[plannerOfferingId]});
+  await first.page.goto(origin+'/dashboard?tab=offerings');
+  await first.page.getByRole('heading',{name:plannerCourseName,exact:true}).waitFor();
+  const removeOffering=first.page.getByRole('button',{name:'حذف از برنامه',exact:true});
+  await removeOffering.waitFor();
+  let evaluationReads=0,writes=0;
+  const countPlannerWrite=request=>{
+    if(new URL(request.url()).pathname==='/api/student/plan/select'&&request.method()==='POST')writes++;
+  };
+  first.page.on('request',countPlannerWrite);
+  await first.page.route('**/api/eligibility/evaluate',async route=>{
+    evaluationReads++;
+    if(evaluationReads===1)await route.fulfill({status:503,json:{success:false,error:'Synthetic analysis unavailable'}});
+    else await route.continue();
+  });
+  const successfulRemoval=first.page.waitForResponse(r=>new URL(r.url()).pathname==='/api/student/plan/select');
+  await removeOffering.click();
+  assert.equal((await successfulRemoval).status(),200);
+  await first.page.getByRole('alert').filter({hasText:'Synthetic analysis unavailable'}).waitFor();
+  assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,[]);
+  assert.equal(await first.page.getByText(plannerCourseName,{exact:true}).count(),0,'Older actionable eligibility must not appear after analysis fails');
+  await first.page.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await first.page.getByText(plannerCourseName,{exact:true}).waitFor();
+  assert.equal(await first.page.getByRole('alert').filter({hasText:'Synthetic analysis unavailable'}).count(),0);
+  assert.equal(writes,1,'Retry must not repeat the committed plan write');
+  assert.equal(evaluationReads,2);
+  assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,[]);
+  first.page.off('request',countPlannerWrite);
+  await first.page.unroute('**/api/eligibility/evaluate');
+  pass('A failed post-save analysis cannot expose stale course actions or replay the saved change');
+  stage='wishlist save stays exclusive across two student workspaces';
+  await first.page.goto(origin+'/dashboard?tab=wishlist');
+  const firstCourseButton=first.page.getByRole('button',{name:'افزودن '+plannerCourseName+' به سبد',exact:true});
+  await firstCourseButton.waitFor();
+  stage='wishlist lookup handles course names and codes from different keyboards';
+  const verifyWishlistSearch=async()=>{
+    const search=first.page.getByRole('textbox',{name:'جست‌وجوی درس برای سبد',exact:true});
+    const addButtons=first.page.getByRole('button',{name:/^افزودن .+ به سبد$/});
+    for(const query of ['كيفيت سنجي','کیفیت‌سنجی','qa-plan-۰۱','QA-PLAN-٠١','QA-PLAN-01']){
+      await search.fill(query);
+      await firstCourseButton.waitFor({timeout:3500});
+      assert.equal(await addButtons.count(),1,'Only the matching course is shown');
+    }
+    await search.fill('QA-PLAN-99');
+    assert.equal(await addButtons.count(),0,'An unmatched code must not pick a different course');
+    await search.clear();
+  };
+  await verifyWishlistSearch();
+  let openWishlistWrite=()=>{};
+  const gate=new Promise(resolve=>{openWishlistWrite=resolve});
+  const wishlistBodies=[];
+  await first.page.route('**/api/student/wishlist',async route=>{
+    if(route.request().method()==='PUT'){
+      wishlistBodies.push(route.request().postDataJSON().courseIds);
+      if(wishlistBodies.length===1)await gate;
+    }
+    await route.continue();
+  });
+  const firstWrite=first.page.waitForRequest(r=>new URL(r.url()).pathname==='/api/student/wishlist'&&r.method()==='PUT');
+  const wishlistUrl='/api/student/wishlist';
+  const firstSaved=first.page.waitForResponse(r=>new URL(r.url()).pathname===wishlistUrl&&r.request().method()==='PUT');
+  await firstCourseButton.click();
+  await firstWrite;
+  const registrationNav=mode==='mobile'
+    ? first.page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}).getByRole('button',{name:'صف ثبت',exact:true})
+    : first.page.getByRole('button',{name:'انتخاب و صف ثبت',exact:true});
+  try {
+    await registrationNav.click();
+    await first.page.waitForURL(/tab=registration/);
+    await verifyWishlistSearch();
+    pass('Both wishlist searches match Persian names and code digits without changing the saved plan');
+    const secondCourseButton=first.page.getByRole('button',{name:'افزودن '+template.name+' به سبد',exact:true});
+    await secondCourseButton.waitFor();
+    assert.equal(await secondCourseButton.isDisabled(),true,'A second workspace must not write a stale wishlist snapshot');
+    assert.deepEqual((await api(first.token,'/api/student/plan')).wishlistCourseIds??[],[]);
+    openWishlistWrite();
+    assert.equal((await firstSaved).status(),200);
+    await first.page.getByRole('button',{name:/حذف Synthetic planner recovery course/}).waitFor();
+    const secondSaved=first.page.waitForResponse(r=>new URL(r.url()).pathname===wishlistUrl&&r.request().method()==='PUT');
+    await secondCourseButton.click();
+    assert.equal((await secondSaved).status(),200);
+    assert.deepEqual(wishlistBodies,[[plannerCourseId],[plannerCourseId,courseId]]);
+    assert.deepEqual((await api(first.token,'/api/student/plan')).wishlistCourseIds,[plannerCourseId,courseId]);
+  } finally {
+    openWishlistWrite();
+    await firstSaved.catch(()=>undefined);
+    await first.page.unroute('**/api/student/wishlist');
+  }
+  stage='wishlist catalog retry is read-only and keeps saved choices';
+  const catalogMatcher='**/api/student/wishlist/catalog';
+  let catalogReads=0,wishlistWrites=0,catalogMode='unavailable';
+  const countWishlistWrites=request=>{
+    if(new URL(request.url()).pathname===wishlistUrl&&request.method()==='PUT')wishlistWrites++;
+  };
+  first.page.on('request',countWishlistWrites);
+  await first.page.route(catalogMatcher,async route=>{
+    catalogReads++;
+    if(catalogMode==='unavailable')await route.fulfill({status:503,json:{success:false,error:'Synthetic chart unavailable'}});
+    else if(catalogMode==='incomplete')await route.fulfill({status:200,json:{success:true,data:[null]}});
+    else if(catalogMode==='duplicate'){
+      const duplicate={id:courseId,name:template.name,code:'QA-42',units:3,category:'MAJOR'};
+      await route.fulfill({status:200,json:{success:true,data:[duplicate,{...duplicate,units:1}]}});
+    }else await route.continue();
+  });
+  await first.page.goto(origin+'/dashboard?tab=wishlist');
+  await first.page.getByRole('alert').filter({hasText:'Synthetic chart unavailable'}).waitFor();
+  const failedReads=catalogReads;
+  assert(failedReads>0);
+  const catalogRecovery=first.page.getByRole('button',{name:'دریافت دوباره درس‌های چارت',exact:true});
+  const invalidCatalog=first.page.getByRole('alert').filter({hasText:'فهرست درس‌های چارت ناقص یا ناسازگار است.'});
+  const partialDashboard=first.page.getByRole('heading',{name:'درس‌های قابل افزودن به سبد',exact:true});
+  for(const mode of ['incomplete','duplicate']){
+    const readsBefore=catalogReads;
+    catalogMode=mode;
+    const catalogResponse=first.page.waitForResponse(r=>new URL(r.url()).pathname==='/api/student/wishlist/catalog');
+    await catalogRecovery.click();
+    assert.equal((await catalogResponse).status(),200);
+    await invalidCatalog.waitFor({timeout:5000});
+    assert.equal(catalogReads,readsBefore+1);
+    assert.equal(await partialDashboard.isVisible(),true);
+    assert.equal(await first.page.getByText('۲ درس ذخیره‌شده',{exact:true}).isVisible(),true);
+    assert.equal(await first.page.getByRole('button',{name:'پاک‌کردن موارد نامعتبر',exact:true}).count(),0);
+    assert.equal(await first.page.getByRole('button',{name:/حذف Synthetic planner recovery course/}).count(),0);
+    assert.equal(await first.page.getByText('درسی با این نام پیدا نشد یا همه به سبد افزوده شده‌اند.',{exact:true}).count(),0);
+    assert.deepEqual((await api(first.token,'/api/student/plan')).wishlistCourseIds,[plannerCourseId,courseId]);
+  }
+  catalogMode='valid';
+  assert.equal(await first.page.getByRole('button',{name:/حذف Synthetic planner recovery course/}).count(),0);
+  await first.page.getByRole('button',{name:'دریافت دوباره درس‌های چارت',exact:true}).click();
+  await first.page.getByRole('button',{name:/حذف Synthetic planner recovery course/}).waitFor();
+  await first.page.getByRole('button',{name:'حذف '+template.name+' از سبد',exact:true}).waitFor();
+  assert.equal(await first.page.getByRole('alert').filter({hasText:'Synthetic chart unavailable'}).count(),0);
+  assert.equal(catalogReads,failedReads+3);
+  assert.equal(wishlistWrites,0);
+  assert.deepEqual((await api(first.token,'/api/student/plan')).wishlistCourseIds,[plannerCourseId,courseId]);
+  first.page.off('request',countWishlistWrites);
+  await first.page.unroute(catalogMatcher);
+  pass('A wishlist reload rejects incomplete and duplicate catalog rows without losing choices or writing a plan');
+  await api(first.token,wishlistUrl,200,'PUT',{courseIds:[]});
+  pass('Switching student workspaces during a wish-list save cannot overwrite a pending choice');
   stage='scoped manager opens real form';
   const admin=manager.page;
   await admin.goto(origin+'/admin?tab=demand');
@@ -207,6 +478,15 @@ try{
   for(const [index,value] of [scope.universityId,scope.campusId,scope.degreeLevelId,scope.majorId].entries())
     await scopeInputs.nth(index).selectOption(value);
   const preview=createSection.getByRole('region',{name:'پیش‌نمایش چارت ورودی‌ها',exact:true});
+  let failDraftList=true;
+  const draftListPattern='**/api/demand/multi-cohort-drafts?*';
+  const listRequests=[];
+  await admin.route(draftListPattern,async route=>{
+    const method=route.request().method();
+    listRequests.push(method);
+    if(failDraftList&&method==='GET')await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({success:false,error:'Synthetic saved draft list unavailable'})});
+    else await route.continue();
+  });
   const previewRequest=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/audience-preview');
   await preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true}).click();
   assert.equal((await previewRequest).status(),200);
@@ -249,6 +529,25 @@ try{
   await validate.click();
   await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Synthetic saved cohort plan');
+  stage='saved multi-cohort list retries without losing the current unsaved plan';
+  const savedListRetry=preflight.getByRole('button',{name:'تلاش دوباره برای فهرست طرح‌ها',exact:true});
+  await savedListRetry.waitFor({timeout:5000});
+  assert.equal(await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).count(),0);
+  assert.equal(await preflight.getByText('طرح ذخیره‌شده‌ای در این حوزه و نیمسال نیست.',{exact:true}).count(),0);
+  const retryResponse=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-drafts'&&r.request().method()==='GET');
+  const readsBeforeRetry=listRequests.length;
+  assert(readsBeforeRetry>=1&&listRequests.every(method=>method==='GET'));
+  failDraftList=false;
+  await savedListRetry.click();
+  assert.equal((await retryResponse).status(),200);
+  await preflight.getByText('طرح ذخیره‌شده‌ای در این حوزه و نیمسال نیست.',{exact:true}).waitFor();
+  assert.deepEqual(listRequests.slice(readsBeforeRetry),['GET']);
+  assert.equal(await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).inputValue(),'Synthetic saved cohort plan');
+  assert.equal(await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'2');
+  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'6');
+  assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
+  await admin.unroute(draftListPattern);
+  pass('A failed saved-plan list reloads without replaying writes, losing inputs or inventing empty results');
   const savePlanResponse=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-drafts'&&r.request().method()==='POST');
   await preflight.getByRole('button',{name:'ذخیره طرح چندورودی',exact:true}).click();
   const savedPlanResponse=await savePlanResponse;
@@ -280,14 +579,82 @@ try{
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Synthetic saved cohort plan');
   assert.equal(await createGroupButton.isEnabled(),true);
   stage='atomically materialize the saved plan';
-  const groupCreateResponse=await api(manager.token,'/api/demand/multi-cohort-drafts/'+savedPlan.id+'/create-group',201,'POST',{expectedRevision:2});
+  const createdPromise=admin.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/create-group'));
+  await createGroupButton.click();
+  const created=await createdPromise;
+  assert.equal(created.status(),201);
+  const groupCreateResponse=(await created.json()).data;
   assert.equal(groupCreateResponse.status,'DRAFT');assert.equal(groupCreateResponse.surveys.length,2);
   const groupId=groupCreateResponse.id;
+  stage='keep the group editor open after creation';
+  const openGroup=preflight.getByRole('button',{name:'بازکردن همهٔ ورودی‌ها برای دانشجویان',exact:true});
+  await openGroup.waitFor({timeout:4000});
   stage='group member cannot independently open';
   await api(manager.token,'/api/demand/surveys/'+groupCreateResponse.surveys[0].id+'/status',409,'PUT',{status:'OPEN'});
-  stage='atomically open group';
-  const openedGroup=await api(manager.token,'/api/demand/multi-cohort-groups/'+groupId+'/status',200,'PUT',{status:'OPEN'});
-  assert.equal(openedGroup.status,'OPEN');
+  stage='atomically open group through the same still-open editor';
+  const openedPromise=admin.waitForResponse(r=>r.request().method()==='PUT'&&new URL(r.url()).pathname==='/api/demand/multi-cohort-groups/'+groupId+'/status');
+  await openGroup.click();
+  const opened=await openedPromise;
+  assert.equal(opened.status(),200);
+  assert.equal((await opened.json()).data.status,'OPEN');
+  await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).waitFor({timeout:4000});
+  pass('Group stays in the same editor after create and open');
+  stage='retry a failed group lookup without reissuing a group mutation';
+  const groupPath='/api/demand/multi-cohort-groups/'+groupId;
+  const groupRoute=origin+groupPath;
+  const retryGroupRead=preflight.getByRole('button',{name:'تلاش دوباره برای وضعیت گروه فرم‌ها',exact:true});
+  await admin.route(groupRoute,route=>route.fulfill({status:503,contentType:'application/json',
+    body:JSON.stringify({success:false,error:'Synthetic group read unavailable'})}),{times:1});
+  await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
+  await retryGroupRead.waitFor({timeout:5000});
+  assert.equal(await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).count(),0);
+  assert.equal(await preflight.getByRole('button',{name:'شروع طرح جدید',exact:true}).isEnabled(),true);
+  const postRetryMethods=[];
+  const captureRetryMethods=r=>{
+    const routePath=new URL(r.url()).pathname;
+    if(routePath.startsWith('/api/demand/multi-cohort-'))postRetryMethods.push([r.method(),routePath]);
+  };
+  admin.on('request',captureRetryMethods);
+  const currentGroupRead=admin.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===groupPath);
+  await retryGroupRead.click();
+  const recoveredGroup=await currentGroupRead;
+  assert.equal(recoveredGroup.status(),200);
+  assert.equal((await recoveredGroup.json()).data.id,groupId);
+  await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).waitFor();
+  assert.equal(await retryGroupRead.count(),0);
+  admin.off('request',captureRetryMethods);
+  assert.deepEqual(postRetryMethods,[['GET',groupPath]],'Recover state with one read and no write');
+  pass('Failed group lookup remains non-actionable and can recover the same group without replaying a mutation');
+  stage='discard a delayed group retry when starting a new plan';
+  await admin.route(groupRoute,route=>route.fulfill({status:503,contentType:'application/json',
+    body:JSON.stringify({success:false,error:'Synthetic second group read unavailable'})}),{times:1});
+  await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
+  await retryGroupRead.waitFor();
+  let releaseRead, observedRead, finishedRead;
+  const readGate=new Promise(resolve=>{releaseRead=resolve;});
+  const readObserved=new Promise(resolve=>{observedRead=resolve;});
+  const readFinished=new Promise(resolve=>{finishedRead=resolve;});
+  await admin.route(groupRoute,async route=>{
+    try {
+      const actual=await route.fetch();
+      observedRead(actual.status());
+      await readGate;
+      try { await route.fulfill({response:actual}); }
+      catch { /* The browser may have already cancelled the superseded GET. */ }
+    } finally { finishedRead(); }
+  },{times:1});
+  try {
+    await retryGroupRead.click();
+    assert.equal(await Promise.race([readObserved,delay(5000).then(()=>null)]),200);
+    await preflight.getByRole('button',{name:'شروع طرح جدید',exact:true}).click();
+    releaseRead();
+    await readFinished;
+    await delay(250);
+    assert.equal(await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).count(),0,
+      'A delayed response must not restore lifecycle actions for a cleared plan');
+    assert.equal((await api(manager.token,groupPath)).status,'OPEN','Resetting the editor must not mutate the real group');
+  } finally { releaseRead(); }
+  pass('A stale explicit group retry cannot restore actions after starting a new plan');
   stage='project exact cohort and track forms';
   const firstStudentSurveys=await api(first.token,'/api/demand/surveys?view=student');
   const secondStudentSurveys=await api(second.token,'/api/demand/surveys?view=student');
@@ -341,6 +708,151 @@ try{
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
   assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
   pass('Authorized manager previews active cohort charts without creating or publishing a survey');
+  stage='manager retries the selected chart without resetting a new survey';
+  await createSection.getByRole('combobox',{name:'سال ورود',exact:true}).selectOption(chart.entryYearId);
+  const createChart=createSection.getByRole('combobox',{name:'چارت همین رشته، مقطع و ورودی',exact:true});
+  if(await createChart.inputValue()===chart.id)await createChart.selectOption('');
+  const createChartPath='/api/curriculum/'+encodeURIComponent(chart.id)+'/full';
+  const createChartMatch=url=>url.origin===origin&&url.pathname===createChartPath;
+  let createChartReads=0,wizardWrites=0,createChartResponse='unavailable';
+  const countWizardWrites=request=>{
+    if(new URL(request.url()).pathname==='/api/demand/surveys'&&request.method()==='POST')wizardWrites++;
+  };
+  admin.on('request',countWizardWrites);
+  await admin.route(createChartMatch,async route=>{
+    createChartReads++;
+    if(createChartResponse==='unavailable'){
+      return route.fulfill({status:503,json:{success:false,error:'Synthetic new survey chart unavailable'}});
+    }
+    if(createChartResponse==='wrong-chart'){
+      const response=await route.fetch();
+      const body=await response.json();
+      assert.equal(body.data.curriculum.id,chart.id);
+      return route.fulfill({response,json:{...body,data:{...body.data,
+        curriculum:{...body.data.curriculum,id:preflightChart.id}}}});
+    }
+    return route.continue();
+  });
+  const createDescription=createSection.getByRole('textbox',{name:'توضیحات و اطلاعیه',exact:true});
+  const oldCreateDescription=await createDescription.inputValue();
+  const typedCreateDescription='Synthetic unsaved survey guidance';
+  await createDescription.fill(typedCreateDescription);
+  const beforeRetrySurveys=(await api(manager.token,'/api/demand/surveys')).map(item=>item.id).sort();
+  await createChart.selectOption(chart.id);
+  await admin.getByText('Synthetic new survey chart unavailable',{exact:true}).waitFor();
+  const createSearch=createSection.getByRole('searchbox',{name:'جستجوی درس‌های چارت'});
+  const creationElective=createSection.getByRole('checkbox',{name:new RegExp(electiveName)});
+  assert.equal(await createSearch.isDisabled(),true);
+  assert.equal(await createSection.getByRole('button',{name:'ساخت نیازسنجی مستقل برای همین ورودی',exact:true}).isDisabled(),true);
+  const failedCreationReads=createChartReads;
+  assert(failedCreationReads>0);
+  const retryChart=createSection.getByRole('button',{name:'دریافت دوباره درس‌های چارت',exact:true});
+  createChartResponse='wrong-chart';
+  await retryChart.click({timeout:4000});
+  await admin.getByText('پاسخ دریافتی مربوط به چارت انتخاب‌شده نیست؛ دوباره تلاش کن.',{exact:true}).waitFor({timeout:5000});
+  assert.equal(await createSearch.isDisabled(),true);
+  assert.equal(await creationElective.count(),0);
+  assert.equal(await createDescription.inputValue(),typedCreateDescription);
+  assert.equal(await createChart.inputValue(),chart.id);
+  createChartResponse='correct-chart';
+  await retryChart.click({timeout:4000});
+  await creationElective.waitFor();
+  assert.equal(await createSearch.isEnabled(),true);
+  assert.equal(await createChart.inputValue(),chart.id);
+  assert.equal(await createDescription.inputValue(),typedCreateDescription);
+  assert.equal(await admin.getByText('Synthetic new survey chart unavailable',{exact:true}).count(),0);
+  assert.equal(createChartReads,failedCreationReads+2);
+  assert.equal(wizardWrites,0);
+  assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(item=>item.id).sort(),beforeRetrySurveys);
+  await createDescription.fill(oldCreateDescription);
+  admin.off('request',countWizardWrites);
+  await admin.unroute(createChartMatch);
+  pass('New demand survey reloads the same chart without discarding fields or creating a draft');
+  stage='find a chart course across keyboard conventions';
+  const previousCreateSelection=await creationElective.isChecked();
+  for(const query of ['كامپيوتر','qa-۴۲','QA-٤٢']){
+    await createSearch.fill(query);
+    await creationElective.waitFor({timeout:4000});
+    assert.equal(await creationElective.isChecked(),previousCreateSelection);
+  }
+  await createSearch.fill('no-matching-course-1337');
+  await createSection.getByText('در درس‌های قابل انتخاب نتیجه‌ای پیدا نشد.',{exact:true}).waitFor();
+  assert.equal(await creationElective.count(),0);
+  await createSearch.fill('');
+  await creationElective.waitFor();
+  stage='manager chooses unambiguous target terms';
+  const newTerm=createSection.getByRole('combobox',{name:'نیمسال هدف',exact:true});
+  assert.equal(await newTerm.locator(`option[value="${ambiguousTermId}"]`).count(),0);
+  assert.equal(await newTerm.inputValue(),termId);
+  await admin.getByRole('button',{name:new RegExp(unavailableTitle)}).click();
+  stage='manager retries the draft chart without dropping unsaved edits';
+  const editCatalogPath='/api/curriculum/'+encodeURIComponent(chart.id)+'/full';
+  const editCatalogMatch=url=>url.origin===origin&&url.pathname===editCatalogPath;
+  const draftWritePath='/api/demand/surveys/'+unavailableDraftId+'/draft';
+  let editCatalogReads=0,draftWrites=0,editCatalogUnavailable=true;
+  const detectDraftWrite=request=>{
+    if(new URL(request.url()).pathname===draftWritePath&&request.method()==='PUT')draftWrites++;
+  };
+  admin.on('request',detectDraftWrite);
+  await admin.route(editCatalogMatch,async route=>{
+    editCatalogReads++;
+    if(editCatalogUnavailable)await route.fulfill({status:503,json:{success:false,error:'Synthetic draft chart unavailable'}});
+    else await route.continue();
+  });
+  await admin.getByRole('button',{name:'ویرایش سؤال‌ها و زمان‌بندی پیش‌نویس',exact:true}).click();
+  const termEditor=admin.getByRole('region',{name:'ویرایش امن فرم پیش‌نویس',exact:true});
+  const editTerm=termEditor.getByRole('combobox',{name:'نیمسال مورد نیازسنجی',exact:true});
+  const saveTerm=termEditor.getByRole('button',{name:'ذخیره تغییرات پیش‌نویس',exact:true});
+  const draftDescription=termEditor.getByRole('textbox',{name:'راهنمای فرم',exact:true});
+  await termEditor.getByText('Synthetic draft chart unavailable',{exact:true}).waitFor();
+  assert.equal(await editTerm.locator(`option[value="${ambiguousTermId}"]`).count(),0);
+  assert.equal(await editTerm.inputValue(),'');
+  await editTerm.selectOption(termId);
+  assert.equal(await saveTerm.isDisabled(),true,'A valid term must not enable saving against an unverified chart');
+  const oldDescription=await draftDescription.inputValue();
+  const unsavedDescription='Synthetic unsaved instructions';
+  await draftDescription.fill(unsavedDescription);
+  const failedEditReads=editCatalogReads;
+  assert(failedEditReads>0);
+  editCatalogUnavailable=false;
+  await termEditor.getByRole('button',{name:'دریافت دوباره درس‌های چارت',exact:true}).click({timeout:4000});
+  await termEditor.getByRole('checkbox',{name:new RegExp(electiveName)}).waitFor();
+  assert.equal(editCatalogReads,failedEditReads+1);
+  assert.equal(draftWrites,0);
+  assert.equal(await draftDescription.inputValue(),unsavedDescription);
+  assert.equal(await editTerm.inputValue(),termId);
+  assert.equal(await saveTerm.isEnabled(),true,'Saving is available only after the chart is verified');
+  const persistedDraft=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===unavailableDraftId);
+  assert.equal(persistedDraft.description,oldDescription);
+  assert.equal(persistedDraft.targetTermId,ambiguousTermId);
+  await draftDescription.fill(oldDescription);
+  admin.off('request',detectDraftWrite);
+  await admin.unroute(editCatalogMatch);
+  pass('A manager can retry a failed chart read in place without saving or losing draft edits');
+  stage='find an existing draft course across keyboard conventions';
+  const draftSearch=termEditor.getByRole('searchbox',{name:'جستجوی دروس پیش‌نویس'});
+  const draftElective=termEditor.getByRole('checkbox',{name:new RegExp(electiveName)});
+  const previousDraftSelection=await draftElective.isChecked();
+  for(const query of ['كامپيوتر','qa-۴۲','QA-٤٢']){
+    await draftSearch.fill(query);
+    await draftElective.waitFor({timeout:4000});
+    assert.equal(await draftElective.isChecked(),previousDraftSelection);
+  }
+  await draftSearch.fill('no-matching-course-1337');
+  await termEditor.getByText('در درس‌های قابل انتخاب نتیجه‌ای پیدا نشد.',{exact:true}).waitFor();
+  assert.equal(await draftElective.count(),0);
+  await draftSearch.fill('');
+  await draftElective.waitFor();
+  pass('Demand create and draft search normalize keyboard variants without changing selection');
+  stage='manager repairs an ambiguous target term';
+  const repairPromise=admin.waitForResponse(r=>new URL(r.url()).pathname===`/api/demand/surveys/${unavailableDraftId}/draft`&&r.request().method()==='PUT');
+  await saveTerm.click();
+  const repaired=await repairPromise;
+  assert.equal(repaired.status(),200);
+  assert.equal((await repaired.json()).data.targetTermId,termId);
+  await termEditor.waitFor({state:'hidden'});
+  pass('Ambiguous target terms are excluded, and a draft can be repaired without guessing a replacement');
+
   stage='manager selects draft';
   await admin.getByRole('button',{name:new RegExp(title)}).click();
   stage='manager draft response window roundtrip';
@@ -381,12 +893,185 @@ try{
   assert.equal(cleared.saved.startsAt,undefined);
   assert.equal(cleared.saved.endsAt,changed.saved.endsAt);
   pass('Draft editor preserves exact untouched bounds, updates one bound and explicitly clears a bound');
+  stage='manager cannot reset or open an actively edited draft';
+  let activeDraftWrites=0,activeStatusWrites=0;
+  const countActiveWrites=request=>{
+    if(request.method()!=='PUT')return;
+    const pathname=new URL(request.url()).pathname;
+    if(pathname===endpoint+'/draft')activeDraftWrites++;
+    if(pathname===endpoint+'/status')activeStatusWrites++;
+  };
+  admin.on('request',countActiveWrites);
+  const editDraftButton=admin.getByRole('button',{name:'ویرایش سؤال‌ها و زمان‌بندی پیش‌نویس',exact:true});
+  const openDraftButton=admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true});
+  await editDraftButton.click();
+  const activeEditor=admin.getByRole('region',{name:'ویرایش امن فرم پیش‌نویس',exact:true});
+  const activeDescription=activeEditor.getByRole('textbox',{name:'راهنمای فرم',exact:true});
+  const finalDraftDescription='Synthetic final instructions before opening';
+  await activeDescription.fill(finalDraftDescription);
+  assert.equal(await editDraftButton.isDisabled(),true,'Reopening the current editor must not reset unsaved work');
+  assert.equal(await openDraftButton.isDisabled(),true,'An unsaved draft must not publish the older saved form');
+  await activeEditor.getByRole('status').filter({hasText:'برای بازکردن فرم'}).waitFor();
+  await editDraftButton.evaluate(button=>button.click());
+  await openDraftButton.evaluate(button=>button.click());
+  assert.equal(await activeDescription.inputValue(),finalDraftDescription);
+  assert.equal(activeDraftWrites,0);
+  assert.equal(activeStatusWrites,0);
+  const attemptSave=activeEditor.getByRole('button',{name:'ذخیره تغییرات پیش‌نویس',exact:true});
+  const matchDraftWrite=url=>url.origin===origin&&url.pathname===endpoint+'/draft';
+  await admin.route(matchDraftWrite,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic draft save unavailable'}}),{times:1});
+  await attemptSave.click();
+  await admin.getByText('Synthetic draft save unavailable',{exact:true}).waitFor();
+  assert.equal(await activeDescription.inputValue(),finalDraftDescription);
+  assert.equal(await openDraftButton.isDisabled(),true);
+  assert.equal(activeDraftWrites,1);
+  assert.equal(activeStatusWrites,0);
+  const draftSaved=admin.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/draft'&&r.request().method()==='PUT');
+  await attemptSave.click();
+  assert.equal((await draftSaved).status(),200);
+  await activeEditor.waitFor({state:'hidden'});
+  assert.equal(await openDraftButton.isEnabled(),true);
+  assert.equal(activeDraftWrites,2);
+  assert.equal(activeStatusWrites,0);
+  const reviewedDraft=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
+  assert.equal(reviewedDraft.description,finalDraftDescription);
+  assert.equal(reviewedDraft.status,'DRAFT');
+  admin.off('request',countActiveWrites);
+  pass('An open editor preserves unsaved draft instructions and requires an explicit save before publication');
   stage='manager opens draft';
   await admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).click();
   await admin.getByRole('button',{name:'بستن نیازسنجی',exact:true}).waitFor();
   assert(!(await api(other.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
   await api(other.token,endpoint+'/response',404,'PUT',{studentNumber:'1405000003',anticipatedGraduation:'NO',courseIds:[courseId],answers:{choice:'Morning'}});
   pass('Manager opens scoped form; other cohort cannot see or submit it');
+  stage='manager can share a confirmed demand form when clipboard access fails';
+  await admin.evaluate(()=>{
+    let count=0;
+    window.qaSharedLinks=[];
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async url=>{
+      window.qaSharedLinks.push(url);
+      if(++count===1)throw new DOMException('Synthetic clipboard denial','NotAllowedError');
+      if(count===2)await new Promise((_,reject)=>{window.qaDenyClipboard=()=>reject(new DOMException('Synthetic late denial','NotAllowedError'));});
+    }}});
+  });
+  const expectedShare=origin+'/dashboard?tab=demand&survey='+encodeURIComponent(draft.id);
+  const share=admin.getByRole('button',{name:'کپی لینک امن فرم برای دانشجویان',exact:true});
+  const shareField=admin.getByRole('textbox',{name:'لینک این فرم برای دانشجویان',exact:true});
+  const manualShare=admin.getByText('کپی خودکار انجام نشد؛ لینک را دستی کپی کنید.',{exact:true});
+  let shareWrites=0;
+  const onShareWrite=request=>{if(request.method()!=='GET'&&new URL(request.url()).pathname.startsWith('/api/demand/'))shareWrites++;};
+  admin.on('request',onShareWrite);
+  await share.focus();
+  await share.press('Enter');
+  await manualShare.waitFor({timeout:5000});
+  assert.equal(await shareField.inputValue(),expectedShare);
+  assert.equal(await shareField.evaluate(el=>el.readOnly && document.activeElement===el && el.selectionStart===0 && el.selectionEnd===el.value.length),true);
+  await share.click();
+  await admin.waitForFunction(()=>typeof window.qaDenyClipboard==='function');
+  await admin.getByRole('button',{name:new RegExp(unavailableTitle)}).click();
+  await admin.getByRole('heading',{name:unavailableTitle,exact:true}).waitFor();
+  await admin.evaluate(async()=>{
+    window.qaDenyClipboard();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+  assert.equal(await shareField.count(),0);
+  assert.equal(await manualShare.count(),0);
+  await admin.getByRole('button',{name:new RegExp(title)}).click();
+  await share.click();
+  await admin.getByText(/لینک ورود به همین فرم کپی شد/).waitFor();
+  assert.equal(await shareField.inputValue(),expectedShare);
+  assert.deepEqual(await admin.evaluate(()=>window.qaSharedLinks),[expectedShare,expectedShare,expectedShare]);
+  assert.equal(shareWrites,0);
+  admin.off('request',onShareWrite);
+  pass('A scoped manager can copy an exact invitation manually when clipboard access fails; late errors cannot relabel a different form');
+  {
+    stage='template use does not replace an in-progress manager draft without confirmation';
+    const createBuilder=admin.getByRole('region',{name:'تعریف نیازسنجی برای رشته و ورودی مستقل',exact:true});
+    const createTitle=createBuilder.getByRole('textbox',{name:'عنوان نیازسنجی',exact:true});
+    const createDescription=createBuilder.getByRole('textbox',{name:'توضیحات و اطلاعیه',exact:true});
+    const createStarts=createBuilder.locator('input[type=datetime-local]').first();
+    const reuse=admin.getByRole('button',{name:'استفاده از این فرم به‌عنوان الگو',exact:true});
+    const replaceTemplate=admin.getByRole('alertdialog',{name:'جایگزینی پیش‌نویس با الگو؟',exact:true});
+    const keepTemplate=replaceTemplate.getByRole('button',{name:'ادامهٔ ویرایش پیش‌نویس',exact:true});
+    let templateWrites=0;
+    const onTemplateWrite=request=>{
+      if(request.method()!=='GET'&&new URL(request.url()).pathname.startsWith('/api/demand/'))templateWrites++;
+    };
+    admin.on('request',onTemplateWrite);
+    await createTitle.fill('Unsaved manager draft');
+    await createDescription.fill('Unsaved details');
+    await createStarts.fill('2099-12-30T09:00');
+    await reuse.focus();
+    await reuse.press('Enter');
+    await keepTemplate.waitFor({timeout:5000});
+    assert.equal(await keepTemplate.evaluate(el=>document.activeElement===el),true);
+    await admin.keyboard.press('Escape');
+    await replaceTemplate.waitFor({state:'hidden'});
+    assert.equal(await reuse.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await createTitle.inputValue(),'Unsaved manager draft');
+    assert.equal(await createDescription.inputValue(),'Unsaved details');
+    assert.equal(await createStarts.inputValue(),'2099-12-30T09:00');
+    await reuse.click();
+    await replaceTemplate.getByRole('button',{name:'جایگزینی با الگو',exact:true}).click();
+    await replaceTemplate.waitFor({state:'hidden'});
+    assert.equal(await createTitle.inputValue(),title+' (نسخه جدید)');
+    assert.equal(await createTitle.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await createDescription.inputValue(),finalDraftDescription);
+    assert.equal(await createStarts.inputValue(),'');
+    assert.equal(templateWrites,0);
+    admin.off('request',onTemplateWrite);
+    pass('Copying a saved demand template preserves an unsaved draft until confirmation, with no writes');
+  }
+  stage='student demand list failure does not mean there are no forms';
+  const surveyPage=first.page;
+  const surveyListMatcher=url=>url.origin===origin&&url.pathname==='/api/demand/surveys'&&url.searchParams.get('view')==='student';
+  const surveyResponseMatcher=url=>url.origin===origin&&url.pathname===endpoint+'/response';
+  let failList=true,failDetail=true,surveyWrites=0;
+  const listRoute=route=>failList
+    ?route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable survey list'}})
+    :route.fallback();
+  const detailRoute=route=>{
+    if(route.request().method()==='PUT')surveyWrites++;
+    if(failDetail&&route.request().method()==='GET')
+      return route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable saved response'}});
+    return route.fallback();
+  };
+  await surveyPage.route(surveyListMatcher,listRoute);
+  await surveyPage.route(surveyResponseMatcher,detailRoute);
+  await surveyPage.goto(origin+'/dashboard?tab=demand');
+  const listFailure=surveyPage.getByRole('alert').filter({hasText:'Synthetic unavailable survey list'});
+  const detailFailure=surveyPage.getByRole('alert').filter({hasText:'Synthetic unavailable saved response'});
+  const refreshList=surveyPage.getByRole('button',{name:'به‌روزرسانی',exact:true});
+  const emptyList=surveyPage.getByText('فعلاً نیازسنجی قابل دسترسی وجود ندارد.',{exact:true});
+  await listFailure.waitFor();
+  assert.equal(await emptyList.count(),0,'An unavailable list is not a verified empty list');
+  failList=false;
+  await refreshList.click();
+  const surveyChoice=surveyPage.getByRole('button',{name:new RegExp(title)});
+  await surveyChoice.click();
+  await detailFailure.waitFor();
+  stage='student demand detail retry clears stale error and performs no write';
+  const responseSave=surveyPage.getByRole('button',{name:'ثبت/به‌روزرسانی درخواست‌ها',exact:true});
+  assert(await responseSave.isDisabled());
+  failDetail=false;
+  await surveyPage.getByRole('button',{name:'تلاش دوباره برای دریافت اطلاعات همین فرم',exact:true}).click();
+  await detailFailure.waitFor({state:'hidden',timeout:5000});
+  await surveyPage.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert.equal(surveyWrites,0);
+  stage='student demand failed refresh cannot keep a stale form editable';
+  failList=true;
+  await refreshList.click();
+  await listFailure.waitFor();
+  assert(await surveyChoice.isDisabled());
+  assert.equal(await responseSave.count(),0);
+  failList=false;
+  await refreshList.click();
+  await surveyChoice.waitFor();
+  await surveyPage.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert.equal(surveyWrites,0);
+  await surveyPage.unroute(surveyListMatcher,listRoute);
+  await surveyPage.unroute(surveyResponseMatcher,detailRoute);
+  pass('Failed and recovered demand reads never misrepresent availability or mutate a response');
   stage='signed-out student invitation';
   const invitation='/dashboard?tab=demand&survey='+encodeURIComponent(draft.id);
   const invited=await login(accounts[0],invitation);
@@ -482,6 +1167,30 @@ try{
   assert.equal(secondResponse.answers.choice,'Evening');
   await api(first.token,endpoint+'/report',403);
   pass('Independent student submissions and response ownership verified');
+  stage='an unanswered survey uses the current profile identifier, not the previous response';
+  const correctedNumber='1405000101';
+  const correctedResponse=await api(first.token,'/api/demand/surveys/'+alternate.id+'/response',200,'PUT',
+    {studentNumber:correctedNumber,anticipatedGraduation:'UNKNOWN',courseIds:[courseId],answers:{}});
+  assert.equal(correctedResponse.studentNumber,correctedNumber);
+  assert.equal((await api(first.token,'/api/student/profile')).profile.studentNumber,correctedNumber);
+  const unansweredTitle='Synthetic first response after correcting profile identifier';
+  const unanswered=await api(manager.token,'/api/demand/surveys',201,'POST',{...scope,entryYearId:undefined,
+    curriculumId:chart.id,entryYearIds:[chart.entryYearId],targetTermId:termId,title:unansweredTitle,
+    trackIds:[],courseIds:[courseId],recommendedMinimumByCourse:{[courseId]:2},questions:[]});
+  await api(manager.token,'/api/demand/surveys/'+unanswered.id+'/status',200,'PUT',{status:'OPEN'});
+  await studentPage(first);
+  await firstForm.getByRole('radio',{name:'Morning',exact:true}).waitFor();
+  assert.equal(await number.inputValue(),'1405000001','The existing response keeps its recorded identifier');
+  await first.page.getByRole('button',{name:new RegExp(unansweredTitle)}).click();
+  const unansweredForm=first.page.getByRole('heading',{name:unansweredTitle,exact:true}).locator('..');
+  await unansweredForm.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert.equal(await unansweredForm.getByPlaceholder('شماره دانشجویی خودت').inputValue(),correctedNumber);
+  assert.equal(await api(first.token,'/api/demand/surveys/'+unanswered.id+'/response'),null);
+  await first.page.getByRole('button',{name:new RegExp(title)}).click();
+  assert.equal(await confirmation.count(),0,'The automatic profile identifier is not an edit');
+  await firstForm.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+  assert.equal(await number.inputValue(),'1405000001');
+  pass('Historical identifiers remain on their response; unanswered forms use the latest confirmed profile identifier');
   stage='manager aggregate privacy and counts';
   async function verifyReport(count){
     await admin.reload({waitUntil:'domcontentloaded'});
@@ -501,6 +1210,187 @@ try{
   }
   await verifyReport(2);
   pass('Manager sees exact counts without personal export permission');
+  stage='same-form capacity assumptions survive report failure and refetch without stale results';
+  const capacityPlanner=admin.getByRole('region',{name:'برنامه‌ریزی ظرفیت گروه‌های درسی',exact:true});
+  const baseCapacity=capacityPlanner.getByLabel('ظرفیت هر گروه',{exact:true});
+  const uptake=capacityPlanner.getByLabel('درصد تبدیل تقاضا به ثبت‌نام',{exact:true});
+  const capacitySettings=capacityPlanner.locator('summary');
+  const overrideCapacity=capacityPlanner.getByRole('textbox',{name:/^ظرفیت اختصاصی /}).first();
+  const capacityResult=capacityPlanner.getByLabel('جدول سناریوی ظرفیت',{exact:true});
+  const reportUrl=origin+endpoint+'/report';
+  const demandChanges=[];
+  const trackDemandChanges=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/demand/')&&request.method()!=='GET')demandChanges.push(request.method());
+  };
+  admin.on('request',trackDemandChanges);
+  await baseCapacity.fill('۳۰');
+  await uptake.fill('۸۰');
+  await capacitySettings.click();
+  await overrideCapacity.fill('۱۵');
+  await capacityResult.waitFor();
+  await admin.route(reportUrl,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic report unavailable'})}),{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  const retryCapacityReport=admin.getByRole('button',{name:'تلاش دوباره برای دریافت اطلاعات همین فرم',exact:true});
+  await retryCapacityReport.waitFor();
+  assert.equal(await capacityResult.count(),0,'An unavailable report must not expose stale capacity results');
+  await retryCapacityReport.click();
+  await baseCapacity.waitFor();
+  assert.equal(await baseCapacity.inputValue(),'۳۰');
+  assert.equal(await uptake.inputValue(),'۸۰');
+  assert.equal(await overrideCapacity.inputValue(),'۱۵');
+  await capacityResult.waitFor();
+  await admin.getByRole('button',{name:new RegExp(alternateTitle)}).click();
+  await baseCapacity.waitFor();
+  assert.equal(await baseCapacity.inputValue(),'','Another cohort form must not receive the previous assumptions');
+  assert.equal(await capacityResult.count(),0);
+  await admin.getByRole('button',{name:new RegExp(title)}).click();
+  await baseCapacity.waitFor();
+  assert.equal(await baseCapacity.inputValue(),'','Returning from a different form starts a fresh scenario');
+  admin.off('request',trackDemandChanges);
+  assert.deepEqual(demandChanges,[],'Capacity assumptions and report retry are local or read-only');
+  pass('Capacity assumptions survive same-form report retry without stale results or cross-form carries');
+  stage='cross-form aggregate deduplicates participants and discards an obsolete request';
+  const termAggregate=admin.getByRole('region',{name:'گزارش تجمیعی نیازسنجی‌های هم‌نیمسال',exact:true});
+  const aggregateResult=termAggregate.getByTestId('demand-term-aggregate-result');
+  const aggregateRun=termAggregate.getByRole('button',{name:'محاسبه گزارش تجمیعی',exact:true});
+  const secondFormCheck=termAggregate.getByRole('checkbox',{name:new RegExp(alternateTitle)});
+  const otherFormCheck=termAggregate.getByRole('checkbox',{name:new RegExp(unansweredTitle)});
+  const aggregatePath=endpoint+'/aggregate', aggregateUrl=origin+aggregatePath;
+  const beforeAggregate=(await fixture()).demandResponses;
+  assert(await aggregateRun.isDisabled());
+  await secondFormCheck.check();
+  let releaseObsolete,oldResult,obsoleteFinished;
+  const holdObsolete=new Promise(resolve=>{releaseObsolete=resolve;});
+  const obsoleteReady=new Promise(resolve=>{oldResult=resolve;});
+  const obsoleteDone=new Promise(resolve=>{obsoleteFinished=resolve;});
+  await admin.route(aggregateUrl,async route=>{
+    try{
+      const payload=route.request().postDataJSON();
+      const response=await route.fetch();
+      if(payload.surveyIds.join() === [endpoint.split('/').at(-1),alternate.id].join()){
+        oldResult(await response.json());
+        await holdObsolete;
+        await route.fulfill({response}).catch(()=>{});
+      }else await route.fulfill({response});
+    }finally{
+      if(route.request().postDataJSON().surveyIds.includes(alternate.id))obsoleteFinished();
+    }
+  });
+  await aggregateRun.click();
+  const oldAggregate=await Promise.race([obsoleteReady,delay(5000).then(()=>null)]);
+  assert.equal(oldAggregate?.success,true);
+  assert.equal(oldAggregate.data.participantCount,2);
+  assert.equal(oldAggregate.data.submittedResponseCount,3);
+  assert.equal(oldAggregate.data.byCourse.find(row=>row.courseId===courseId)?.count,2);
+  assert(!JSON.stringify(oldAggregate.data).includes('1405000001'));
+  assert(!JSON.stringify(oldAggregate.data).includes(firstResponse.userId));
+  await secondFormCheck.uncheck();
+  await otherFormCheck.check();
+  const latestAggregate=admin.waitForResponse(r=>r.url()===aggregateUrl&&r.request().method()==='POST'&&r.request().postDataJSON().surveyIds.includes(unanswered.id));
+  await aggregateRun.click();
+  assert.equal((await latestAggregate).status(),200);
+  const localNumber=n=>n.toLocaleString('fa-IR');
+  const countFor=label=>aggregateResult.getByText(label,{exact:true}).locator('..').locator('strong');
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(2));
+  releaseObsolete();
+  await Promise.race([obsoleteDone,delay(5000).then(()=>{throw Error('Obsolete request did not settle');})]);
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(2));
+  await admin.unroute(aggregateUrl);
+  await otherFormCheck.uncheck();
+  assert.equal(await aggregateResult.count(),0);
+  await secondFormCheck.check();
+  const reloadedAggregate=admin.waitForResponse(r=>r.url()===aggregateUrl&&r.request().method()==='POST');
+  await aggregateRun.click();
+  assert.equal((await reloadedAggregate).status(),200);
+  assert.equal(await countFor('دانشجوی یکتا').textContent(),localNumber(2));
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(3));
+  const pendingWorkbook=admin.waitForEvent('download');
+  await aggregateResult.getByRole('button',{name:'دریافت اکسل گزارش تجمیعی',exact:true}).click();
+  const workbook=await pendingWorkbook;
+  assert.equal(workbook.suggestedFilename(),'darschin-term-demand.xlsx');
+  const workbookBytes=await readFile(await workbook.path());
+  assert.equal(workbookBytes.readUInt32LE(0),0x04034b50);
+  assert(!workbookBytes.includes(Buffer.from('1405000001')));
+  assert(!workbookBytes.includes(Buffer.from(firstResponse.userId)));
+  assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
+  pass('Actual same-term report deduplicates overlapping respondents, rejects an obsolete response, and exports an aggregate-only workbook');
+  stage='same-term aggregate refuses incomplete results and recomputes the same forms';
+  const selectionIds=[draft.id,alternate.id];
+  const aggregateAttempts=[];
+  await admin.route(aggregateUrl,async route=>{
+    const body=route.request().postDataJSON().surveyIds;
+    aggregateAttempts.push(body);
+    if(aggregateAttempts.length===1){
+      return route.fulfill({status:200,json:{success:true,data:{surveyIds:body,participantCount:2,
+        submittedResponseCount:3,withRequests:2,withoutRequests:0,forms:[],
+        byCourse:[{courseId,count:200}]}}});
+    }
+    return route.continue();
+  });
+  const clickAggregate=async status=>{
+    const response=admin.waitForResponse(r=>r.url()===aggregateUrl&&r.request().method()==='POST');
+    await aggregateRun.click();
+    assert.equal((await response).status(),status);
+  };
+  await clickAggregate(200);
+  await termAggregate.getByRole('alert').filter({hasText:'گزارش تجمیعی کامل یا معتبر نیست'}).waitFor({timeout:5000});
+  assert.equal(await aggregateResult.count(),0);
+  assert.equal(await termAggregate.getByRole('button',{name:'دریافت اکسل گزارش تجمیعی',exact:true}).count(),0);
+  assert(await secondFormCheck.isChecked());
+  assert(!await otherFormCheck.isChecked());
+  await clickAggregate(200);
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(3));
+  assert.equal(await termAggregate.getByRole('alert').count(),0);
+  assert.deepEqual(aggregateAttempts,[selectionIds,selectionIds]);
+  assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
+  await admin.unroute(aggregateUrl);
+  pass('Manager recovers from malformed success using the same read-only selection without a misleading report');
+  stage='same-form report recovery keeps aggregate inputs but not results';
+  const restoredAggregateCalls=[];
+  await admin.route(aggregateUrl,route=>{
+    restoredAggregateCalls.push(route.request().postDataJSON().surveyIds);
+    return route.continue();
+  });
+  assert(await secondFormCheck.isChecked());
+  await aggregateResult.waitFor();
+  await admin.route(reportUrl,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic report unavailable'})}),{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await retryCapacityReport.waitFor();
+  assert.equal(await aggregateResult.count(),0,'An unavailable report must hide aggregate evidence');
+  await retryCapacityReport.click();
+  await secondFormCheck.waitFor();
+  assert(await secondFormCheck.isChecked(),'The same form must keep the manually selected aggregate cohort');
+  assert(!await otherFormCheck.isChecked());
+  assert.equal(await aggregateResult.count(),0);
+  assert.deepEqual(restoredAggregateCalls,[],'Retry must not calculate an aggregate automatically');
+  await clickAggregate(200);
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(3));
+  assert.deepEqual(restoredAggregateCalls,[selectionIds]);
+  // Once a confirmed list no longer contains a form, do not resurrect that
+  // selection if a later refresh makes it visible again.
+  await admin.route(origin+'/api/demand/surveys',async route=>{
+    const response=await route.fetch();
+    const payload=await response.json();
+    return route.fulfill({response,json:{...payload,data:payload.data.filter(item=>item.id!==alternate.id)}});
+  },{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await termAggregate.waitFor();
+  await secondFormCheck.waitFor({state:'hidden'});
+  assert(await aggregateRun.isDisabled());
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await secondFormCheck.waitFor();
+  assert(!await secondFormCheck.isChecked(),'A no-longer-eligible choice must not be resurrected');
+  assert.deepEqual(restoredAggregateCalls,[selectionIds]);
+  await secondFormCheck.check();
+  await admin.getByRole('button',{name:new RegExp(alternateTitle)}).click();
+  await termAggregate.waitFor();
+  assert(await aggregateRun.isDisabled(),'Another form must start without inherited cohort choices');
+  await admin.getByRole('button',{name:new RegExp(title)}).click();
+  await secondFormCheck.waitFor();
+  assert(!await secondFormCheck.isChecked(),'Returning from a different form must not recover those choices');
+  assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
+  await admin.unroute(aggregateUrl);
+  pass('Aggregate cohort choices survive a retry without reusing results or automatically calculating');
   stage='verified personal participant report';
   const privatePage=exporter.page;
   await privatePage.goto(origin+'/admin?tab=demand');
@@ -560,6 +1450,333 @@ try{
   }
   await verifyReport(1);
   pass('Closed history remains reachable, immutable and persistent after server restart');
+  stage='academic history distinguishes unavailable and confirmed data';
+  const recordPage=first.page,historyPath='/api/student/passed-courses';
+  let failHistoryRead=true,failCatalogue=false,failWrite=false,writeCount=0;
+  let releaseWrite,onWriteStarted;
+  const failRead=route=>route.fulfill({status:503,json:{success:false,error:'Synthetic service interruption'}});
+  await recordPage.route(url=>url.origin===origin&&url.pathname===historyPath,async route=>{
+    if(route.request().method()==='POST'){
+      writeCount++;
+      if(failWrite){
+        onWriteStarted();
+        await new Promise(resolve=>{releaseWrite=resolve;});
+        return failRead(route);
+      }
+    }
+    if(route.request().method()==='GET'&&failHistoryRead)return failRead(route);
+    return route.fallback();
+  });
+  await recordPage.route(url=>url.origin===origin&&url.pathname==='/api/academic/courses',route=>
+    failCatalogue?failRead(route):route.fallback());
+  const retryHistory=recordPage.getByRole('button',{name:'تلاش دوباره برای دریافت سوابق',exact:true});
+  const addHistory=recordPage.getByRole('button',{name:'ثبت قبولی '+template.name,exact:true});
+  const savedHistory=recordPage.getByRole('button',{name:'حذف قبولی '+template.name,exact:true});
+  await recordPage.goto(origin+'/dashboard?tab=passed');
+  await retryHistory.waitFor({timeout:5000});
+  assert.equal(await addHistory.count(),0,'An incomplete first load must not display unchecked catalogue rows');
+  assert.equal(await recordPage.getByText('0 درس پاس‌شده',{exact:true}).count(),0);
+  failHistoryRead=false;
+  await retryHistory.click();
+  await addHistory.waitFor();
+  stage='academic history serializes a failed write';
+  failWrite=true;
+  const started=new Promise(resolve=>{onWriteStarted=resolve;});
+  await addHistory.click();
+  let startedTimer;
+  try {
+    await Promise.race([started,new Promise((_,reject)=>{
+      startedTimer=setTimeout(()=>reject(new Error('Pending history write never reached the isolated route')),5000);
+    })]);
+  } finally { clearTimeout(startedTimer); }
+  assert(await addHistory.isDisabled());
+  await addHistory.dispatchEvent('click');
+  releaseWrite();
+  await recordPage.getByRole('alert').filter({hasText:'نتیجهٔ ثبت سابقه تأیید نشد'}).waitFor();
+  assert.equal(writeCount,1,'A second click during a pending mutation must not send another write');
+  assert.deepEqual((await api(first.token,historyPath)).passedCourses,[]);
+  stage='academic history retries a read without repeating a saved write';
+  failWrite=false;failCatalogue=true;
+  await addHistory.click();
+  await retryHistory.waitFor();
+  assert(await addHistory.isDisabled(),'Last verified rows must stay read-only after a failed refresh');
+  assert.equal(await savedHistory.count(),0,'Do not blend a new history response with a stale catalogue');
+  assert.equal((await api(first.token,historyPath)).passedCourses.length,1);
+  failCatalogue=false;
+  await retryHistory.click();
+  await savedHistory.waitFor();
+  assert.equal(writeCount,2,'Retry after a refresh failure must read, not repeat the successful write');
+  assert.deepEqual((await api(second.token,historyPath)).passedCourses,[]);
+  await savedHistory.click();
+  await addHistory.waitFor();
+  assert.deepEqual((await api(first.token,historyPath)).passedCourses,[]);
+  pass('Academic history distinguishes unavailable, stale and confirmed records without repeating a write');
+  stage='smart scheduler respects a strict one-day cap without saving a plan';
+  const planPath='/api/student/plan';
+  const previousPlans=await Promise.all([first,second].map(s=>api(s.token,planPath)));
+  const plannerPage=first.page;
+  const smart=plannerPage.getByRole('region',{name:'ساخت برنامهٔ پیشنهادی',exact:true});
+  const stepToPreferences=plannerPage.getByRole('button',{name:/مرحله بعد: اولویت استاد/});
+  const proposal=smart.getByRole('button',{name:'اعمال این ترکیب در برنامه من',exact:true});
+  const one=smart.getByRole('button',{name:'حداکثر ۱ روز',exact:true});
+  const two=smart.getByRole('button',{name:'حداکثر ۲ روز',exact:true});
+  const generate=smart.getByRole('button',{name:'پیشنهاد برنامه‌ها',exact:true});
+  const unavailable=smart.getByText(/ترکیب کاملِ بدون تداخل قطعی پیدا نشد/);
+  const relatedWrites=[];
+  const onPlannerWrite=request=>{
+    if(new URL(request.url()).pathname===planPath&&request.method()!=='GET')relatedWrites.push(request.method());
+  };
+  plannerPage.on('request',onPlannerWrite);
+  async function showAttendance(secondCourse) {
+    await api(first.token,wishlistUrl,200,'PUT',{courseIds:[plannerCourseId,secondCourse.id]});
+    await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+    await plannerPage.goto(origin+'/dashboard?tab=registration');
+    await smart.or(stepToPreferences).waitFor();
+    if(await stepToPreferences.isVisible())await stepToPreferences.click();
+    await one.click();
+    assert.equal(await one.getAttribute('aria-pressed'),'true');
+    await generate.click();
+  }
+  await showAttendance(attendanceCourses[1]);
+  await unavailable.waitFor();
+  assert.equal(await proposal.count(),0);
+  await two.click();
+  await proposal.waitFor();
+  await smart.getByRole('listitem').filter({hasText:attendanceCourses[1].name}).waitFor();
+  await smart.getByText(/۲ روز حضور برای درس‌های فهرست/).waitFor();
+  await showAttendance(attendanceCourses[0]);
+  await proposal.waitFor();
+  await smart.getByRole('listitem').filter({hasText:attendanceCourses[0].name}).waitFor();
+  await smart.getByText(/۱ روز حضور برای درس‌های فهرست/).waitFor();
+  await smart.getByText(/فاصلهٔ بین کلاس‌های فهرست ۶۰ دقیقه/).waitFor();
+  assert.equal(await unavailable.count(),0);
+  assert.deepEqual(relatedWrites,[]);
+  for(const [index,student] of [first,second].entries()){
+    assert.deepEqual((await api(student.token,planPath)).selectedOfferingIds,previousPlans[index].selectedOfferingIds);
+  }
+  plannerPage.off('request',onPlannerWrite);
+  pass('Authenticated smart scheduling accepts a genuine one-day combination, rejects a two-day combination under that cap, and never saves automatically');
+  stage='committed suggested schedule stays visible while verified analysis is refreshed';
+  const analysisPath='**/api/eligibility/evaluate';
+  const isAnalysis=request=>new URL(request.url()).pathname==='/api/eligibility/evaluate';
+  const isSave=response=>new URL(response.url()).pathname===planPath&&response.request().method()==='PUT';
+  const savedNotice=smart.getByRole('status').filter({hasText:'ترکیب پیشنهادی با بررسی سرور در برنامه ذخیره شد.'});
+  const refreshing=plannerPage.getByRole('status').filter({hasText:'در حال به‌روزرسانی تحلیل برنامه'});
+  const suggestedIds=[plannerOfferingId,'off-'+attendanceCourses[0].id];
+  let releaseAnalysis=()=>{};
+  const analysisHeld=new Promise(resolve=>{releaseAnalysis=resolve;});
+  let pendingReads=0;
+  const holdAnalysis=async route=>{pendingReads++;await analysisHeld;await route.continue();};
+  await plannerPage.route(analysisPath,holdAnalysis);
+  plannerPage.on('request',onPlannerWrite);
+  const saved=plannerPage.waitForResponse(isSave);
+  const requested=plannerPage.waitForRequest(isAnalysis);
+  try{
+    await proposal.click();
+    assert.equal((await saved).status(),200);
+    await requested;
+    assert.equal(await smart.isVisible(),true,'Refreshing the confirmed plan must keep the suggestion workspace mounted.');
+    assert.equal(await proposal.isDisabled(),true,'A second apply must wait for current analysis.');
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,suggestedIds);
+    assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,previousPlans[1].selectedOfferingIds);
+  }finally{releaseAnalysis();}
+  await savedNotice.waitFor();
+  await refreshing.waitFor({state:'hidden'});
+  await smart.getByText(/فاصلهٔ بین کلاس‌های فهرست ۶۰ دقیقه/).waitFor();
+  assert.equal(await one.getAttribute('aria-pressed'),'true');
+  assert.equal(pendingReads,1);
+  assert.deepEqual(relatedWrites,['PUT']);
+  await plannerPage.unroute(analysisPath,holdAnalysis);
+  const failAnalysis=route=>route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable suggested-plan analysis'}});
+  await plannerPage.route(analysisPath,failAnalysis);
+  const savedAgain=plannerPage.waitForResponse(isSave);
+  await proposal.click();
+  assert.equal((await savedAgain).status(),200);
+  const failure=plannerPage.getByRole('alert').filter({hasText:'Synthetic unavailable suggested-plan analysis'});
+  await failure.waitFor();
+  assert.equal(await smart.isVisible(),true);
+  assert.equal(await proposal.count(),0,'An old suggestion must not become actionable after analysis fails.');
+  assert.equal(await generate.isDisabled(),true);
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,suggestedIds);
+  assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,previousPlans[1].selectedOfferingIds);
+  await plannerPage.unroute(analysisPath,failAnalysis);
+  await failure.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await failure.waitFor({state:'hidden'});
+  await smart.waitFor();
+  await proposal.waitFor();
+  await savedNotice.waitFor();
+  assert.equal(await one.getAttribute('aria-pressed'),'true');
+  assert.deepEqual(relatedWrites,['PUT','PUT'],'Read recovery must not replay either confirmed save.');
+  plannerPage.off('request',onPlannerWrite);
+  pass('Applying a suggestion keeps the workspace, saved plan and one-day choice during analysis; failure recovery never resaves');
+  stage='manual primary selection retains its registration workspace while analysis refreshes';
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
+  await showAttendance(attendanceCourses[0]);
+  await proposal.waitFor();
+  const manualCourse=plannerPage.getByRole('article').filter({has:plannerPage.getByRole('heading',{name:attendanceCourses[0].name,exact:true})});
+  const courseDisclosure=manualCourse.getByRole('button',{expanded:false}).first();
+  if(await courseDisclosure.count())await courseDisclosure.click();
+  const choosePrimary=manualCourse.getByRole('button',{name:'استاد اول',exact:true});
+  await choosePrimary.waitFor();
+  relatedWrites.length=0;
+  let finishManualAnalysis=()=>{};
+  const heldManualAnalysis=new Promise(resolve=>{finishManualAnalysis=resolve;});
+  let manualReads=0;
+  const manualFailure=async route=>{
+    manualReads++;
+    await heldManualAnalysis;
+    const verified=await route.fetch();
+    assert.equal(verified.status(),200);
+    const payload=await verified.json();
+    const row=payload.data.report.results.find(row=>row.offeringId===expectedPrimary[0]);
+    assert(row);
+    payload.data.report.results.push({...row,startTime:'11:11',endTime:'12:12'});
+    await route.fulfill({response:verified,json:payload});
+  };
+  const duplicateRowsError=plannerPage.getByRole('alert').filter({hasText:'شناسهٔ گروه‌ها در گزارش ارائه‌ها معتبر نیست'});
+  await plannerPage.route(analysisPath,manualFailure);
+  plannerPage.on('request',onPlannerWrite);
+  const primarySaved=plannerPage.waitForResponse(isSave);
+  const primaryAnalyzed=plannerPage.waitForRequest(isAnalysis);
+  const expectedPrimary=['off-'+attendanceCourses[0].id];
+  try{
+    await choosePrimary.click();
+    assert.equal((await primarySaved).status(),200);
+    await primaryAnalyzed;
+    assert.equal(await smart.isVisible(),true,'Refreshing the confirmed primary must keep registration mounted.');
+    assert.equal(await proposal.isDisabled(),true);
+    assert.equal(await one.getAttribute('aria-pressed'),'true');
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,expectedPrimary);
+    assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,previousPlans[1].selectedOfferingIds);
+  }finally{finishManualAnalysis();}
+  await duplicateRowsError.waitFor({timeout:6000});
+  assert.equal(await smart.isVisible(),true);
+  assert.equal(await proposal.count(),0);
+  await plannerPage.unroute(analysisPath,manualFailure);
+  await duplicateRowsError.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await duplicateRowsError.waitFor({state:'hidden'});
+  await manualCourse.getByText('اولویت ۱',{exact:true}).waitFor();
+  assert.equal(await one.getAttribute('aria-pressed'),'true');
+  assert.equal(manualReads,1);
+  assert.deepEqual(relatedWrites,['PUT'],'Retrying analysis must not write the primary again.');
+  plannerPage.off('request',onPlannerWrite);
+  pass('Duplicate groups in a successful report block actions and recover without saving the primary twice');
+  stage='timetable separates valid off-grid times from invalid or incomplete times';
+  const offGridPlan=offGridCourses.map(course=>'off-'+course.id);
+  const secondUnchanged=(await api(second.token,planPath)).selectedOfferingIds;
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:offGridPlan});
+  await first.page.goto(origin+'/dashboard?tab=schedule');
+  await first.page.locator('#tabPlannerTimetable').click();
+  const offGrid=first.page.getByRole('region',{name:'کلاس‌های بدون زمان یا خارج از محدوده',exact:true});
+  const getClass=name=>offGrid.getByText(name,{exact:true});
+  for(const course of offGridCourses)await getClass(course.name).waitFor();
+  const valid=await getClass(offGridCourses[0].name).locator('..').innerText();
+  const invalid=await getClass(offGridCourses[1].name).locator('..').innerText();
+  const missing=await getClass(offGridCourses[2].name).locator('..').innerText();
+  assert.match(valid,/06:45–09:00/);
+  assert.match(valid,/خارج از ساعت نمایش جدول/);
+  assert.match(invalid,/بازهٔ ساعت معتبر نیست/);
+  assert.doesNotMatch(invalid,/12:00|10:00/);
+  assert.match(missing,/ساعت کلاس کامل نیست/);
+  assert.doesNotMatch(missing,/15:45/);
+  await first.page.emulateMedia({media:'print'});
+  try{
+    for(const course of offGridCourses)assert(await getClass(course.name).isVisible());
+    assert.match(await getClass(offGridCourses[0].name).locator('..').innerText(),/06:45–09:00/);
+  }finally{await first.page.emulateMedia({media:'screen'});}
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,offGridPlan);
+  assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondUnchanged);
+  pass('Timetable marks invalid and incomplete intervals, retains valid off-grid times, and preserves both saved plans on screen and print');
+  stage='unverified exam ranges do not block saving and remain date-only in downloads';
+  const firstExamPlan=['verified','reversed','equal'].map(examOfferingId);
+  const secondPlanBeforeExam=(await api(second.token,'/api/student/plan')).selectedOfferingIds;
+  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+  await api(first.token,'/api/student/plan',200,'PUT',{selectedOfferingIds:firstExamPlan});
+  await api(first.token,'/api/student/plan',409,'PUT',{selectedOfferingIds:[...firstExamPlan,examOfferingId('confirmed')]});
+  assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,firstExamPlan);
+  assert.deepEqual((await api(second.token,'/api/student/plan')).selectedOfferingIds,secondPlanBeforeExam);
+  await stop();
+  await start();
+  assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,firstExamPlan);
+  assert.deepEqual((await api(second.token,'/api/student/plan')).selectedOfferingIds,secondPlanBeforeExam);
+  await first.page.goto(origin+'/dashboard?tab=schedule');
+  await first.page.locator('#tabPlannerExams').click();
+  await first.page.getByText('همزمانی تاریخ آزمون:',{exact:true}).first().waitFor();
+  assert.equal(await first.page.getByText('تداخل دقیق آزمون:',{exact:true}).count(),0);
+  assert.equal(await first.page.getByText('ساعت نامشخص',{exact:true}).count(),2);
+  assert.equal(await first.page.getByText('۰۹:۰۰–۱۰:۳۰',{exact:true}).count(),1);
+  const examDownload=first.page.waitForEvent('download');
+  await first.page.locator('#btnExportICS').click();
+  const examCalendar=await examDownload;
+  assert.match(examCalendar.suggestedFilename(),/^darschyn-exams-\d+\.ics$/);
+  const calendarText=(await readFile(await examCalendar.path(),'utf8')).replace(/\r\n[ \t]/g,'');
+  const examEvents=calendarText.split('BEGIN:VEVENT').slice(1);
+  assert.equal(examEvents.length,3);
+  assert.match(examEvents.find(event=>event.includes('Verified start QA')), /^DTSTART:20260410T053000Z\r?$/m);
+  assert.match(examEvents.find(event=>event.includes('Verified start QA')), /^DTEND:20260410T070000Z\r?$/m);
+  for(const name of ['Reversed range QA','Equal range QA']){
+    const event=examEvents.find(event=>event.includes(name));
+    assert.match(event,/^DTSTART;VALUE=DATE:20260410\r?$/m);
+    assert.match(event,/^TRANSP:TRANSPARENT\r?$/m);
+    assert.doesNotMatch(event,/^DTSTART:/m);
+  }
+  pass('Verified exam ranges keep their end in downloads; uncertain clocks stay date-only without changing save rules');
+  stage='confirmed plan reset preserves the open exam calendar and does not repeat the write';
+  const resetPage=first.page,resetPlan=resetPage.locator('#btnClearSchedule');
+  const plannerWorkspace=resetPage.getByRole('region',{name:'برنامه‌ریز و جدول زمانی',exact:true});
+  const resetDialog=resetPage.getByRole('alertdialog',{name:'پاک‌کردن برنامهٔ انتخابی؟'});
+  const confirmReset=resetDialog.getByRole('button',{name:'بله، پاک کن',exact:true});
+  const emptyExams=resetPage.getByText('برای نمایش تقویم امتحانات، ابتدا گروه‌های موردنظر را به برنامه اضافه کن.',{exact:true});
+  const beforeReset=await api(first.token,planPath);
+  relatedWrites.length=0;
+  resetPage.on('request',onPlannerWrite);
+  await resetPlan.focus();
+  await resetPlan.press('Enter');
+  assert.equal(await resetDialog.getByRole('button',{name:'انصراف',exact:true}).evaluate(el=>document.activeElement===el),true);
+  await resetPage.keyboard.press('Escape');
+  await resetDialog.waitFor({state:'hidden'});
+  assert.equal(await resetPlan.evaluate(el=>document.activeElement===el),true);
+  assert.deepEqual(relatedWrites,[]);
+  const resetWriteFailure=route=>route.request().method()==='PUT'
+    ?route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable plan reset'}})
+    :route.fallback();
+  const resetPlanRoute=url=>url.origin===origin&&url.pathname===planPath;
+  await resetPage.route(resetPlanRoute,resetWriteFailure);
+  await resetPlan.click();
+  await confirmReset.click();
+  await resetDialog.getByRole('alert').filter({hasText:'Synthetic unavailable plan reset'}).waitFor();
+  assert.deepEqual(await api(first.token,planPath),beforeReset);
+  await resetPage.unroute(resetPlanRoute,resetWriteFailure);
+  let releaseResetAnalysis=()=>{};
+  const heldResetAnalysis=new Promise(resolve=>{releaseResetAnalysis=resolve;});
+  let resetReads=0;
+  const resetAnalysis=async route=>{resetReads++;await heldResetAnalysis;await failAnalysis(route);};
+  await resetPage.route(analysisPath,resetAnalysis);
+  const resetSaved=resetPage.waitForResponse(isSave);
+  const resetRead=resetPage.waitForRequest(isAnalysis);
+  try{
+    await confirmReset.click();
+    assert.equal((await resetSaved).status(),200);
+    await resetRead;
+    assert.equal(await emptyExams.isVisible(),true,'A confirmed reset must keep the selected exam calendar mounted.');
+    assert.equal(await plannerWorkspace.evaluate(el=>document.activeElement===el),true,'After its trigger disappears, move focus to the retained workspace.');
+    const saved=await api(first.token,planPath);
+    assert.deepEqual(saved.selectedOfferingIds,[]);
+    assert.deepEqual(saved.coursePriorities,[]);
+    assert.deepEqual(saved.offeringPriorities,{});
+    assert.deepEqual(saved.wishlistCourseIds,beforeReset.wishlistCourseIds);
+    assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
+  }finally{releaseResetAnalysis();}
+  await failure.waitFor();
+  assert.equal(await emptyExams.isVisible(),true);
+  await resetPage.unroute(analysisPath,resetAnalysis);
+  await failure.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await failure.waitFor({state:'hidden'});
+  await emptyExams.waitFor();
+  assert.equal(resetReads,1);
+  assert.deepEqual(relatedWrites,['PUT','PUT'],'Only the rejected attempt and explicit confirmation can write.');
+  resetPage.off('request',onPlannerWrite);
+  pass('Clearing the plan preserves the open exam calendar and focus; analysis retry never clears twice');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');

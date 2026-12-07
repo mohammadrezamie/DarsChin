@@ -72,18 +72,50 @@ export function normalizedExamDate(raw?: string | null): { day: string; gregoria
   return null;
 }
 
-/** Read the announced local exam start without guessing a clock when none is comparable. */
-export function normalizedExamStart(raw?: string | null): { date: string; minute: number } | null {
+/** Read only announced local exam clocks; do not infer a missing end. */
+export function normalizedExamWindow(raw?: string | null): { date: string; minute: number; end: number | null } | null {
   const text = toLatin((raw || '').trim()).replace(/\s+/g, ' ');
-  const hasLocalTimestampSeparator = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T/.test(text);
-  // Only a local, minute-precision start is comparable to timetable clock text.
-  // Do not guess the local meaning of an offset or round nonzero seconds down.
-  const time = hasLocalTimestampSeparator
-    ? /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T(\d{2}:\d{2})(?::00)?$/.exec(text)?.[1]
-    : /(?:^|[\s\-–،])(\d{1,2}:\d{2})(?=$|[\s\-–،])/.exec(text)?.[1];
+  // Read the start immediately after the date. Never scan forward: if the
+  // start is ambiguous, a later clock may be an end time or a UTC offset.
+  const iso = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T(\d{2}:\d{2})(?::00)?$/.exec(text);
+  const local = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}(?: | ?[-–،,] ?)(\d{1,2}:\d{2})(?::00)?(?:(?: - | ?– ?)(\d{1,2}:\d{2}))?$/.exec(text);
+  // A hyphen followed by a clock is a range only when separated by spaces.
+  const time = iso?.[1] ?? local?.[1];
   const minute = time ? clockMinutes(time) : null;
-  const date = minute === null ? null : normalizedExamDate(text)?.gregorianDay;
-  return date && minute !== null ? { date, minute } : null;
+  if (minute === null) return null;
+  const end = local?.[2] ? clockMinutes(local[2]) : null;
+  // Without an explicit end date, only a forward same-day range is verified.
+  if (local?.[2] && (end === null || end <= minute)) return null;
+  const date = normalizedExamDate(text)?.gregorianDay;
+  return date ? { date, minute, end } : null;
+}
+
+/** Conflict detection compares the explicitly announced start, as before. */
+export function normalizedExamStart(raw?: string | null): { date: string; minute: number } | null {
+  const window = normalizedExamWindow(raw);
+  return window ? { date: window.date, minute: window.minute } : null;
+}
+
+/** Parse one offering once before comparing it with many alternatives. */
+export function preparePlanOffering(offering: ScheduleOffering) {
+  return { offering, session: scheduledSession(offering), exam: normalizedExamStart(offering.examDate) };
+}
+type PreparedPlanOffering = ReturnType<typeof preparePlanOffering>;
+const CLASS_CONFLICT = 1;
+const EXAM_CONFLICT = 2;
+
+function comparePreparedOfferings(a: PreparedPlanOffering, b: PreparedPlanOffering): number {
+  if (a.offering.courseId === b.offering.courseId) return 0; // Repeated courses are validated separately.
+  let conflict = 0;
+  if (a.session && b.session && a.session.day === b.session.day &&
+      a.session.start < b.session.end && b.session.start < a.session.end) conflict |= CLASS_CONFLICT;
+  if (a.exam && b.exam && a.exam.date === b.exam.date && a.exam.minute === b.exam.minute)
+    conflict |= EXAM_CONFLICT;
+  return conflict;
+}
+
+export function preparedOfferingsConflict(a: PreparedPlanOffering, b: PreparedPlanOffering): boolean {
+  return comparePreparedOfferings(a, b) !== 0;
 }
 
 /**
@@ -92,25 +124,20 @@ export function normalizedExamStart(raw?: string | null): { date: string; minute
  */
 export function detectPlanConflicts(offerings: ScheduleOffering[]): PlanConflict[] {
   const conflicts: PlanConflict[] = [];
-  const scheduled = offerings.map(offering => ({
-    offering, session: scheduledSession(offering), exam: normalizedExamStart(offering.examDate),
-  }));
+  const scheduled = offerings.map(preparePlanOffering);
   for (let first = 0; first < scheduled.length; first++) {
     for (let second = first + 1; second < scheduled.length; second++) {
-      const { offering: a, session: aSession, exam: aExam } = scheduled[first];
-      const { offering: b, session: bSession, exam: bExam } = scheduled[second];
-      if (a.courseId === b.courseId) continue; // duplicate sections are validated separately
-      if (aSession && bSession && aSession.day === bSession.day &&
-          aSession.start < bSession.end && bSession.start < aSession.end) {
+      const a = scheduled[first], b = scheduled[second];
+      const conflict = comparePreparedOfferings(a, b);
+      if (conflict & CLASS_CONFLICT) {
         conflicts.push({
-          kind: 'CLASS', offeringIds: [a.id, b.id],
+          kind: 'CLASS', offeringIds: [a.offering.id, b.offering.id],
           description: 'دو کلاس انتخاب‌شده در یک روز و ساعت هم‌پوشانی دارند.',
         });
       }
-      if (aExam && bExam && aExam.date === bExam.date &&
-          aExam.minute === bExam.minute) {
+      if (conflict & EXAM_CONFLICT) {
         conflicts.push({
-          kind: 'EXAM', offeringIds: [a.id, b.id],
+          kind: 'EXAM', offeringIds: [a.offering.id, b.offering.id],
           description: 'دو امتحان انتخاب‌شده در یک تاریخ و ساعت یکسان شروع می‌شوند.',
         });
       }

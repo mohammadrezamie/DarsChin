@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { DemoFeedback } from '../components/DemoFeedback';
 import { FluidWeekTimetable } from '../components/FluidWeekTimetable';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { catalogSearchKey } from '../utils/catalog-search';
 import { AlertTriangle, ArrowLeft, BookOpen, CalendarDays, CheckCircle2, Clock3, GraduationCap, RotateCcw } from 'lucide-react';
 import {
   DEMO_COURSES,
@@ -40,9 +41,10 @@ export const PlannerDemo: React.FC = () => {
   const selectedCourses = useMemo(() => getSelectedCourses(selectedIds), [selectedIds]);
   const conflicts = useMemo(() => getDemoTimeConflicts(selectedIds), [selectedIds]);
   const conflictIds = useMemo(() => new Set(conflicts.flatMap(({ first, second }) => [first.id, second.id])), [conflicts]);
+  const query = catalogSearchKey(search);
   const filtered = DEMO_COURSES.filter((course) =>
     (dayFilter === 'all' || course.day === dayFilter) &&
-    (course.name.includes(search.trim()) || course.code.toLowerCase().includes(search.trim().toLowerCase())),
+    (!query || [course.name, course.code].some(value => catalogSearchKey(value).includes(query))),
   );
 
   const toggleCourse = (id: string) => {

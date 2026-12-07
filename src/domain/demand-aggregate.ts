@@ -70,3 +70,47 @@ export function aggregateDemand(surveys:readonly DemandSurvey[],responses:readon
     byCourse:[...counts].map(([courseId,count])=>({courseId,count})).sort((a,b)=>b.count-a.count||a.courseId.localeCompare(b.courseId))};
 }
 export type DemandAggregate=ReturnType<typeof aggregateDemand>;
+
+const nonnegative=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
+
+/** Validate the report against the exact selection before showing or exporting it. */
+export function validAggregateReport(value:unknown,ids:readonly string[],courseIds:readonly string[]):value is DemandAggregate{
+  if(!value||typeof value!=='object')return false;
+  const r=value as DemandAggregate;
+  if(!Array.isArray(r.surveyIds)||r.surveyIds.length!==ids.length||
+    !ids.every((id,i)=>r.surveyIds[i]===id)||!Array.isArray(r.forms)||r.forms.length!==ids.length||
+    !Array.isArray(r.byCourse)||!Array.isArray(r.cohorts))return false;
+  if(!nonnegative(r.participantCount)||!nonnegative(r.submittedResponseCount)||
+    !nonnegative(r.withRequests)||!nonnegative(r.withoutRequests)||
+    r.withRequests+r.withoutRequests!==r.participantCount||r.submittedResponseCount<r.participantCount)return false;
+  if(!ids.every((id,i)=>r.forms[i]?.surveyId===id&&nonnegative(r.forms[i].participantCount)&&
+    r.forms[i].participantCount<=r.participantCount)||
+    r.forms.reduce((total,row)=>total+row.participantCount,0)!==r.submittedResponseCount)return false;
+
+  const expected=new Set(courseIds);
+  const overall=new Map<string,number>();
+  if(r.byCourse.length!==expected.size||!r.byCourse.every(row=>{
+    if(!row||!expected.has(row.courseId)||overall.has(row.courseId)||!nonnegative(row.count)||row.count>r.withRequests)return false;
+    overall.set(row.courseId,row.count);
+    return true;
+  }))return false;
+
+  const groupIds=new Set<string|null>();
+  const byGroup=new Map<string,number>();
+  let total=0;
+  for(const group of r.cohorts){
+    if(!group||(group.entryYearId!==null&&(typeof group.entryYearId!=='string'||!group.entryYearId))||
+      groupIds.has(group.entryYearId)||!nonnegative(group.participantCount)||group.participantCount===0||
+      !Array.isArray(group.byCourse))return false;
+    groupIds.add(group.entryYearId);
+    total+=group.participantCount;
+    const courseSeen=new Set<string>();
+    for(const row of group.byCourse){
+      if(!row||!overall.has(row.courseId)||courseSeen.has(row.courseId)||
+        !nonnegative(row.count)||row.count<=0||row.count>group.participantCount)return false;
+      courseSeen.add(row.courseId);
+      byGroup.set(row.courseId,(byGroup.get(row.courseId)||0)+row.count);
+    }
+  }
+  return total===r.participantCount&&[...overall].every(([id,count])=>(byGroup.get(id)||0)===count);
+}

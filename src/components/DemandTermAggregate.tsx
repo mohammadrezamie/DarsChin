@@ -2,11 +2,11 @@ import React,{useEffect,useRef,useState} from 'react';
 import type {DemandSurvey} from '../types';
 import {apiRequest} from '../utils/api';
 import {buildTermAggregateWorkbook,demandWorkbookMime} from '../domain/demand-workbook';
-import {aggregateCandidates,DEMAND_AGGREGATE_MAX,type DemandAggregate} from '../domain/demand-aggregate';
+import {aggregateCandidates,DEMAND_AGGREGATE_MAX,validAggregateReport,type DemandAggregate} from '../domain/demand-aggregate';
 
-export function DemandTermAggregate({survey,surveys,courseName,yearLabel}:{survey:DemandSurvey;surveys:readonly DemandSurvey[];courseName:(id:string)=>string;yearLabel:(id:string)=>string}){
+export function DemandTermAggregate({survey,surveys,chosen,updateChosen,courseName,yearLabel}:{
+ survey:DemandSurvey;surveys:readonly DemandSurvey[];chosen:readonly string[];updateChosen:(update:(old:string[])=>string[])=>void;courseName:(id:string)=>string;yearLabel:(id:string)=>string}){
  const candidates=aggregateCandidates(survey,surveys);
- const [chosen,setChosen]=useState<string[]>([]);
  const [stored,setResult]=useState<{key:string;data:DemandAggregate}>();
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
@@ -19,9 +19,11 @@ export function DemandTermAggregate({survey,surveys,courseName,yearLabel}:{surve
   request.current?.abort();const controller=new AbortController();request.current=controller;
   const ids=[survey.id,...activeIds];setBusy(true);setError('');setResult(undefined);
   try{
-   const r=await apiRequest<DemandAggregate>('/api/demand/surveys/'+encodeURIComponent(survey.id)+'/aggregate',{method:'POST',body:JSON.stringify({surveyIds:ids}),signal:controller.signal});
+   const r=await apiRequest<unknown>('/api/demand/surveys/'+encodeURIComponent(survey.id)+'/aggregate',{method:'POST',body:JSON.stringify({surveyIds:ids}),signal:controller.signal});
    if(controller.signal.aborted)return;
-   if(!r.success||!r.data||JSON.stringify(r.data.surveyIds)!==JSON.stringify(ids)){setError(r.error||'گزارش تجمیعی دریافت نشد.');return;}
+   if(!r.success){setError(r.error||'گزارش تجمیعی دریافت نشد.');return;}
+   const courses=[...survey.courseIds,...candidates.filter(candidate=>activeIds.includes(candidate.id)).flatMap(candidate=>candidate.courseIds)];
+   if(!validAggregateReport(r.data,ids,courses)){setError('گزارش تجمیعی کامل یا معتبر نیست؛ دوباره محاسبه کنید.');return;}
    setResult({key,data:r.data});
   }catch{if(!controller.signal.aborted)setError('گزارش تجمیعی دریافت نشد.');}
   finally{if(!controller.signal.aborted)setBusy(false);}
@@ -42,7 +44,7 @@ export function DemandTermAggregate({survey,surveys,courseName,yearLabel}:{surve
   {!candidates.length?<p className="text-sm">فرم منتشرشدهٔ هم‌نیمسال دیگری وجود ندارد.</p>:<>
    <fieldset className="max-h-60 space-y-2 overflow-y-auto rounded-xl border p-3"><legend className="px-1 text-xs font-bold">فرم‌های گزارش (حداکثر ۲۰ فرم)</legend>
     <p className="break-words text-sm font-bold">{survey.title} · فرم جاری</p>
-    {candidates.map(s=><label key={s.id} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={activeIds.includes(s.id)} disabled={!activeIds.includes(s.id)&&activeIds.length>=DEMAND_AGGREGATE_MAX-1} onChange={e=>{request.current?.abort();setResult(undefined);setChosen(old=>e.target.checked?[...old,s.id]:old.filter(id=>id!==s.id));}}/><span className="min-w-0 break-words">{s.title} · {s.entryYearIds.map(yearLabel).join('، ')}</span></label>)}
+    {candidates.map(s=><label key={s.id} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={activeIds.includes(s.id)} disabled={!activeIds.includes(s.id)&&activeIds.length>=DEMAND_AGGREGATE_MAX-1} onChange={e=>{request.current?.abort();setResult(undefined);const checked=e.currentTarget.checked;updateChosen(old=>checked?[...old,s.id]:old.filter(id=>id!==s.id));}}/><span className="min-w-0 break-words">{s.title} · {s.entryYearIds.map(yearLabel).join('، ')}</span></label>)}
    </fieldset>
    <button type="button" className="dc-primary-action min-h-11 rounded-xl border px-4 text-sm font-bold disabled:opacity-50" disabled={!activeIds.length||busy} onClick={()=>void load()}>{busy?'در حال دریافت…':'محاسبه گزارش تجمیعی'}</button>
    {error&&<p role="alert">{error}</p>}

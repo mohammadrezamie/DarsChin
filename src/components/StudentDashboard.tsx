@@ -1,4 +1,5 @@
 import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
+import { readStudentEvaluationRows } from '../domain/student-evaluation-context';
 import {workspaceTone} from '../domain/workspace-tone';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Student Dashboard
@@ -7,7 +8,7 @@ import {workspaceTone} from '../domain/workspace-tone';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { studentWorkspaceFromSearch, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
-import { detectPlanConflicts, normalizedExamDay } from '../domain/plan-conflicts';
+import { detectPlanConflicts, normalizedExamDate, normalizedExamDay } from '../domain/plan-conflicts';
 import {
   UploadCloud,
   Layers,
@@ -41,6 +42,13 @@ import { ContextualHelp } from './ContextualHelp';
 import { studentSectionHelp } from '../help/student-sections';
 
 type StudentTab = StudentWorkspaceId;
+type StudentEvaluationResponse = {
+  report?: { results?: unknown };
+  recommendations?: CourseRecommendation[];
+  academicLimits?: AcademicLimitInfo | null;
+  context?: { term?: unknown };
+};
+const invalidEvaluationRows = 'شناسهٔ گروه‌ها در گزارش ارائه‌ها معتبر نیست؛ اطلاعات را دوباره دریافت کنید. برنامهٔ ذخیره‌شده تغییر نکرده است.';
 
 const studentTabs = [
   // Put the student's primary mobile journey first; all other workspaces
@@ -89,12 +97,16 @@ export const StudentDashboard: React.FC = () => {
   } | null>(null);
   const [activeTab, setActiveTab] = useState<StudentTab>(() => studentWorkspaceFromSearch(location.search));
   const [loading, setLoading] = useState(true);
+  const [refreshingPlanAnalysis, setRefreshingPlanAnalysis] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [planStatus, setPlanStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const planWritesBlocked = planStatus === 'saving' || loading || refreshingPlanAnalysis || Boolean(loadError);
   const planMutationRef = useRef(false);
   const registrationStageOwnerRef = useRef<string | null>(null);
   const evaluationVersionRef = useRef(0);
+  const pendingPlanAnalysisRef = useRef<number | null>(null);
+  const retryPlanAnalysisRef = useRef<string[] | null>(null);
   const tabButtonsRef = useRef<Partial<Record<StudentTab, HTMLButtonElement | null>>>({});
   const tabStripRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLElement>(null);
@@ -175,7 +187,8 @@ export const StudentDashboard: React.FC = () => {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = oldOverflow;
-      previousFocus?.focus();
+      if (previousFocus?.isConnected && previousFocus !== document.body) previousFocus.focus();
+      else workspaceRef.current?.focus({ preventScroll: true });
     };
   }, [clearConfirmOpen]);
 
@@ -237,11 +250,13 @@ export const StudentDashboard: React.FC = () => {
   };
 
   const saveWishlist = async (ids: string[]): Promise<boolean> => {
-    const res = await apiRequest('/api/student/wishlist', { method: 'PUT', body: JSON.stringify({ courseIds: ids }) });
-    if (!res.success) { setPlanError(res.error || 'سبد علاقه‌مندی ذخیره نشد.'); return false; }
-    setWishlistCourseIds(ids);
-    setPlanError(null);
-    return true;
+    // Both wishlist surfaces edit the same saved plan. A local child lock
+    // disappears when navigating away, so serialize at the dashboard boundary.
+    const saved = await runPlanMutation(() => apiRequest('/api/student/wishlist', {
+      method: 'PUT', body: JSON.stringify({ courseIds: ids }),
+    }));
+    if (saved) setWishlistCourseIds(ids);
+    return saved;
   };
 
   // When arriving from the account dashboard without a specific deep link, resume
@@ -254,6 +269,9 @@ export const StudentDashboard: React.FC = () => {
 
   const fetchDashboardData = async () => {
     const version = ++evaluationVersionRef.current;
+    pendingPlanAnalysisRef.current = null;
+    retryPlanAnalysisRef.current = null;
+    setRefreshingPlanAnalysis(false);
     setLoading(true);
     setJourneyReady(false);
     setLoadError(null);
@@ -348,12 +366,13 @@ export const StudentDashboard: React.FC = () => {
       setOfferingPriorities(planRes.data.offeringPriorities &&
         typeof planRes.data.offeringPriorities === 'object' ? planRes.data.offeringPriorities : {});
 
-      const evalRes = await apiRequest<any>('/api/eligibility/evaluate', {
+      const evalRes = await apiRequest<StudentEvaluationResponse>('/api/eligibility/evaluate', {
         method: 'POST', body: JSON.stringify({ plannedCourseIds: planned }),
       });
       if (version !== evaluationVersionRef.current) return;
-      if (evalRes.success && evalRes.data) {
-        setEvaluations(evalRes.data.report?.results || []);
+      const rows = readStudentEvaluationRows(evalRes.data?.report?.results);
+      if (evalRes.success && evalRes.data && rows !== null) {
+        setEvaluations(rows);
         setRecommendations(evalRes.data.recommendations || []);
         // Absence is not permission to retain an earlier student's limits or
         // a previous evaluation's academic term.
@@ -364,7 +383,7 @@ export const StudentDashboard: React.FC = () => {
         setRecommendations([]);
         setAcademicLimits(null);
         setCurrentTerm(null);
-        setLoadError(evalRes.error || 'تحلیل دروس ارائه‌شده در دسترس نیست؛ تا دریافت مجدد امکان ویرایش برنامه غیرفعال است.');
+        setLoadError(evalRes.success ? invalidEvaluationRows : evalRes.error || 'تحلیل دروس ارائه‌شده در دسترس نیست؛ تا دریافت مجدد امکان ویرایش برنامه غیرفعال است.');
       }
     } catch {
       if (version === evaluationVersionRef.current) {
@@ -420,6 +439,7 @@ export const StudentDashboard: React.FC = () => {
 
   // Serialize plan writes: simultaneous controls must never overwrite a newer plan.
   const runPlanMutation = async (request: () => Promise<{ success: boolean; error?: string }>) => {
+    if (pendingPlanAnalysisRef.current !== null) return false;
     if (loading || loadError) {
       setPlanError('برنامه هنوز به‌طور معتبر بارگذاری نشده است. ابتدا دریافت دوباره اطلاعات را انجام دهید.');
       return false;
@@ -490,9 +510,9 @@ export const StudentDashboard: React.FC = () => {
     if (await syncPlanToServer({ selectedOfferingIds:newSelected, offeringPriorities:newOfferingPriorities })) {
       setSelectedOfferingIds(newSelected);
       setOfferingPriorities(newOfferingPriorities);
-      // The primary section changed; refresh server-derived prerequisites,
-      // schedule conflicts and recommendations for the actual saved plan.
-      void fetchDashboardData();
+      // A primary change is already committed; recheck only the confirmed plan
+      // so the student's teacher controls and attendance preference stay open.
+      void refreshConfirmedPlanAnalysis(newSelected);
     }
   };
 
@@ -522,7 +542,7 @@ export const StudentDashboard: React.FC = () => {
       selectedOfferingIds:newSelected,offeringPriorities:newPriorities,
     }))return false;
     setSelectedOfferingIds(newSelected);setOfferingPriorities(newPriorities);
-    void fetchDashboardData();
+    void refreshConfirmedPlanAnalysis(newSelected);
     return true;
   };
 
@@ -617,19 +637,49 @@ export const StudentDashboard: React.FC = () => {
     setSelectedOfferingIds(acceptedSelectedIds);
     if (acceptedPriorities) setOfferingPriorities(acceptedPriorities);
     setConflictWarning(null);
-    const version = ++evaluationVersionRef.current;
-    const evalRes = await apiRequest<any>('/api/eligibility/evaluate', {
-      method: 'POST',
-      body: JSON.stringify({ plannedCourseIds: acceptedSelectedIds }),
-    });
-    if (version !== evaluationVersionRef.current) return;
-    if (evalRes.success && evalRes.data) {
-      setEvaluations(evalRes.data.report?.results || []);
-      setRecommendations(evalRes.data.recommendations || []);
-    } else {
-      setLoadError(evalRes.error || 'تغییر برنامه ثبت شد؛ تحلیل جدید در دسترس نیست. اطلاعات را دوباره دریافت کنید.');
-    }
+    await refreshConfirmedPlanAnalysis(acceptedSelectedIds);
   };
+
+  async function refreshConfirmedPlanAnalysis(acceptedSelectedIds: string[]) {
+    // Keep the confirmed plan, but never let a second mutation use analysis
+    // calculated before this save. Keep the current workspace and controls mounted.
+    const version = ++evaluationVersionRef.current;
+    pendingPlanAnalysisRef.current = version;
+    setRefreshingPlanAnalysis(true);
+    const unavailable = (message?: string) => {
+      retryPlanAnalysisRef.current = acceptedSelectedIds;
+      setEvaluations([]);
+      setRecommendations([]);
+      setAcademicLimits(null);
+      setCurrentTerm(null);
+      setLoadError(message || 'تغییر برنامه ثبت شد؛ تحلیل جدید در دسترس نیست. اطلاعات را دوباره دریافت کنید.');
+    };
+    try {
+      const evalRes = await apiRequest<StudentEvaluationResponse>('/api/eligibility/evaluate', {
+        method: 'POST',
+        body: JSON.stringify({ plannedCourseIds: acceptedSelectedIds }),
+      });
+      if (version !== evaluationVersionRef.current) return;
+      const rows = readStudentEvaluationRows(evalRes.data?.report?.results);
+      if (evalRes.success && evalRes.data && rows !== null) {
+        setEvaluations(rows);
+        setRecommendations(evalRes.data.recommendations || []);
+        setAcademicLimits(evalRes.data.academicLimits ?? null);
+        setCurrentTerm(evalRes.data.context?.term ?? null);
+        retryPlanAnalysisRef.current = null;
+        setLoadError(null);
+      } else {
+        unavailable(evalRes.success ? invalidEvaluationRows : evalRes.error);
+      }
+    } catch {
+      if (version === evaluationVersionRef.current) unavailable();
+    } finally {
+      if (pendingPlanAnalysisRef.current === version) {
+        pendingPlanAnalysisRef.current = null;
+        setRefreshingPlanAnalysis(false);
+      }
+    }
+  }
 
   const handleToggleScheduleOffering = (offeringId: string) => {
     if (selectedOfferingIds.includes(offeringId)) {
@@ -661,35 +711,18 @@ export const StudentDashboard: React.FC = () => {
     const currentSelected = evaluations.filter((e) => selectedOfferingIds.includes(e.offeringId));
     const messages: string[] = [];
 
+    const candidate = { ...newEval, id: newEval.offeringId };
+    const candidateExam = normalizedExamDate(newEval.examDate);
     currentSelected.forEach((existing) => {
-      // Lecture Conflict
-      if (
-        newEval.dayOfWeek &&
-        existing.dayOfWeek &&
-        newEval.dayOfWeek === existing.dayOfWeek &&
-        newEval.startTime &&
-        existing.startTime &&
-        newEval.endTime &&
-        existing.endTime
-      ) {
-        if (newEval.startTime < existing.endTime && newEval.endTime > existing.startTime) {
-          messages.push(
-            `تداخل زمان کلاس با درس "${existing.courseName}" (روز ${newEval.dayOfWeek} ساعت ${existing.startTime} تا ${existing.endTime})`
-          );
-        }
+      if (newEval.courseId === existing.courseId) return;
+      const clashes = detectPlanConflicts([candidate, { ...existing, id: existing.offeringId }]);
+      if (clashes.some(({ kind }) => kind === 'CLASS')) {
+        messages.push(`تداخل زمان کلاس با درس "${existing.courseName}" (روز ${newEval.dayOfWeek} ساعت ${existing.startTime} تا ${existing.endTime})`);
       }
-
-      // Exam Conflict
-      if (newEval.examDate && existing.examDate) {
-        const newDate = newEval.examDate.split(' - ')[0].trim();
-        const existingDate = existing.examDate.split(' - ')[0].trim();
-        if (newDate === existingDate) {
-          if (newEval.examDate === existing.examDate) {
-            messages.push(`تداخل دقیق زمان امتحان با درس "${existing.courseName}" (${newEval.examDate})`);
-          } else {
-            messages.push(`تداخل روز امتحان با درس "${existing.courseName}" (هر دو در تاریخ ${newDate})`);
-          }
-        }
+      if (clashes.some(({ kind }) => kind === 'EXAM')) {
+        messages.push(`تداخل دقیق زمان امتحان با درس "${existing.courseName}" (${newEval.examDate})`);
+      } else if (candidateExam && candidateExam.gregorianDay === normalizedExamDate(existing.examDate)?.gregorianDay) {
+        messages.push(`همزمانی روز امتحان با درس "${existing.courseName}" (تاریخ ${candidateExam.day}؛ ساعت‌ها را بررسی کنید)`);
       }
     });
 
@@ -724,8 +757,9 @@ export const StudentDashboard: React.FC = () => {
       setCoursePriorities([]);
       setOfferingPriorities({});
       setClearConfirmOpen(false);
-      // Recalculate eligibility against the cleared server-side plan.
-      void fetchDashboardData();
+      // A confirmed reset keeps the chosen planner view open while
+      // eligibility is recalculated from the now-empty saved selection.
+      void refreshConfirmedPlanAnalysis([]);
     }
   };
 
@@ -914,6 +948,7 @@ export const StudentDashboard: React.FC = () => {
             : planStatus === 'error' ? 'برنامه ذخیره نشد.'
             : 'برای ثبت تغییرات از بخش برنامه‌ریز استفاده کنید.'}
         </span>}
+        {refreshingPlanAnalysis && <span role="status">در حال به‌روزرسانی تحلیل برنامه…</span>}
         <span className="font-semibold tabular-nums text-slate-600 dark:text-slate-300">{selectedOfferingIds.length} گروه در برنامهٔ من</span>
       </div>
 
@@ -922,7 +957,10 @@ export const StudentDashboard: React.FC = () => {
           <AlertCircle aria-hidden={true} className="h-5 w-5 shrink-0" />
           <span className="flex-1">{planError || loadError}</span>
           {loadError && (
-            <button type="button" disabled={planStatus === 'saving'} onClick={() => void fetchDashboardData()}
+            <button type="button" disabled={planStatus === 'saving' || refreshingPlanAnalysis} onClick={() => {
+              const selections = retryPlanAnalysisRef.current;
+              void (selections === null ? fetchDashboardData() : refreshConfirmedPlanAnalysis(selections));
+            }}
               className="min-h-11 rounded-lg border border-rose-300 px-3 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:border-rose-700">
               دریافت دوباره اطلاعات
             </button>
@@ -948,7 +986,7 @@ export const StudentDashboard: React.FC = () => {
               بررسی یا اصلاح پرونده
             </button>
           </div>
-        ) : loading && activeTab !== 'demand' && activeTab !== 'support' ? (
+        ) : loading && activeTab !== 'demand' && activeTab !== 'support' && activeTab !== 'passed' ? (
           <div className="flex flex-col items-center justify-center py-20 text-slate-400 gap-3">
             <div className="w-8 h-8 border-4 border-slate-200 border-t-teal-600 rounded-full animate-spin" />
             <span className="text-xs font-medium">در حال بارگذاری و تحلیل داده‌ها...</span>
@@ -969,7 +1007,7 @@ export const StudentDashboard: React.FC = () => {
             
             {activeTab === 'wishlist' && (
               <StudentWishlistBuilder curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
-                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} />
+                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} locked={planWritesBlocked} />
             )}
 
             {activeTab === 'recommendations' && (
@@ -1015,13 +1053,14 @@ export const StudentDashboard: React.FC = () => {
                 onReorderAlternatives={handleReorderAlternatives}
                 onReorderCourses={handleReorderCourses}
                 onApplySuggestedSchedule={handleApplySuggestedSchedule}
-                planBusy={planStatus === 'saving' || loading}
+                academicMaxUnits={academicLimits?.effectiveMaxUnits}
+                planBusy={planWritesBlocked}
               />
             )}
 
             {activeTab === 'demand' && <DemandWorkspace role="student" />}
             {activeTab === 'passed' && (
-              <PassedCoursesManager onPassedCoursesChanged={fetchDashboardData} />
+              <PassedCoursesManager key={user?.id} onPassedCoursesChanged={fetchDashboardData} />
             )}
             {activeTab === 'support' && <StudentHelpCenter />}
           </>
@@ -1030,11 +1069,11 @@ export const StudentDashboard: React.FC = () => {
 
       <StudentMobileDock active={activeTab} demandAvailable={demandHistoryAccessible} onSelect={selectMobileWorkspace} />
 
-      <AcademicProfileModal
-        isOpen={isProfileModalOpen}
+      {isProfileModalOpen&&<AcademicProfileModal
+        key={user.id}
         onClose={() => setProfileModalOpen(false)}
         onProfileUpdated={fetchDashboardData}
-      />
+      />}
 
             <ImportOfferingsModal
         isOpen={isImportModalOpen}

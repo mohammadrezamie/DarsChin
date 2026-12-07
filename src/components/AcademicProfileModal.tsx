@@ -2,7 +2,7 @@
 // DARSCHYN (درس‌چین) - Student Academic Profile Setup Modal
 // ============================================================================
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   GraduationCap,
@@ -27,13 +27,11 @@ import {
 import { apiRequest } from '../utils/api';
 
 interface AcademicProfileModalProps {
-  isOpen: boolean;
   onClose: () => void;
   onProfileUpdated: () => void;
 }
 
 export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
-  isOpen,
   onClose,
   onProfileUpdated,
 }) => {
@@ -46,7 +44,6 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
   const [entryYears, setEntryYears] = useState<EntryYear[]>([]);
   const [terms, setTerms] = useState<AcademicTerm[]>([]);
 
-  const [universityId, setUniversityId] = useState('');
   const [provinceId, setProvinceId] = useState('');
   const [campusId, setCampusId] = useState('');
   const [degreeLevelId, setDegreeLevelId] = useState('');
@@ -61,81 +58,97 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
   const [desiredTrackIds, setDesiredTrackIds] = useState<string[]>([]);
 
   const [scopeLocked,setScopeLocked]=useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loadState,setLoadState]=useState<'loading'|'ready'|'error'>('loading');
+  const [loadAttempt,retryLoad]=useState(0);
+  const savingRef=useRef(false);
+  const closeTimer=useRef<number|null>(null);
+  const mounted=useRef(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const loadAll = async () => {
-      setLoading(true);
-      // Fetch metadata and current profile
-      const [metaRes, profileRes] = await Promise.all([
-        apiRequest<{
-          universities: University[];
-          campuses: Campus[];
-          degreeLevels: DegreeLevel[];
-          majors: Major[];
-          tracks: Track[];
-          entryYears: EntryYear[];
-          academicTerms: AcademicTerm[];
-        }>('/api/academic/all-meta'),
-        apiRequest<{ profile: StudentAcademicProfile }>('/api/student/profile'),
-      ]);
-
-      if (metaRes.success && metaRes.data) {
-        setUniversities(metaRes.data.universities);
-        setCampuses(metaRes.data.campuses);
-        setDegreeLevels(metaRes.data.degreeLevels);
-        setMajors(metaRes.data.majors);
-        setTracks(metaRes.data.tracks);
-        setEntryYears(metaRes.data.entryYears);
-        setTerms(metaRes.data.academicTerms);
-      }
-
-      if (profileRes.success && profileRes.data?.profile) {
-        const p = profileRes.data.profile;
-        setScopeLocked(p.curriculumId!=null);
-        setUniversityId(p.universityId || '');
-        setCampusId(p.campusId || '');
-        setDegreeLevelId(p.degreeLevelId || '');
-        setMajorId(p.majorId || '');
-        setEntryYearId(p.entryYearId || '');
-        setCurrentTermId(p.currentTermId || '');
-        setIsTrackSelected(Boolean(p.isTrackSelected));
-        setSelectedTrackId(p.selectedTrackId || '');
-        setDesiredTrackIds(p.desiredTrackIds || []);
-        setPreviousTermGpa(typeof p.previousTermGpa === 'number' ? String(p.previousTermGpa) : '');
-      } else {
-        // Never show a previous account's affiliation as the new student's
-        // selection after logging out or switching accounts in the browser.
-        setScopeLocked(false);
-        setUniversityId('');
-        setProvinceId('');
-        setCampusId('');
-        setDegreeLevelId('');
-        setMajorId('');
-        setEntryYearId('');
-        setCurrentTermId('');
-        setIsTrackSelected(false);
-        setSelectedTrackId('');
-        setDesiredTrackIds([]);
-        setPreviousTermGpa('');
-      }
-
-      setLoading(false);
+  useEffect(()=>{
+    mounted.current=true;
+    return ()=>{
+      mounted.current=false;
+      if(closeTimer.current!==null)window.clearTimeout(closeTimer.current);
     };
+  },[]);
 
-    loadAll();
-  }, [isOpen]);
+  useEffect(() => {
+    const controller=new AbortController();
+    const loadAll = async () => {
+      setLoadState('loading');
+      try {
+        const [metaRes, profileRes] = await Promise.all([
+          apiRequest<{
+            universities: University[];
+            provinces: Province[];
+            campuses: Campus[];
+            degreeLevels: DegreeLevel[];
+            majors: Major[];
+            tracks: Track[];
+            entryYears: EntryYear[];
+            academicTerms: AcademicTerm[];
+          }>('/api/academic/all-meta',{signal:controller.signal}),
+          apiRequest<{ profile: StudentAcademicProfile|null }>('/api/student/profile',{signal:controller.signal}),
+        ]);
+        if(controller.signal.aborted)return;
+        const meta=metaRes.data;
+        const profile=profileRes.data?.profile;
+        if(!metaRes.success||!meta||!profileRes.success||(profile!==null&&(!profile||typeof profile.campusId!=='string'))||
+          ![meta.universities,meta.provinces,meta.campuses,meta.degreeLevels,meta.majors,meta.tracks,meta.entryYears,meta.academicTerms].every(Array.isArray)){
+          setLoadState('error');return;
+        }
 
-  if (!isOpen) return null;
+        setUniversities(meta.universities.filter(item=>item.active));
+        setProvinces(meta.provinces.filter(item=>item.active));
+        setCampuses(meta.campuses.filter(item=>item.active));
+        setDegreeLevels(meta.degreeLevels.filter(item=>item.active));
+        setMajors(meta.majors.filter(item=>item.active));
+        setTracks(meta.tracks.filter(item=>item.active));
+        setEntryYears(meta.entryYears.filter(item=>item.active));
+        setTerms(meta.academicTerms.filter(item=>item.active));
+        setScopeLocked(profile?.curriculumId!=null);
+        setCampusId(profile?.campusId||'');
+        setProvinceId(meta.campuses.find(item=>item.id===profile?.campusId)?.provinceId||'');
+        setDegreeLevelId(profile?.degreeLevelId||'');
+        setMajorId(profile?.majorId||'');
+        setEntryYearId(profile?.entryYearId||'');
+        setCurrentTermId(profile?.currentTermId||meta.academicTerms.find(item=>item.active&&item.isCurrent)?.id||'');
+        setIsTrackSelected(Boolean(profile?.isTrackSelected));
+        setSelectedTrackId(profile?.selectedTrackId||'');
+        setDesiredTrackIds(profile?.desiredTrackIds||[]);
+        setPreviousTermGpa(typeof profile?.previousTermGpa==='number'?String(profile.previousTermGpa):'');
+        setLoadState('ready');
+      } catch {
+        if(!controller.signal.aborted)setLoadState('error');
+      }
+    };
+    void loadAll();
+    return ()=>controller.abort();
+  },[loadAttempt]);
 
-  // Filtered lists based on parent selection
-  const filteredCampuses = campuses.filter((c) => !universityId || c.universityId === universityId);
-  const filteredMajors = majors.filter((m) => !degreeLevelId || m.degreeLevelId === degreeLevelId);
-  const filteredTracks = tracks.filter((t) => !majorId || t.majorId === majorId);
+  const selectedCampus=campuses.find(item=>item.id===campusId);
+  const selectedUniversity=universities.find(item=>item.id===selectedCampus?.universityId);
+  const eligibleCampuses=campuses.filter(item=>universities.some(university=>university.id===item.universityId));
+  const filteredCampuses=eligibleCampuses.filter(item=>!provinceId||item.provinceId===provinceId||item.id===campusId);
+  const filteredMajors=majors.filter(item=>item.degreeLevelId===degreeLevelId);
+  const filteredTracks=tracks.filter(item=>item.majorId===majorId);
+
+  function chooseRegion(value:string){
+    setProvinceId(value);
+    if(value&&selectedCampus?.provinceId!==value)setCampusId('');
+  }
+  function chooseDegree(value:string){
+    setDegreeLevelId(value);
+    if(degreeLevelId!==value)chooseMajor('');
+  }
+  function chooseMajor(value:string){
+    setMajorId(value);
+    setIsTrackSelected(false);
+    setSelectedTrackId('');
+    setDesiredTrackIds([]);
+  }
 
   const toggleDesiredTrack = (trackId: string) => {
     setDesiredTrackIds((prev) =>
@@ -149,53 +162,48 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
+    if(loadState!=='ready'||savingRef.current)return;
     setMessage(null);
 
-    // Validation
-    if (!universityId || !campusId || !degreeLevelId || !majorId || !entryYearId) {
-      setMessage({ type: 'error', text: 'لطفاً تمامی مشخصات اصلی پرونده تحصیلی را مشخص فرمایید.' });
-      setSaving(false);
+    if(!selectedUniversity||!selectedCampus||!degreeLevelId||!majorId||!entryYearId||!currentTermId){
+      setMessage({type:'error',text:'لطفاً واحد، مقطع، رشته، سال ورود و نیمسال پرونده را مشخص کنید.'});
+      return;
+    }
+    if(isTrackSelected&&!filteredTracks.some(track=>track.id===selectedTrackId)){
+      setMessage({type:'error',text:'لطفاً گرایش رسمیِ معتبر برای رشتهٔ خود را مشخص کنید.'});
       return;
     }
 
-    if (isTrackSelected && !selectedTrackId) {
-      setMessage({ type: 'error', text: 'لطفاً گرایش رسمی انتخاب‌شده خود را مشخص نمایید.' });
-      setSaving(false);
-      return;
-    }
-
+    savingRef.current=true;
+    setSaving(true);
     const payload: Partial<StudentAcademicProfile> = {
-      universityId,
-
-
-      provinceId,
-      campusId,
+      universityId:selectedUniversity.id,
+      campusId:selectedCampus.id,
       degreeLevelId,
       majorId,
       entryYearId,
-      currentTermId: currentTermId || terms.find((t) => t.isCurrent)?.id,
+      currentTermId,
       isTrackSelected,
-      selectedTrackId: isTrackSelected ? selectedTrackId : null,
-      desiredTrackIds: isTrackSelected ? [] : desiredTrackIds,
-      previousTermGpa: previousTermGpa ? parseFloat(previousTermGpa) : null,
+      selectedTrackId:isTrackSelected?selectedTrackId:null,
+      desiredTrackIds:isTrackSelected?[]:desiredTrackIds,
+      previousTermGpa:previousTermGpa?parseFloat(previousTermGpa):null,
     };
-
-    const res = await apiRequest('/api/student/profile', {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    });
-
-    setSaving(false);
-    if (res.success) {
-      setMessage({ type: 'success', text: 'پرونده تحصیلی شما با موفقیت به‌روزرسانی شد.' });
-      setTimeout(() => {
-        onProfileUpdated();
-        onClose();
-      }, 700);
-    } else {
-      setMessage({ type: 'error', text: res.error || 'خطا در ذخیره پروفایل تحصیلی.' });
+    let error='خطا در ذخیره پروفایل تحصیلی.';
+    try {
+      const res=await apiRequest('/api/student/profile',{method:'PUT',body:JSON.stringify(payload)});
+      if(!mounted.current)return;
+      if(res.success){
+        setMessage({type:'success',text:'پرونده تحصیلی شما با موفقیت به‌روزرسانی شد.'});
+        closeTimer.current=window.setTimeout(()=>{onProfileUpdated();onClose();},700);
+        return;
+      }
+      error=res.error||error;
+    } catch {
+      if(!mounted.current)return;
     }
+    savingRef.current=false;
+    setSaving(false);
+    setMessage({type:'error',text:error});
   };
 
   return (
@@ -211,7 +219,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
           id="btnCloseProfileModal"
           type="button"
           aria-label="بستن تنظیمات پروندهٔ تحصیلی"
-          onClick={onClose}
+          onClick={onClose} disabled={saving}
           className="dc-dialog-close absolute top-3 left-3 sm:top-4 sm:left-4"
         >
           <X className="w-5 h-5" />
@@ -232,7 +240,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
         </div>
 
         {message && (
-          <div
+          <div role={message.type==='error'?'alert':'status'}
             className={`mb-4 p-3 rounded-xl text-xs flex items-center gap-2 ${
               message.type === 'success'
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
@@ -244,10 +252,19 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
           </div>
         )}
 
-        {loading ? (
-          <div className="py-12 text-center text-xs text-slate-500">در حال بارگذاری اطلاعات تحصیلی...</div>
+        {loadState==='loading' ? (
+          <div role="status" className="py-12 text-center text-xs text-slate-500">در حال بارگذاری اطلاعات تحصیلی...</div>
+        ) : loadState==='error' ? (
+          <div className="space-y-3 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+            <p role="alert">دریافت پرونده یا فهرست آموزشی ممکن نشد. تا دریافت اطلاعات، امکان ویرایش یا ذخیره وجود ندارد.</p>
+            <button type="button" onClick={()=>{setLoadState('loading');retryLoad(n=>n+1);}}
+              className="min-h-11 rounded-lg border border-rose-300 px-3 font-semibold focus-visible:ring-2 focus-visible:ring-rose-500">
+              تلاش دوباره برای دریافت پرونده
+            </button>
+          </div>
         ) : (
-          <form onSubmit={handleSave} className="space-y-4">
+          <form onSubmit={handleSave}>
+            <fieldset disabled={saving} className="min-w-0 space-y-4">
             {scopeLocked&&<p role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">نسخهٔ چارت شما تثبیت شده است. برای اصلاح واحد، مقطع، رشته یا سال ورود با پشتیبانی تماس بگیرید. تنظیمات نیمسال و گرایش همچنان قابل تغییر هستند.</p>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* University (Read-Only) */}
@@ -256,7 +273,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   دانشگاه
                 </label>
                 <div className="w-full px-3 py-2 text-xs rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 text-slate-500 cursor-not-allowed">
-                  دانشگاه آزاد اسلامی
+                  {selectedUniversity?.name||'با انتخاب واحد مشخص می‌شود.'}
                 </div>
               </div>
 
@@ -269,7 +286,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   id="selectProfileProvince"
                   disabled={scopeLocked||saving}
                   value={provinceId}
-                  onChange={(e) => setProvinceId(e.target.value)}
+                  onChange={(e) => chooseRegion(e.target.value)}
                   className="darschin-field dc-dialog-field text-sm"
                 >
                   <option value="">-- همه واحدها / واحدهای مستقل --</option>
@@ -312,7 +329,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   id="selectProfileDegree"
                   disabled={scopeLocked||saving}
                   value={degreeLevelId}
-                  onChange={(e) => setDegreeLevelId(e.target.value)}
+                  onChange={(e) => chooseDegree(e.target.value)}
                   required
                   className="darschin-field dc-dialog-field text-sm"
                 >
@@ -334,7 +351,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   id="selectProfileMajor"
                   disabled={scopeLocked||saving}
                   value={majorId}
-                  onChange={(e) => setMajorId(e.target.value)}
+                  onChange={(e) => chooseMajor(e.target.value)}
                   required
                   className="darschin-field dc-dialog-field text-sm"
                 >
@@ -375,11 +392,12 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                   نیمسال تحصیلی جاری
                 </label>
                 <select
-                  id="selectProfileCurrentTerm"
+                  id="selectProfileCurrentTerm" required
                   value={currentTermId}
                   onChange={(e) => setCurrentTermId(e.target.value)}
                   className="darschin-field dc-dialog-field text-sm"
                 >
+                  <option value="">-- انتخاب نیمسال --</option>
                   {terms.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name} {t.isCurrent ? '(ترم جاری)' : ''}
@@ -524,6 +542,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                 {saving ? 'در حال ذخیره...' : 'ذخیره پرونده تحصیلی'}
               </button>
             </div>
+            </fieldset>
           </form>
         )}
       </div>

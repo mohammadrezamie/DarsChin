@@ -560,6 +560,136 @@ try{
   await layout('Dark login');
   await screenshot('06b-login-dark');
   await selectTheme('light');
+  await page.goto(base+'#/demo/student?tab=passed',{waitUntil:'domcontentloaded'});
+  const recordsSearch=page.getByRole('textbox',{name:'جست‌وجو در سوابق تحصیلی'});
+  const addMath=page.getByRole('button',{name:'ثبت قبولی ریاضی عمومی ۲',exact:true});
+  await visible(addMath,'Academic history shows the synthetic course catalogue');
+  const recordsCategory=page.getByRole('combobox',{name:'گروه درس در سوابق تحصیلی',exact:true});
+  await layout('Academic history');
+  assert.equal(await recordsCategory.count(),1,'Academic-history category filter must have an accessible name');
+  const options=await recordsCategory.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value));
+  for(const category of ['آزمایشگاه','پروژه','کارآموزی','سایر'])
+    assert(options.includes(category),'Missing supported academic-history category: '+category);
+  await recordsCategory.selectOption('آزمایشگاه');
+  const lab=page.getByRole('button',{name:'ثبت قبولی آزمایشگاه مدار',exact:true});
+  await lab.waitFor({state:'visible'});
+  assert.equal(await page.getByRole('button',{name:/^ثبت قبولی /}).count(),1);
+  await recordsSearch.fill('math2');
+  await visible(page.getByRole('status').filter({hasText:'درسی با این جست‌وجو و گروه پیدا نشد.'}),'Academic history explains a filtered-out catalogue');
+  await recordsSearch.fill('');
+  await recordsCategory.selectOption('all');
+
+  await recordsSearch.fill('  رياضي  عمومي ٢  ');
+  assert.equal(await addMath.count(),1,'Academic history must match equivalent Persian keyboard forms');
+  assert.equal(await page.getByRole('button',{name:/^ثبت قبولی /}).count(),1);
+  await addMath.click();
+  const savedMath=page.getByRole('button',{name:'حذف قبولی ریاضی عمومی ۲',exact:true});
+  await savedMath.waitFor({state:'visible'});
+  await page.getByRole('button',{name:/^لیست ثبت‌شده‌ها/}).click();
+  const history=page.getByRole('table').filter({has:page.getByRole('columnheader',{name:'نمره',exact:true})});
+  await recordsSearch.fill('demo-۱۰۱');
+  await visible(history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}),'Registered record matches a localized course code');
+  await recordsSearch.fill('demo-۱۰۲');
+  assert.equal(await history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}).count(),0);
+  await recordsSearch.fill('');
+  assert.equal(await history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}).count(),1);
+  await recordsCategory.selectOption('آزمایشگاه');
+  assert.equal(await history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}).count(),0);
+  await recordsCategory.selectOption('all');
+  await visible(history.getByRole('cell',{name:'ریاضی عمومی ۲',exact:true}),'Changing category does not remove a saved record');
+  await layout('Registered course history');
+
+  await page.goto(base+'#/demo/student?tab=wishlist',{waitUntil:'domcontentloaded'});
+  const wishlist=page.getByRole('region',{name:/سبد|علاقه‌مندی/}).filter({has:page.getByRole('heading',{name:'درس‌های قابل افزودن به سبد',exact:true})});
+  const wishlistSearch=wishlist.getByRole('textbox',{name:'جست‌وجوی درس برای سبد',exact:true});
+  const addCircuits=wishlist.getByRole('button',{name:'افزودن مدارهای الکتریکی ۱ به سبد',exact:true});
+  const removeCircuits=wishlist.getByRole('button',{name:'حذف مدارهای الکتریکی ۱ از سبد',exact:true});
+  // Inspect only the synthetic browser store, not an authenticated user record.
+  const readDemoPlan=()=>page.evaluate(()=>{
+    const plan=JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')||'null')?.plan;
+    return plan&&{wishlist:plan.wishlistCourseIds??[],selected:plan.selectedOfferingIds};
+  });
+  await visible(addCircuits,'Signed-out demo wishlist loads the synthetic catalogue');
+  // A brand-new demo materializes its fixture only after the first write.
+  const startingPlan=await readDemoPlan()??{wishlist:[],selected:['off-math2','off-physics']};
+  assert(Array.isArray(startingPlan.selected));
+  assert.equal(await removeCircuits.count(),0,'The new demo choice must start unsaved');
+  await wishlistSearch.fill('  مدارهاي  الكتريكي  ١  ');
+  assert.equal(await addCircuits.count(),1,'Wishlist must match the equivalent Persian spelling');
+  await wishlistSearch.fill('demo-۱۰۲');
+  assert.equal(await addCircuits.count(),1,'Wishlist must match localized course code digits');
+  await addCircuits.click();
+  await visible(removeCircuits,'The demo can save a wishlist choice separately from the weekly plan');
+  const savedDemoPlan=await readDemoPlan();
+  assert.deepEqual(savedDemoPlan.selected,startingPlan.selected,'A wishlist edit cannot change selected groups');
+  assert.equal(savedDemoPlan.wishlist.length,startingPlan.wishlist.length+1);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await visible(removeCircuits,'The isolated demo restores the saved wishlist after reload');
+  assert.deepEqual(await readDemoPlan(),savedDemoPlan);
+  await layout('Student demo wishlist');
+  await removeCircuits.click();
+  await addCircuits.waitFor();
+  assert.deepEqual(await readDemoPlan(),startingPlan,'Removing the demo choice must leave the prior plan intact');
+
+  const priorDemo = await page.evaluate(() => localStorage.getItem('darschin_browser_mock_pilot_v4'));
+  try {
+    for (const [index, sample] of [
+      { saved: '۱۴۰۵/۰۱/۲۱', candidate: '۱۴۰۵/۰۱/۲۱', label: /همزمانی روز امتحان/, not: /تداخل دقیق زمان امتحان/ },
+      { saved: '۱۴۰۵/۱/۲۱ - ۰۹:۰۰', candidate: '2026-04-10T09:00:00', label: /تداخل دقیق زمان امتحان/, not: /همزمانی روز امتحان/ },
+      { saved: '', candidate: '', classClash: true, label: /تداخل زمان کلاس/ },
+    ].entries()) {
+      await page.evaluate(({ priorDemo, saved, candidate, classClash }) => {
+        const fixture = JSON.parse(priorDemo);
+        const list = fixture.collections['/api/offerings'];
+        Object.assign(list.find(row => row.id === 'off-math2'), {
+          examDate: saved, dayOfWeek: classClash ? 'سه‌شنبه' : 'شنبه', startTime: '۰۹:۰۰', endTime: '۱۰:۳۰',
+        });
+        Object.assign(list.find(row => row.id === 'off-physics'), {
+          examDate: candidate, dayOfWeek: classClash ? 'سهشنبه' : 'یکشنبه',
+          startTime: '09:20', endTime: '11:00', instructor: 'Fixture Physics',
+        });
+        Object.assign(fixture.plan, { wishlistCourseIds: ['physics', 'math2'], journeyStep: 6, selectedOfferingIds: ['off-math2'] });
+        localStorage.setItem('darschin_browser_mock_pilot_v4', JSON.stringify(fixture));
+      }, { priorDemo, saved: sample.saved, candidate: sample.candidate, classClash: sample.classClash });
+      // A new document must read the synthetic fixture before evaluating.
+      // Avoid reloading an unresolved same-document hash navigation.
+      const target = new URL(base);
+      target.searchParams.set('warningCase', String(index + 1));
+      target.hash = '/demo/student?tab=recommendations';
+      await page.goto(target.href, { waitUntil: 'domcontentloaded' });
+      const workspace = page.getByRole('region', { name: 'پیشنهاد هوشمند انتخاب واحد', exact: true });
+      await workspace.waitFor({ state: 'visible' });
+      const card = workspace.getByText('استاد: Fixture Physics', { exact: true })
+        .locator('xpath=ancestor::div[.//button[normalize-space(.)="افزودن به برنامه"]][1]');
+      await card.getByRole('button', { name: 'افزودن به برنامه', exact: true }).click();
+      const warning = page.getByRole('alertdialog', { name: 'هشدار تداخل برنامه' });
+      await warning.waitFor();
+      assert.match(await warning.innerText(), sample.label);
+      if (sample.not) assert.doesNotMatch(await warning.innerText(), sample.not);
+      await warning.getByRole('button', { name: 'انصراف', exact: true }).click();
+      assert.deepEqual((await readDemoPlan()).selected, ['off-math2']);
+    }
+    await layout('Manual group warnings agree with the shared conflict rules');
+    console.log('PASS: Date-only, cross-calendar and localized class warnings never rewrite the plan on cancellation');
+  } finally {
+    await page.evaluate(priorDemo => localStorage.setItem('darschin_browser_mock_pilot_v4', priorDemo), priorDemo);
+  }
+
+  await page.goto(base+'#/demo',{waitUntil:'domcontentloaded'});
+  const sampleSearch=page.getByRole('textbox',{name:'جست‌وجوی درس',exact:true});
+  await visible(sampleSearch,'Public timetable sample search is available');
+  const catalogue=page.getByRole('region',{name:'فهرست درس‌های نمونه'});
+  const signals=catalogue.getByText('سیگنال‌ها و سیستم‌ها',{exact:true});
+  await sampleSearch.fill('سيگنال ها');
+  assert.equal(await signals.count(),1,'Public timetable must match equivalent half-space spelling');
+  await sampleSearch.fill('Demo-١٠٤');
+  assert.equal(await signals.count(),1,'Public timetable must match localized course codes');
+  const weekday=page.getByRole('combobox',{name:'روز هفته',exact:true});
+  await weekday.selectOption('شنبه');
+  assert.equal(await signals.count(),0,'Course search must respect the selected weekday');
+  await weekday.selectOption('دوشنبه');
+  assert.equal(await signals.count(),1);
+  report.checks.push('Consistent localized search in academic history and public planner');
   assert.deepEqual(report.pageErrors,[],'Uncaught browser errors');
   assert.deepEqual(report.unexpectedApiRequests,[],'Static preview attempted a live API request');
   console.log('PASS: '+report.checks.length+' browser checks; '+engine+' '+viewportName+'; isolated static preview.');

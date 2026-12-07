@@ -32,6 +32,18 @@ export function parseClassMinutes(value?: string | null): number | null {
   return clockMinutes(value ?? '');
 }
 
+function offGridClassDetails(item: TimedClass) {
+  const day = normalizeClassDay(item.day);
+  const start = parseClassMinutes(item.start);
+  const end = parseClassMinutes(item.end);
+  const hasInterval = start !== null && end !== null && start < end;
+  const hasBothFields = Boolean(item.start?.trim() && item.end?.trim());
+  const reason = !hasInterval
+    ? hasBothFields ? 'بازهٔ ساعت معتبر نیست' : 'ساعت کلاس کامل نیست'
+    : !day ? 'روز کلاس تأیید نشده' : 'خارج از ساعت نمایش جدول';
+  return { day, hasInterval, reason };
+}
+
 export function isClassPlottable(item: TimedClass): boolean {
   const start = parseClassMinutes(item.start);
   const end = parseClassMinutes(item.end);
@@ -222,25 +234,28 @@ export const FluidWeekTimetable: React.FC<{
           </h3>
           <p className="mt-1 text-xs leading-6 text-amber-800 dark:text-amber-300">این کلاس‌ها حذف نشده‌اند؛ ساعت معتبر یا خارج از بازه را باید جداگانه بررسی کنی.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {unscheduled.map((item, index) => (
-              <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3 text-xs dark:border-amber-900 dark:bg-slate-900">
-                <div className="min-w-0">
-                  <strong className="block truncate text-slate-900 dark:text-white">{item.title}</strong>
-                  <span id={`${offGridId}-class-${index}`} className="text-slate-600 dark:text-slate-300">
-                    {item.day || 'روز نامشخص'} · <bdi dir="ltr">{item.start || '؟'}–{item.end || '؟'}</bdi>
-                    {item.subtitle && ` · ${item.subtitle}`}
-                  </span>
-                  {item.conflict && (
-                    <span className="mt-1 flex items-center gap-1 font-semibold text-rose-800 dark:text-rose-200">
-                      <AlertTriangle aria-hidden="true" className="h-3 w-3 shrink-0" /> دارای تداخل کلاسی
+            {unscheduled.map((item, index) => {
+              const { day, hasInterval, reason } = offGridClassDetails(item);
+              return (
+                <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3 text-xs dark:border-amber-900 dark:bg-slate-900">
+                  <div className="min-w-0">
+                    <strong className="block truncate text-slate-900 dark:text-white">{item.title}</strong>
+                    <span id={`${offGridId}-class-${index}`} className="text-slate-600 dark:text-slate-300">
+                      {day || 'روز نامشخص'}{hasInterval && <> · <bdi dir="ltr">{item.start}–{item.end}</bdi></>}
+                      {item.subtitle && ` · ${item.subtitle}`} · {reason}
                     </span>
-                  )}
+                    {item.conflict && (
+                      <span className="mt-1 flex items-center gap-1 font-semibold text-rose-800 dark:text-rose-200">
+                        <AlertTriangle aria-hidden="true" className="h-3 w-3 shrink-0" /> دارای تداخل کلاسی
+                      </span>
+                    )}
+                  </div>
+                  {onRemove && <button type="button" onClick={() => removeOffering(item.id)}
+                    aria-label={`حذف ${item.title} از برنامه`} aria-describedby={`${offGridId}-class-${index}`}
+                    className="min-h-11 shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300 print:hidden">حذف</button>}
                 </div>
-                {onRemove && <button type="button" onClick={() => removeOffering(item.id)}
-                  aria-label={`حذف ${item.title} از برنامه`} aria-describedby={`${offGridId}-class-${index}`}
-                  className="min-h-11 shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300 print:hidden">حذف</button>}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
