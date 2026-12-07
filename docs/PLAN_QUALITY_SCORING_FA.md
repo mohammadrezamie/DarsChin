@@ -77,3 +77,9 @@ it does not replay the plan write.
 A manual primary-section change uses the same in-place refresh after the
 server confirms the write. It keeps the registration workspace and attendance
 preference open, and read recovery does not submit the primary choice again.
+
+Clearing a plan still requires explicit confirmation and one successful plan
+write. It clears the selected groups and priorities, but not the wishlist.
+The chosen timetable or exam view remains open while the empty plan is
+rechecked. If the clear trigger disappears, focus returns to the
+planner region. An unavailable analysis can be retried without clearing again.

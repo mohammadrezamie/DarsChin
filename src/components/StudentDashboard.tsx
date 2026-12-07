@@ -179,7 +179,8 @@ export const StudentDashboard: React.FC = () => {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = oldOverflow;
-      previousFocus?.focus();
+      if (previousFocus?.isConnected && previousFocus !== document.body) previousFocus.focus();
+      else workspaceRef.current?.focus({ preventScroll: true });
     };
   }, [clearConfirmOpen]);
 
@@ -768,8 +769,9 @@ export const StudentDashboard: React.FC = () => {
       setCoursePriorities([]);
       setOfferingPriorities({});
       setClearConfirmOpen(false);
-      // Recalculate eligibility against the cleared server-side plan.
-      void fetchDashboardData();
+      // A confirmed reset keeps the chosen planner view open while
+      // eligibility is recalculated from the now-empty saved selection.
+      void refreshConfirmedPlanAnalysis([]);
     }
   };
 
