@@ -138,7 +138,7 @@ Explicitly submit name/number search instead of requesting a private report for 
 Select 2–20 published surveys from one exact term and academic scope. Each form independently requires manager permission. Use the same historical response scope as other reports (including captured chart pin); deduplicate the latest valid response per account and survey and union requested courses across selected forms. Conflicting historical cohort IDs use a separate bucket. No student identity, answer detail, summed threshold or inferred eligible roster. The displayed aggregate can be exported as a local two-sheet RTL XLSX with counts, form/cohort breakdown and literal labels. Read-only; no storage or publication changes. Exact integrated-head tests pending.
 
 
-The cross-survey aggregate also rejects a missing or ambiguous target-term identity. The browser acceptance exercises selection of two same-term synthetic forms, the unique-account count, the separate ambiguous historical cohort, actual XLSX download and removal of stale results on deselection. These checks are pending execution on the integrated head.
+The browser does not show or export an incomplete report. If the read fails or the returned selection and totals are inconsistent, the manager can recompute the same selection without saving any changes. The cross-survey aggregate also rejects a missing or ambiguous target-term identity. The browser acceptance exercises selection of two same-term synthetic forms, the unique-account count, the separate ambiguous historical cohort, actual XLSX download and removal of stale results on deselection. These checks are pending execution on the integrated head.
 
 
 ## Multi-cohort preparation preflight (December 6, 2026)

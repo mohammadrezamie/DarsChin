@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import type {DemandSurvey} from '../types';
 import {apiRequest} from '../utils/api';
 import {buildTermAggregateWorkbook,demandWorkbookMime} from '../domain/demand-workbook';
-import {aggregateCandidates,DEMAND_AGGREGATE_MAX,type DemandAggregate} from '../domain/demand-aggregate';
+import {aggregateCandidates,DEMAND_AGGREGATE_MAX,validAggregateReport,type DemandAggregate} from '../domain/demand-aggregate';
 
 export function DemandTermAggregate({survey,surveys,courseName,yearLabel}:{survey:DemandSurvey;surveys:readonly DemandSurvey[];courseName:(id:string)=>string;yearLabel:(id:string)=>string}){
  const candidates=aggregateCandidates(survey,surveys);
@@ -19,9 +19,11 @@ export function DemandTermAggregate({survey,surveys,courseName,yearLabel}:{surve
   request.current?.abort();const controller=new AbortController();request.current=controller;
   const ids=[survey.id,...activeIds];setBusy(true);setError('');setResult(undefined);
   try{
-   const r=await apiRequest<DemandAggregate>('/api/demand/surveys/'+encodeURIComponent(survey.id)+'/aggregate',{method:'POST',body:JSON.stringify({surveyIds:ids}),signal:controller.signal});
+   const r=await apiRequest<unknown>('/api/demand/surveys/'+encodeURIComponent(survey.id)+'/aggregate',{method:'POST',body:JSON.stringify({surveyIds:ids}),signal:controller.signal});
    if(controller.signal.aborted)return;
-   if(!r.success||!r.data||JSON.stringify(r.data.surveyIds)!==JSON.stringify(ids)){setError(r.error||'گزارش تجمیعی دریافت نشد.');return;}
+   if(!r.success){setError(r.error||'گزارش تجمیعی دریافت نشد.');return;}
+   const courses=[...survey.courseIds,...candidates.filter(candidate=>activeIds.includes(candidate.id)).flatMap(candidate=>candidate.courseIds)];
+   if(!validAggregateReport(r.data,ids,courses)){setError('گزارش تجمیعی کامل یا معتبر نیست؛ دوباره محاسبه کنید.');return;}
    setResult({key,data:r.data});
   }catch{if(!controller.signal.aborted)setError('گزارش تجمیعی دریافت نشد.');}
   finally{if(!controller.signal.aborted)setBusy(false);}

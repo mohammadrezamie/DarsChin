@@ -1019,6 +1019,102 @@ try{
   }
   await verifyReport(2);
   pass('Manager sees exact counts without personal export permission');
+  stage='cross-form aggregate deduplicates participants and discards an obsolete request';
+  const termAggregate=admin.getByRole('region',{name:'گزارش تجمیعی نیازسنجی‌های هم‌نیمسال',exact:true});
+  const aggregateResult=termAggregate.getByTestId('demand-term-aggregate-result');
+  const aggregateRun=termAggregate.getByRole('button',{name:'محاسبه گزارش تجمیعی',exact:true});
+  const secondFormCheck=termAggregate.getByRole('checkbox',{name:new RegExp(alternateTitle)});
+  const otherFormCheck=termAggregate.getByRole('checkbox',{name:new RegExp(unansweredTitle)});
+  const aggregatePath=endpoint+'/aggregate', aggregateUrl=origin+aggregatePath;
+  const beforeAggregate=(await fixture()).demandResponses;
+  assert(await aggregateRun.isDisabled());
+  await secondFormCheck.check();
+  let releaseObsolete,oldResult,obsoleteFinished;
+  const holdObsolete=new Promise(resolve=>{releaseObsolete=resolve;});
+  const obsoleteReady=new Promise(resolve=>{oldResult=resolve;});
+  const obsoleteDone=new Promise(resolve=>{obsoleteFinished=resolve;});
+  await admin.route(aggregateUrl,async route=>{
+    try{
+      const payload=route.request().postDataJSON();
+      const response=await route.fetch();
+      if(payload.surveyIds.join() === [endpoint.split('/').at(-1),alternate.id].join()){
+        oldResult(await response.json());
+        await holdObsolete;
+        await route.fulfill({response}).catch(()=>{});
+      }else await route.fulfill({response});
+    }finally{
+      if(route.request().postDataJSON().surveyIds.includes(alternate.id))obsoleteFinished();
+    }
+  });
+  await aggregateRun.click();
+  const oldAggregate=await Promise.race([obsoleteReady,delay(5000).then(()=>null)]);
+  assert.equal(oldAggregate?.success,true);
+  assert.equal(oldAggregate.data.participantCount,2);
+  assert.equal(oldAggregate.data.submittedResponseCount,3);
+  assert.equal(oldAggregate.data.byCourse.find(row=>row.courseId===courseId)?.count,2);
+  assert(!JSON.stringify(oldAggregate.data).includes('1405000001'));
+  assert(!JSON.stringify(oldAggregate.data).includes(firstResponse.userId));
+  await secondFormCheck.uncheck();
+  await otherFormCheck.check();
+  const latestAggregate=admin.waitForResponse(r=>r.url()===aggregateUrl&&r.request().method()==='POST'&&r.request().postDataJSON().surveyIds.includes(unanswered.id));
+  await aggregateRun.click();
+  assert.equal((await latestAggregate).status(),200);
+  const localNumber=n=>n.toLocaleString('fa-IR');
+  const countFor=label=>aggregateResult.getByText(label,{exact:true}).locator('..').locator('strong');
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(2));
+  releaseObsolete();
+  await Promise.race([obsoleteDone,delay(5000).then(()=>{throw Error('Obsolete request did not settle');})]);
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(2));
+  await admin.unroute(aggregateUrl);
+  await otherFormCheck.uncheck();
+  assert.equal(await aggregateResult.count(),0);
+  await secondFormCheck.check();
+  const reloadedAggregate=admin.waitForResponse(r=>r.url()===aggregateUrl&&r.request().method()==='POST');
+  await aggregateRun.click();
+  assert.equal((await reloadedAggregate).status(),200);
+  assert.equal(await countFor('دانشجوی یکتا').textContent(),localNumber(2));
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(3));
+  const pendingWorkbook=admin.waitForEvent('download');
+  await aggregateResult.getByRole('button',{name:'دریافت اکسل گزارش تجمیعی',exact:true}).click();
+  const workbook=await pendingWorkbook;
+  assert.equal(workbook.suggestedFilename(),'darschin-term-demand.xlsx');
+  const workbookBytes=await readFile(await workbook.path());
+  assert.equal(workbookBytes.readUInt32LE(0),0x04034b50);
+  assert(!workbookBytes.includes(Buffer.from('1405000001')));
+  assert(!workbookBytes.includes(Buffer.from(firstResponse.userId)));
+  assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
+  pass('Actual same-term report deduplicates overlapping respondents, rejects an obsolete response, and exports an aggregate-only workbook');
+  stage='same-term aggregate refuses incomplete results and recomputes the same forms';
+  const selectionIds=[draft.id,alternate.id];
+  const aggregateAttempts=[];
+  await admin.route(aggregateUrl,async route=>{
+    const body=route.request().postDataJSON().surveyIds;
+    aggregateAttempts.push(body);
+    if(aggregateAttempts.length===1){
+      return route.fulfill({status:200,json:{success:true,data:{surveyIds:body,participantCount:2,
+        submittedResponseCount:3,withRequests:2,withoutRequests:0,forms:[],
+        byCourse:[{courseId,count:200}]}}});
+    }
+    return route.continue();
+  });
+  const clickAggregate=async status=>{
+    const response=admin.waitForResponse(r=>r.url()===aggregateUrl&&r.request().method()==='POST');
+    await aggregateRun.click();
+    assert.equal((await response).status(),status);
+  };
+  await clickAggregate(200);
+  await termAggregate.getByRole('alert').filter({hasText:'گزارش تجمیعی کامل یا معتبر نیست'}).waitFor({timeout:5000});
+  assert.equal(await aggregateResult.count(),0);
+  assert.equal(await termAggregate.getByRole('button',{name:'دریافت اکسل گزارش تجمیعی',exact:true}).count(),0);
+  assert(await secondFormCheck.isChecked());
+  assert(!await otherFormCheck.isChecked());
+  await clickAggregate(200);
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(3));
+  assert.equal(await termAggregate.getByRole('alert').count(),0);
+  assert.deepEqual(aggregateAttempts,[selectionIds,selectionIds]);
+  assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
+  await admin.unroute(aggregateUrl);
+  pass('Manager recovers from malformed success using the same read-only selection without a misleading report');
   stage='verified personal participant report';
   const privatePage=exporter.page;
   await privatePage.goto(origin+'/admin?tab=demand');
