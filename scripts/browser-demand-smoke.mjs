@@ -1318,6 +1318,52 @@ try{
   assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
   await admin.unroute(aggregateUrl);
   pass('Manager recovers from malformed success using the same read-only selection without a misleading report');
+  stage='same-form report recovery keeps aggregate inputs but not results';
+  const restoredAggregateCalls=[];
+  await admin.route(aggregateUrl,route=>{
+    restoredAggregateCalls.push(route.request().postDataJSON().surveyIds);
+    return route.continue();
+  });
+  assert(await secondFormCheck.isChecked());
+  await aggregateResult.waitFor();
+  await admin.route(reportUrl,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic report unavailable'})}),{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await retryCapacityReport.waitFor();
+  assert.equal(await aggregateResult.count(),0,'An unavailable report must hide aggregate evidence');
+  await retryCapacityReport.click();
+  await secondFormCheck.waitFor();
+  assert(await secondFormCheck.isChecked(),'The same form must keep the manually selected aggregate cohort');
+  assert(!await otherFormCheck.isChecked());
+  assert.equal(await aggregateResult.count(),0);
+  assert.deepEqual(restoredAggregateCalls,[],'Retry must not calculate an aggregate automatically');
+  await clickAggregate(200);
+  assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(3));
+  assert.deepEqual(restoredAggregateCalls,[selectionIds]);
+  // Once a confirmed list no longer contains a form, do not resurrect that
+  // selection if a later refresh makes it visible again.
+  await admin.route(origin+'/api/demand/surveys',async route=>{
+    const response=await route.fetch();
+    const payload=await response.json();
+    return route.fulfill({response,json:{...payload,data:payload.data.filter(item=>item.id!==alternate.id)}});
+  },{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await termAggregate.waitFor();
+  await secondFormCheck.waitFor({state:'hidden'});
+  assert(await aggregateRun.isDisabled());
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await secondFormCheck.waitFor();
+  assert(!await secondFormCheck.isChecked(),'A no-longer-eligible choice must not be resurrected');
+  assert.deepEqual(restoredAggregateCalls,[selectionIds]);
+  await secondFormCheck.check();
+  await admin.getByRole('button',{name:new RegExp(alternateTitle)}).click();
+  await termAggregate.waitFor();
+  assert(await aggregateRun.isDisabled(),'Another form must start without inherited cohort choices');
+  await admin.getByRole('button',{name:new RegExp(title)}).click();
+  await secondFormCheck.waitFor();
+  assert(!await secondFormCheck.isChecked(),'Returning from a different form must not recover those choices');
+  assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
+  await admin.unroute(aggregateUrl);
+  pass('Aggregate cohort choices survive a retry without reusing results or automatically calculating');
   stage='verified personal participant report';
   const privatePage=exporter.page;
   await privatePage.goto(origin+'/admin?tab=demand');

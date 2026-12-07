@@ -181,3 +181,7 @@ Individual member status and draft-edit endpoints reject grouped surveys, includ
 A failed saved-plan list is not an empty list. Retry reads the exact manager scope and term without clearing unsaved title, cohort choices or thresholds, rerunning validation, or resending a write. The manager can reopen only records from the latest verified list.
 
 If a restored plan's group status cannot be read, the manager can retry that exact group lookup in place. Lifecycle controls remain unavailable until the verified matching group returns. Retry does not create, open, close or archive a group, and changing the selected plan cancels the lookup.
+
+### Same-term aggregate report recovery
+
+During a refresh or retry of the same managed form, the selected companion forms are retained only while they remain eligible in the confirmed list. The previous report and workbook are discarded, and the manager must explicitly calculate again. Switching the form, account or managed scope starts a new selection.
