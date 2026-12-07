@@ -31,6 +31,9 @@ Server-side profile scope and structural keys, not a title label, control which 
 ## Student workflow
 
 - A signed-in student sees only applicable surveys and has one effective response per survey. Resubmission replaces it and cannot add another vote.
+- Managers can copy an invitation for the selected open form. If the browser
+  blocks the clipboard, the exact invitation is available as selectable,
+  read-only text. Switching forms clears it; a link does not grant student access.
 - The protected academic profile supplies account name, student number, university, campus, degree, major, cohort, track declaration or preference, and possible final term. Anticipated graduation is self-reported, not a binding determination.
 - Restrict selection to the survey's allowed courses in the applicable chart. Mark completed or out-of-chart courses for review. Prerequisite, corequisite, unsuccessful-attempt and exception rules require approval before use in the shared engine; demo data is not authoritative.
 - Explain recommendation scores using direct and indirect courses unlocked, suggested term, completion status and aggregate demand without identifying other students. These recommendations are not permission to enroll.
