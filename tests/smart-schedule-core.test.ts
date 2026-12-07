@@ -181,6 +181,17 @@ describe('exam coverage of each student schedule suggestion', () => {
     expect(suggestions.get('invalid')).toEqual(['invalid']);
     expect(suggestions.get('valid-local')).toEqual([]);
   });
+  it('flags an invalid exam range for verification without removing the candidate schedule', () => {
+    const result = suggestSmartSchedules({
+      ...base, evaluations: [
+        mk('known', 'math', 'شنبه', '08:00', '10:00', '۱۴۰۵/۰۱/۲۱ - ۰۸:۰۰'),
+        mk('invalid-range', 'physics', 'شنبه', '10:00', '12:00', '2026-04-10 08:00 - 07:59'),
+      ],
+    });
+    expect(result.options).toHaveLength(1);
+    expect(result.options[0].offeringIds).toEqual(['known', 'invalid-range']);
+    expect(result.options[0].unverifiedExamOfferingIds).toEqual(['invalid-range']);
+  });
 });
 
 it('withholds suggestions when a saved group has no current evaluation', () => {

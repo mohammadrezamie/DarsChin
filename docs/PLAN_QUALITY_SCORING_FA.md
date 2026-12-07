@@ -42,7 +42,7 @@ An exam date is not a valid comparison key if it has a three-digit day, is joine
 
 ## Local timestamp exam starts
 
-The planner and plan-save API compare a clearly recorded same-day exam start across the standard timetable string and a local date/time joined by `T` (for example, `1405-10-21T09:00:00`). The time is a local clock value, not a calendar conversion. Zoned timestamps, nonzero seconds, invalid times, or extra qualifiers are not inferred to be an exact minute-level match. Same-day warnings remain available where the day itself is valid. The smart planner excludes confirmed clashes, and the server also rejects them before saving.
+The planner and plan-save API compare a clearly recorded same-day exam start across the standard timetable string and a local date/time joined by `T` (for example, `1405-10-21T09:00:00`). The time is a local clock value, not a calendar conversion. Zoned timestamps, nonzero seconds, invalid times, or extra qualifiers are not inferred to be an exact minute-level match. Same-day warnings remain available where the day itself is valid. The smart planner excludes confirmed clashes, and the server also rejects them before saving. A reversed or zero-length start/end range without a separate end date has no verified start; retain the valid day as a calendar reminder without creating a hard time conflict.
 
 ## Empty smart-scheduler results
 

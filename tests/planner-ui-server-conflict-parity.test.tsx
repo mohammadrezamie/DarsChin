@@ -66,6 +66,9 @@ describe('planner UI and API must agree about real scheduling conflicts',()=>{
     expect(rendered).toContain('همزمانی روز امتحان');
     expect(rendered).not.toContain('تداخل دقیق زمان امتحان');
     expect(html([first, { ...other, examDate: '2026-04-10T09:00:00' }])).toContain('تداخل دقیق زمان امتحان');
+    const invalidRange = html([first, { ...other, examDate: '2026-04-10 09:00 - 08:00' }]);
+    expect(invalidRange).toContain('همزمانی روز امتحان');
+    expect(invalidRange).not.toContain('تداخل دقیق زمان امتحان');
   });
 
   it('does not invent conflicts for unannounced classes or back-to-back lessons',()=>{

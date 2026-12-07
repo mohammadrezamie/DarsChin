@@ -80,10 +80,16 @@ export function normalizedExamStart(raw?: string | null): { date: string; minute
   const iso = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}T(\d{2}:\d{2})(?::00)?$/.exec(text);
   const local = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}(?: | ?[-–،,] ?)(\d{1,2}:\d{2})(?::00)?(?:(?: - | ?– ?)(\d{1,2}:\d{2}))?$/.exec(text);
   // A hyphen followed by a clock is a range only when separated by spaces.
-  const time = iso?.[1] ?? (local && (!local[2] || clockMinutes(local[2]) !== null) ? local[1] : undefined);
+  const time = iso?.[1] ?? local?.[1];
   const minute = time ? clockMinutes(time) : null;
-  const date = minute === null ? null : normalizedExamDate(text)?.gregorianDay;
-  return date && minute !== null ? { date, minute } : null;
+  if (minute === null) return null;
+  if (local?.[2]) {
+    const end = clockMinutes(local[2]);
+    // Without an explicit end date, only a forward same-day range is verified.
+    if (end === null || end <= minute) return null;
+  }
+  const date = normalizedExamDate(text)?.gregorianDay;
+  return date ? { date, minute } : null;
 }
 
 /** Parse one offering once before comparing it with many alternatives. */

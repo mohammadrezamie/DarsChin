@@ -169,6 +169,22 @@ try{
       groupCode:id,instructor:'Synthetic timetable teacher',dayOfWeek:day,startTime:start,endTime:end,
       capacity:30,enrolledCount:0,source:'manual',active:true});
   }
+  const examCases=[
+    ['verified','Verified start QA','شنبه','۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰'],
+    ['reversed','Reversed range QA','یکشنبه','2026-04-10 09:00 - 08:59'],
+    ['equal','Equal range QA','دوشنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰'],
+    ['confirmed','Confirmed overlap QA','چهارشنبه','2026-04-10 09:00 - 10:00'],
+  ];
+  const examOfferingId=suffix=>'off-browser-exam-'+suffix;
+  for(const [suffix,name,dayOfWeek,examDate] of examCases){
+    const id='browser-exam-'+suffix;
+    data.courses.push({...template,id,name,code:id,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    data.courseOfferings.push({id:examOfferingId(suffix),termId,campusId:chart.campusId,courseId:id,
+      groupCode:suffix,instructor:'Synthetic QA',dayOfWeek,startTime:'08:00',endTime:'09:00',examDate,
+      capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
   const accounts=[
     {id:'browser-demand-first',mobile:'09999999991',name:'Synthetic student one',roles:['student']},
     {id:'browser-demand-second',mobile:'09999999992',name:'Synthetic student two',roles:['student']},
@@ -1330,6 +1346,39 @@ try{
   assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,offGridPlan);
   assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondUnchanged);
   pass('Timetable marks invalid and incomplete intervals, retains valid off-grid times, and preserves both saved plans on screen and print');
+  stage='unverified exam ranges do not block saving and remain date-only in downloads';
+  const firstExamPlan=['verified','reversed','equal'].map(examOfferingId);
+  const secondPlanBeforeExam=(await api(second.token,'/api/student/plan')).selectedOfferingIds;
+  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+  await api(first.token,'/api/student/plan',200,'PUT',{selectedOfferingIds:firstExamPlan});
+  await api(first.token,'/api/student/plan',409,'PUT',{selectedOfferingIds:[...firstExamPlan,examOfferingId('confirmed')]});
+  assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,firstExamPlan);
+  assert.deepEqual((await api(second.token,'/api/student/plan')).selectedOfferingIds,secondPlanBeforeExam);
+  await stop();
+  await start();
+  assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,firstExamPlan);
+  assert.deepEqual((await api(second.token,'/api/student/plan')).selectedOfferingIds,secondPlanBeforeExam);
+  await first.page.goto(origin+'/dashboard?tab=schedule');
+  await first.page.locator('#tabPlannerExams').click();
+  await first.page.getByText('همزمانی تاریخ آزمون:',{exact:true}).first().waitFor();
+  assert.equal(await first.page.getByText('تداخل دقیق آزمون:',{exact:true}).count(),0);
+  assert.equal(await first.page.getByText('ساعت نامشخص',{exact:true}).count(),2);
+  assert.equal(await first.page.getByText('ساعت ۰۹:۰۰',{exact:true}).count(),1);
+  const examDownload=first.page.waitForEvent('download');
+  await first.page.locator('#btnExportICS').click();
+  const examCalendar=await examDownload;
+  assert.match(examCalendar.suggestedFilename(),/^darschyn-exams-\d+\.ics$/);
+  const calendarText=(await readFile(await examCalendar.path(),'utf8')).replace(/\r\n[ \t]/g,'');
+  const examEvents=calendarText.split('BEGIN:VEVENT').slice(1);
+  assert.equal(examEvents.length,3);
+  assert.match(examEvents.find(event=>event.includes('Verified start QA')), /^DTSTART:20260410T053000Z\r?$/m);
+  for(const name of ['Reversed range QA','Equal range QA']){
+    const event=examEvents.find(event=>event.includes(name));
+    assert.match(event,/^DTSTART;VALUE=DATE:20260410\r?$/m);
+    assert.match(event,/^TRANSP:TRANSPARENT\r?$/m);
+    assert.doesNotMatch(event,/^DTSTART:/m);
+  }
+  pass('Verified exams alone can block saves; uncertain clocks export as date-only reminders');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
