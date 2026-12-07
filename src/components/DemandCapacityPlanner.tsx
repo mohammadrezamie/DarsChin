@@ -1,14 +1,19 @@
-import React,{useState} from 'react';
+import React from 'react';
 import type {DemandSurvey} from '../types';
 import {validComparisonReport} from '../domain/demand-comparison';
 import {scenarioInteger,demandCapacityScenario} from '../domain/demand-capacity';
 const fa=(n:number)=>n.toLocaleString('fa-IR');
-export function DemandCapacityPlanner({survey,report,courseName}:{
+export type CapacityScenarioInputs={
+  capacityRaw:string;uptakeRaw:string;overrideRaw:ReadonlyMap<string,string>;overridesOpen:boolean;
+};
+export const emptyCapacityScenario:CapacityScenarioInputs={
+  capacityRaw:'',uptakeRaw:'',overrideRaw:new Map(),overridesOpen:false,
+};
+export function DemandCapacityPlanner({survey,report,courseName,inputs,updateInputs}:{
   survey:DemandSurvey;report:unknown;courseName:(id:string)=>string;
+  inputs:CapacityScenarioInputs;updateInputs:(update:(previous:CapacityScenarioInputs)=>CapacityScenarioInputs)=>void;
 }){
-  const [capacityRaw,setCapacity]=useState('');
-  const [uptakeRaw,setUptake]=useState('');
-  const [overrideRaw,setOverrides]=useState<Map<string,string>>(()=>new Map());
+  const {capacityRaw,uptakeRaw,overrideRaw,overridesOpen}=inputs;
   if(survey.status==='DRAFT')return null;
   const capacity=scenarioInteger(capacityRaw,1,1000),uptake=scenarioInteger(uptakeRaw,0,100);
   const reportValid=validComparisonReport(report,survey);
@@ -23,10 +28,10 @@ export function DemandCapacityPlanner({survey,report,courseName}:{
     demandCapacityScenario(report,capacity,uptake,overrides):null;
   const invalid=!!capacityRaw&&capacity===null||!!uptakeRaw&&uptake===null||invalidOverride;
   function changeOverride(id:string,raw:string){
-    setOverrides(previous=>{
-      const next=new Map(previous);
+    updateInputs(previous=>{
+      const next=new Map(previous.overrideRaw);
       if(raw.trim()==='')next.delete(id);else next.set(id,raw);
-      return next;
+      return {...previous,overrideRaw:next};
     });
   }
   return <section aria-label="برنامه‌ریزی ظرفیت گروه‌های درسی" dir="rtl"
@@ -35,17 +40,17 @@ export function DemandCapacityPlanner({survey,report,courseName}:{
     <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">سناریوی محاسباتی بر پایه تقاضای ثبت‌شده همین فرم. ظرفیت پایه گروه‌ها و درصد تبدیل تقاضا به ثبت‌نام را وارد کنید؛ در صورت نیاز ظرفیت هر درس را جداگانه تغییر دهید. این اعداد موقت هستند و در اطلاعات آموزشی یا برنامه ارائه دروس ذخیره نمی‌شوند.</p>
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="text-xs font-bold">ظرفیت هر گروه
-        <input type="text" inputMode="numeric" value={capacityRaw} onChange={e=>setCapacity(e.target.value)}
+        <input type="text" inputMode="numeric" value={capacityRaw} onChange={e=>{const capacityRaw=e.currentTarget.value;updateInputs(previous=>({...previous,capacityRaw}));}}
           aria-invalid={!!capacityRaw&&capacity===null} placeholder="مثلاً ۳۰"
           className="darschin-field mt-1 min-h-11 w-full"/>
       </label>
       <label className="text-xs font-bold">درصد تبدیل تقاضا به ثبت‌نام
-        <input type="text" inputMode="numeric" value={uptakeRaw} onChange={e=>setUptake(e.target.value)}
+        <input type="text" inputMode="numeric" value={uptakeRaw} onChange={e=>{const uptakeRaw=e.currentTarget.value;updateInputs(previous=>({...previous,uptakeRaw}));}}
           aria-invalid={!!uptakeRaw&&uptake===null} placeholder="مثلاً ۸۰"
           className="darschin-field mt-1 min-h-11 w-full"/>
       </label>
     </div>
-    {reportValid&&<details className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+    {reportValid&&<details open={overridesOpen} onToggle={event=>{const overridesOpen=event.currentTarget.open;updateInputs(previous=>({...previous,overridesOpen}));}} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
       <summary className="min-h-11 cursor-pointer text-sm font-bold leading-10">ظرفیت اختصاصی درس‌ها ({fa(overrideRaw.size)})</summary>
       <p className="mb-3 text-xs leading-6 text-slate-500">فیلد خالی از ظرفیت پایه استفاده می‌کند. ظرفیت اختصاصی برای گروه‌های همان درس اعمال می‌شود.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -62,10 +67,10 @@ export function DemandCapacityPlanner({survey,report,courseName}:{
           </label>;
         })}
       </div>
-      <button type="button" onClick={()=>setOverrides(new Map())} disabled={!overrideRaw.size}
+      <button type="button" onClick={()=>updateInputs(previous=>({...previous,overrideRaw:new Map()}))} disabled={!overrideRaw.size}
         className="mt-3 min-h-11 rounded-xl border px-3 text-xs font-bold disabled:opacity-40">حذف ظرفیت‌های اختصاصی</button>
     </details>}
-    <button type="button" onClick={()=>{setCapacity('');setUptake('');setOverrides(new Map());}}
+    <button type="button" onClick={()=>updateInputs(previous=>({...emptyCapacityScenario,overridesOpen:previous.overridesOpen}))}
       className="min-h-11 rounded-xl border border-slate-300 px-3 text-xs font-bold dark:border-slate-600">پاک کردن سناریو</button>
     {invalid&&<p role="alert" className="text-xs text-rose-700 dark:text-rose-300">ظرفیت باید عدد صحیح ۱ تا ۱۰۰۰ و درصد عدد صحیح صفر تا ۱۰۰ باشد.</p>}
     {!invalid&&!plan&&<p className="text-xs text-slate-500">برای محاسبه، هر دو فرض را وارد کنید و از اعتبار گزارش اطمینان حاصل کنید.</p>}
