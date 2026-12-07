@@ -8,7 +8,7 @@ import {workspaceTone} from '../domain/workspace-tone';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { studentWorkspaceFromSearch, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
-import { detectPlanConflicts, normalizedExamDay } from '../domain/plan-conflicts';
+import { detectPlanConflicts, normalizedExamDate, normalizedExamDay } from '../domain/plan-conflicts';
 import {
   UploadCloud,
   Layers,
@@ -711,35 +711,18 @@ export const StudentDashboard: React.FC = () => {
     const currentSelected = evaluations.filter((e) => selectedOfferingIds.includes(e.offeringId));
     const messages: string[] = [];
 
+    const candidate = { ...newEval, id: newEval.offeringId };
+    const candidateExam = normalizedExamDate(newEval.examDate);
     currentSelected.forEach((existing) => {
-      // Lecture Conflict
-      if (
-        newEval.dayOfWeek &&
-        existing.dayOfWeek &&
-        newEval.dayOfWeek === existing.dayOfWeek &&
-        newEval.startTime &&
-        existing.startTime &&
-        newEval.endTime &&
-        existing.endTime
-      ) {
-        if (newEval.startTime < existing.endTime && newEval.endTime > existing.startTime) {
-          messages.push(
-            `تداخل زمان کلاس با درس "${existing.courseName}" (روز ${newEval.dayOfWeek} ساعت ${existing.startTime} تا ${existing.endTime})`
-          );
-        }
+      if (newEval.courseId === existing.courseId) return;
+      const clashes = detectPlanConflicts([candidate, { ...existing, id: existing.offeringId }]);
+      if (clashes.some(({ kind }) => kind === 'CLASS')) {
+        messages.push(`تداخل زمان کلاس با درس "${existing.courseName}" (روز ${newEval.dayOfWeek} ساعت ${existing.startTime} تا ${existing.endTime})`);
       }
-
-      // Exam Conflict
-      if (newEval.examDate && existing.examDate) {
-        const newDate = newEval.examDate.split(' - ')[0].trim();
-        const existingDate = existing.examDate.split(' - ')[0].trim();
-        if (newDate === existingDate) {
-          if (newEval.examDate === existing.examDate) {
-            messages.push(`تداخل دقیق زمان امتحان با درس "${existing.courseName}" (${newEval.examDate})`);
-          } else {
-            messages.push(`تداخل روز امتحان با درس "${existing.courseName}" (هر دو در تاریخ ${newDate})`);
-          }
-        }
+      if (clashes.some(({ kind }) => kind === 'EXAM')) {
+        messages.push(`تداخل دقیق زمان امتحان با درس "${existing.courseName}" (${newEval.examDate})`);
+      } else if (candidateExam && candidateExam.gregorianDay === normalizedExamDate(existing.examDate)?.gregorianDay) {
+        messages.push(`همزمانی روز امتحان با درس "${existing.courseName}" (تاریخ ${candidateExam.day}؛ ساعت‌ها را بررسی کنید)`);
       }
     });
 
