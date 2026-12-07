@@ -2,7 +2,7 @@ import React from 'react';
 import {describe,expect,it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {scenarioInteger,demandCapacityScenario} from '../src/domain/demand-capacity';
-import {DemandCapacityPlanner} from '../src/components/DemandCapacityPlanner';
+import {DemandCapacityPlanner,emptyCapacityScenario} from '../src/components/DemandCapacityPlanner';
 import type {DemandSurvey} from '../src/types';
 const survey:DemandSurvey={id:'s',title:'Synthetic demand',description:'',targetTermId:'t',
  universityId:'u',campusId:'c',degreeLevelId:'d',majorId:'m',entryYearIds:['y'],trackIds:[],
@@ -51,7 +51,7 @@ describe('explicit course capacity scenarios',()=>{
   }
  });
  it('starts without invented assumptions, clearly warns, and excludes drafts',()=>{
-  const render=(s:DemandSurvey)=>renderToStaticMarkup(<DemandCapacityPlanner survey={s} report={report} courseName={id=>id}/>);
+  const render=(s:DemandSurvey)=>renderToStaticMarkup(<DemandCapacityPlanner survey={s} report={report} courseName={id=>id} inputs={emptyCapacityScenario} updateInputs={()=>{}}/>);
   const html=render(survey);expect(html).toContain('ظرفیت هر گروه');expect(html).toContain('پیش‌بینی قطعی ثبت‌نام');expect(html).not.toContain('<table');
   expect(render({...survey,status:'DRAFT'})).toBe('');
  });

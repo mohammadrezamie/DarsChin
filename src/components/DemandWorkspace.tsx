@@ -16,7 +16,7 @@ import { DemandCourseReport } from './DemandCourseReport';
 import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
 import { DemandTermAggregate } from './DemandTermAggregate';
-import { DemandCapacityPlanner } from './DemandCapacityPlanner';
+import { DemandCapacityPlanner, emptyCapacityScenario, type CapacityScenarioInputs } from './DemandCapacityPlanner';
 import { DemandDependencyPanel } from './DemandDependencyPanel';
 import type { DemandDependencyReport } from '../domain/demand-dependency';
 import { DemandAudiencePreview } from './DemandAudiencePreview';
@@ -262,6 +262,15 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }).length;
   const visibleResponse = detailReady ? myResponse : null;
   const visibleReport = detailReady ? report : null;
+  // Refresh temporarily removes the managed survey and its report from the
+  // render. Keep only the scenario inputs, scoped to this identity and selection.
+  const capacityScope=JSON.stringify([role,user?.id,user?.demandScopes,selectedId]);
+  const [capacityDraft,setCapacityDraft]=useState<{scope:string;inputs:CapacityScenarioInputs}|null>(null);
+  useEffect(()=>setCapacityDraft(previous=>previous?.scope===capacityScope?previous:null),[capacityScope]);
+  const capacityInputs=capacityDraft?.scope===capacityScope?capacityDraft.inputs:emptyCapacityScenario;
+  function updateCapacityInputs(update:(previous:CapacityScenarioInputs)=>CapacityScenarioInputs){
+    setCapacityDraft(previous=>({scope:capacityScope,inputs:update(previous?.scope===capacityScope?previous.inputs:emptyCapacityScenario)}));
+  }
   // A saved number belongs to its response; a new form uses the latest profile.
   const studentNumber = studentNumberDraft ?? visibleResponse?.studentNumber ?? profileStudentNumber;
   const unsavedResponse = role==='student' && detailReady && hasUnsavedDemandResponse({
@@ -1330,8 +1339,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
           {visibleReport&&<DemandDependencyPanel key={'dependency-panel:'+currentDetailKey} survey={survey} dependency={visibleReport.dependency}
             counts={visibleReport.byCourse} courseName={id=>courseMap.get(id)?.name||id}
             trackName={id=>tracks.find(t=>t.id===id)?.name||id}/>}
-          {visibleReport&&<DemandCapacityPlanner key={'capacity-planner:'+currentDetailKey} survey={survey} report={visibleReport}
-            courseName={id=>courseMap.get(id)?.name||id}/>}
+          {visibleReport&&<DemandCapacityPlanner key={capacityScope} survey={survey} report={visibleReport}
+            inputs={capacityInputs} updateInputs={updateCapacityInputs} courseName={id=>courseMap.get(id)?.name||id}/>}
           {visibleReport&&<DemandTermAggregate key={JSON.stringify(['term-aggregate',user?.id,user?.demandScopes,currentDetailKey])} survey={survey} surveys={surveys.filter(isManagedSurvey)} courseName={id=>courseMap.get(id)?.name||id} yearLabel={id=>String(yearLabel(id))}/>}
           {visibleReport&&<DemandComparison key={'survey-comparison:'+currentDetailKey} survey={survey} surveys={surveys.filter(isManagedSurvey)} report={visibleReport}
             courseName={id=>courseMap.get(id)?.name||id}
