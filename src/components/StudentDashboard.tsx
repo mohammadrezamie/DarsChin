@@ -98,6 +98,7 @@ export const StudentDashboard: React.FC = () => {
   const registrationStageOwnerRef = useRef<string | null>(null);
   const evaluationVersionRef = useRef(0);
   const pendingPlanAnalysisRef = useRef<number | null>(null);
+  const retryPlanAnalysisRef = useRef<string[] | null>(null);
   const tabButtonsRef = useRef<Partial<Record<StudentTab, HTMLButtonElement | null>>>({});
   const tabStripRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLElement>(null);
@@ -260,6 +261,7 @@ export const StudentDashboard: React.FC = () => {
   const fetchDashboardData = async () => {
     const version = ++evaluationVersionRef.current;
     pendingPlanAnalysisRef.current = null;
+    retryPlanAnalysisRef.current = null;
     setRefreshingPlanAnalysis(false);
     setLoading(true);
     setJourneyReady(false);
@@ -530,7 +532,7 @@ export const StudentDashboard: React.FC = () => {
       selectedOfferingIds:newSelected,offeringPriorities:newPriorities,
     }))return false;
     setSelectedOfferingIds(newSelected);setOfferingPriorities(newPriorities);
-    void fetchDashboardData();
+    void refreshConfirmedPlanAnalysis(newSelected);
     return true;
   };
 
@@ -625,12 +627,17 @@ export const StudentDashboard: React.FC = () => {
     setSelectedOfferingIds(acceptedSelectedIds);
     if (acceptedPriorities) setOfferingPriorities(acceptedPriorities);
     setConflictWarning(null);
+    await refreshConfirmedPlanAnalysis(acceptedSelectedIds);
+  };
+
+  async function refreshConfirmedPlanAnalysis(acceptedSelectedIds: string[]) {
     // Keep the confirmed plan, but never let a second mutation use analysis
-    // calculated before this save. Leave the schedule mounted for keyboard focus.
+    // calculated before this save. Keep the current workspace and controls mounted.
     const version = ++evaluationVersionRef.current;
     pendingPlanAnalysisRef.current = version;
     setRefreshingPlanAnalysis(true);
     const unavailable = (message?: string) => {
+      retryPlanAnalysisRef.current = acceptedSelectedIds;
       setEvaluations([]);
       setRecommendations([]);
       setAcademicLimits(null);
@@ -653,6 +660,7 @@ export const StudentDashboard: React.FC = () => {
         setRecommendations(evalRes.data.recommendations || []);
         setAcademicLimits(evalRes.data.academicLimits ?? null);
         setCurrentTerm(evalRes.data.context?.term ?? null);
+        retryPlanAnalysisRef.current = null;
         setLoadError(null);
       } else {
         unavailable(evalRes.error);
@@ -665,7 +673,7 @@ export const StudentDashboard: React.FC = () => {
         setRefreshingPlanAnalysis(false);
       }
     }
-  };
+  }
 
   const handleToggleScheduleOffering = (offeringId: string) => {
     if (selectedOfferingIds.includes(offeringId)) {
@@ -959,7 +967,10 @@ export const StudentDashboard: React.FC = () => {
           <AlertCircle aria-hidden={true} className="h-5 w-5 shrink-0" />
           <span className="flex-1">{planError || loadError}</span>
           {loadError && (
-            <button type="button" disabled={planStatus === 'saving'} onClick={() => void fetchDashboardData()}
+            <button type="button" disabled={planStatus === 'saving' || refreshingPlanAnalysis} onClick={() => {
+              const selections = retryPlanAnalysisRef.current;
+              void (selections === null ? fetchDashboardData() : refreshConfirmedPlanAnalysis(selections));
+            }}
               className="min-h-11 rounded-lg border border-rose-300 px-3 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:border-rose-700">
               دریافت دوباره اطلاعات
             </button>

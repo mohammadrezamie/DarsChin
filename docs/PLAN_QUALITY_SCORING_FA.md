@@ -64,3 +64,12 @@ The planner indexes selectable sections by course once and scores a proposed
 insertion using its nearest same-day class neighbors. It reuses the same
 time-conflict predicate and stable ranking keys. This changes neither the
 beam width and its approximation indicator nor the rules for applying a proposal.
+
+
+## Refresh the confirmed plan after applying a suggestion
+
+Applying a suggestion still makes one server-validated plan write. The
+workspace retains the current option and attendance preference while fresh
+eligibility data is read. If that read fails, outdated options are not
+actionable. Retrying reads the confirmed plan's eligibility again in place;
+it does not replay the plan write.
