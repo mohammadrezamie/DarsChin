@@ -1,4 +1,5 @@
 import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
+import { readStudentEvaluationRows } from '../domain/student-evaluation-context';
 import {workspaceTone} from '../domain/workspace-tone';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Student Dashboard
@@ -41,6 +42,13 @@ import { ContextualHelp } from './ContextualHelp';
 import { studentSectionHelp } from '../help/student-sections';
 
 type StudentTab = StudentWorkspaceId;
+type StudentEvaluationResponse = {
+  report?: { results?: unknown };
+  recommendations?: CourseRecommendation[];
+  academicLimits?: AcademicLimitInfo | null;
+  context?: { term?: unknown };
+};
+const invalidEvaluationRows = 'شناسهٔ گروه‌ها در گزارش ارائه‌ها معتبر نیست؛ اطلاعات را دوباره دریافت کنید. برنامهٔ ذخیره‌شده تغییر نکرده است.';
 
 const studentTabs = [
   // Put the student's primary mobile journey first; all other workspaces
@@ -358,12 +366,13 @@ export const StudentDashboard: React.FC = () => {
       setOfferingPriorities(planRes.data.offeringPriorities &&
         typeof planRes.data.offeringPriorities === 'object' ? planRes.data.offeringPriorities : {});
 
-      const evalRes = await apiRequest<any>('/api/eligibility/evaluate', {
+      const evalRes = await apiRequest<StudentEvaluationResponse>('/api/eligibility/evaluate', {
         method: 'POST', body: JSON.stringify({ plannedCourseIds: planned }),
       });
       if (version !== evaluationVersionRef.current) return;
-      if (evalRes.success && evalRes.data) {
-        setEvaluations(evalRes.data.report?.results || []);
+      const rows = readStudentEvaluationRows(evalRes.data?.report?.results);
+      if (evalRes.success && evalRes.data && rows !== null) {
+        setEvaluations(rows);
         setRecommendations(evalRes.data.recommendations || []);
         // Absence is not permission to retain an earlier student's limits or
         // a previous evaluation's academic term.
@@ -374,7 +383,7 @@ export const StudentDashboard: React.FC = () => {
         setRecommendations([]);
         setAcademicLimits(null);
         setCurrentTerm(null);
-        setLoadError(evalRes.error || 'تحلیل دروس ارائه‌شده در دسترس نیست؛ تا دریافت مجدد امکان ویرایش برنامه غیرفعال است.');
+        setLoadError(evalRes.success ? invalidEvaluationRows : evalRes.error || 'تحلیل دروس ارائه‌شده در دسترس نیست؛ تا دریافت مجدد امکان ویرایش برنامه غیرفعال است.');
       }
     } catch {
       if (version === evaluationVersionRef.current) {
@@ -646,25 +655,21 @@ export const StudentDashboard: React.FC = () => {
       setLoadError(message || 'تغییر برنامه ثبت شد؛ تحلیل جدید در دسترس نیست. اطلاعات را دوباره دریافت کنید.');
     };
     try {
-      const evalRes = await apiRequest<{
-        report?: { results?: CourseEligibilityResult[] };
-        recommendations?: CourseRecommendation[];
-        academicLimits?: AcademicLimitInfo | null;
-        context?: { term?: unknown };
-      }>('/api/eligibility/evaluate', {
+      const evalRes = await apiRequest<StudentEvaluationResponse>('/api/eligibility/evaluate', {
         method: 'POST',
         body: JSON.stringify({ plannedCourseIds: acceptedSelectedIds }),
       });
       if (version !== evaluationVersionRef.current) return;
-      if (evalRes.success && Array.isArray(evalRes.data?.report?.results)) {
-        setEvaluations(evalRes.data.report.results);
+      const rows = readStudentEvaluationRows(evalRes.data?.report?.results);
+      if (evalRes.success && evalRes.data && rows !== null) {
+        setEvaluations(rows);
         setRecommendations(evalRes.data.recommendations || []);
         setAcademicLimits(evalRes.data.academicLimits ?? null);
         setCurrentTerm(evalRes.data.context?.term ?? null);
         retryPlanAnalysisRef.current = null;
         setLoadError(null);
       } else {
-        unavailable(evalRes.error);
+        unavailable(evalRes.success ? invalidEvaluationRows : evalRes.error);
       }
     } catch {
       if (version === evaluationVersionRef.current) unavailable();

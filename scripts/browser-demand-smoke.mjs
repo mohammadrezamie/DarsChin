@@ -1465,7 +1465,18 @@ try{
   let finishManualAnalysis=()=>{};
   const heldManualAnalysis=new Promise(resolve=>{finishManualAnalysis=resolve;});
   let manualReads=0;
-  const manualFailure=async route=>{manualReads++;await heldManualAnalysis;await failAnalysis(route);};
+  const manualFailure=async route=>{
+    manualReads++;
+    await heldManualAnalysis;
+    const verified=await route.fetch();
+    assert.equal(verified.status(),200);
+    const payload=await verified.json();
+    const row=payload.data.report.results.find(row=>row.offeringId===expectedPrimary[0]);
+    assert(row);
+    payload.data.report.results.push({...row,startTime:'11:11',endTime:'12:12'});
+    await route.fulfill({response:verified,json:payload});
+  };
+  const duplicateRowsError=plannerPage.getByRole('alert').filter({hasText:'شناسهٔ گروه‌ها در گزارش ارائه‌ها معتبر نیست'});
   await plannerPage.route(analysisPath,manualFailure);
   plannerPage.on('request',onPlannerWrite);
   const primarySaved=plannerPage.waitForResponse(isSave);
@@ -1481,18 +1492,18 @@ try{
     assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,expectedPrimary);
     assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,previousPlans[1].selectedOfferingIds);
   }finally{finishManualAnalysis();}
-  await failure.waitFor();
+  await duplicateRowsError.waitFor({timeout:6000});
   assert.equal(await smart.isVisible(),true);
   assert.equal(await proposal.count(),0);
   await plannerPage.unroute(analysisPath,manualFailure);
-  await failure.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
-  await failure.waitFor({state:'hidden'});
+  await duplicateRowsError.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await duplicateRowsError.waitFor({state:'hidden'});
   await manualCourse.getByText('اولویت ۱',{exact:true}).waitFor();
   assert.equal(await one.getAttribute('aria-pressed'),'true');
   assert.equal(manualReads,1);
   assert.deepEqual(relatedWrites,['PUT'],'Retrying analysis must not write the primary again.');
   plannerPage.off('request',onPlannerWrite);
-  pass('Manually choosing a primary section keeps registration and preference open, with read-only recovery after a failed analysis');
+  pass('Duplicate groups in a successful report block actions and recover without saving the primary twice');
   stage='timetable separates valid off-grid times from invalid or incomplete times';
   const offGridPlan=offGridCourses.map(course=>'off-'+course.id);
   const secondUnchanged=(await api(second.token,planPath)).selectedOfferingIds;
