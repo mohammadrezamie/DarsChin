@@ -109,6 +109,8 @@ describe('decorated local exam announcements', () => {
     '2026-04-10 – 08:15-09:00',
     '2026-04-10 - 08:15 UTC - 09:00',
     '2026-04-10 - unavailable - 09:00',
+    '2026-04-10 - 08:15 - 08:14',
+    '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰',
   ])('does not turn a suffix or end time into the start: %s', (examDate) => {
     for (const other of ['2026-04-10T08:15', '2026-04-10T09:00']) {
       expect(detectPlanConflicts([

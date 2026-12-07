@@ -97,6 +97,20 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(calendar).not.toContain('DTSTART:20260410T053000Z');
   });
 
+  it.each(['2026-04-10 - 08:15 - 08:14', '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰'])(
+    'retains the day but does not publish a timed event for an invalid range: %s',
+    (examDate) => {
+      const row = event('Invalid range', examDate);
+      const html = renderToStaticMarkup(<ExamCalendar selectedItems={[row]} />);
+      expect(html).toContain('Synthetic Invalid range');
+      expect(html).toContain('نامشخص');
+      const calendar = generateExamsICS([row]);
+      expect(calendar).toContain('DTSTART;VALUE=DATE:20260410');
+      expect(calendar).toContain('TRANSP:TRANSPARENT');
+      expect(calendar).not.toContain('DTSTART:');
+    },
+  );
+
   it('keeps date-only reminders transparent and rejects impossible calendar dates', () => {
     const calendar = generateExamsICS([
       event('Gregorian', '2026-04-10T08:30:00'),
