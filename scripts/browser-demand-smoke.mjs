@@ -2973,6 +2973,59 @@ try{
     pass('An incorrect creation receipt preserves all inputs until a read confirms the exact draft; it never replays creation');
   }
 
+  {
+    stage='a mismatched clone receipt cannot switch charts or cause a second copy';
+    await chartSelect.selectOption(chartB.id);
+    await publish.getByText(chartB.name,{exact:false}).first().waitFor();
+    const cloneSection=chartPage.getByRole('region',{name:'تکثیر چارت یا ایجاد نسخه جدید',exact:true});
+    await cloneSection.getByRole('button',{name:'ساخت پیش‌نویس جدید',exact:true}).click();
+    await cloneSection.getByRole('combobox').selectOption(preflightYear.id);
+    const title=cloneSection.getByLabel('عنوان مستقل چارت مقصد',{exact:true});
+    const version=cloneSection.getByLabel('نسخه چارت جدید',{exact:true});
+    await title.fill('Synthetic exact destination copy');
+    await version.fill('qa-exact-copy-receipt');
+    await cloneSection.getByRole('checkbox').uncheck();
+    let destinationId,copyWrites=0,listReads=0;
+    const cloneRoute=url=>url.origin===origin&&url.pathname===clonePath;
+    const listRoute=url=>url.origin===origin&&url.pathname==='/api/curriculum';
+    await chartPage.route(cloneRoute,async route=>{
+      copyWrites++;
+      const response=await route.fetch();
+      assert.equal(response.status(),201);
+      const payload=await response.json();
+      destinationId=payload.data.curriculum.id;
+      await route.fulfill({response,json:{...payload,data:{...payload.data,curriculum:activateChart}}});
+    });
+    await chartPage.route(listRoute,async route=>{assert.equal(route.request().method(),'GET');listReads++;await route.continue();});
+    chartPage.once('dialog',dialog=>dialog.accept());
+    const copy=cloneSection.getByRole('button',{name:'کپی چارت و بازکردن پیش‌نویس جدید',exact:true});
+    await copy.click();
+    const lookup=cloneSection.getByRole('button',{name:'بررسی پیش‌نویس مقصد',exact:true});
+    await lookup.waitFor({timeout:5000});
+    assert.equal(await title.inputValue(),'Synthetic exact destination copy');
+    assert.equal(await version.inputValue(),'qa-exact-copy-receipt');
+    assert.equal(await chartSelect.inputValue(),chartB.id);
+    assert.equal(await copy.isDisabled(),true);
+    assert.equal(listReads,0);
+    await lookup.click();
+    const open=chartPage.getByRole('button',{name:'بازکردن پیش‌نویس مطابق',exact:true});
+    await open.waitFor();
+    assert.equal(await chartSelect.inputValue(),chartB.id);
+    assert.equal(copyWrites,1);
+    assert.equal(listReads,1);
+    await open.click();
+    await publish.getByText('Synthetic exact destination copy',{exact:false}).first().waitFor();
+    assert.equal(await chartSelect.inputValue(),destinationId);
+    const stored=await api(chartAdmin.token,'/api/curriculum/'+destinationId+'/full');
+    assert.equal(stored.curriculum.status,'draft');
+    assert.equal(stored.curriculum.entryYearId,preflightYear.id);
+    assert.equal(stored.corequisites.length+stored.prerequisites.length,0);
+    assert.equal(copyWrites,1);
+    await chartPage.unroute(cloneRoute);
+    await chartPage.unroute(listRoute);
+    pass('An incorrect clone receipt preserves the source and offers the exact destination draft without replaying the copy');
+  }
+
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
