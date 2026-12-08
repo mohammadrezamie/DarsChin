@@ -77,11 +77,13 @@ export const AdminCurriculumBuilder: React.FC = () => {
   });
   const selectedChart=curriculumFull?.curriculum.id===selectedCurriculumId ? curriculumFull.curriculum : undefined;
   const currentDetailError=detailError?.id===selectedCurriculumId?detailError:null;
-  const editable=selectedChart?.status==='draft';
-  const canManageRules=Boolean(user && (
+  const hasAdminPermission=(permission:string)=>Boolean(user && (
     (user.id==='usr-super' && user.roles.includes('super-admin')) ||
-    (user.roles.includes('admin') && user.permissions?.includes('prerequisite.manage'))
+    (user.roles.includes('admin') && user.permissions?.includes(permission))
   ));
+  const canManageChart=hasAdminPermission('curriculum.manage');
+  const canManageRules=hasAdminPermission('prerequisite.manage');
+  const editable=canManageChart&&selectedChart?.status==='draft';
   const rulesEditable=editable&&canManageRules;
   const ruleActionLabel=rulesEditable?'تنظیم پیش‌نیاز و هم‌نیاز':'نمایش پیش‌نیاز و هم‌نیاز';
   const savingAssignment=selectedCurriculumId!==null&&assignmentSaves.has(selectedCurriculumId);
@@ -176,7 +178,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handlePublishChart = async () => {
     const id=selectedCurriculumId;
-    if(!id||!selectedChart||selectedChart.status!=='draft'||activeVersions.length||!curriculumFull?.courses?.length||publishPending.current)return;
+    if(!id||!selectedChart||!editable||activeVersions.length||!curriculumFull?.courses?.length||publishPending.current)return;
     if(!window.confirm('پس از فعال‌سازی، این چارت برای دانشجویان همین رشته و ورودی در دسترس قرار می‌گیرد. ادامه می‌دهید؟'))return;
     const revision=chartSelectionRevision.current;
     const sameSelection=()=>selectedChartRef.current===id&&chartSelectionRevision.current===revision;
@@ -206,7 +208,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handleClone = async () => {
     const source=selectedChart;
-    if(!source||!cloneYear||!cloneVersion.trim()||!cloneName.trim()||clonePending.current)return;
+    if(!canManageChart||!source||!cloneYear||!cloneVersion.trim()||!cloneName.trim()||clonePending.current)return;
     if(!window.confirm('چارت تازه صرفاً پیش‌نویس مستقل است. دروس و روابط انتخاب‌شده از چارت مبدأ کپی شوند؟'))return;
     const revision=chartSelectionRevision.current;
     const sameSelection=()=>selectedChartRef.current===source.id&&chartSelectionRevision.current===revision;
@@ -352,11 +354,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   return (
     <div dir="rtl" className="darschin-page space-y-4">
-      <NewCurriculumForm onCreated={(chart) => {
+      {canManageChart&&<NewCurriculumForm onCreated={(chart) => {
         setCurricula(prev => [...prev, chart]);
         selectChart(chart.id);
         void fetchData();
-      }} />
+      }} />}
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-xs border border-slate-200 dark:border-slate-800">
         <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
           <Layers className="w-5 h-5 text-emerald-600" />
@@ -390,10 +392,10 @@ export const AdminCurriculumBuilder: React.FC = () => {
           </p>}
         </div>
 
-        {publishedAway&&<p role="status" className="mb-4 rounded-xl border border-emerald-300 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:text-emerald-200">
+        {canManageChart&&publishedAway&&<p role="status" className="mb-4 rounded-xl border border-emerald-300 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:text-emerald-200">
           چارت «{publishedAway.name}» فعال شد. چارت فعلی تغییر نکرد.
         </p>}
-        {completedClone&&<div className="mb-4 rounded-xl border border-emerald-300 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:text-emerald-200">
+        {canManageChart&&completedClone&&<div className="mb-4 rounded-xl border border-emerald-300 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:text-emerald-200">
           <p role="status">پیش‌نویس «{completedClone.name}» ساخته شد. چارت فعلی تغییر نکرد.</p>
           <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-emerald-600"
             onClick={()=>{selectChart(completedClone.id);setCompletedClone(null);}}>بازکردن پیش‌نویس کپی‌شده</button>
@@ -403,7 +405,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
           <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-rose-600"
             onClick={()=>void loadCurriculumDetails(selectedCurriculumId)}>دریافت دوبارهٔ جزئیات چارت</button>
         </div>:<p role="status" className="mb-4 text-sm">در حال دریافت جزئیات چارت…</p>)}
-        {selectedChart&&<section aria-label="تکثیر چارت یا ایجاد نسخه جدید"
+        {selectedChart&&canManageChart&&<section aria-label="تکثیر چارت یا ایجاد نسخه جدید"
           className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-900 dark:bg-indigo-950/25">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -473,17 +475,17 @@ export const AdminCurriculumBuilder: React.FC = () => {
                   {((curriculumFull.prerequisites?.length||0)+(curriculumFull.corequisites?.length||0)).toLocaleString('fa-IR')} رابطهٔ آموزشی
                 </p>
               </div>
-              {selectedChart?.status==='draft'&&!activeVersions.length&&<button type="button"
+              {editable&&!activeVersions.length&&<button type="button"
                 disabled={publishing||!curriculumFull.courses?.length} onClick={()=>void handlePublishChart()}
                 className="min-h-11 rounded-xl bg-emerald-800 px-4 text-xs font-black text-white disabled:opacity-50">
                 {publishing?'در حال فعال‌سازی…':'فعال‌کردن چارت پس از بررسی'}
               </button>}
             </div>
-            {curriculumFull.curriculum?.status==='draft'&&!curriculumFull.courses?.length&&
+            {editable&&!curriculumFull.courses?.length&&
               <p className="mt-2 text-xs text-amber-900 dark:text-amber-200">پیش از فعال‌سازی، درس‌ها را به چارت اضافه کن.</p>}
             {publishNotice&&<p role="status" className="mt-2 text-xs font-bold text-emerald-900 dark:text-emerald-200">{publishNotice}</p>}
           </section>
-          {selectedChart&&<CurriculumVersionControls key={selectedChart.id+':'+selectedChart.version+':'+selectedChart.status}
+          {selectedChart&&canManageChart&&<CurriculumVersionControls key={selectedChart.id+':'+selectedChart.version+':'+selectedChart.status}
             chart={selectedChart} charts={curricula} hasCourses={!!curriculumFull.courses?.length} demo={isDemo}
             onReplaced={(next,previousId)=>{
               setCurricula(old=>old.map(row=>row.id===next.id?next:row.id===previousId?{...row,status:'archived'}:row));
@@ -491,7 +493,9 @@ export const AdminCurriculumBuilder: React.FC = () => {
             }}/>}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-4">
-              {!editable&&<p role="status" className="rounded-xl border border-slate-200 p-3 text-xs leading-6 dark:border-slate-700">این نسخه فقط خواندنی است. برای تغییر دروس یا مقررات، پیش‌نویس مستقل بساز.</p>}
+              {!editable&&<p role="status" className="rounded-xl border border-slate-200 p-3 text-xs leading-6 dark:border-slate-700">{canManageChart
+                ? 'این نسخه فقط خواندنی است. برای تغییر دروس یا مقررات، پیش‌نویس مستقل بساز.'
+                : 'این چارت فقط برای مشاهده است. برای ساخت یا تغییر چارت دسترسی جداگانه لازم است.'}</p>}
               {editable&&<div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
                 <h3 className="font-bold text-sm mb-4">افزودن درس به چارت</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
