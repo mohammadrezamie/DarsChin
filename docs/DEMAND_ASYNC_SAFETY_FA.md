@@ -86,3 +86,7 @@ A receipt can identify the correct student and survey but describe an older resp
 ### Confirm a newly created standalone draft before resetting the form
 
 Creating an independent survey sends one POST. A receipt must identify a new, ungrouped draft and match the submitted scope, questions, response window and course thresholds. A fresh scoped list must contain exactly that confirmed draft before the editor selects it or clears the current course choices. An unconfirmed result preserves the form. Refresh is a read-only check, not another creation attempt.
+
+### Verify multi-cohort group status from a separate read
+
+Send one lifecycle write for the selected saved group. Then fetch that group again and verify the same unique cohort and form IDs, with a coherent status across all forms. A write acknowledgement does not prove publication or closure. A failed or inconsistent read hides lifecycle controls and offers a read-only retry; it never replays the write. If the read confirms a different state, show that state rather than a success notice.

@@ -1,10 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {apiRequest} from '../utils/api';
-import {createDemandGroupLookup,matchingDemandGroup} from '../utils/demand-group-lookup';
+import {createDemandGroupLookup,matchingDemandGroup,matchesDemandGroupRead,type DemandGroupSummary} from '../utils/demand-group-lookup';
 import type {DemandAudienceScope,previewDemandAudience} from '../domain/demand-cohort-charts';
 import {MAX_MULTI_COHORTS,type MultiCohortChoice,type MultiCohortPreflight,type MultiCohortDraft} from '../domain/demand-multi-cohort';
 
-type GroupSummary={id:string;title:string;status:'DRAFT'|'OPEN'|'CLOSED'|'ARCHIVED'|'MIXED';surveys:{id:string;title:string;status:string;entryYearId:string;courseCount:number}[]};
+type GroupTransition={previous:DemandGroupSummary;next:'OPEN'|'CLOSED'|'ARCHIVED'};
+type GroupRead={groupId:string;transition?:GroupTransition};
 
 export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCreated}:{scope:DemandAudienceScope;termId:string;cohorts:ReturnType<typeof previewDemandAudience>['cohorts'];tracks?:{id:string;name:string}[];onCreated?:()=>void}){
  const ready=cohorts.filter(c=>c.status==='ready'&&c.chartId);
@@ -14,8 +15,8 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
  const [title,setTitle]=useState('');
  const [editing,setEditing]=useState<{id:string;revision:number;createdSurveyGroupId?:string}|undefined>();
  const [savedFingerprint,setSavedFingerprint]=useState('');
- const [groupInfo,setGroupInfo]=useState<GroupSummary>();
- const [failedGroupRead,setFailedGroupRead]=useState<string>();
+ const [groupInfo,setGroupInfo]=useState<DemandGroupSummary>();
+ const [failedGroupRead,setFailedGroupRead]=useState<GroupRead>();
  const [draftList,setDraftList]=useState<{key:string;data?:MultiCohortDraft[];error?:string}>();
  const [saveMessage,setSaveMessage]=useState('');
  const [listRevision,setListRevision]=useState(0);
@@ -52,18 +53,30 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   }catch{if(!controller.signal.aborted)setSaveMessage('طرح ذخیره نشد؛ فهرست را دوباره بررسی کنید.');}
   finally{if(!controller.signal.aborted)setBusy(false);}
  };
- const readGroup=async(groupId:string)=>{
+ const readGroup=async(target:GroupRead)=>{
+  const {groupId,transition}=target;
   setFailedGroupRead(undefined);
   setGroupInfo(undefined);
   setSaveMessage('در حال دریافت وضعیت گروه فرم‌ها…');
   const response=await groupLookup.read(groupId,async signal=>{
-   const r=await apiRequest<GroupSummary>('/api/demand/multi-cohort-groups/'+encodeURIComponent(groupId),{signal});
-   return r.success?r.data:undefined;
+   const r=await apiRequest<DemandGroupSummary>('/api/demand/multi-cohort-groups/'+encodeURIComponent(groupId),{signal});
+   const group=r.success===true?r.data:undefined;
+   return !transition||matchesDemandGroupRead(transition.previous,group)?group:undefined;
   });
   if(!response)return;
+  if(!response.group){
+   setFailedGroupRead(target);
+   setSaveMessage(transition?'تغییر وضعیت گروه تأیید نشد؛ وضعیت را دوباره بررسی کنید.':'طرح بازیابی شد؛ وضعیت گروه فرم‌ها دریافت نشد.');
+   return;
+  }
   setGroupInfo(response.group);
-  setFailedGroupRead(response.group?undefined:groupId);
-  setSaveMessage(response.group?'گروه فرم‌های این طرح قبلاً ساخته شده است.':'طرح بازیابی شد؛ وضعیت گروه فرم‌ها دریافت نشد.');
+  if(!transition){setSaveMessage('گروه فرم‌های این طرح قبلاً ساخته شده است.');return;}
+  if(response.group.status!==transition.next){
+   setSaveMessage('فهرست تازه نشان می‌دهد وضعیت گروه به حالت درخواستی تغییر نکرده است.');
+   return;
+  }
+  setSaveMessage(transition.next==='OPEN'?'همهٔ ورودی‌ها با هم برای دانشجویان باز شدند.':transition.next==='CLOSED'?'پاسخ‌دهی همهٔ ورودی‌ها بسته شد.':'همهٔ فرم‌ها آرشیو شدند.');
+  onCreated?.();
  };
  const restore=async(draft:MultiCohortDraft)=>{
   const valid=!!draft.createdSurveyGroupId||draft.cohorts.every(c=>ready.some(row=>row.entryYearId===c.entryYearId&&row.chartId===c.curriculumId&&c.courseIds.every(id=>row.courses.some(course=>course.id===id))));
@@ -71,24 +84,29 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   request.current?.abort();groupLookup.cancel();setGroupInfo(undefined);setFailedGroupRead(undefined);
   const groupId=draft.createdSurveyGroupId;
   setEditing({id:draft.id,revision:draft.revision??1,createdSurveyGroupId:groupId});setTitle(draft.title);const restored=draft.cohorts.map(c=>({...c,trackIds:c.trackIds??[]}));setSelected(restored);setSavedFingerprint(JSON.stringify([draft.title.trim(),restored]));setResult(undefined);
-  if(groupId)await readGroup(groupId);
+  if(groupId)await readGroup({groupId});
   else setSaveMessage('طرح بازیابی شد؛ برای استفاده دوباره اعتبارسنجی کنید.');
  };
  const update=(id:string,fn:(c:MultiCohortChoice)=>MultiCohortChoice)=>setSelected(old=>old.map(c=>c.entryYearId===id?fn(c):c));
  const createGroup=async()=>{
   if(!editing||editing.createdSurveyGroupId||!visible?.data?.ok||!planSaved||busy)return;
   request.current?.abort();const controller=new AbortController();request.current=controller;setBusy(true);setSaveMessage('');
-  try{const r=await apiRequest<GroupSummary & {revision:number}>('/api/demand/multi-cohort-drafts/'+encodeURIComponent(editing.id)+'/create-group',{method:'POST',body:JSON.stringify({expectedRevision:editing.revision}),signal:controller.signal});
+  try{const r=await apiRequest<DemandGroupSummary & {revision:number}>('/api/demand/multi-cohort-drafts/'+encodeURIComponent(editing.id)+'/create-group',{method:'POST',body:JSON.stringify({expectedRevision:editing.revision}),signal:controller.signal});
    if(!controller.signal.aborted){if(r.success&&r.data){setGroupInfo(r.data);setEditing({id:editing.id,revision:r.data.revision,createdSurveyGroupId:r.data.id});setListRevision(n=>n+1);setSaveMessage('پیش‌نویس همهٔ ورودی‌ها ساخته شد؛ هنوز برای دانشجویان باز نشده است.');onCreated?.();}else setSaveMessage(r.error||'ساخت گروه فرم‌ها ناموفق بود.');}
   }catch{if(!controller.signal.aborted)setSaveMessage('ساخت گروه فرم‌ها انجام نشد.');}
   finally{if(!controller.signal.aborted)setBusy(false);}
  };
- const changeGroupStatus=async(status:'OPEN'|'CLOSED'|'ARCHIVED')=>{
+ const changeGroupStatus=async(status:GroupTransition['next'])=>{
   if(!currentGroup||busy)return;
-  request.current?.abort();const controller=new AbortController();request.current=controller;setBusy(true);setSaveMessage('');
-  try{const r=await apiRequest<GroupSummary>('/api/demand/multi-cohort-groups/'+encodeURIComponent(currentGroup.id)+'/status',{method:'PUT',body:JSON.stringify({status}),signal:controller.signal});
-   if(!controller.signal.aborted){const confirmed=r.success?matchingDemandGroup(currentGroup.id,r.data):undefined;if(confirmed){setGroupInfo(confirmed);setSaveMessage(status==='OPEN'?'همهٔ ورودی‌ها با هم برای دانشجویان باز شدند.':status==='CLOSED'?'پاسخ‌دهی همهٔ ورودی‌ها بسته شد.':'همهٔ فرم‌ها آرشیو شدند.');onCreated?.();}else setSaveMessage(r.error||'تغییر وضعیت گروه انجام نشد.');}
-  }catch{if(!controller.signal.aborted)setSaveMessage('تغییر وضعیت گروه انجام نشد.');}
+  const groupId=currentGroup.id;
+  request.current?.abort();const controller=new AbortController();request.current=controller;setBusy(true);setSaveMessage('');setGroupInfo(undefined);
+  // A write can persist even when its response is lost. After this one PUT,
+  // confirm by reading the same group; retrying only ever repeats the GET.
+  await apiRequest<DemandGroupSummary>('/api/demand/multi-cohort-groups/'+encodeURIComponent(groupId)+'/status',{
+   method:'PUT',body:JSON.stringify({status}),signal:controller.signal,
+  }).catch(()=>null);
+  if(controller.signal.aborted)return;
+  try{await readGroup({groupId,transition:{previous:currentGroup,next:status}});}
   finally{if(!controller.signal.aborted)setBusy(false);}
  };
  const run=async()=>{
@@ -128,7 +146,7 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   {visible?.error&&<p role="alert">{visible.error}</p>}
   {visible?.data?.ok&&<div className="space-y-2"><label className="block text-sm">عنوان طرح<input value={title} disabled={busy||!!editing?.createdSurveyGroupId} maxLength={160} onChange={e=>setTitle(e.target.value)} className="darschin-field mt-1 min-h-11"/></label>{!editing?.createdSurveyGroupId&&<><button type="button" disabled={busy||title.trim().length<5} className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" onClick={()=>void save()}>{editing?'ذخیره تغییرات طرح':'ذخیره طرح چندورودی'}</button>{editing&&<button type="button" disabled={busy||!planSaved} className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" onClick={()=>void createGroup()}>ساخت پیش‌نویس فرم‌ها برای همهٔ ورودی‌ها</button>}{editing&&!planSaved&&<p className="text-xs">ابتدا تغییرات طرح را ذخیره کنید.</p>}</>}</div>}
   {saveMessage&&<p className="text-sm" aria-live="polite">{saveMessage}</p>}
-  {failedGroupRead&&editing?.createdSurveyGroupId===failedGroupRead&&
+  {failedGroupRead&&editing?.createdSurveyGroupId===failedGroupRead.groupId&&
    <button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-bold"
     onClick={()=>void readGroup(failedGroupRead)}>تلاش دوباره برای وضعیت گروه فرم‌ها</button>}
   {visible?.data?.ok&&!locked&&<p role="status">طرح {visible.data.cohorts.length.toLocaleString('fa-IR')} ورودی و {visible.data.uniqueCourseCount.toLocaleString('fa-IR')} درس یکتا معتبر است؛ هنوز هیچ فرمی ایجاد نشده است.</p>}
