@@ -8,7 +8,7 @@ import {workspaceTone} from '../domain/workspace-tone';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { studentWorkspaceFromSearch, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
-import { detectPlanConflicts, normalizedExamDate, normalizedExamDay } from '../domain/plan-conflicts';
+import { detectPlanConflicts, normalizedExamDay, unverifiedSameDayExam } from '../domain/plan-conflicts';
 import {
   UploadCloud,
   Layers,
@@ -712,7 +712,6 @@ export const StudentDashboard: React.FC = () => {
     const messages: string[] = [];
 
     const candidate = { ...newEval, id: newEval.offeringId };
-    const candidateExam = normalizedExamDate(newEval.examDate);
     currentSelected.forEach((existing) => {
       if (newEval.courseId === existing.courseId) return;
       const clashes = detectPlanConflicts([candidate, { ...existing, id: existing.offeringId }]);
@@ -721,8 +720,9 @@ export const StudentDashboard: React.FC = () => {
       }
       if (clashes.some(({ kind }) => kind === 'EXAM')) {
         messages.push(`تداخل دقیق زمان امتحان با درس "${existing.courseName}" (${newEval.examDate})`);
-      } else if (candidateExam && candidateExam.gregorianDay === normalizedExamDate(existing.examDate)?.gregorianDay) {
-        messages.push(`همزمانی روز امتحان با درس "${existing.courseName}" (تاریخ ${candidateExam.day}؛ ساعت‌ها را بررسی کنید)`);
+      } else {
+        const advisoryDay = unverifiedSameDayExam(newEval.examDate, existing.examDate);
+        if (advisoryDay) messages.push(`همزمانی روز امتحان با درس "${existing.courseName}" (تاریخ ${advisoryDay}؛ ساعت‌ها را بررسی کنید)`);
       }
     });
 
