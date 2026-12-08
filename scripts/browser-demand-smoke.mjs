@@ -663,7 +663,47 @@ try{
   await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
   assert.equal(await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'2');
   assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'6');
-  await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('7');
+  stage='keep unsaved plan changes when reopening or starting over';
+  const openSavedPlan=preflight.getByRole('button',{name:'بازکردن طرح',exact:true});
+  const newCohortPlan=preflight.getByRole('button',{name:'شروع طرح جدید',exact:true});
+  const discardPrompt=preflight.getByRole('alertdialog',{name:'تغییرات ذخیره‌نشدهٔ طرح',exact:true});
+  const keepPlan=discardPrompt.getByRole('button',{name:'ادامهٔ ویرایش',exact:true});
+  const discardPlan=discardPrompt.getByRole('button',{name:'کنارگذاشتن تغییرات',exact:true});
+  const secondMinimum=secondBinding.getByTestId('multi-cohort-minimum-'+courseId);
+  const draftSwitchTraffic=[];
+  const onDraftSwitch=r=>{if(new URL(r.url()).pathname.startsWith('/api/demand/multi-cohort-'))draftSwitchTraffic.push(r.method());};
+  admin.on('request',onDraftSwitch);
+  try{
+    await secondMinimum.fill('7');
+    await openSavedPlan.click();
+    await discardPrompt.waitFor({timeout:4000});
+    assert.equal(await keepPlan.evaluate(el=>document.activeElement===el),true);
+    await admin.keyboard.press('Escape');
+    await discardPrompt.waitFor({state:'hidden'});
+    assert.equal(await openSavedPlan.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await secondMinimum.inputValue(),'7');
+
+    await newCohortPlan.click();
+    await discardPrompt.waitFor({timeout:4000});
+    await keepPlan.click();
+    assert.equal(await newCohortPlan.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await secondMinimum.inputValue(),'7');
+    await newCohortPlan.click();
+    await discardPlan.click();
+    assert.equal(await secondMinimum.count(),0);
+
+    await firstBinding.getByRole('checkbox').first().check();
+    await openSavedPlan.click();
+    await discardPrompt.waitFor({timeout:4000});
+    await keepPlan.click();
+    assert.equal(await firstBinding.getByRole('checkbox').first().isChecked(),true);
+    await openSavedPlan.click();
+    await discardPlan.click();
+    assert.equal(await secondMinimum.inputValue(),'6');
+    assert.deepEqual(draftSwitchTraffic,[]);
+  }finally{admin.off('request',onDraftSwitch);}
+  pass('Opening a saved multi-cohort plan or starting over requires explicit discard and sends no mutation');
+  await secondMinimum.fill('7');
   await validate.click();
   await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
   stage='an optimistic cohort plan revision cannot enable group creation';

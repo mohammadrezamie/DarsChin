@@ -8,6 +8,7 @@ import {MAX_MULTI_COHORTS,type MultiCohortChoice,type MultiCohortPreflight,type 
 
 type GroupTransition={previous:DemandGroupSummary;next:'OPEN'|'CLOSED'|'ARCHIVED'};
 type GroupRead={groupId:string;transition?:GroupTransition};
+type PlanReplacement={kind:'new'}|{kind:'restore';id:string;revision:number};
 
 export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCreated}:{scope:DemandAudienceScope;termId:string;cohorts:ReturnType<typeof previewDemandAudience>['cohorts'];tracks?:{id:string;name:string}[];onCreated?:()=>void}){
  const ready=cohorts.filter(c=>c.status==='ready'&&c.chartId);
@@ -32,6 +33,11 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
  const drafts=currentList?.data??[];
  const listError=currentList?.error;
  const request=useRef<AbortController|null>(null);
+ const discardDialog=useRef<HTMLDialogElement>(null);
+ const discardTitleId=React.useId();
+ const discardDescriptionId=React.useId();
+ const replacement=useRef<{action:PlanReplacement;opener:HTMLButtonElement}|null>(null);
+ const heading=useRef<HTMLHeadingElement>(null);
  const [groupLookup]=useState(createDemandGroupLookup);
  useEffect(()=>()=>groupLookup.cancel(),[groupLookup]);
  const currentGroup=matchingDemandGroup(editing?.createdSurveyGroupId,groupInfo);
@@ -41,6 +47,7 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
  const fingerprint=JSON.stringify([title.trim(),selected]);
  const planSaved=!!editing&&savedFingerprint===fingerprint;
  const locked=!!editing?.createdSurveyGroupId;
+ const hasUnsavedChanges=!locked&&(editing?!planSaved:!!title||selected.length>0);
  const planScope={universityId:scope.universityId,campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId,targetTermId:termId};
  const getDraftList=(signal:AbortSignal)=>{
   const params=new URLSearchParams(planScope);
@@ -165,6 +172,34 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   if(groupId)await readGroup({groupId});
   else setSaveMessage('طرح بازیابی شد؛ برای استفاده دوباره اعتبارسنجی کنید.');
  };
+ const replacePlan=(action:PlanReplacement)=>{
+  if(busy)return;
+  if(action.kind==='restore'){
+   const draft=drafts.find(item=>item.id===action.id&&(item.revision??1)===action.revision);
+   if(draft)void restore(draft);
+   return;
+  }
+  request.current?.abort();groupLookup.cancel();setEditing(undefined);setGroupInfo(undefined);setFailedGroupRead(undefined);
+  setUnconfirmedCreation(undefined);setUnconfirmedRevision(undefined);setUnconfirmedFirstSave(undefined);
+  setSavedFingerprint('');setTitle('');setSelected([]);setCourseQueries(new Map());setResult(undefined);setSaveMessage('');
+  heading.current?.focus();
+ };
+ const requestReplacement=(action:PlanReplacement,opener:HTMLButtonElement)=>{
+  if(busy)return;
+  if(!hasUnsavedChanges){replacePlan(action);return;}
+  const dialog=discardDialog.current;
+  if(!dialog||dialog.open)return;
+  replacement.current={action,opener};
+  dialog.showModal();
+  dialog.querySelector<HTMLButtonElement>('[data-plan-keep]')?.focus();
+ };
+ const closeReplacement=(discard:boolean)=>{
+  const pending=replacement.current;
+  replacement.current=null;
+  discardDialog.current?.close();
+  if(pending?.opener.isConnected)pending.opener.focus();
+  if(discard&&pending)replacePlan(pending.action);
+ };
  const searchCourses=(entryYearId:string,value:string)=>setCourseQueries(previous=>{
   const next=new Map(previous);
   if(value)next.set(entryYearId,value);else next.delete(entryYearId);
@@ -236,14 +271,14 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   finally{if(!controller.signal.aborted)setBusy(false);}
  };
  return <section aria-label="اعتبارسنجی طرح چندورودی" className="space-y-3 rounded-xl border p-3">
-  <h4 className="font-bold">آماده‌سازی طرح نیازسنجی چندورودی</h4>
+  <h4 ref={heading} tabIndex={-1} className="font-bold">آماده‌سازی طرح نیازسنجی چندورودی</h4>
   <p className="text-sm leading-6">برای هر ورودی درس‌های همان چارت و حدنصاب مستقل را مشخص کنید. طرح می‌تواند ذخیره شود؛ هنوز هیچ فرم دانشجویی ایجاد یا منتشر نمی‌شود. دامنهٔ این ابزار نیازسنجی عمومی است.</p>
   {termId&&!currentList&&<p aria-live="polite" className="text-sm">در حال دریافت طرح‌های ذخیره‌شده…</p>}
   {listError&&<div className="space-y-2"><p role="alert">{listError}</p>
    <button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>setListRevision(n=>n+1)}>تلاش دوباره برای فهرست طرح‌ها</button></div>}
   {currentList?.data?.length===0&&<p className="text-sm">طرح ذخیره‌شده‌ای در این حوزه و نیمسال نیست.</p>}
-  {editing&&<div className="flex flex-wrap items-center gap-2 text-sm"><span>{editing.createdSurveyGroupId?'طرح استفاده‌شده برای ساخت فرم‌ها':'ویرایش طرح ذخیره‌شده'} · نسخه {editing.revision.toLocaleString('fa-IR')}</span><button type="button" className="min-h-11 rounded-lg border px-3" disabled={busy} onClick={()=>{groupLookup.cancel();setEditing(undefined);setGroupInfo(undefined);setFailedGroupRead(undefined);setUnconfirmedCreation(undefined);setUnconfirmedRevision(undefined);setUnconfirmedFirstSave(undefined);setSavedFingerprint('');setTitle('');setSelected([]);setCourseQueries(new Map());setResult(undefined);setSaveMessage('');}}>شروع طرح جدید</button></div>}
-  {!!drafts.length&&<div className="space-y-2"><h5 className="font-bold">طرح‌های ذخیره‌شده</h5>{drafts.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"><span className="min-w-0 break-words">{d.title} · {d.cohorts.length.toLocaleString('fa-IR')} ورودی</span><button type="button" className="min-h-11 rounded-lg border px-3 text-sm" disabled={busy} onClick={()=>restore(d)}>بازکردن طرح</button></div>)}</div>}
+  {editing&&<div className="flex flex-wrap items-center gap-2 text-sm"><span>{editing.createdSurveyGroupId?'طرح استفاده‌شده برای ساخت فرم‌ها':'ویرایش طرح ذخیره‌شده'} · نسخه {editing.revision.toLocaleString('fa-IR')}</span><button type="button" className="min-h-11 rounded-lg border px-3" disabled={busy} onClick={e=>requestReplacement({kind:'new'},e.currentTarget)}>شروع طرح جدید</button></div>}
+  {!!drafts.length&&<div className="space-y-2"><h5 className="font-bold">طرح‌های ذخیره‌شده</h5>{drafts.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"><span className="min-w-0 break-words">{d.title} · {d.cohorts.length.toLocaleString('fa-IR')} ورودی</span><button type="button" className="min-h-11 rounded-lg border px-3 text-sm" disabled={busy} onClick={e=>requestReplacement({kind:'restore',id:d.id,revision:d.revision??1},e.currentTarget)}>بازکردن طرح</button></div>)}</div>}
   {currentGroup&&<div className="space-y-2 rounded-xl border p-3" aria-label="وضعیت گروه فرم‌ها"><p className="font-bold">{currentGroup.title}</p><p className="text-sm">{currentGroup.surveys.length.toLocaleString('fa-IR')} فرم مستقل برای ورودی‌ها · وضعیت {currentGroup.status==='DRAFT'?'پیش‌نویس':currentGroup.status==='OPEN'?'باز':currentGroup.status==='CLOSED'?'بسته':currentGroup.status==='ARCHIVED'?'آرشیو':'ناسازگار'}</p><ul className="space-y-1 text-sm">{currentGroup.surveys.map(s=><li key={s.id}>ورودی {s.entryYearId} · {s.courseCount.toLocaleString('fa-IR')} درس · {s.status==='DRAFT'?'پیش‌نویس':s.status==='OPEN'?'باز':s.status==='CLOSED'?'بسته':'آرشیو'}</li>)}</ul>{currentGroup.status==='DRAFT'&&<button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" disabled={busy} onClick={()=>void changeGroupStatus('OPEN')}>بازکردن همهٔ ورودی‌ها برای دانشجویان</button>}{currentGroup.status==='OPEN'&&<button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" disabled={busy} onClick={()=>void changeGroupStatus('CLOSED')}>بستن پاسخ‌دهی همهٔ ورودی‌ها</button>}{currentGroup.status==='CLOSED'&&<button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" disabled={busy} onClick={()=>void changeGroupStatus('OPEN')}>بازگشایی همهٔ ورودی‌ها</button>}</div>}
   {ready.length<2?<p className="text-sm">حداقل دو چارت فعال با درس قابل انتخاب لازم است.</p>:ready.map(row=>{
    const choice=selected.find(c=>c.entryYearId===row.entryYearId);
@@ -288,6 +323,16 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   {failedGroupRead&&editing?.createdSurveyGroupId===failedGroupRead.groupId&&
    <button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-bold"
     onClick={()=>void readGroup(failedGroupRead)}>تلاش دوباره برای وضعیت گروه فرم‌ها</button>}
+  <dialog ref={discardDialog} role="alertdialog" aria-labelledby={discardTitleId} aria-describedby={discardDescriptionId}
+   onCancel={e=>{e.preventDefault();closeReplacement(false);}}
+   className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border bg-white p-4 text-slate-950 backdrop:bg-black/50 dark:bg-slate-900 dark:text-slate-100">
+   <h5 id={discardTitleId} className="font-bold">تغییرات ذخیره‌نشدهٔ طرح</h5>
+   <p id={discardDescriptionId} className="mt-2 text-sm leading-6">با ادامه، تغییرات فعلی این طرح کنار گذاشته می‌شوند. طرح‌های ذخیره‌شده و فرم‌ها تغییر نمی‌کنند.</p>
+   <div className="mt-3 flex flex-wrap gap-2">
+    <button type="button" data-plan-keep className="min-h-11 rounded-lg border px-3 text-sm font-bold" onClick={()=>closeReplacement(false)}>ادامهٔ ویرایش</button>
+    <button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>closeReplacement(true)}>کنارگذاشتن تغییرات</button>
+   </div>
+  </dialog>
   {visible?.data?.ok&&!locked&&<p role="status">طرح {visible.data.cohorts.length.toLocaleString('fa-IR')} ورودی و {visible.data.uniqueCourseCount.toLocaleString('fa-IR')} درس یکتا معتبر است؛ هنوز هیچ فرمی ایجاد نشده است.</p>}
  </section>;
 }

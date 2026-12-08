@@ -195,3 +195,7 @@ If a restored plan's group status cannot be read, the manager can retry that exa
 ### Same-term aggregate report recovery
 
 During a refresh or retry of the same managed form, the selected companion forms are retained only while they remain eligible in the confirmed list. The previous report and workbook are discarded, and the manager must explicitly calculate again. Switching the form, account or managed scope starts a new selection.
+
+### Protect unsaved multi-cohort plan edits
+
+Opening a saved plan or starting a new one cannot replace an edited plan until the manager explicitly discards the unsaved changes. Keep editing and Escape preserve the current cohort, course and threshold inputs. Confirming replaces only the local editor state; neither action saves a plan nor changes a survey.
