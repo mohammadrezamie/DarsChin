@@ -1,7 +1,7 @@
 import { aggregateDemand, validAggregateSelection, DEMAND_AGGREGATE_MAX } from '../domain/demand-aggregate';
 import { preflightMultiCohortPlan, MAX_MULTI_COHORTS, MAX_MULTI_COHORT_DRAFTS_PER_SCOPE, type MultiCohortPlan, type MultiCohortDraft } from '../domain/demand-multi-cohort';
 import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
-import { demandParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
+import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
@@ -546,6 +546,30 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const updated={...draft,cohorts:plan.cohorts,createdSurveyGroupId:groupId,revision:(draft.revision??1)+1,updatedAt:stamp};
     s.demandSurveys.push(...children);s.demandMultiCohortDrafts=rows.map(d=>d===draft?updated:d);saveStore(s);
     return good({id:groupId,title:draft.title,status:'DRAFT',revision:updated.revision,surveys:children.map(x=>({id:x.id,title:x.title,status:x.status,entryYearId:x.entryYearIds[0],courseCount:x.courseIds.length}))}) as ApiResponse<T>;
+  }
+  const groupParticipantsMatch=/^\/api\/demand\/multi-cohort-groups\/([^/]+)\/participants(\/export)?$/.exec(path);
+  if(groupParticipantsMatch){
+    const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
+    if(!managerDemo||method!=='POST')return fail('گزارش خصوصی فقط در محیط مدیر نمونه در دسترس است.');
+    const groupId=decodeURIComponent(groupParticipantsMatch[1]);
+    const children=s.demandSurveys.filter(x=>x.multiCohortGroupId===groupId);
+    const size=children[0]?.multiCohortGroupSize;
+    if(!size||children.length!==size||new Set(children.map(x=>x.multiCohortGroupIndex)).size!==size||
+      children.some(x=>x.multiCohortGroupSize!==size||x.universityId!==university.id||x.campusId!==campus.id||x.degreeLevelId!==degree.id||x.majorId!==major.id))
+      return fail('گروه فرم‌ها ناقص یا خارج از حوزهٔ آزمایشی است.');
+    if(!data||typeof data!=='object'||Array.isArray(data)||
+      Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation'].includes(k))||
+      ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
+      (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
+      (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
+      (data.page!==undefined&&(!Number.isInteger(data.page)||data.page<1||data.page>999999)))return fail('فیلتر گزارش نامعتبر است.');
+    const download=Boolean(groupParticipantsMatch[2]);
+    const result=demandGroupParticipants(children,s.demandResponses,{
+      cohorts:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
+      tracks:new Map(tracks.map(t=>[t.id,t.name])),courses:new Map(currentCourses(s).map(c=>[c.id,c])),
+    },{...data,page:data.page||1} as DemandParticipantFilter,download);
+    if(download&&result.total>DEMAND_PARTICIPANT_EXPORT_MAX)return fail('محدوده گزارش را کوچک‌تر کنید.');
+    return good({...result,groupId}) as ApiResponse<T>;
   }
   const groupMatch=/^\/api\/demand\/multi-cohort-groups\/([^/]+)(?:\/status)?$/.exec(path);
   if(groupMatch){

@@ -7,7 +7,7 @@ import {buildParticipantWorkbook,demandWorkbookMime} from '../domain/demand-work
 const control = 'min-h-11 rounded-xl border border-slate-400 bg-transparent px-3 text-sm disabled:opacity-50';
 const positive = { YES:'بله، به گفتهٔ دانشجو', NO:'خیر، به گفتهٔ دانشجو', UNKNOWN:'نامشخص' };
 
-export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surveyId:string;courses?:{id:string;name:string}[];shortcut?:{id:string;revision:number} }) {
+export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }: { surveyId:string;groupId?:string;courses?:{id:string;name:string}[];shortcut?:{id:string;revision:number} }) {
   const filterId=useId();
   const [open,setOpen]=useState(false);
   const [cohort,setCohort]=useState('');
@@ -22,8 +22,10 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
   const exportRequest=useRef<AbortController|null>(null);
   const [rev,setRev]=useState(0);
   const [options,setOptions]=useState<Pick<DemandParticipantPage,'cohortIds'|'declaredTracks'|'hasUndeclared'>>();
-  const [result,setResult]=useState<{key:string; data?:DemandParticipantPage; error?:string}>();
-  const requestKey=JSON.stringify([surveyId,cohort,track,query,course,graduation,page,rev]);
+  const [result,setResult]=useState<{key:string; data?:DemandParticipantPage&{uniqueStudentCount?:number}; error?:string}>();
+  const reportId=groupId||surveyId;
+  const reportBase=groupId?'/api/demand/multi-cohort-groups/'+encodeURIComponent(groupId):'/api/demand/surveys/'+encodeURIComponent(surveyId);
+  const requestKey=JSON.stringify([reportId,cohort,track,query,course,graduation,page,rev]);
   const active=useRef<string|null>(null);
   active.current=open?requestKey:null;
   const trigger=useRef<HTMLButtonElement>(null);
@@ -39,7 +41,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
     const stillCurrent=()=>!controller.signal.aborted&&active.current===requestKey;
     void (async()=>{
       try{
-        const r=await apiRequest<DemandParticipantPage>('/api/demand/surveys/'+encodeURIComponent(surveyId)+
+        const r=await apiRequest<DemandParticipantPage&{uniqueStudentCount?:number}>(reportBase+
           '/participants',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
         if(!stillCurrent())return;
         if(!r.success||!r.data){setResult({key:requestKey,error:r.error||'گزارش دانشجویان دریافت نشد.'});return;}
@@ -49,7 +51,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
       }catch{if(stillCurrent())setResult({key:requestKey,error:'گزارش دانشجویان دریافت نشد.'});}
     })();
     return ()=>controller.abort();
-  },[open,surveyId,cohort,track,page,requestKey]);
+  },[open,reportBase,cohort,track,page,requestKey]);
   useEffect(()=>{ if(open)panel.current?.focus(); },[open]);
 
   const close=()=>{
@@ -62,10 +64,10 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
     setExporting(true);setExportError('');
     const current=()=>!controller.signal.aborted&&active.current===requestKey&&exportRequest.current===controller;
     try{
-      const r=await apiRequest<DemandParticipantPage&{surveyId:string}>('/api/demand/surveys/'+encodeURIComponent(surveyId)+'/participants/export',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
+      const r=await apiRequest<DemandParticipantPage&{surveyId?:string;groupId?:string}>(reportBase+'/participants/export',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
       if(!current())return;
-      if(!r.success||r.data?.surveyId!==surveyId||r.data.rows.length!==r.data.total||r.data.total>DEMAND_PARTICIPANT_EXPORT_MAX){setExportError(r.error||'فایل گزارش دریافت نشد.');return;}
-      const blob=format==='xlsx'?new Blob([buildParticipantWorkbook(surveyId,r.data.rows,course||undefined)],{type:demandWorkbookMime}):new Blob([participantCsv(r.data.rows,course||undefined)],{type:'text/csv;charset=utf-8'});
+      if(!r.success||(groupId?r.data?.groupId!==groupId:r.data?.surveyId!==surveyId)||r.data.rows.length!==r.data.total||r.data.total>DEMAND_PARTICIPANT_EXPORT_MAX){setExportError(r.error||'فایل گزارش دریافت نشد.');return;}
+      const blob=format==='xlsx'?new Blob([buildParticipantWorkbook(reportId,r.data.rows,course||undefined)],{type:demandWorkbookMime}):new Blob([participantCsv(r.data.rows,course||undefined)],{type:'text/csv;charset=utf-8'});
       const url=URL.createObjectURL(blob);
       try{const a=document.createElement('a');a.href=url;a.download='darschin-participants.'+format;document.body.appendChild(a);a.click();a.remove();}finally{window.setTimeout(()=>URL.revokeObjectURL(url),2000);}
     }catch{if(current())setExportError('فایل گزارش دریافت نشد.');}finally{if(current())setExporting(false);}
@@ -75,7 +77,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
   return <section id="demand-participant-report" aria-label="گزارش خصوصی دانشجویان" tabIndex={-1} ref={panel}
     className="space-y-3 rounded-2xl border border-slate-300 p-4 dark:border-slate-700">
     <h4 className="font-black">ریز درخواست‌های دانشجویان</h4>
-    <p className="text-sm leading-6">این گزارش محرمانه است. ورودی و گرایش رسمی از زمان ثبت پاسخ است، نه از وضعیت فعلی پرونده.</p>
+    <p className="text-sm leading-6">این گزارش محرمانه است. ورودی و گرایش رسمی از زمان ثبت پاسخ است، نه از وضعیت فعلی پرونده.{groupId&&' یک دانشجو ممکن است در چند سابقهٔ تاریخی حضور داشته باشد؛ تعداد کل دانشجویان یکتا و تفکیک زیر بر اساس سوابق پاسخ است.'}</p>
     <button ref={trigger} type="button" className={control} aria-expanded={open}
       onClick={()=>open?close():setOpen(true)}>{open?'بستن گزارش خصوصی':'مشاهدهٔ اسامی و درس‌های درخواستی'}</button>
     {open&&<>
@@ -104,7 +106,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
       {visible?.error&&<div><p role="alert">{visible.error}</p>
         <button type="button" className={control} onClick={()=>setRev(x=>x+1)}>تلاش دوباره</button></div>}
       {data&&<div className="space-y-3">
-        <p role="status">{data.total.toLocaleString('fa-IR')} دانشجو با این فیلترها</p>
+        <p role="status">{(data.uniqueStudentCount??data.total).toLocaleString('fa-IR')} دانشجو با این فیلترها{groupId&&data.uniqueStudentCount!==undefined&&data.uniqueStudentCount!==data.total&&` (${data.total.toLocaleString('fa-IR')} سابقهٔ پاسخ)`}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={control} disabled={exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('xlsx')}>دریافت اکسل فیلترشده</button>
           <button type="button" className={control} disabled={exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('csv')}>دریافت CSV فیلترشده</button>
@@ -115,8 +117,8 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
           {[...new Set(data.groups.map(g=>g.cohortId))].map(id=>{
             const groups=data.groups.filter(g=>g.cohortId===id);
             return <div key={id} className="rounded-xl border p-3 dark:border-slate-700">
-              <button type="button" className={control} onClick={()=>{setCohort(id);setTrack('');setPage(1);}}>ورودی {groups[0].cohortLabel} · {groups.reduce((n,g)=>n+g.count,0).toLocaleString('fa-IR')} نفر</button>
-              <div className="mt-2 flex flex-wrap gap-2">{groups.map(g=><button type="button" className={control} key={g.trackId||'undeclared'} onClick={()=>{setCohort(id);setTrack(g.trackId?'track:'+g.trackId:'undeclared');setPage(1);}}>{g.trackLabel||'بدون گرایش رسمی'} · {g.count.toLocaleString('fa-IR')} نفر</button>)}</div>
+              <button type="button" className={control} onClick={()=>{setCohort(id);setTrack('');setPage(1);}}>ورودی {groups[0].cohortLabel} · {groups.reduce((n,g)=>n+g.count,0).toLocaleString('fa-IR')} {groupId?'سابقهٔ پاسخ':'نفر'}</button>
+              <div className="mt-2 flex flex-wrap gap-2">{groups.map(g=><button type="button" className={control} key={g.trackId||'undeclared'} onClick={()=>{setCohort(id);setTrack(g.trackId?'track:'+g.trackId:'undeclared');setPage(1);}}>{g.trackLabel||'بدون گرایش رسمی'} · {g.count.toLocaleString('fa-IR')} {groupId?'سابقهٔ پاسخ':'نفر'}</button>)}</div>
             </div>;
           })}
         </div>}
@@ -126,7 +128,7 @@ export function DemandParticipantReport({ surveyId,courses=[],shortcut }: { surv
           <p className="text-sm">ورودی {row.cohortLabel} · {row.declaredTrackLabel??'بدون گرایش رسمی'}</p>
           <p className="text-sm">ترم آخر: {positive[row.anticipatedGraduation]??'نامشخص'}</p>
           <p className="text-xs text-slate-600 dark:text-slate-300">آخرین ویرایش: <time dateTime={row.updatedAt}>{Number.isFinite(Date.parse(row.updatedAt))?new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(row.updatedAt)):'نامشخص'}</time></p>
-          <p className="mt-2 text-sm font-bold">درس‌های درخواستی</p>
+          <p className="mt-2 text-sm font-bold">درس‌های درخواستی · {row.courses.length.toLocaleString('fa-IR')} درس</p>
           {row.courses.length?<ul className="list-inside list-disc text-sm">
             {row.courses.map((course,j)=><li key={j}>{course.name} · <bdi>{course.code}</bdi></li>)}
           </ul>:<p className="text-sm">درس درخواستی ندارد.</p>}
