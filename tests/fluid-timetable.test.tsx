@@ -51,6 +51,24 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
       .not.toContain('حذف کلاس‌های کوتاه از برنامه');
   });
 
+  it('disables every removal control without hiding timetable or print rows during refresh', () => {
+    const offGrid = { ...a, id: 'outside', title: 'کلاس خارج از جدول', start: '06:30' };
+    const entries = [a, b, offGrid];
+    const render = (removeDisabled: boolean) => renderToStaticMarkup(
+      <FluidWeekTimetable entries={entries} onRemove={() => {}} removeDisabled={removeDisabled} />,
+    );
+    const removalButtons = (html: string) => html.match(/<button[^>]*aria-label="حذف [^"]+ از برنامه"[^>]*>/g) ?? [];
+    const idle = removalButtons(render(false));
+    const busy = render(true);
+    const locked = removalButtons(busy);
+    expect(idle).toHaveLength(5);
+    expect(locked).toHaveLength(idle.length);
+    expect(idle.every(button => !/ disabled=""/.test(button))).toBe(true);
+    expect(locked.every(button => / disabled=""/.test(button))).toBe(true);
+    expect(busy).toContain('برنامهٔ هفتگی چاپی');
+    expect(busy).toContain(offGrid.title);
+  });
+
   it('renders every occupied weekday in a print-only agenda, independent of the mobile selected day', () => {
     const monday = { ...b, day: 'دوشنبه' };
     const unknown = { ...c, day: '', start: '', end: '' };

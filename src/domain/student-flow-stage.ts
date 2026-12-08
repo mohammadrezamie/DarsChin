@@ -45,14 +45,14 @@ export function currentPrimaryCoverage(
   return { total: chosen.size, ready: ready.size, pending: chosen.size - ready.size };
 }
 
-/** تغییر ترتیب صف نباید درسِ منتظر انتخاب استاد را از اولویت‌ها حذف کند. */
+/** Reorder only queue-visible courses; keep courses without a group in their original slots. */
 export function preserveCoursePrioritiesAfterQueueReorder(chosen:readonly string[],previous:readonly string[],queue:readonly string[]):string[]{
-  const allowed=new Set([...previous,...chosen]);
-  const output:string[]=[];
-  for(const id of [...queue,...previous,...chosen]){
-    if(allowed.has(id)&&!output.includes(id))output.push(id);
-  }
-  return output;
+  const base=[...new Set([...previous,...chosen])];
+  const allowed=new Set(base);
+  const reordered=[...new Set(queue.filter(id=>allowed.has(id)))];
+  const visible=new Set(reordered);
+  let index=0;
+  return base.map(id=>visible.has(id)?reordered[index++]:id);
 }
 
 /** ارتقای استاد جدید به اول، با نگهداری استاد قبلی و جایگزین‌ها بدون تکرار. */

@@ -198,6 +198,26 @@ describe('server-enforced clash safety for real course plans',()=>{
     else expect(result.body.conflicts.map((row: { kind: string }) => row.kind)).toEqual(['EXAM']);
   });
 
+  it('rejects overlapping announced windows in both save paths, but accepts adjacent exams', async () => {
+    db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.examDate = '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰';
+    const other = db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'gamma')!;
+    other.examDate = '2026-04-10 10:00 - 11:00';
+    const selectedOfferingIds = [syntheticPrefix + 'alpha', other.id];
+    const bulk = await authReq('put', '/plan').send({ selectedOfferingIds });
+    expect(bulk.status).toBe(409);
+    expect(bulk.body.conflicts.map((row: { kind: string }) => row.kind)).toEqual(['EXAM']);
+    expect(db.studentPlans).toHaveLength(0);
+    expect((await authReq('post', '/plan/select').send({ action: 'add', offeringId: selectedOfferingIds[0] })).status).toBe(200);
+    const snapshot = JSON.stringify(db.studentPlans);
+    const single = await authReq('post', '/plan/select').send({ action: 'add', offeringId: other.id });
+    expect(single.status).toBe(409);
+    expect(JSON.stringify(db.studentPlans)).toBe(snapshot);
+    other.examDate = '2026-04-10 10:30 - 11:00';
+    const adjacent = await authReq('put', '/plan').send({ selectedOfferingIds });
+    expect(adjacent.status).toBe(200);
+    expect(adjacent.body.data.selectedOfferingIds).toEqual(selectedOfferingIds);
+  });
+
   it('keeps different exam start times on the same physical day selectable', async () => {
     db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'alpha')!.examDate = '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰';
     db.data.courseOfferings.find(row => row.id === syntheticPrefix + 'gamma')!.examDate = '2026-04-10T09:30:00';

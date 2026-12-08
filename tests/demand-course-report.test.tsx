@@ -1,7 +1,7 @@
 import React from 'react';
 import {describe,expect,it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {DemandCourseReport} from '../src/components/DemandCourseReport';
+import {DemandCourseReport,defaultDemandCourseReportFilters} from '../src/components/DemandCourseReport';
 import {demandCourseGap,demandCourseReportTotals,demandCourseStatus,filterDemandCourseReport,
   type DemandCourseReportRow} from '../src/domain/demand-course-report';
 
@@ -34,7 +34,7 @@ describe('تصمیم‌یار آماری عرضهٔ درس',()=>{
     expect(filterDemandCourseReport(rows,'۱۲۳','met','demand')).toEqual([]);
   });
   it('وضعیت نامشخص و محدودیت تصمیم‌یار را بدون ادعای تشکیل کلاس رندر می‌کند',()=>{
-    const html=renderToStaticMarkup(<DemandCourseReport rows={rows}/>);
+    const html=renderToStaticMarkup(<DemandCourseReport rows={rows} filters={defaultDemandCourseReportFilters} onChangeFilters={()=>{}}/>);
     expect(html).toContain('تصمیم‌یار عرضهٔ درس');
     expect(html).toContain('به معنی تصویب یا تشکیل کلاس نیست');
     expect(html).toContain('بدون حدنصاب');
@@ -43,8 +43,11 @@ describe('تصمیم‌یار آماری عرضهٔ درس',()=>{
     expect(html.match(/role="progressbar"/g)).toHaveLength(3);
   });
   it('حالت نتیجهٔ خالی را با امکان بازنشانی فیلتر نشان می‌دهد',()=>{
-    const html=renderToStaticMarkup(<DemandCourseReport rows={[]}/>);
+    const html=renderToStaticMarkup(<DemandCourseReport rows={rows} filters={{query:"unknown course",status:"below",sort:"name"}} onChangeFilters={()=>{}}/>);
     expect(html).toContain('در این فیلتر درسی وجود ندارد');
     expect(html).toContain('پاک کردن فیلترها');
+    expect(html).toContain('value="unknown course"');
+    expect(html).toContain('<option value="name" selected="">');
+    expect(html).not.toContain('<article');
   });
 });

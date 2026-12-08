@@ -35,7 +35,7 @@ import { ExamCalendar } from './ExamCalendar';
 import { FluidWeekTimetable } from './FluidWeekTimetable';
 import { generateExamsICS, downloadICSFile } from '../utils/calendar';
 import { copyTextWithFallback } from '../utils/clipboard';
-import { clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamDate, normalizedExamDay } from '../domain/plan-conflicts';
+import { clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamDate, normalizedExamDay, unverifiedSameDayExam } from '../domain/plan-conflicts';
 
 const formatClock = (minutes: number) =>
   [Math.floor(minutes / 60), minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
@@ -71,6 +71,7 @@ interface SchedulePlannerProps {
   onReorderCourses?: (newCourseOrder: string[]) => void;
   onClearSchedule: () => void;
   hidePriorityTab?: boolean;
+  planBusy?: boolean;
 }
 
 export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
@@ -86,6 +87,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   onClearSchedule,
   academicLimits,
   hidePriorityTab = false,
+  planBusy = false,
 }) => {
   const [activePlannerTab, setActivePlannerTab] = useState<'priorities' | 'timetable' | 'exams'>(hidePriorityTab ? 'timetable' : 'priorities');
   const [copyFeedback, setCopyFeedback] = useState<{ code: string; success: boolean } | null>(null);
@@ -133,6 +135,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   }, [selectedOfferingIds, selectedOfferings]);
 
   const removeTimetableOffering = (id: string) => {
+    if (planBusy) return;
     const active = document.activeElement;
     focusedLastRemoval.current = selectedOfferings.length === 1 &&
       active instanceof HTMLButtonElement && timetableView.current?.contains(active) ? id : null;
@@ -144,7 +147,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   const omittedExamCount = selectedOfferings.length - exportableExamCount;
 
   // UI and API use exactly the same confirmed clash engine. Unknown class
-  // times are not conflicts; same-day non-overlapping exams remain warnings.
+  // times are not conflicts; only unverified same-day exams are advisory.
   const { lectureConflicts, examConflicts, conflictMap } = useMemo(() => {
     const lConflicts: { offering1: string; offering2: string; day: string; time: string }[] = [];
     const eConflicts: { offering1: string; offering2: string; date: string; type: 'exact' | 'sameday' }[] = [];
@@ -159,9 +162,6 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
       if (!cMap.has(id)) cMap.set(id, []);
       cMap.get(id)!.push(message);
     };
-    const pairKey = (a: string, b: string) => [a, b].sort().join('|');
-    const exactExamPairs = new Set<string>();
-    const examDates = new Map(selectedOfferings.map(row => [row.offeringId, normalizedExamDate(row.examDate)]));
     for (const collision of detectPlanConflicts(source)) {
       const left = lookup.get(collision.offeringIds[0]);
       const right = lookup.get(collision.offeringIds[1]);
@@ -180,7 +180,6 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
         note(right.offeringId, `تداخل ساعت کلاسی با درس «${left.courseName}» (${day} ساعت ${start} تا ${end})`);
       } else {
         const date = normalizedExamDay(left.examDate) || '';
-        exactExamPairs.add(pairKey(left.offeringId, right.offeringId));
         eConflicts.push({
           offering1: left.courseName, offering2: right.courseName,
           date, type: 'exact',
@@ -193,10 +192,8 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
       for (let j = i + 1; j < selectedOfferings.length; j++) {
         const left = selectedOfferings[i], right = selectedOfferings[j];
         if (left.courseId === right.courseId) continue;
-        const leftDate = examDates.get(left.offeringId);
-        if (!leftDate || leftDate.gregorianDay !== examDates.get(right.offeringId)?.gregorianDay ||
-            exactExamPairs.has(pairKey(left.offeringId, right.offeringId))) continue;
-        const date = leftDate.day;
+        const date = unverifiedSameDayExam(left.examDate, right.examDate);
+        if (!date) continue;
         eConflicts.push({
           offering1: left.courseName, offering2: right.courseName,
           date, type: 'sameday',
@@ -445,8 +442,10 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             {plannedCourses.length > 0 && (
               <button
                 id="btnClearSchedule"
+                type="button"
+                disabled={planBusy}
                 onClick={onClearSchedule}
-                className="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors text-xs"
+                className="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors text-xs disabled:cursor-not-allowed disabled:opacity-50"
                 title="پاکسازی کل برنامه"
               >
                 <Trash2 className="w-4 h-4" />
@@ -937,6 +936,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
                 conflict: (conflictMap.get(item.offeringId) || []).some(message => message.includes('کلاسی')),
               }))}
               onRemove={removeTimetableOffering}
+              removeDisabled={planBusy}
             />
           )}
         </div>

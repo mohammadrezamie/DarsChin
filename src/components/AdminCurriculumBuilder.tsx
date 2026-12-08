@@ -7,8 +7,26 @@ import { ruleScopeCourseIds } from '../domain/curriculum-rule-scope';
 import { Plus, Search, Layers, ChevronDown, ChevronRight, Edit2, Trash2, Check, X, ShieldAlert, BookOpen, GitFork } from 'lucide-react';
 import { Curriculum, CurriculumCourse, Course, AcademicRule, Track, Major, EntryYear, CourseClassification } from '../types';
 
+type ChartDetails = {
+  curriculum: Curriculum;
+  courses: (CurriculumCourse & { course?: Course })[];
+  prerequisites: AcademicRule[];
+  corequisites: AcademicRule[];
+};
+const validChartDetails=(details:ChartDetails|undefined,id:string):details is ChartDetails=>Boolean(
+  details?.curriculum?.id===id&&typeof details.curriculum.name==='string'&&typeof details.curriculum.version==='string'&&
+  ['active','draft','archived'].includes(details.curriculum.status)&&
+  Array.isArray(details.courses)&&details.courses.every(row=>
+    row?.curriculumId===id&&typeof row.id==='string'&&typeof row.courseId==='string')&&
+  Array.isArray(details.prerequisites)&&details.prerequisites.every(rule=>
+    rule?.curriculumId===id&&rule.relationshipType==='PREREQUISITE'&&rule.expression)&&
+  Array.isArray(details.corequisites)&&details.corequisites.every(rule=>
+    rule?.curriculumId===id&&rule.relationshipType==='COREQUISITE'&&rule.expression),
+);
+
 type RuleForm = { sourceCourseId: string; relationshipType: 'PREREQUISITE' | 'COREQUISITE'; trackId: string };
 const emptyRule: RuleForm = { sourceCourseId: '', relationshipType: 'PREREQUISITE', trackId: '' };
+const emptyCourseAssignment = {courseId:'',trackId:'',suggestedSemester:1,classification:'MAJOR_REQUIRED'};
 
 export const AdminCurriculumBuilder: React.FC = () => {
   const [curricula, setCurricula] = useState<Curriculum[]>([]);
@@ -32,15 +50,17 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [selectedCurriculumId, setSelectedCurriculumId] = useState<string | null>(null);
   const detailsRequestRef = useRef(0);
   const selectedChartRef = useRef<string | null>(null);
+  const chartSelectionRevision = useRef(0);
+  const assignmentsPending = useRef(new Set<string>());
+  const [assignmentSaves,setAssignmentSaves] = useState<ReadonlySet<string>>(() => new Set());
   const ruleWritePending = useRef(false);
   const [ruleSaving, setRuleSaving] = useState(false);
   
-  const [curriculumFull, setCurriculumFull] = useState<any>(null); // Details
+  const [curriculumFull, setCurriculumFull] = useState<ChartDetails|null>(null);
+  const [detailError,setDetailError] = useState<{id:string;message:string}|null>(null);
   const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
 
-  const [addCourseForm, setAddCourseForm] = useState({
-    courseId: '', trackId: '', suggestedSemester: 1, classification: 'MAJOR_REQUIRED'
-  });
+  const [addCourseForm, setAddCourseForm] = useState(emptyCourseAssignment);
   const [addRuleForm, setAddRuleForm] = useState<RuleForm>(emptyRule);
 
   const matchingCharts=curricula.filter(c=>{
@@ -49,12 +69,14 @@ export const AdminCurriculumBuilder: React.FC = () => {
     const search=chartSearch.trim().toLowerCase();
     return !search||[c.name,c.version,major,year].some(value=>value.toLowerCase().includes(search));
   });
-  const selectedChart=curriculumFull?.curriculum?.id===selectedCurriculumId ? curriculumFull.curriculum as Curriculum : undefined;
+  const selectedChart=curriculumFull?.curriculum.id===selectedCurriculumId ? curriculumFull.curriculum : undefined;
+  const currentDetailError=detailError?.id===selectedCurriculumId?detailError:null;
   const editable=selectedChart?.status==='draft';
+  const savingAssignment=selectedCurriculumId!==null&&assignmentSaves.has(selectedCurriculumId);
   const activeVersions=selectedChart?activeVersionsFor(selectedChart,curricula):[];
   const isDemo=typeof window!=='undefined'&&(window.location.pathname.startsWith('/demo/')||window.location.hash==='#/demo'||window.location.hash.startsWith('#/demo/'));
   const relevantTracks=tracks.filter(t=>t.active&&t.majorId===selectedChart?.majorId);
-  const assignments: CurriculumCourse[]=selectedChart ? curriculumFull.courses : [];
+  const assignments: CurriculumCourse[]=selectedChart ? curriculumFull?.courses??[] : [];
   const commonRuleTargets=ruleScopeCourseIds(assignments,selectedCurriculumId||'');
   const scopeOptions=activeCourseId ? [
     ...(commonRuleTargets.has(activeCourseId)?[{id:'',name:'مشترک برای همهٔ گرایش‌ها'}]:[]),
@@ -71,6 +93,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
     : 'مشترک برای همهٔ گرایش‌ها';
 
   function selectChart(id:string|null){
+    if(selectedChartRef.current!==id)chartSelectionRevision.current++;
     selectedChartRef.current=id;
     setSelectedCurriculumId(id);
   }
@@ -106,22 +129,30 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const loadCurriculumDetails = async (id: string) => {
     if(selectedChartRef.current!==id)return;
     const requestId=++detailsRequestRef.current;
-    const res=await apiRequest(`/api/curriculum/${encodeURIComponent(id)}/full`);
-    if(requestId!==detailsRequestRef.current||selectedChartRef.current!==id)return;
-    if(res.success)setCurriculumFull(res.data);
-    else {setCurriculumFull(null);setOperationError(res.error||'جزئیات چارت دریافت نشد.');}
+    setCurriculumFull(null);
+    setDetailError(null);
+    try {
+      const res=await apiRequest<ChartDetails>(`/api/curriculum/${encodeURIComponent(id)}/full`);
+      if(requestId!==detailsRequestRef.current||selectedChartRef.current!==id)return;
+      if(res.success&&validChartDetails(res.data,id)){setCurriculumFull(res.data);return;}
+      setDetailError({id,message:res.success?'پاسخ جزئیات این چارت کامل یا معتبر نیست.':res.error||'جزئیات چارت دریافت نشد.'});
+    } catch {
+      if(requestId===detailsRequestRef.current&&selectedChartRef.current===id)
+        setDetailError({id,message:'ارتباط برای دریافت جزئیات چارت برقرار نشد.'});
+    }
   };
 
   useEffect(() => {
     ++detailsRequestRef.current;
     setCurriculumFull(null);
+    setDetailError(null);
     setOperationError('');
     setPublishNotice('');
     setCloneOpen(false);
     setCloneYear('');
     setCloneName('');
     setCloneFeedback('');
-    setAddCourseForm({courseId:'',trackId:'',suggestedSemester:1,classification:'MAJOR_REQUIRED'});
+    setAddCourseForm(emptyCourseAssignment);
     setAddRuleForm(emptyRule);
     setActiveCourseId(null);
     if (selectedCurriculumId) void loadCurriculumDetails(selectedCurriculumId);
@@ -138,7 +169,8 @@ export const AdminCurriculumBuilder: React.FC = () => {
       });
       if(!result.success||!result.data){setPublishNotice(result.error||'فعال‌سازی چارت انجام نشد.');return;}
       setCurricula(prev=>prev.map(c=>c.id===id?result.data!:c));
-      setCurriculumFull((prev:any)=>prev?.curriculum?.id===id?{...prev,curriculum:result.data}:prev);
+      const published=result.data;
+      setCurriculumFull(prev=>prev?.curriculum.id===id?{...prev,curriculum:published}:prev);
       setPublishNotice('چارت با موفقیت فعال شد.');
     } catch {setPublishNotice('ارتباط هنگام انتشار چارت برقرار نشد؛ وضعیت قبلی حفظ شده است.');}
     finally {setPublishing(false);}
@@ -171,25 +203,36 @@ export const AdminCurriculumBuilder: React.FC = () => {
   };
 
   const handleAddCourse = async () => {
+    const id=selectedCurriculumId;
+    if(!id||!editable||assignmentsPending.current.has(id))return;
     setOperationError('');
-    if(!selectedCurriculumId||!editable)return;
-    if(!addCourseForm.courseId){setOperationError('ابتدا درس را انتخاب کن.');return;}
-    if(addCourseForm.trackId&&!relevantTracks.some(t=>t.id===addCourseForm.trackId)){
+    const submitted=addCourseForm;
+    if(!submitted.courseId){setOperationError('ابتدا درس را انتخاب کن.');return;}
+    if(submitted.trackId&&!relevantTracks.some(t=>t.id===submitted.trackId)){
       setOperationError('گرایش انتخاب‌شده متعلق به رشتهٔ همین چارت نیست.');return;
     }
-    if(!Number.isInteger(addCourseForm.suggestedSemester)||addCourseForm.suggestedSemester<1||
-       addCourseForm.suggestedSemester>16){
+    if(!Number.isInteger(submitted.suggestedSemester)||submitted.suggestedSemester<1||submitted.suggestedSemester>16){
       setOperationError('نیمسال پیشنهادی باید بین ۱ تا ۱۶ باشد.');return;
     }
-    const res = await apiRequest(`/api/curriculum/${selectedCurriculumId}/courses`, {
-      method: 'POST',
-      body: JSON.stringify(addCourseForm)
-    });
-    if (res.success) {
-      loadCurriculumDetails(selectedCurriculumId!);
-      setAddCourseForm({ courseId: '', trackId: '', suggestedSemester: 1, classification: 'MAJOR_REQUIRED' });
-    } else {
-      setOperationError(res.error || 'افزودن درس انجام نشد.');
+    const selectedRevision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===id&&chartSelectionRevision.current===selectedRevision;
+    assignmentsPending.current.add(id);
+    setAssignmentSaves(new Set(assignmentsPending.current));
+    try {
+      const res=await apiRequest(`/api/curriculum/${encodeURIComponent(id)}/courses`,{
+        method:'POST',body:JSON.stringify(submitted),
+      });
+      if(!res.success){
+        if(sameSelection())setOperationError(res.error||'افزودن درس انجام نشد.');
+        return;
+      }
+      if(sameSelection())setAddCourseForm(current=>current===submitted?emptyCourseAssignment:current);
+      if(selectedChartRef.current===id)await loadCurriculumDetails(id);
+    } catch {
+      if(sameSelection())setOperationError('نتیجهٔ ثبت مشخص نیست. پیش از تلاش دوباره، جزئیات چارت را بررسی کن.');
+    } finally {
+      assignmentsPending.current.delete(id);
+      setAssignmentSaves(new Set(assignmentsPending.current));
     }
   };
 
@@ -292,6 +335,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
           </p>}
         </div>
 
+        {selectedCurriculumId&&!selectedChart&&(currentDetailError?<div className="mb-4 rounded-xl border border-rose-300 p-3 text-sm text-rose-900 dark:border-rose-900 dark:text-rose-200">
+          <p role="alert">{currentDetailError.message}</p>
+          <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-rose-600"
+            onClick={()=>void loadCurriculumDetails(selectedCurriculumId)}>دریافت دوبارهٔ جزئیات چارت</button>
+        </div>:<p role="status" className="mb-4 text-sm">در حال دریافت جزئیات چارت…</p>)}
         {selectedChart&&<section aria-label="تکثیر چارت یا ایجاد نسخه جدید"
           className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-900 dark:bg-indigo-950/25">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -417,11 +465,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
                       onChange={e=>setAddCourseForm(prev=>({...prev,suggestedSemester:Number(e.target.value)}))}
                       className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"/>
                   </label>
-                  <button type="button" disabled={!addCourseForm.courseId}
+                  <button type="button" disabled={savingAssignment||!addCourseForm.courseId}
                     onClick={()=>void handleAddCourse()}
                     className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold p-2 flex items-center justify-center gap-1"
                   >
-                    <Plus className="w-3.5 h-3.5" /> افزودن
+                    <Plus className="w-3.5 h-3.5" /> {savingAssignment?'در حال افزودن…':'افزودن'}
                   </button>
                 </div>
               </div>}

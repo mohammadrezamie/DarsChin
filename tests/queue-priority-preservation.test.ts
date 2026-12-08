@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { preserveCoursePrioritiesAfterQueueReorder as preserve, promotePrimaryWithFallbacks as promote } from '../src/domain/student-flow-stage';
-describe('صف یکپارچه و حفظ اولویت‌های ذخیره‌شده',()=>{
-  it('با جابه‌جایی استاددارها، درس‌های بدون استاد را حذف نمی‌کند',()=>{
+describe('Registration queue priority preservation',()=>{
+  it('only reorders slots that belong to courses with a group',()=>{
     expect(preserve(['math','physics','project'],['math','project','physics'],['physics','math']))
-      .toEqual(['physics','math','project']);
+      .toEqual(['physics','project','math']);
   });
-  it('اولویت قدیمی و درس جدید را نگه می‌دارد و تکرار را حذف می‌کند',()=>{
-    expect(preserve(['math','project'],['previous','math'],['math','math']))
-      .toEqual(['math','previous','project']);
+  it('keeps an unseen priority in its slot and deduplicates selected courses',()=>{
+    expect(preserve(['math','project'],['previous','math'],['math','math','unknown']))
+      .toEqual(['previous','math','project']);
   });
-  it('بعد از ارتقای جایگزین، استاد قبلی اولویت دوم است و سایر گروه‌ها حفظ می‌شوند',()=>{
+  it('inserts a course with no saved rank into the visible queue without shifting other slots',()=>{
+    expect(preserve(['math','lab','project'],['math','project'],['lab','math']))
+      .toEqual(['lab','project','math']);
+  });
+  it('preserves the previous primary as the first fallback without duplicates',()=>{
     expect(promote('g3','g1',['g1','g2','g3'])).toEqual(['g3','g1','g2']);
     expect(promote('g1','g1',['g1','g2','g2'])).toEqual(['g1','g2']);
   });

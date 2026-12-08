@@ -129,7 +129,10 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
       return current.length===previous.length?previous:current;
     });
   },[rulesReady,progressReady,queue.steps]);
-  const stepIds=queue.steps.map(s=>s.courseId);
+  // The working queue may advance a corequisite. That effective order is
+  // guidance, not a preference the student chose to save.
+  const displayedSteps=sortMode?[...queue.steps].sort((a,b)=>a.requestedRank-b.requestedRank):queue.steps;
+  const stepIds=displayedSteps.map(s=>s.courseId);
   // A checked item is valid only for its exact currently selected group and
   // course code. Changing a group's offering invalidates its old check mark.
   const completedCourses=completedRegistrationCourseIds(queue.steps,activeDoneTokens);
@@ -178,7 +181,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" aria-label="کپی کد درس بعدی" onClick={()=>void copy(next?.copyCode||null,next?.courseName||'درس بعدی')}
-          disabled={!rulesReady||!next?.copyCode||planBusy} className="inline-flex min-h-11 items-center gap-1 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-50">
+          disabled={sortMode||!rulesReady||!next?.copyCode||planBusy} className="inline-flex min-h-11 items-center gap-1 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-50">
           <ClipboardCopy className="h-4 w-4"/> کپی بعدی
         </button>
         <button type="button" aria-pressed={sortMode} aria-controls="registration-queue-list"
@@ -198,6 +201,9 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
       <AlertTriangle className="ml-1 inline h-4 w-4"/>{error||'قانون معتبری برای ترتیب خودکار این چارت ثبت نشده؛ ترتیب فعلاً دستی است.'}
       <button type="button" onClick={()=>setRevision(x=>x+1)} className="mr-2 underline">بررسی مجدد</button>
     </p>}
+    {sortMode&&<p className="px-1 text-xs leading-6 text-slate-600 dark:text-slate-300">
+      اینجا فقط اولویت دلخواه ذخیره می‌شود. در صف ثبت، همنیاز لازم همچنان جلوتر می‌ماند.
+    </p>}
     {copyState&&<p role="status" aria-live="polite" className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-950 dark:bg-teal-950 dark:text-teal-200">{copyState}</p>}
     {queue.steps.length===0&&<p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm leading-7 dark:border-slate-700">
       {chosenCourseIds?.length
@@ -205,7 +211,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
         : 'هنوز درسی انتخاب نکرده‌ای؛ ابتدا از مرحلهٔ انتخاب درس‌ها شروع کن.'}
     </p>}
     <ol id="registration-queue-list" className="space-y-1.5" aria-label="ترتیب ثبت دروس">
-      {queue.steps.map((step,index)=>{
+      {displayedSteps.map((step,index)=>{
         const done=activeDoneTokens.includes(registrationProgressToken(step));
         const offering=evaluations.find(o=>o.offeringId===step.offeringId);
         const locked=step.dependencyCourseIds.some(id=>!completedCourses.has(id));
@@ -214,7 +220,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
           ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/20'
           : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
           <div className="flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2">
-          <span className="w-5 shrink-0 text-center text-xs font-bold tabular-nums text-slate-500 dark:text-slate-300">{step.effectiveRank}</span>
+          <span className="w-5 shrink-0 text-center text-xs font-bold tabular-nums text-slate-500 dark:text-slate-300">{sortMode?step.requestedRank:step.effectiveRank}</span>
           <div className="min-w-0 flex-1 text-right">
             <strong title={step.courseName} className="block break-words text-[13px] font-bold leading-5 text-slate-900 [overflow-wrap:anywhere] dark:text-slate-100">{step.courseName}</strong>
           </div>
@@ -284,7 +290,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
                 <p>کد: <code dir="ltr">{step.copyCode||'نامشخص'}</code> · گروه: <code dir="ltr">{step.groupCode||'نامشخص'}</code></p>
                 {step.groupCode && (
                   <button type="button"
-                    disabled={!rulesReady||!step.ready||locked||planBusy}
+                    disabled={sortMode||!rulesReady||!step.ready||locked||planBusy}
                     onClick={()=>void copy(step.groupCode,`شمارهٔ گروه ${step.courseName}`)}
                     aria-label={`کپی شماره گروه ${step.courseName}`}
                     className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-amber-900 dark:bg-slate-900 dark:text-amber-200">

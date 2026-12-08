@@ -73,7 +73,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
       </h2>
       <p className="mt-1 text-xs leading-7 text-slate-700 dark:text-slate-200">
         اول درس‌هایی را که می‌خواهی برداری انتخاب کن؛ سپس استاد اول، گروه‌های جایگزین و ترتیب ثبت را در یک جای مشترک بچین.
-        این صف همان اولویت‌بندی توست؛ نه یک فهرست جدا.
+        صف ثبت از اولویت‌های تو پیروی می‌کند؛ اگر همنیازی لازم باشد، آن را جلوتر نشان می‌دهد.
       </p>
     </header>
     <div className="grid grid-cols-2 gap-2" role="group" aria-label="مراحل انتخاب واحد">
@@ -105,7 +105,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
     </> : <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">
-          {currentPrimaryCoverage(wishlistCourseIds, selectedOfferingIds, evaluations).ready.toLocaleString('fa-IR')} از {courseGroups.length.toLocaleString('fa-IR')} درس دارای استاد اولِ مجاز؛ ترتیب کارت‌ها با صف ثبت یکی است.
+          {currentPrimaryCoverage(wishlistCourseIds, selectedOfferingIds, evaluations).ready.toLocaleString('fa-IR')} از {courseGroups.length.toLocaleString('fa-IR')} درس دارای استاد اولِ مجاز؛ کارت‌ها به‌ترتیب اولویت دلخواه تو هستند.
         </p>
         <button type="button" disabled={busy} onClick={() => onStage('courses')}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-fuchsia-300 bg-white px-3 text-xs font-bold text-fuchsia-800 dark:border-fuchsia-800 dark:bg-slate-900 dark:text-fuchsia-200">

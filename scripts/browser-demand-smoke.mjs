@@ -173,7 +173,8 @@ try{
     ['verified','Verified start QA','شنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰'],
     ['reversed','Reversed range QA','یکشنبه','2026-04-10 09:00 - 08:59'],
     ['equal','Equal range QA','دوشنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰'],
-    ['confirmed','Confirmed overlap QA','چهارشنبه','2026-04-10 09:00 - 10:00'],
+    ['confirmed','Confirmed overlap QA','چهارشنبه','2026-04-10 10:00 - 11:00'],
+    ['adjacent','Verified adjacent exam QA','جمعه','2026-04-10 10:30 - 11:00'],
   ];
   const examOfferingId=suffix=>'off-browser-exam-'+suffix;
   for(const [suffix,name,dayOfWeek,examDate] of examCases){
@@ -185,6 +186,25 @@ try{
       groupCode:suffix,instructor:'Synthetic QA',dayOfWeek,startTime:'08:00',endTime:'09:00',examDate,
       capacity:30,enrolledCount:0,source:'manual',active:true});
   }
+  const queueCourses=[
+    {id:'browser-queue-target',name:'Synthetic queue dependent course',dayOfWeek:'شنبه'},
+    {id:'browser-queue-pending',name:'Synthetic queue course without a group',dayOfWeek:null},
+    {id:'browser-queue-independent',name:'Synthetic queue independent course',dayOfWeek:'یکشنبه'},
+    {id:'browser-queue-corequisite',name:'Synthetic queue corequisite',dayOfWeek:'دوشنبه'},
+  ];
+  for(const [index,{id,name,dayOfWeek}] of queueCourses.entries()){
+    const code='QAQUEUE'+(index+1);
+    data.courses.push({...template,id,name,code,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    if(dayOfWeek)data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
+      groupCode:'0'+(index+1),rawCourseCode:code,instructor:'Synthetic queue teacher',
+      dayOfWeek,startTime:'11:00',endTime:'12:00',capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
+  data.academicRules.push({id:'browser-queue-corequisite-rule',curriculumId:chart.id,
+    targetCourseId:queueCourses[0].id,relationshipType:'COREQUISITE',
+    expression:{type:'COURSE',courseId:queueCourses[3].id}});
+
   const accounts=[
     {id:'browser-demand-first',mobile:'09999999991',name:'Synthetic student one',roles:['student']},
     {id:'browser-demand-second',mobile:'09999999992',name:'Synthetic student two',roles:['student']},
@@ -195,7 +215,8 @@ try{
       permissions:['demand.manage','demand.export'],
       demandScopes:[{campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId}]},
   ];
-  for(const account of accounts){
+  const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage']};
+  for(const account of [...accounts,chartAdminFixture]){
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
     data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
   }
@@ -487,9 +508,29 @@ try{
     if(failDraftList&&method==='GET')await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({success:false,error:'Synthetic saved draft list unavailable'})});
     else await route.continue();
   });
-  const previewRequest=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/audience-preview');
+  const audienceEndpoint='**/api/demand/audience-preview?*';
+  const audienceCalls=[],audienceWrites=[];
+  const onAudienceRequest=request=>{
+    const route=new URL(request.url()).pathname;
+    if(route==='/api/demand/audience-preview')audienceCalls.push(request.method());
+    if(route.startsWith('/api/demand/')&&request.method()!=='GET')audienceWrites.push(request.method());
+  };
+  admin.on('request',onAudienceRequest);
+  await admin.route(audienceEndpoint,route=>route.fulfill({status:200,json:{success:true,data:{cohorts:null}}}),{times:1});
   await preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true}).click();
+  const invalidAudience=preview.getByRole('alert').filter({hasText:'پاسخ پیش‌نمایش چارت ورودی‌ها کامل یا معتبر نیست.'});
+  await invalidAudience.waitFor({timeout:5000});
+  assert.equal(await preview.getByRole('region',{name:'اعتبارسنجی طرح چندورودی',exact:true}).count(),0);
+  assert.equal(await preview.getByText('چارتی برای این رشته پیدا نشد.',{exact:true}).count(),0);
+  const retryAudience=preview.getByRole('button',{name:'تلاش دوباره',exact:true});
+  const previewRequest=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/audience-preview');
+  await retryAudience.click();
   assert.equal((await previewRequest).status(),200);
+  await invalidAudience.waitFor({state:'hidden'});
+  assert.deepEqual(audienceCalls,['GET','GET']);
+  assert.deepEqual(audienceWrites,[]);
+  admin.off('request',onAudienceRequest);
+  pass('An invalid successful audience response offers read-only retry without inventing empty charts or enabling form creation');
   const chartCard=preview.getByTestId('demand-audience-cohort-'+scope.entryYearId);
   await chartCard.getByText('چارت فعال',{exact:true}).waitFor();
   await chartCard.getByText('نمایش درس‌های این چارت',{exact:true}).click();
@@ -700,6 +741,12 @@ try{
   await groupReportStatus.waitFor();
   await groupReport.getByText('1403123457',{exact:true}).waitFor();
   await groupReport.getByText('1403123458',{exact:true}).waitFor();
+  assert.equal(groupRosterPayload.data.uniqueStudentCount,2);
+  await groupReport.getByRole('button',{name:/^ورودی .*سابقهٔ پاسخ$/}).first().waitFor();
+  await groupReport.getByText('درس‌های درخواستی · ۲ درس',{exact:true}).waitFor();
+  await groupReport.getByText('درس‌های درخواستی · ۱ درس',{exact:true}).waitFor();
+  await groupReport.getByText(/یک دانشجو ممکن است در چند سابقهٔ تاریخی حضور داشته باشد/).waitFor();
+
   await groupReport.getByRole('combobox',{name:'درس درخواستی'}).selectOption(electiveId);
   await groupReport.getByRole('status').filter({hasText:/۱ دانشجو با این فیلترها/}).waitFor();
   pass('Authorized manager sees one private roster across all cohorts, with course filters and historical cohort/track details');
@@ -1391,6 +1438,104 @@ try{
   assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
   await admin.unroute(aggregateUrl);
   pass('Aggregate cohort choices survive a retry without reusing results or automatically calculating');
+  stage='course report reading filters survive same-form report recovery';
+  const decision=admin.getByRole('region',{name:'تصمیم‌یار عرضهٔ درس',exact:true});
+  const courseQueryInput=decision.getByRole('searchbox',{name:'جست‌وجوی نام یا کد درس',exact:true});
+  const courseSort=decision.getByRole('combobox');
+  const unmetStatus=decision.getByRole('button',{name:/کمتر از حدنصاب پیشنهادی/});
+  const allStatuses=decision.getByRole('button',{name:/همهٔ درس‌ها/});
+  const temporaryQuery='fixture-no-matching-course';
+  demandChanges.length=0;
+  admin.on('request',trackDemandChanges);
+  await courseQueryInput.fill(temporaryQuery);
+  await unmetStatus.click();
+  await courseSort.selectOption('name');
+  await admin.route(reportUrl,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic report unavailable'})}),{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await retryCapacityReport.waitFor();
+  assert.equal(await decision.count(),0,'An unavailable report must hide previous course rows');
+  await retryCapacityReport.click();
+  await courseQueryInput.waitFor();
+  assert.equal(await courseQueryInput.inputValue(),temporaryQuery,'The current form must keep the course search across retry');
+  assert.equal(await unmetStatus.getAttribute('aria-pressed'),'true');
+  assert.equal(await courseSort.inputValue(),'name');
+  assert.equal(await decision.getByRole('article').count(),0);
+  await admin.getByRole('button',{name:new RegExp(alternateTitle)}).click();
+  await courseQueryInput.waitFor();
+  assert.equal(await courseQueryInput.inputValue(),'');
+  assert.equal(await allStatuses.getAttribute('aria-pressed'),'true');
+  assert.equal(await courseSort.inputValue(),'demand');
+  await admin.getByRole('button',{name:new RegExp(title)}).click();
+  await courseQueryInput.waitFor();
+  assert.equal(await courseQueryInput.inputValue(),'','Returning from a different form must not recover those filters');
+  assert.equal(await allStatuses.getAttribute('aria-pressed'),'true');
+  assert.equal(await courseSort.inputValue(),'demand');
+  assert.deepEqual(demandChanges,[],'Course filters and report retry must not write demand data');
+  admin.off('request',trackDemandChanges);
+  pass('Course report search, status and sort survive same-form retry without stale rows or cross-form carries');
+  stage='baseline choice survives current report recovery without stale comparison rows';
+  const comparePanel=admin.getByRole('region',{name:'مقایسه نیازسنجی‌ها',exact:true});
+  const baselinePicker=comparePanel.getByRole('combobox');
+  const compareRows=comparePanel.getByRole('table');
+  const baselineReportUrl=origin+'/api/demand/surveys/'+encodeURIComponent(alternate.id)+'/report';
+  const baselineCalls=[];
+  let releaseBaseline, observeBaseline;
+  const baselineHeld=new Promise(resolve=>{observeBaseline=resolve;});
+  const allowBaseline=new Promise(resolve=>{releaseBaseline=resolve;});
+  demandChanges.length=0;
+  admin.on('request',trackDemandChanges);
+  await admin.route(baselineReportUrl,async route=>{
+    baselineCalls.push(route.request().method());
+    if(baselineCalls.length!==2)return route.continue();
+    try{
+      const response=await route.fetch();
+      observeBaseline(response.status());
+      await allowBaseline;
+      await route.fulfill({response}).catch(()=>{});
+    }catch{observeBaseline(0);}
+  });
+  await baselinePicker.selectOption(alternate.id);
+  await compareRows.waitFor();
+  await admin.route(reportUrl,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic report unavailable'})}),{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await retryCapacityReport.waitFor();
+  assert.equal(await compareRows.count(),0,'Current-form failure must hide every stale comparison row');
+  assert.deepEqual(baselineCalls,['GET'],'A failed current report must not refresh the baseline');
+  try{
+    await retryCapacityReport.click();
+    await baselinePicker.waitFor();
+    assert.equal(await baselinePicker.inputValue(),alternate.id,'The same form must retain the selected comparison baseline');
+    assert.equal(await Promise.race([baselineHeld,delay(5000).then(()=>null)]),200);
+    assert.equal(await compareRows.count(),0,'Previous baseline rows must stay hidden while the fresh GET is pending');
+  }finally{releaseBaseline();}
+  await compareRows.waitFor();
+  assert.deepEqual(baselineCalls,['GET','GET']);
+  await admin.route(origin+'/api/demand/surveys',async route=>{
+    const response=await route.fetch(),payload=await response.json();
+    return route.fulfill({response,json:{...payload,data:payload.data.filter(item=>item.id!==alternate.id)}});
+  },{times:1});
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await baselinePicker.waitFor();
+  assert.equal(await baselinePicker.inputValue(),'');
+  assert.equal(await compareRows.count(),0);
+  await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+  await baselinePicker.locator('option[value="'+alternate.id+'"]').waitFor({state:'attached'});
+  assert.equal(await baselinePicker.inputValue(),'','A baseline removed from a confirmed list cannot be resurrected');
+  assert.deepEqual(baselineCalls,['GET','GET']);
+  await baselinePicker.selectOption(alternate.id);
+  await compareRows.waitFor();
+  assert.deepEqual(baselineCalls,['GET','GET','GET']);
+  await admin.unroute(baselineReportUrl);
+  await admin.getByRole('button',{name:new RegExp(alternateTitle)}).click();
+  await baselinePicker.waitFor();
+  assert.equal(await baselinePicker.inputValue(),'','A different current form must not inherit the previous baseline');
+  await admin.getByRole('button',{name:new RegExp(title)}).click();
+  await baselinePicker.waitFor();
+  assert.equal(await baselinePicker.inputValue(),'','Returning from a different form must not restore its former baseline');
+  assert.equal(await compareRows.count(),0);
+  assert.deepEqual(demandChanges,[],'Comparison recovery must be read-only');
+  admin.off('request',trackDemandChanges);
+  pass('Comparison restores an eligible baseline, fetches fresh rows, and never restores a removed or cross-form choice');
   stage='verified personal participant report';
   const privatePage=exporter.page;
   await privatePage.goto(origin+'/admin?tab=demand');
@@ -1687,7 +1832,49 @@ try{
   assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,offGridPlan);
   assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondUnchanged);
   pass('Timetable marks invalid and incomplete intervals, retains valid off-grid times, and preserves both saved plans on screen and print');
-  stage='unverified exam ranges do not block saving and remain date-only in downloads';
+  stage='timetable retains readable plan while destructive actions wait for recovery';
+  const timetablePage=first.page;
+  const clearTimetable=timetablePage.locator('#btnClearSchedule');
+  const removeRemaining=offGrid.getByRole('button',{name:`حذف ${offGridCourses[1].name} از برنامه`,exact:true});
+  const printTimetable=timetablePage.locator('#btnPrintSchedule');
+  const timetableAnalysis=timetablePage.getByRole('status').filter({hasText:'در حال به‌روزرسانی تحلیل برنامه'});
+  const timetableFailure=timetablePage.getByRole('alert').filter({hasText:'Synthetic unavailable suggested-plan analysis'});
+  const timetableWrites=[];
+  const onTimetableWrite=request=>{if(new URL(request.url()).pathname===planPath+'/select'&&request.method()==='POST')timetableWrites.push(request.method());};
+  timetablePage.on('request',onTimetableWrite);
+  let releaseTimetableAnalysis=()=>{};
+  const heldTimetableAnalysis=new Promise(resolve=>{releaseTimetableAnalysis=resolve;});
+  let timetableReads=0;
+  const failTimetableAnalysis=async route=>{timetableReads++;await heldTimetableAnalysis;await failAnalysis(route);};
+  await timetablePage.route(analysisPath,failTimetableAnalysis);
+  const remainingPlan=offGridPlan.slice(1);
+  try {
+    const savedRemoval=timetablePage.waitForResponse(r=>new URL(r.url()).pathname===planPath+'/select'&&r.request().method()==='POST');
+    await offGrid.getByRole('button',{name:`حذف ${offGridCourses[0].name} از برنامه`,exact:true}).click();
+    assert.equal((await savedRemoval).status(),200);
+    await timetableAnalysis.waitFor();
+    assert.equal(await removeRemaining.isDisabled(),true,'Retained groups cannot be removed while their confirmed analysis is pending.');
+    assert.equal(await clearTimetable.isDisabled(),true,'The reset dialog cannot open while the confirmed plan is refreshing.');
+    assert.equal(await printTimetable.isEnabled(),true,'Printing retained groups remains available.');
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,remainingPlan);
+  } finally {releaseTimetableAnalysis();}
+  await timetableFailure.waitFor();
+  assert.equal(await removeRemaining.count(),0,'Failed analysis must not present stale timetable rows.');
+  assert.equal(await clearTimetable.count(),0);
+  assert.equal(await printTimetable.isDisabled(),true);
+  await timetablePage.unroute(analysisPath,failTimetableAnalysis);
+  await timetableFailure.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await timetableFailure.waitFor({state:'hidden'});
+  await timetableAnalysis.waitFor({state:'hidden'});
+  assert.equal(await removeRemaining.isEnabled(),true,'Successful read recovery restores removal.');
+  assert.equal(await clearTimetable.isEnabled(),true,'Successful read recovery restores reset.');
+  assert.equal(timetableReads,1);
+  assert.deepEqual(timetableWrites,['POST'],'Retry reads the confirmed plan without repeating its write.');
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,remainingPlan);
+  assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondUnchanged);
+  timetablePage.off('request',onTimetableWrite);
+  pass('Timetable removal and reset wait for verified analysis, while printing remains available and Retry never writes');
+  stage='different-start overlapping exams are rejected; unverified ranges stay date-only';
   const firstExamPlan=['verified','reversed','equal'].map(examOfferingId);
   const secondPlanBeforeExam=(await api(second.token,'/api/student/plan')).selectedOfferingIds;
   await api(first.token,'/api/student/journey',200,'PUT',{step:6});
@@ -1721,6 +1908,18 @@ try{
     assert.doesNotMatch(event,/^DTSTART:/m);
   }
   pass('Verified exam ranges keep their end in downloads; uncertain clocks stay date-only without changing save rules');
+  stage='verified adjacent exam windows do not show an uncertainty advisory';
+  const adjacentPlan=['verified','adjacent'].map(examOfferingId);
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:adjacentPlan});
+  await first.page.goto(origin+'/dashboard?tab=schedule');
+  await first.page.locator('#tabPlannerExams').click();
+  await first.page.getByText('۱۰:۳۰–۱۱:۰۰',{exact:true}).waitFor();
+  await first.page.getByText('۰۹:۰۰–۱۰:۳۰',{exact:true}).waitFor();
+  assert.equal(await first.page.getByText('همزمانی تاریخ آزمون:',{exact:true}).count(),0);
+  assert.equal(await first.page.getByText('تداخل دقیق آزمون:',{exact:true}).count(),0);
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,adjacentPlan);
+  assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
+  pass('Verified adjacent exams are shown without an uncertainty advisory and preserve each saved plan');
   stage='confirmed plan reset preserves the open exam calendar and does not repeat the write';
   const resetPage=first.page,resetPlan=resetPage.locator('#btnClearSchedule');
   const plannerWorkspace=resetPage.getByRole('region',{name:'برنامه‌ریز و جدول زمانی',exact:true});
@@ -1777,6 +1976,160 @@ try{
   assert.deepEqual(relatedWrites,['PUT','PUT'],'Only the rejected attempt and explicit confirmation can write.');
   resetPage.off('request',onPlannerWrite);
   pass('Clearing the plan preserves the open exam calendar and focus; analysis retry never clears twice');
+  stage='editing registration priorities never saves the corequisite-adjusted execution order';
+  const [dependent,pending,independent,corequisite]=queueCourses;
+  const preferred=queueCourses.map(course=>course.id);
+  const selected=[dependent,independent,corequisite].map(course=>'off-'+course.id);
+  // A student without a persisted plan receives a fresh default timestamp on GET.
+  const planChoices=({selectedOfferingIds,coursePriorities,offeringPriorities,wishlistCourseIds})=>
+    ({selectedOfferingIds,coursePriorities,offeringPriorities,wishlistCourseIds});
+  const otherPlanBeforeReorder=planChoices(await api(second.token,planPath));
+  await api(first.token,'/api/student/wishlist',200,'PUT',{courseIds:preferred});
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:selected,coursePriorities:preferred});
+  const queuePage=first.page;
+  await queuePage.goto(origin+'/dashboard?tab=registration');
+  const preferences=queuePage.getByRole('button',{name:/۲\. استاد و صف ثبت/});
+  await preferences.waitFor();
+  if((await preferences.getAttribute('aria-current'))!=='step')await preferences.click();
+  const queue=queuePage.getByRole('region',{name:'صف سریع ثبت دروس',exact:true});
+  const list=queue.getByRole('list',{name:'ترتیب ثبت دروس',exact:true});
+  const order=()=>list.locator(':scope > li strong').allTextContents();
+  const next=queue.getByRole('button',{name:'کپی کد درس بعدی',exact:true});
+  const ready=async()=>{
+    await list.getByText(dependent.name,{exact:true}).waitFor();
+    await queuePage.waitForFunction(()=>!document.querySelector('[aria-label="کپی کد درس بعدی"]')?.disabled);
+  };
+  await ready();
+  assert.deepEqual(await order(),[independent.name,corequisite.name,dependent.name]);
+  const dependentCopy=queue.getByRole('button',{name:'کپی کد '+dependent.name,exact:true});
+  assert.equal(await dependentCopy.isDisabled(),true,'An unmarked corequisite must still lock its dependent.');
+  await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
+  assert.deepEqual(await order(),[dependent.name,independent.name,corequisite.name],
+    'Editing must start from the saved preferences, not the adjusted registration order.');
+  assert.equal(await next.isDisabled(),true,'Quick copy must not imply that the preference view is a runnable order.');
+  const saves=[];
+  const onQueueWrite=request=>{
+    if(new URL(request.url()).pathname===planPath&&request.method()==='PUT')saves.push(request.postDataJSON());
+  };
+  queuePage.on('request',onQueueWrite);
+  const down=queue.getByRole('button',{name:'انتقال '+dependent.name+' به پایین',exact:true});
+  const planned=[independent.id,pending.id,dependent.id,corequisite.id];
+  const savedReorder=queuePage.waitForResponse(isSave);
+  await down.click();
+  assert.equal((await savedReorder).status(),200);
+  await queue.getByText('ترتیب دلخواه ذخیره شد؛ تقدم همنیازها در صورت نیاز رعایت می‌شود.',{exact:true}).waitFor();
+  queuePage.off('request',onQueueWrite);
+  assert.deepEqual(saves,[{coursePriorities:planned}]);
+  assert.deepEqual(await order(),[independent.name,dependent.name,corequisite.name]);
+  await queue.getByRole('button',{name:'اتمام چیدمان',exact:true}).click();
+  assert.deepEqual(await order(),[independent.name,corequisite.name,dependent.name]);
+  assert.equal(await dependentCopy.isDisabled(),true);
+  assert.equal(await next.isEnabled(),true);
+  const reorderedPlan=await api(first.token,planPath);
+  assert.deepEqual(reorderedPlan.coursePriorities,planned);
+  assert.deepEqual(reorderedPlan.selectedOfferingIds,selected);
+  assert.deepEqual(reorderedPlan.wishlistCourseIds,preferred);
+  assert.deepEqual(planChoices(await api(second.token,planPath)),otherPlanBeforeReorder);
+  await queuePage.reload();
+  await preferences.waitFor();
+  if((await preferences.getAttribute('aria-current'))!=='step')await preferences.click();
+  await ready();
+  await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
+  assert.deepEqual(await order(),[independent.name,dependent.name,corequisite.name]);
+  pass('Registration sorts saved preferences separately from corequisite order and preserves courses without a group');
+  stage='academic chart manager retries the same chart without stale details or writes';
+  const chartAdmin=await login(chartAdminFixture,'/admin?tab=curricula');
+  const chartPage=chartAdmin.page;
+  await chartPage.goto(origin+'/admin?tab=curricula');
+  const chartSelect=chartPage.locator('#chart-selection');
+  const publish=chartPage.getByRole('region',{name:'وضعیت انتشار چارت',exact:true});
+  await chartSelect.locator('option[value="'+chart.id+'"]').waitFor({state:'attached'});
+  await chartSelect.selectOption(chart.id);
+  await publish.getByText(chart.name,{exact:false}).first().waitFor();
+  const nextPath='/api/curriculum/'+encodeURIComponent(preflightChart.id)+'/full';
+  const wrongPath='/api/curriculum/'+encodeURIComponent(chart.id)+'/full';
+  const transitionRequests=[];
+  const onChartRequest=request=>{
+    const route=new URL(request.url()).pathname;
+    if(route.startsWith('/api/curriculum'))transitionRequests.push([route,request.method()]);
+  };
+  chartPage.on('request',onChartRequest);
+  const nextChartRoute=url=>url.origin===origin&&url.pathname===nextPath;
+  await chartPage.route(nextChartRoute,async route=>{
+    const valid=await route.fetch();
+    assert.equal(valid.status(),200);
+    const payload=await valid.json();
+    assert.equal(payload.data.curriculum.id,preflightChart.id);
+    await route.fulfill({response:valid,json:{...payload,data:{...payload.data,curriculum:{...payload.data.curriculum,id:chart.id}}}});
+  },{times:1});
+  await chartSelect.selectOption(preflightChart.id);
+  const retryBuilderChart=chartPage.getByRole('button',{name:'دریافت دوبارهٔ جزئیات چارت',exact:true});
+  await retryBuilderChart.waitFor({timeout:5000});
+  assert.equal(await publish.count(),0,'A foreign success must not render old chart details.');
+  assert.equal(await chartSelect.inputValue(),preflightChart.id);
+  await chartPage.route(nextChartRoute,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable chart details'}}),{times:1});
+  await retryBuilderChart.click();
+  await chartPage.getByRole('alert').filter({hasText:'Synthetic unavailable chart details'}).waitFor();
+  assert.equal(await publish.count(),0);
+  assert.equal(await chartSelect.inputValue(),preflightChart.id);
+  const verifiedChart=chartPage.waitForResponse(r=>new URL(r.url()).pathname===nextPath&&r.ok());
+  await retryBuilderChart.click();
+  assert.equal((await (await verifiedChart).json()).data.curriculum.id,preflightChart.id);
+  await publish.getByText(preflightChart.name,{exact:false}).first().waitFor();
+  assert.equal(await chartSelect.inputValue(),preflightChart.id);
+  assert.equal(await retryBuilderChart.count(),0);
+  assert.deepEqual(transitionRequests,[[nextPath,'GET'],[nextPath,'GET'],[nextPath,'GET']]);
+  assert.equal(transitionRequests.some(([path])=>path===wrongPath),false);
+  chartPage.off('request',onChartRequest);
+  pass('Chart details retry keeps the same selection and never exposes a foreign chart or performs a write');
+  stage='late chart course assignment preserves an unrelated draft';
+  const createAssignmentDraft=name=>api(chartAdmin.token,'/api/curriculum',200,'POST',{
+    ...scope,version:name,name,
+  });
+  const chartA=await createAssignmentDraft('Synthetic assignment A');
+  const chartB=await createAssignmentDraft('Synthetic assignment B');
+  await chartPage.reload();
+  await chartSelect.locator('option[value="'+chartA.id+'"]').waitFor({state:'attached'});
+  const courseForm=chartPage.getByRole('heading',{name:'افزودن درس به چارت',exact:true}).locator('..');
+  const coursePicker=courseForm.locator('select').first();
+  const semester=courseForm.getByRole('spinbutton',{name:'نیمسال پیشنهادی درس',exact:true});
+  const add=courseForm.getByRole('button',{name:'افزودن',exact:true});
+  const addAPath='/api/curriculum/'+encodeURIComponent(chartA.id)+'/courses';
+  const addARoute=url=>url.origin===origin&&url.pathname===addAPath;
+  let continueAdd,receipt;
+  const reportSaved=new Promise(resolve=>{receipt=resolve;});
+  let adds=0;
+  await chartPage.route(addARoute,async route=>{
+    assert.equal(route.request().method(),'POST');
+    adds++;
+    const data=await route.fetch();
+    receipt(data);
+    await new Promise(resolve=>{continueAdd=resolve;});
+    await route.fulfill({response:data});
+  });
+  await chartSelect.selectOption(chartA.id);
+  await coursePicker.selectOption(courseId);
+  await add.click();
+  const storedA=await reportSaved;
+  assert.equal(storedA.status(),200);
+  assert.equal((await storedA.json()).data.curriculumId,chartA.id);
+  assert.equal(await courseForm.getByRole('button',{name:'در حال افزودن…',exact:true}).isDisabled(),true);
+  await chartSelect.selectOption(chartB.id);
+  await coursePicker.selectOption(electiveId);
+  await semester.fill('6');
+  assert.equal(await add.isEnabled(),true,'Saving chart A does not block preparing or adding a course in chart B.');
+  const responseA=chartPage.waitForResponse(r=>new URL(r.url()).pathname===addAPath&&r.request().method()==='POST');
+  continueAdd();
+  assert.equal((await responseA).status(),200);
+  await chartPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await chartSelect.inputValue(),chartB.id);
+  assert.equal(await coursePicker.inputValue(),electiveId,'A completed assignment must not clear the new chart course.');
+  assert.equal(await semester.inputValue(),'6','A completed assignment must not reset the new chart semester.');
+  assert.equal(adds,1);
+  assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+chartA.id+'/full')).courses.map(x=>x.courseId),[courseId]);
+  assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+chartB.id+'/full')).courses,[]);
+  await chartPage.unroute(addARoute);
+  pass('Late assignment saves only its chart and preserves the next chart draft');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');

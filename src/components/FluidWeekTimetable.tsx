@@ -98,7 +98,8 @@ export function placeTimedClasses(items: TimedClass[]): PlacedClass[] {
 export const FluidWeekTimetable: React.FC<{
   entries: TimedClass[];
   onRemove?: (id: string) => void;
-}> = ({ entries, onRemove }) => {
+  removeDisabled?: boolean;
+}> = ({ entries, onRemove, removeDisabled = false }) => {
   const offGridId = useId();
   const timetable = useRef<HTMLDivElement>(null);
   const mobileGrid = useRef<HTMLDivElement>(null);
@@ -116,6 +117,7 @@ export const FluidWeekTimetable: React.FC<{
   }, [entries]);
 
   const removeOffering = (id: string) => {
+    if (removeDisabled) return;
     const active = document.activeElement;
     focusedRemoval.current = active instanceof HTMLButtonElement && timetable.current?.contains(active) ? id : null;
     onRemove?.(id);
@@ -140,7 +142,7 @@ export const FluidWeekTimetable: React.FC<{
       </div>
       {/* A compact, keyboard-accessible agenda is the default on mobile. */}
       <div ref={mobileGrid} className="md:hidden print:hidden">
-        <CompactMobileTimetable days={agendaDays} canvasHeight={canvasHeight} hourHeight={HOUR_HEIGHT} onRemove={onRemove ? removeOffering : undefined} />
+        <CompactMobileTimetable days={agendaDays} canvasHeight={canvasHeight} hourHeight={HOUR_HEIGHT} onRemove={onRemove ? removeOffering : undefined} removeDisabled={removeDisabled} />
       </div>
 
       {onRemove && compactBlocks.length > 0 && (
@@ -155,8 +157,8 @@ export const FluidWeekTimetable: React.FC<{
                   <strong className="block">{item.title}</strong>
                   <span>{normalizeClassDay(item.day)} · <bdi dir="ltr">{item.start}–{item.end}</bdi>{item.subtitle && ` · ${item.subtitle}`}</span>
                 </div>
-                <button type="button" onClick={() => removeOffering(item.id)}
-                  className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300"
+                <button type="button" disabled={removeDisabled} onClick={() => removeOffering(item.id)}
+                  className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300"
                   aria-label={`حذف ${item.title} از برنامه`}>حذف</button>
               </li>
             ))}
@@ -198,8 +200,8 @@ export const FluidWeekTimetable: React.FC<{
                     <div className="truncate font-extrabold">{item.title}</div>
                     {item.height > 35 && <div dir="ltr" className="mt-0.5 text-right font-mono text-[10px]">{item.start}–{item.end}</div>}
                     {item.height > 60 && item.subtitle && <div className="mt-0.5 truncate text-[10px] opacity-80">{item.subtitle}</div>}
-                    {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" onClick={() => removeOffering(item.id)}
-                      className="mt-1 rounded bg-white/70 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800"
+                    {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" disabled={removeDisabled} onClick={() => removeOffering(item.id)}
+                      className="mt-1 rounded bg-white/70 px-2 py-0.5 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-800"
                       aria-label={`حذف ${item.title} از برنامه`}>حذف</button>}
                   </div>
                 ))}
@@ -250,9 +252,9 @@ export const FluidWeekTimetable: React.FC<{
                       </span>
                     )}
                   </div>
-                  {onRemove && <button type="button" onClick={() => removeOffering(item.id)}
+                  {onRemove && <button type="button" disabled={removeDisabled} onClick={() => removeOffering(item.id)}
                     aria-label={`حذف ${item.title} از برنامه`} aria-describedby={`${offGridId}-class-${index}`}
-                    className="min-h-11 shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300 print:hidden">حذف</button>}
+                    className="min-h-11 shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300 print:hidden">حذف</button>}
                 </div>
               );
             })}
