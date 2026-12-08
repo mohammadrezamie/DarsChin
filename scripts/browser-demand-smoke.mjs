@@ -157,6 +157,20 @@ try{
       groupCode:id,instructor:'Synthetic attendance teacher',dayOfWeek:day,startTime:'10:00',endTime:'11:00',examDate,
       capacity:30,enrolledCount:0,source:'manual',active:true});
   }
+  const coReqCourses=[
+    {id:'browser-coreq-lab', name:'Synthetic linked lab', start:'08:00', end:'09:00'},
+    {id:'browser-coreq-theory', name:'Synthetic companion theory', start:'09:00', end:'10:00'},
+  ];
+  for (const {id,name,start,end} of coReqCourses) {
+    data.courses.push({...template,id,name,code:id,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
+      groupCode:id,instructor:'Synthetic co-requisite teacher',dayOfWeek:'سه‌شنبه',startTime:start,endTime:end,
+      capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
+  data.academicRules.push({id:'browser-coreq-link',curriculumId:chart.id,targetCourseId:coReqCourses[0].id,
+    relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:coReqCourses[1].id}});
   const offGridCourses=[
     {id:'browser-offgrid-early',name:'Synthetic early class',day:'شنبه',start:'06:45',end:'09:00'},
     {id:'browser-offgrid-invalid',name:'Synthetic invalid class interval',day:'جمعه',start:'12:00',end:'10:00'},
@@ -2517,6 +2531,43 @@ try{
   await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
   assert.deepEqual(await order(),[independent.name,dependent.name,corequisite.name]);
   pass('Registration sorts saved preferences separately from corequisite order and preserves courses without a group');
+  stage='smart schedule previews a complete co-requisite pair before saving';
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
+  await api(first.token,wishlistUrl,200,'PUT',{courseIds:coReqCourses.map(course=>course.id)});
+  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+  await plannerPage.goto(origin+'/dashboard?tab=registration');
+  await smart.or(stepToPreferences).waitFor();
+  if(await stepToPreferences.isVisible())await stepToPreferences.click();
+  const possibleReads=[];
+  const onCandidateRead=request=>{
+    if(new URL(request.url()).pathname==='/api/eligibility/evaluate')possibleReads.push(request.postDataJSON().plannedCourseIds);
+  };
+  const writesBefore=relatedWrites.length;
+  plannerPage.on('request',onPlannerWrite);
+  plannerPage.on('request',onCandidateRead);
+  const coReqIds=coReqCourses.map(course=>course.id);
+  const simulateUnavailablePreview=route=>route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable co-requisite preview'}});
+  await plannerPage.route('**/api/eligibility/evaluate',simulateUnavailablePreview);
+  await generate.click();
+  await smart.getByRole('alert').filter({hasText:'بررسی هم‌نیازها انجام نشد'}).waitFor({timeout:6000});
+  assert.equal(await proposal.count(),0);
+  assert.equal(relatedWrites.length,writesBefore);
+  await plannerPage.unroute('**/api/eligibility/evaluate',simulateUnavailablePreview);
+  await generate.click();
+  await proposal.waitFor({timeout:6000});
+  assert.deepEqual(possibleReads,[coReqIds,coReqIds]);
+  for(const course of coReqCourses)await smart.locator('article > ol').getByRole('listitem').filter({hasText:course.name}).waitFor();
+  assert.equal(relatedWrites.length,writesBefore,'Preview must not save any groups');
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,[]);
+  const acceptedPair=plannerPage.waitForResponse(response=>new URL(response.url()).pathname===planPath&&response.request().method()==='PUT');
+  await proposal.click();
+  assert.equal((await acceptedPair).status(),200);
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds.sort(),coReqCourses.map(course=>'off-'+course.id).sort());
+  assert.deepEqual(relatedWrites.slice(writesBefore),['PUT']);
+  plannerPage.off('request',onPlannerWrite);
+  plannerPage.off('request',onCandidateRead);
+  pass('Co-requisite pair is previewed from the current academic rules and saved only by an explicit atomic apply');
+
   stage='academic chart manager retries the same chart without stale details or writes';
   const chartAdmin=await login(chartAdminFixture,'/admin?tab=curricula');
   const chartPage=chartAdmin.page;

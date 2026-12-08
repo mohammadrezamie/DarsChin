@@ -62,3 +62,7 @@ Instructor quality, attendance-day optimization, real mobile QA, and authoritati
 ### Same-day exams in smart schedule previews
 
 Before a student applies a suggestion, show any unresolved same-day exam pairs by course and date. Include saved groups that would remain outside the wishlist. If published starts differ but the earlier exam has no verified end, do not claim the pair is conflict-free. This is a review notice, not an automatic save or a rejection; confirmed overlaps still block the affected suggestion, and adjacent verified times do not show the notice.
+
+### Previewing co-requisites in a complete proposed schedule
+
+If a wishlist course has no currently selectable group and its reported co-requisite is also on the wishlist, asking for schedules evaluates the complete proposed course set plus known saved groups that would remain. The authenticated preview is read-only and separate from the saved plan and manual eligibility controls. A failed or outdated preview cannot be applied; retrying only rechecks eligibility. Only an explicit apply submits one complete plan, and the server still validates every selected group, academic restriction, conflict, and credit limit.
