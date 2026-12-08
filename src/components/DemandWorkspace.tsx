@@ -1237,7 +1237,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             <p className="text-xs text-slate-600 dark:text-slate-300">باز کردن لینک به حساب دانشجو و ورودی مرتبط نیاز دارد.</p>
           </div>}
           {detailReady&&user&&(user.permissions?.includes('demand.export')||user.roles?.includes('super-admin'))&&
-            <DemandParticipantReport key={JSON.stringify([user.id,user.demandScopes,currentDetailKey])} surveyId={survey.id} courses={survey.courseIds.map(id=>({id,name:courseMap.get(id)?.name||id}))} shortcut={participantShortcut?.key===currentDetailKey?participantShortcut:undefined}/>}
+            <DemandParticipantReport key={JSON.stringify([user.id,user.demandScopes,currentDetailKey,survey.multiCohortGroupId])} surveyId={survey.id} groupId={survey.multiCohortGroupId} courses={[...new Set(survey.multiCohortGroupId?surveys.filter(isManagedSurvey).filter(row=>row.multiCohortGroupId===survey.multiCohortGroupId).flatMap(row=>row.courseIds):survey.courseIds)].map(id=>({id,name:courseMap.get(id)?.name||id}))} shortcut={participantShortcut?.key===currentDetailKey?participantShortcut:undefined}/>}
           {survey.status==='DRAFT'&&editingSurveyId===survey.id&&<section
             aria-label="ویرایش امن فرم پیش‌نویس"
             className="space-y-3 rounded-2xl border border-violet-300 bg-violet-50/30 p-3 dark:border-violet-800 dark:bg-violet-950/20">
