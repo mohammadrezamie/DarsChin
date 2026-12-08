@@ -90,6 +90,25 @@ export function normalizedExamWindow(raw?: string | null): { date: string; minut
   return date ? { date, minute, end } : null;
 }
 
+type ExamWindow = NonNullable<ReturnType<typeof normalizedExamWindow>>;
+
+function sameDayExamRelation(left: ExamWindow, right: ExamWindow): 'overlap' | 'separate' | 'unverified' {
+  if (left.minute === right.minute) return 'overlap';
+  // A later start at the earlier end is adjacent. Only the earlier exam
+  // needs an end to prove separation; an unannounced end stays unknown.
+  const earlierEnd = left.minute < right.minute ? left.end : right.end;
+  if (earlierEnd === null) return 'unverified';
+  return Math.max(left.minute, right.minute) < earlierEnd ? 'overlap' : 'separate';
+}
+
+/** Return a display date only when two same-day exams still need a manual time check. */
+export function unverifiedSameDayExam(first?: string | null, second?: string | null): string | null {
+  const date = normalizedExamDate(first);
+  if (!date || date.gregorianDay !== normalizedExamDate(second)?.gregorianDay) return null;
+  const left = normalizedExamWindow(first), right = normalizedExamWindow(second);
+  return !left || !right || sameDayExamRelation(left, right) === 'unverified' ? date.day : null;
+}
+
 /** Parse one offering once before comparing it with many alternatives. */
 export function preparePlanOffering(offering: ScheduleOffering) {
   return { offering, session: scheduledSession(offering), exam: normalizedExamWindow(offering.examDate) };
@@ -104,14 +123,8 @@ function comparePreparedOfferings(a: PreparedPlanOffering, b: PreparedPlanOfferi
   if (a.session && b.session && a.session.day === b.session.day &&
       a.session.start < b.session.end && b.session.start < a.session.end) conflict |= CLASS_CONFLICT;
   const left = a.exam, right = b.exam;
-  if (left && right && left.date === right.date) {
-    // At different starts only the earlier exam's announced end can establish
-    // overlap. A start at that end is adjacent; an unknown end stays unknown.
-    const overlaps = left.minute === right.minute || (left.minute < right.minute
-      ? left.end !== null && right.minute < left.end
-      : right.end !== null && left.minute < right.end);
-    if (overlaps) conflict |= EXAM_CONFLICT;
-  }
+  if (left && right && left.date === right.date && sameDayExamRelation(left, right) === 'overlap')
+    conflict |= EXAM_CONFLICT;
   return conflict;
 }
 

@@ -174,6 +174,7 @@ try{
     ['reversed','Reversed range QA','یکشنبه','2026-04-10 09:00 - 08:59'],
     ['equal','Equal range QA','دوشنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰'],
     ['confirmed','Confirmed overlap QA','چهارشنبه','2026-04-10 10:00 - 11:00'],
+    ['adjacent','Verified adjacent exam QA','جمعه','2026-04-10 10:30 - 11:00'],
   ];
   const examOfferingId=suffix=>'off-browser-exam-'+suffix;
   for(const [suffix,name,dayOfWeek,examDate] of examCases){
@@ -1811,6 +1812,18 @@ try{
     assert.doesNotMatch(event,/^DTSTART:/m);
   }
   pass('Verified exam ranges keep their end in downloads; uncertain clocks stay date-only without changing save rules');
+  stage='verified adjacent exam windows do not show an uncertainty advisory';
+  const adjacentPlan=['verified','adjacent'].map(examOfferingId);
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:adjacentPlan});
+  await first.page.goto(origin+'/dashboard?tab=schedule');
+  await first.page.locator('#tabPlannerExams').click();
+  await first.page.getByText('۱۰:۳۰–۱۱:۰۰',{exact:true}).waitFor();
+  await first.page.getByText('۰۹:۰۰–۱۰:۳۰',{exact:true}).waitFor();
+  assert.equal(await first.page.getByText('همزمانی تاریخ آزمون:',{exact:true}).count(),0);
+  assert.equal(await first.page.getByText('تداخل دقیق آزمون:',{exact:true}).count(),0);
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,adjacentPlan);
+  assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
+  pass('Verified adjacent exams are shown without an uncertainty advisory and preserve each saved plan');
   stage='confirmed plan reset preserves the open exam calendar and does not repeat the write';
   const resetPage=first.page,resetPlan=resetPage.locator('#btnClearSchedule');
   const plannerWorkspace=resetPage.getByRole('region',{name:'برنامه‌ریز و جدول زمانی',exact:true});
