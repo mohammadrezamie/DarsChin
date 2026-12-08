@@ -43,7 +43,7 @@ import { studentSectionHelp } from '../help/student-sections';
 
 type StudentTab = StudentWorkspaceId;
 type StudentEvaluationResponse = {
-  report?: { results?: unknown };
+  report?: { results?: unknown; studentId?: string; termId?: string; curriculumId?: string };
   recommendations?: CourseRecommendation[];
   academicLimits?: AcademicLimitInfo | null;
   context?: { term?: unknown };
@@ -516,11 +516,32 @@ export const StudentDashboard: React.FC = () => {
     }
   };
 
+  async function previewSuggestedSchedule(plannedIds: string[]): Promise<CourseEligibilityResult[]> {
+    if (planWritesBlocked || !profile?.userId || !currentTerm?.id || !curriculumId || plannedIds.length > 100) {
+      throw new Error('Current academic context does not allow preview');
+    }
+    const version = evaluationVersionRef.current;
+    // The existing eligibility POST is read-only. Keep these hypothetical
+    // results separate from saved-plan analysis and manual registration.
+    const response = await apiRequest<StudentEvaluationResponse>('/api/eligibility/evaluate', {
+      method: 'POST', body: JSON.stringify({ plannedCourseIds: plannedIds }),
+    });
+    const report = response.data?.report;
+    const rows = readStudentEvaluationRows(report?.results);
+    if (!response.success || !rows || version !== evaluationVersionRef.current ||
+        report?.studentId !== profile.userId || report.termId !== currentTerm.id || report.curriculumId !== curriculumId) {
+      throw new Error('The preview did not match the current academic context');
+    }
+    return rows;
+  }
+
   // A complete schedule is committed as ONE atomic server-validated plan.
   // Older selections outside the current basket are never silently deleted.
-  const handleApplySuggestedSchedule = async (ids: string[]): Promise<boolean> => {
+  const handleApplySuggestedSchedule = async (ids: string[], previewRows?: CourseEligibilityResult[]): Promise<boolean> => {
+    if (planWritesBlocked) return false;
     const chosen=new Set(wishlistCourseIds);
-    const proposals=ids.map(id=>evaluations.find(item=>item.offeringId===id));
+    const proposalRows=previewRows??evaluations;
+    const proposals=ids.map(id=>proposalRows.find(item=>item.offeringId===id));
     if(proposals.length!==chosen.size || proposals.some(item=>!item||
       !chosen.has(item.courseId)||!item.canSelect||!item.isEligible||item.overallStatus!=='AVAILABLE')||
       new Set(proposals.map(item=>item!.courseId)).size!==chosen.size) {
@@ -1055,6 +1076,7 @@ export const StudentDashboard: React.FC = () => {
                 onRemoveFallback={handleRemoveFallbackOffering}
                 onReorderAlternatives={handleReorderAlternatives}
                 onReorderCourses={handleReorderCourses}
+                onPreviewSuggestedSchedule={previewSuggestedSchedule}
                 onApplySuggestedSchedule={handleApplySuggestedSchedule}
                 academicMaxUnits={academicLimits?.effectiveMaxUnits}
                 planBusy={planWritesBlocked}
