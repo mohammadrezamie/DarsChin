@@ -589,13 +589,48 @@ try{
   assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
   await admin.unroute(draftListPattern);
   pass('A failed saved-plan list reloads without replaying writes, losing inputs or inventing empty results');
-  const savePlanResponse=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-drafts'&&r.request().method()==='POST');
-  await preflight.getByRole('button',{name:'ذخیره طرح چندورودی',exact:true}).click();
-  const savedPlanResponse=await savePlanResponse;
-  assert.equal(savedPlanResponse.status(),201);
-  const savedPlan=(await savedPlanResponse.json()).data;
+  stage='an unlisted first-save receipt cannot switch the editor into saved state';
+  const createPlanRoute=origin+'/api/demand/multi-cohort-drafts';
+  const createPlanButton=preflight.getByRole('button',{name:'ذخیره طرح چندورودی',exact:true});
+  const retryFirstSave=preflight.getByRole('button',{name:'بررسی دوباره ذخیره طرح جدید',exact:true});
+  const editSaveButton=preflight.getByRole('button',{name:'ذخیره تغییرات طرح',exact:true});
+  let initialPlanWrites=0;
+  const detectInitialPlanWrite=r=>{if(r.url()===createPlanRoute&&r.method()==='POST')initialPlanWrites++;};
+  admin.on('request',detectInitialPlanWrite);
+  await admin.route(createPlanRoute,route=>route.fulfill({status:201,json:{success:true,data:{
+    ...route.request().postDataJSON(),id:'unlisted-plan',revision:1,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),
+  }}}),{times:1});
+  await createPlanButton.click();
+  await preflight.getByText('فهرست تازه ثبت طرح جدید را تأیید نکرد.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await editSaveButton.count(),0);
+  assert.equal(await createPlanButton.isEnabled(),true);
+  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'6');
+  assert.equal(initialPlanWrites,1);
+  pass('An unlisted first-save receipt cannot claim a plan or enable group creation');
+
+  stage='a lost first-save response offers read-only recovery and explicit selection';
+  let savedPlan;
+  await admin.route(createPlanRoute,async route=>{
+    const realWrite=await route.fetch();
+    assert.equal(realWrite.status(),201);
+    savedPlan=(await realWrite.json()).data;
+    await route.fulfill({status:503,json:{success:false,error:'Synthetic lost initial plan save response'}});
+  },{times:1});
+  await admin.route(draftListPattern,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic new plan verification unavailable'}}),{times:1});
+  await createPlanButton.click();
+  await retryFirstSave.waitFor({timeout:4000});
+  assert.equal(await createPlanButton.isDisabled(),true);
+  assert.equal(await editSaveButton.count(),0);
+  await retryFirstSave.click();
+  await preflight.getByText('طرح تازه‌ای در فهرست هست. آن را خودتان باز و بررسی کنید؛ ذخیره دوباره انجام نشد.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await createPlanButton.isDisabled(),true);
+  assert.equal(await editSaveButton.count(),0);
   assert.equal(savedPlan.revision,1);
-  await preflight.getByText('Synthetic saved cohort plan',{exact:false}).first().waitFor();
+  assert.equal(initialPlanWrites,2);
+  admin.off('request',detectInitialPlanWrite);
+  const savedPlanListing=preflight.getByText('Synthetic saved cohort plan',{exact:false}).first();
+  await savedPlanListing.waitFor();
+  pass('A lost first save lists the possible plan without selecting it or replaying the POST');
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
   await preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true}).click();
   await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();

@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {groupMatchesCreatedPlan,observedGroupCreation,observedPlanRevision,type GroupCreationTarget} from '../src/domain/demand-group-creation';
+import {groupMatchesCreatedPlan,observedGroupCreation,observedPlanRevision,observedInitialPlanSave,firstPlanReceiptId,type GroupCreationTarget} from '../src/domain/demand-group-creation';
 import type {DemandGroupSummary} from '../src/utils/demand-group-lookup';
 
 const target:GroupCreationTarget={id:'plan-a',revision:4,title:'Cohort drafts',universityId:'u',campusId:'c',
@@ -46,5 +46,28 @@ describe('confirming an existing multi-cohort plan edit',()=>{
    [{...saved,createdSurveyGroupId:'group-a'}],[{...saved,revision:6}],[{...saved,title:'Previous title'}],
    [{...saved,cohorts:[{...target.cohorts[0],courseIds:['wrong']},target.cohorts[1]]}],
   ])expect(observedPlanRevision(rows,target)).toBe('unverified');
+ });
+});
+
+describe('confirming the first multi-cohort plan save',()=>{
+ const attempt={fields:target,knownIds:new Set(['old-plan'])};
+ const saved={...target,id:'new-plan',revision:1,createdAt:'2026-12-08T11:00:00Z',updatedAt:'2026-12-08T11:00:00Z'};
+ const previous={...saved,id:'old-plan'};
+ it('requires a new receipt that matches the exact plan and a matching new list record',()=>{
+  const receiptId=firstPlanReceiptId(saved,attempt);
+  expect(receiptId).toBe('new-plan');
+  expect(firstPlanReceiptId(previous,attempt)).toBeUndefined();
+  expect(firstPlanReceiptId({...saved,title:'Old title'},attempt)).toBeUndefined();
+  expect(firstPlanReceiptId({...saved,revision:2},attempt)).toBeUndefined();
+  expect(observedInitialPlanSave([previous,saved],{...attempt,receiptId})).toBe('verified');
+  expect(observedInitialPlanSave([previous],{...attempt,receiptId})).toBe('not-created');
+  expect(observedInitialPlanSave([previous,{...saved,revision:2}],{...attempt,receiptId})).toBe('review');
+ });
+ it('never chooses a new plan without a receipt and does not trust a malformed scope or duplicate ID',()=>{
+  expect(observedInitialPlanSave([saved],attempt)).toBe('review');
+  expect(observedInitialPlanSave([{...saved,majorId:'other'}],attempt)).toBe('unverified');
+  expect(observedInitialPlanSave([saved,saved],attempt)).toBe('unverified');
+  expect(observedInitialPlanSave([{...saved,cohorts:[{}]}],attempt)).toBe('unverified');
+  expect(observedInitialPlanSave(undefined,attempt)).toBe('unverified');
  });
 });

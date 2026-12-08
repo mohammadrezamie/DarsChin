@@ -98,3 +98,7 @@ Creating all cohort drafts sends one POST for the selected saved revision. Befor
 ### Confirm changes to an existing multi-cohort plan
 
 A successful write receipt does not mark an edited plan ready for materialization. Check the same scoped draft and exact next revision, title, charts, courses, tracks and thresholds in a fresh list read. If verification fails or another revision is returned, preserve the editor and offer a read-only retry. Only a verified revision can enable form creation. An unchanged prior revision leaves the edits unsaved and allows a deliberate new save.
+
+### Confirm the first save of a multi-cohort plan
+
+The first save sends one POST after the scoped plan list is available. To select a new plan automatically, match the receipt and a fresh list read to the same new ID, revision one and exact submitted fields. An unlisted receipt cannot enable edits or form creation. If a response was lost, show newly listed plans for explicit review rather than guessing which request produced them. Recheck by reading only; never retry the POST automatically.
