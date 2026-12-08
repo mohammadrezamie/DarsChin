@@ -199,3 +199,7 @@ During a refresh or retry of the same managed form, the selected companion forms
 ### Protect unsaved multi-cohort plan edits
 
 Opening a saved plan or starting a new one cannot replace an edited plan until the manager explicitly discards the unsaved changes. Keep editing and Escape preserve the current cohort, course and threshold inputs. Confirming replaces only the local editor state; neither action saves a plan nor changes a survey.
+
+### Review multi-cohort choices before validation
+
+Managers can expand a single read-only view of the selected courses, track scope and thresholds for each cohort. Search filters do not hide selected items from the review, and a blank threshold is shown as missing rather than zero. This view does not validate, save or publish the plan.

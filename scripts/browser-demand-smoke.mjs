@@ -580,6 +580,44 @@ try{
     assert.deepEqual(cohortSearchRequests,[]);
   }finally{admin.off('request',onCohortSearchRequest);}
   pass('Cohort course search normalizes keyboards and preserves independent choices and thresholds');
+  stage='review only selected plan courses and thresholds across cohorts before validation';
+  const reviewRegion=preflight.getByRole('region',{name:'مرور انتخاب‌های طرح',exact:true});
+  const summary=reviewRegion.locator('summary');
+  const reviewFirst=reviewRegion.getByTestId('multi-cohort-review-'+scope.entryYearId);
+  const reviewSecond=reviewRegion.getByTestId('multi-cohort-review-'+preflightYear.id);
+  const reviewMethods=[];
+  const onCourseReview=r=>{if(new URL(r.url()).pathname.startsWith('/api/demand/'))reviewMethods.push(r.method());};
+  admin.on('request',onCourseReview);
+  try{
+    await summary.waitFor({timeout:4000});
+    await summary.focus();
+    await admin.keyboard.press('Enter');
+    await reviewFirst.waitFor({timeout:4000});
+    const firstItem=reviewFirst.getByTestId('review-course-'+courseId);
+    const secondItem=reviewSecond.getByTestId('review-course-'+courseId);
+    assert.match(await firstItem.innerText(),/حدنصاب: ۲/u);
+    assert.match(await secondItem.innerText(),/حدنصاب: ۵/u);
+    assert.equal(await reviewFirst.getByTestId('review-course-'+electiveId).count(),1);
+    assert.equal(await reviewSecond.getByTestId('review-course-'+electiveId).count(),0);
+    await firstSearch.fill('qa-۴۲');
+    assert.equal(await firstBinding.getByTestId('multi-cohort-course-'+courseId).count(),0);
+    assert.equal(await firstItem.isVisible(),true,'Search cannot hide a selected course from plan review');
+    await firstElective.uncheck();
+    assert.equal(await reviewFirst.getByTestId('review-course-'+electiveId).count(),0);
+    await firstElective.check();
+    await firstSearch.fill('');
+    await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('');
+    assert.match(await firstItem.innerText(),/حدنصاب: وارد نشده/u);
+    assert.match(await secondItem.innerText(),/حدنصاب: ۵/u);
+    assert.equal(await validate.isEnabled(),false);
+    await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('2');
+    assert.match(await firstItem.innerText(),/حدنصاب: ۲/u);
+    assert.equal(await validate.isEnabled(),true);
+    await summary.click();
+    assert.equal(await reviewFirst.isVisible(),false);
+    assert.deepEqual(reviewMethods,[]);
+  }finally{admin.off('request',onCourseReview);}
+  pass('The plan review lists only selected courses and their independent cohort thresholds without sending requests');
   const pendingPreflight=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-preflight');
   await validate.click();
   const preflightResponse=await pendingPreflight;
