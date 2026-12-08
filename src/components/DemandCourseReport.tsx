@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import React from 'react';
 import {
   demandCourseGap,demandCourseReportTotals,demandCourseStatus,filterDemandCourseReport,
   type DemandCourseReportRow,type DemandCourseSort,type DemandCourseStatus,
@@ -10,10 +10,20 @@ const statusLabels:Record<DemandCourseStatus,string>={
 const filters:readonly (DemandCourseStatus|'all')[]=['all','met','below','unset'];
 const fa=(n:number)=>n.toLocaleString('fa-IR');
 
-export function DemandCourseReport({rows,onViewStudents}:{rows:readonly DemandCourseReportRow[];onViewStudents?:(id:string)=>void}){
-  const [query,setQuery]=useState('');
-  const [status,setStatus]=useState<DemandCourseStatus|'all'>('all');
-  const [sort,setSort]=useState<DemandCourseSort>('demand');
+export interface DemandCourseReportFilters {
+  query:string;
+  status:DemandCourseStatus|'all';
+  sort:DemandCourseSort;
+}
+export const defaultDemandCourseReportFilters:DemandCourseReportFilters={query:'',status:'all',sort:'demand'};
+
+export function DemandCourseReport({rows,filters:currentFilters,onChangeFilters,onViewStudents}:{
+  rows:readonly DemandCourseReportRow[];
+  filters:DemandCourseReportFilters;
+  onChangeFilters:(changes:Partial<DemandCourseReportFilters>)=>void;
+  onViewStudents?:(id:string)=>void;
+}){
+  const {query,status,sort}=currentFilters;
   const totals=demandCourseReportTotals(rows);
   const filtered=filterDemandCourseReport(rows,query,status,sort);
   return <section aria-label="تصمیم‌یار عرضهٔ درس" className="space-y-3">
@@ -26,7 +36,7 @@ export function DemandCourseReport({rows,onViewStudents}:{rows:readonly DemandCo
     </div>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {filters.map(key=><button key={key} type="button" aria-pressed={status===key}
-        onClick={()=>setStatus(key)}
+        onClick={()=>onChangeFilters({status:key})}
         className={'min-h-16 rounded-xl border p-2 text-start text-xs font-bold '+(status===key
           ?'border-teal-600 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100'
           :'border-slate-200 dark:border-slate-700')}>
@@ -36,11 +46,11 @@ export function DemandCourseReport({rows,onViewStudents}:{rows:readonly DemandCo
     </div>
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="text-xs font-bold">جست‌وجوی نام یا کد درس
-        <input type="search" value={query} onChange={e=>setQuery(e.target.value)}
+        <input type="search" value={query} onChange={e=>onChangeFilters({query:e.target.value})}
           className="darschin-field mt-1 min-h-11 w-full" placeholder="مثلاً ریاضی یا کد درس"/>
       </label>
       <label className="text-xs font-bold">ترتیب نمایش
-        <select value={sort} onChange={e=>setSort(e.target.value as DemandCourseSort)}
+        <select value={sort} onChange={e=>onChangeFilters({sort:e.target.value as DemandCourseSort})}
           className="darschin-field mt-1 min-h-11 w-full">
           <option value="demand">بیشترین تقاضا</option>
           <option value="gap">نزدیک‌ترین درس به حدنصاب</option>
@@ -52,7 +62,7 @@ export function DemandCourseReport({rows,onViewStudents}:{rows:readonly DemandCo
     <p aria-live="polite" className="text-xs text-slate-500">{fa(filtered.length)} درس در نتیجه</p>
     {!filtered.length&&<p className="rounded-xl border border-dashed p-4 text-sm text-slate-500">
       در این فیلتر درسی وجود ندارد.
-      <button type="button" onClick={()=>{setStatus('all');setQuery('');}}
+      <button type="button" onClick={()=>onChangeFilters({status:'all',query:''})}
         className="ms-2 min-h-11 font-bold text-teal-700 dark:text-teal-300">پاک کردن فیلترها</button>
     </p>}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -534,7 +534,7 @@ studentRouter.put('/plan', authenticate, validate(updatePlanSchema), (req: Authe
     if (collisions.length) {
       return res.status(409).json({
         success: false,
-        error: 'برنامهٔ انتخاب‌شده تداخل قطعی ساعت کلاس یا شروع امتحان دارد؛ گروه جایگزین انتخاب کنید.',
+        error: 'برنامهٔ انتخاب‌شده تداخل قطعی ساعت کلاس یا زمان امتحان دارد؛ گروه جایگزین انتخاب کنید.',
         conflicts: collisions,
       });
     }

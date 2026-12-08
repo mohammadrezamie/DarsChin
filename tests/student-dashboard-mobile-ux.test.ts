@@ -49,7 +49,8 @@ describe('student-facing responsive dashboard and conflict UX',()=>{
   it('clears the whole saved plan only after an accessible confirmation and server acceptance',()=>{
     const dashboard=source('src/components/StudentDashboard.tsx');
     expect(dashboard).not.toContain("confirm('آیا از پاکسازی کل برنامه");
-    expect(dashboard).toContain('const handleClearSchedule = () => setClearConfirmOpen(true);');
+    expect(dashboard).toContain('if (!planWritesBlocked) setClearConfirmOpen(true);');
+    expect(dashboard).toMatch(/disabled=\{planWritesBlocked\}\s+onClick=\{\(\) => void confirmClearSchedule\(\)\}/);
     expect(dashboard).toContain('syncPlanToServer({ selectedOfferingIds:[], coursePriorities:[], offeringPriorities:{} })');
     expect(dashboard).toContain('setSelectedOfferingIds([]);');
     expect(dashboard).toContain('setCoursePriorities([]);');

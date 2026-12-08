@@ -130,6 +130,10 @@ For the exact cohort chart, a general survey may offer common courses and active
 
 ## Aggregate Excel workbook
 
+The selected comparison baseline is retained across a refresh or retry of the same managed form. If it is still eligible in the confirmed list, the baseline is read again after the current report succeeds; comparison rows are hidden until both reports are fresh. A baseline removed from that list is not restored later. Selecting a different form or changing the manager's scope clears the choice. This does not write or combine response records.
+
+Course report search, status filter and ordering are kept when retrying the same selected form. During a failure, previous course rows are hidden; retained filters apply only to the refreshed report. Switching the form, account or managed scope resets the controls. They are not written to the server.
+
 Capacity scenario assumptions are temporary. A report refresh or retry for the same selected form retains the inputs, but does not show calculated results while the report is unavailable. A refreshed report is used for the next calculation. Selecting another form starts a fresh scenario; assumptions are not saved to the server or to the academic offering.
 
 The manager report can export its currently displayed authorized aggregate as a real XLSX workbook with a scope/metadata sheet and a course statistics sheet. The file is generated locally in the browser, including the isolated demo, with numeric counts, numeric percentages, literal text cells, a frozen course header and RTL worksheets. It does not retrieve any additional records or include student identity or private text. Missing denominators and undefined threshold gaps remain blank. Refresh the report before export if current counts are needed. This first workbook does not yet include question aggregates, dependency analysis, capacity scenarios or a PDF export.

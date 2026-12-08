@@ -38,6 +38,23 @@ describe('authoritative clash engine for confirmed course selections', () => {
     expect(detectPlanConflicts([a,b,c])).toHaveLength(1);
     expect(detectPlanConflicts([a,c])).toEqual([]);
   });
+  it.each([
+    ['2026-04-10 10:00 - 12:00', true],
+    ['2026-04-10 08:15 - 09:30', true],
+    ['2026-04-10T10:00', true],
+    ['2026-04-10T08:30', false],
+    ['2026-04-10 10:30 - 12:00', false],
+    ['2026-04-10 08:15 - 09:00', false],
+    ['2026-04-10 10:00 - 09:00', false],
+    ['2026-04-10', false],
+    ['2026-04-11 10:00 - 12:00', false],
+  ])('compares only announced windows and starts on the same day: %s', (examDate, clashes) => {
+    const first = row('a', 'course-a', { dayOfWeek: 'شنبه', examDate: '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰' });
+    const second = row('b', 'course-b', { dayOfWeek: 'یکشنبه', examDate });
+    for (const pair of [[first, second], [second, first]]) {
+      expect(detectPlanConflicts(pair).map(({kind}) => kind)).toEqual(clashes ? ['EXAM'] : []);
+    }
+  });
   it.each(['0000/10/14', '1405/00/14', '1405/13/14', '1405/10/00', '1405/10/32',
     '1405/10/211', '1405/10/21نامشخص', '1405/10/21/5', '1405-10-21-5'])(
     'تاریخ نامعتبر یا ناقص را زمان قطعی امتحان نمی‌داند: %s', (examDay) => {

@@ -5,12 +5,12 @@ import {comparisonCandidates,validComparisonReport,compareDemandReports,type Com
 
 const fa=(n:number)=>n.toLocaleString('fa-IR',{maximumFractionDigits:1});
 const display=(n:number|null)=>n===null?'—':fa(n);
-export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:{
+export function DemandComparison({survey,surveys,report,selected,onSelect,courseName,surveyLabel}:{
   survey:DemandSurvey;surveys:readonly DemandSurvey[];report:unknown;
+  selected:string;onSelect:(id:string)=>void;
   courseName:(id:string)=>string;surveyLabel:(survey:DemandSurvey)=>string;
 }){
   const candidates=comparisonCandidates(survey,surveys);
-  const [selected,setSelected]=useState('');
   const baselineId=useId();
   const [revision,setRevision]=useState(0);
   const [result,setResult]=useState<{key:string;report:ComparisonReport|null;error:boolean}|null>(null);
@@ -44,7 +44,7 @@ export function DemandComparison({survey,surveys,report,courseName,surveyLabel}:
         {/* Bound native option text painting in RTL WebKit without truncating the actual options. */}
         <div className="mt-1 w-full min-w-0 overflow-hidden rounded-xl focus-within:ring-2 focus-within:ring-teal-600"
           data-testid="demand-baseline-picker">
-          <select id={baselineId} value={target?.id||''} onChange={e=>{setResult(null);setSelected(e.target.value);}}
+          <select id={baselineId} value={target?.id||''} onChange={e=>{setResult(null);onSelect(e.target.value);}}
             className="darschin-field min-h-11 w-full min-w-0 truncate">
             <option value="">انتخاب نیازسنجی دیگر</option>
             {candidates.map(s=><option key={s.id} value={s.id}>{surveyLabel(s)}</option>)}
