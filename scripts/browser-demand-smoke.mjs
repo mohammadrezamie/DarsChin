@@ -741,6 +741,12 @@ try{
   await groupReportStatus.waitFor();
   await groupReport.getByText('1403123457',{exact:true}).waitFor();
   await groupReport.getByText('1403123458',{exact:true}).waitFor();
+  assert.equal(groupRosterPayload.data.uniqueStudentCount,2);
+  await groupReport.getByRole('button',{name:/^ورودی .*سابقهٔ پاسخ$/}).first().waitFor();
+  await groupReport.getByText('درس‌های درخواستی · ۲ درس',{exact:true}).waitFor();
+  await groupReport.getByText('درس‌های درخواستی · ۱ درس',{exact:true}).waitFor();
+  await groupReport.getByText(/یک دانشجو ممکن است در چند سابقهٔ تاریخی حضور داشته باشد/).waitFor();
+
   await groupReport.getByRole('combobox',{name:'درس درخواستی'}).selectOption(electiveId);
   await groupReport.getByRole('status').filter({hasText:/۱ دانشجو با این فیلترها/}).waitFor();
   pass('Authorized manager sees one private roster across all cohorts, with course filters and historical cohort/track details');
