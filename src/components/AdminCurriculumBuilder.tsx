@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../utils/api';
 import { CurriculumVersionControls, activeVersionsFor } from './CurriculumVersionControls';
 import { NewCurriculumForm } from './NewCurriculumForm';
@@ -29,6 +30,7 @@ const emptyRule: RuleForm = { sourceCourseId: '', relationshipType: 'PREREQUISIT
 const emptyCourseAssignment = {courseId:'',trackId:'',suggestedSemester:1,classification:'MAJOR_REQUIRED'};
 
 export const AdminCurriculumBuilder: React.FC = () => {
+  const { user } = useAuth();
   const [curricula, setCurricula] = useState<Curriculum[]>([]);
   const [majors, setMajors] = useState<Major[]>([]);
   const [entryYears, setEntryYears] = useState<EntryYear[]>([]);
@@ -76,6 +78,12 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const selectedChart=curriculumFull?.curriculum.id===selectedCurriculumId ? curriculumFull.curriculum : undefined;
   const currentDetailError=detailError?.id===selectedCurriculumId?detailError:null;
   const editable=selectedChart?.status==='draft';
+  const canManageRules=Boolean(user && (
+    (user.id==='usr-super' && user.roles.includes('super-admin')) ||
+    (user.roles.includes('admin') && user.permissions?.includes('prerequisite.manage'))
+  ));
+  const rulesEditable=editable&&canManageRules;
+  const ruleActionLabel=rulesEditable?'تنظیم پیش‌نیاز و هم‌نیاز':'نمایش پیش‌نیاز و هم‌نیاز';
   const savingAssignment=selectedCurriculumId!==null&&assignmentSaves.has(selectedCurriculumId);
   const activeVersions=selectedChart?activeVersionsFor(selectedChart,curricula):[];
   const isDemo=typeof window!=='undefined'&&(window.location.pathname.startsWith('/demo/')||window.location.hash==='#/demo'||window.location.hash.startsWith('#/demo/'));
@@ -91,7 +99,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
     ? ruleScopeCourseIds(assignments,selectedCurriculumId||'',addRuleForm.trackId)
     : new Set<string>();
   const relevantRuleCourses=courses.filter(c=>c.active&&scopeCourses.has(c.id)&&c.id!==activeCourseId);
-  const canWriteRule=editable&&ruleScopeValid&&!ruleSaving&&relevantRuleCourses.some(c=>c.id===addRuleForm.sourceCourseId);
+  const canWriteRule=rulesEditable&&ruleScopeValid&&!ruleSaving&&relevantRuleCourses.some(c=>c.id===addRuleForm.sourceCourseId);
   const scopeLabel=(trackId?:string|null)=>trackId
     ? 'فقط گرایش: '+(tracks.find(t=>t.id===trackId)?.name||'گرایش نامشخص')
     : 'مشترک برای همهٔ گرایش‌ها';
@@ -317,7 +325,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handleRemoveRule = async (rule: AcademicRule) => {
     const id=selectedCurriculumId;
-    if(!editable||!id||rule.curriculumId!==id||rule.targetCourseId!==activeCourseId||ruleWritePending.current)return;
+    if(!rulesEditable||!selectedChart||!id||rule.curriculumId!==id||rule.targetCourseId!==activeCourseId||ruleWritePending.current)return;
     const message=`در چارت «${selectedChart.name}»، ${ruleKind(rule)} «${ruleSources(rule)}» برای درس «${courseName(rule.targetCourseId)}» حذف شود؟ دامنه: ${scopeLabel(rule.trackId)}.`;
     if(!window.confirm(message))return;
     const revision=chartSelectionRevision.current;
@@ -550,7 +558,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                         <td className="p-2 font-mono text-xs">{cc.course?.code}</td>
                         <td className="p-2 font-bold">
                           <button type="button" disabled={ruleSaving}
-                            aria-label={'تنظیم پیش‌نیاز و هم‌نیاز، '+(cc.course?.name||'درس نامشخص')+'، '+scopeLabel(cc.trackId)}
+                            aria-label={ruleActionLabel+'، '+(cc.course?.name||'درس نامشخص')+'، '+scopeLabel(cc.trackId)}
                             className="min-h-11 rounded px-1 text-right focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 disabled:opacity-50"
                             onClick={event=>{event.stopPropagation();chooseRuleTarget(cc);}}>
                             {cc.course?.name||'درس نامشخص'}
@@ -584,7 +592,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" disabled={ruleSaving} onClick={()=>chooseRuleTarget(cc)} className="min-h-11 rounded-lg bg-teal-700 px-3 text-xs font-bold text-white">
-                      تنظیم پیش‌نیاز و هم‌نیاز
+                      {ruleActionLabel}
                     </button>
                     {editable&&<button type="button" aria-label={'حذف درس '+(cc.course?.name||'نامشخص')+' از چارت'}
                       onClick={()=>void handleRemoveCourse(cc.courseId,cc.trackId)}
@@ -600,13 +608,16 @@ export const AdminCurriculumBuilder: React.FC = () => {
             <div className="lg:col-span-1 bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
               {!activeCourseId ? (
                 <div className="text-center text-slate-500 text-sm py-8">
-                  یک درس را از جدول انتخاب کنید تا قوانین آن را مدیریت کنید.
+                  یک درس را از جدول انتخاب کنید تا قوانین آن را ببینید.
                 </div>
               ) : (
                 <div role="region" aria-label="قوانین درس" className="space-y-4">
                   <h3 className="font-bold text-md text-slate-800 dark:text-white border-b pb-2 dark:border-slate-700">
                     قوانین درس: {courses.find(c => c.id === activeCourseId)?.name}
                   </h3>
+                  {editable&&!canManageRules&&<p className="text-xs leading-6 text-slate-600 dark:text-slate-300">
+                    برای ویرایش پیش‌نیازها و هم‌نیازها دسترسی جداگانه لازم است.
+                  </p>}
 
                   <div className="space-y-2">
                     <h4 className="text-xs font-bold text-slate-500">پیش‌نیازها</h4>
@@ -616,7 +627,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                           <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
                           <span>{ruleSources(r)}</span>
                         </div>
-                        {editable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
+                        {rulesEditable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
@@ -629,12 +640,12 @@ export const AdminCurriculumBuilder: React.FC = () => {
                           <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
                           <span>{ruleSources(r)}</span>
                         </div>
-                        {editable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
+                        {rulesEditable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
 
-                  {editable&&<div className="mt-6 border-t pt-4 dark:border-slate-700 space-y-3">
+                  {rulesEditable&&<div className="mt-6 border-t pt-4 dark:border-slate-700 space-y-3">
                     <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">افزودن قانون جدید</h4>
                     <label className="block space-y-1 text-xs">
                       <span>دامنهٔ قانون</span>
