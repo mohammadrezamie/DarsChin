@@ -5,6 +5,8 @@ import { CurriculumVersionControls, activeVersionsFor } from './CurriculumVersio
 import { NewCurriculumForm } from './NewCurriculumForm';
 import { extractSourceCourseIds } from '../utils/academic';
 import { ruleScopeCourseIds } from '../domain/curriculum-rule-scope';
+import { isCurriculumRecord } from '../domain/curriculum-receipt';
+import { sameCurriculumScope, type CurriculumScope } from '../domain/student-curriculum';
 import { Plus, Search, Layers, ChevronDown, ChevronRight, Edit2, Trash2, Check, X, ShieldAlert, BookOpen, GitFork } from 'lucide-react';
 import { Curriculum, CurriculumCourse, Course, AcademicRule, Track, Major, EntryYear, CourseClassification } from '../types';
 
@@ -26,6 +28,10 @@ const validChartDetails=(details:ChartDetails|undefined,id:string):details is Ch
 );
 
 type RuleForm = { sourceCourseId: string; relationshipType: 'PREREQUISITE' | 'COREQUISITE'; trackId: string };
+type CloneIntent = {sourceId:string; scope:CurriculumScope; version:string; name:string};
+const matchesCloneDestination=(value:unknown,intent:CloneIntent):value is Curriculum=>
+  isCurriculumRecord(value)&&value.id!==intent.sourceId&&value.status==='draft'&&
+  sameCurriculumScope(value,intent.scope)&&value.version===intent.version&&value.name===intent.name;
 const emptyRule: RuleForm = { sourceCourseId: '', relationshipType: 'PREREQUISITE', trackId: '' };
 const emptyCourseAssignment = {courseId:'',trackId:'',suggestedSemester:1,classification:'MAJOR_REQUIRED'};
 
@@ -50,6 +56,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [cloneName,setCloneName]=useState('');
   const [cloneRules,setCloneRules]=useState(true);
   const [cloning,setCloning]=useState(false);
+  const [checkingClone,setCheckingClone]=useState(false);
+  const [cloneRecovery,setCloneRecovery]=useState<CloneIntent|null>(null);
+  const [recoveredClone,setRecoveredClone]=useState<Curriculum|null>(null);
+  const cloneBusy=cloning||checkingClone;
+
   const [cloneFeedback,setCloneFeedback]=useState('');
   const [completedClone,setCompletedClone]=useState<Curriculum|null>(null);
   const clonePending=useRef(false);
@@ -170,6 +181,8 @@ export const AdminCurriculumBuilder: React.FC = () => {
     setCloneYear('');
     setCloneName('');
     setCloneFeedback('');
+    setCloneRecovery(null);
+    setRecoveredClone(null);
     setAddCourseForm(emptyCourseAssignment);
     setAddRuleForm(emptyRule);
     setActiveCourseId(null);
@@ -208,25 +221,35 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handleClone = async () => {
     const source=selectedChart;
-    if(!canManageChart||!source||!cloneYear||!cloneVersion.trim()||!cloneName.trim()||clonePending.current)return;
+    if(!canManageChart||!source||!cloneYear||!cloneVersion.trim()||!cloneName.trim()||clonePending.current||cloneRecovery)return;
     if(!window.confirm('چارت تازه صرفاً پیش‌نویس مستقل است. دروس و روابط انتخاب‌شده از چارت مبدأ کپی شوند؟'))return;
     const revision=chartSelectionRevision.current;
     const sameSelection=()=>selectedChartRef.current===source.id&&chartSelectionRevision.current===revision;
+    const intent:CloneIntent={sourceId:source.id,scope:{...source,entryYearId:cloneYear},version:cloneVersion.trim(),name:cloneName.trim()};
+    const recover=(message:string)=>{
+      if(!sameSelection())return;
+      setCloneRecovery(intent);
+      setCloneFeedback(message+' برای جلوگیری از کپی دوباره، پیش‌نویس مقصد را بررسی کن.');
+    };
     clonePending.current=true;
-    setCloning(true);setCloneFeedback('');setCompletedClone(null);
+    setCloning(true);setCloneFeedback('');setCompletedClone(null);setRecoveredClone(null);
     try {
-      const result=await apiRequest<{curriculum:Curriculum;copiedCourses:number;copiedRules:number}>(
+      const result=await apiRequest<{curriculum:unknown;copiedCourses:number;copiedRules:number}>(
         '/api/curriculum/'+encodeURIComponent(source.id)+'/clone',{
           method:'POST',body:JSON.stringify({
-            entryYearId:cloneYear,version:cloneVersion.trim(),name:cloneName.trim(),copyRules:cloneRules,
-            revision:cloneYear===source.entryYearId,
+            entryYearId:intent.scope.entryYearId,version:intent.version,name:intent.name,copyRules:cloneRules,
+            revision:intent.scope.entryYearId===source.entryYearId,
           }),
         });
-      if(!result.success||!result.data?.curriculum) {
-        if(sameSelection())setCloneFeedback(result.error||'ساخت چارت جدید موفق نبود.');
+      const receipt=result.data;
+      const draft=receipt?.curriculum;
+      if(!result.success||!receipt||!matchesCloneDestination(draft,intent)||
+        !Number.isSafeInteger(receipt.copiedCourses)||receipt.copiedCourses<=0||
+        !Number.isSafeInteger(receipt.copiedRules)||receipt.copiedRules<0||
+        (!cloneRules&&receipt.copiedRules!==0)){
+        recover(result.success?'نتیجهٔ ساخت پیش‌نویس تأیید نشد.':result.error||'ساخت چارت جدید تأیید نشد.');
         return;
       }
-      const draft=result.data.curriculum;
       setCurricula(old=>old.some(chart=>chart.id===draft.id)?old:[...old,draft]);
       if(sameSelection()){
         selectChart(draft.id);
@@ -235,9 +258,33 @@ export const AdminCurriculumBuilder: React.FC = () => {
       } else {
         setCompletedClone(draft);
       }
-    } catch {
-      if(sameSelection())setCloneFeedback('نتیجهٔ ساخت پیش‌نویس مشخص نیست. پیش از تلاش دوباره، فهرست چارت‌ها را بررسی کن.');
-    } finally {clonePending.current=false;setCloning(false);}
+    } catch {recover('نتیجهٔ ساخت پیش‌نویس مشخص نیست.');}
+    finally {clonePending.current=false;setCloning(false);}
+  };
+  const recoverClone = async () => {
+    if(!canManageChart||!cloneRecovery||cloneRecovery.sourceId!==selectedCurriculumId||clonePending.current)return;
+    const expected=cloneRecovery;
+    const revision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===expected.sourceId&&chartSelectionRevision.current===revision;
+    clonePending.current=true;setCheckingClone(true);setCloneFeedback('');
+    try {
+      const result=await apiRequest<unknown>('/api/curriculum');
+      if(!sameSelection())return;
+      if(!result.success||!Array.isArray(result.data)||!result.data.every(isCurriculumRecord)){
+        setCloneFeedback('فهرست معتبر دریافت نشد؛ فرم کپی و چارت فعلی حفظ شدند.');return;
+      }
+      const candidates=result.data.filter(chart=>sameCurriculumScope(chart,expected.scope)&&chart.version===expected.version);
+      if(candidates.length===1&&matchesCloneDestination(candidates[0],expected)){
+        setCurricula(old=>old.some(chart=>chart.id===candidates[0].id)?old:[...old,candidates[0]]);
+        setRecoveredClone(candidates[0]);
+      }else if(candidates.length){
+        setCloneFeedback('نسخهٔ مقصد پیدا شد اما پیش‌نویس مطابق یکتا نیست؛ کپی انجام نمی‌شود.');
+      }else{
+        setCloneRecovery(null);
+        setCloneFeedback('نسخهٔ مطابق پیدا نشد؛ فرم کپی حفظ شده و می‌توانی دوباره تلاش کنی.');
+      }
+    } catch {if(sameSelection())setCloneFeedback('فهرست دریافت نشد؛ فرم کپی حفظ شده است.');}
+    finally {clonePending.current=false;setCheckingClone(false);}
   };
 
   const handleAddCourse = async () => {
@@ -419,15 +466,15 @@ export const AdminCurriculumBuilder: React.FC = () => {
                 پاسخ‌های نیازسنجی و اطلاعات دانشجو کپی نمی‌شوند.
               </p>
             </div>
-            <button type="button" aria-expanded={cloneOpen} onClick={()=>{
-              setCloneOpen(v=>!v);setCloneYear('');setCloneName('');setCloneFeedback('');
+            <button type="button" aria-expanded={cloneOpen} disabled={cloneBusy||Boolean(cloneRecovery)} onClick={()=>{
+              setCloneOpen(v=>!v);setCloneYear('');setCloneName('');setCloneFeedback('');setRecoveredClone(null);
             }} className="min-h-11 rounded-xl bg-indigo-800 px-3 text-xs font-bold text-white">
               {cloneOpen?'بستن':'ساخت پیش‌نویس جدید'}
             </button>
           </div>
           {cloneOpen&&<div className="mt-3 grid gap-3 border-t border-indigo-200 pt-3 sm:grid-cols-2 dark:border-indigo-900">
             <label className="text-xs font-bold">سال ورود مقصد
-              <select value={cloneYear} disabled={cloning} onChange={e=>setCloneYear(e.target.value)}
+              <select value={cloneYear} disabled={cloneBusy||Boolean(cloneRecovery)} onChange={e=>setCloneYear(e.target.value)}
                 className="darschin-field mt-1 min-h-11 w-full">
                 <option value="">ورودی مقصد را انتخاب کن</option>
                 {selectedChart.status==='active'&&entryYears.some(year=>year.active&&year.id===selectedChart.entryYearId)&&
@@ -441,22 +488,31 @@ export const AdminCurriculumBuilder: React.FC = () => {
             </p>}
             <label className="text-xs font-bold">نسخه چارت جدید
               <input className="darschin-field mt-1 min-h-11" maxLength={48} value={cloneVersion}
-                disabled={cloning} onChange={e=>setCloneVersion(e.target.value)}/>
+                disabled={cloneBusy||Boolean(cloneRecovery)} onChange={e=>setCloneVersion(e.target.value)}/>
             </label>
             <label className="text-xs font-bold sm:col-span-2">عنوان مستقل چارت مقصد
               <input className="darschin-field mt-1 min-h-11" maxLength={150} value={cloneName}
-                disabled={cloning} onChange={e=>setCloneName(e.target.value)}
+                disabled={cloneBusy||Boolean(cloneRecovery)} onChange={e=>setCloneName(e.target.value)}
                 placeholder="مثلاً چارت کارشناسی برق ورودی ۱۴۰۴"/>
             </label>
             <label className="flex min-h-11 items-center gap-2 text-xs font-bold sm:col-span-2">
-              <input type="checkbox" checked={cloneRules} disabled={cloning}
+              <input type="checkbox" checked={cloneRules} disabled={cloneBusy||Boolean(cloneRecovery)}
                 onChange={e=>setCloneRules(e.target.checked)}/>
               پیش‌نیازها و هم‌نیازهای موجود را هم کپی کن (نیازمند بازبینی مدیر)
             </label>
-            <button type="button" disabled={cloning||!cloneYear||!cloneName.trim()||!cloneVersion.trim()||(cloneYear===selectedChart.entryYearId&&cloneVersion.trim()===selectedChart.version)}
+            <button type="button" disabled={cloneBusy||Boolean(cloneRecovery)||!cloneYear||!cloneName.trim()||!cloneVersion.trim()||(cloneYear===selectedChart.entryYearId&&cloneVersion.trim()===selectedChart.version)}
               onClick={()=>void handleClone()} className="min-h-11 rounded-xl bg-indigo-800 px-4 text-xs font-black text-white disabled:opacity-50 sm:col-span-2">
               {cloning?'در حال ایجاد پیش‌نویس…':'کپی چارت و بازکردن پیش‌نویس جدید'}
             </button>
+          </div>}
+          {cloneRecovery&&!recoveredClone&&<button type="button" disabled={cloneBusy}
+            onClick={()=>void recoverClone()} className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold disabled:opacity-50">
+            {checkingClone?'در حال بررسی فهرست…':'بررسی پیش‌نویس مقصد'}
+          </button>}
+          {recoveredClone&&<div className="mt-2 text-sm">
+            <p role="status">پیش‌نویس مطابق در مقصد پیدا شد. دروس و روابط آن را بررسی کن؛ چارت فعلی باز می‌ماند.</p>
+            <button type="button" onClick={()=>selectChart(recoveredClone.id)}
+              className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold">بازکردن پیش‌نویس مطابق</button>
           </div>}
           {cloneFeedback&&<p role="alert" className="mt-2 text-xs font-bold text-rose-700 dark:text-rose-300">{cloneFeedback}</p>}
         </section>}

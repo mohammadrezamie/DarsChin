@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import type { Curriculum } from '../types';
+import { isCurriculumRecord } from '../domain/curriculum-receipt';
 import { sameCurriculumScope } from '../domain/student-curriculum';
 import {
   changeCurriculumScope, curriculumScopeOptions, emptyCurriculumScope,
@@ -11,16 +12,8 @@ import {
 
 type FormState = CurriculumScopeSelection & {name:string;version:string;notes:string};
 type DraftRequest = FormState & {status:'draft'};
-const scopeFields=['universityId','campusId','degreeLevelId','majorId','entryYearId'] as const;
-const chartRecord=(value:unknown):value is Curriculum=>{
-  if(!value||typeof value!=='object')return false;
-  const chart=value as Curriculum;
-  return typeof chart.id==='string'&&Boolean(chart.id.trim())&&scopeFields.every(key=>typeof chart[key]==='string'&&Boolean(chart[key].trim()))&&
-    typeof chart.version==='string'&&Boolean(chart.version.trim())&&typeof chart.name==='string'&&
-    (chart.notes===undefined||typeof chart.notes==='string')&&['draft','active','archived'].includes(chart.status);
-};
 const matchesDraft=(value:unknown,expected:DraftRequest):value is Curriculum=>
-  chartRecord(value)&&value.status==='draft'&&sameCurriculumScope(value,expected)&&
+  isCurriculumRecord(value)&&value.status==='draft'&&sameCurriculumScope(value,expected)&&
   value.version===expected.version&&value.name===expected.name&&(value.notes||'')===expected.notes;
 const uncertain='نتیجهٔ ثبت تأیید نشد. پیش از تلاش دوباره، فهرست چارت‌ها را بررسی کن.';
 
@@ -90,7 +83,7 @@ export const NewCurriculumForm: React.FC<{onCreated:(chart:Curriculum)=>void}> =
     setChecking(true);setError('');
     try{
       const answer=await apiRequest<unknown>('/api/curriculum');
-      if(!answer.success||!Array.isArray(answer.data)||!answer.data.every(chartRecord)){
+      if(!answer.success||!Array.isArray(answer.data)||!answer.data.every(isCurriculumRecord)){
         setError('فهرست معتبر دریافت نشد؛ فرم بدون تغییر مانده است.');return;
       }
       const matchingVersion=answer.data.filter(chart=>sameCurriculumScope(chart,expected)&&chart.version===expected.version);
