@@ -115,12 +115,42 @@ type AudienceOption = {
   courses: AudienceCourseOption[];
 };
 
+type DemandAudiencePreview = {cohorts: AudienceOption[]};
+const audienceRecord=(value:unknown):value is Record<string,unknown>=>typeof value==='object'&&value!==null&&!Array.isArray(value);
+const audienceId=(value:unknown):value is string=>typeof value==='string'&&value.trim().length>0;
+const uniqueIds=(values:unknown):values is string[]=>Array.isArray(values)&&values.every(audienceId)&&new Set(values).size===values.length;
+
+/** Before rendering or handing choices to the preparation form, require a coherent full preview. */
+export function readDemandAudiencePreview(value:unknown):DemandAudiencePreview|null {
+  if(!audienceRecord(value)||!Array.isArray(value.cohorts))return null;
+  const seenCohorts=new Set<string>(),seenCharts=new Set<string>();
+  for(const row of value.cohorts){
+    if(!audienceRecord(row)||!audienceId(row.entryYearId)||seenCohorts.has(row.entryYearId)||
+      (row.year!==null&&!Number.isSafeInteger(row.year))||!Array.isArray(row.courses))return null;
+    seenCohorts.add(row.entryYearId);
+    if(row.status==='ambiguous'||row.status==='unavailable'){
+      if(row.chartId!==null||row.chartName!==null||row.chartVersion!==null||row.courseCount!==null||row.courses.length!==0)return null;
+      continue;
+    }
+    if(!audienceId(row.chartId)||seenCharts.has(row.chartId)||typeof row.chartName!=='string'||typeof row.chartVersion!=='string'||
+      row.courseCount!==row.courses.length||row.status!==(row.courses.length?'ready':'no-courses'))return null;
+    seenCharts.add(row.chartId);
+    const seenCourses=new Set<string>();
+    for(const course of row.courses){
+      if(!audienceRecord(course)||!audienceId(course.id)||seenCourses.has(course.id)||
+        typeof course.name!=='string'||typeof course.code!=='string'||!uniqueIds(course.trackIds))return null;
+      seenCourses.add(course.id);
+    }
+  }
+  return value as DemandAudiencePreview;
+}
+
 /** Read-only catalog preview, never a count of eligible people. */
 export function previewDemandAudience(
   scope: DemandAudienceScope, curricula: readonly AudienceChart[], years: readonly EntryYear[],
   assignments: readonly (DemandAssignment & {curriculumId:string})[],
   courses: readonly (AudienceCourse & Pick<Course,'active'>)[], availableTrackIds: ReadonlySet<string>,
-): {cohorts: AudienceOption[]} {
+): DemandAudiencePreview {
   const matching=curricula.filter(c=>c.universityId===scope.universityId&&c.campusId===scope.campusId&&
     c.degreeLevelId===scope.degreeLevelId&&c.majorId===scope.majorId);
   const cohorts:AudienceOption[]=[];

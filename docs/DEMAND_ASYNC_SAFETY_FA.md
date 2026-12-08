@@ -46,3 +46,7 @@ Implementation references: `src/utils/demand-response-context.ts`, `src/componen
 - After that gate, headless Chromium and Playwright tested the real `dist` pages with synthetic data in the same isolated Sandbox. Via `/demo/admin`, a manager opened a draft and switched surveys; via `/demo/student`, the demand button became enabled and its form opened. Both workspaces had no horizontal overflow or `pageerror` at 320, 360, 390, 430, 768, and 1440 px.
 
 Full acceptance still requires the exact source gate, rapid role switches in a browser, offline/error recovery, and valid chart/term updates in an authorized environment. The historical tests did not submit with real accounts, use the university network, test Safari on iPhone, conduct penetration testing, or verify operational database permissions. No live data, VPS, deployment, or other repository was changed.
+
+## Manager cohort comparison recovery
+
+The comparison and multi-cohort preparation pane require a complete, internally coherent cohort preview before exposing chart choices. An invalid successful response is an error, not an empty catalog. The retry requests the current preview only; it does not save a plan or create forms. Cohort and chart identities, declared counts, and course options must agree. These client checks do not replace the server's manager scope and publication checks.

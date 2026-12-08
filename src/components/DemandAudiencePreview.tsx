@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../utils/api';
 import { DemandMultiCohortPreflight } from './DemandMultiCohortPreflight';
-import type { DemandAudienceScope, previewDemandAudience } from '../domain/demand-cohort-charts';
+import { readDemandAudiencePreview, type DemandAudienceScope, type previewDemandAudience } from '../domain/demand-cohort-charts';
 
 type Preview = ReturnType<typeof previewDemandAudience>;
 const labels = {
@@ -22,9 +22,10 @@ export function DemandAudiencePreview({scope,termId='',tracks=[],onCreated}:{sco
     const params=new URLSearchParams({universityId,campusId,degreeLevelId,majorId});
     void (async()=>{
       try{
-        const r=await apiRequest<Preview>('/api/demand/audience-preview?'+params,{signal:controller.signal});
+        const r=await apiRequest<unknown>('/api/demand/audience-preview?'+params,{signal:controller.signal});
         if(controller.signal.aborted)return;
-        setResult(r.success&&r.data?{data:r.data}:{error:r.error||'پیش‌نمایش ورودی‌ها دریافت نشد.'});
+        const data=r.success?readDemandAudiencePreview(r.data):null;
+        setResult(data?{data}:{error:r.success?'پاسخ پیش‌نمایش چارت ورودی‌ها کامل یا معتبر نیست.':r.error||'پیش‌نمایش ورودی‌ها دریافت نشد.'});
       }catch{if(!controller.signal.aborted)setResult({error:'پیش‌نمایش ورودی‌ها دریافت نشد.'});}
     })();
     return ()=>controller.abort();
