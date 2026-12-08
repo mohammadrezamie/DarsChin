@@ -101,7 +101,7 @@ export const StudentDashboard: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [planStatus, setPlanStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const planWritesBlocked = planStatus === 'saving' || loading || refreshingPlanAnalysis || Boolean(loadError);
+  const planWritesBlocked = journeyBusy || planStatus === 'saving' || loading || refreshingPlanAnalysis || Boolean(loadError);
   const planMutationRef = useRef(false);
   const registrationStageOwnerRef = useRef<string | null>(null);
   const evaluationVersionRef = useRef(0);
@@ -233,19 +233,38 @@ export const StudentDashboard: React.FC = () => {
 
   const stageDestination: StudentTab[] = ['offerings', 'passed', 'offerings', 'recommendations', 'registration', 'registration', 'registration'];
   const updateJourney = async (next: number) => {
-    if (journeyBusy || !user || next < 0 || next > 6) return;
+    if (!journeyReady || planWritesBlocked || planMutationRef.current || pendingPlanAnalysisRef.current !== null ||
+        !user || next < 0 || next > 6) return;
+    // Guided progress is stored on the same plan as selected groups and priorities.
+    planMutationRef.current = true;
+    const version = evaluationVersionRef.current;
+    const unconfirmed = () => {
+      if (version !== evaluationVersionRef.current) return;
+      retryPlanAnalysisRef.current = null;
+      setLoadError('نتیجهٔ ثبت مرحله تأیید نشد. مرحلهٔ ذخیره‌شده را دوباره دریافت کنید؛ درخواست ثبت تکرار نمی‌شود.');
+    };
     setJourneyBusy(true);
-    const res = await apiRequest('/api/student/journey', { method: 'PUT', body: JSON.stringify({ step: next }) });
-    setJourneyBusy(false);
-    if (!res.success) { setPlanError(res.error || 'گام جدید ذخیره نشد؛ دوباره تلاش کن.'); return; }
-    setJourneyStep(next);
-    if (next >= 4) setRegistrationStage(initialRegistrationStage(next, wishlistCourseIds.length));
-    navigateWorkspace(stageDestination[next]);
-    if (next === 6) {
-      // نمایش همان صف ثبت مشترک، نه یک صفحهٔ جدا.
-      requestAnimationFrame(() => {
-        document.getElementById('registration-queue-list')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    setPlanStatus('idle');
+    setPlanError(null);
+    try {
+      const res = await apiRequest<{ step: number }>('/api/student/journey', {
+        method: 'PUT', body: JSON.stringify({ step: next }),
       });
+      if (version !== evaluationVersionRef.current) return;
+      if (!res.success || res.data?.step !== next) { unconfirmed(); return; }
+      setJourneyStep(next);
+      if (next >= 4) setRegistrationStage(initialRegistrationStage(next, wishlistCourseIds.length));
+      navigateWorkspace(stageDestination[next]);
+      if (next === 6) {
+        requestAnimationFrame(() => {
+          document.getElementById('registration-queue-list')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        });
+      }
+    } catch {
+      unconfirmed();
+    } finally {
+      planMutationRef.current = false;
+      setJourneyBusy(false);
     }
   };
 
@@ -879,7 +898,7 @@ export const StudentDashboard: React.FC = () => {
       </div>
 
       {journeyReady && (
-        <StudentJourneyStepper step={journeyStep} busy={journeyBusy} hasProfile={!!profile}
+        <StudentJourneyStepper step={journeyStep} busy={journeyBusy} blocked={planWritesBlocked} hasProfile={!!profile}
           hasCurriculum={!!curriculumId} academicLimits={academicLimits} profile={profile}
           wishlistCount={wishlistCourseIds.length}
           selectedGroupCount={currentPrimaryCoverage(wishlistCourseIds, selectedOfferingIds, evaluations).ready}

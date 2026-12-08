@@ -2113,6 +2113,66 @@ try{
   await addHistory.waitFor();
   assert.deepEqual((await api(first.token,historyPath)).passedCourses,[]);
   pass('Academic history distinguishes unavailable, stale and confirmed records without repeating a write');
+  stage='guided step only advances after a matching save receipt';
+  const journeyPath='/api/student/journey';
+  await api(first.token,journeyPath,200,'PUT',{step:6});
+  const peersJourney=(await api(second.token,'/api/student/plan')).journeyStep;
+  const journeyPage=first.page;
+  await journeyPage.goto(origin+'/dashboard?tab=schedule');
+  const stepper=journeyPage.getByRole('region',{name:'مسیر گام‌به‌گام آماده‌سازی انتخاب واحد'});
+  const stepSix=stepper.getByRole('button',{name:'مرحلهٔ ۶: اولویت استاد و جایگزین‌ها',exact:true});
+  const stepSeven=stepper.getByRole('button',{name:'مرحلهٔ ۷: صف ثبت مشترک',exact:true});
+  const stepPattern='**'+journeyPath;
+  const reads=[];
+  journeyPage.on('request',observePlan);
+  function observePlan(request){
+    if(new URL(request.url()).pathname==='/api/student/plan')reads.push(request.method());
+  }
+  let journeyWrites=0, releaseJourney=()=>{};
+  const heldJourney=new Promise(resolve=>{releaseJourney=resolve;});
+  const breakReceipt=async route=>{
+    journeyWrites++;
+    await heldJourney;
+    const saved=await route.fetch();
+    assert.equal(saved.status(),200);
+    assert.deepEqual((await saved.json()).data,{step:5});
+    await route.fulfill({response:saved,json:{success:true,data:{step:4}}});
+  };
+  await journeyPage.route(stepPattern,breakReceipt);
+  try{
+    await stepSeven.waitFor();
+    assert.equal(await stepSeven.getAttribute('aria-current'),'step');
+    const requestedStep=journeyPage.waitForRequest(request=>new URL(request.url()).pathname===journeyPath&&request.method()==='PUT',{timeout:5000});
+    await stepSix.click();
+    await requestedStep;
+    assert.equal(await stepSix.isDisabled(),true);
+    await stepSix.dispatchEvent('click');
+    releaseJourney();
+    const recovery=journeyPage.getByRole('alert').filter({hasText:'نتیجهٔ ثبت مرحله تأیید نشد'});
+    await recovery.waitFor({timeout:5000});
+    assert.equal(await stepSeven.getAttribute('aria-current'),'step');
+    assert.equal(await stepSix.isDisabled(),true);
+    assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'schedule');
+    assert.equal((await api(first.token,'/api/student/plan')).journeyStep,5);
+    assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);
+    reads.length=0;
+    await recovery.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+    await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۶: اولویت استاد و جایگزین‌ها"][aria-current="step"]')!==null);
+    assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'schedule');
+    assert.deepEqual(reads,['GET']);
+    assert.equal(journeyWrites,1,'Recovery must never resubmit a guided step.');
+  }finally{
+    releaseJourney();
+    await journeyPage.unroute(stepPattern,breakReceipt);
+    journeyPage.off('request',observePlan);
+  }
+  const verifiedStep=stepper.getByRole('button',{name:'مرحلهٔ ۵: انتخاب درس‌ها',exact:true});
+  await verifiedStep.click();
+  await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۵: انتخاب درس‌ها"][aria-current="step"]')!==null);
+  assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'registration');
+  assert.equal((await api(first.token,'/api/student/plan')).journeyStep,4);
+  assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);
+  pass('Guided step keeps the prior view on a mismatched success receipt and recovers the committed step without a second write');
   stage='smart scheduler respects a strict one-day cap without saving a plan';
   const planPath='/api/student/plan';
   const previousPlans=await Promise.all([first,second].map(s=>api(s.token,planPath)));

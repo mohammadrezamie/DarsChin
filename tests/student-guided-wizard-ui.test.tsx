@@ -55,10 +55,18 @@ describe('guided seven-step student workflow', () => {
     const dash = source('src/components/StudentDashboard.tsx');
     expect(dash).toContain("journeyStep === 0 || journeyStep === 2");
     expect(dash).toContain('جدول گروه‌ها و انتخاب نهایی در مراحل بعد');
-    expect(dash).toContain("apiRequest('/api/student/journey'");
+    expect(dash).toContain("apiRequest<{ step: number }>('/api/student/journey'");
     expect(dash).toContain("apiRequest('/api/student/wishlist'");
     expect(source('src/demo/mock-api.ts')).toContain("path === '/api/student/wishlist/catalog'");
     expect(source('src/demo/mock-api.ts')).toContain("path === '/api/student/journey'");
+  });
+
+  it('disables progress during read recovery without saying that a save is pending', () => {
+    const html = wizard(3, { blocked: true });
+    const tags = html.split('<button').slice(1).map(part => part.split('>')[0]);
+    expect(tags).toHaveLength(9);
+    expect(tags.every(tag => tag.includes('disabled=""'))).toBe(true);
+    expect(html).not.toContain('در حال ذخیره');
   });
 
   it('maintains a distinct history for previous failures and successes', () => {

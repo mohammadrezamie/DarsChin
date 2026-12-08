@@ -15,6 +15,7 @@ export const STUDENT_JOURNEY_STEPS = [
 interface Props {
   step: number;
   busy: boolean;
+  blocked?: boolean;
   hasProfile: boolean;
   hasCurriculum: boolean;
   academicLimits: AcademicLimitInfo | null;
@@ -26,7 +27,7 @@ interface Props {
 }
 
 export const StudentJourneyStepper: React.FC<Props> = ({
-  step, busy, hasProfile, hasCurriculum, academicLimits, profile, wishlistCount, selectedGroupCount = 0,
+  step, busy, blocked = busy, hasProfile, hasCurriculum, academicLimits, profile, wishlistCount, selectedGroupCount = 0,
   onOpenProfile, onStep,
 }) => {
   const current = STUDENT_JOURNEY_STEPS[Math.min(6, Math.max(0, step))];
@@ -50,7 +51,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
       </div>
       <div className="mt-3 grid grid-cols-7 gap-1.5" aria-label="پیشرفت مراحل">
         {STUDENT_JOURNEY_STEPS.map((item, index) => (
-          <button key={item.title} type="button" disabled={busy || index > step}
+          <button key={item.title} type="button" disabled={blocked || index > step}
             onClick={() => onStep(index)} title={item.title}
             aria-label={'مرحلهٔ ' + (index + 1).toLocaleString('fa-IR') + ': ' + item.title}
             aria-current={index === step ? 'step' : undefined}
@@ -88,7 +89,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
           className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
           <BookOpen className="h-4 w-4" aria-hidden="true" /> {hasProfile ? 'اصلاح پرونده' : 'تکمیل پروندهٔ تحصیلی'}
         </button>}
-        {step < 6 ? <button type="button" disabled={busy || (step === 0 && (!hasProfile || !hasCurriculum)) || (step === 2 && !academicLimits) || (step === 4 && wishlistCount === 0) || (step === 5 && selectedGroupCount === 0)}
+        {step < 6 ? <button type="button" disabled={blocked || (step === 0 && (!hasProfile || !hasCurriculum)) || (step === 2 && !academicLimits) || (step === 4 && wishlistCount === 0) || (step === 5 && selectedGroupCount === 0)}
           onClick={() => onStep(step + 1)}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl dc-primary-action px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50">
           {busy ? 'در حال ذخیره…' : step === 0 ? 'پرونده‌ام را بررسی و تأیید کردم' :
@@ -98,7 +99,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
         </button> : <p className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
           <CheckCircle2 className="h-5 w-5" /> همهٔ بخش‌ها را مرور کردی. برنامهٔ نهایی همچنان باید با قوانین و اطلاعات واقعی بررسی شود.
         </p>}
-        {step > 0 && <button type="button" disabled={busy} onClick={() => onStep(step - 1)}
+        {step > 0 && <button type="button" disabled={blocked} onClick={() => onStep(step - 1)}
           className="min-h-11 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
           مرحلهٔ قبل
         </button>}
