@@ -90,3 +90,7 @@ Creating an independent survey sends one POST. A receipt must identify a new, un
 ### Verify multi-cohort group status from a separate read
 
 Send one lifecycle write for the selected saved group. Then fetch that group again and verify the same unique cohort and form IDs, with a coherent status across all forms. A write acknowledgement does not prove publication or closure. A failed or inconsistent read hides lifecycle controls and offers a read-only retry; it never replays the write. If the read confirms a different state, show that state rather than a success notice.
+
+### Confirm the saved plan is linked to the newly materialized group
+
+Creating all cohort drafts sends one POST for the selected saved revision. Before enabling lifecycle actions, re-read the scoped plan list and confirm the same plan, choices, next revision and linked group; then re-read the linked group and check every expected cohort. If the original unchanged revision is still unlinked, the editor stays open for a deliberate new attempt. Unavailable or inconsistent receipts keep the selections, block further creation and offer a retry that only reads.

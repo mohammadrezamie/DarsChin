@@ -619,17 +619,51 @@ try{
   assert.equal(await createGroupButton.isEnabled(),false,'Unsaved title must block group creation');
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Synthetic saved cohort plan');
   assert.equal(await createGroupButton.isEnabled(),true);
-  stage='atomically materialize the saved plan';
-  const createdPromise=admin.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/create-group'));
-  await createGroupButton.click();
-  const created=await createdPromise;
-  assert.equal(created.status(),201);
-  const groupCreateResponse=(await created.json()).data;
-  assert.equal(groupCreateResponse.status,'DRAFT');assert.equal(groupCreateResponse.surveys.length,2);
-  const groupId=groupCreateResponse.id;
-  stage='keep the group editor open after creation';
+  stage='a group create acknowledgement alone cannot replace the saved plan';
+  const createGroupPath='/api/demand/multi-cohort-drafts/'+savedPlan.id+'/create-group';
+  const createGroupRoute=origin+createGroupPath;
+  const draftListMatch=url=>url.origin===origin&&url.pathname==='/api/demand/multi-cohort-drafts';
   const openGroup=preflight.getByRole('button',{name:'بازکردن همهٔ ورودی‌ها برای دانشجویان',exact:true});
+  const retryCreatedGroup=preflight.getByRole('button',{name:'بررسی دوباره ساخت گروه فرم‌ها',exact:true});
+  let groupCreates=0;
+  const detectGroupCreate=r=>{if(r.url()===createGroupRoute&&r.method()==='POST')groupCreates++;};
+  admin.on('request',detectGroupCreate);
+  await admin.route(createGroupRoute,route=>route.fulfill({status:201,json:{success:true,data:{
+    id:'synthetic-unpersisted-group',revision:revisedPlan.revision+1,title:revisedPlan.title,status:'DRAFT',
+    surveys:revisedPlan.cohorts.map((c,index)=>({id:'synthetic-unpersisted-survey-'+index,entryYearId:c.entryYearId,title:'Synthetic cohort',status:'DRAFT',courseCount:c.courseIds.length})),
+  }}}),{times:1});
+  await createGroupButton.click();
+  await preflight.getByText('فهرست تازه نشان می‌دهد برای این نسخه از طرح هنوز گروهی ساخته نشده است.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await openGroup.count(),0);
+  assert.equal(await createGroupButton.isEnabled(),true);
+  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'7');
+  assert.equal(groupCreates,1);
+  assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
+  pass('A group creation acknowledgement cannot expose lifecycle actions for an unlinked group');
+
+  stage='recover materialization without repeating a group creation write';
+  let groupCreateResponse;
+  await admin.route(createGroupRoute,async route=>{
+    const realWrite=await route.fetch();
+    assert.equal(realWrite.status(),201);
+    groupCreateResponse=(await realWrite.json()).data;
+    await route.fulfill({status:503,json:{success:false,error:'Synthetic lost group creation response'}});
+  },{times:1});
+  await admin.route(draftListMatch,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic saved draft verification unavailable'}}),{times:1});
+  await createGroupButton.click();
+  await retryCreatedGroup.waitFor({timeout:4000});
+  assert.equal(await createGroupButton.isDisabled(),true);
+  assert.equal(await openGroup.count(),0);
+  assert.equal(groupCreates,2);
+  assert.equal(groupCreateResponse.status,'DRAFT');
+  assert.equal(groupCreateResponse.surveys.length,2);
+  const groupId=groupCreateResponse.id;
+  await retryCreatedGroup.click();
   await openGroup.waitFor({timeout:4000});
+  assert.equal(groupCreates,2);
+  assert.equal(await retryCreatedGroup.count(),0);
+  admin.off('request',detectGroupCreate);
+  pass('A lost group creation response restores its linked drafts without repeating the write');
   stage='group member cannot independently open';
   await api(manager.token,'/api/demand/surveys/'+groupCreateResponse.surveys[0].id+'/status',409,'PUT',{status:'OPEN'});
   const groupPath='/api/demand/multi-cohort-groups/'+groupId;
