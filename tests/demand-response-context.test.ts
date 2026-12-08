@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { hasUnsavedDemandResponse, isDemandResponseForContext } from '../src/utils/demand-response-context';
+import { demandResponseReceiptMatches, hasUnsavedDemandResponse, isDemandResponseForContext } from '../src/utils/demand-response-context';
 import { createRequestEpoch } from '../src/utils/request-epoch';
 import { demandDetailKey } from '../src/utils/demand-detail-context';
 
@@ -105,5 +105,27 @@ describe('student demand draft changes', () => {
     expect(hasUnsavedDemandResponse(reordered,saved)).toBe(false);
     expect(hasUnsavedDemandResponse({...reordered,courseIds:['math']},saved)).toBe(true);
     expect(hasUnsavedDemandResponse({...reordered,answers:{...reordered.answers,pick:['Later']}},saved)).toBe(true);
+  });
+});
+
+describe('student save receipt', () => {
+  const receipt = {...response, anticipatedGraduation:'NO' as const,
+    answers:{time:['Morning','Later'],note:'Text'}};
+  const submitted = {...receipt, studentNumber:' ۱۴۰٣۱٢٣۴۵٦ ',
+    courseIds:['math','circuits'],answers:{note:'Text',time:['Later','Morning']}};
+
+  it('accepts canonical digits and order-independent selections', () => {
+    expect(demandResponseReceiptMatches(submitted,receipt)).toBe(true);
+    expect(demandResponseReceiptMatches(submitted,{...receipt,studentNumber:'۱۴۰۳۱۲۳۴۵۶'})).toBe(false);
+  });
+
+  it('rejects every changed field independently even if the form identity still matches', () => {
+    for(const stale of [
+      {...receipt,studentNumber:'1403123457'},
+      {...receipt,anticipatedGraduation:'YES' as const},
+      {...receipt,courseIds:['math']},
+      {...receipt,answers:{...receipt.answers,time:['Morning']}},
+      {...receipt,answers:{...receipt.answers,note:'Old text'}},
+    ]) expect(demandResponseReceiptMatches(submitted,stale)).toBe(false);
   });
 });
