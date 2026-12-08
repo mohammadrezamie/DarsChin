@@ -75,6 +75,14 @@ describe('موتور ساخت برنامهٔ واقعی ۲ تا ۵ روزه',()=
     ]});
     expect(collision.options).toEqual([]);
   });
+  it('discards an exam overlap across calendars while retaining a back-to-back alternative', () => {
+    const result = suggestSmartSchedules({...base, evaluations:[
+      mk('math-a','math','شنبه','08:00','10:00','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰'),
+      mk('physics-overlap','physics','یکشنبه','09:00','11:00','2026-04-10 10:00 - 12:00'),
+      mk('physics-adjacent','physics','یکشنبه','09:00','11:00','2026-04-10T10:30'),
+    ]});
+    expect(result.options.map(option => option.offeringIds)).toEqual([['math-a','physics-adjacent']]);
+  });
   it('updates gaps when classes are inserted before, after or between existing classes', () => {
     const rows = [
       mk('a', 'a', 'شنبه', '09:00', '10:00'),

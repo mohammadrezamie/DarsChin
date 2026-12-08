@@ -71,6 +71,15 @@ describe('planner UI and API must agree about real scheduling conflicts',()=>{
     expect(invalidRange).not.toContain('تداخل دقیق زمان امتحان');
   });
 
+  it('shows a confirmed exam clash, not a same-day advisory, for overlapping published windows', () => {
+    const first = offering('a', 'a', { examDate: '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰' });
+    const second = offering('b', 'b', { dayOfWeek: 'یکشنبه', examDate: '2026-04-10 10:00 - 11:00' });
+    const result = html([first, second]);
+    expect(result).toContain('تداخل دقیق زمان امتحان');
+    expect(result).not.toContain('همزمانی روز امتحان');
+    const adjacent = html([first, {...second, examDate: '2026-04-10 10:30 - 11:00'}]);
+    expect(adjacent).not.toContain('تداخل دقیق زمان امتحان');
+  });
   it('does not invent conflicts for unannounced classes or back-to-back lessons',()=>{
     const rows=[
       offering('a','a',{dayOfWeek:'شنبه',startTime:'09:00',endTime:'10:00',examDate:undefined}),
