@@ -46,6 +46,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [operationError, setOperationError] = useState('');
   const [chartSearch,setChartSearch]=useState('');
+  const [chartListError,setChartListError]=useState('');
+  const [chartListPending,setChartListPending]=useState(true);
+  const chartListRequest=useRef(0);
+  const chartListChanges=useRef(0);
+
   const [publishing, setPublishing] = useState(false);
   const [publishNotice, setPublishNotice] = useState('');
   const [publishedAway,setPublishedAway]=useState<Curriculum|null>(null);
@@ -134,20 +139,48 @@ export const AdminCurriculumBuilder: React.FC = () => {
     setOperationError('');
   }
 
+  const updateStoredCharts=(update:(charts:Curriculum[])=>Curriculum[])=>{
+    chartListChanges.current++;
+    setCurricula(update);
+  };
+  const reloadChartList = async () => {
+    const request=++chartListRequest.current;
+    const change=chartListChanges.current;
+    setChartListError('');
+    setChartListPending(true);
+    try {
+      const response=await apiRequest<unknown>('/api/curriculum');
+      if(request!==chartListRequest.current)return;
+      if(change!==chartListChanges.current){
+        setChartListError('چارت‌ها هنگام دریافت فهرست تغییر کردند؛ برای دیدن فهرست تازه دوباره بررسی کن.');
+        return;
+      }
+      if(response.success&&Array.isArray(response.data)&&response.data.every(isCurriculumRecord)&&
+        new Set(response.data.map(chart=>chart.id)).size===response.data.length){
+        setCurricula(response.data);
+      }else{
+        setChartListError(response.success?'پاسخ فهرست چارت‌ها کامل یا معتبر نیست.':response.error||'فهرست چارت‌ها دریافت نشد.');
+      }
+    }catch{
+      if(request===chartListRequest.current)setChartListError('ارتباط برای دریافت فهرست چارت‌ها برقرار نشد.');
+    }finally{
+      if(request===chartListRequest.current)setChartListPending(false);
+    }
+  };
+
   const fetchData = async () => {
     setLoading(true);
-    const [currRes, majRes, yearRes, trkRes, crsRes] = await Promise.all([
-      apiRequest('/api/curriculum'),
+    const [,majRes,yearRes,trkRes,crsRes] = await Promise.all([
+      reloadChartList(),
       apiRequest('/api/academic/majors'),
       apiRequest('/api/academic/entry-years'),
       apiRequest('/api/academic/tracks'),
       apiRequest('/api/academic/courses')
     ]);
-    if (currRes.success) setCurricula(currRes.data);
-    if (majRes.success) setMajors(majRes.data);
-    if (yearRes.success) setEntryYears(yearRes.data);
-    if (trkRes.success) setTracks(trkRes.data);
-    if (crsRes.success) setCourses(crsRes.data);
+    if(majRes.success&&Array.isArray(majRes.data))setMajors(majRes.data);
+    if(yearRes.success&&Array.isArray(yearRes.data))setEntryYears(yearRes.data);
+    if(trkRes.success&&Array.isArray(trkRes.data))setTracks(trkRes.data);
+    if(crsRes.success&&Array.isArray(crsRes.data))setCourses(crsRes.data);
     setLoading(false);
   };
 
@@ -211,7 +244,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
         if(sameSelection())setPublishNotice(uncertain);
         return;
       }
-      setCurricula(prev=>prev.map(c=>c.id===id?published:c));
+      updateStoredCharts(prev=>prev.map(c=>c.id===id?published:c));
       setCurriculumFull(prev=>prev?.curriculum.id===id?{...prev,curriculum:published}:prev);
       if(sameSelection())setPublishNotice('چارت با موفقیت فعال شد.');
       else setPublishedAway(published);
@@ -250,7 +283,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
         recover(result.success?'نتیجهٔ ساخت پیش‌نویس تأیید نشد.':result.error||'ساخت چارت جدید تأیید نشد.');
         return;
       }
-      setCurricula(old=>old.some(chart=>chart.id===draft.id)?old:[...old,draft]);
+      updateStoredCharts(old=>old.some(chart=>chart.id===draft.id)?old:[...old,draft]);
       if(sameSelection()){
         selectChart(draft.id);
         setCloneOpen(false);
@@ -275,7 +308,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
       }
       const candidates=result.data.filter(chart=>sameCurriculumScope(chart,expected.scope)&&chart.version===expected.version);
       if(candidates.length===1&&matchesCloneDestination(candidates[0],expected)){
-        setCurricula(old=>old.some(chart=>chart.id===candidates[0].id)?old:[...old,candidates[0]]);
+        updateStoredCharts(old=>old.some(chart=>chart.id===candidates[0].id)?old:[...old,candidates[0]]);
         setRecoveredClone(candidates[0]);
       }else if(candidates.length){
         setCloneFeedback('نسخهٔ مقصد پیدا شد اما پیش‌نویس مطابق یکتا نیست؛ کپی انجام نمی‌شود.');
@@ -402,7 +435,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
   return (
     <div dir="rtl" className="darschin-page space-y-4">
       {canManageChart&&<NewCurriculumForm onCreated={(chart) => {
-        setCurricula(prev => [...prev, chart]);
+        updateStoredCharts(prev => [...prev, chart]);
         selectChart(chart.id);
         void fetchData();
       }} />}
@@ -434,7 +467,14 @@ export const AdminCurriculumBuilder: React.FC = () => {
                 {curricula.find(chart=>chart.id===selectedCurriculumId)?.name||'چارت انتخابی'} (انتخاب فعلی)
               </option>}
           </select>
-          {!matchingCharts.length&&<p className="mt-2 text-xs text-amber-800 dark:text-amber-200">
+          {chartListPending&&<p role="status" className="mt-2 text-xs">در حال دریافت فهرست چارت‌ها…</p>}
+          {chartListError&&<div className="mt-2 rounded-xl border border-rose-300 p-3 text-xs dark:border-rose-800">
+            <p role="alert">{chartListError}</p>
+            {curricula.length>0&&<p className="mt-1">آخرین فهرست دریافت‌شده بدون تغییر نمایش داده می‌شود.</p>}
+            <button type="button" onClick={()=>void reloadChartList()}
+              className="mt-2 min-h-11 rounded-lg border px-3 font-bold">دریافت دوبارهٔ فهرست چارت‌ها</button>
+          </div>}
+          {!chartListPending&&!chartListError&&!matchingCharts.length&&<p className="mt-2 text-xs text-amber-800 dark:text-amber-200">
             نتیجه‌ای برای جستجوی فعلی نبود؛ عبارت را تغییر بده.
           </p>}
         </div>
@@ -544,7 +584,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
           {selectedChart&&canManageChart&&<CurriculumVersionControls key={selectedChart.id+':'+selectedChart.version+':'+selectedChart.status}
             chart={selectedChart} charts={curricula} hasCourses={!!curriculumFull.courses?.length} demo={isDemo}
             onReplaced={(next,previousId)=>{
-              setCurricula(old=>old.map(row=>row.id===next.id?next:row.id===previousId?{...row,status:'archived'}:row));
+              updateStoredCharts(old=>old.map(row=>row.id===next.id?next:row.id===previousId?{...row,status:'archived'}:row));
               setCurriculumFull((old:any)=>old?.curriculum?.id===next.id?{...old,curriculum:next}:old);
             }}/>}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

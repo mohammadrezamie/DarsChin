@@ -3026,6 +3026,38 @@ try{
     pass('An incorrect clone receipt preserves the source and offers the exact destination draft without replaying the copy');
   }
 
+  {
+    stage='a failed curriculum list retries without inventing an empty result or replaying writes';
+    const listRoute=url=>url.origin===origin&&url.pathname==='/api/curriculum';
+    let listReads=0,listWrites=0;
+    await chartPage.route(listRoute,async route=>{
+      if(route.request().method()!=='GET'){listWrites++;return route.abort();}
+      listReads++;
+      if(listReads===1)return route.fulfill({status:503,json:{success:false,error:'Synthetic chart list unavailable'}});
+      if(listReads===2)return route.fulfill({status:200,json:{success:true,data:{notAChartList:true}}});
+      return route.continue();
+    });
+    await chartPage.goto(origin+'/admin?tab=curricula');
+    const chartFilter=chartPage.locator('#chart-filter');
+    const reloadCharts=chartPage.getByRole('button',{name:'دریافت دوبارهٔ فهرست چارت‌ها',exact:true});
+    await reloadCharts.waitFor({timeout:5000});
+    assert.equal(await chartPage.getByText('نتیجه‌ای برای جستجوی فعلی نبود؛ عبارت را تغییر بده.',{exact:true}).count(),0);
+    await chartFilter.fill(chartB.name);
+    await reloadCharts.click();
+    await chartPage.getByText('پاسخ فهرست چارت‌ها کامل یا معتبر نیست.',{exact:true}).waitFor();
+    assert.equal(await chartFilter.inputValue(),chartB.name);
+    assert.equal(await chartPage.locator('#chart-selection').locator('option[value="'+chartB.id+'"]').count(),0);
+    await reloadCharts.click();
+    await chartPage.locator('#chart-selection').selectOption(chartB.id);
+    await chartPage.getByRole('region',{name:'وضعیت انتشار چارت',exact:true})
+      .getByText(chartB.name,{exact:false}).first().waitFor();
+    assert.equal(await chartFilter.inputValue(),chartB.name);
+    assert.equal(listReads,3);
+    assert.equal(listWrites,0);
+    await chartPage.unroute(listRoute);
+    pass('Failed and malformed curriculum lists offer read-only retry while preserving the manager search and exact chart selection');
+  }
+
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
