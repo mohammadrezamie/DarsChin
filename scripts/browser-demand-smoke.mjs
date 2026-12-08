@@ -2914,6 +2914,64 @@ try{
   assert.equal(await chartPage.getByRole('region',{name:'تکثیر چارت یا ایجاد نسخه جدید',exact:true}).count(),1);
   pass('Workspace readers can inspect active charts without exposing draft or lifecycle controls');
 
+  {
+    stage='ambiguous draft creation preserves the form and recovers by reading';
+    await chartPage.getByRole('button',{name:'چارت جدید',exact:true}).click();
+    const createForm=chartPage.locator('form').filter({has:chartPage.getByRole('button',{name:'ساخت پیش‌نویس برای این رشته و ورودی',exact:true})});
+    const scopes=createForm.locator('fieldset').first().getByRole('combobox');
+    for(const [index,value] of [chart.universityId,chart.campusId,chart.degreeLevelId,chart.majorId,chart.entryYearId].entries())
+      await scopes.nth(index).selectOption(value);
+    const title=createForm.getByPlaceholder('مثلاً کارشناسی مهندسی برق ـ ورودی ۱۴۰۳',{exact:true});
+    const version=createForm.getByPlaceholder('مثلاً 1403-v1',{exact:true});
+    const notes=createForm.getByPlaceholder('شماره مصوبه و توضیح تغییر نسخه',{exact:true});
+    await title.fill('Synthetic exact draft receipt');
+    await version.fill('qa-exact-draft-receipt');
+    await notes.fill('Synthetic receipt recovery note');
+    const saveDraft=createForm.getByRole('button',{name:'ساخت پیش‌نویس برای این رشته و ورودی',exact:true});
+    const listPath='/api/curriculum';
+    const creationRoute=url=>url.origin===origin&&url.pathname===listPath;
+    let storedDraftId,creationWrites=0,verificationReads=0;
+    await chartPage.route(creationRoute,async route=>{
+      if(route.request().method()==='GET'){
+        verificationReads++;
+        if(verificationReads===1)return route.fulfill({status:200,json:{success:true,data:{}}});
+        return route.continue();
+      }
+      assert.equal(route.request().method(),'POST');
+      creationWrites++;
+      const response=await route.fetch();
+      assert.equal(response.status(),200);
+      const payload=await response.json();
+      storedDraftId=payload.data.id;
+      await route.fulfill({response,json:{...payload,data:{...payload.data,id:chart.id,status:'active'}}});
+    });
+    const selectedBefore=await chartSelect.inputValue();
+    await saveDraft.click();
+    const recover=createForm.getByRole('button',{name:'بررسی فهرست چارت‌ها',exact:true});
+    await recover.waitFor({timeout:5000});
+    assert.equal(await title.inputValue(),'Synthetic exact draft receipt');
+    assert.equal(await version.inputValue(),'qa-exact-draft-receipt');
+    assert.equal(await notes.inputValue(),'Synthetic receipt recovery note');
+    assert.equal(await chartSelect.inputValue(),selectedBefore);
+    assert.equal(await saveDraft.isDisabled(),true);
+    assert.equal(creationWrites,1);
+    assert.equal(verificationReads,0);
+    await recover.click();
+    await createForm.getByText('فهرست معتبر دریافت نشد؛ فرم بدون تغییر مانده است.',{exact:true}).waitFor();
+    assert.equal(await title.inputValue(),'Synthetic exact draft receipt');
+    assert.equal(await chartSelect.inputValue(),selectedBefore);
+    assert.equal(creationWrites,1);
+    assert.equal(verificationReads,1);
+    await recover.click();
+    await chartPage.getByRole('region',{name:'وضعیت انتشار چارت',exact:true})
+      .getByText('Synthetic exact draft receipt',{exact:false}).first().waitFor();
+    assert.equal(await chartSelect.inputValue(),storedDraftId);
+    assert.equal(creationWrites,1);
+    assert(verificationReads>=2);
+    assert.equal((await api(chartAdmin.token,listPath+'/'+storedDraftId+'/full')).curriculum.status,'draft');
+    await chartPage.unroute(creationRoute);
+    pass('An incorrect creation receipt preserves all inputs until a read confirms the exact draft; it never replays creation');
+  }
 
   assert.equal(report.pageErrorCount,0);
   report.success=true;
