@@ -275,7 +275,7 @@ export const DemoAuthProvider: React.FC<{ role: 'student' | 'admin'; children: R
     createdAt: '2026-01-01T00:00:00.000Z',
     roles: role === 'admin' ? ['student', 'admin', 'super-admin'] : ['student'],
     permissions: role === 'admin'
-      ? ['admin.panel.access', 'academic-policy.manage', 'system.settings.manage', 'student-management.read',
+      ? ['admin.panel.access', 'academic-policy.manage', 'system.settings.manage', 'student-management.read', 'prerequisite.manage',
         'support.manage', 'course.create', 'course.update', 'course.delete', 'backup.manage', 'import.manage']
       : [],
   };

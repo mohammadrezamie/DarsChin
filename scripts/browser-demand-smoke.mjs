@@ -231,7 +231,8 @@ try{
       demandScopes:[{campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId}]},
   ];
   const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage','system.settings.manage','prerequisite.manage']};
-  for(const account of [...accounts,chartAdminFixture]){
+  const chartOnlyFixture={id:'browser-chart-only',mobile:'09999999997',name:'Synthetic chart-only manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage']};
+  for(const account of [...accounts,chartAdminFixture,chartOnlyFixture]){
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
     data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
   }
@@ -2834,6 +2835,24 @@ try{
     curriculumId:chartB.id,targetCourseId:courseId,relationshipType:'COREQUISITE',trackId,
     expression:{type:'COURSE',courseId:requiredId},
   });
+  stage='chart-only managers can read rules without edit controls';
+  const chartOnly=await login(chartOnlyFixture,'/admin?tab=curricula');
+  const chartOnlyPage=chartOnly.page;
+  await chartOnlyPage.goto(origin+'/admin?tab=curricula');
+  await chartOnlyPage.locator('#chart-selection').selectOption(chartB.id);
+  await chartOnlyPage.getByRole('heading',{name:'افزودن درس به چارت',exact:true}).waitFor();
+  await chartOnlyPage.getByRole('button',{name:mode==='mobile'
+    ? 'نمایش پیش‌نیاز و هم‌نیاز' : /^نمایش پیش‌نیاز و هم‌نیاز،/}).first().click({timeout:5000});
+  const readOnlyRules=chartOnlyPage.getByRole('region',{name:'قوانین درس',exact:true});
+  await readOnlyRules.getByText('برای ویرایش پیش‌نیازها و هم‌نیازها دسترسی جداگانه لازم است.',{exact:true}).waitFor();
+  await readOnlyRules.getByText(plannerCourseName,{exact:true}).waitFor();
+  await readOnlyRules.getByText('فقط گرایش: Synthetic survey track',{exact:true}).waitFor();
+  assert.equal(await readOnlyRules.getByRole('button',{name:/حذف|ثبت قانون/}).count(),0);
+  assert.equal(await readOnlyRules.getByRole('heading',{name:'افزودن قانون جدید'}).count(),0);
+  await chartOnlyPage.context().close();
+  pass('Chart-only managers can read both rule scopes and keep course assignment controls');
+
+  stage='draft rule deletion asks about the exact chart and scope';
   await chartSelect.selectOption(chartB.id);
   await chooseCourse().click();
   const deleteShared=ruleEditor.getByRole('button',{name:/حذف .*مشترک برای همهٔ گرایش‌ها/});
