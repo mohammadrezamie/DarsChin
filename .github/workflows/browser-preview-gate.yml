@@ -14,6 +14,7 @@ on:
       - "bun.lock"
       - "scripts/build-pages-preview.mjs"
       - "scripts/browser-preview-smoke.mjs"
+      - "scripts/configure-browser-apt.sh"
       - ".github/workflows/browser-preview-gate.yml"
   workflow_dispatch:
 
