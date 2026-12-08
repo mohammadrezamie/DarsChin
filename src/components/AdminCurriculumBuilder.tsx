@@ -47,6 +47,8 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [cloneRules,setCloneRules]=useState(true);
   const [cloning,setCloning]=useState(false);
   const [cloneFeedback,setCloneFeedback]=useState('');
+  const [completedClone,setCompletedClone]=useState<Curriculum|null>(null);
+  const clonePending=useRef(false);
   const [selectedCurriculumId, setSelectedCurriculumId] = useState<string | null>(null);
   const detailsRequestRef = useRef(0);
   const selectedChartRef = useRef<string | null>(null);
@@ -178,9 +180,12 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handleClone = async () => {
     const source=selectedChart;
-    if(!source||!cloneYear||!cloneVersion.trim()||!cloneName.trim()||cloning)return;
+    if(!source||!cloneYear||!cloneVersion.trim()||!cloneName.trim()||clonePending.current)return;
     if(!window.confirm('چارت تازه صرفاً پیش‌نویس مستقل است. دروس و روابط انتخاب‌شده از چارت مبدأ کپی شوند؟'))return;
-    setCloning(true);setCloneFeedback('');
+    const revision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===source.id&&chartSelectionRevision.current===revision;
+    clonePending.current=true;
+    setCloning(true);setCloneFeedback('');setCompletedClone(null);
     try {
       const result=await apiRequest<{curriculum:Curriculum;copiedCourses:number;copiedRules:number}>(
         '/api/curriculum/'+encodeURIComponent(source.id)+'/clone',{
@@ -190,16 +195,21 @@ export const AdminCurriculumBuilder: React.FC = () => {
           }),
         });
       if(!result.success||!result.data?.curriculum) {
-        setCloneFeedback(result.error||'ساخت چارت جدید موفق نبود.');return;
+        if(sameSelection())setCloneFeedback(result.error||'ساخت چارت جدید موفق نبود.');
+        return;
       }
       const draft=result.data.curriculum;
-      setCurricula(old=>[...old,draft]);
-      selectChart(draft.id);
-      setCloneOpen(false);
-      setCloneFeedback('');
-      await fetchData();
-    } catch {setCloneFeedback('ارتباط قطع شد؛ هیچ چارت جدیدی بدون تأیید سرور در فهرست ثبت نشد.');}
-    finally {setCloning(false);}
+      setCurricula(old=>old.some(chart=>chart.id===draft.id)?old:[...old,draft]);
+      if(sameSelection()){
+        selectChart(draft.id);
+        setCloneOpen(false);
+        setCloneFeedback('');
+      } else {
+        setCompletedClone(draft);
+      }
+    } catch {
+      if(sameSelection())setCloneFeedback('نتیجهٔ ساخت پیش‌نویس مشخص نیست. پیش از تلاش دوباره، فهرست چارت‌ها را بررسی کن.');
+    } finally {clonePending.current=false;setCloning(false);}
   };
 
   const handleAddCourse = async () => {
@@ -346,6 +356,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
           </p>}
         </div>
 
+        {completedClone&&<div className="mb-4 rounded-xl border border-emerald-300 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:text-emerald-200">
+          <p role="status">پیش‌نویس «{completedClone.name}» ساخته شد. چارت فعلی تغییر نکرد.</p>
+          <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-emerald-600"
+            onClick={()=>{selectChart(completedClone.id);setCompletedClone(null);}}>بازکردن پیش‌نویس کپی‌شده</button>
+        </div>}
         {selectedCurriculumId&&!selectedChart&&(currentDetailError?<div className="mb-4 rounded-xl border border-rose-300 p-3 text-sm text-rose-900 dark:border-rose-900 dark:text-rose-200">
           <p role="alert">{currentDetailError.message}</p>
           <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-rose-600"
