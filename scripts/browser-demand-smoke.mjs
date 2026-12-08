@@ -1929,6 +1929,53 @@ try{
   assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
   assert.equal(await examTimeReview.count(),0);
   pass('Verified adjacent exams are shown without an uncertainty advisory and preserve each saved plan');
+  stage='a partial offering report cannot certify the saved timetable as complete';
+  const partialPlanPage=first.page;
+  const partialCoverage=partialPlanPage.getByRole('region',{name:'پوشش گروه‌های برنامه',exact:true});
+  const hiddenOffering=examOfferingId('adjacent');
+  const lostOfferingReport=async route=>{
+    const verified=await route.fetch();
+    assert.equal(verified.status(),200);
+    const payload=await verified.json();
+    const rows=payload.data.report.results;
+    assert.equal(rows.filter(row=>row.offeringId===hiddenOffering).length,1);
+    payload.data.report.results=rows.filter(row=>row.offeringId!==hiddenOffering);
+    await route.fulfill({response:verified,json:payload});
+  };
+  relatedWrites.length=0;
+  partialPlanPage.on('request',onPlannerWrite);
+  await partialPlanPage.route(analysisPath,lostOfferingReport);
+  try{
+    await partialPlanPage.goto(origin+'/dashboard?tab=schedule');
+    await partialPlanPage.locator('#tabPlannerExams').click();
+    await partialPlanPage.getByText('۰۹:۰۰–۱۰:۳۰',{exact:true}).waitFor();
+    await partialCoverage.waitFor({timeout:3000});
+    assert.match(await partialCoverage.innerText(),/۱ گروه/);
+    assert.equal(await partialPlanPage.getByText('بدون تداخل',{exact:true}).count(),0);
+    await partialPlanPage.getByText('بررسی تداخل کامل نیست',{exact:true}).waitFor();
+    assert.equal(await partialPlanPage.getByText('۱۰:۳۰–۱۱:۰۰',{exact:true}).count(),0);
+    assert.match(await partialPlanPage.locator('#btnExportICS').getAttribute('aria-describedby'),/saved-plan-coverage/);
+    await partialPlanPage.getByText('واحد گروه‌های قابل مشاهده',{exact:true}).waitFor();
+    await partialPlanPage.getByText('با گزارش ناقص مشخص نیست',{exact:true}).waitFor();
+    const partialDownload=partialPlanPage.waitForEvent('download');
+    await partialPlanPage.locator('#btnExportICS').click();
+    const partialCalendar=(await readFile(await (await partialDownload).path(),'utf8')).replace(/\r\n[ \t]/g,'');
+    assert.equal(partialCalendar.split('BEGIN:VEVENT').length-1,1);
+    assert.match(partialCalendar,/Verified start QA/);
+    await partialPlanPage.emulateMedia({media:'print'});
+    try{assert(await partialCoverage.isVisible());}
+    finally{await partialPlanPage.emulateMedia({media:'screen'});}
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,adjacentPlan);
+    assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
+  }finally{await partialPlanPage.unroute(analysisPath,lostOfferingReport);}
+  await partialPlanPage.goto(origin+'/dashboard?tab=schedule');
+  await partialPlanPage.locator('#tabPlannerExams').click();
+  await partialPlanPage.getByText('۱۰:۳۰–۱۱:۰۰',{exact:true}).waitFor();
+  await partialPlanPage.getByText('بدون تداخل',{exact:true}).waitFor();
+  assert.equal(await partialCoverage.count(),0);
+  assert.deepEqual(relatedWrites,[]);
+  partialPlanPage.off('request',onPlannerWrite);
+  pass('Partial offering coverage limits timetable claims without modifying either saved plan');
   stage='confirmed plan reset preserves the open exam calendar and does not repeat the write';
   const resetPage=first.page,resetPlan=resetPage.locator('#btnClearSchedule');
   const plannerWorkspace=resetPage.getByRole('region',{name:'برنامه‌ریز و جدول زمانی',exact:true});

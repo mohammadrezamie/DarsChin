@@ -28,3 +28,7 @@ Registration quick copy checks the entire structure of each applicable saved pre
 ### Unverified exam times
 
 The planner counts only confirmed class and exam overlaps as conflicts. Same-day exam pairs with an unverified time have a separate review notice, count and course-level hint. This distinction does not change server save rules or the dates exported to calendars.
+
+### Partial timetable coverage
+
+If a successful analysis omits a saved offering, the timetable and its print view disclose the incomplete coverage, including alongside the calendar download button. Known groups and conflicts remain visible, but an incomplete result does not certify conflict-free scheduling or remaining credit capacity. No saved selection is removed or rewritten by this warning.
