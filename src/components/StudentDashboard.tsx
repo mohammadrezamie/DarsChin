@@ -1,5 +1,5 @@
 import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
-import { readStudentEvaluationRows } from '../domain/student-evaluation-context';
+import { matchesStudentEvaluationScope, readStudentEvaluationRows, readStudentPlanTerm, type StudentEvaluationScope } from '../domain/student-evaluation-context';
 import {workspaceTone} from '../domain/workspace-tone';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Student Dashboard
@@ -48,6 +48,7 @@ type StudentEvaluationResponse = {
   academicLimits?: AcademicLimitInfo | null;
   context?: { term?: unknown };
 };
+const invalidEvaluationScope = 'گزارش با پرونده، چارت یا نیمسال فعلی مطابقت ندارد؛ اطلاعات را دوباره دریافت کنید. برنامهٔ ذخیره‌شده تغییر نکرده است.';
 const invalidEvaluationRows = 'شناسهٔ گروه‌ها در گزارش ارائه‌ها معتبر نیست؛ اطلاعات را دوباره دریافت کنید. برنامهٔ ذخیره‌شده تغییر نکرده است.';
 
 const studentTabs = [
@@ -105,6 +106,7 @@ export const StudentDashboard: React.FC = () => {
   const planMutationRef = useRef(false);
   const registrationStageOwnerRef = useRef<string | null>(null);
   const evaluationVersionRef = useRef(0);
+  const evaluationScopeRef = useRef<StudentEvaluationScope | null>(null);
   const pendingPlanAnalysisRef = useRef<number | null>(null);
   const retryPlanAnalysisRef = useRef<string[] | null>(null);
   const tabButtonsRef = useRef<Partial<Record<StudentTab, HTMLButtonElement | null>>>({});
@@ -290,6 +292,7 @@ export const StudentDashboard: React.FC = () => {
     const version = ++evaluationVersionRef.current;
     pendingPlanAnalysisRef.current = null;
     retryPlanAnalysisRef.current = null;
+    evaluationScopeRef.current = null;
     setRefreshingPlanAnalysis(false);
     setLoading(true);
     setJourneyReady(false);
@@ -315,7 +318,7 @@ export const StudentDashboard: React.FC = () => {
       // Resolve saved selections before calculating eligibility on reload.
       const [profileRes, planRes] = await Promise.all([
         apiRequest<{ profile: StudentAcademicProfile; curriculum?: { id: string } | null }>('/api/student/profile'),
-        apiRequest<{ selectedOfferingIds?: string[]; coursePriorities?: string[] | Record<string, number>; offeringPriorities?: Record<string, string[]>; wishlistCourseIds?: string[]; journeyStep?: number }>('/api/student/plan'),
+        apiRequest<{ userId?: string; termId?: string; selectedOfferingIds?: string[]; coursePriorities?: string[] | Record<string, number>; offeringPriorities?: Record<string, string[]>; wishlistCourseIds?: string[]; journeyStep?: number }>('/api/student/plan'),
       ]);
       if (version !== evaluationVersionRef.current) return;
       if (profileRes.success && profileRes.data?.profile === null) {
@@ -341,8 +344,9 @@ export const StudentDashboard: React.FC = () => {
       }
       // Both responses are required before evaluating a plan. Never silently
       // use an old browser selection if the persisted plan request failed.
-      if (!profileRes.success || !profileRes.data?.profile ||
-          !planRes.success || !planRes.data ||
+      const savedTermId = readStudentPlanTerm(planRes.data, user?.id ?? '', profileRes.data?.profile?.currentTermId);
+      if (!profileRes.success || !profileRes.data?.profile || profileRes.data.profile.userId !== user?.id ||
+          !planRes.success || !planRes.data || !savedTermId ||
           !Array.isArray(planRes.data.selectedOfferingIds)) {
         setProfile(null);
         setCurriculumId(null);
@@ -355,7 +359,7 @@ export const StudentDashboard: React.FC = () => {
         setRecommendations([]);
         setAcademicLimits(null);
         setCurrentTerm(null);
-        setLoadError(!profileRes.success || !profileRes.data?.profile
+        setLoadError(!profileRes.success || !profileRes.data?.profile || profileRes.data.profile.userId !== user?.id
           ? profileRes.error || 'پرونده تحصیلی دریافت نشد؛ پیش‌نمایش موقتاً خالی است.'
           : planRes.error || 'برنامه ذخیره‌شده دریافت نشد؛ اطلاعات حساب حذف نشده‌اند. دوباره تلاش کنید.');
         return;
@@ -374,7 +378,10 @@ export const StudentDashboard: React.FC = () => {
         registrationStageOwnerRef.current = stageContext;
       }
       setJourneyReady(true);
-      setCurriculumId(profileRes.data.curriculum?.id || null);
+      const chartId = profileRes.data.curriculum?.id || null;
+      setCurriculumId(chartId);
+      const expectedScope = chartId ? { studentId: profileRes.data.profile.userId, termId: savedTermId, curriculumId: chartId } : null;
+      evaluationScopeRef.current = expectedScope;
       const planned = planRes.data.selectedOfferingIds;
       setSelectedOfferingIds(planned);
       const priorities = planRes.data.coursePriorities;
@@ -389,7 +396,8 @@ export const StudentDashboard: React.FC = () => {
         method: 'POST', body: JSON.stringify({ plannedCourseIds: planned }),
       });
       if (version !== evaluationVersionRef.current) return;
-      const rows = readStudentEvaluationRows(evalRes.data?.report?.results);
+      const scopeMatches = matchesStudentEvaluationScope(evalRes.data, expectedScope);
+      const rows = scopeMatches ? readStudentEvaluationRows(evalRes.data?.report?.results) : null;
       if (evalRes.success && evalRes.data && rows !== null) {
         setEvaluations(rows);
         setRecommendations(evalRes.data.recommendations || []);
@@ -402,7 +410,7 @@ export const StudentDashboard: React.FC = () => {
         setRecommendations([]);
         setAcademicLimits(null);
         setCurrentTerm(null);
-        setLoadError(evalRes.success ? invalidEvaluationRows : evalRes.error || 'تحلیل دروس ارائه‌شده در دسترس نیست؛ تا دریافت مجدد امکان ویرایش برنامه غیرفعال است.');
+        setLoadError(evalRes.success ? (scopeMatches ? invalidEvaluationRows : invalidEvaluationScope) : evalRes.error || 'تحلیل دروس ارائه‌شده در دسترس نیست؛ تا دریافت مجدد امکان ویرایش برنامه غیرفعال است.');
       }
     } catch {
       if (version === evaluationVersionRef.current) {
@@ -536,7 +544,8 @@ export const StudentDashboard: React.FC = () => {
   };
 
   async function previewSuggestedSchedule(plannedIds: string[]): Promise<CourseEligibilityResult[]> {
-    if (planWritesBlocked || !profile?.userId || !currentTerm?.id || !curriculumId || plannedIds.length > 100) {
+    const expectedScope = evaluationScopeRef.current;
+    if (planWritesBlocked || !expectedScope || plannedIds.length > 100) {
       throw new Error('Current academic context does not allow preview');
     }
     const version = evaluationVersionRef.current;
@@ -548,7 +557,7 @@ export const StudentDashboard: React.FC = () => {
     const report = response.data?.report;
     const rows = readStudentEvaluationRows(report?.results);
     if (!response.success || !rows || version !== evaluationVersionRef.current ||
-        report?.studentId !== profile.userId || report.termId !== currentTerm.id || report.curriculumId !== curriculumId) {
+        !matchesStudentEvaluationScope(response.data, expectedScope)) {
       throw new Error('The preview did not match the current academic context');
     }
     return rows;
@@ -683,6 +692,7 @@ export const StudentDashboard: React.FC = () => {
   async function refreshConfirmedPlanAnalysis(acceptedSelectedIds: string[]) {
     // Keep the confirmed plan, but never let a second mutation use analysis
     // calculated before this save. Keep the current workspace and controls mounted.
+    const expectedScope = evaluationScopeRef.current;
     const version = ++evaluationVersionRef.current;
     pendingPlanAnalysisRef.current = version;
     setRefreshingPlanAnalysis(true);
@@ -700,7 +710,8 @@ export const StudentDashboard: React.FC = () => {
         body: JSON.stringify({ plannedCourseIds: acceptedSelectedIds }),
       });
       if (version !== evaluationVersionRef.current) return;
-      const rows = readStudentEvaluationRows(evalRes.data?.report?.results);
+      const scopeMatches = matchesStudentEvaluationScope(evalRes.data, expectedScope);
+      const rows = scopeMatches ? readStudentEvaluationRows(evalRes.data?.report?.results) : null;
       if (evalRes.success && evalRes.data && rows !== null) {
         setEvaluations(rows);
         setRecommendations(evalRes.data.recommendations || []);
@@ -709,7 +720,7 @@ export const StudentDashboard: React.FC = () => {
         retryPlanAnalysisRef.current = null;
         setLoadError(null);
       } else {
-        unavailable(evalRes.success ? invalidEvaluationRows : evalRes.error);
+        unavailable(evalRes.success ? (scopeMatches ? invalidEvaluationRows : invalidEvaluationScope) : evalRes.error);
       }
     } catch {
       if (version === evaluationVersionRef.current) unavailable();

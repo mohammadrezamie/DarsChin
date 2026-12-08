@@ -37,3 +37,7 @@ The current plan, selected groups, priorities, wishlist, and guided progress use
 ## Guided-step recovery
 
 The dashboard only advances when the save response confirms the exact requested step. If the receipt is missing, mismatched, or unavailable, the dashboard keeps the last confirmed step and pauses plan changes. Retry fetches the saved plan and refreshes the analysis without submitting the step again. An explicit workspace link stays selected while progress is confirmed.
+
+## Eligibility report identity
+
+Dashboard analysis, post-save refresh, and hypothetical schedule previews accept a report only when its student, resolved term, and curriculum match the saved plan and current profile. A mismatched report cannot supply recommendations, limits, or actionable groups. The saved plan is retained after an analysis failure, and retry fetches analysis without repeating the save. Legacy profiles with no explicit term use the active term actually resolved by the server; a conflicting explicit term is never silently replaced.

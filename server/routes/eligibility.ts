@@ -106,7 +106,8 @@ eligibilityRouter.post('/evaluate', authenticate, (req: AuthenticatedRequest, re
     return res.json({
       success: true,
       data: {
-        report,
+        // An older profile may rely on the current-term fallback. Report the term actually evaluated.
+        report: { ...report, termId: term.id },
         recommendations,
         academicLimits,
         context: {
