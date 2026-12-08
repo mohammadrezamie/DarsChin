@@ -237,13 +237,24 @@ export const AdminCurriculumBuilder: React.FC = () => {
   };
 
   const handleRemoveCourse = async (courseId: string, trackId?: string | null) => {
-    if(!editable||!selectedCurriculumId)return;
-    if (!confirm('انتساب این درس از چارت حذف شود؟ سوابق نیازسنجی حذف نخواهند شد.')) return;
+    const id=selectedCurriculumId;
+    if(!editable||!id)return;
+    if(!confirm('انتساب این درس از چارت حذف شود؟ سوابق نیازسنجی حذف نخواهند شد.'))return;
+    const revision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===id&&chartSelectionRevision.current===revision;
     const query=`?trackId=${encodeURIComponent(trackId||'')}`;
-    const result=await apiRequest(`/api/curriculum/${selectedCurriculumId}/courses/${courseId}${query}`,{method:'DELETE'});
-    if (!result.success) { alert(result.error||'حذف درس مجاز نیست.');return; }
-    void loadCurriculumDetails(selectedCurriculumId!);
-    if (activeCourseId === courseId) setActiveCourseId(null);
+    setOperationError('');
+    try {
+      const result=await apiRequest(`/api/curriculum/${encodeURIComponent(id)}/courses/${encodeURIComponent(courseId)}${query}`,{method:'DELETE'});
+      if(!result.success){
+        if(sameSelection())setOperationError(result.error||'حذف درس انجام نشد.');
+        return;
+      }
+      if(sameSelection())setActiveCourseId(current=>current===courseId?null:current);
+      if(selectedChartRef.current===id)await loadCurriculumDetails(id);
+    } catch {
+      if(sameSelection())setOperationError('نتیجهٔ حذف مشخص نیست. پیش از تلاش دوباره، جزئیات چارت را بررسی کن.');
+    }
   };
 
   const handleAddRule = async () => {
