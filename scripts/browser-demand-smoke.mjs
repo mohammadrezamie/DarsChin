@@ -215,7 +215,8 @@ try{
       permissions:['demand.manage','demand.export'],
       demandScopes:[{campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId}]},
   ];
-  for(const account of accounts){
+  const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage']};
+  for(const account of [...accounts,chartAdminFixture]){
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
     data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
   }
@@ -2003,6 +2004,51 @@ try{
   await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
   assert.deepEqual(await order(),[independent.name,dependent.name,corequisite.name]);
   pass('Registration sorts saved preferences separately from corequisite order and preserves courses without a group');
+  stage='academic chart manager retries the same chart without stale details or writes';
+  const chartAdmin=await login(chartAdminFixture,'/admin?tab=curricula');
+  const chartPage=chartAdmin.page;
+  await chartPage.goto(origin+'/admin?tab=curricula');
+  const chartSelect=chartPage.locator('#chart-selection');
+  const publish=chartPage.getByRole('region',{name:'وضعیت انتشار چارت',exact:true});
+  await chartSelect.locator('option[value="'+chart.id+'"]').waitFor({state:'attached'});
+  await chartSelect.selectOption(chart.id);
+  await publish.getByText(chart.name,{exact:false}).first().waitFor();
+  const nextPath='/api/curriculum/'+encodeURIComponent(preflightChart.id)+'/full';
+  const wrongPath='/api/curriculum/'+encodeURIComponent(chart.id)+'/full';
+  const transitionRequests=[];
+  const onChartRequest=request=>{
+    const route=new URL(request.url()).pathname;
+    if(route.startsWith('/api/curriculum'))transitionRequests.push([route,request.method()]);
+  };
+  chartPage.on('request',onChartRequest);
+  const nextChartRoute=url=>url.origin===origin&&url.pathname===nextPath;
+  await chartPage.route(nextChartRoute,async route=>{
+    const valid=await route.fetch();
+    assert.equal(valid.status(),200);
+    const payload=await valid.json();
+    assert.equal(payload.data.curriculum.id,preflightChart.id);
+    await route.fulfill({response:valid,json:{...payload,data:{...payload.data,curriculum:{...payload.data.curriculum,id:chart.id}}}});
+  },{times:1});
+  await chartSelect.selectOption(preflightChart.id);
+  const retryBuilderChart=chartPage.getByRole('button',{name:'دریافت دوبارهٔ جزئیات چارت',exact:true});
+  await retryBuilderChart.waitFor({timeout:5000});
+  assert.equal(await publish.count(),0,'A foreign success must not render old chart details.');
+  assert.equal(await chartSelect.inputValue(),preflightChart.id);
+  await chartPage.route(nextChartRoute,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable chart details'}}),{times:1});
+  await retryBuilderChart.click();
+  await chartPage.getByRole('alert').filter({hasText:'Synthetic unavailable chart details'}).waitFor();
+  assert.equal(await publish.count(),0);
+  assert.equal(await chartSelect.inputValue(),preflightChart.id);
+  const verifiedChart=chartPage.waitForResponse(r=>new URL(r.url()).pathname===nextPath&&r.ok());
+  await retryBuilderChart.click();
+  assert.equal((await (await verifiedChart).json()).data.curriculum.id,preflightChart.id);
+  await publish.getByText(preflightChart.name,{exact:false}).first().waitFor();
+  assert.equal(await chartSelect.inputValue(),preflightChart.id);
+  assert.equal(await retryBuilderChart.count(),0);
+  assert.deepEqual(transitionRequests,[[nextPath,'GET'],[nextPath,'GET'],[nextPath,'GET']]);
+  assert.equal(transitionRequests.some(([path])=>path===wrongPath),false);
+  chartPage.off('request',onChartRequest);
+  pass('Chart details retry keeps the same selection and never exposes a foreign chart or performs a write');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');
