@@ -1890,6 +1890,13 @@ try{
   await first.page.locator('#tabPlannerExams').click();
   await first.page.getByText('همزمانی تاریخ آزمون:',{exact:true}).first().waitFor();
   assert.equal(await first.page.getByText('تداخل دقیق آزمون:',{exact:true}).count(),0);
+  assert.equal(await first.page.getByText(/مورد تداخل/,{exact:false}).count(),0,
+    'Unverified exam times must not count as confirmed conflicts.');
+  await first.page.getByText('تداخل قطعی پیدا نشد',{exact:true}).waitFor();
+  const examTimeReview=first.page.getByRole('region',{name:'بررسی زمان امتحان',exact:true});
+  await examTimeReview.waitFor();
+  assert.equal(await examTimeReview.getByRole('listitem').count(),3);
+  assert.equal(await first.page.locator('#tabPlannerExams').getByText('۳',{exact:true}).getAttribute('aria-label'),'۳ مورد نیازمند بررسی ساعت امتحان');
   assert.equal(await first.page.getByText('ساعت نامشخص',{exact:true}).count(),2);
   assert.equal(await first.page.getByText('۰۹:۰۰–۱۰:۳۰',{exact:true}).count(),1);
   const examDownload=first.page.waitForEvent('download');
@@ -1908,6 +1915,7 @@ try{
     assert.doesNotMatch(event,/^DTSTART:/m);
   }
   pass('Verified exam ranges keep their end in downloads; uncertain clocks stay date-only without changing save rules');
+  pass('The planner separates exam-time review from confirmed conflicts without changing the saved plan');
   stage='verified adjacent exam windows do not show an uncertainty advisory';
   const adjacentPlan=['verified','adjacent'].map(examOfferingId);
   await api(first.token,planPath,200,'PUT',{selectedOfferingIds:adjacentPlan});
@@ -1919,6 +1927,7 @@ try{
   assert.equal(await first.page.getByText('تداخل دقیق آزمون:',{exact:true}).count(),0);
   assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,adjacentPlan);
   assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
+  assert.equal(await examTimeReview.count(),0);
   pass('Verified adjacent exams are shown without an uncertainty advisory and preserve each saved plan');
   stage='confirmed plan reset preserves the open exam calendar and does not repeat the write';
   const resetPage=first.page,resetPlan=resetPage.locator('#btnClearSchedule');
