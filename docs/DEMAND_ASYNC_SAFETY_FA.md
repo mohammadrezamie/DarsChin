@@ -82,3 +82,7 @@ A successful HTTP response is not enough to dismiss a draft editor. The receipt 
 ### Verify the student response receipt before replacing form values
 
 A receipt can identify the correct student and survey but describe an older response. Confirm the submitted student number, graduation status, requested courses and validated answers before replacing the current values or reporting success. Accept the API's canonical digits for a localized student number. A mismatched receipt leaves the current edits intact and does not replay the write.
+
+### Confirm a newly created standalone draft before resetting the form
+
+Creating an independent survey sends one POST. A receipt must identify a new, ungrouped draft and match the submitted scope, questions, response window and course thresholds. A fresh scoped list must contain exactly that confirmed draft before the editor selects it or clears the current course choices. An unconfirmed result preserves the form. Refresh is a read-only check, not another creation attempt.
