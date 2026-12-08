@@ -307,6 +307,35 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
     </div></div>}
    </div>;
   })}
+  {!!selected.length&&<section aria-label="مرور انتخاب‌های طرح" className="rounded-xl border px-3">
+   <details>
+    <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">مرور درس‌ها و حدنصاب‌های انتخاب‌شده</summary>
+    <p className="pb-2 text-sm">انتخاب‌های فعلی به تفکیک ورودی، مستقل از جستجوی درس‌ها. این مرور طرح را اعتبارسنجی، ذخیره یا منتشر نمی‌کند.</p>
+    <div className="grid gap-2 pb-3 sm:grid-cols-2">
+     {selected.map(choice=>{
+      const row=ready.find(cohort=>cohort.entryYearId===choice.entryYearId&&cohort.chartId===choice.curriculumId);
+      const courseById=new Map(row?.courses.map(course=>[course.id,course]));
+      const trackId=choice.trackIds?.[0];
+      const track=trackId?tracks.find(item=>item.id===trackId)?.name??'گرایش ناموجود':'همهٔ گرایش‌ها / درس‌های مشترک';
+      return <div key={choice.entryYearId} data-testid={"multi-cohort-review-"+choice.entryYearId} className="min-w-0 rounded-lg border p-2 text-sm">
+       <h5 className="font-bold">ورودی {row?.year?.toLocaleString('fa-IR')??choice.entryYearId} · {choice.courseIds.length.toLocaleString('fa-IR')} درس</h5>
+       <p className="mt-1 break-words">{track}</p>
+       {choice.courseIds.length?<ul className="mt-2 max-h-60 space-y-1 overflow-auto">
+        {choice.courseIds.map(id=>{
+         const course=courseById.get(id);
+         const threshold=choice.recommendedMinimumByCourse[id]??0;
+         const display=Number.isNaN(threshold)?'وارد نشده':!Number.isInteger(threshold)||threshold<0||threshold>500?'نامعتبر':threshold.toLocaleString('fa-IR');
+         return <li key={id} data-testid={"review-course-"+id} className="flex flex-wrap justify-between gap-x-2 gap-y-1 rounded-md border p-2">
+          <span className="min-w-0 break-words">{course?.name??'درس ناموجود در چارت فعلی'}{course?.code&&<> · <bdi>{course.code}</bdi></>}</span>
+          <span>حدنصاب: {display}</span>
+         </li>;
+        })}
+       </ul>:<p className="mt-2">هنوز درسی برای این ورودی انتخاب نشده است.</p>}
+      </div>;
+     })}
+    </div>
+   </details>
+  </section>}
   <button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" disabled={locked||verificationBlocked||!termId||selected.length<2||selected.some(c=>!c.courseIds.length||Object.values(c.recommendedMinimumByCourse).some(n=>!Number.isInteger(n)||n<0||n>500))||busy} onClick={()=>void run()}>{busy?'در حال بررسی…':'اعتبارسنجی طرح چندورودی'}</button>
   {visible?.error&&<p role="alert">{visible.error}</p>}
   {visible?.data?.ok&&<div className="space-y-2"><label className="block text-sm">عنوان طرح<input value={title} disabled={busy||verificationBlocked||!!editing?.createdSurveyGroupId} maxLength={160} onChange={e=>setTitle(e.target.value)} className="darschin-field mt-1 min-h-11"/></label>{!editing?.createdSurveyGroupId&&<><button type="button" disabled={busy||verificationBlocked||title.trim().length<5||(!editing&&!currentList?.data)} className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" onClick={()=>void save()}>{editing?'ذخیره تغییرات طرح':'ذخیره طرح چندورودی'}</button>{editing&&<button type="button" disabled={busy||verificationBlocked||!planSaved} className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" onClick={()=>void createGroup()}>ساخت پیش‌نویس فرم‌ها برای همهٔ ورودی‌ها</button>}{editing&&!planSaved&&<p className="text-xs">ابتدا تغییرات طرح را ذخیره کنید.</p>}</>}</div>}
