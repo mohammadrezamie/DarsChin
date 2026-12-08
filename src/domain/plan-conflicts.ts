@@ -90,15 +90,9 @@ export function normalizedExamWindow(raw?: string | null): { date: string; minut
   return date ? { date, minute, end } : null;
 }
 
-/** Conflict detection compares the explicitly announced start, as before. */
-export function normalizedExamStart(raw?: string | null): { date: string; minute: number } | null {
-  const window = normalizedExamWindow(raw);
-  return window ? { date: window.date, minute: window.minute } : null;
-}
-
 /** Parse one offering once before comparing it with many alternatives. */
 export function preparePlanOffering(offering: ScheduleOffering) {
-  return { offering, session: scheduledSession(offering), exam: normalizedExamStart(offering.examDate) };
+  return { offering, session: scheduledSession(offering), exam: normalizedExamWindow(offering.examDate) };
 }
 type PreparedPlanOffering = ReturnType<typeof preparePlanOffering>;
 const CLASS_CONFLICT = 1;
@@ -109,8 +103,15 @@ function comparePreparedOfferings(a: PreparedPlanOffering, b: PreparedPlanOfferi
   let conflict = 0;
   if (a.session && b.session && a.session.day === b.session.day &&
       a.session.start < b.session.end && b.session.start < a.session.end) conflict |= CLASS_CONFLICT;
-  if (a.exam && b.exam && a.exam.date === b.exam.date && a.exam.minute === b.exam.minute)
-    conflict |= EXAM_CONFLICT;
+  const left = a.exam, right = b.exam;
+  if (left && right && left.date === right.date) {
+    // At different starts only the earlier exam's announced end can establish
+    // overlap. A start at that end is adjacent; an unknown end stays unknown.
+    const overlaps = left.minute === right.minute || (left.minute < right.minute
+      ? left.end !== null && right.minute < left.end
+      : right.end !== null && left.minute < right.end);
+    if (overlaps) conflict |= EXAM_CONFLICT;
+  }
   return conflict;
 }
 
@@ -138,7 +139,7 @@ export function detectPlanConflicts(offerings: ScheduleOffering[]): PlanConflict
       if (conflict & EXAM_CONFLICT) {
         conflicts.push({
           kind: 'EXAM', offeringIds: [a.offering.id, b.offering.id],
-          description: 'دو امتحان انتخاب‌شده در یک تاریخ و ساعت یکسان شروع می‌شوند.',
+          description: 'زمان اعلام‌شدهٔ دو امتحان انتخاب‌شده با هم تداخل دارد.',
         });
       }
     }

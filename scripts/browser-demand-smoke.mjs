@@ -173,7 +173,7 @@ try{
     ['verified','Verified start QA','شنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰'],
     ['reversed','Reversed range QA','یکشنبه','2026-04-10 09:00 - 08:59'],
     ['equal','Equal range QA','دوشنبه','۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۰۹:۰۰'],
-    ['confirmed','Confirmed overlap QA','چهارشنبه','2026-04-10 09:00 - 10:00'],
+    ['confirmed','Confirmed overlap QA','چهارشنبه','2026-04-10 10:00 - 11:00'],
   ];
   const examOfferingId=suffix=>'off-browser-exam-'+suffix;
   for(const [suffix,name,dayOfWeek,examDate] of examCases){
@@ -1777,7 +1777,7 @@ try{
   assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,offGridPlan);
   assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondUnchanged);
   pass('Timetable marks invalid and incomplete intervals, retains valid off-grid times, and preserves both saved plans on screen and print');
-  stage='unverified exam ranges do not block saving and remain date-only in downloads';
+  stage='different-start overlapping exams are rejected; unverified ranges stay date-only';
   const firstExamPlan=['verified','reversed','equal'].map(examOfferingId);
   const secondPlanBeforeExam=(await api(second.token,'/api/student/plan')).selectedOfferingIds;
   await api(first.token,'/api/student/journey',200,'PUT',{step:6});

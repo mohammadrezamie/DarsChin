@@ -10,3 +10,7 @@
 - `tests/planner-ui-server-conflict-parity.test.tsx` checks the rendered labels against the server decision with Persian and Latin class times, same-day exams with different or equal starts, and missing class times.
 
 This change did not add a menu or academic rule, change live data, or touch deployment or other repositories. Typecheck, Vitest, and build are required for the exact PR revision and accepted main revision.
+
+## Announced exam ranges
+
+The November record above predates support for published exam end times. The student planner, schedule suggestions, and both student plan save paths now apply the same rule: on the same calendar day, equal confirmed starts clash, and a later confirmed start inside an earlier declared range also clashes. Matching Jalali and Gregorian dates are compared as one day. Starting exactly at the earlier end is allowed. No duration is assumed when the earlier end is missing, and malformed ranges remain advisory. Existing plans are not rewritten; rejected edits preserve both the current plan and other students' records. This does not confirm university enrollment.
