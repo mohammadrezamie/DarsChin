@@ -44,6 +44,21 @@ function orderedAnswers(answers: DemandFormAnswers) {
   }).sort((a,b) => String(a[0]).localeCompare(String(b[0])));
 }
 
+function canonicalStudentNumber(value: string) {
+  return value.trim().replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15));
+}
+
+/** A response belonging to this form may still describe a previous save. */
+export function demandResponseReceiptMatches(
+  submitted: DemandResponseDraft, saved: DemandResponse,
+): boolean {
+  return canonicalStudentNumber(submitted.studentNumber) === saved.studentNumber &&
+    /^\d{6,20}$/.test(saved.studentNumber) &&
+    submitted.anticipatedGraduation === saved.anticipatedGraduation &&
+    JSON.stringify([...submitted.courseIds].sort()) === JSON.stringify([...saved.courseIds].sort()) &&
+    JSON.stringify(orderedAnswers(submitted.answers)) === JSON.stringify(orderedAnswers(saved.answers || {}));
+}
+
 /** Treat course and multiple-choice order as immaterial, but protect changed values. */
 export function hasUnsavedDemandResponse(
   draft: DemandResponseDraft, saved: DemandResponse | null, profileStudentNumber?: string,

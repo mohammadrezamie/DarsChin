@@ -1225,6 +1225,33 @@ try{
   assert(!(await evening.isChecked()));
   pass('Unsaved responses remain on cancel; explicit discard refreshes or switches without carrying fields');
   await studentPage(first);await submit(first,'1405000001','Morning',true);
+  stage='student save rejects a stale receipt for the same student and survey';
+  const originalReceipt=await api(first.token,endpoint+'/response');
+  const responsePath=url=>url.pathname===endpoint+'/response';
+  let staleWrites=0;
+  const duplicateReceipt=async route=>{
+    if(route.request().method()!=='PUT')return route.fallback();
+    staleWrites++;
+    await route.fulfill({status:200,json:{success:true,data:originalReceipt}});
+  };
+  await first.page.route(responsePath,duplicateReceipt);
+  try{
+    await number.fill('۱۴۰۵۰۰۰۰۹۹');
+    await firstForm.getByRole('checkbox').uncheck();
+    await evening.check();
+    await firstForm.getByRole('button',{name:'ثبت/به‌روزرسانی درخواست‌ها',exact:true}).click();
+    await firstForm.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+    assert.equal(staleWrites,1);
+    assert.equal(await number.inputValue(),'۱۴۰۵۰۰۰۰۹۹','A stale receipt must not overwrite the student number');
+    assert(await evening.isChecked(),'A stale receipt must not overwrite the answer');
+    assert(!(await firstForm.getByRole('checkbox').isChecked()),'A stale receipt must not restore a removed course');
+    assert.equal(await first.page.getByRole('status').filter({hasText:'پاسخ نیازسنجی ذخیره شد.'}).count(),0);
+    assert.deepEqual(await api(first.token,endpoint+'/response'),originalReceipt);
+  }finally{await first.page.unroute(responsePath,duplicateReceipt);}
+  await submit(first,'۱۴۰۵۰۰۰۰۰۱','Morning',true);
+  assert.equal(await number.inputValue(),'1405000001');
+  pass('Only a matching student receipt confirms a save and restores the canonical student number');
+  stage='review confirmed demand response';
   const reviewSaved=first.page.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/response'&&r.request().method()==='GET');
   await refresh.click();
   assert.equal((await reviewSaved).status(),200);

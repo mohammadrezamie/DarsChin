@@ -9,7 +9,7 @@ import { createRequestEpoch } from '../utils/request-epoch';
 import { demandSurveyIdFromSearch, demandSurveyPath } from '../utils/demand-survey-link';
 import { demandDraftWindowPatch, demandLocalMinute } from '../utils/demand-draft-window';
 import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-context';
-import { hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
+import { demandResponseReceiptMatches, hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
 import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } from '../domain/demand-form';
 import { DemandFormBuilder } from './DemandFormBuilder';
 import { DemandCourseReport, defaultDemandCourseReportFilters, type DemandCourseReportFilters } from './DemandCourseReport';
@@ -588,16 +588,18 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       saveRequestRef.current.isCurrent(submissionEpoch);
     const validated=validateDemandAnswers(survey.questions||[],answers);
     if(!validated.ok){setError(validated.error||'سؤال‌ها را بررسی کن.');return;}
+    const submitted = {courseIds:selectedCourses,studentNumber,
+      anticipatedGraduation:graduation,answers:validated.answers};
     setError('');setSuccess('');setBusy(true);
     try {
       const r=await apiRequest<DemandResponse>(`/api/demand/surveys/${survey.id}/response`,{
         method:'PUT',
-        body:JSON.stringify({courseIds:selectedCourses,studentNumber,
-          anticipatedGraduation:graduation,answers:validated.answers}),
+        body:JSON.stringify(submitted),
       });
       if (!stillCurrent()) return;
-      if(!r.success){setError(r.error || 'ذخیره نشد.');return;}
-      if (!isDemandResponseForContext(r.data, user?.id, survey.id, survey.courseIds,survey.questions||[]) || !r.data) {
+      if(r.success!==true){setError(r.error || 'ذخیره نشد.');return;}
+      if (!isDemandResponseForContext(r.data, user?.id, survey.id, survey.courseIds,survey.questions||[]) ||
+          !r.data || !demandResponseReceiptMatches(submitted,r.data)) {
         setError('تأیید پاسخ ذخیره‌شده معتبر نبود؛ وضعیت فرم را دوباره بارگذاری کن.');
         return;
       }

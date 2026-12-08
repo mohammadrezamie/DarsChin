@@ -78,3 +78,7 @@ Opening, closing or archiving a standalone form sends one mutation. The manager 
 ### Verify the draft save receipt before clearing the editor
 
 A successful HTTP response is not enough to dismiss a draft editor. The receipt must name the same draft and chart and match the submitted fields, question definitions, course thresholds and exact effective response window. An incomplete or different receipt leaves edits intact and does not enable publication or replay the save.
+
+### Verify the student response receipt before replacing form values
+
+A receipt can identify the correct student and survey but describe an older response. Confirm the submitted student number, graduation status, requested courses and validated answers before replacing the current values or reporting success. Accept the API's canonical digits for a localized student number. A mismatched receipt leaves the current edits intact and does not replay the write.
