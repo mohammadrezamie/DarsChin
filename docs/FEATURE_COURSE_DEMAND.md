@@ -35,7 +35,7 @@ Server-side profile scope and structural keys, not a title label, control which 
 - Copying a saved form as a template requires confirmation before replacing an
   in-progress new-form draft. Cancel keeps all local selections and fields.
   Confirm copies only the template into the builder; it neither saves nor
-  publishes and never copies student responses.
+  publishes and never copies student responses. The chart ID must be unique in the received catalog, even if another row is archived or outside the selected scope. If it is ambiguous, copying leaves the existing draft intact.
 
 ## Student workflow
 

@@ -1416,6 +1416,32 @@ try{
     assert.equal(await createTitle.inputValue(),'Unsaved manager draft');
     assert.equal(await createDescription.inputValue(),'Unsaved details');
     assert.equal(await createStarts.inputValue(),'2099-12-30T09:00');
+    stage='a duplicate chart cannot replace an unsaved manager draft';
+    const chartList=url=>url.origin===origin&&url.pathname==='/api/curriculum';
+    const duplicateChartList=async route=>{
+      const response=await route.fetch();
+      const payload=await response.json();
+      const chart=payload.data.find(row=>row.id===draft.curriculumId);
+      assert(chart,'Synthetic template source chart must be in the manager list');
+      return route.fulfill({response,json:{...payload,data:[
+        ...payload.data,{...chart,status:'archived',version:'synthetic-duplicate'},
+      ]}});
+    };
+    const refreshManager=admin.getByRole('button',{name:'به‌روزرسانی',exact:true});
+    await admin.route(chartList,duplicateChartList);
+    try{
+      await refreshManager.click();
+      await reuse.click();
+      await replaceTemplate.getByRole('button',{name:'جایگزینی با الگو',exact:true}).click();
+      await replaceTemplate.waitFor({state:'hidden'});
+      assert.equal(await createTitle.inputValue(),'Unsaved manager draft');
+      assert.equal(await createDescription.inputValue(),'Unsaved details');
+      assert.equal(await createStarts.inputValue(),'2099-12-30T09:00');
+      assert.equal(templateWrites,0);
+      await admin.getByRole('alert').filter({hasText:'چارت معتبر و یکتای این فرم در دسترس نیست.'}).waitFor();
+    }finally{await admin.unroute(chartList,duplicateChartList);}
+    pass('An ambiguous chart cannot replace a local manager draft or send a write');
+    await refreshManager.click();
     await reuse.click();
     await replaceTemplate.getByRole('button',{name:'جایگزینی با الگو',exact:true}).click();
     await replaceTemplate.waitFor({state:'hidden'});

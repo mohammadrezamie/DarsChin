@@ -788,7 +788,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   const copySurveyTemplate=(target:DemandSurvey)=>{
     const chart=managerCharts.find(c=>c.id===target.curriculumId);
-    if(!chart){setError('چارت این فرم در حوزهٔ مجاز شما نیست.');return;}
+    if(!chart){setError('چارت معتبر و یکتای این فرم در دسترس نیست. پیش‌نویس شما تغییر نکرد.');return;}
     setNewScope({universityId:chart.universityId,campusId:chart.campusId,
       degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,entryYearId:chart.entryYearId});
     setNewCurriculum(chart.id);
