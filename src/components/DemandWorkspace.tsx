@@ -130,6 +130,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [createChartAttempt,setCreateChartAttempt]=useState(0);
   const refreshVersionRef = useRef(createRequestEpoch());
   const statusRequestRef = useRef(createRequestEpoch());
+  const draftRequestRef = useRef(createRequestEpoch());
   const [statusCheck,setStatusCheck] = useState<StatusCheck|null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -485,6 +486,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     return () => {
       refreshVersionRef.current.invalidate();
       statusRequestRef.current.invalidate();
+      draftRequestRef.current.invalidate();
       saveRequestRef.current.invalidate();
       exportRequestRef.current.invalidate();
     };
@@ -706,24 +708,56 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     if(!checked.ok){setError(checked.error||'سؤال‌ها معتبر نیستند.');return;}
     const windowPatch=demandDraftWindowPatch(survey,initialEditWindow.current,{startsAt:editStartsAt,endsAt:editEndsAt});
     if(!windowPatch){setError('زمان‌بندی فرم معتبر نیست.');return;}
-    setBusy(true);setError('');
+    const draftId=survey.id;
+    const patch={
+      title:editTitle.trim(),description:editDescription.trim(),targetTermId:editTerm,
+      courseIds:[...editCourseIds],recommendedMinimumByCourse:minimums,
+      questions:checked.questions,...windowPatch,
+    };
+    const expectedBound=(key:'startsAt'|'endsAt')=>
+      Object.hasOwn(windowPatch,key)?windowPatch[key]??undefined:survey[key];
+    const request=draftRequestRef.current.begin();
+    const stillCurrent=()=>draftRequestRef.current.isCurrent(request);
+    setBusy(true);setError('');setSuccess('');
     try{
       const result=await apiRequest<DemandSurvey>(
-        '/api/demand/surveys/'+encodeURIComponent(survey.id)+'/draft',{
-          method:'PUT',body:JSON.stringify({
-            title:editTitle.trim(),description:editDescription.trim(),
-            targetTermId:editTerm,
-            courseIds:editCourseIds,recommendedMinimumByCourse:minimums,
-            questions:checked.questions,
-            ...windowPatch,
-          }),
-        });
-      if(!result.success||!result.data){setError(result.error||'ویرایش پیش‌نویس ذخیره نشد.');return;}
-      setSurveys(previous=>previous.map(item=>item.id===result.data!.id?result.data!:item));
+        '/api/demand/surveys/'+encodeURIComponent(draftId)+'/draft',
+        {method:'PUT',body:JSON.stringify(patch)},
+      );
+      if(!stillCurrent())return;
+      if(result.success===false){setError(result.error||'ویرایش پیش‌نویس ذخیره نشد.');return;}
+      const saved=result.data;
+      // Do not discard the editor on a partial or cross-form acknowledgment.
+      // Compare only the expected mutation, then apply those fields to the
+      // retained form instead of trusting unrelated metadata from the reply.
+      const savedQuestions=parseDemandQuestions(saved?.questions);
+      const savedMinimums=saved?.recommendedMinimumByCourse;
+      if(result.success!==true||!saved||saved.id!==draftId||saved.status!=='DRAFT'||saved.curriculumId!==survey.curriculumId||
+        saved.title!==patch.title||saved.description!==patch.description||saved.targetTermId!==patch.targetTermId||
+        !Array.isArray(saved.courseIds)||saved.courseIds.length!==patch.courseIds.length||
+        !patch.courseIds.every((id,index)=>saved.courseIds[index]===id)||
+        !savedMinimums||typeof savedMinimums!=='object'||Array.isArray(savedMinimums)||
+        Object.keys(savedMinimums).length!==patch.courseIds.length||
+        !patch.courseIds.every(id=>Object.hasOwn(savedMinimums,id)&&savedMinimums[id]===minimums[id])||
+        !Array.isArray(saved.questions)||!savedQuestions.ok||
+        JSON.stringify(savedQuestions.questions)!==JSON.stringify(patch.questions)||
+        saved.startsAt!==expectedBound('startsAt')||saved.endsAt!==expectedBound('endsAt')||
+        typeof saved.updatedAt!=='string'||!Number.isFinite(Date.parse(saved.updatedAt))){
+        setError('ذخیرهٔ همین پیش‌نویس تأیید نشد. تغییرات در ویرایشگر باقی مانده‌اند.');
+        return;
+      }
+      setSurveys(previous=>previous.map(item=>item.id===draftId&&isManagedSurvey(item)&&item.status==='DRAFT'
+        ?{...item,title:patch.title,description:patch.description,targetTermId:patch.targetTermId,
+          courseIds:patch.courseIds,recommendedMinimumByCourse:minimums,questions:patch.questions,
+          startsAt:saved.startsAt,endsAt:saved.endsAt,updatedAt:saved.updatedAt}
+        :item));
       setEditingSurveyId('');
       setSuccess('تغییرات فرم ذخیره شد. پیش از انتشار، سؤال‌ها را بررسی کن.');
-    }catch{setError('ذخیرهٔ تغییرات به‌دلیل قطع ارتباط انجام نشد.');}
-    finally{setBusy(false);}
+    }catch{
+      if(stillCurrent())setError('ذخیرهٔ تغییرات به‌دلیل قطع ارتباط تأیید نشد.');
+    }finally{
+      if(stillCurrent())setBusy(false);
+    }
   };
   const shareSurvey=async(target:DemandSurvey,trigger:HTMLButtonElement)=>{
     if(!invitationKey||target.status!=='OPEN'||typeof window==='undefined')return;

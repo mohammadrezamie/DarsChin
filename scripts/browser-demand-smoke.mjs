@@ -973,13 +973,40 @@ try{
   assert.equal(await openDraftButton.isDisabled(),true);
   assert.equal(activeDraftWrites,1);
   assert.equal(activeStatusWrites,0);
+  stage='draft save receipts must match the requested form and edit';
+  const beforeReceipt=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
+  const badReceipt=admin.getByRole('alert').filter({hasText:'ذخیرهٔ همین پیش‌نویس تأیید نشد'});
+  for(const variant of [
+    {...beforeReceipt,id:'synthetic-different-draft',description:finalDraftDescription},
+    {...beforeReceipt,status:'OPEN',description:finalDraftDescription},
+    {...beforeReceipt,description:finalDraftDescription,courseIds:[]},
+    {...beforeReceipt,description:finalDraftDescription,questions:null},
+    {id:draft.id,status:'DRAFT',description:finalDraftDescription},
+  ]){
+    await admin.route(matchDraftWrite,route=>route.fulfill({status:200,json:{success:true,data:variant}}),{times:1});
+    await attemptSave.click();
+    await badReceipt.waitFor({timeout:3000});
+    assert.equal(await activeDescription.inputValue(),finalDraftDescription);
+    assert.equal(await openDraftButton.isDisabled(),true);
+    assert.deepEqual((await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id),beforeReceipt);
+  }
+  await admin.route(matchDraftWrite,route=>route.fulfill({status:200,json:{
+    success:'true',data:{...beforeReceipt,description:finalDraftDescription},
+  }}),{times:1});
+  await attemptSave.click();
+  await badReceipt.waitFor({timeout:3000});
+  assert.equal(await activeDescription.inputValue(),finalDraftDescription);
+  assert.equal(await openDraftButton.isDisabled(),true);
+  assert.equal(activeDraftWrites,7);
+  assert.equal(activeStatusWrites,0);
   const draftSaved=admin.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/draft'&&r.request().method()==='PUT');
   await attemptSave.click();
   assert.equal((await draftSaved).status(),200);
   await activeEditor.waitFor({state:'hidden'});
   assert.equal(await openDraftButton.isEnabled(),true);
-  assert.equal(activeDraftWrites,2);
+  assert.equal(activeDraftWrites,8);
   assert.equal(activeStatusWrites,0);
+  pass('Only a matching draft receipt clears the editor and enables publication');
   const reviewedDraft=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
   assert.equal(reviewedDraft.description,finalDraftDescription);
   assert.equal(reviewedDraft.status,'DRAFT');

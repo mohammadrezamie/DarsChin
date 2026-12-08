@@ -74,3 +74,7 @@ Only a confirmed response that identifies the submitted chart as active updates 
 ### Verify individual survey status after a write
 
 Opening, closing or archiving a standalone form sends one mutation. The manager sees a confirmation only when a fresh scoped list includes exactly that managed form with the requested state. If the acknowledgment is lost and the list is unavailable, the old form is non-actionable and Refresh checks status without repeating the mutation. A different observed status is presented as unconfirmed, not as success.
+
+### Verify the draft save receipt before clearing the editor
+
+A successful HTTP response is not enough to dismiss a draft editor. The receipt must name the same draft and chart and match the submitted fields, question definitions, course thresholds and exact effective response window. An incomplete or different receipt leaves edits intact and does not enable publication or replay the save.
