@@ -1578,9 +1578,53 @@ try{
   assert.deepEqual(await api(second.token,endpoint+'/response'),secondResponse);
   await verifyReport(1);
   pass('Editing one answer does not alter the other student or duplicate totals');
+  stage='status mutation recovery only rereads the selected demand form';
+  const closeDemand=admin.getByRole('button',{name:'بستن نیازسنجی',exact:true});
+  const reopenDemand=admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true});
+  const demandStatusAlert=admin.getByRole('alert').filter({hasText:'وضعیت جدید این فرم هنوز قابل تأیید نیست'});
+  let closeWrites=0, statusListReads=0;
+  let hideNextStatusList=false;
+  const statusTarget=url=>url.origin===origin&&url.pathname===endpoint+'/status';
+  const statusList=url=>url.origin===origin&&url.pathname==='/api/demand/surveys';
+  const loseStatusResponse=async route=>{
+    closeWrites++;
+    const committed=await route.fetch();
+    assert.equal(committed.status(),200);
+    assert.equal((await committed.json()).data.status,'CLOSED');
+    hideNextStatusList=true;
+    await route.fulfill({status:503,json:{success:false,error:'Synthetic lost close acknowledgment'}});
+  };
+  const recoverStatusList=async route=>{
+    if(route.request().method()!=='GET')return route.continue();
+    statusListReads++;
+    if(hideNextStatusList){
+      hideNextStatusList=false;
+      return route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable status read'}});
+    }
+    await route.continue();
+  };
+  await admin.route(statusTarget,loseStatusResponse);
+  await admin.route(statusList,recoverStatusList);
+  try{
+    await closeDemand.click();
+    await demandStatusAlert.waitFor({timeout:4000});
+    assert.equal(await closeDemand.count(),0,'An ambiguous write and no current list cannot expose a repeat action.');
+    assert.equal(await reopenDemand.count(),0);
+    assert.equal(closeWrites,1);
+    assert.equal(statusListReads,1);
+    await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+    await reopenDemand.waitFor();
+    await admin.getByRole('status').filter({hasText:'وضعیت ذخیره‌شدهٔ فرم تأیید شد'}).waitFor();
+    assert.equal(await demandStatusAlert.count(),0);
+    assert.equal(closeWrites,1);
+    assert.equal(statusListReads,2);
+  } finally{
+    await admin.unroute(statusTarget,loseStatusResponse);
+    await admin.unroute(statusList,recoverStatusList);
+  }
+  assert.equal((await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id)?.status,'CLOSED');
+  pass('A lost demand status acknowledgment and list failure recover through one read-only retry');
   stage='closed history and restart';
-  await admin.getByRole('button',{name:'بستن نیازسنجی',exact:true}).click();
-  await admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).waitFor();
   await stop();await start();
   for(const student of [first,second]){
     await student.page.goto(origin+'/dashboard?tab=demand');

@@ -50,6 +50,8 @@ type ManagedSurvey=DemandSurvey & {canRespond?:boolean};
 type ListedSurvey=ManagedSurvey | StudentDemandSurvey;
 const isManagedSurvey=(survey:ListedSurvey):survey is ManagedSurvey=>'recommendedMinimumByCourse' in survey;
 type SurveyNavigation = { kind:'refresh' } | { kind:'select'; surveyId:string };
+type StatusTarget = { id:string; title:string; next:'OPEN'|'CLOSED'|'ARCHIVED' };
+type StatusCheck = { target:StatusTarget; result:'verified'|'different'|'unavailable' };
 
 const demandPhaseLabels: Record<ReturnType<typeof demandWindowPhase>, string> = {
   draft:'پیش‌نویس',
@@ -127,6 +129,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [createChartIssue,setCreateChartIssue]=useState<{chartId:string;revision:number;message:string}|null>(null);
   const [createChartAttempt,setCreateChartAttempt]=useState(0);
   const refreshVersionRef = useRef(createRequestEpoch());
+  const statusRequestRef = useRef(createRequestEpoch());
+  const [statusCheck,setStatusCheck] = useState<StatusCheck|null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -345,8 +349,18 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }
 
   function continueSurveyNavigation(action:SurveyNavigation){
-    if(action.kind==='refresh')void refresh();
-    else setSelectedId(action.surveyId);
+    if(action.kind==='refresh'){
+      if(statusCheck?.result==='unavailable'){
+        setBusy(true);
+        void verifyStatus(statusCheck.target,statusRequestRef.current.begin());
+      }else{
+        setStatusCheck(null);
+        void refresh();
+      }
+    }else{
+      setStatusCheck(null);
+      setSelectedId(action.surveyId);
+    }
   }
 
   function requestSurveyNavigation(action:SurveyNavigation,button:HTMLButtonElement){
@@ -430,6 +444,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     }
     // A survey must never default to the first chart from an unrelated cohort.
     // The manager explicitly selects all five academic dimensions and a chart version.
+    return visibleSurveys;
   };
 
   useEffect(()=>{
@@ -464,10 +479,12 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     setNewTrack('');
     setError('');
     setSuccess('');
+    setStatusCheck(null);
     setBusy(false);
     void refresh(true);
     return () => {
       refreshVersionRef.current.invalidate();
+      statusRequestRef.current.invalidate();
       saveRequestRef.current.invalidate();
       exportRequestRef.current.invalidate();
     };
@@ -761,16 +778,39 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     }else templateTrigger.current?.focus();
   }
 
-  const updateStatus=async(next:'OPEN'|'CLOSED'|'ARCHIVED')=>{
-    if(!survey||busy||(next==='OPEN'&&selectedDraftIsEditing))return;
-    setBusy(true);setError('');setSuccess('');
-    const r=await apiRequest<DemandSurvey>(`/api/demand/surveys/${survey.id}/status`,{
+  async function verifyStatus(target:StatusTarget,request:number){
+    try{
+      const latest=await refresh();
+      if(!statusRequestRef.current.isCurrent(request))return;
+      const matches=latest?.filter(item=>item.id===target.id&&isManagedSurvey(item));
+      const observed=matches?.length===1?matches[0].status:undefined;
+      const valid=observed==='DRAFT'||observed==='OPEN'||observed==='CLOSED'||observed==='ARCHIVED';
+      if(!valid&&latest){
+        setListIssue('وضعیت این فرم در فهرست تازه قابل بررسی نیست.');
+        setListState('error');
+      }
+      setStatusCheck({target,result:!valid?'unavailable':observed===target.next?'verified':'different'});
+    }catch{
+      if(!statusRequestRef.current.isCurrent(request))return;
+      setListIssue('فهرست تازهٔ نیازسنجی قابل بررسی نیست.');
+      setListState('error');
+      setStatusCheck({target,result:'unavailable'});
+    }finally{
+      if(statusRequestRef.current.isCurrent(request))setBusy(false);
+    }
+  }
+
+  const updateStatus=async(next:StatusTarget['next'])=>{
+    if(!survey||!isManagedSurvey(survey)||busy||(next==='OPEN'&&selectedDraftIsEditing))return;
+    const target={id:survey.id,title:survey.title,next};
+    const request=statusRequestRef.current.begin();
+    setBusy(true);setError('');setSuccess('');setStatusCheck(null);
+    // The mutation can commit even if the response is lost. Never retry a write
+    // automatically or confirm the outcome from that acknowledgment alone.
+    await apiRequest<DemandSurvey>(`/api/demand/surveys/${encodeURIComponent(target.id)}/status`,{
       method:'PUT',body:JSON.stringify({status:next}),
-    });
-    setBusy(false);
-    if(!r.success){setError(r.error || 'تغییر وضعیت ناموفق بود.');return;}
-    setSuccess('وضعیت نیازسنجی تغییر کرد؛ هیچ گروه درسی منتشر نشده است.');
-    await refresh();
+    }).catch(()=>null);
+    if(statusRequestRef.current.isCurrent(request))await verifyStatus(target,request);
   };
 
   const exportFile=async()=>{
@@ -900,6 +940,15 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       {currentDetailError&&detailIssue&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">{detailIssue}</p>}
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
       {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{success}</div>}
+      {role==='admin'&&statusCheck&&(statusCheck.result==='verified'
+        ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+            وضعیت ذخیره‌شدهٔ فرم تأیید شد: «{statusCheck.target.title}». این تغییر گروه درسی منتشر نمی‌کند.
+          </p>
+        : <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+            {statusCheck.result==='unavailable'
+              ? 'وضعیت جدید این فرم هنوز قابل تأیید نیست. به‌روزرسانی فقط وضعیت ذخیره‌شده را می‌خواند.'
+              : 'وضعیت ذخیره‌شده با درخواست یکسان نیست. وضعیت کنونی را روی فرم بررسی کن؛ درخواست تکرار نشده است.'}
+          </p>)}
       {survey && !detailReady && !currentDetailError && <p role="status" aria-live="polite" className="rounded-xl bg-teal-50 p-3 text-xs font-bold text-teal-950 dark:bg-teal-950/40 dark:text-teal-200">در حال دریافت پاسخ و گزارش همین نیازسنجی…</p>}
       {survey && currentDetailError && <button type="button" onClick={()=>setDetailRevision(value=>value+1)} className="min-h-11 rounded-xl border border-amber-300 px-4 text-xs font-bold text-amber-900 dark:text-amber-200">تلاش دوباره برای دریافت اطلاعات همین فرم</button>}
 
