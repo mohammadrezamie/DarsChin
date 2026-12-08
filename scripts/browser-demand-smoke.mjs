@@ -232,7 +232,8 @@ try{
   ];
   const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage','system.settings.manage','prerequisite.manage']};
   const chartOnlyFixture={id:'browser-chart-only',mobile:'09999999997',name:'Synthetic chart-only manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage']};
-  for(const account of [...accounts,chartAdminFixture,chartOnlyFixture]){
+  const chartReaderFixture={id:'browser-chart-reader',mobile:'09999999998',name:'Synthetic chart reader',roles:['admin'],permissions:['admin.panel.access']};
+  for(const account of [...accounts,chartAdminFixture,chartOnlyFixture,chartReaderFixture]){
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
     data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
   }
@@ -2892,6 +2893,27 @@ try{
   assert(storedRules.corequisites.some(rule=>rule.id===scopedRule.id));
   chartPage.off('request',onRuleDelete);
   pass('Cancel leaves all draft rules intact; confirmation deletes only the named chart and scope');
+
+  stage='workspace readers see active charts without lifecycle actions';
+  const reader=await login(chartReaderFixture,'/admin?tab=curricula');
+  await reader.page.goto(origin+'/admin?tab=curricula');
+  const readerSelect=reader.page.locator('#chart-selection');
+  await readerSelect.selectOption(activateChart.id);
+  const readerStatus=reader.page.getByRole('region',{name:'وضعیت انتشار چارت',exact:true});
+  await readerStatus.getByText(activateChart.name,{exact:false}).first().waitFor();
+  assert.equal(await readerSelect.locator('option[value="'+chartB.id+'"]').count(),0);
+  assert.equal(await reader.page.getByRole('button',{name:'چارت جدید',exact:true}).count(),0);
+  assert.equal(await reader.page.getByRole('region',{name:'تکثیر چارت یا ایجاد نسخه جدید',exact:true}).count(),0);
+  assert.equal(await reader.page.getByRole('region',{name:'مدیریت نسخه چارت',exact:true}).count(),0);
+  await reader.page.getByText('برای ساخت یا تغییر چارت دسترسی جداگانه لازم است.',{exact:false}).waitFor();
+  await reader.page.getByRole('button',{name:mode==='mobile'
+    ? 'نمایش پیش‌نیاز و هم‌نیاز' : /^نمایش پیش‌نیاز و هم‌نیاز،/}).first().click();
+  await reader.page.getByRole('region',{name:'قوانین درس',exact:true}).waitFor();
+  assert.equal(await readerStatus.getByRole('button',{name:/فعال‌کردن|جایگزینی/}).count(),0);
+  assert.equal(await chartPage.getByRole('button',{name:'چارت جدید',exact:true}).count(),1);
+  assert.equal(await chartPage.getByRole('region',{name:'تکثیر چارت یا ایجاد نسخه جدید',exact:true}).count(),1);
+  pass('Workspace readers can inspect active charts without exposing draft or lifecycle controls');
+
 
   assert.equal(report.pageErrorCount,0);
   report.success=true;
