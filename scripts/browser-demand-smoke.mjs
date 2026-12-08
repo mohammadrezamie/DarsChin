@@ -215,7 +215,7 @@ try{
       permissions:['demand.manage','demand.export'],
       demandScopes:[{campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId}]},
   ];
-  const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage']};
+  const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage','system.settings.manage']};
   for(const account of [...accounts,chartAdminFixture]){
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
     data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
@@ -2212,6 +2212,56 @@ try{
   assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+newChart.id+'/full')).courses.map(x=>x.courseId),[courseId]);
   assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+chartA.id+'/full')).courses,[]);
   pass('Delayed cloning keeps the current chart and opens the new draft only on request');
+  stage='late chart publication is credited to the chart actually activated';
+  const years=await api(chartAdmin.token,'/api/academic/entry-years');
+  const publicationYear=await api(chartAdmin.token,'/api/academic/entry-years',200,'POST',{
+    year:Math.max(...years.map(year=>year.year))+1,
+  });
+  const activationName='Synthetic chart to activate';
+  const activateChart=await api(chartAdmin.token,'/api/curriculum',200,'POST',{
+    ...scope,entryYearId:publicationYear.id,name:activationName,version:'qa-activation',
+  });
+  await api(chartAdmin.token,'/api/curriculum/'+activateChart.id+'/courses',200,'POST',{
+    courseId,classification:'MAJOR_REQUIRED',suggestedSemester:2,
+  });
+  await chartPage.reload();
+  await chartSelect.locator('option[value="'+activateChart.id+'"]').waitFor({state:'attached'});
+  await chartSelect.selectOption(activateChart.id);
+  const activatePath='/api/curriculum/'+encodeURIComponent(activateChart.id);
+  let deliverActivation, confirmStoredActivation;
+  const activationOnServer=new Promise(resolve=>{confirmStoredActivation=resolve;});
+  let activationWrites=0;
+  await chartPage.route(url=>url.origin===origin&&url.pathname===activatePath,async route=>{
+    assert.equal(route.request().method(),'PUT');
+    activationWrites++;
+    const response=await route.fetch();
+    confirmStoredActivation(response);
+    await new Promise(resolve=>{deliverActivation=resolve;});
+    await route.fulfill({response});
+  });
+  chartPage.once('dialog',dialog=>dialog.accept());
+  await publish.getByRole('button',{name:'فعال‌کردن چارت پس از بررسی',exact:true}).click();
+  const activeReceipt=await activationOnServer;
+  assert.equal(activeReceipt.status(),200);
+  assert.equal((await activeReceipt.json()).data.status,'active');
+  await chartSelect.selectOption(chartA.id);
+  await publish.getByText(chartA.name,{exact:false}).first().waitFor();
+  await coursePicker.selectOption(electiveId);
+  await semester.fill('6');
+  const activationReply=chartPage.waitForResponse(r=>new URL(r.url()).pathname===activatePath&&r.request().method()==='PUT');
+  deliverActivation();
+  assert.equal((await activationReply).status(),200);
+  await chartSelect.locator('option[value="'+activateChart.id+'"]').filter({hasText:'فعال (qa-activation)'}).waitFor({state:'attached'});
+  assert.equal(await publish.getByRole('status').filter({hasText:'چارت با موفقیت فعال شد.'}).count(),0,
+    'An activation confirmation must not appear inside a different chart.');
+  await chartPage.getByRole('status').filter({hasText:activationName}).filter({hasText:'فعال شد'}).waitFor();
+  assert.equal(await chartSelect.inputValue(),chartA.id);
+  assert.equal(await coursePicker.inputValue(),electiveId);
+  assert.equal(await semester.inputValue(),'6');
+  assert.equal(activationWrites,1);
+  assert.equal((await api(chartAdmin.token,'/api/curriculum/'+activateChart.id+'/full')).curriculum.status,'active');
+  assert.equal((await api(chartAdmin.token,'/api/curriculum/'+chartA.id+'/full')).curriculum.status,'draft');
+  pass('Late publication identifies the chart actually activated and preserves the current draft');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');

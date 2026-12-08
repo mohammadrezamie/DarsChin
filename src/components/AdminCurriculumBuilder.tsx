@@ -40,6 +40,8 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [chartSearch,setChartSearch]=useState('');
   const [publishing, setPublishing] = useState(false);
   const [publishNotice, setPublishNotice] = useState('');
+  const [publishedAway,setPublishedAway]=useState<Curriculum|null>(null);
+  const publishPending=useRef(false);
   const [cloneOpen,setCloneOpen]=useState(false);
   const [cloneYear,setCloneYear]=useState('');
   const [cloneVersion,setCloneVersion]=useState('1.0');
@@ -162,20 +164,32 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handlePublishChart = async () => {
     const id=selectedCurriculumId;
-    if(!id||!selectedChart||selectedChart.status!=='draft'||activeVersions.length||!curriculumFull?.courses?.length||publishing)return;
+    if(!id||!selectedChart||selectedChart.status!=='draft'||activeVersions.length||!curriculumFull?.courses?.length||publishPending.current)return;
     if(!window.confirm('پس از فعال‌سازی، این چارت برای دانشجویان همین رشته و ورودی در دسترس قرار می‌گیرد. ادامه می‌دهید؟'))return;
-    setPublishing(true);setPublishNotice('');
+    const revision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===id&&chartSelectionRevision.current===revision;
+    const uncertain='نتیجهٔ فعال‌سازی مشخص نیست. پیش از تلاش دوباره، وضعیت همین چارت را بررسی کن.';
+    publishPending.current=true;
+    setPublishing(true);setPublishNotice('');setPublishedAway(null);
     try {
       const result=await apiRequest<Curriculum>('/api/curriculum/'+encodeURIComponent(id),{
         method:'PUT',body:JSON.stringify({status:'active'}),
       });
-      if(!result.success||!result.data){setPublishNotice(result.error||'فعال‌سازی چارت انجام نشد.');return;}
-      setCurricula(prev=>prev.map(c=>c.id===id?result.data!:c));
+      if(!result.success){
+        if(sameSelection())setPublishNotice(result.error||uncertain);
+        return;
+      }
       const published=result.data;
+      if(published?.id!==id||published.status!=='active'){
+        if(sameSelection())setPublishNotice(uncertain);
+        return;
+      }
+      setCurricula(prev=>prev.map(c=>c.id===id?published:c));
       setCurriculumFull(prev=>prev?.curriculum.id===id?{...prev,curriculum:published}:prev);
-      setPublishNotice('چارت با موفقیت فعال شد.');
-    } catch {setPublishNotice('ارتباط هنگام انتشار چارت برقرار نشد؛ وضعیت قبلی حفظ شده است.');}
-    finally {setPublishing(false);}
+      if(sameSelection())setPublishNotice('چارت با موفقیت فعال شد.');
+      else setPublishedAway(published);
+    } catch {if(sameSelection())setPublishNotice(uncertain);}
+    finally {publishPending.current=false;setPublishing(false);}
   };
 
   const handleClone = async () => {
@@ -356,6 +370,9 @@ export const AdminCurriculumBuilder: React.FC = () => {
           </p>}
         </div>
 
+        {publishedAway&&<p role="status" className="mb-4 rounded-xl border border-emerald-300 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:text-emerald-200">
+          چارت «{publishedAway.name}» فعال شد. چارت فعلی تغییر نکرد.
+        </p>}
         {completedClone&&<div className="mb-4 rounded-xl border border-emerald-300 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:text-emerald-200">
           <p role="status">پیش‌نویس «{completedClone.name}» ساخته شد. چارت فعلی تغییر نکرد.</p>
           <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-emerald-600"
