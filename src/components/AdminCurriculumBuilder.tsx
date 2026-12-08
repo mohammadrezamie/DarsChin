@@ -26,6 +26,7 @@ const validChartDetails=(details:ChartDetails|undefined,id:string):details is Ch
 
 type RuleForm = { sourceCourseId: string; relationshipType: 'PREREQUISITE' | 'COREQUISITE'; trackId: string };
 const emptyRule: RuleForm = { sourceCourseId: '', relationshipType: 'PREREQUISITE', trackId: '' };
+const emptyCourseAssignment = {courseId:'',trackId:'',suggestedSemester:1,classification:'MAJOR_REQUIRED'};
 
 export const AdminCurriculumBuilder: React.FC = () => {
   const [curricula, setCurricula] = useState<Curriculum[]>([]);
@@ -49,6 +50,9 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [selectedCurriculumId, setSelectedCurriculumId] = useState<string | null>(null);
   const detailsRequestRef = useRef(0);
   const selectedChartRef = useRef<string | null>(null);
+  const chartSelectionRevision = useRef(0);
+  const assignmentsPending = useRef(new Set<string>());
+  const [assignmentSaves,setAssignmentSaves] = useState<ReadonlySet<string>>(() => new Set());
   const ruleWritePending = useRef(false);
   const [ruleSaving, setRuleSaving] = useState(false);
   
@@ -56,9 +60,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [detailError,setDetailError] = useState<{id:string;message:string}|null>(null);
   const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
 
-  const [addCourseForm, setAddCourseForm] = useState({
-    courseId: '', trackId: '', suggestedSemester: 1, classification: 'MAJOR_REQUIRED'
-  });
+  const [addCourseForm, setAddCourseForm] = useState(emptyCourseAssignment);
   const [addRuleForm, setAddRuleForm] = useState<RuleForm>(emptyRule);
 
   const matchingCharts=curricula.filter(c=>{
@@ -70,6 +72,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const selectedChart=curriculumFull?.curriculum.id===selectedCurriculumId ? curriculumFull.curriculum : undefined;
   const currentDetailError=detailError?.id===selectedCurriculumId?detailError:null;
   const editable=selectedChart?.status==='draft';
+  const savingAssignment=selectedCurriculumId!==null&&assignmentSaves.has(selectedCurriculumId);
   const activeVersions=selectedChart?activeVersionsFor(selectedChart,curricula):[];
   const isDemo=typeof window!=='undefined'&&(window.location.pathname.startsWith('/demo/')||window.location.hash==='#/demo'||window.location.hash.startsWith('#/demo/'));
   const relevantTracks=tracks.filter(t=>t.active&&t.majorId===selectedChart?.majorId);
@@ -90,6 +93,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
     : 'مشترک برای همهٔ گرایش‌ها';
 
   function selectChart(id:string|null){
+    if(selectedChartRef.current!==id)chartSelectionRevision.current++;
     selectedChartRef.current=id;
     setSelectedCurriculumId(id);
   }
@@ -148,7 +152,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
     setCloneYear('');
     setCloneName('');
     setCloneFeedback('');
-    setAddCourseForm({courseId:'',trackId:'',suggestedSemester:1,classification:'MAJOR_REQUIRED'});
+    setAddCourseForm(emptyCourseAssignment);
     setAddRuleForm(emptyRule);
     setActiveCourseId(null);
     if (selectedCurriculumId) void loadCurriculumDetails(selectedCurriculumId);
@@ -199,25 +203,36 @@ export const AdminCurriculumBuilder: React.FC = () => {
   };
 
   const handleAddCourse = async () => {
+    const id=selectedCurriculumId;
+    if(!id||!editable||assignmentsPending.current.has(id))return;
     setOperationError('');
-    if(!selectedCurriculumId||!editable)return;
-    if(!addCourseForm.courseId){setOperationError('ابتدا درس را انتخاب کن.');return;}
-    if(addCourseForm.trackId&&!relevantTracks.some(t=>t.id===addCourseForm.trackId)){
+    const submitted=addCourseForm;
+    if(!submitted.courseId){setOperationError('ابتدا درس را انتخاب کن.');return;}
+    if(submitted.trackId&&!relevantTracks.some(t=>t.id===submitted.trackId)){
       setOperationError('گرایش انتخاب‌شده متعلق به رشتهٔ همین چارت نیست.');return;
     }
-    if(!Number.isInteger(addCourseForm.suggestedSemester)||addCourseForm.suggestedSemester<1||
-       addCourseForm.suggestedSemester>16){
+    if(!Number.isInteger(submitted.suggestedSemester)||submitted.suggestedSemester<1||submitted.suggestedSemester>16){
       setOperationError('نیمسال پیشنهادی باید بین ۱ تا ۱۶ باشد.');return;
     }
-    const res = await apiRequest(`/api/curriculum/${selectedCurriculumId}/courses`, {
-      method: 'POST',
-      body: JSON.stringify(addCourseForm)
-    });
-    if (res.success) {
-      loadCurriculumDetails(selectedCurriculumId!);
-      setAddCourseForm({ courseId: '', trackId: '', suggestedSemester: 1, classification: 'MAJOR_REQUIRED' });
-    } else {
-      setOperationError(res.error || 'افزودن درس انجام نشد.');
+    const selectedRevision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===id&&chartSelectionRevision.current===selectedRevision;
+    assignmentsPending.current.add(id);
+    setAssignmentSaves(new Set(assignmentsPending.current));
+    try {
+      const res=await apiRequest(`/api/curriculum/${encodeURIComponent(id)}/courses`,{
+        method:'POST',body:JSON.stringify(submitted),
+      });
+      if(!res.success){
+        if(sameSelection())setOperationError(res.error||'افزودن درس انجام نشد.');
+        return;
+      }
+      if(sameSelection())setAddCourseForm(current=>current===submitted?emptyCourseAssignment:current);
+      if(selectedChartRef.current===id)await loadCurriculumDetails(id);
+    } catch {
+      if(sameSelection())setOperationError('نتیجهٔ ثبت مشخص نیست. پیش از تلاش دوباره، جزئیات چارت را بررسی کن.');
+    } finally {
+      assignmentsPending.current.delete(id);
+      setAssignmentSaves(new Set(assignmentsPending.current));
     }
   };
 
@@ -450,11 +465,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
                       onChange={e=>setAddCourseForm(prev=>({...prev,suggestedSemester:Number(e.target.value)}))}
                       className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"/>
                   </label>
-                  <button type="button" disabled={!addCourseForm.courseId}
+                  <button type="button" disabled={savingAssignment||!addCourseForm.courseId}
                     onClick={()=>void handleAddCourse()}
                     className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold p-2 flex items-center justify-center gap-1"
                   >
-                    <Plus className="w-3.5 h-3.5" /> افزودن
+                    <Plus className="w-3.5 h-3.5" /> {savingAssignment?'در حال افزودن…':'افزودن'}
                   </button>
                 </div>
               </div>}
