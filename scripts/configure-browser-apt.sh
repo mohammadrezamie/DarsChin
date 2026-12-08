@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Use the canonical Ubuntu archive when a hosted image provides an EC2 mirror.
+# Use the canonical Ubuntu archive when a hosted image provides an Azure or EC2 mirror.
 set -euo pipefail
 
 rewrite_mirrors() {
-  sed -E 's#^([[:space:]]*)https?://([a-z0-9-]+\.)?ec2\.archive\.ubuntu\.com/ubuntu/?([[:space:]]|$)#\1https://archive.ubuntu.com/ubuntu/\3#'
+  sed -E 's#^([[:space:]]*)https?://(([a-z0-9-]+\.)?ec2|azure)\.archive\.ubuntu\.com/ubuntu/?([[:space:]]|$)#\1https://archive.ubuntu.com/ubuntu/\4#'
 }
 
 if [[ "${1:-}" == '--rewrite' && "$#" -eq 1 ]]; then
@@ -28,8 +28,8 @@ updated=$(mktemp)
 trap 'rm -f -- "$updated"' EXIT
 rewrite_mirrors < "$mirror_file" > "$updated"
 if cmp -s "$mirror_file" "$updated"; then
-  echo 'No EC2 Ubuntu archive mirror to replace.'
+  echo 'No Azure or EC2 Ubuntu archive mirror to replace.'
 else
   sudo install -m 0644 "$updated" "$mirror_file"
-  echo 'Using the canonical Ubuntu archive over HTTPS instead of the regional EC2 mirror.'
+  echo 'Using the canonical Ubuntu archive over HTTPS instead of the hosted Azure or EC2 mirror.'
 fi
