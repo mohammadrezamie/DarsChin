@@ -194,3 +194,7 @@ If a restored plan's group status cannot be read, the manager can retry that exa
 ### Same-term aggregate report recovery
 
 During a refresh or retry of the same managed form, the selected companion forms are retained only while they remain eligible in the confirmed list. The previous report and workbook are discarded, and the manager must explicitly calculate again. Switching the form, account or managed scope starts a new selection.
+
+### Submitted response state
+
+Private participant lists and filtered exports accept `responseState` (`with-courses` or `without-courses`), evaluated against the submitted response and that form's permitted courses before pagination. Responses with no reportable courses remain represented, including in exports. This is not a nonresponse or participation-rate report: it never invents an eligible student roster. The same rules apply to individual and multi-cohort reports and the synthetic demo.
