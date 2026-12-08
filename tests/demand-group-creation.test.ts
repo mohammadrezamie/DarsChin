@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {groupMatchesCreatedPlan,observedGroupCreation,type GroupCreationTarget} from '../src/domain/demand-group-creation';
+import {groupMatchesCreatedPlan,observedGroupCreation,observedPlanRevision,type GroupCreationTarget} from '../src/domain/demand-group-creation';
 import type {DemandGroupSummary} from '../src/utils/demand-group-lookup';
 
 const target:GroupCreationTarget={id:'plan-a',revision:4,title:'Cohort drafts',universityId:'u',campusId:'c',
@@ -31,5 +31,20 @@ describe('confirming multi-cohort group creation',()=>{
    {...group,surveys:[group.surveys[0],{...group.surveys[1],courseCount:2}]},
    {...group,surveys:[group.surveys[0],{...group.surveys[1],status:'OPEN' as const}]},
   ])expect(groupMatchesCreatedPlan(observed,'group-a',target)).toBe(false);
+ });
+});
+
+describe('confirming an existing multi-cohort plan edit',()=>{
+ const old={...target,title:'Previous title'};
+ const saved={...target,revision:target.revision+1};
+ it('distinguishes the old revision from exact confirmation of submitted fields',()=>{
+  expect(observedPlanRevision([old],target)).toBe('unchanged');
+  expect(observedPlanRevision([saved],target)).toBe('verified');
+ });
+ it('does not trust unrelated, duplicate, materialized or unexpectedly revised plans',()=>{
+  for(const rows of [undefined,[],[saved,saved],[{...saved,id:'other'}],[{...saved,majorId:'other'}],
+   [{...saved,createdSurveyGroupId:'group-a'}],[{...saved,revision:6}],[{...saved,title:'Previous title'}],
+   [{...saved,cohorts:[{...target.cohorts[0],courseIds:['wrong']},target.cohorts[1]]}],
+  ])expect(observedPlanRevision(rows,target)).toBe('unverified');
  });
 });

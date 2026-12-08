@@ -94,3 +94,7 @@ Send one lifecycle write for the selected saved group. Then fetch that group aga
 ### Confirm the saved plan is linked to the newly materialized group
 
 Creating all cohort drafts sends one POST for the selected saved revision. Before enabling lifecycle actions, re-read the scoped plan list and confirm the same plan, choices, next revision and linked group; then re-read the linked group and check every expected cohort. If the original unchanged revision is still unlinked, the editor stays open for a deliberate new attempt. Unavailable or inconsistent receipts keep the selections, block further creation and offer a retry that only reads.
+
+### Confirm changes to an existing multi-cohort plan
+
+A successful write receipt does not mark an edited plan ready for materialization. Check the same scoped draft and exact next revision, title, charts, courses, tracks and thresholds in a fresh list read. If verification fails or another revision is returned, preserve the editor and offer a read-only retry. Only a verified revision can enable form creation. An unchanged prior revision leaves the edits unsaved and allows a deliberate new save.
