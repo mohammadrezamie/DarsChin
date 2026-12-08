@@ -43,3 +43,9 @@ Three WOFF2 binaries were missing from that partial source transfer. Vite emitte
 Check the latest head against current `main`. Require the full gate, including API smoke, on that source revision and review the diff for scope and sensitive content. Record interactive and visual verification where the change warrants it, and respect applicable branch protection. Passing a gate on PR #34 does not qualify independent PRs such as #37 or #42.
 
 A passing local gate alone does not establish production readiness, official academic data, coverage of every mobile viewport, or a resolved VPS incident.
+
+## Hosted browser reference
+
+The public browser authentication, multi-user demand, and static preview gates use the explicit Ubuntu 24.04 runner image and the repository's existing pinned Playwright toolchain. Pinning the image keeps an automatic upgrade of `ubuntu-latest` from changing dependency installation across these suites. The ephemeral runner setup also uses the canonical Ubuntu archive over HTTPS instead of a regional EC2 Ubuntu mirror. It leaves Ubuntu's configured archive signing and other sources unchanged, and it refuses to change developer or self-hosted machines. Chromium, Firefox, WebKit and the existing desktop/mobile coverage remain unchanged where each is required. These gates use disposable application data.
+
+When a runner is cancelled during dependency acquisition, distinguish that infrastructure result from an application test failure. Confirm the exact checkout, inspect the failing step, and retry only the affected job where possible. Do not waive a browser scenario or consider an unrun test successful.
