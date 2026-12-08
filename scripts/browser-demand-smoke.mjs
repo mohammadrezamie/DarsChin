@@ -360,6 +360,55 @@ try{
   const endpoint='/api/demand/surveys/'+encodeURIComponent(draft.id);
   for(const student of [first,second,other])assert(!(await api(student.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
   pass('Draft hidden from every student');
+  stage='student analysis waits for the exact student, term and curriculum';
+  const contextPlanPath='/api/student/plan';
+  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+  const contextSelected=(await api(first.token,contextPlanPath)).selectedOfferingIds;
+  const otherSelected=(await api(second.token,contextPlanPath)).selectedOfferingIds;
+  const contextPage=first.page;
+  const contextPattern='**/api/eligibility/evaluate';
+  const contextAlert=contextPage.getByRole('alert').filter({hasText:'گزارش با پرونده، چارت یا نیمسال فعلی مطابقت ندارد'});
+  const contextWrites=[];
+  const contextWriteObserver=request=>{
+    const route=new URL(request.url()).pathname;
+    if(route.startsWith('/api/student/')&&request.method()!=='GET')contextWrites.push(route);
+  };
+  contextPage.on('request',contextWriteObserver);
+  const marker='Synthetic unrelated evaluation must stay hidden';
+  let scopeMutation='studentId';
+  const changedScopes=[];
+  const mismatchedContext=async route=>{
+    const r=await route.fetch();
+    assert.equal(r.status(),200);
+    const payload=await r.json();
+    assert(payload.data.report.results.length>0);
+    changedScopes.push(scopeMutation);
+    payload.data.report[scopeMutation]='synthetic-unrelated-'+scopeMutation;
+    for(const row of payload.data.report.results)row.courseName=marker;
+    await route.fulfill({response:r,json:payload});
+  };
+  await contextPage.route(contextPattern,mismatchedContext);
+  try{
+    await contextPage.goto(origin+'/dashboard?tab=offerings');
+    for(const field of ['studentId','termId','curriculumId']){
+      await contextAlert.waitFor({timeout:5000});
+      assert.equal(await contextPage.getByText(marker,{exact:true}).count(),0);
+      assert.deepEqual((await api(first.token,contextPlanPath)).selectedOfferingIds,contextSelected);
+      assert.deepEqual((await api(second.token,contextPlanPath)).selectedOfferingIds,otherSelected);
+      scopeMutation=field==='studentId'?'termId':'curriculumId';
+      if(field==='curriculumId')await contextPage.unroute(contextPattern,mismatchedContext);
+      await contextAlert.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+      await contextAlert.waitFor({state:'hidden',timeout:5000});
+    }
+    await contextPage.getByRole('heading',{name:plannerCourseName,exact:true}).waitFor();
+    assert.equal(await contextPage.getByText(marker,{exact:true}).count(),0);
+    assert.deepEqual(changedScopes,['studentId','termId','curriculumId']);
+    assert.deepEqual(contextWrites,[]);
+  }finally{
+    await contextPage.unroute(contextPattern,mismatchedContext);
+    contextPage.off('request',contextWriteObserver);
+  }
+  pass('Student dashboard rejects a different student, term or curriculum and retries without writing the plan');
   stage='saved schedule survives an unavailable post-write analysis';
   await api(first.token,'/api/student/journey',200,'PUT',{step:6});
   await api(first.token,'/api/student/plan',200,'PUT',{selectedOfferingIds:[plannerOfferingId]});
@@ -2301,7 +2350,8 @@ try{
     const payload=await verified.json();
     const row=payload.data.report.results.find(row=>row.offeringId===expectedPrimary[0]);
     assert(row);
-    payload.data.report.results.push({...row,startTime:'11:11',endTime:'12:12'});
+    if(manualReads===1)payload.data.context.term.id='synthetic-wrong-display-term';
+    else payload.data.report.results.push({...row,startTime:'11:11',endTime:'12:12'});
     await route.fulfill({response:verified,json:payload});
   };
   const duplicateRowsError=plannerPage.getByRole('alert').filter({hasText:'شناسهٔ گروه‌ها در گزارش ارائه‌ها معتبر نیست'});
@@ -2320,6 +2370,11 @@ try{
     assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,expectedPrimary);
     assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,previousPlans[1].selectedOfferingIds);
   }finally{finishManualAnalysis();}
+  await contextAlert.waitFor({timeout:6000});
+  assert.equal(await smart.isVisible(),true);
+  assert.equal(await proposal.count(),0);
+  assert.equal(await one.getAttribute('aria-pressed'),'true');
+  await contextAlert.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
   await duplicateRowsError.waitFor({timeout:6000});
   assert.equal(await smart.isVisible(),true);
   assert.equal(await proposal.count(),0);
@@ -2328,10 +2383,10 @@ try{
   await duplicateRowsError.waitFor({state:'hidden'});
   await manualCourse.getByText('اولویت ۱',{exact:true}).waitFor();
   assert.equal(await one.getAttribute('aria-pressed'),'true');
-  assert.equal(manualReads,1);
+  assert.equal(manualReads,2);
   assert.deepEqual(relatedWrites,['PUT'],'Retrying analysis must not write the primary again.');
   plannerPage.off('request',onPlannerWrite);
-  pass('Duplicate groups in a successful report block actions and recover without saving the primary twice');
+  pass('Mismatched display context and duplicate groups block actions and recover without saving the primary twice');
   stage='timetable separates valid off-grid times from invalid or incomplete times';
   const offGridPlan=offGridCourses.map(course=>'off-'+course.id);
   const secondUnchanged=(await api(second.token,planPath)).selectedOfferingIds;

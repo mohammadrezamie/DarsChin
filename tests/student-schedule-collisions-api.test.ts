@@ -63,6 +63,18 @@ beforeEach(()=>{
   auth='Bearer '+generateToken(user);
 });
 afterEach(()=>{vi.restoreAllMocks();db.data=previous;});
+it('binds reports to the active fallback term for older profiles without an explicit term', async () => {
+  const profile = db.studentProfiles.find(row => row.userId === userId)!;
+  profile.currentTermId = '';
+  const plan = await request(app).get('/api/student/plan').set('Authorization', auth);
+  const response = await request(app).post('/api/eligibility/evaluate').set('Authorization', auth).send({});
+  expect(plan.status).toBe(200);
+  expect(response.status).toBe(200);
+  expect(response.body.data.report).toMatchObject({studentId:userId, termId, curriculumId:chartId});
+  expect(response.body.data.context.term.id).toBe(plan.body.data.termId);
+  expect(profile.currentTermId).toBe('');
+});
+
 describe('server-enforced clash safety for real course plans',()=>{
   it('identifies a retained passed course that the real save route would reject without changing the saved plan', async () => {
     const retained = syntheticPrefix + 'alpha', proposed = syntheticPrefix + 'beta-alternative';
