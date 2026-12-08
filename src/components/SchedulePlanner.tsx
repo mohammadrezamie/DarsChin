@@ -54,6 +54,7 @@ export interface PlannedCourseCardData {
   hasLectureConflict: boolean;
   hasExamConflict: boolean;
   conflictDetails: string[];
+  examTimeReviewDetails: string[];
 }
 
 interface SchedulePlannerProps {
@@ -148,19 +149,22 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
   // UI and API use exactly the same confirmed clash engine. Unknown class
   // times are not conflicts; only unverified same-day exams are advisory.
-  const { lectureConflicts, examConflicts, conflictMap } = useMemo(() => {
+  const { lectureConflicts, examConflicts, examTimeReview, conflictMap, examTimeReviewMap } = useMemo(() => {
     const lConflicts: { offering1: string; offering2: string; day: string; time: string }[] = [];
-    const eConflicts: { offering1: string; offering2: string; date: string; type: 'exact' | 'sameday' }[] = [];
+    type ExamPair = { offering1: string; offering2: string; date: string };
+    const eConflicts: ExamPair[] = [];
+    const eReview: ExamPair[] = [];
     const cMap = new Map<string, string[]>();
+    const eReviewMap = new Map<string, string[]>();
     const lookup = new Map(selectedOfferings.map(row => [row.offeringId, row]));
     const source = selectedOfferings.map(row => ({
       id: row.offeringId, courseId: row.courseId,
       dayOfWeek: row.dayOfWeek, startTime: row.startTime, endTime: row.endTime,
       examDate: row.examDate,
     }));
-    const note = (id: string, message: string) => {
-      if (!cMap.has(id)) cMap.set(id, []);
-      cMap.get(id)!.push(message);
+    const note = (id: string, message: string, map = cMap) => {
+      if (!map.has(id)) map.set(id, []);
+      map.get(id)!.push(message);
     };
     for (const collision of detectPlanConflicts(source)) {
       const left = lookup.get(collision.offeringIds[0]);
@@ -182,7 +186,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
         const date = normalizedExamDay(left.examDate) || '';
         eConflicts.push({
           offering1: left.courseName, offering2: right.courseName,
-          date, type: 'exact',
+          date,
         });
         note(left.offeringId, `تداخل دقیق زمان امتحان با درس «${right.courseName}» (${left.examDate})`);
         note(right.offeringId, `تداخل دقیق زمان امتحان با درس «${left.courseName}» (${right.examDate})`);
@@ -194,15 +198,12 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
         if (left.courseId === right.courseId) continue;
         const date = unverifiedSameDayExam(left.examDate, right.examDate);
         if (!date) continue;
-        eConflicts.push({
-          offering1: left.courseName, offering2: right.courseName,
-          date, type: 'sameday',
-        });
-        note(left.offeringId, `همزمانی روز امتحان با درس «${right.courseName}» (تاریخ ${date}؛ ساعت‌ها را بررسی کنید)`);
-        note(right.offeringId, `همزمانی روز امتحان با درس «${left.courseName}» (تاریخ ${date}؛ ساعت‌ها را بررسی کنید)`);
+        eReview.push({ offering1: left.courseName, offering2: right.courseName, date });
+        note(left.offeringId, `همزمانی روز امتحان با درس «${right.courseName}» (تاریخ ${date}؛ ساعت‌ها را بررسی کنید)`, eReviewMap);
+        note(right.offeringId, `همزمانی روز امتحان با درس «${left.courseName}» (تاریخ ${date}؛ ساعت‌ها را بررسی کنید)`, eReviewMap);
       }
     }
-    return { lectureConflicts: lConflicts, examConflicts: eConflicts, conflictMap: cMap };
+    return { lectureConflicts: lConflicts, examConflicts: eConflicts, examTimeReview: eReview, conflictMap: cMap, examTimeReviewMap: eReviewMap };
   }, [selectedOfferings]);
 
   // Construct structured planned course cards
@@ -280,6 +281,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
         hasLectureConflict: hasLConflict,
         hasExamConflict: hasEConflict,
         conflictDetails: conflicts,
+        examTimeReviewDetails: primary ? examTimeReviewMap.get(primary.offeringId) ?? [] : [],
       };
     }).filter((pc) => pc.selectedOffering !== undefined);
   }, [
@@ -288,6 +290,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
     coursePriorities,
     courseGroups,
     conflictMap,
+    examTimeReviewMap,
     selectedOfferingIds,
   ]);
 
@@ -508,7 +511,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
               {totalConflictsCount === 0 ? (
                 <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                   <CheckCircle2 className="w-4 h-4" />
-                  بدون تداخل
+                  {examTimeReview.length ? 'تداخل قطعی پیدا نشد' : 'بدون تداخل'}
                 </span>
               ) : (
                 <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1">
@@ -517,6 +520,9 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
                 </span>
               )}
             </div>
+            {examTimeReview.length > 0 && <p className="mt-1 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+              {examTimeReview.length.toLocaleString('fa-IR')} مورد نیازمند بررسی ساعت امتحان
+            </p>}
           </div>
         </div>
 
@@ -563,11 +569,22 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             ))}
             {examConflicts.map((ec, idx) => (
               <li key={`ec-${idx}`}>
-                <strong>{ec.type === 'exact' ? 'تداخل دقیق آزمون' : 'همزمانی تاریخ آزمون'}:</strong> درس «{ec.offering1}» با درس «{ec.offering2}» در تاریخ {ec.date}
+                <strong>تداخل دقیق آزمون:</strong> درس «{ec.offering1}» با درس «{ec.offering2}» در تاریخ {ec.date}
               </li>
             ))}
           </ul>
         </div>
+      )}
+
+      {examTimeReview.length > 0 && (
+        <section aria-label="بررسی زمان امتحان" className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 print:hidden">
+          <h3 className="text-xs font-bold">ساعت امتحان‌های هم‌روز رو بررسی کن</h3>
+          <ul className="list-disc space-y-1 pr-6 text-xs">
+            {examTimeReview.map((exam, index) => <li key={index}>
+              <strong>همزمانی تاریخ آزمون:</strong> درس «{exam.offering1}» و درس «{exam.offering2}» در تاریخ {exam.date}
+            </li>)}
+          </ul>
+        </section>
       )}
 
       {/* Navigation Sub-Tabs */}
@@ -619,6 +636,11 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
               {examConflicts.length}
             </span>
           )}
+          {examTimeReview.length > 0 && <span
+            aria-label={`${examTimeReview.length.toLocaleString('fa-IR')} مورد نیازمند بررسی ساعت امتحان`}
+            className="rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-950 dark:bg-amber-800 dark:text-amber-50">
+            {examTimeReview.length.toLocaleString('fa-IR')}
+          </span>}
         </button>
       </div>
 
@@ -784,6 +806,11 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
                             </div>
                           ))}
                         </div>
+                      )}
+                      {pc.examTimeReviewDetails.length > 0 && (
+                        <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-bold text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                          {pc.examTimeReviewDetails.map((detail, index) => <li key={index}>{detail}</li>)}
+                        </ul>
                       )}
                     </div>
 
