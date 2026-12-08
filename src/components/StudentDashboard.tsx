@@ -749,7 +749,9 @@ export const StudentDashboard: React.FC = () => {
     }
   };
 
-  const handleClearSchedule = () => setClearConfirmOpen(true);
+  const handleClearSchedule = () => {
+    if (!planWritesBlocked) setClearConfirmOpen(true);
+  };
   const confirmClearSchedule = async () => {
     // A full reset must clear priority/fallback state as well as selected IDs.
     if (await syncPlanToServer({ selectedOfferingIds:[], coursePriorities:[], offeringPriorities:{} })) {
@@ -1034,6 +1036,7 @@ export const StudentDashboard: React.FC = () => {
                 onRemoveFallbackOffering={handleRemoveFallbackOffering}
                 onReorderCourses={handleReorderCourses}
                 onClearSchedule={handleClearSchedule}
+                planBusy={planWritesBlocked}
                 hidePriorityTab={true}
                 profile={profile}
                 currentTerm={currentTerm}
@@ -1100,7 +1103,7 @@ export const StudentDashboard: React.FC = () => {
                 className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">
                 انصراف
               </button>
-              <button type="button" disabled={planStatus === 'saving'}
+              <button type="button" disabled={planWritesBlocked}
                 onClick={() => void confirmClearSchedule()}
                 className="min-h-11 rounded-xl bg-rose-700 px-3 py-2 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-50">
                 {planStatus === 'saving' ? 'در حال پاک‌سازی…' : 'بله، پاک کن'}

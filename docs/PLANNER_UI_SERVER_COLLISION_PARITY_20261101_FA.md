@@ -16,3 +16,7 @@ This change did not add a menu or academic rule, change live data, or touch depl
 The November record above predates support for published exam end times. The student planner, schedule suggestions, and both student plan save paths now apply the same rule: on the same calendar day, equal confirmed starts clash, and a later confirmed start inside an earlier declared range also clashes. Matching Jalali and Gregorian dates are compared as one day. Starting exactly at the earlier end is allowed. No duration is assumed when the earlier end is missing, and malformed ranges remain advisory. Existing plans are not rewritten; rejected edits preserve both the current plan and other students' records. This does not confirm university enrollment.
 
 The same-day time-check advisory is shown only when the announced clocks cannot establish separation or conflict. A later exam at or after the verified end of the earlier exam stays visible in the calendar without an uncertainty warning. A missing earlier end or an unreadable start stays advisory; the server's blocking rules and export behavior are unchanged.
+
+## Timetable recovery after a confirmed edit
+
+The timetable keeps its last confirmed rows and print action during the follow-up analysis request. Removing another group or clearing the plan is disabled until current analysis is available. If the read fails, the dashboard clears stale analysis and offers a read-only retry; it never repeats the successful plan edit. This does not change server validation or turn a plan into an enrollment.

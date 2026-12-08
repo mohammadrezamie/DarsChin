@@ -71,6 +71,7 @@ interface SchedulePlannerProps {
   onReorderCourses?: (newCourseOrder: string[]) => void;
   onClearSchedule: () => void;
   hidePriorityTab?: boolean;
+  planBusy?: boolean;
 }
 
 export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
@@ -86,6 +87,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   onClearSchedule,
   academicLimits,
   hidePriorityTab = false,
+  planBusy = false,
 }) => {
   const [activePlannerTab, setActivePlannerTab] = useState<'priorities' | 'timetable' | 'exams'>(hidePriorityTab ? 'timetable' : 'priorities');
   const [copyFeedback, setCopyFeedback] = useState<{ code: string; success: boolean } | null>(null);
@@ -133,6 +135,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   }, [selectedOfferingIds, selectedOfferings]);
 
   const removeTimetableOffering = (id: string) => {
+    if (planBusy) return;
     const active = document.activeElement;
     focusedLastRemoval.current = selectedOfferings.length === 1 &&
       active instanceof HTMLButtonElement && timetableView.current?.contains(active) ? id : null;
@@ -439,8 +442,10 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             {plannedCourses.length > 0 && (
               <button
                 id="btnClearSchedule"
+                type="button"
+                disabled={planBusy}
                 onClick={onClearSchedule}
-                className="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors text-xs"
+                className="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors text-xs disabled:cursor-not-allowed disabled:opacity-50"
                 title="پاکسازی کل برنامه"
               >
                 <Trash2 className="w-4 h-4" />
@@ -931,6 +936,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
                 conflict: (conflictMap.get(item.offeringId) || []).some(message => message.includes('کلاسی')),
               }))}
               onRemove={removeTimetableOffering}
+              removeDisabled={planBusy}
             />
           )}
         </div>

@@ -13,7 +13,8 @@ export const CompactMobileTimetable: React.FC<{
   canvasHeight: number;
   hourHeight: number;
   onRemove?: (id: string) => void;
-}> = ({ days, canvasHeight, hourHeight, onRemove }) => {
+  removeDisabled?: boolean;
+}> = ({ days, canvasHeight, hourHeight, onRemove, removeDisabled = false }) => {
   const [chosenDay, setChosenDay] = useState<string | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
   const id = useId();
@@ -102,9 +103,9 @@ export const CompactMobileTimetable: React.FC<{
                   )}
                 </div>
                 {onRemove && (
-                  <button type="button" onClick={() => onRemove(item.id)}
+                  <button type="button" disabled={removeDisabled} onClick={() => onRemove(item.id)}
                     aria-label={`حذف ${item.title} از برنامه`}
-                    className="min-h-11 shrink-0 rounded-lg border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40">
+                    className="min-h-11 shrink-0 rounded-lg border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40">
                     حذف
                   </button>
                 )}
