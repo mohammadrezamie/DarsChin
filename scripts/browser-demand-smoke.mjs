@@ -2130,6 +2130,44 @@ try{
   assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+chartB.id+'/full')).courses,[]);
   await chartPage.unroute(addARoute);
   pass('Late assignment saves only its chart and preserves the next chart draft');
+  stage='late chart removal preserves next chart rule editor';
+  await api(chartAdmin.token,'/api/curriculum/'+chartB.id+'/courses',200,'POST',{
+    courseId,classification:'MAJOR_REQUIRED',suggestedSemester:2,
+  });
+  const removeAPath=addAPath+'/'+encodeURIComponent(courseId);
+  let deliverRemoval, storedRemoval;
+  const removalOnServer=new Promise(resolve=>{storedRemoval=resolve;});
+  let removals=0;
+  await chartPage.route(url=>url.origin===origin&&url.pathname===removeAPath,async route=>{
+    assert.equal(route.request().method(),'DELETE');
+    removals++;
+    const response=await route.fetch();
+    storedRemoval(response);
+    await new Promise(resolve=>{deliverRemoval=resolve;});
+    await route.fulfill({response});
+  });
+  const chooseCourse=()=>chartPage.getByRole('button',{name:mode==='mobile'
+    ? 'تنظیم پیش‌نیاز و هم‌نیاز' : /^تنظیم پیش‌نیاز و هم‌نیاز،/}).first();
+  const ruleEditor=chartPage.getByRole('region',{name:'قوانین درس',exact:true});
+  await chartSelect.selectOption(chartA.id);
+  await chooseCourse().click();
+  await ruleEditor.waitFor();
+  chartPage.once('dialog',dialog=>dialog.accept());
+  await chartPage.getByRole('button',{name:mode==='mobile'?/^حذف درس .* از چارت$/: 'حذف انتساب درس'}).click();
+  assert.equal((await removalOnServer).status(),200);
+  await chartSelect.selectOption(chartB.id);
+  await chooseCourse().click();
+  await ruleEditor.waitFor();
+  const deletion=chartPage.waitForResponse(r=>new URL(r.url()).pathname===removeAPath&&r.request().method()==='DELETE');
+  deliverRemoval();
+  assert.equal((await deletion).status(),200);
+  await chartPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await chartSelect.inputValue(),chartB.id);
+  assert.equal(await ruleEditor.isVisible(),true,'Deletion in chart A must not close the editor in chart B for the same course.');
+  assert.equal(removals,1);
+  assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+chartA.id+'/full')).courses,[]);
+  assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+chartB.id+'/full')).courses.map(x=>x.courseId),[courseId]);
+  pass('Late course removal affects only its original chart and preserves the active rule editor');
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');

@@ -58,3 +58,7 @@ The curriculum editor keeps the selected chart ID when a detail request fails. I
 ### Adding a course while switching charts
 
 A course assignment is submitted once per chart while the request is pending. A response for the earlier selection cannot clear the new chart's course or semester fields or show a stale error. If the manager returns to the original chart, a successful save refreshes its detail without replacing newer input. A failed or uncertain save is not retried automatically.
+
+### Removing a course while switching charts
+
+A confirmed removal targets the chart and assignment selected at submission. Its response must not close the rule editor or show an error in a later selection, even if both charts contain the same course. If the original chart is still selected, successful removal refreshes its details. An unconfirmed result is never retried automatically.
