@@ -632,18 +632,50 @@ try{
   await openGroup.waitFor({timeout:4000});
   stage='group member cannot independently open';
   await api(manager.token,'/api/demand/surveys/'+groupCreateResponse.surveys[0].id+'/status',409,'PUT',{status:'OPEN'});
-  stage='atomically open group through the same still-open editor';
-  const openedPromise=admin.waitForResponse(r=>r.request().method()==='PUT'&&new URL(r.url()).pathname==='/api/demand/multi-cohort-groups/'+groupId+'/status');
-  await openGroup.click();
-  const opened=await openedPromise;
-  assert.equal(opened.status(),200);
-  assert.equal((await opened.json()).data.status,'OPEN');
-  await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).waitFor({timeout:4000});
-  pass('Group stays in the same editor after create and open');
-  stage='retry a failed group lookup without reissuing a group mutation';
   const groupPath='/api/demand/multi-cohort-groups/'+groupId;
   const groupRoute=origin+groupPath;
+  const groupStatusRoute=groupRoute+'/status';
+  const closeGroup=preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true});
   const retryGroupRead=preflight.getByRole('button',{name:'تلاش دوباره برای وضعیت گروه فرم‌ها',exact:true});
+  stage='a group success acknowledgement is not proof students can see the forms';
+  const attemptedGroupChanges=[];
+  const logGroupChange=r=>{if(r.url()===groupStatusRoute)attemptedGroupChanges.push(r.method());};
+  admin.on('request',logGroupChange);
+  await admin.route(groupStatusRoute,route=>route.fulfill({status:200,json:{success:true,data:{
+    ...groupCreateResponse,status:'OPEN',surveys:groupCreateResponse.surveys.map(s=>({...s,status:'OPEN'})),
+  }}}),{times:1});
+  await openGroup.click();
+  await preflight.getByText('فهرست تازه نشان می‌دهد وضعیت گروه به حالت درخواستی تغییر نکرده است.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await closeGroup.count(),0);
+  assert.equal(await openGroup.isEnabled(),true);
+  assert.equal((await api(manager.token,groupPath)).status,'DRAFT');
+  assert.deepEqual(attemptedGroupChanges,['PUT']);
+  pass('An acknowledgement cannot open a group unless every original cohort is confirmed in a fresh read');
+
+  stage='recover from a lost group write response and failed verification without issuing another write';
+  await admin.route(groupStatusRoute,async route=>{
+    const realWrite=await route.fetch();
+    assert.equal(realWrite.status(),200);
+    await route.fulfill({status:503,json:{success:false,error:'Synthetic lost write response'}});
+  },{times:1});
+  await admin.route(groupRoute,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic status verification unavailable'}}),{times:1});
+  await openGroup.click();
+  await retryGroupRead.waitFor({timeout:4000});
+  assert.equal(await closeGroup.count(),0);
+  assert.equal(await openGroup.count(),0);
+  assert.equal((await api(manager.token,groupPath)).status,'OPEN');
+  const openedRead=admin.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===groupPath);
+  await retryGroupRead.click();
+  const confirmedOpen=(await (await openedRead).json()).data;
+  assert.equal(confirmedOpen.status,'OPEN');
+  assert.equal(confirmedOpen.surveys.length,2);
+  assert(confirmedOpen.surveys.every(s=>s.status==='OPEN'));
+  await closeGroup.waitFor({timeout:4000});
+  assert.deepEqual(attemptedGroupChanges,['PUT','PUT']);
+  admin.off('request',logGroupChange);
+  pass('Group stays in the same editor after create and open');
+  pass('A lost group write response recovers by read without publishing again');
+  stage='retry a failed group lookup without reissuing a group mutation';
   await admin.route(groupRoute,route=>route.fulfill({status:503,contentType:'application/json',
     body:JSON.stringify({success:false,error:'Synthetic group read unavailable'})}),{times:1});
   await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();

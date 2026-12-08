@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {createDemandGroupLookup, matchingDemandGroup} from '../src/utils/demand-group-lookup';
+import {createDemandGroupLookup, matchingDemandGroup, matchesDemandGroupRead, type DemandGroupSummary} from '../src/utils/demand-group-lookup';
 
 describe('the selected multi-cohort group owns its lifecycle controls', () => {
   it('only accepts a summary for the exact saved group identity', () => {
@@ -30,5 +30,36 @@ describe('the selected multi-cohort group owns its lifecycle controls', () => {
     expect(await inFlight).toBeUndefined();
     expect(await lookup.read('group-B', async () => ({id:'group-A'}))).toEqual({group:undefined});
     expect(await lookup.read('group-B', async () => { throw Error('offline'); })).toEqual({group:undefined});
+  });
+});
+
+describe('a lifecycle write needs a fresh read of the same cohort forms',()=>{
+  const draft:DemandGroupSummary={
+    id:'group-A',title:'Synthetic group',status:'DRAFT',surveys:[
+      {id:'survey-A',entryYearId:'cohort-A',status:'DRAFT',title:'Cohort A',courseCount:2},
+      {id:'survey-B',entryYearId:'cohort-B',status:'DRAFT',title:'Cohort B',courseCount:1},
+    ],
+  };
+  const open:DemandGroupSummary={...draft,status:'OPEN',surveys:draft.surveys.map(s=>({...s,status:'OPEN'}))};
+
+  it('accepts a coherent fresh outcome regardless of membership display order',()=>{
+    expect(matchesDemandGroupRead(draft,draft)).toBe(true);
+    expect(matchesDemandGroupRead(draft,{...open,surveys:[...open.surveys].reverse()})).toBe(true);
+  });
+
+  it('rejects different groups, missing, duplicate or replaced members and changes of cohort',()=>{
+    for(const observed of [
+      undefined,{...open,id:'group-B'},{...open,surveys:[open.surveys[0]]},
+      {...open,surveys:[open.surveys[0],open.surveys[0]]},
+      {...open,surveys:[open.surveys[0],{...open.surveys[1],id:'survey-C'}]},
+      {...open,surveys:[open.surveys[0],{...open.surveys[1],entryYearId:'cohort-C'}]},
+    ])expect(matchesDemandGroupRead(draft,observed)).toBe(false);
+  });
+
+  it('only accepts an aggregate state that agrees with all the member statuses',()=>{
+    const split=[open.surveys[0],draft.surveys[1]];
+    expect(matchesDemandGroupRead(draft,{...open,surveys:split})).toBe(false);
+    expect(matchesDemandGroupRead(draft,{...open,status:'MIXED',surveys:split})).toBe(true);
+    expect(matchesDemandGroupRead(draft,{...open,status:'MIXED'})).toBe(false);
   });
 });
