@@ -31,6 +31,7 @@ Server-side profile scope and structural keys, not a title label, control which 
 - Managers can copy an invitation for the selected open form. If the browser
   blocks the clipboard, the exact invitation is available as selectable,
   read-only text. Switching forms clears it; a link does not grant student access.
+- In the multi-cohort plan builder, managers can search each cohort’s eligible courses independently by name or code, including Persian and Arabic digits and keyboard variants. Filtering the list does not change hidden selections or thresholds and does not send a request.
 - Copying a saved form as a template requires confirmation before replacing an
   in-progress new-form draft. Cancel keeps all local selections and fields.
   Confirm copies only the template into the builder; it neither saves nor

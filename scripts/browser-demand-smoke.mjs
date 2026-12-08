@@ -553,6 +553,33 @@ try{
   await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('2');
   await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('5');
   assert.equal(await secondBinding.getByTestId('multi-cohort-course-'+electiveId).count(),0);
+  stage='find a course without losing either cohort selection or writing a plan';
+  const firstSearch=firstBinding.getByRole('searchbox',{name:'جستجوی درس‌های این ورودی',exact:true});
+  const secondSearch=secondBinding.getByRole('searchbox',{name:'جستجوی درس‌های این ورودی',exact:true});
+  const firstElective=firstBinding.getByTestId('multi-cohort-course-'+electiveId);
+  const cohortSearchRequests=[];
+  const onCohortSearchRequest=r=>{if(new URL(r.url()).pathname.startsWith('/api/demand/'))cohortSearchRequests.push(r.method());};
+  admin.on('request',onCohortSearchRequest);
+  try{
+    await firstSearch.waitFor({timeout:4000});
+    for(const query of ['كامپيوتر','qa-۴۲','QA-٤٢']){
+      await firstSearch.fill(query);
+      assert.equal(await firstElective.isChecked(),true);
+      assert.equal(await firstBinding.getByTestId('multi-cohort-course-'+courseId).count(),0);
+      assert.equal(await secondSearch.inputValue(),'');
+      assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'5');
+    }
+    await secondSearch.fill('qa-۴۲');
+    await secondBinding.getByText('در درس‌های این ورودی نتیجه‌ای پیدا نشد.',{exact:true}).waitFor();
+    assert.equal(await secondBinding.getByTestId('multi-cohort-course-'+electiveId).count(),0);
+    assert.equal(await firstElective.isChecked(),true);
+    await firstSearch.fill('');
+    await secondSearch.fill('');
+    assert.equal(await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'2');
+    assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'5');
+    assert.deepEqual(cohortSearchRequests,[]);
+  }finally{admin.off('request',onCohortSearchRequest);}
+  pass('Cohort course search normalizes keyboards and preserves independent choices and thresholds');
   const pendingPreflight=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-preflight');
   await validate.click();
   const preflightResponse=await pendingPreflight;
