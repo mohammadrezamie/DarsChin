@@ -80,6 +80,7 @@ Copying a reference set into another scope creates an independent draft; changes
 ### Academic scope and historical integrity
 
 - Persist an assignment's `trackId` and verify on the server that it belongs to the chart's major.
+- Removing a prerequisite or co-requisite from a draft chart requires confirmation that names the chart, target, related course and scope. Cancel does not send a request; the existing server authorization and draft-only restrictions still apply.
 - Match the student's active chart exactly by university, campus, degree, major and cohort. Return `null` instead of guessing when no match exists.
 - Do not silently invalidate survey history by deleting linked charts, courses or tracks, or moving a chart to another cohort or major.
 - Where shared and track-specific course assignments coexist, require explicit track context for deletion. Removing one assignment must preserve rules for a remaining shared assignment. The demo exercises the same behavior.
