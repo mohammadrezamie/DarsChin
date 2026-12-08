@@ -62,3 +62,7 @@ A course assignment is submitted once per chart while the request is pending. A 
 ### Removing a course while switching charts
 
 A confirmed removal targets the chart and assignment selected at submission. Its response must not close the rule editor or show an error in a later selection, even if both charts contain the same course. If the original chart is still selected, successful removal refreshes its details. An unconfirmed result is never retried automatically.
+
+### Cloning while viewing a different chart
+
+A confirmed clone opens automatically only if the originating chart selection has not changed. Otherwise the independent draft appears in the list with an explicit open action; the current chart and unsaved form remain untouched. Late failures cannot display in an unrelated chart, and an uncertain result is not replayed.
