@@ -66,3 +66,7 @@ A confirmed removal targets the chart and assignment selected at submission. Its
 ### Cloning while viewing a different chart
 
 A confirmed clone opens automatically only if the originating chart selection has not changed. Otherwise the independent draft appears in the list with an explicit open action; the current chart and unsaved form remain untouched. Late failures cannot display in an unrelated chart, and an uncertain result is not replayed.
+
+### Confirming chart activation after navigation
+
+Only a confirmed response that identifies the submitted chart as active updates the chart list. If the manager has moved to another chart, the success notice names the activated chart separately; it never appears as the new chart's publication status. The selected chart and its unsaved fields remain unchanged, and an uncertain result is not replayed.
