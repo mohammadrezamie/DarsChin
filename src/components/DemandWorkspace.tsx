@@ -7,6 +7,7 @@ import { catalogSearchKey } from '../utils/catalog-search';
 import { useAuth } from '../context/AuthContext';
 import { createRequestEpoch } from '../utils/request-epoch';
 import { demandSurveyIdFromSearch, demandSurveyPath } from '../utils/demand-survey-link';
+import { matchesDemandDraftFields, matchesNewStandaloneDraft, type StandaloneDemandDraft } from '../domain/demand-draft-receipt';
 import { demandDraftWindowPatch, demandLocalMinute } from '../utils/demand-draft-window';
 import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-context';
 import { demandResponseReceiptMatches, hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
@@ -146,6 +147,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const templateTrigger=useRef<HTMLButtonElement|null>(null);
   const createTitleInput=useRef<HTMLInputElement>(null);
 
+  const [confirmedCreateId,setConfirmedCreateId]=useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newQuestions,setNewQuestions]=useState<DemandFormQuestion[]>([]);
@@ -350,6 +352,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }
 
   function continueSurveyNavigation(action:SurveyNavigation){
+    setConfirmedCreateId('');
     if(action.kind==='refresh'){
       if(statusCheck?.result==='unavailable'){
         setBusy(true);
@@ -615,7 +618,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   };
 
   const createSurvey=async()=>{
-    if(busy)return;
+    if(busy||listState!=='ready')return;
     if(!curriculum||!chartReady||!newTermValid) {
       setError('اول حوزهٔ رشته/مقطع/ورودی، چارت و نیمسال هدف را کامل انتخاب کن.');return;
     }
@@ -633,28 +636,42 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     let minimums:Record<string,number>;
     try {minimums=demandCourseThresholds(newCourseIds,thresholdByCourse,threshold);}
     catch (e) {setError(e instanceof Error?e.message:'حدنصاب‌ها معتبر نیستند.');return;}
-    const chartId=curriculum.id;
-    setBusy(true);setError('');setSuccess('');
+    const requested:StandaloneDemandDraft={
+      title:newTitle.trim(),description:newDescription.trim(),targetTermId:newTerm,
+      universityId:curriculum.universityId,campusId:curriculum.campusId,
+      degreeLevelId:curriculum.degreeLevelId,majorId:curriculum.majorId,
+      curriculumId:curriculum.id,entryYearIds:[curriculum.entryYearId],
+      trackIds:newTrack?[newTrack]:[],courseIds:[...newCourseIds],
+      recommendedMinimumByCourse:minimums,questions:parsedQuestions.questions,
+      startsAt:start?.toISOString(),endsAt:end?.toISOString(),
+    };
+    const knownIds=new Set(surveys.map(item=>item.id));
+    const unconfirmed=()=>{
+      setListIssue('ساخت فرم تأیید نشد. انتخاب‌ها باقی مانده‌اند؛ پیش از تلاش دوباره، فهرست را به‌روزرسانی کن.');
+      setListState('error');
+    };
+    setBusy(true);setError('');setSuccess('');setConfirmedCreateId('');
     try {
       const r=await apiRequest<DemandSurvey>('/api/demand/surveys',{
-        method:'POST',body:JSON.stringify({
-          title:newTitle,description:newDescription,targetTermId:newTerm,
-          universityId:curriculum.universityId,campusId:curriculum.campusId,
-          degreeLevelId:curriculum.degreeLevelId,majorId:curriculum.majorId,
-          curriculumId:chartId,entryYearIds:[curriculum.entryYearId],
-          trackIds:newTrack?[newTrack]:[],courseIds:newCourseIds,
-          recommendedMinimumByCourse:minimums,
-          questions:parsedQuestions.questions,
-          ...(start?{startsAt:start.toISOString()}:{}),
-          ...(end?{endsAt:end.toISOString()}:{}),
-        }),
+        method:'POST',body:JSON.stringify(requested),
       });
-      if(!r.success||!r.data){setError(r.error||'ایجاد نیازسنجی ناموفق بود.');return;}
-      setSuccess('پیش‌نویس مستقل این رشته و ورودی ساخته شد؛ برای پاسخ دانشجویان آن را باز کن.');
-      await refresh();setSelectedId(r.data.id);
+      const receipt=r.data;
+      if(r.success!==true||!receipt||!matchesNewStandaloneDraft(receipt,requested,knownIds)){
+        if(typeof r.error==='string'&&r.error)setError(r.error);
+        unconfirmed();
+        return;
+      }
+      const refreshed=await refresh();
+      const matches=refreshed?.filter(item=>item?.id===receipt.id);
+      if(matches?.length!==1||!isManagedSurvey(matches[0])||!matchesNewStandaloneDraft(matches[0],requested,knownIds)){
+        unconfirmed();
+        return;
+      }
+      setSelectedId(receipt.id);
+      setConfirmedCreateId(receipt.id);
       setNewCourseIds([]);setThresholdByCourse({});setNewQuestions([]);
       setNewStartsAt('');setNewEndsAt('');
-    } catch {setError('ساخت نیازسنجی به‌علت مشکل ارتباط ذخیره نشد.');}
+    } catch {unconfirmed();}
     finally {setBusy(false);}
   };
 
@@ -732,19 +749,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       // Do not discard the editor on a partial or cross-form acknowledgment.
       // Compare only the expected mutation, then apply those fields to the
       // retained form instead of trusting unrelated metadata from the reply.
-      const savedQuestions=parseDemandQuestions(saved?.questions);
-      const savedMinimums=saved?.recommendedMinimumByCourse;
-      if(result.success!==true||!saved||saved.id!==draftId||saved.status!=='DRAFT'||saved.curriculumId!==survey.curriculumId||
-        saved.title!==patch.title||saved.description!==patch.description||saved.targetTermId!==patch.targetTermId||
-        !Array.isArray(saved.courseIds)||saved.courseIds.length!==patch.courseIds.length||
-        !patch.courseIds.every((id,index)=>saved.courseIds[index]===id)||
-        !savedMinimums||typeof savedMinimums!=='object'||Array.isArray(savedMinimums)||
-        Object.keys(savedMinimums).length!==patch.courseIds.length||
-        !patch.courseIds.every(id=>Object.hasOwn(savedMinimums,id)&&savedMinimums[id]===minimums[id])||
-        !Array.isArray(saved.questions)||!savedQuestions.ok||
-        JSON.stringify(savedQuestions.questions)!==JSON.stringify(patch.questions)||
-        saved.startsAt!==expectedBound('startsAt')||saved.endsAt!==expectedBound('endsAt')||
-        typeof saved.updatedAt!=='string'||!Number.isFinite(Date.parse(saved.updatedAt))){
+      if(result.success!==true||!saved||saved.id!==draftId||
+        !matchesDemandDraftFields(saved,{...patch,curriculumId:survey.curriculumId,
+          startsAt:expectedBound('startsAt'),endsAt:expectedBound('endsAt')})){
         setError('ذخیرهٔ همین پیش‌نویس تأیید نشد. تغییرات در ویرایشگر باقی مانده‌اند.');
         return;
       }
@@ -975,6 +982,8 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       </p>}
       {currentDetailError&&detailIssue&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">{detailIssue}</p>}
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
+      {confirmedCreateId&&survey?.id===confirmedCreateId&&survey.status==='DRAFT'&&
+        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">پیش‌نویس مستقل این رشته و ورودی ساخته شد؛ برای پاسخ دانشجویان آن را باز کن.</p>}
       {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{success}</div>}
       {role==='admin'&&statusCheck&&(statusCheck.result==='verified'
         ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
@@ -1202,7 +1211,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             <DemandFormBuilder value={newQuestions} onChange={setNewQuestions} disabled={busy}/>
           </div>
           <button type="button"
-            disabled={busy||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||
+            disabled={busy||listState!=='ready'||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||
               !newCourseIds.length||newCourseIds.length>100||
               newCourseIds.some(id=>!availableDemandCourseIds.includes(id))||
               !parseDemandQuestions(newQuestions).ok}

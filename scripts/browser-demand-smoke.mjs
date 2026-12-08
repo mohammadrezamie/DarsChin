@@ -832,6 +832,85 @@ try{
   assert.equal(await newTerm.locator(`option[value="${ambiguousTermId}"]`).count(),0);
   assert.equal(await newTerm.inputValue(),termId);
   await admin.getByRole('button',{name:new RegExp(unavailableTitle)}).click();
+  stage='manager creation keeps intended choices after a stale existing draft receipt';
+  const createTitle=createSection.getByPlaceholder('مثلاً نیازسنجی برق ورودی ۱۴۰۴');
+  const createButton=createSection.getByRole('button',{name:'ساخت نیازسنجی مستقل برای همین ورودی',exact:true});
+  const originalTitle=await createTitle.inputValue();
+  const originalCourse=await creationElective.isChecked();
+  const draftBeforeCreate=await api(manager.token,'/api/demand/surveys');
+  const existingDraft=draftBeforeCreate.find(item=>item.id===unavailableDraftId);
+  assert(existingDraft);
+  const scopeUrl=url=>url.origin===origin&&url.pathname==='/api/demand/surveys';
+  let createAttempts=0;
+  const staleCreate=route=>{
+    if(route.request().method()!=='POST')return route.fallback();
+    createAttempts++;
+    return route.fulfill({status:201,json:{success:true,data:existingDraft}});
+  };
+  await admin.route(scopeUrl,staleCreate);
+  try{
+    await createTitle.fill('Synthetic standalone create receipt');
+    await creationElective.check();
+    await createButton.click();
+    await admin.waitForFunction(()=>document.querySelector('input[placeholder="مثلاً نیازسنجی برق ورودی ۱۴۰۴"]')?.disabled===false);
+    assert.equal(createAttempts,1);
+    assert(await creationElective.isChecked(),'An existing draft receipt must not reset the new form');
+    assert.equal(await createTitle.inputValue(),'Synthetic standalone create receipt');
+    assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(x=>x.id).sort(),draftBeforeCreate.map(x=>x.id).sort());
+    assert.equal(await createButton.isDisabled(),true);
+    await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+    await createButton.waitFor();
+    await admin.waitForFunction(()=>[...document.querySelectorAll('button')]
+      .some(b=>b.textContent.includes('ساخت نیازسنجی مستقل برای همین ورودی')&&!b.disabled));
+    assert.equal(createAttempts,1,'Refresh must not replay the POST');
+    assert(await creationElective.isChecked());
+  }finally{await admin.unroute(scopeUrl,staleCreate);}
+  pass('An existing draft receipt cannot clear a new standalone survey form');
+
+  stage='a fresh list is necessary to confirm a new standalone survey';
+  let hideNewDraftOnce=false, savedCreate;
+  const createWithLostList=async route=>{
+    if(route.request().method()==='POST'){
+      createAttempts++;
+      const response=await route.fetch();
+      assert.equal(response.status(),201);
+      savedCreate=(await response.json()).data;
+      hideNewDraftOnce=true;
+      return route.fulfill({response});
+    }
+    if(route.request().method()==='GET'&&hideNewDraftOnce){
+      hideNewDraftOnce=false;
+      return route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable create verification list'}});
+    }
+    return route.fallback();
+  };
+  await admin.route(scopeUrl,createWithLostList);
+  try{
+    await createButton.click();
+    await admin.getByRole('alert').filter({hasText:'ساخت فرم تأیید نشد. انتخاب‌ها باقی مانده‌اند'}).waitFor();
+    assert.equal(createAttempts,2);
+    assert(await creationElective.isChecked());
+    assert.equal(await createButton.isDisabled(),true);
+    await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+    await admin.getByRole('button',{name:new RegExp(savedCreate.title)}).waitFor();
+    assert.equal(createAttempts,2);
+    assert(await creationElective.isChecked());
+    assert.equal((await api(manager.token,'/api/demand/surveys')).filter(x=>x.id===savedCreate.id).length,1);
+  }finally{await admin.unroute(scopeUrl,createWithLostList);}
+  const verifiedTitle='Synthetic verified standalone creation';
+  await createTitle.fill(verifiedTitle);
+  const confirmed=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/surveys'&&r.request().method()==='POST');
+  await createButton.click();
+  const confirmedResponse=await confirmed;
+  assert.equal(confirmedResponse.status(),201);
+  await admin.getByRole('status').filter({hasText:'پیش‌نویس مستقل این رشته و ورودی ساخته شد'}).waitFor();
+  await admin.getByRole('heading',{name:verifiedTitle,exact:true}).waitFor();
+  assert(!(await creationElective.isChecked()));
+  await createTitle.fill(originalTitle);
+  await creationElective.setChecked(originalCourse);
+  pass('Only the exact newly listed standalone draft clears choices and confirms creation');
+  await admin.getByRole('button',{name:unavailableTitle,exact:false}).click();
+  await admin.getByRole('heading',{name:unavailableTitle,exact:true}).waitFor();
   stage='manager retries the draft chart without dropping unsaved edits';
   const editCatalogPath='/api/curriculum/'+encodeURIComponent(chart.id)+'/full';
   const editCatalogMatch=url=>url.origin===origin&&url.pathname===editCatalogPath;
