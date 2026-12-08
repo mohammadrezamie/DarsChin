@@ -1,5 +1,5 @@
 import type { CourseEligibilityResult } from '../types';
-import { CLASS_WEEKDAYS, detectPlanConflicts, preparePlanOffering, preparedOfferingsConflict } from './plan-conflicts';
+import { CLASS_WEEKDAYS, detectPlanConflicts, preparePlanOffering, preparedOfferingsConflict, unverifiedSameDayExam } from './plan-conflicts';
 import type { PlanConflict } from './plan-conflicts';
 import { canPrioritizeOffering, orderedChosenCourses } from './student-flow-stage';
 
@@ -9,6 +9,7 @@ export interface SmartScheduleOption {
   offeringIds: string[];
   offerings: CourseEligibilityResult[];
   unverifiedExamOfferingIds: string[];
+  unverifiedExamPairs: Array<{ offeringIds: [string, string]; courseNames: [string, string]; date: string }>;
   days: string[];
   gapsMinutes: number;
   preferencePenalty: number;
@@ -210,11 +211,27 @@ export function suggestSmartSchedules(args:{
     const key=s.offeringIds.join('|');
     if(unique.has(key))return false;
     unique.add(key);return true;
-  }).slice(0,3).map(option => ({
-    ...option,
-    unverifiedExamOfferingIds: option.offerings
-      .filter(offering => prepared(offering).exam === null)
-      .map(offering => offering.offeringId),
-  }));
+  }).slice(0,3).map(option => {
+    // Only inspect displayed options, not the inner search. Include the
+    // previously saved groups that the student's confirmation would retain.
+    const finalRows = [...option.offerings, ...retainedRows];
+    const unverifiedExamPairs: SmartScheduleOption['unverifiedExamPairs'] = [];
+    for (let first = 0; first < finalRows.length; first++) {
+      for (let second = first + 1; second < finalRows.length; second++) {
+        const a = finalRows[first], b = finalRows[second];
+        const date = unverifiedSameDayExam(a.examDate, b.examDate);
+        if (date) unverifiedExamPairs.push({
+          offeringIds: [a.offeringId, b.offeringId], courseNames: [a.courseName, b.courseName], date,
+        });
+      }
+    }
+    return {
+      ...option,
+      unverifiedExamOfferingIds: option.offerings
+        .filter(offering => prepared(offering).exam === null)
+        .map(offering => offering.offeringId),
+      unverifiedExamPairs,
+    };
+  });
   return result;
 }

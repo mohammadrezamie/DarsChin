@@ -58,3 +58,7 @@ The recorded gate tied all 337 text/source files to the branch revision. Frozen 
 **Wishlist-to-offerings slice, October 29, 2026:** Step five links desired courses to actual offerings, shows wishlist order and coverage, and lets the student return to the wishlist. Server eligibility remains authoritative; the filter changes only presentation. Onboarding will not advance an empty wishlist to offerings or an offering-free plan to the registration queue. The wishlist remains separate from the final plan.
 
 Instructor quality, attendance-day optimization, real mobile QA, and authoritative university rules remained open in this historical update. The decision is recorded as OWN-067; branch QA is reported separately.
+
+### Same-day exams in smart schedule previews
+
+Before a student applies a suggestion, show any unresolved same-day exam pairs by course and date. Include saved groups that would remain outside the wishlist. If published starts differ but the earlier exam has no verified end, do not claim the pair is conflict-free. This is a review notice, not an automatic save or a rejection; confirmed overlaps still block the affected suggestion, and adjacent verified times do not show the notice.

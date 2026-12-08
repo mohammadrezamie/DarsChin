@@ -209,6 +209,26 @@ describe('exam coverage of each student schedule suggestion', () => {
     expect(suggestions.get('invalid')).toEqual(['invalid']);
     expect(suggestions.get('valid-local')).toEqual([]);
   });
+  it.each([
+    ['۱۴۰۵/۰۱/۲۱ - ۰۸:۰۰', '2026-04-10T09:00', true, true],
+    ['2026-04-10 08:00 - 09:00', '2026-04-10T09:00', false, true],
+    ['2026-04-10 08:00 - 09:01', '2026-04-10T09:00', false, false],
+    ['2026-04-10T08:00', '2026-04-11T09:00', false, true],
+  ])('distinguishes unresolved exam pairs from adjacent, overlapping and different-day exams', (first, second, needsReview, available) => {
+    const saved = mk('kept', 'outside', 'چهارشنبه', '08:00', '10:00', first);
+    const proposed = mk('candidate', 'math', 'شنبه', '08:00', '10:00', second);
+    const result = suggestSmartSchedules({
+      ...base, chosenCourseIds: ['math'], selectedOfferingIds: ['kept'], evaluations: [saved, proposed],
+    });
+    expect(result.options).toHaveLength(available ? 1 : 0);
+    if (!available) return;
+    expect(result.options[0].offeringIds).toEqual(['candidate']);
+    expect(result.options[0].unverifiedExamOfferingIds).toEqual([]);
+    expect(result.options[0].unverifiedExamPairs).toEqual(needsReview
+      ? [{ offeringIds: ['candidate', 'kept'], courseNames: ['math', 'outside'], date: '2026/04/10' }]
+      : []);
+  });
+
   it('flags an invalid exam range for verification without removing the candidate schedule', () => {
     const result = suggestSmartSchedules({
       ...base, evaluations: [

@@ -190,7 +190,22 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
             نبود تداخل امتحان‌های مشخص‌شده تأیید نشده است؛ زمان رسمی آن‌ها را جداگانه بررسی کن.
           </p>
         )}
-        <button type="button" disabled={busy||applying} onClick={()=>void apply(option.offeringIds)}
+        {option.unverifiedExamPairs.length > 0 && (
+          <div id={`${attendanceScopeId}-exam-review-${index}`} className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+            <p className="font-semibold">امتحان‌های هم‌روز نیاز به بررسی دارند.</p>
+            <ul className="list-disc ps-4">
+              {option.unverifiedExamPairs.map(pair => (
+                <li key={JSON.stringify(pair.offeringIds)}>
+                  {pair.courseNames.join(' و ')}، <bdi dir="ltr">{pair.date}</bdi>
+                </li>
+              ))}
+            </ul>
+            <p>تا زمان شروع و پایان را از منبع رسمی بررسی نکنی، نبود تداخل تأیید نشده است.</p>
+          </div>
+        )}
+        <button type="button" disabled={busy||applying}
+          aria-describedby={option.unverifiedExamPairs.length ? `${attendanceScopeId}-exam-review-${index}` : undefined}
+          onClick={()=>void apply(option.offeringIds)}
           className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold disabled:opacity-50">
           <CheckCircle2 className="h-4 w-4"/> اعمال این ترکیب در برنامه من
         </button>

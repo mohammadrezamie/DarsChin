@@ -143,17 +143,18 @@ try{
     classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
   data.courseOfferings.push({id:plannerOfferingId,termId,campusId:chart.campusId,courseId:plannerCourseId,
     groupCode:'QA-PLAN',instructor:'Synthetic planner teacher',dayOfWeek:'سه‌شنبه',startTime:'08:00',endTime:'09:00',
+    examDate:'۱۴۰۵/۰۱/۲۱ - ۰۸:۰۰',
     capacity:30,enrolledCount:0,source:'manual',active:true});
   const attendanceCourses = [
-    {id:'browser-attendance-same',day:'سه‌شنبه',name:'Synthetic same-day section'},
-    {id:'browser-attendance-other',day:'چهارشنبه',name:'Synthetic second-day section'},
+    {id:'browser-attendance-same',day:'سه‌شنبه',name:'Synthetic same-day section',examDate:'2026-04-10T09:00'},
+    {id:'browser-attendance-other',day:'چهارشنبه',name:'Synthetic second-day section',examDate:'2026-04-11T09:00'},
   ];
-  for (const {id,day,name} of attendanceCourses) {
+  for (const {id,day,name,examDate} of attendanceCourses) {
     data.courses.push({...template,id,name,code:id,units:1});
     data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
       classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
     data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
-      groupCode:id,instructor:'Synthetic attendance teacher',dayOfWeek:day,startTime:'10:00',endTime:'11:00',
+      groupCode:id,instructor:'Synthetic attendance teacher',dayOfWeek:day,startTime:'10:00',endTime:'11:00',examDate,
       capacity:30,enrolledCount:0,source:'manual',active:true});
   }
   const offGridCourses=[
@@ -2103,18 +2104,27 @@ try{
   await proposal.waitFor();
   await smart.getByRole('listitem').filter({hasText:attendanceCourses[1].name}).waitFor();
   await smart.getByText(/۲ روز حضور برای درس‌های فهرست/).waitFor();
+  const examReview=smart.getByText('امتحان‌های هم‌روز نیاز به بررسی دارند.',{exact:true});
+  assert.equal(await examReview.count(),0,'Different exam dates need no same-day warning');
   await showAttendance(attendanceCourses[0]);
   await proposal.waitFor();
-  await smart.getByRole('listitem').filter({hasText:attendanceCourses[0].name}).waitFor();
+  await smart.locator('article > ol').getByRole('listitem').filter({hasText:attendanceCourses[0].name}).waitFor();
   await smart.getByText(/۱ روز حضور برای درس‌های فهرست/).waitFor();
   await smart.getByText(/فاصلهٔ بین کلاس‌های فهرست ۶۰ دقیقه/).waitFor();
   assert.equal(await unavailable.count(),0);
+  await examReview.waitFor();
+  const review = smart.getByRole('listitem').filter({hasText:plannerCourseName+' و '+attendanceCourses[0].name});
+  assert.equal(await review.locator('bdi').innerText(),'1405/01/21');
+  const reviewId=await proposal.getAttribute('aria-describedby');
+  assert(reviewId);
+  assert.match(await plannerPage.locator('[id='+JSON.stringify(reviewId)+']').innerText(),/نبود تداخل تأیید نشده است/);
   assert.deepEqual(relatedWrites,[]);
   for(const [index,student] of [first,second].entries()){
     assert.deepEqual((await api(student.token,planPath)).selectedOfferingIds,previousPlans[index].selectedOfferingIds);
   }
   plannerPage.off('request',onPlannerWrite);
   pass('Authenticated smart scheduling accepts a genuine one-day combination, rejects a two-day combination under that cap, and never saves automatically');
+  pass('Same-day exam uncertainty names both courses and the date before any plan save');
   stage='committed suggested schedule stays visible while verified analysis is refreshed';
   const analysisPath='**/api/eligibility/evaluate';
   const isAnalysis=request=>new URL(request.url()).pathname==='/api/eligibility/evaluate';
