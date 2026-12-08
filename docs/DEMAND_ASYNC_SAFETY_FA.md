@@ -70,3 +70,7 @@ A confirmed clone opens automatically only if the originating chart selection ha
 ### Confirming chart activation after navigation
 
 Only a confirmed response that identifies the submitted chart as active updates the chart list. If the manager has moved to another chart, the success notice names the activated chart separately; it never appears as the new chart's publication status. The selected chart and its unsaved fields remain unchanged, and an uncertain result is not replayed.
+
+### Verify individual survey status after a write
+
+Opening, closing or archiving a standalone form sends one mutation. The manager sees a confirmation only when a fresh scoped list includes exactly that managed form with the requested state. If the acknowledgment is lost and the list is unavailable, the old form is non-actionable and Refresh checks status without repeating the mutation. A different observed status is presented as unconfirmed, not as success.
