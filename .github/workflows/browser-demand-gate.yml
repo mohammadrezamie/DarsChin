@@ -49,6 +49,8 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun run build
+      - name: Configure the hosted Ubuntu archive
+        run: bash scripts/configure-browser-apt.sh
       - name: Install isolated pinned browser tooling
         run: |
           BROWSER_QA_ROOT="$RUNNER_TEMP/darschin-demand-browser-runtime"
