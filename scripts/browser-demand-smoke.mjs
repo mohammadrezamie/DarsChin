@@ -230,7 +230,7 @@ try{
       permissions:['demand.manage','demand.export'],
       demandScopes:[{campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId}]},
   ];
-  const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage','system.settings.manage']};
+  const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage','system.settings.manage','prerequisite.manage']};
   for(const account of [...accounts,chartAdminFixture]){
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
     data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
@@ -2819,6 +2819,61 @@ try{
   assert.equal((await api(chartAdmin.token,'/api/curriculum/'+activateChart.id+'/full')).curriculum.status,'active');
   assert.equal((await api(chartAdmin.token,'/api/curriculum/'+chartA.id+'/full')).curriculum.status,'draft');
   pass('Late publication identifies the chart actually activated and preserves the current draft');
+
+  stage='draft rule deletion asks about the exact chart and scope';
+  const ruleBase='/api/curriculum/rules';
+  const chartBFull='/api/curriculum/'+encodeURIComponent(chartB.id)+'/full';
+  const addBCourse=(extra)=>api(chartAdmin.token,'/api/curriculum/'+chartB.id+'/courses',200,'POST',extra);
+  await addBCourse({courseId:plannerCourseId,classification:'MAJOR_REQUIRED',suggestedSemester:3});
+  await addBCourse({courseId:requiredId,classification:'TRACK_REQUIRED',trackId,suggestedSemester:4});
+  const sharedRule=await api(chartAdmin.token,ruleBase,200,'POST',{
+    curriculumId:chartB.id,targetCourseId:courseId,relationshipType:'PREREQUISITE',
+    expression:{type:'COURSE',courseId:plannerCourseId},
+  });
+  const scopedRule=await api(chartAdmin.token,ruleBase,200,'POST',{
+    curriculumId:chartB.id,targetCourseId:courseId,relationshipType:'COREQUISITE',trackId,
+    expression:{type:'COURSE',courseId:requiredId},
+  });
+  await chartSelect.selectOption(chartB.id);
+  await chooseCourse().click();
+  const deleteShared=ruleEditor.getByRole('button',{name:/حذف .*مشترک برای همهٔ گرایش‌ها/});
+  const keepScoped=ruleEditor.getByRole('button',{name:/حذف .*فقط گرایش: Synthetic survey track/});
+  const ruleDeletes=[];
+  const onRuleDelete=request=>{
+    if(request.method()==='DELETE'&&new URL(request.url()).pathname.startsWith(ruleBase+'/'))
+      ruleDeletes.push(new URL(request.url()).pathname);
+  };
+  chartPage.on('request',onRuleDelete);
+  const dialogCheck=async accept=>{
+    const opens=chartPage.waitForEvent('dialog',{timeout:3500});
+    const clicked=deleteShared.click();
+    const dialog=await opens;
+    const message=dialog.message();
+    await (accept?dialog.accept():dialog.dismiss());
+    await clicked;
+    assert.equal(dialog.type(),'confirm');
+    assert(message.includes(chartB.name));
+    assert(message.includes(plannerCourseName));
+    assert(message.includes('مشترک برای همهٔ گرایش‌ها'));
+  };
+  await dialogCheck(false);
+  assert.deepEqual(ruleDeletes,[]);
+  let storedRules=await api(chartAdmin.token,chartBFull);
+  assert(storedRules.prerequisites.some(rule=>rule.id===sharedRule.id));
+  assert(storedRules.corequisites.some(rule=>rule.id===scopedRule.id));
+  const finishedDelete=chartPage.waitForResponse(r=>new URL(r.url()).pathname===ruleBase+'/'+sharedRule.id&&r.request().method()==='DELETE');
+  await dialogCheck(true);
+  assert.equal((await finishedDelete).status(),200);
+  await deleteShared.waitFor({state:'hidden'});
+  await keepScoped.waitFor();
+  assert.equal(await deleteShared.count(),0);
+  assert.deepEqual(ruleDeletes,[ruleBase+'/'+sharedRule.id]);
+  storedRules=await api(chartAdmin.token,chartBFull);
+  assert(!storedRules.prerequisites.some(rule=>rule.id===sharedRule.id));
+  assert(storedRules.corequisites.some(rule=>rule.id===scopedRule.id));
+  chartPage.off('request',onRuleDelete);
+  pass('Cancel leaves all draft rules intact; confirmation deletes only the named chart and scope');
+
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');

@@ -95,6 +95,10 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const scopeLabel=(trackId?:string|null)=>trackId
     ? 'فقط گرایش: '+(tracks.find(t=>t.id===trackId)?.name||'گرایش نامشخص')
     : 'مشترک برای همهٔ گرایش‌ها';
+  const courseName=(id:string)=>courses.find(course=>course.id===id)?.name||id;
+  const ruleKind=(rule:AcademicRule)=>rule.relationshipType==='PREREQUISITE'?'پیش‌نیاز':'هم‌نیاز';
+  const ruleSources=(rule:AcademicRule)=>extractSourceCourseIds(rule.expression).map(courseName).join('، ');
+  const ruleRemoveLabel=(rule:AcademicRule)=>'حذف '+ruleKind(rule)+' '+ruleSources(rule)+'، '+scopeLabel(rule.trackId);
 
   function selectChart(id:string|null){
     if(selectedChartRef.current!==id)chartSelectionRevision.current++;
@@ -311,18 +315,26 @@ export const AdminCurriculumBuilder: React.FC = () => {
     }
   };
 
-  const handleRemoveRule = async (ruleId: string) => {
+  const handleRemoveRule = async (rule: AcademicRule) => {
     const id=selectedCurriculumId;
-    if(!editable||!id||ruleWritePending.current)return;
+    if(!editable||!id||rule.curriculumId!==id||rule.targetCourseId!==activeCourseId||ruleWritePending.current)return;
+    const message=`در چارت «${selectedChart.name}»، ${ruleKind(rule)} «${ruleSources(rule)}» برای درس «${courseName(rule.targetCourseId)}» حذف شود؟ دامنه: ${scopeLabel(rule.trackId)}.`;
+    if(!window.confirm(message))return;
+    const revision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===id&&chartSelectionRevision.current===revision;
+    const uncertain='نتیجهٔ حذف قانون مشخص نیست. پیش از تلاش دوباره، جزئیات همین چارت را بررسی کن.';
     ruleWritePending.current=true;
     setRuleSaving(true);
     setOperationError('');
     try {
-      const result=await apiRequest('/api/curriculum/rules/'+encodeURIComponent(ruleId),{method:'DELETE'});
-      if(selectedChartRef.current!==id)return;
-      if(!result.success){setOperationError(result.error||'حذف قانون انجام نشد.');return;}
-      await loadCurriculumDetails(id);
-    } finally {
+      const result=await apiRequest('/api/curriculum/rules/'+encodeURIComponent(rule.id),{method:'DELETE'});
+      if(!result.success){
+        if(sameSelection())setOperationError(result.error||uncertain);
+        return;
+      }
+      if(selectedChartRef.current===id)await loadCurriculumDetails(id);
+    } catch {if(sameSelection())setOperationError(uncertain);}
+    finally {
       ruleWritePending.current=false;
       setRuleSaving(false);
     }
@@ -602,9 +614,9 @@ export const AdminCurriculumBuilder: React.FC = () => {
                       <div key={r.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
-                          <span>{extractSourceCourseIds(r.expression).map(id=>courses.find(c=>c.id===id)?.name||id).join('، ')}</span>
+                          <span>{ruleSources(r)}</span>
                         </div>
-                        {editable&&<button aria-label={"حذف قانون، "+scopeLabel(r.trackId)} disabled={ruleSaving} onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
+                        {editable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
@@ -615,9 +627,9 @@ export const AdminCurriculumBuilder: React.FC = () => {
                       <div key={r.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
-                          <span>{extractSourceCourseIds(r.expression).map(id=>courses.find(c=>c.id===id)?.name||id).join('، ')}</span>
+                          <span>{ruleSources(r)}</span>
                         </div>
-                        {editable&&<button aria-label={"حذف قانون، "+scopeLabel(r.trackId)} disabled={ruleSaving} onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
+                        {editable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
