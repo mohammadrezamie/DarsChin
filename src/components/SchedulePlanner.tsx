@@ -118,9 +118,16 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   }, [evaluations]);
 
   // Determine active selected offerings
-  const selectedOfferings = useMemo(() => {
-    return evaluations.filter((e) => selectedOfferingIds.includes(e.offeringId));
+  const { selectedOfferings, unavailableOfferingCount } = useMemo(() => {
+    const savedIds = new Set(selectedOfferingIds);
+    const selectedOfferings = evaluations.filter(({ offeringId }) => savedIds.has(offeringId));
+    const visibleIds = new Set(selectedOfferings.map(({ offeringId }) => offeringId));
+    return {
+      selectedOfferings,
+      unavailableOfferingCount: [...savedIds].filter(id => !visibleIds.has(id)).length,
+    };
   }, [evaluations, selectedOfferingIds]);
+  const hasPartialCoverage = unavailableOfferingCount > 0;
 
   const timetableView = useRef<HTMLDivElement>(null);
   const timetableEmpty = useRef<HTMLParagraphElement>(null);
@@ -146,6 +153,10 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   const exportableExamCount = useMemo(() => selectedOfferings
     .filter(offering => normalizedExamDate(offering.examDate) !== null).length, [selectedOfferings]);
   const omittedExamCount = selectedOfferings.length - exportableExamCount;
+  const exportCoverageDescription = [
+    hasPartialCoverage ? 'saved-plan-coverage' : '',
+    omittedExamCount > 0 ? 'exam-export-coverage' : '',
+  ].filter(Boolean).join(' ') || undefined;
 
   // UI and API use exactly the same confirmed clash engine. Unknown class
   // times are not conflicts; only unverified same-day exams are advisory.
@@ -314,9 +325,9 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
     return sum + (item.units || 0);
   }, 0);
 
-  const capacityRemaining = creditLimits ? creditLimits.max - totalUnits : null;
+  const capacityRemaining = creditLimits && !hasPartialCoverage ? creditLimits.max - totalUnits : null;
 
-  const unitsStatusColor = !creditLimits
+  const unitsStatusColor = !creditLimits || hasPartialCoverage
     ? 'text-slate-800 dark:text-slate-200'
     : totalUnits < creditLimits.min
       ? 'text-amber-600 dark:text-amber-400'
@@ -433,7 +444,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
               id="btnExportICS"
               type="button"
               disabled={exportableExamCount === 0}
-              aria-describedby={omittedExamCount > 0 ? 'exam-export-coverage' : undefined}
+              aria-describedby={exportCoverageDescription}
               onClick={handleExportExams}
               className="px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-xl transition-colors text-xs flex items-center gap-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               title="دانلود تقویم امتحانات (ICS)"
@@ -456,6 +467,13 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             )}
           </div>
         </div>
+        {hasPartialCoverage && (
+          <section aria-label="پوشش گروه‌های برنامه" className="rounded-xl border border-amber-300 p-3 text-xs leading-6 text-amber-900 dark:border-amber-700 dark:text-amber-200 print:text-black">
+            <p id="saved-plan-coverage" role="status">
+              اطلاعات {unavailableOfferingCount.toLocaleString('fa-IR')} گروه ذخیره‌شده در گزارش فعلی نیست. این گروه‌ها از برنامه حذف نشده‌اند؛ جدول، بررسی تداخل و خروجی تقویم فقط گروه‌های قابل مشاهده را پوشش می‌دهند.
+            </p>
+          </section>
+        )}
         {omittedExamCount > 0 && (
           <p id="exam-export-coverage" className="text-xs leading-5 text-amber-900 dark:text-amber-200 print:hidden" aria-live="polite">
             {exportableExamCount === 0
@@ -468,11 +486,11 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
         {/* Units Capacity Status & Progress Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800">
           <div className="p-3 bg-slate-50/80 dark:bg-slate-850/60 rounded-2xl border border-slate-200/80 dark:border-slate-800">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-0.5">مجموع واحدهای انتخابی</span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-0.5">{hasPartialCoverage ? 'واحد گروه‌های قابل مشاهده' : 'مجموع واحدهای انتخابی'}</span>
             <div className="flex items-baseline gap-1.5">
               <span className={`text-xl font-black ${unitsStatusColor}`}>{totalUnits}</span>
                 <div className="text-xs text-slate-500 mt-1">{extraUnits > 0 ? `+ ${extraUnits} مازاد` : ''}</div>
-              {creditLimits && <span className="text-xs text-slate-500">از سقف {creditLimits.max} واحد</span>}
+              {creditLimits && !hasPartialCoverage && <span className="text-xs text-slate-500">از سقف {creditLimits.max} واحد</span>}
             </div>
           </div>
 
@@ -494,7 +512,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-0.5">ظرفیت باقیمانده واحد</span>
             <div className="text-xs font-black">
               {capacityRemaining === null ? (
-                <span className="text-slate-600 dark:text-slate-300">هنوز تأیید نشده</span>
+                <span className="text-slate-600 dark:text-slate-300">{hasPartialCoverage ? 'با گزارش ناقص مشخص نیست' : 'هنوز تأیید نشده'}</span>
               ) : capacityRemaining > 0 ? (
                 <span className="text-teal-700 dark:text-teal-400">{capacityRemaining} واحد امکان اخذ</span>
               ) : capacityRemaining === 0 ? (
@@ -508,7 +526,9 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
           <div className="p-3 bg-slate-50/80 dark:bg-slate-850/60 rounded-2xl border border-slate-200/80 dark:border-slate-800">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-0.5">وضعیت تداخل‌ها</span>
             <div className="flex items-center gap-1.5 text-xs font-bold">
-              {totalConflictsCount === 0 ? (
+              {totalConflictsCount === 0 && hasPartialCoverage ? (
+                <span className="text-amber-900 dark:text-amber-200">بررسی تداخل کامل نیست</span>
+              ) : totalConflictsCount === 0 ? (
                 <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                   <CheckCircle2 className="w-4 h-4" />
                   {examTimeReview.length ? 'تداخل قطعی پیدا نشد' : 'بدون تداخل'}
@@ -527,7 +547,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
         </div>
 
         {/* Visual Progress Bar */}
-        {creditLimits && <div className="space-y-1">
+        {creditLimits && !hasPartialCoverage && <div className="space-y-1">
           <div className="w-full bg-slate-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden flex">
             <div
               className={`h-full transition-all duration-300 ${
