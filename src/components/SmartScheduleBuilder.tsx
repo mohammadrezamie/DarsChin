@@ -1,7 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { CalendarDays, CheckCircle2, Sparkles } from 'lucide-react';
 import type { CourseEligibilityResult } from '../types';
-import { suggestSmartSchedules, type PresenceDays, type ScheduleCriterion } from '../domain/smart-schedule';
+import { savedScheduleReview, suggestSmartSchedules, type PresenceDays, type ScheduleCriterion } from '../domain/smart-schedule';
 import { orderedChosenCourses } from '../domain/student-flow-stage';
 
 interface Props {
@@ -75,6 +75,11 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations:scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits,
   }):null,[chosenCourseIds,coursePriorities,selectedOfferingIds,scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits]);
 
+  const savedReview = useMemo(() => savedScheduleReview(selectedOfferingIds, evaluations, chosenCourseIds),
+    [selectedOfferingIds, evaluations, chosenCourseIds]);
+  const retainedReviewId = `${attendanceScopeId}-kept-plan-groups`;
+  const formatGroup = (row: CourseEligibilityResult) =>
+    [row.groupCode && `گروه ${row.groupCode}`, row.instructor].filter(Boolean).join('، ') || 'نام گروه ثبت نشده';
   const orderedCourses = orderedChosenCourses(chosenCourseIds, coursePriorities);
   function courseLabel(id: string) {
     return courseNames?.get(id) || evaluations.find(item => item.courseId === id)?.courseName ||
@@ -247,7 +252,27 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           </ul>
         </div>
       )}
-      {results.options.map((option,index)=><article key={option.offeringIds.join('|')}
+      {results.options.length > 0 && savedReview.complete && savedReview.retained.length > 0 && (
+        <div id={retainedReviewId} className="rounded-xl border border-teal-200 p-3 text-xs leading-6 dark:border-teal-800">
+          <p className="font-bold">گروه‌های خارج از فهرست که در برنامه می‌مانند</p>
+          <ul className="list-disc ps-4">
+            {savedReview.retained.map(row => <li key={row.offeringId}>{row.courseName}، {formatGroup(row)}</li>)}
+          </ul>
+        </div>
+      )}
+      {results.options.map((option,index)=>{
+        const replacements = savedReview.complete ? option.offerings.flatMap(next => {
+          const previous = (savedReview.selectedByCourse.get(next.courseId) ?? [])
+            .filter(saved => saved.offeringId !== next.offeringId);
+          return previous.length ? [{next,previous}] : [];
+        }) : [];
+        const changeId = `${attendanceScopeId}-saved-plan-changes-${index}`;
+        const describedBy = [
+          savedReview.complete && savedReview.retained.length ? retainedReviewId : '',
+          replacements.length ? changeId : '',
+          option.unverifiedExamPairs.length ? `${attendanceScopeId}-exam-review-${index}` : '',
+        ].filter(Boolean).join(' ');
+        return <article key={option.offeringIds.join('|')}
         className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong className="text-xs text-slate-950 dark:text-white">گزینه {(index+1).toLocaleString('fa-IR')} · {option.days.length.toLocaleString('fa-IR')} روز حضور برای درس‌های فهرست</strong>
@@ -261,6 +286,14 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
             )}
           </li>)}
         </ol>
+        {replacements.length > 0 && <div id={changeId} className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+          <p className="font-semibold">گروه‌های ذخیره‌شده‌ای که این گزینه جایگزین می‌کند</p>
+          <ul className="list-disc ps-4">
+            {replacements.map(({next,previous}) => (
+              <li key={next.courseId}>{next.courseName}؛ قبلی: {previous.map(formatGroup).join(' / ')}؛ پیشنهادی: {formatGroup(next)}</li>
+            ))}
+          </ul>
+        </div>}
         {option.unverifiedExamOfferingIds.length > 0 && (
           <p className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
             نبود تداخل امتحان‌های مشخص‌شده تأیید نشده است؛ زمان رسمی آن‌ها را جداگانه بررسی کن.
@@ -280,12 +313,12 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           </div>
         )}
         <button type="button" disabled={busy||applying}
-          aria-describedby={option.unverifiedExamPairs.length ? `${attendanceScopeId}-exam-review-${index}` : undefined}
+          aria-describedby={describedBy || undefined}
           onClick={()=>void apply(option.offeringIds)}
           className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold disabled:opacity-50">
           <CheckCircle2 className="h-4 w-4"/> اعمال این ترکیب در برنامه من
         </button>
-      </article>)}
+      </article>;})}
     </div>}
     {feedback&&<p role="status" className="mt-2 rounded-lg bg-white p-2 text-xs font-bold text-teal-900 dark:bg-slate-900 dark:text-teal-100">{feedback}</p>}
   </section>;

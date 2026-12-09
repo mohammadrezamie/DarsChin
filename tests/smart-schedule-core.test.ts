@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest';
-import { suggestSmartSchedules } from '../src/domain/smart-schedule';
+import { savedScheduleReview, suggestSmartSchedules } from '../src/domain/smart-schedule';
 import type { CourseEligibilityResult } from '../src/types';
 
 const mk=(id:string,courseId:string,day='شنبه',start='08:00',end='10:00',examDate?:string):CourseEligibilityResult=>({
@@ -378,4 +378,15 @@ it('preserves ranking, retained groups and uncertain exams for a wide, bounded s
     offeringIds:['g-7-11','g-6-11','g-5-11','g-4-13','g-3-4','g-2-11','g-1-11','g-0-11'],
     gapsMinutes:620, preferencePenalty:9, unverifiedExamOfferingIds:[],
   });
+});
+
+
+it('reports saved groups inside and outside the wishlist without inferring an unknown group', () => {
+  const result = savedScheduleReview(['math-a', 'math-a', 'physics-a', 'unknown'], [m1, p1, p2], ['math']);
+  expect(result.complete).toBe(false);
+  expect(result.retained.map(row => row.offeringId)).toEqual(['physics-a']);
+  expect(result.selectedByCourse.get('math')?.map(row => row.offeringId)).toEqual(['math-a']);
+  const confirmed = savedScheduleReview(['math-b', 'physics-b'], [m2, p2], ['math']);
+  expect(confirmed.complete).toBe(true);
+  expect(confirmed.retained.map(row => row.offeringId)).toEqual(['physics-b']);
 });

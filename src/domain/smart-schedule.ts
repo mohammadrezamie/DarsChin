@@ -58,6 +58,31 @@ function confirmedCountedUnits(rows: readonly CourseEligibilityResult[]): number
   return first.isExtraUnit ? 0 : first.units;
 }
 
+/** Describe only known saved groups; this read-only projection is not an eligibility check. */
+export function savedScheduleReview(
+  selectedIds: readonly string[], evaluations: readonly CourseEligibilityResult[], chosenIds: readonly string[],
+) {
+  const chosen = new Set(chosenIds);
+  const selected = new Set(selectedIds);
+  const known = new Map<string, CourseEligibilityResult>();
+  for (const row of evaluations) {
+    if (selected.has(row.offeringId) && !known.has(row.offeringId)) known.set(row.offeringId, row);
+  }
+  const retained: CourseEligibilityResult[] = [];
+  const selectedByCourse = new Map<string, CourseEligibilityResult[]>();
+  for (const id of selected) {
+    const row = known.get(id);
+    if (!row) continue;
+    if (!chosen.has(row.courseId)) retained.push(row);
+    else {
+      const current = selectedByCourse.get(row.courseId);
+      if (current) current.push(row);
+      else selectedByCourse.set(row.courseId, [row]);
+    }
+  }
+  return { complete: known.size === selected.size, retained, selectedByCourse };
+}
+
 /** Bounded search; no auto enrollment and no fabricated teacher scores/times. */
 export function suggestSmartSchedules(args:{
   chosenCourseIds:readonly string[];
