@@ -9,6 +9,7 @@ export type DemandParticipantFilter = {
   query?: string;
   course?: string;
   graduation?: 'YES'|'NO'|'UNKNOWN';
+  responseState?: 'with-courses'|'without-courses';
 };
 
 type CatalogLabels = {
@@ -20,6 +21,12 @@ type CatalogLabels = {
 export const DEMAND_PARTICIPANT_PAGE_SIZE = 25;
 export const DEMAND_PARTICIPANT_EXPORT_MAX=2000;
 const normalized=(value:string)=>value.normalize('NFKC').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/ي/g,'ی').replace(/ك/g,'ک').trim().toLowerCase();
+
+const matchesResponseState=(survey:DemandSurvey,response:DemandResponse,state:DemandParticipantFilter['responseState'])=>{
+  if(!state)return true;
+  const hasCourses=response.courseIds.some(id=>survey.courseIds.includes(id));
+  return state==='with-courses'?hasCourses:!hasCourses;
+};
 
 export function demandParticipants(
   survey: DemandSurvey, responses: readonly DemandResponse[], catalog: CatalogLabels, filter: DemandParticipantFilter, allRows=false,
@@ -45,6 +52,7 @@ export function demandParticipants(
     (filter.track ? trackOf(r) === filter.track : filter.trackState !== 'undeclared' || trackOf(r) === null) &&
     (!filter.course || (survey.courseIds.includes(filter.course)&&r.courseIds.includes(filter.course))) &&
     (!filter.graduation||r.anticipatedGraduation===filter.graduation) &&
+    matchesResponseState(survey,r,filter.responseState) &&
     (!search||normalized(r.snapshot.studentName).includes(search)||normalized(r.studentNumber).includes(search)),
   ).sort((a,b) => sortText(a.snapshot.studentName,b.snapshot.studentName) ||
     sortText(a.studentNumber,b.studentNumber) || sortText(a.id,b.id));
@@ -107,6 +115,7 @@ export function demandGroupParticipants(
     (filter.track?trackOf(response)===filter.track:filter.trackState!=='undeclared'||trackOf(response)===null)&&
     (!filter.course||(survey.courseIds.includes(filter.course)&&response.courseIds.includes(filter.course)))&&
     (!filter.graduation||response.anticipatedGraduation===filter.graduation)&&
+    matchesResponseState(survey,response,filter.responseState)&&
     (!search||normalized(response.snapshot.studentName).includes(search)||normalized(response.studentNumber).includes(search))
   ).sort((a,b)=>sortText(a.response.snapshot.studentName,b.response.snapshot.studentName)||
     sortText(a.response.studentNumber,b.response.studentNumber)||sortText(a.survey.title,b.survey.title)||sortText(a.response.id,b.response.id));

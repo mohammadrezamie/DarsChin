@@ -582,6 +582,7 @@ demandRouter.get('/surveys/:id/participants', (req: AuthenticatedRequest, res) =
 const participantBody=z.object({cohort:identifier.optional(),track:identifier.optional(),
   trackState:z.literal('undeclared').optional(),page:z.number().int().min(1).max(999999).default(1),
   query:z.string().trim().max(120).optional(),course:identifier.optional(),
+  responseState:z.enum(['with-courses','without-courses']).optional(),
   graduation:z.enum(['YES','NO','UNKNOWN']).optional()}).strict().refine(v=>!(v.track&&v.trackState));
 function filteredParticipants(req:AuthenticatedRequest,res:any,download:boolean){
   const survey=getSurvey(req.params.id);

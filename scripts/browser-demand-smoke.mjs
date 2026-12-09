@@ -1224,6 +1224,14 @@ try{
 
   await groupReport.getByRole('combobox',{name:'درس درخواستی'}).selectOption(electiveId);
   await groupReport.getByRole('status').filter({hasText:/۱ دانشجو با این فیلترها/}).waitFor();
+  await groupReport.getByRole('combobox',{name:'وضعیت پاسخ'}).selectOption('without-courses');
+  await groupReport.getByRole('status').filter({hasText:/۰ دانشجو با این فیلترها/}).waitFor();
+  await groupReport.getByRole('combobox',{name:'وضعیت پاسخ'}).selectOption('with-courses');
+  await groupReport.getByRole('status').filter({hasText:/۱ دانشجو با این فیلترها/}).waitFor();
+  await groupReport.getByRole('button',{name:'پاک‌کردن همهٔ فیلترها',exact:true}).click();
+  await groupReport.getByRole('status').filter({hasText:/۲ دانشجو با این فیلترها/}).waitFor();
+  assert.equal(await groupReport.getByRole('combobox',{name:'وضعیت پاسخ'}).inputValue(),'');
+  pass('Submitted response-state filters combine with course and reset without inferring nonrespondents');
   pass('Authorized manager sees one private roster across all cohorts, with course filters and historical cohort/track details');
   pass('Atomic multi-cohort group opens all cohort forms; each student receives only their exact cohort and track form');
   pass('Independent cohort choices save, reopen and revise the same plan without publication or student access');
