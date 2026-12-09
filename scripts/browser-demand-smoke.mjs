@@ -736,6 +736,30 @@ try{
   await validate.click();
   await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Synthetic saved cohort plan');
+  stage='collapsing the cohort workspace keeps its unsaved plan and verification in place';
+  const closeAudience=preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true});
+  const openAudience=preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true});
+  const collapseTraffic=[];
+  const onCollapseRequest=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/demand/'))collapseTraffic.push(request.method());
+  };
+  admin.on('request',onCollapseRequest);
+  try{
+    await firstSearch.fill('qa-۴۲');
+    await closeAudience.focus();
+    await admin.keyboard.press('Enter');
+    assert.equal(await preflight.count(),0,'A collapsed workspace is absent from keyboard and accessibility navigation.');
+    await openAudience.click();
+    await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).waitFor({timeout:5000});
+    assert.equal(await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).inputValue(),'Synthetic saved cohort plan');
+    assert.equal(await firstSearch.inputValue(),'qa-۴۲');
+    assert.equal(await firstElective.isChecked(),true);
+    assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'6');
+    assert.equal(await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).count(),1);
+    assert.deepEqual(collapseTraffic,[],'Closing and reopening never reads, validates again, or writes.');
+    await firstSearch.fill('');
+  }finally{admin.off('request',onCollapseRequest);}
+  pass('Collapse and reopen preserves the current multi-cohort plan without making a request');
   stage='saved multi-cohort list retries without losing the current unsaved plan';
   const savedListRetry=preflight.getByRole('button',{name:'تلاش دوباره برای فهرست طرح‌ها',exact:true});
   await savedListRetry.waitFor({timeout:5000});
@@ -797,9 +821,13 @@ try{
   const savedPlanListing=preflight.getByText('Synthetic saved cohort plan',{exact:false}).first();
   await savedPlanListing.waitFor();
   pass('A lost first save lists the possible plan without selecting it or replaying the POST');
-  await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
-  await preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true}).click();
+  await closeAudience.click();
+  await openAudience.click();
+  assert.equal(await retryFirstSave.isEnabled(),true,'Collapse must not forget a previously uncertain write.');
+  assert.equal(await createPlanButton.isDisabled(),true,'Reopening must not allow the same create request again.');
   await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
+  await preflight.getByRole('alertdialog',{name:'تغییرات ذخیره‌نشدهٔ طرح',exact:true})
+    .getByRole('button',{name:'کنارگذاشتن تغییرات',exact:true}).click();
   assert.equal(await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'2');
   assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'6');
   stage='keep unsaved plan changes when reopening or starting over';
@@ -1091,7 +1119,7 @@ try{
   pass('Atomic multi-cohort group opens all cohort forms; each student receives only their exact cohort and track form');
   pass('Independent cohort choices save, reopen and revise the same plan without publication or student access');
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
-  assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
+  assert.equal(await preview.getByRole('region',{name:'اعتبارسنجی طرح چندورودی',exact:true}).count(),0);
   pass('Authorized manager previews active cohort charts without creating or publishing a survey');
   stage='manager retries the selected chart without resetting a new survey';
   await createSection.getByRole('combobox',{name:'سال ورود',exact:true}).selectOption(chart.entryYearId);
