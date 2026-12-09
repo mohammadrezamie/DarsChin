@@ -84,3 +84,5 @@ The owner rejects duplicated course-selection destinations and unnecessary stage
 ### Review the saved week before manual registration
 
 In guided step 5, use the same saved primary groups to display a read-only weekly timetable before opening the manual queue. Group alternatives are not treated as concurrent classes. Missing records are called out instead of silently presenting an incomplete week as complete. The review link can be reloaded and does not change the stored step, wishlist, schedule, or priorities. Step 6 still requires the existing matching save receipt, and already-saved step 6 accounts can resume their queue directly. The standalone schedule remains separate and editable.
+
+Editing courses from a confirmed queue opens the course picker without moving saved progress. When the student explicitly continues to teachers, a confirmed journey receipt reopens step 5 with the same wishlist, groups and priorities. Reload resumes the teacher workspace; the manual queue remains a separate next destination after the week review.

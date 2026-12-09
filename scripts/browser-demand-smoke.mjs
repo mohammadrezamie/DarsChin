@@ -3258,6 +3258,57 @@ try{
   } finally { queuePage.off('request',onWeeklyWrite); }
   pass('Guided weekly review is read-only, survives reload and browser Back, and carries the same plan to the manual queue');
 
+  stage='editing courses from the final queue returns to the confirmed teacher step';
+  await queuePage.goto(origin+'/dashboard?tab=registration');
+  await waitForGuidedQueue();
+  await ready();
+  const beforeTeacherReturn=await api(first.token,planPath);
+  const continueTeachers=queuePage.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
+  const teacherCards=queuePage.getByLabel('استادهای اولویت‌دار',{exact:true});
+  const editJourneyWrites=[];
+  const onEditJourneyWrite=request=>{
+    const route=new URL(request.url()).pathname;
+    if(route.startsWith('/api/student/')&&request.method()!=='GET')editJourneyWrites.push([route,request.postDataJSON()]);
+  };
+  let releaseTeacherReturn=()=>{};
+  const teacherReturnSlot=new Promise(resolve=>{releaseTeacherReturn=resolve;});
+  const holdTeacherReturn=async route=>{await teacherReturnSlot;await route.continue();};
+  queuePage.on('request',onEditJourneyWrite);
+  await queuePage.route(stepPattern,holdTeacherReturn);
+  try{
+    await queue.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).click();
+    await continueTeachers.waitFor();
+    assert.equal(beforeTeacherReturn.journeyStep,6);
+    assert.deepEqual(await api(first.token,planPath),beforeTeacherReturn,'Opening the editor must not change progress or choices.');
+    assert.deepEqual(editJourneyWrites,[]);
+    const teacherRequest=queuePage.waitForRequest(request=>new URL(request.url()).pathname===journeyPath&&request.method()==='PUT',{timeout:6000});
+    await continueTeachers.focus();
+    await queuePage.keyboard.press('Enter');
+    await teacherRequest;
+    assert.equal(await continueTeachers.isVisible(),true,'Keep the editor until the teacher step is confirmed.');
+    assert.equal(await teacherCards.count(),0);
+    assert.equal(await queue.count(),0);
+    releaseTeacherReturn();
+    await teacherCards.waitFor();
+    await queuePage.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&
+      document.activeElement.textContent?.includes('اولویت استاد'));
+    assert.equal(await queue.count(),0);
+    const returned=await api(first.token,planPath);
+    assert.equal(returned.journeyStep,5);
+    assert.deepEqual(planChoices(returned),planChoices(beforeTeacherReturn));
+    assert.deepEqual(editJourneyWrites,[[journeyPath,{step:5}]]);
+    await queuePage.reload();
+    await teacherCards.waitFor();
+    assert.equal(await queue.count(),0);
+    await stepper.getByRole('button',{name:'مرور جدول هفتگی',exact:true}).waitFor();
+    assert.deepEqual(editJourneyWrites,[[journeyPath,{step:5}]],'Reload must not re-submit progress.');
+  }finally{
+    releaseTeacherReturn();
+    await queuePage.unroute(stepPattern,holdTeacherReturn);
+    queuePage.off('request',onEditJourneyWrite);
+  }
+  pass('Editing courses from the manual queue returns to the confirmed teacher workspace without changing the saved plan');
+
   stage='smart schedule previews a complete co-requisite pair before saving';
   await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
   await api(first.token,wishlistUrl,200,'PUT',{courseIds:coReqCourses.map(course=>course.id)});
