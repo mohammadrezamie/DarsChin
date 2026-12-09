@@ -153,7 +153,7 @@ Issue #287: main acquired a separate participant report while PR #289 was in pro
 
 ### Integrated participant report search
 
-Explicitly submit name/number search instead of requesting a private report for every keystroke. Clear all filters with one action; selecting a cohort resets a stale track filter. Display the stored response revision time in Tehran time, with the original timestamp in exports. Preserve the current-main ambiguity guard for chart-bound submissions; saved responses remain readable by their owners.
+Explicitly submit name/number search instead of requesting a private report for every keystroke. An unapplied search leaves the confirmed rows in place but disables CSV and Excel and stops any pending browser download; apply or clear the search to export again. Clear all filters with one action; selecting a cohort resets a stale track filter. Display the stored response revision time in Tehran time, with the original timestamp in exports. Preserve the current-main ambiguity guard for chart-bound submissions; saved responses remain readable by their owners.
 
 
 ## Same-term cross-survey aggregate
