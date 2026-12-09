@@ -17,3 +17,7 @@
 - Ineligible alternatives have a disabled action and a visible reason.
 - Run TypeScript, Vitest, and the production build on the exact commit, then review the mobile and desktop pages. Code tests are not browser visual acceptance.
 - Roll back by reverting the PR. The historical change did not modify the database, roles, academic rules, shared server, or deployment behavior. The temporary demo remained active at the time of the record.
+
+## Bulk group-code handoff
+
+The offerings list requires exactly one current coded result for every saved group before enabling bulk copy. Duplicate result rows cannot stand in for a missing group, and copy follows the saved selection order. The control copies text only; it does not name or suggest an integration with a specific portal, submit registration, or change the saved plan. This follows the provider-neutral copy rule in [OWN-LANDING-024](LANDING_STUDENT_JOURNEY_REDESIGN_FA.md).
