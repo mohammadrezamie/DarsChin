@@ -1,71 +1,67 @@
-# آماده‌باش انتخاب واحد در آموزشیار — صف کپی سریع و ترتیب همنیاز
+# Historical Educationalyar registration launchpad: quick copy and corequisite order
 
-**وضعیت:** نسخهٔ اولیه روی `main` ثبت شده؛ **تأیید اجرای مرورگری، API و تطابق قوانین با آیین‌نامه رسمی هنوز انجام نشده است.**
+**Historical implementation status:** The initial version was committed to `main`. Browser and API acceptance, and the conformity of the rules with official regulations, were still unverified at this checkpoint. This record describes Educationalyar, not a verified integration with Me'yar. Use the configured provider name and URL in current workflows. Me'yar is the chosen successor; neither direct connectivity nor automatic registration is verified. See the [current documentation guide](START_HERE.md) and [readiness issue #159](https://github.com/mohammadrezamie/DarsChin/issues/159) for active evidence.
 
-## مسئله و تجربهٔ هدف
+## Problem and intended workflow
 
-هنگام انتخاب واحد ظرفیت کلاس‌ها ممکن است در مدت کوتاهی پر شود. دانشجوی کارشناسی مهندسی برق واحد علوم و تحقیقات باید بتواند **پیش از شروع انتخاب واحد** دروس و گروه‌های موردنظر را انتخاب و به ترتیب دلخواه مرتب کند و **حین انتخاب واحد** تنها با یک کلیک کد درس و در صورت نیاز شمارهٔ گروه را کپی و در آموزشیار Paste کند؛ درس ثبت‌شده را در چک‌لیست شخصی علامت بزند و به مورد بعدی برود.
+Class groups can fill shortly after registration opens. An undergraduate electrical engineering student at the Science and Research Branch should be able to select courses and groups beforehand, put them in the preferred order, and copy a course code or separate group code into Educationalyar with one action during registration. Students can mark completed entries on a personal checklist and move to the next item.
 
-در صفحهٔ `/dashboard` (و دموی `/demo/student`) تب **«آماده‌باش سریع آموزشیار / ثبت سریع»** ایجاد شده است. این صفحه به آموزشیار متصل نیست؛ **هیچ انتخاب واحدی به‌طور خودکار انجام نمی‌دهد**. «ثبت شد» هم فقط تیک دستی تب مرورگر است (تا پایان نشست همین تب در `sessionStorage` باقی می‌ماند)، نه گواه تأیید آموزشیار.
+The initial quick-registration tab was added to `/dashboard` and the student demo at `/demo/student`. It did not connect to Educationalyar or enroll students automatically. Marking a course registered was a manual checkbox saved in `sessionStorage` for the lifetime of that browser tab, not proof of acceptance by Educationalyar.
 
-## حفظ ترتیب اولویت + اصلاح لازم برای همنیاز
+## Preserve personal priorities and enforce corequisite order
 
-فرض تست: درس «معادلات دیفرانسیل» به «ریاضی عمومی ۲» به‌عنوان همنیاز وابسته است. **این مثال فقط دادهٔ ساختگی پایلوت برای تست UI و منطق است و مصوبهٔ تأییدشدهٔ دانشگاه نیست.**
+The test fixture assigns General Mathematics II as a corequisite of Differential Equations. **This is synthetic pilot data for testing the UI and logic, not an approved university rule.**
 
-- اگر ریاضی ۲ قبلاً **قبول** شده باشد، اجباری برای جابه‌جایی ترتیب ثبت در همان ترم نیست.
-- اگر ریاضی ۲ پاس نشده اما **در همین برنامه انتخاب شده** باشد، ترتیب عملیات ثبت درس به‌صورت **ریاضی ۲ ← معادلات دیفرانسیل** مرتب می‌شود؛ حتی اگر اولویت دلخواه کاربر برعکس باشد.
-- اگر ریاضی ۲ پاس نشده و در برنامه نیست، هشدار داده می‌شود؛ نباید به کاربر القا شود که معادلات دیفرانسیل آمادهٔ ثبت ایمن است.
-- سابقهٔ `FAILED`، `ABSENT` یا نمرهٔ کمتر از ۱۰ (در داده‌های واردشده) به‌عنوان قبولی حساب نمی‌شود.
-- شرط پیش‌نیاز با همنیاز فرق دارد: صرف جلو آوردن درس پیش‌نیاز در همین ترم به معنی قبولی ترم قبل نیست. اگر قبولیِ لازم وجود نداشته باشد باید پیام بررسی مقررات آموزشی نشان داده شود.
-- قوانین `AND` ترتیب همهٔ همنیازهای لازم را لحاظ می‌کنند. برای `OR` فقط یک گزینهٔ معتبر کافی است؛ اگر انتخاب مبهم باشد هشدار داده می‌شود، نه اینکه همهٔ گزینه‌ها اجباراً در صف قرار بگیرند.
-- چرخهٔ وابستگی یا قانون ناقص نباید «ترتیب ایمن» معرفی شود.
-- اسکوپ قوانین فقط بر اساس **چارت دقیقِ همان واحد/مقطع/رشته/ورودی** و شرط گرایش است. قانونِ ورودی یا گرایش نامرتبط در صف اعمال نمی‌شود. هیچ رابطهٔ پیش‌نیاز یا همنیازِ حدسی بر اساس عنوان درس اضافه نمی‌کنیم.
+- If General Mathematics II was previously passed, no same-term reordering is required for it.
+- If it was not passed but is already in this plan, General Mathematics II precedes Differential Equations in the operational queue, even when the student prefers the opposite order.
+- If it was neither passed nor selected, show a warning. Do not present Differential Equations as ready to register.
+- A `FAILED` or `ABSENT` attempt, or an imported grade below 10, is not a pass in this historical fixture and ruleset.
+- A prerequisite is different from a corequisite. Moving a prerequisite ahead in the same term does not establish that it was passed in a previous term. Ask the student to review the applicable academic rules when the needed pass is missing.
+- For `AND`, honor the order of all required corequisites. For `OR`, one valid option is enough; ambiguous choices get a warning rather than automatically adding every alternative.
+- Do not label a dependency cycle or incomplete rule as a safe order.
+- Scope rules to the exact campus, degree, major, entry cohort, curriculum and relevant track condition. Do not apply a rule from another context or infer a rule from the course title.
 
-### تفاوت اولویت شخصی با اولویت ثبت
+### Personal priority and operational order are separate
 
-دو ترتیب جدا می‌ماند: «اولویت دلخواه دانشجو» در برنامهٔ او ذخیره می‌شود و «ترتیب عملیاتی ثبت» با مرتب‌سازی پایدار وابستگی‌ها محاسبه می‌شود. این صف نباید اولویت دلخواه یا نسخهٔ چارت را بدون اجازه عوض کند.
+The student's preferred order stays saved in their plan. A stable dependency sort derives the order for manual registration. It must not silently change either the student's priority or the curriculum version.
 
-دکمهٔ «کپی کد بعدی» تا وقتی مورد بعدی آماده و وابستگی‌های قبلی در چک‌لیست دستی علامت نخورده باشند، درس وابسته را به جلو نمی‌آورد. برای درس وابسته نیز دکمه‌های کپی و تأیید دستی تا علامت‌خوردن همنیاز در حالت انتظار هستند.
+Copying the next code must not advance a dependent item until it is ready and the relevant earlier items have been marked in the manual checklist. The dependent item's copy and manual confirmation stay unavailable until its required corequisite is marked.
 
-## تشخیص کدها و کپی
+## Codes and copying
 
-- **کد درس:** اگر کد خام همراه دادهٔ ارائه وجود داشته باشد، همان اولویت دارد؛ در غیر این صورت کد کاتالوگ نمایش داده می‌شود اما با هشدار «تطبیق با آموزشیار لازم است».
-- **کد گروه:** جدا نمایش داده و جدا کپی می‌شود؛ کد درس و گروه را بی‌دلیل به یک رشتهٔ ساختگی ترکیب نمی‌کنیم، چون قالب جست‌وجوی آموزشیار می‌تواند متفاوت باشد.
-- پس از کپی، پیام واضح در همان صفحه نشان داده می‌شود. در محیط‌های VPS بدون HTTPS که Clipboard API در دسترس نیست، نسخهٔ اولیه تلاش می‌کند از روش کپی جایگزین مرورگر استفاده کند؛ شکست کپی باید صریح اعلام شود.
-- گروه‌های دیگر درس برای یادآوری جایگزین‌ها نمایش داده می‌شوند؛ کپی کد یک گروه به معنی رزرو ظرفیت، پذیرش مدرس یا ثبت قطعی نیست.
-- اطلاعات و تعداد ظرفیت باید در **همان لحظه در آموزشیار** تأیید شوند؛ دادهٔ واردشده می‌تواند قدیمی باشد.
+- **Course code:** Prefer the raw code attached to the offering. If only a catalog code exists, label it as needing verification against Educationalyar.
+- **Group code:** Display and copy separately. The platform may use different search fields; do not build a synthetic combined code.
+- Confirm successful copying on the same screen. The first implementation attempted a browser fallback where the Clipboard API was unavailable on a VPS without HTTPS. Report a failed copy plainly.
+- Show other groups as possible alternatives. Copying their codes does not reserve a place, secure an instructor, or register the student.
+- Verify the relevant listing and available places in Educationalyar at the time of registration. Imported information may be stale.
 
-## اجزای فنی
+## Technical map recorded at the checkpoint
 
-| مسیر | نقش |
+| Path | Role |
 | --- | --- |
-| `src/domain/registration-queue.ts` | موتور مستقل و قابل‌آزمون ترتیب پایدار همنیاز، پیش‌نیاز و هشدار چرخه / OR |
-| `src/components/RegistrationLaunchpad.tsx` | UI فارسی RTL صف انتخاب واحد، کپی مستقل دو کد، دکمهٔ بعدی و علامت دستی |
-| `src/components/StudentDashboard.tsx` | تب `registration`، اتصال به اولویت‌های ذخیره‌شده و چارت دقیق دانشجو |
-| `src/domain/eligibility-engine.ts` | رساندن `rawCourseCode` موجود در ارائه به UI؛ عدم یکی‌گرفتن آن با کد رسمی تأییدشده |
-| `server/schemas/student.ts` | اصلاح ناسازگاری قالب `coursePriorities`: آرایهٔ مرتب یا شیء رتبه‌های عددی قدیمی |
-| `src/demo/mock-api.ts` | سناریوی ساختگی تفکیک «ریاضی ۲ / معادلات دیفرانسیل» بدون تغییر قانون رسمی |
-| `tests/registration-queue.test.ts` | تست ترتیب، قبولی، افتادگی، فقدان همنیاز، OR، چرخه، اسکوپ و کد منبع |
-| `tests/demo-registration-queue.test.ts` | تست خواندن چارت و کارنامه و ترتیب در دمو |
-| `tests/student-plan-priorities.test.ts` | قرارداد ذخیرهٔ ترتیب دستی روی سرور برای فرمت جدید و قدیمی |
-| `tests/registration-quick-ui.test.tsx` | کنترل وجود کپی تک‌لمسی و هشدار ثبت‌نام غیرخودکار در رابط RTL |
+| `src/domain/registration-queue.ts` | Independent, testable order for corequisites and prerequisites, with cycle and OR warnings. |
+| `src/components/RegistrationLaunchpad.tsx` | Persian RTL queue, separate course/group copy, next-item action and manual marking. |
+| `src/components/StudentDashboard.tsx` | `registration` tab tied to saved priorities and the exact student curriculum. |
+| `src/domain/eligibility-engine.ts` | Makes an available `rawCourseCode` visible without claiming it is an officially verified code. |
+| `server/schemas/student.ts` | Accepts the ordered `coursePriorities` array and the older numeric-rank object. |
+| `src/demo/mock-api.ts` | Synthetic General Mathematics II and Differential Equations fixture, without changing official rules. |
+| `tests/registration-queue.test.ts` | Order, pass, failure, missing corequisite, OR, cycle, scope and source-code cases. |
+| `tests/demo-registration-queue.test.ts` | Demo curriculum, transcript and ordering. |
+| `tests/student-plan-priorities.test.ts` | Server persistence of new and legacy manual-order formats. |
+| `tests/registration-quick-ui.test.tsx` | One-touch copy and manual-only warning in the RTL UI. |
 
-## دستورالعمل تست عملی
+## Historical acceptance plan
 
-۱. دمو دانشجو → «دروس ارائه‌شده»: **ریاضی ۲** و **معادلات دیفرانسیل (نمونه)** را در برنامه قرار بده. در «برنامه من» معادلات را اولویت بالاتر بگذار.
+1. In the student demo, add the sample General Mathematics II and Differential Equations offerings. Give Differential Equations a higher personal priority in My Plan.
+2. Open Quick Registration. The effective queue should put General Mathematics II first. Identify `DEMO-109` explicitly as synthetic. Copy its code, mark it, and verify that copying Differential Equations becomes available.
+3. Mark General Mathematics II as passed in the transcript and reopen the tab. The forced order should no longer apply. Exercise a failed attempt, a missing corequisite, OR, and a dependency cycle in unit tests.
+4. Change the personal priority and reload. The same preference should return from the server or, in the demo, the same browser's storage.
+5. Check day and night themes at widths 320, 375, 390, 430 and 768 px. Keep codes LTR and Persian explanations RTL. Verify touch targets and readable copy feedback.
 
-۲. تب «ثبت سریع»: باید ریاضی ۲ پیش از معادلات در صف مؤثر بیاید؛ کد نمایشی `DEMO-109` باید **به‌صراحت کد ساختگی** باشد. کپی کد ریاضی ۲، علامت‌زدن آن، سپس فعال شدن کپی معادلات را بررسی کن.
+## Limitations and next decisions at the checkpoint
 
-۳. در «کارنامه» ریاضی ۲ را قبول‌شده ثبت کن، تب را دوباره باز کن: ترتیب اجباری باید حذف شود. حالت افتاده، حذف ریاضی ۲ از برنامه، قانون دارای `OR` و چرخه را در تست‌های واحد کنترل کن.
+- **Academic rules:** An academic administrator or product owner must verify the rule in each curriculum version, track and cohort. Do not assume a corequisite is uniform across campuses.
+- **Next work:** User-ordered alternative groups, a compact printable fallback for slow connections, offering-code history and last-updated information, plus practical browser/VPS QA.
+- **Security boundary:** No Educationalyar password, login access or session is required. Automatic submission and bypassing registration controls are not part of this feature.
 
-۴. اولویت انتخابی را جابه‌جا کن و صفحه را مجدداً باز کن؛ باید اولویت دلخواه از سرور یا در دمو از ذخیرهٔ همان مرورگر برگردد.
-
-۵. عرض‌های ۳۲۰، ۳۷۵، ۳۹۰، ۴۳۰ و ۷۶۸ را در حالت روز و شب بررسی کن؛ کدهای LTR و توضیحات فارسی RTL باشند، دکمه‌ها حداقل ارتفاع لمس مناسب و پیام‌های کپی خوانا باشند.
-
-## مرز نسخهٔ فعلی و تصمیم‌های بعدی
-
-- **تأیید مقررات:** مدیر آموزش/مالک محصول باید رابطهٔ واقعی در هر نسخه چارت، گرایش و ورودی را تأیید کند. نباید همهٔ همنیازها را در همهٔ واحدها یکسان فرض کرد.
-- **مرحله بعد:** تنظیم کاربر برای انتخاب چند گروه جایگزین با اولویت، خروجی چاپی سریع و قابل استفاده هنگام کندی اینترنت، بررسی تاریخچهٔ کد ارائه و زمان آخرین به‌روزرسانی، و QA عملی مرورگر/VPS.
-- **امنیت:** به اطلاعات ورود آموزشیار، رمز یا سشن نیازی نداریم؛ انتقال خودکار و دورزدن محدودیت‌های سامانه بخشی از این قابلیت نیست.
-
-**دروازهٔ انتشار:** `bun run lint && bun run test && bun run build` و اجرای مرورگری سناریوها روی آخرین SHA. وجود فایل و استقرار `READY` به معنی موفقیت آزمون نیست.
+**Historical release gate:** `bun run lint && bun run test && bun run build` and the browser scenarios on the exact latest SHA. A committed file or `READY` deployment is not proof of a successful test.
