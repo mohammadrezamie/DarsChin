@@ -1,14 +1,14 @@
-# راهنمای توسعه و کنترل کیفیت درس‌چین
+# DarsChin development and quality guide
 
-درس‌چین یک محصول فارسی‌محور با محیط نمایشی در حال تکمیل است. شاخهٔ `main` مرجع نسخهٔ پذیرفته‌شده و PR کوتاه‌عمر مسیر تغییرات است. پایان سهمیهٔ GitHub Actions به معنی مجوز ادغامِ بدون تست نیست.
+DarsChin is a Persian-first product with a demo still under development. The `main` branch is the reference for accepted work; make changes through short-lived PRs. Exhausting the GitHub Actions allowance is not permission to merge untested changes.
 
-## قبل از شروع هر نوبت
+## Before each work session
 
-ابتدا [دستورالعمل عامل‌ها](../AGENTS.md)، [دفتر تصمیمات مالک](OWNER_DECISIONS_FA.md)، [GitHub publication policy](GITHUB_PUBLICATION_LANGUAGE.md) و [منشور امنیت](PERMANENT_SECURITY_POLICY_FA.md) را بخوانید. هر دستور جدید مالک باید با تاریخ، شناسهٔ پایدار، وضعیت واقعی، اولویت، وابستگی و PR/Issue مرتبط ثبت شود؛ حتی اگر پیاده‌سازی به تعویق افتاده باشد. ثبت یک برنامه در چت یا شاخهٔ ادغام‌نشده به معنی ثبت در `main` نیست.
+Read the [repository agent guide](../AGENTS.md), [owner decision log](OWNER_DECISIONS_FA.md), [GitHub publication policy](GITHUB_PUBLICATION_LANGUAGE.md), and [security charter](PERMANENT_SECURITY_POLICY_FA.md). Record each new owner decision with its date, stable identifier, actual status, priority, dependencies and related PR or issue, even if implementation is deferred. A plan in chat or on an unmerged branch is not a decision recorded on `main`.
 
-## نصب و آزمون محلی
+## Local setup and verification
 
-Node.js نسخهٔ ۲۲ یا جدیدتر و Bun موردنیاز است. مدیر بستهٔ اصلی **Bun** و فایل قفل `bun.lock` است:
+Use Node.js 22 or newer and Bun. Bun is the package manager of record and `bun.lock` is the authoritative lockfile:
 
 ```bash
 bun install --frozen-lockfile
@@ -16,37 +16,40 @@ bun run verify
 bun run qa:full
 ```
 
-`bun run qa:full` آزمون‌های یکپارچه و دود API را اجرا می‌کند؛ اگر هر بخش ناموفق باشد، خروجی موفقیت نمی‌دهد. جزئیات محیط ایزوله، نمونهٔ سند SHA دقیق و گزینهٔ اجرای محلی در [راهنمای QA بدون Actions](QA_WITHOUT_ACTIONS_FA.md) قرار دارد.
+`bun run qa:full` runs the integrated checks and API smoke test and reports failure if any step fails. See [local QA without Actions](QA_WITHOUT_ACTIONS_FA.md) for the isolated environment, the exact-SHA evidence format, and local alternatives.
 
-**امنیت آزمون:** `DARSCHYN_DATA_DIR` را قبل از بارگذاری ماژول دیتابیس روی پوشهٔ موقت و قابل نوشتن بگذارید. رمز JWT و Root آزمایشی را تازه و فقط برای تست ایجاد کنید. دادهٔ واقعی دانشجو یا Secret سرور را داخل دستور، فایل CI، لاگ یا Issue وارد نکنید. اجرای `verify` برای تست از دیتابیس و کلیدهای مصنوعی استفاده می‌کند و نسخهٔ واقعی را هدف قرار نمی‌دهد.
+**Test isolation:** Set `DARSCHYN_DATA_DIR` to a writable temporary directory before the database module loads. Generate fresh test-only JWT and root credentials. Never put real student records or production secrets into a command, CI file, log, or issue. The `verify` command uses isolated data and keys; it does not target production.
 
-فرمان `bun run build` افزونهٔ ZIP و بسته‌های وب/سرور را نیز می‌سازد؛ فایل ZIP تولیدشده نباید به‌صورت تصادفی وارد Git شود. روی ویندوز `bun run verify` را ترجیح دهید؛ `npm ci` به‌خاطر حذف فایل قفل قدیمی npm مسیر مرجع پروژه نیست.
+`bun run build` creates the extension ZIP and web/server bundles. Do not accidentally commit the generated ZIP. On Windows prefer `bun run verify`; `npm ci` is no longer the authoritative path because the old npm lockfile was removed.
 
-## آزمون عملیاتی نیازسنجی و نسخهٔ ساخته‌شده — ۵ آذر ۱۴۰۵
+<!-- Preserve the fragment already cited by the decision log. -->
+<a id="آزمون-عملیاتی-نیازسنجی-و-نسخهٔ-ساختهشده--۵-آذر-۱۴۰۵"></a>
 
-در شاخهٔ آزمون، گیت GitHub پس از TypeScript، Vitest و Build، فرمان `bun run smoke:api` را نیز اجرا می‌کند. این مرحله فایل واقعی `dist/server.cjs` را با حالت production، پورت محلی، دیتابیس موقت و کلیدهای تصادفی راه‌اندازی می‌کند؛ هیچ اتصال به VPS یا دادهٔ واقعی برقرار نمی‌شود.
+## Historical November 26, 2026 checkpoint: production-build demand smoke test
 
-سناریوی افزوده‌شده شامل ورود با CAPTCHA محلی، ایجاد پروندهٔ دو ورودی مصنوعی، ساخت فرم توسط مدیر دارای مجوز محدود، جلوگیری از مشاهدهٔ پیش‌نویس، جداسازی ورودی‌ها، انتشار فرم، اعتبارسنجی سؤال شرطی، ارسال و جایگزینی پاسخ، منع گزارش مدیریتی برای دانشجو، منع خروجی خصوصی برای مدیر محدود، گزارش مجاز Root، بستن فرم و تأیید دوام پاسخ و وضعیت فرم بعد از توقف و راه‌اندازی مجدد است. حساب‌های مصنوعی فقط در فایل موقت و در زمان خاموشی فرایند ایجاد می‌شوند؛ مسیر ثبت‌نام عمومی تغییر نکرده است. دادهٔ موقت پس از آزمون پاک می‌شود.
+On the validation branch, the GitHub gate ran `bun run smoke:api` after TypeScript, Vitest and the build. It launched the real `dist/server.cjs` in production mode on a local port, with a temporary database and randomly generated keys. It did not contact the VPS or use real student data.
 
-معیار پذیرش: موفقیت اجرای کامل گیت روی SHA دقیق؛ هیچ نتیجهٔ موفقی پیش از مشاهدهٔ اجرای CI ادعا نشود. این سناریو جای آزمون مرورگر، ارسال واقعی پیامک، مهاجرت دیتابیس چندفرایندی یا سلامت VPS را نمی‌گیرد. بازگشت با Revert PR و بدون مهاجرت داده انجام می‌شود.
+The added scenario exercised local CAPTCHA login; synthetic profiles for two entry cohorts; form creation by a scoped manager; draft visibility and cohort isolation; publication; conditional-question validation; submission and replacement of a response; rejection of a student requesting a management report and of a limited manager requesting a private export; a permitted root report; closure of the form; and confirmation that answers and form state survive a restart. Fixture accounts were seeded in a temporary file only while the process was stopped, without changing public registration. Test data was removed afterward.
 
-## چک‌لیست PR
+Acceptance means the entire gate succeeded on the exact SHA. Do not claim a result before inspecting the actual run. This smoke check does not replace browser testing, real SMS delivery, multi-process database migration, or a VPS health check. Roll back by reverting the PR; this change needed no data migration.
 
-- [ ] هدف، رفتار قابل مشاهده، محدودهٔ تغییر و شناسهٔ تصمیم مالک مستند شده‌اند.
-- [ ] اگر معنای مقررات آموزشی عوض شده، **تأیید صریح مالک** وجود دارد؛ از حدس معارف و قوانین رسمی خودداری شده است.
-- [ ] Diff برای دادهٔ خصوصی، رمز، ZIP یا فایل اتفاقی و تغییرات غیرمرتبط بررسی شده است.
-- [ ] نتیجهٔ **واقعی** TypeScript، Vitest، Build و API روی SHA دقیق ثبت شده است.
-- [ ] تغییرات امنیت/احراز هویت/دیتابیس با آزمون منفی و خطای دیسک پوشش دارند.
-- [ ] فرانت‌اند و API جداگانه آزمایش شده‌اند؛ موفقیت Vercel جای اجرای Express نیست.
-- [ ] Relevant documentation, `README.md`, and the decision log are updated in English where applicable.
+## Pull request checklist
 
-## وقتی Actions در دسترس نیست
+- [ ] Document the goal, observable behavior, scope and owner decision ID.
+- [ ] If the meaning of an academic rule changed, record explicit owner approval. Do not guess general-education rules or official requirements.
+- [ ] Check the diff for private information, secrets, ZIP archives, accidental files and unrelated changes.
+- [ ] Record actual TypeScript, Vitest, build and API results for the exact revision.
+- [ ] Cover security, authentication and database changes with negative and disk-error tests.
+- [ ] Verify frontend and API separately; a successful Vercel deployment does not exercise Express.
+- [ ] Update relevant documentation, `README.md`, and the decision log in English where applicable.
 
-از دستگاه محلی یا محیط آزمایشی یک‌بارمصرف استفاده کنید و SHA، دستور، محیط و نتیجه را در PR درج کنید. صرف بازبینی کد، Graphify یا پیش‌نمایش Vercel گواه عبور تست نیست. PR صرفاً مستنداتی را می‌توان پس از بررسی دقیق متن و لینک‌ها و با **اعلام شفاف تست‌های اجرا‌نشده** ادغام کرد؛ تغییر امنیتی/داده‌ای به آزمون واقعی نیاز دارد.
+## When Actions is unavailable
 
-## یادداشت تاریخی ابزار Graphify
+Use a local or disposable test environment and record the SHA, commands, environment and results in the PR. The ten-part parallel test plan discussed in [PR #149](https://github.com/mohammadrezamie/DarsChin/pull/149) is historical proposal evidence; inspect the current workflow and actual checks for the exact revision instead of assuming that layout is active. Source review, Graphify and a Vercel preview do not prove that tests passed. A documentation-only PR can be merged after meticulous text and link review with an explicit record of checks not run. Security or data changes require actual testing.
 
-در گزارش ۲۳ سپتامبر ۲۰۲۶، ایندکس Graphify مبتنی بر کامیت `61837f9` بوده است. این فقط **شاهد تاریخی** است؛ پیش از اتکا به تحلیل وابستگی، باید ایندکس و SHA اکنون بررسی شوند. Graphify جای آزمون اجراشده را نمی‌گیرد.
+## Historical Graphify note
+
+The September 23, 2026 report used a Graphify index based on commit `61837f9`. This is historical evidence only. Confirm the current index and SHA before relying on its dependency analysis. Graphify is not a substitute for executed tests.
 
 ## GitHub authoring language
 
