@@ -1,157 +1,168 @@
-# مرجع وزارت علوم، چارت اجرایی و ورود فایل چارت — ۶ آذر ۱۴۰۵
+# Ministry curriculum sources, university charts, and file import
 
-**OWN-CURRICULUM-SOURCE-023 · اولویت P0 · وضعیت: چهار نمونه دریافت و بررسی اولیه شد؛ تأیید دامنه و پیاده‌سازی در انتظار.** پیگیری: [Issue #141](https://github.com/mohammadrezamie/DarsChin/issues/141) و تکمیل مدل/گرایش: [Issue #140](https://github.com/mohammadrezamie/DarsChin/issues/140).
+**OWN-CURRICULUM-SOURCE-023 · P0 · November 27, 2026. Historical status:** Four samples were received and reviewed initially. Confirmation of their scope and implementation were pending. Follow [issue #141](https://github.com/mohammadrezamie/DarsChin/issues/141) and [issue #140](https://github.com/mohammadrezamie/DarsChin/issues/140) for the model and track work.
 
-## اصل مهم: یک فایل = یک حقیقت واحد نیست
+## One file does not establish a single source of truth
 
-درس‌چین باید مرجع مصوب وزارت علوم را به‌عنوان پایهٔ علمی/مصوب نگه دارد، اما چهار لایه را جدا کند:
+Keep the approved Ministry of Science curriculum as the academic reference, but keep four layers distinct:
 
-1. **برنامهٔ درسی مرجع وزارت علوم:** رشته و مقطع، عنوان برنامه و گرایش‌های مصوب، شماره و تاریخ تصویب، مرجع تصویب، واحدهای نظری/عملی، نوع درس، قواعد رسمی و تاریخ/ورودی شروع اجرا و در صورت وجود تاریخ پایان/جایگزینی.
-2. **چارت اجرایی دانشگاه/واحد:** نسخه‌ای که همان دانشگاه برای یک ورودی و رشته اجرا می‌کند؛ می‌تواند کدهای محلی، ترتیب ارائه یا مستندات اجرایی داشته باشد. هر تفاوت باید به مرجع/مجوز و تأیید مدیر متصل باشد. نباید بی‌مدرک «مصوب وزارت علوم» نامیده شود.
-3. **برنامهٔ پیشنهادی ترم‌به‌ترم:** راهنمای برنامه‌ریزی و توصیهٔ آموزشی؛ مستقل و اختیاری. ممکن است بعضی درس‌ها یا گروه‌ها را پوشش ندهد یا برای رشته/ورودی وجود نداشته باشد. نبودش نباید تعریف چارت، انتشار، انتخاب واحد، نیازسنجی یا الگوچین را متوقف کند.
-4. **ارائهٔ واقعی درس در نیمسال:** گروه، استاد، زمان همهٔ جلسات، حضوری/مجازی، ظرفیت و امتحان؛ اطلاعات زمان‌مند و مستقل از برنامهٔ پیشنهادی و چارت مصوب.
+1. **Ministry reference curriculum:** Major and degree level, curriculum title and approved tracks, approval number, date and authority, theory/practical credits, course types, formal rules, effective intake or date, and end or replacement date when available.
+2. **University or campus implementation chart:** The version used by that university for a particular intake and major. It may have local codes, offering order, or implementation documents. Each difference needs its source or authorization and manager approval. Do not call it Ministry-approved without evidence.
+3. **Suggested term-by-term plan:** Independent, optional academic planning guidance. It can cover only some courses or groups or be absent for a major or intake. Its absence must not block defining or publishing a chart, course selection, demand assessment, or cohort pattern planning.
+4. **Actual course offerings for a term:** Sections, instructors, all meeting times, delivery format, capacity, and exams. These are term-specific and independent of both a suggested plan and an approved chart.
 
-این چهار مفهوم نباید با هم ادغام شوند. «ترم پیشنهادی» هرگز به معنی ارائهٔ واقعی درس یا الزام قانونی نیست.
+Do not combine these layers. A suggested semester is neither a promise that a course will run nor a formal requirement.
 
-## معماری پیشنهادی
+## Proposed architecture
 
-### خانوادهٔ چارت و شاخه‌های گرایش
+### Chart families and track branches
 
-در مدل فعلی `Curriculum` یک حوزهٔ دانشگاه/واحد/مقطع/رشته/ورودی را تعیین می‌کند؛ `CurriculumCourse.trackId` از قبل امکان انتساب درس مشترک (بدون trackId) و درس اختصاصی گرایش را می‌دهد. بنابراین نقطهٔ شروع، یک **خانوادهٔ چارت برای ورودی** با دروس مشترک و شاخه‌های هر گرایش است، نه الزاماً چند چارت فعال تکراری. هر شاخه باید پیش‌نیاز/هم‌نیاز و درس‌های اختیاری مختص خود را نیز داشته باشد. نمونه‌ها ساختار بسته‌های تخصصی و نسخه‌های زمانی متفاوت را نشان می‌دهند؛ مدل باید امکان شاخه و نسخهٔ مستقل در صورت تفاوت مصوبه را داشته باشد. از قبل `trackId` صوری به جدول اضافه نکنید.
+In the model at the time, the chart scope was university, campus, degree, major and intake. Course assignments could already be common or track-specific through `CurriculumCourse.trackId`. Start with one intake chart family containing shared courses and track branches rather than duplicating active charts by default. Each branch can have its own prerequisite/corequisite and elective rules. The samples show specialty packages and changes across versions, so retain independent branches and versions when approvals differ. Do not add a nominal track field before it represents genuine data.
 
-### دادهٔ مرجع و نسخه
+### Reference evidence and versioning
 
-مدل پیشنهادی، پیش از مهاجرت:
-- `CurriculumSource`: نوع منبع (وزارت علوم/دانشگاه/واحد/گروه/مالک)، نام مرجع، شماره و تاریخ مصوبه، URL/شناسه سند، SHA-256 فایل، تاریخ دریافت، وضعیت اصالت/بازبینی، محدودهٔ اثر و توضیح.
-- `Curriculum`: شناسهٔ خانواده، دانشگاه، واحد، مقطع، رشته، ورودی یا بازهٔ ورودی، نسخه، وضعیت پیش‌نویس/فعال/جایگزین/آرشیو، منبع اصلی و مرجع جایگزین‌شده.
-- `CurriculumCourse`: درس canonical، کد/عنوان مرجع، کد محلی و بازهٔ اعتبار کد، نوع درس، واحد نظری/عملی/آزمایشگاهی، واحد کل، شاخهٔ گرایش یا مشترک، وضعیت اجباری/اختیاری، ترم پیشنهادی فقط در صورت وجود منبع معتبر.
-- `CurriculumStudyPlan` اختیاری: نسخهٔ برنامهٔ پیشنهادی، منبع، وضعیت، شاخهٔ گرایش، ترتیب/ترم توصیه‌شده و اقلام پوشش‌داده‌شده. برنامهٔ ناقص مجاز است و پوشش ناقص آشکار می‌شود.
-- `CourseOffering`: گروه واقعی نیمسال، مستقل از برنامهٔ پیشنهادی؛ عدم ارائه، ظرفیت نامعلوم و دادهٔ تأییدنشده جداگانه نمایش داده شود.
+Proposed fields before migrations:
 
-نسخهٔ منتشرشده immutable است. اصلاح با clone به نسخهٔ جدید و بازبینی؛ هیچ ویرایش یا حذف خاموشی روی چارت منتشرشده. تغییر کد درس به معنی درس جدید نیست؛ هویت پایدار درس از کد محلی و کدهای وابسته به ورودی جداست.
+- **CurriculumSource:** Ministry, university, campus, department or owner source type; issuing authority; approval number and date; URL or document ID; file SHA-256; acquisition date; authenticity and review status; scope and notes.
+- **Curriculum:** Family ID; university, campus, degree, major, intake or intake range; version; draft, active, replaced or archived status; primary source and superseded reference.
+- **CurriculumCourse:** Canonical course; source code and title; local code and effective period; course type, theory, practical, lab and total credits; shared or track-specific scope; required or elective status; suggested semester only when supported by a reliable source.
+- **CurriculumStudyPlan (optional):** Suggested plan version, source, status, track branch, recommended order or semester, and items covered. Partial plans are allowed and their coverage is disclosed.
+- **CourseOffering:** Real term section independent of a suggested plan. Distinguish not offered, unknown capacity and unverified data.
 
-## فرآیند مدیر برای تعریف از صفر یا واردکردن فایل
+Treat a published version as immutable. Correct it by cloning to a new version and reviewing it, not by silently editing or deleting the published chart. A code change does not create a new course identity: preserve the stable identity apart from local and intake-specific codes.
 
-1. انتخاب دانشگاه، واحد، مقطع، رشته، ورودی/بازه و گرایش‌های معتبر؛ همهٔ گزینه‌ها انتخاب صریح و وابسته به یکدیگر.
-2. انتخاب نوع سند: «برنامهٔ مرجع وزارت علوم»، «چارت اجرایی دانشگاه»، یا «برنامهٔ پیشنهادی». فرم متناسب با نوع سند فیلدهای لازم را نشان دهد.
-3. ثبت مرجع تصویب، شماره/تاریخ، سال شروع اجرا، وضعیت اعتبار و فایل پشتیبان. اگر منبع یا شمارهٔ مصوبه نامعلوم است، برچسب «در انتظار تأیید»؛ نه «مصوب».
-4. دریافت PDF/Word/Excel/CSV؛ محدودیت حجم/نوع، اسکن امن، ذخیرهٔ خصوصی و hash. فایل‌های دانشجویی/هویتی پذیرفته نشوند.
-5. استخراج به **پیش‌نویس staging**؛ هیچ دادهٔ استخراج‌شده خودکار منتشر یا وارد موتور صلاحیت نشود. PDF اسکن‌شده یا OCR کم‌اطمینان، بازبینی کامل دستی لازم دارد.
-6. جدول تطبیق ردیفی: نام، کد، واحد نظری/عملی، نوع، دسته، گرایش، ترم پیشنهادی، پیش‌نیاز و هم‌نیاز؛ ردیف نامشخص با confidence/وضعیت و علت خطا نمایش داده شود. عدم حدس و عدم حذف.
-7. مقایسه با نسخهٔ قبلی، کنترل مجموع واحدها فقط در صورت درج در سند، گزارش تکراری/درس جاافتاده/کد متعارض، تأیید مدیر و انتشار نسخه‌دار.
-8. پس از انتشار، انتخاب چارت دقیق بر اساس پروندهٔ دانشجو؛ هر قانون و درس باید به همان خانواده/نسخه/گرایش مربوط باشد.
+## Manager workflow for manual entry or imports
 
-## برنامهٔ پیشنهادی اختیاری
+1. Explicitly select a consistent university, campus, degree, major, intake or range, and valid tracks.
+2. Select the document type: Ministry reference curriculum, university implementation chart, or suggested plan. Show the appropriate fields.
+3. Record the approving authority, number and date, effective year, validity and supporting file. Use **pending verification**, not **approved**, if the source or approval number is unknown.
+4. Accept eligible PDF, Word, Excel or CSV files with a type and size limit, safe inspection, private storage and a hash. Do not accept student or identity documents.
+5. Extract into a staging draft. Never publish extracted data or feed it to eligibility automatically. Require full manual review of scanned PDFs or low-confidence OCR.
+6. Reconcile title, code, theory/practical credits, type, category, track, suggested semester, prerequisites and corequisites row by row. Show uncertainty, confidence or status, and reasons. Do not guess or silently drop rows.
+7. Compare with the prior version. Check total credits against the document only if it states a total. Report duplicates, omissions and code conflicts, then obtain manager approval and publish a version.
+8. Select the exact published chart from the student's record. Each rule and course must match the family, version and track.
 
-در دادهٔ فعلی `CurriculumCourse.suggestedSemester` اجباری است؛ این طراحی، تعریف چارت را به ترم‌بندی پیشنهادی گره می‌زند. باید به فیلد اختیاری سازگار با دادهٔ قدیمی تبدیل شود یا به مدل مستقل برنامهٔ پیشنهادی منتقل شود. هیچ‌گاه مقدار پیش‌فرض «ترم ۱» به‌عنوان دادهٔ واقعی وارد نشود. برنامهٔ پیشنهادی می‌تواند بعضی درس‌ها را نداشته باشد؛ برای سایر دروس مقدار «تعیین نشده» باقی بماند. نبود برنامهٔ پیشنهادی نباید چارت اصلی را ناقص یا غیرقابل انتشار کند.
+## Optional suggested plan
 
-## نمونه‌های اولیهٔ عمومی و محدودیت استناد
+The initial design recorded that `CurriculumCourse.suggestedSemester` was required, tying chart creation to recommendations. Make it optional in a backward-compatible way or move it into the separate suggested plan. Never invent a semester-one default. A partial plan can leave other courses unspecified. The absence of a proposed plan must not make the main chart incomplete or unpublishable.
 
-- [فهرست برنامه‌های درسی آموزش عالی ایران‌گاه](https://irangaah.ir/academic/curricula) می‌گوید دادهٔ فهرست را از درگاه ملی داده‌های باز ایران می‌گیرد و وضعیت فعال/منسوخ و سال تصویب را نمایش می‌دهد. این فهرست **ابزار کشف** است، نه مدرک اصالت یک PDF یا جایگزین اصل مصوبه.
-- [نمونهٔ برنامهٔ پیشنهادی ترم‌بندی مهندسی برق ۱۴۰۰](https://jdeihe.ac.ir/wp-content/uploads/2022/02/%D8%AA%D8%B1%D9%85-%D8%A8%D9%86%D8%AF%DB%8C-%D9%BE%DB%8C%D8%B4%D9%86%D9%87%D8%A7%D8%AF%DB%8C-%D8%AF%D9%88%D8%B1%D9%87-%DA%A9%D8%A7%D8%B1%D8%B4%D9%86%D8%A7%D8%B3%DB%8C-%D9%85%D9%87%D9%86%D8%AF%D8%B3%DB%8C-%D8%A8%D8%B1%D9%82-1400.pdf) در عنوان خودش «پیشنهادی» و سال ۱۴۰۰ را دارد؛ فقط برای شناخت ستون‌های احتمالی مانند کد، واحد نظری/عملی، نوع درس، پیش‌نیاز و ترم قابل استفاده است، نه برای ادعای آخرین برنامهٔ مصوب.
-- [چارت کارشناسی کامپیوتر ورودی ۱۴۰۰](https://qazvin.kar.ac.ir/wp-content/uploads/2024/07/%D9%85%D9%87%D9%86%D8%AF%D8%B3%DB%8C-%DA%A9%D8%A7%D9%85%D9%BE%DB%8C%D9%88%D8%AA%D8%B1-%D9%88%D8%B1%D9%88%D8%AF%DB%8C-1400.pdf) نمونهٔ انتشار دانشگاهی و cohort-specific است، نه منبع مرجع برای برق.
-- چهار فایل مالک دریافت شدند؛ بررسی نمونه‌ای در بخش پایین ثبت شده است. تا تأیید منبع/نسخه/دامنهٔ اجرایی، هیچ فهرست درس یا قانون جدیدی seed یا به‌عنوان رسمی منتشر نمی‌شود.
+## Public examples and limits on their use
 
-## موارد آزمون الزامی
+- [Irangaah higher-education curriculum directory](https://irangaah.ir/academic/curricula) describes its catalog as coming from Iran's national open-data portal and shows active/superseded status and approval years. Use it for discovery, not to authenticate a PDF or replace the approval itself.
+- [Sample Electrical Engineering suggested sequence for 1400](https://jdeihe.ac.ir/wp-content/uploads/2022/02/%D8%AA%D8%B1%D9%85-%D8%A8%D9%86%D8%AF%DB%8C-%D9%BE%DB%8C%D8%B4%D9%86%D9%87%D8%A7%D8%AF%DB%8C-%D8%AF%D9%88%D8%B1%D9%87-%DA%A9%D8%A7%D8%B1%D8%B4%D9%86%D8%A7%D8%B3%DB%8C-%D9%85%D9%87%D9%86%D8%AF%D8%B3%DB%8C-%D8%A8%D8%B1%D9%82-1400.pdf) describes itself as suggested. It illustrates possible columns such as code, theory/practical credits, type, prerequisite and semester. It is not evidence of the latest approved curriculum.
+- [Computer Engineering bachelor's chart for the 1400 intake](https://qazvin.kar.ac.ir/wp-content/uploads/2024/07/%D9%85%D9%87%D9%86%D8%AF%D8%B3%DB%8C-%DA%A9%D8%A7%D9%85%D9%BE%DB%8C%D9%88%D8%AA%D8%B1-%D9%88%D8%B1%D9%88%D8%AF%DB%8C-1400.pdf) is a university publication for one cohort, not a reference for Electrical Engineering.
+- The four owner-provided files are reviewed below. Do not seed or publish any course list or rule as official until source, version and local scope are verified.
 
-- import فایل صحیح/ناقص/اسکن‌شده، کد فارسی/لاتین، رقم فارسی/عربی، ردیف تکراری، واحد اعشاری، درس بدون ترم پیشنهادی.
-- درس مشترک + دروس دو گرایش، قوانین متفاوت گرایش، دانشجوی بدون گرایش قطعی، تغییر گرایش، ورودی قدیم و جدید.
-- چارت مصوب بدون برنامهٔ پیشنهادی همچنان قابل انتشار و استفاده باشد.
-- برنامهٔ پیشنهادی ناقص، هرگز مانع استفاده از چارت نباشد و در رابط به‌عنوان توصیه نمایش یابد.
-- clone نسخه، تغییر کد، جایگزینی مصوبه و آرشیو؛ دادهٔ نیازسنجی و پروندهٔ دانشجو منتقل یا حذف نشود.
-- مسیر مدیر import→review→publish و مسیر دانشجو select exact chart→eligibility→planner→demand با دادهٔ مصنوعی، کنترل نقش و audit.
-- تأیید SHA دقیق CI، مرورگر موبایل و دسکتاپ، و بازخوانی داده بعد از restart. Build یا parse موفق به معنی صحت آموزشی نیست.
+## Required tests
 
-## موارد ممنوع
+- Valid, incomplete and scanned imports; Persian and Latin codes, Persian and Arabic-Indic digits, duplicate rows, fractional credits, and courses without a suggested semester.
+- Courses shared across two tracks and courses specific to each; distinct rules, students without a confirmed track, track changes, and old and new intakes.
+- Publishing and using an approved chart with no suggested plan; partial recommendations remain visibly advisory and never block the chart.
+- Cloning a version, changing a code, replacing an approval and archiving; existing demand and academic records are not moved or deleted.
+- Manager import, review and publication, and student exact chart selection, eligibility, planning and demand, using synthetic data with roles and audit checked.
+- Verify the exact CI SHA, mobile and desktop behavior, and readback after restart. A successful build or parse does not establish academic correctness.
 
-- فرض اینکه هر PDF دانشگاهی برنامهٔ مصوب وزارت علوم است.
-- تبدیل برنامهٔ پیشنهادی به الزام، یا نبود آن به معنی نبود چارت.
-- حدس واحد، پیش‌نیاز، هم‌نیاز، سال اجرا یا معادل‌سازی.
-- seed کردن چارت برق از جستجوی اینترنتی بدون اصل مصوبه و تطبیق نمونه‌های مالک.
-- قراردادن فایل‌های مالک یا دادهٔ خصوصی در مخزن عمومی؛ فایل خام فقط در مخزن/ذخیره‌سازی خصوصی و مجاز نگهداری شود.
+## Prohibited shortcuts
 
-**مرز فعلی:** طراحی و Issue #141، با بررسی نمونه‌های دریافت‌شده؛ هیچ مهاجرت schema، import واقعی یا تغییر قانون آموزشی انجام نشده است.
+- Treating every university PDF as an approved Ministry curriculum.
+- Treating a suggested plan as mandatory or its absence as a missing chart.
+- Guessing credits, prerequisites, corequisites, effective year or equivalencies.
+- Seeding an Electrical Engineering chart from search results without the original approval and reconciliation against owner samples.
+- Posting owner files or other private material in the public repository. Keep raw documents only in approved private storage.
 
-## بررسی چهار نمونهٔ ارسالی مالک — ۶ آذر ۱۴۰۵
+**Boundary at this stage:** Design and issue #141, based on a sample review. No schema migration, real import, or academic rule change occurred at that stage.
 
-**دامنه: نمونهٔ طراحی، نه تأیید اجرایی همهٔ قوانین.** مالک صریحاً دو سند وزارت علوم را نمونهٔ قواعد، و دو سند دیگر را برنامهٔ پیشنهادی مدیر گروه معرفی کرد. قواعد هر رشته، مقطع، گرایش، ورودی و نسخه باید مستقل قابل تنظیم باشند. از این فایل‌ها نمی‌توان مقررهٔ عمومی همهٔ دانشگاه‌ها استنتاج کرد.
+## Four owner-provided samples reviewed on November 27, 2026
 
-| شناسه نمونه | سند | نوع و دامنهٔ مندرج | تعداد صفحات | SHA-256 |
+These are design samples, not approval of any rule for operational use. The owner identified two Ministry examples as rule sources and the other two as department recommendations. Keep rules independently configurable by major, degree, track, intake and version. These documents do not establish rules for all universities.
+
+| Sample ID | Document | Recorded source type and scope | PDF pages | SHA-256 |
 | --- | --- | --- | ---: | --- |
-| REF-EE-1400 | برنامه درسی مهندسی برق کارشناسی ورودی 1400 تا 1402 | برنامهٔ مرجع وزارت علوم، کارشناسی پیوسته؛ جلسهٔ ۱۵۹، ۱۴۰۰/۰۵/۱۷، صفحهٔ PDF ۲ | 150 | `9df499fb1df687f7213f51002b76b1e80d5c7feb92a54c13b13b3d39d36c7b17` |
-| REF-EE-1403 | YarinEducation.pdf | برنامهٔ مرجع بازنگری‌شدهٔ وزارت علوم، کارشناسی پیوسته؛ جلسهٔ ۱۷۹، ۱۴۰۳/۰۴/۱۰، صفحهٔ PDF ۲ | 262 | `415d4eb4930cd30a9d7d0107d7244d6d99c673bc93a1cc3b527af621740bd189` |
-| PLAN-SRB-1402 | برنامه پیشنهادی ترمی برای ورودی های 1402 | پیشنهاد گروه برق، آزاد علوم و تحقیقات؛ ویژهٔ ورودی ۱۴۰۲، به‌همراه جداول و راهنما | 12 | `c4e85d9870196ae9435894d6c15c6f2c02e70b9da077c3c01c12a28f29061482` |
-| PLAN-SRB-1404 | چارت 1404 و به بعد کارشناسی برق | پیشنهاد گروه برق، آزاد علوم و تحقیقات؛ ویژهٔ ورودی ۱۴۰۴ به بعد، به‌همراه جداول و ضمایم | 25 | `0adc49c859a3710e52afa090f74ba7a051a5a5767291012c51226e41c4368ca1` |
+| REF-EE-1400 | Electrical Engineering bachelor's curriculum, 1400 to 1402 intakes | Ministry reference for a continuous bachelor's degree; meeting 159, 1400/05/17, PDF p. 2 | 150 | `9df499fb1df687f7213f51002b76b1e80d5c7feb92a54c13b13b3d39d36c7b17` |
+| REF-EE-1403 | YarinEducation.pdf | Revised Ministry reference for a continuous bachelor's degree; meeting 179, 1403/04/10, PDF p. 2 | 262 | `415d4eb4930cd30a9d7d0107d7244d6d99c673bc93a1cc3b527af621740bd189` |
+| PLAN-SRB-1402 | Suggested term sequence for the 1402 intake | Electrical Engineering department, Islamic Azad University Science and Research Branch; 1402 intake with tables and guidance | 12 | `c4e85d9870196ae9435894d6c15c6f2c02e70b9da077c3c01c12a28f29061482` |
+| PLAN-SRB-1404 | Electrical Engineering bachelor's chart for 1404 onward | Electrical Engineering department recommendation, Islamic Azad University Science and Research Branch; 1404 onward with tables and appendices | 25 | `0adc49c859a3710e52afa090f74ba7a051a5a5767291012c51226e41c4368ca1` |
 
-فایل خام در مخزن عمومی بارگذاری نشده است. صفحات شماره‌گذاری‌شده در این یادداشت **شمارهٔ PDF از یک** هستند؛ شمارهٔ چاپی سند ممکن است متفاوت باشد. بررسی اولیه شامل ساختار مصوبه، جدول واحدها، نمونهٔ روابط، بسته‌های انتخابی، ترم‌بندی و ضمایم بوده، نه ورود و تطبیق سطر‌به‌سطر تمام ۴۴۹ صفحه. متن استخراجی برخی ارقام سند قدیمی اشتباه است؛ تصویر صفحه برای خواندن اعداد مرجع بوده است. اصالت و دامنهٔ اجرای دانشگاهی مستقلاً تأیید نشده است.
+The raw files were not uploaded to the public repository. Page references count from the first PDF page, not the document's printed page numbers. The review sampled approval structure, credit tables, rules, elective packages, term suggestions and appendices; it did not reconcile all 449 pages line by line. Some extracted digits in the older file were wrong; page images took precedence. Neither authenticity nor the university's actual implementation was independently verified.
 
-### شواهد تفاوت نسخه‌ها
+### Differences between the reference versions
 
-| موضوع | REF-EE-1400 | REF-EE-1403 |
+| Topic | REF-EE-1400 | REF-EE-1403 |
 | --- | --- | --- |
-| مجموع واحد مرجع | ۱۴۰ | ۱۴۰ |
-| دسته‌بندی | عمومی ۲۲، پایه ۲۶، اصلی ۵۱، تخصصی الزامی ۱۵، تخصصی انتخابی ۱۱، اختیاری ۱۰، پروژه ۳، کارآموزی ۲ (ص ۵) | عمومی ۲۲، پایه ۲۰، تخصصی الزامی ۷۷ شامل اصلی ۵۶ و تخصصی ۲۱، تخصصی اختیاری ۱۳، مهارتی ۵، پروژه ۳ (ص ۹) |
-| مدارهای الکتریکی ۲ / الکترونیک ۲ | هر کدام ۲ واحد (ص ۱۰) | هر کدام ۳ واحد (ص ۱۵–۱۶) |
-| فیزیک ۲ | پیش‌نیاز فیزیک ۱ (ص ۹) | خانهٔ پیش‌نیاز خالی (ص ۱۴) |
-| آزمایشگاه فیزیک | دو درس مستقل (ص ۹) | یک درس با هم‌نیاز فیزیک ۲ (ص ۱۴) |
-| کارآموزی | ۲ واحد، ۲۴۰ ساعت (ص ۵)، حداقل ۹۵ واحد گذرانده‌شده در نمونهٔ بسته‌ها (ص ۱۱) | ۲ واحد، ۳۰۰ ساعت و حداقل ۹۰ واحد گذرانده‌شده (ص ۳۸) |
-| پروژه | ۳ واحد، حداقل ۹۵ واحد (ص ۱۱) | ۳ واحد، حداقل ۹۵ واحد (ص ۱۷) |
-| مهارت‌های نرم / کاربینی | ساختار متفاوت در نسخه قدیمی | ۲ واحد مهارت‌های نرم با شرط ۶۵ واحد، کاربینی ۱ واحد شامل نیم واحد نظری و نیم واحد عملی (ص ۳۸) |
+| Reference credit total | 140 | 140 |
+| Categories | General 22, foundation 26, core 51, required specialty 15, specialty electives 11, electives 10, project 3, internship 2 (p. 5) | General 22, foundation 20, required specialty 77 including core 56 and specialty 21, specialty electives 13, skills 5, project 3 (p. 9) |
+| Circuits II and Electronics II | 2 credits each (p. 10) | 3 credits each (pp. 15–16) |
+| Physics II | Physics I prerequisite (p. 9) | Prerequisite cell blank (p. 14) |
+| Physics laboratory | Two separate courses (p. 9) | One course with Physics II as corequisite (p. 14) |
+| Internship | 2 credits and 240 hours (p. 5); at least 95 passed credits in a sample package (p. 11) | 2 credits and 300 hours, with at least 90 passed credits (p. 38) |
+| Project | 3 credits and at least 95 passed credits (p. 11) | 3 credits and at least 95 passed credits (p. 17) |
+| Soft skills and workplace observation | Different structure in the older version | Soft skills: 2 credits with a 65-credit requirement. Workplace observation: one credit split into 0.5 theory and 0.5 practice (p. 38) |
 
-در ص ۲ سند جدید، آغاز اجرای مرجع سال تحصیلی ۱۴۰۳–۱۴۰۴ و جایگزینی مصوبهٔ ۱۴۰۰ ذکر شده است؛ برنامهٔ پیشنهادی محلی جدید عنوان ۱۴۰۴ به بعد دارد. **تعیین چارت واقعی ورودی ۱۴۰۳ علوم و تحقیقات هنوز نیازمند تأیید است**؛ سال مصوبه و سال ورودی محلی دو فیلد جدا هستند. هیچ نگاشت خودکار از روی نزدیکی سال انجام نشود.
+Page 2 of the newer reference records the 1403–1404 academic year as its starting period and the replacement of the 1400 approval. The newer local recommendation says 1404 onward. The actual local chart for the 1403 Science and Research Branch intake still needs confirmation. Approval year and local intake year are separate; never map by proximity.
 
-### الزامات جدید مدل و موتور
+### Model and rule engine requirements from the samples
 
-- هویت پایدار درس از **مشخصات نسخه‌ای درس در چارت** جدا باشد: نام، کد، واحد کل/نظری/عملی، ساعت تماس، دسته، پیش‌نیاز، هم‌نیاز و حداقل واحد گذرانده باید قابلیت تفاوت برای چارت/نسخه و در صورت نیاز شاخه داشته باشند. تغییر درس در نسخهٔ جدید نباید واحد یا کارنامهٔ دانشجوی قدیمی را تغییر دهد. ادغام/تفکیک درس (آز فیزیک) به معنای معادل‌سازی خودکار نیست.
-- اعداد اعشاری مانند ۰٫۵ نظری و ۰٫۵ عملی معتبرند؛ مجموع دقیق با مقیاس مناسب و بدون گرد کردن نادرست. مقدار نامعلوم با صفر یا بدون‌شرط یکی نیست.
-- به جای فقط فهرست درس اجباری/اختیاری، **گروه انتخاب و سهمیه** تعریف شود: تعداد یا واحد لازم، حداقل/حداکثر/دقیق، نوع نظری/آزمایشگاه، مجموعهٔ مجاز، اولویت و عدم دوباره‌شماری. نمونهٔ ص ۱۹–۲۰ سند جدید: ۳ درس از ۷ درس نظری و ۳ آزمایشگاه از ۶ آزمایشگاه؛ مجموع تخصصی انتخابی بستهٔ الکترونیک ۱۲ واحد. نمونهٔ ص ۱۱ سند قدیمی: گذراندن سه آزمایشگاه از فهرست. این‌ها مثال نسخه‌ای‌اند نه تنظیم پیش‌فرض سراسری.
-- سند جدید ص ۸ از انتخاب یک یا ترکیبی از بسته‌های تخصصی سخن می‌گوید؛ مدل تک‌گرایش اجباری ممکن است برای همهٔ شیوه‌های مجاز کافی نباشد. ترکیب بسته‌ها و قواعد تخصیص واحد باید پس از تأیید دامنهٔ محلی پشتیبانی شوند؛ از متن مرجع جواز ترکیب برای هر دانشجو استنتاج نشود.
-- قواعد مرکبِ AND/OR، پیش‌نیاز گذرانده، هم‌نیاز گذرانده یا اخذ هم‌زمان، شرط حداقل واحد پاس‌شده، شرط نیمسال، قواعد بسته‌های انتخابی، و استثناهای دارای منبع و دامنه مستقل باشند. مثال ترکیب پیش‌نیاز و هم‌نیاز در جدول اصلی و آزمایشگاه‌های هر دو نسخه وجود دارد. رابطهٔ پیش‌نیاز را با هم‌نیاز یکی نکنید.
-- دسته‌بندی درس، نوع ارائه و نحوهٔ احتساب واحد سه محور مستقل هستند؛ گروه‌های اختیاری/معارف، مازاد سقف، دروس مهارتی، ساعات عملی و معادل‌سازی نیاز به ثبت دلیل و منبع دارند. قاعدهٔ معارف یا سقف واحد از ضمیمهٔ محلی بدون تأیید مستقل فعال نشود.
+- Keep stable course identity separate from versioned chart attributes: name, code, total/theory/practical credits, contact hours, category, prerequisite, corequisite and minimum passed credits can differ by chart/version and, if needed, track. A change must not alter earlier transcripts or credits. A course merger or split, as in the Physics labs, does not confer automatic equivalency.
+- Support fractional values such as 0.5 theory and 0.5 practical credits, with exact arithmetic at a suitable scale. An unknown value is not zero or unrestricted.
+- Model elective groups and quotas in addition to required/elective status: number or credits, minimum/maximum/exact requirement, theory/lab type, permitted set, priority and no double counting. REF-EE-1403 pp. 19–20 shows three out of seven theory courses and three out of six labs, with 12 specialty elective credits for electronics. REF-EE-1400 p. 11 shows three labs from a list. These are version-specific examples, not defaults.
+- REF-EE-1403 p. 8 discusses choosing one or a combination of specialty packages. Mandatory single-track selection may not fit every approved model. Support combination and credit allocation only after confirming local scope, not as permission for every student.
+- Keep AND/OR expressions, passed prerequisites, passed or concurrent corequisites, minimum earned credits, term conditions, elective-package rules, and sourced scoped exceptions distinct. Both versions show combinations of prerequisites and corequisites. Do not conflate the two.
+- Course classification, delivery type and accounting are independent axes. Elective and Islamic studies groups, credits beyond the cap, skills courses, practical hours and equivalencies require reasons and source evidence. Do not activate local Islamic studies rules or caps without independent approval.
 
-### برنامه پیشنهادی مدیر گروه
+### Department-recommended plans
 
-در پنج صفحهٔ اول هر دو برنامهٔ محلی، ترم‌های ۱ تا ۸ برای گرایش‌های مختلف جدول‌بندی شده‌اند. جای‌نگهدارهایی نظیر «درس عمومی»، «درس معارف»، «درس تخصصی انتخابی» و چند آزمایشگاه از مجموعه، درس واقعی یکتا نیستند؛ مدل برنامهٔ پیشنهادی باید بتواند به **درس، گروه انتخاب یا جای‌نگهدار قابل حل** ارجاع دهد. برای مثال، PLAN-SRB-1402 ص ۲ یادداشت ویژهٔ گرایش مخابرات دربارهٔ مباحث ویژه با محتوای آنتن دارد؛ آن را به عنوان پیشنهاد/شرط محلی نیازمند تأیید ثبت کنید، نه الزام وزارت علوم برای همهٔ رشته‌ها.
+The first five pages in both local plans show semesters 1–8 by track. Generic slots for a general course, Islamic studies, an elective specialty course, or labs from a set are not unique courses. A proposed plan can reference a course, a choice group, or a resolvable placeholder. For example, PLAN-SRB-1402 p. 2 mentions an antenna-related special-topics recommendation for the telecommunications track; keep it as a local proposal or condition pending approval, not a Ministry rule for all majors.
 
-مدیر مجاز بتواند برنامهٔ کامل، ناقص، چند نسخهٔ پیشنهادی یا اصلاً هیچ برنامه‌ای تعریف کند. برنامهٔ پیشنهادی ترم آینده تضمین عرضهٔ گروه نیست. ترم‌ساز و الگوچین در فقدان برنامهٔ پیشنهادی همچنان از چارت معتبر، قواعد فعال و ارائهٔ واقعی استفاده کنند. اگر متن پیشنهادی با مصوبه متفاوت است، اختلاف در صفحهٔ بازبینی با هر دو منبع و شماره صفحه نشان داده شود؛ **هیچ overwrite خودکار** رخ ندهد. مثال‌های فوق برای آزمون مصنوعی و طراحی هستند، نه seed رسمی.
+Allow an authorized manager to define a complete, partial, multiple or absent suggested plan. A proposed plan never guarantees next-term offerings. The student and cohort planners still use the verified chart, applicable rules and actual offerings if a recommendation is absent. Show divergences next to both sources and page numbers for review. Never overwrite one source automatically. Use these examples for synthetic tests and design, not as official seed data.
 
-### معیار پذیرش اضافی
+### Additional acceptance criteria
 
-- دانشجوی دو ورودی از یک رشته و دو نسخهٔ متفاوت، واحد و شرط متفاوت یک درس را بدون نشت داده دریافت کند؛ تغییر نسخهٔ جدید روی محاسبات قدیم اثر نگذارد.
-- دو شرط نمونهٔ ۹۵ و ۹۰ واحد در fixture جدا: کمتر، برابر، بیشتر؛ فقط واحدهای پاس‌شده و طبق قواعد همان نسخه شمرده شوند.
-- سه درس نظری و سه آزمایشگاه انتخابی با ترکیب نامعتبر/تکراری رد شوند؛ ظرفیت مجاز و واحد کافی به تنهایی جای سهمیهٔ گروه را نگیرد.
-- درس نیم‌واحد نظری/عملی، عدم وجود ترم پیشنهادی، جای‌نگهدار و برنامهٔ ناقص بدون داده‌سازی.
-- تاریخ تصویب/تاریخ شروع مرجع/ورودی محلی مستقل؛ ورودی فاقد نگاشت با وضعیت «در انتظار تعیین چارت»، نه انتخاب نزدیک‌ترین چارت.
-- نقش مدیر، ثبت منشأ و صفحه، تطبیق نسخه‌ای، پیش‌نویس و تأیید انسانی؛ بدون تغییر رفتار قوانین فعال پیش از تأیید.
+- Two intakes in one major and two versions receive different credits and conditions where appropriate, without access crossing scopes or later versions changing prior calculations.
+- Separate 95- and 90-credit fixtures cover below, at and above the threshold. Count only passed credits under that version's rules.
+- Reject invalid or duplicate combinations for three theory courses and three labs; sufficient capacity or overall credits do not substitute for group quotas.
+- Support half-credit theory/practice, no suggested semester, placeholders and incomplete plans without inventing values.
+- Keep the approval date, reference effective date and local intake independent. If the mapping is missing, show **chart assignment pending**, not the nearest chart.
+- Require manager role, source and page recording, comparison, draft and human approval. Do not change active rule behavior before approval.
+
+## Second review: all academic structures, not only Electrical Engineering
+
+The owner identified the four files as structural examples, not binding templates. Degree level, major, track, course length, university and intake vary. The two Electrical Engineering references describe a four-year degree with eight regular semesters and 16 teaching weeks per semester (REF-EE-1400 p. 5; REF-EE-1403 p. 8). Do not apply those defaults to other programs. Support continuous and non-continuous degrees, shorter or longer programs, research-based programs, track or no track, internships, theses and non-semester calendars. Number of regular terms, term length, summer sessions and maximum study duration are separate settings.
+
+### More detailed reference structure
+
+- REF-EE-1400 p. 8 includes limits by general-course category and at least two sessions weekly for Persian language and general technical English. Pages 11–13 list packages and three-lab selections, p. 14 shows adviser approval for elective specialty courses, and p. 15 records allowed outside-major or graduate electives with approval and no overlapping content. Category membership, outside-major permission and human approval are distinct from simple prerequisites.
+- REF-EE-1403 pp. 5–6 list version changes: removals/mergers, titles/credits, category shifts, employability skills and mission or regional assignments. Pages 9–10 cover credit distribution and 12 marked credits, pp. 18–35 six specialty packages and separate theory/lab quotas, pp. 36–37 electives, and p. 38 skills. Chapter 3 starts at p. 39 and keeps characteristics and syllabi separate from the summary. Marked credits are not another 12 on top of 140; do not double count.
+- REF-EE-1403 p. 5 describes Artificial Intelligence and Digital Transformation as an added elective, while p. 17 lists ELE-325 in the main table. Flag the apparent discrepancy for review; do not choose a section automatically.
+- The two local plans, pp. 1–5, each describe five proposed paths; the reference version has six packages. Approved packages are not necessarily tracks offered at the campus. Official enrollment track, student preference and elective package can be distinct.
+- Department recommendations may include summer guidance, project and internship conditions, generic Islamic studies/elective slots, specialty appendices and local rules. Record the provenance and type of each row rather than treating the entire PDF as a single chart.
+
+### Islamic Azad University appendices and regulations
+
+- PLAN-SRB-1404 pp. 21–22 has older Islamic studies guidance (16 credits in the first table, one two-credit title per term, and a separate second table). Pages 23–24 include a 1403/11/07 letter about curriculum trees and a continuous bachelor's table with 17 credits. Page 24 includes exceptions by program, intake, prior courses, special cap, grade accounting and approval from the Islamic Studies department chair. Explain scope and included/excluded items; 16 and 17 must not be declared contradictory or unified without verification. The letter mentions associate and non-continuous bachelor's trees, but only the continuous bachelor's table is in this file.
+- PLAN-SRB-1404 p. 25 and PLAN-SRB-1402 p. 12 show examples of enrollment conditions: passed prerequisites; passed or concurrent corequisites; exceptions if the prerequisite was previously failed or dropped; minimum and maximum credits, previous-term GPA, probation, final term, summer and over-cap courses. This is evidence of rule types, not universal values or verified current regulations. Review the formal and plain-language wording of clause 2 about withdrawing the dependent course before inferring transcript behavior.
+- PLAN-SRB-1404 p. 24 discusses Islamic studies limits even in the final term or summer and approved exceptions. A prerequisite waiver or overall cap override from p. 25 does not automatically override an Islamic studies limit. Cap counting, graduation credits, GPA accounting and course count can be independent. Keep sensitive exception evidence out of public fixtures and GitHub; the engine receives only the necessary verified authorization state.
+- Department rules, university regulations, Islamic studies curriculum trees and the Ministry reference are separate authorities with their own scope, effective date and approval. Document precedence explicitly; a newer date or narrower scope alone does not permit overwriting a source.
+
+### Implementation sequence
+
+1. Define adjustable program and optional suggested-plan models, including independent summer terms and choice placeholders, without fixed duration.
+2. Separate course identity and versioned credits and accounting.
+3. Separate enrollment eligibility from completion rules, elective quotas and approved exceptions.
+4. Map references and appendices to drafts and report conflicts for review.
+5. Implement manager and student workflows; test multiple academic structures with distinct synthetic data, not official Electrical Engineering seeds.
+
+The second review examined structure and educational appendices, not every syllabus or independent authenticity and currency. No rule from the appendices was activated.
+
+### Code status recorded during the second review
+
+Study plan draft domain code in `src/domain/study-plan-draft.ts` established a separate contract with identifiable regular, summer and other terms, absent or partial plans, course and choice rows, and scope validation. Its `tests/study-plan-draft.test.ts` covered ten cases, including five synthetic term counts. At that checkpoint it was not connected to the database, API, interface, quotas or duration rules. Validate and scope real input at the server. CI was not yet confirmed at the time of this record.
 
 
-## بازبینی دوم: درس‌چین برای همهٔ ساختارهای تحصیلی، نه فقط برق
+## Current implementation boundary — December 9, 2026
 
-تصریح مالک: این چهار فایل نمونهٔ یادگیری ساختارند. تفاوت مقطع، رشته، گرایش، طول دوره، دانشگاه و ورودی از الزامات طراحی است؛ هیچ‌یک از چهار نمونه الگوی اجباری سایر رشته‌ها نیست. هر دو برنامهٔ مرجع برق در مشخصات کلی، دورهٔ چهار ساله با هشت نیمسال عادی و شانزده هفتهٔ آموزش در هر نیمسال دارند (REF-EE-1400 ص ۵، REF-EE-1403 ص ۸). این عدد از نوع دورهٔ نمونه می‌آید، نه قاعدهٔ سراسری درس‌چین. پیوسته/ناپیوسته، دورهٔ کوتاه‌تر/بلندتر، پژوهش‌محور، دارای/فاقد گرایش، کارورزی، پایان‌نامه و دوره‌های غیرنیمسالی باید در مدل قابل تعریف باشند؛ تعداد نیمسال عادی، طول نیمسال، دورهٔ تابستان، و سقف سنوات مفاهیم مستقل‌اند. هیچ مقدار فرضی برای مقاطع دیگر تعیین نشود.
+At main revision 33a44fda86c45869094929630fcfc57d98118db2, the [course-assignment route](../server/routes/curriculum.ts) still validates suggested semesters as integers from 1 through 16 and defaults a missing value to 1. A stored 1 cannot, on its own, distinguish an explicit recommendation from a default. Do not recast these historical values as source-verified or automatically clear them.
 
-### ساختار دقیق‌تر سندهای مرجع
-
-- REF-EE-1400 ص ۸ علاوه بر سهم کل دروس عمومی، برای دسته‌های دروس عمومی سقف تعداد انتخاب دارد؛ زبان فارسی و زبان عمومی فنی مهندسی حداقل دو جلسه در هفته ذکر شده‌اند. ص ۱۱–۱۳ بسته‌های تخصصی، انتخاب سه آزمایشگاه؛ ص ۱۴ تخصصی انتخابی با تأیید استاد راهنما؛ ص ۱۵ دروس اختیاری از رشته‌های دیگر و حتی تحصیلات تکمیلی با موافقت و شرط عدم همپوشانی محتوا. بنابراین عضویت در گروه، اجازهٔ انتخاب از بیرون رشته و تأیید انسانی مستقل از پیش‌نیاز ساده‌اند.
-- REF-EE-1403 ص ۵–۶ فهرست بازنگری: حذف/ادغام، تغییر نام و واحد، جابه‌جایی دسته‌ها، مهارتی/اشتغال‌پذیری و مأموریتی/آمایشی. ص ۹–۱۰ توزیع واحد و ۱۲ واحد علامت‌دار مأموریتی/آمایشی؛ ص ۱۸–۳۵ شش بستهٔ تخصصی و سهمیهٔ نظری و آزمایشگاهی؛ ص ۳۶–۳۷ اختیاری؛ ص ۳۸ مهارتی. فصل سوم از ص ۳۹ ویژگی‌ها و سرفصل‌ها را جدا از جدول خلاصه نگه می‌دارد. ستارهٔ مأموریتی/آمایشی به معنی ۱۲ واحد اضافه بر ۱۴۰ نیست؛ واحدها نباید دوباره شمرده شوند.
-- ص ۵ سند جدید در جدول تغییرات از اضافه‌شدن «هوش مصنوعی و تحول دیجیتال» به اختیاری‌ها می‌گوید ولی در ص ۱۷ جدول اصلی با کد ELE-325 آمده است. تعارضِ ظاهری را ثبت و به بررسی‌کننده ارجاع دهید؛ از انتخاب خودکار یکی از دو بخش سند اجتناب شود.
-- PLAN-SRB-1402 ص ۱–۵ و PLAN-SRB-1404 ص ۱–۵ پنج مسیر پیشنهادی محلی‌اند؛ نسخهٔ مرجع شش بسته دارد. فهرست بستهٔ مصوب لزوماً فهرست گرایش‌های قابل عرضه در واحد دانشگاهی نیست. انتخاب گرایش رسمی، علاقهٔ دانشجو و بستهٔ انتخابی سه مفهوم ممکنِ جدا هستند.
-- برنامه‌های پیشنهادی خودِ گروه علاوه بر جدول ترمی، یادداشت تابستان و شروط پروژه/کارآموزی، جای‌نگهدار معارف و دروس انتخابی، ضمایم تخصصی و مقررات محلی دارند. چارت‌ساز باید هر ردیف را با منشأ و نوع آن ثبت کند، نه اینکه کل PDF را یک چارت واحد تلقی کند.
-
-### ضمایم دانشگاه آزاد و آیین‌نامه؛ شواهد نیاز به موتور قابل پیکربندی
-
-- PLAN-SRB-1404 ص ۲۱–۲۲ راهنمای قدیمی‌تر معارف (۱۶ واحد جدول اول، یک عنوان ۲ واحدی در هر نیمسال و جدول دوم جدا) را کنار ص ۲۳–۲۴ نامهٔ ۱۴۰۳/۱۱/۰۷ دربارهٔ درختواره‌ها و جدول کارشناسی پیوسته با ۱۷ واحد قرار داده است. ص ۲۴ جدول و استثناهای وابسته به مقطع، ورودی، سابقهٔ گذراندن، سقف خاص، احتساب نمره و تأیید مدیر گروه معارف را نشان می‌دهد. این تفاوت شمارش باید با دامنه و اقلام شامل/غیرشامل توضیح داده شود؛ ۱۶ و ۱۷ را نه خودکار متعارض قطعی بدانید و نه بی‌تأیید یکی کنید. نامه از درختوارهٔ کاردانی و کارشناسی ناپیوسته نیز نام می‌برد، ولی این فایل فقط جدول پیوسته را دارد.
-- PLAN-SRB-1404 ص ۲۵ و PLAN-SRB-1402 ص ۱۲ مثال‌های قواعد اخذ را دارند: پیش‌نیاز گذرانده، هم‌نیاز هم‌زمان یا گذرانده، استثنای سابقهٔ عدم قبولی/حذف پیش‌نیاز؛ حداقل و حداکثر واحد، معدل نیمسال قبل، مشروطی، ترم آخر، تابستان، دروس مازاد بر سقف. این‌ها صرفاً شواهد انواع قواعد هستند، نه اعداد سراسری یا تأیید آخرین آیین‌نامه. متن رسمی‌تر و توضیح سادهٔ بند ۲ نیز نیازمند بررسی معنای حذف/عدم حذف درس وابسته است؛ رفتار کارنامه از روی این نمونه تعیین نشود.
-- PLAN-SRB-1404 ص ۲۴ دربارهٔ محدودیت معارف حتی در ترم آخر یا تابستان و امکان استثنای تأییدشده صحبت می‌کند؛ معافیت پیش‌نیاز یا افزایش سقف کل در ص ۲۵ نباید خودکار سقف معارف را بردارد. واحد محاسبهٔ سقف، واحد فارغ‌التحصیلی، احتساب معدل و تعداد درس می‌توانند مستقل باشند. دادهٔ حساس برای بررسی استثنا در نمونهٔ عمومی یا مخزن عمومی ثبت نشود؛ فقط وضعیت مجوز تأییدشدهٔ لازم به موتور داده شود.
-- شرط محلی گروه، آیین‌نامهٔ دانشگاه، درختوارهٔ معارف، و برنامهٔ مرجع وزارت علوم، منابع جدا با دامنه، تاریخ اثر، سطح اختیار و تأیید مستقل‌اند. ترتیب رفع تعارض باید با مستند صریح تعیین شود؛ صرف جدیدتر بودن تاریخ یا تخصصی‌تر بودن دامنه مجوز overwrite نیست.
-
-### مسیر پیاده‌سازی
-
-۱. قرارداد دوره و برنامهٔ پیشنهادی بدون طول ثابت، با بازهٔ قابل تنظیم، تابستان به‌عنوان دورهٔ مستقل، جای‌نگهدار گروه انتخاب و نبود برنامه. ۲. هویت/واحد و احتساب نسخه‌ای درس. ۳. قواعد شرایط اخذ در برابر قواعد پایان دوره، سهمیه و استثنای مصوب. ۴. نگاشت مرجع و ضمیمه به پیش‌نویس و بررسی تعارض. ۵. تجربهٔ مدیر و دانشجو و آزمون چند مقطع با دادهٔ مصنوعی متفاوت (نه seed رشته برق).
-
-بازبینی دوم هدفمندِ ساختار و ضمایم آموزشی است؛ مطالعهٔ تک‌تک سرفصل‌های تخصصی و تأیید اصالت و آخرین اعتبار اسناد هنوز انجام نشده. هیچ قاعده‌ای از ضمایم فعال نشده است.
-
-### پیشرفت کد در بازبینی دوم
-`src/domain/study-plan-draft.ts` قرارداد اولیهٔ مستقل با دوره‌های شناسه‌دار عادی/تابستان/سایر، برنامهٔ غایب یا ناقص، ردیف درس و گروه انتخاب، و اعتبارسنجی ساختاری محدوده است. `tests/study-plan-draft.test.ts` ده حالت آزمون (شامل پنج تعداد دورهٔ مصنوعی) دارد. این موتور هنوز به DB/API/UI یا قوانین سهمیه و سنوات متصل نیست؛ ورودی واقعی باید سمت سرور اعتبارسنجی و اسکوپ شود. نتیجهٔ CI هنوز تأیید نشده است.
+To replace the default safely, accept an explicit unspecified state through the assignment API, stored chart and editor together. Trace every reader of the field before migrating it, including planner rankings, demo fixtures, export, clone and publishing. Prove a chart without recommendations can still be published, deliberate semester-one guidance remains intact, and no existing student plan or rule changes. The independent study-plan draft contract has no production caller in this revision. The [department offering planner](DEPARTMENT_OFFERING_PLANNER.md) is a separate capability: academic chart membership does not establish department ownership or an actual offering.
 
 ## Assignment deletion safety — December 5, 2026
 
