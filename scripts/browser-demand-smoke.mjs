@@ -3074,11 +3074,12 @@ try{
   const otherPlanBeforeReorder=planChoices(await api(second.token,planPath));
   await api(first.token,'/api/student/wishlist',200,'PUT',{courseIds:preferred});
   await api(first.token,planPath,200,'PUT',{selectedOfferingIds:selected,coursePriorities:preferred});
+  // Start this independent queue scenario from the confirmed final guided step.
+  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
   const queuePage=first.page;
   await queuePage.goto(origin+'/dashboard?tab=registration');
-  const preferences=queuePage.getByRole('button',{name:/۲\. استاد و صف ثبت/});
-  await preferences.waitFor();
-  if((await preferences.getAttribute('aria-current'))!=='step')await preferences.click();
+  await queuePage.getByRole('region',{name:'مسیر گام‌به‌گام آماده‌سازی انتخاب واحد',exact:true}).locator('[aria-current="step"][aria-label^="مرحلهٔ ۶:"]').waitFor();
+  assert.equal(await queuePage.getByRole('group',{name:'مراحل انتخاب واحد',exact:true}).count(),0);
   const queue=queuePage.getByRole('region',{name:'صف سریع ثبت دروس',exact:true});
   const list=queue.getByRole('list',{name:'ترتیب ثبت دروس',exact:true});
   const order=()=>list.locator(':scope > li strong').allTextContents();
