@@ -2644,6 +2644,35 @@ try{
   }
   pass('The course picker recovers the committed teacher workspace without repeating a write');
 
+  stage='failed teacher eligibility read is not a pending save';
+  const registrationFlow=journeyPage.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
+  const editCourses=registrationFlow.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first();
+  const fakeSaving=registrationFlow.getByText('در حال ذخیرهٔ تغییرات…',{exact:true});
+  const assessmentPattern='**/api/eligibility/evaluate';
+  const failAssessment=route=>route.fulfill({status:503,json:{success:false,error:'Synthetic teacher analysis unavailable'}});
+  const studentWrites=[];
+  const observeWrite=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/student/')&&request.method()!=='GET')studentWrites.push(request.method());
+  };
+  await journeyPage.route(assessmentPattern,failAssessment,{times:1});
+  journeyPage.on('request',observeWrite);
+  try{
+    await journeyPage.goto(origin+'/dashboard?tab=registration');
+    const blocked=journeyPage.getByRole('alert').filter({hasText:'Synthetic teacher analysis unavailable'});
+    await blocked.waitFor();
+    await editCourses.waitFor();
+    assert.equal(await editCourses.isDisabled(),true,'Do not enable mutations on an unverified plan');
+    assert.equal(await fakeSaving.count(),0,'A failed eligibility read must not claim a save is running');
+    await blocked.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+    await journeyPage.waitForFunction(()=>[...document.querySelectorAll('.dc-registration-flow button')].some(button=>
+      button.textContent?.trim()==='ویرایش درس‌ها'&&!button.disabled));
+    assert.deepEqual(studentWrites,[],'Retry and loading state must not write student records');
+  }finally{
+    await journeyPage.unroute(assessmentPattern,failAssessment);
+    journeyPage.off('request',observeWrite);
+  }
+  pass('Registration distinguishes a failed verification from an active save and retries read-only');
+
   stage='smart scheduler respects a strict one-day cap without saving a plan';
   const planPath='/api/student/plan';
   const previousPlans=await Promise.all([first,second].map(s=>api(s.token,planPath)));

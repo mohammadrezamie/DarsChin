@@ -22,6 +22,16 @@ const props = {
 };
 
 describe('انتخاب درس قبل از استاد و صف ثبت مشترک', () => {
+  it('does not describe a blocked teacher workspace as saving', () => {
+    const html = renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" planBusy />);
+    expect(html).not.toContain('در حال ذخیرهٔ تغییرات…');
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>/);
+  });
+  it('still announces an active teacher-plan save and keeps actions locked', () => {
+    const html = renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" planSaving />);
+    expect(html).toContain('در حال ذخیرهٔ تغییرات…');
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>/);
+  });
   it('در مرحله اول نام استاد و کنترل گروه را نمایش نمی‌دهد', () => {
     const html = renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="courses"/>);
     expect(html).toContain('۱. انتخاب درس‌ها');

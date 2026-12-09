@@ -103,7 +103,8 @@ export const StudentDashboard: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [planStatus, setPlanStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const planWritesBlocked = journeyBusy || planStatus === 'saving' || loading || refreshingPlanAnalysis || Boolean(loadError);
+  const planSaving = journeyBusy || planStatus === 'saving';
+  const planWritesBlocked = planSaving || loading || refreshingPlanAnalysis || Boolean(loadError);
   const planMutationRef = useRef(false);
   const registrationStageOwnerRef = useRef<string | null>(null);
   const evaluationVersionRef = useRef(0);
@@ -1145,6 +1146,7 @@ export const StudentDashboard: React.FC = () => {
                 onApplySuggestedSchedule={handleApplySuggestedSchedule}
                 academicMaxUnits={academicLimits?.effectiveMaxUnits}
                 planBusy={planWritesBlocked}
+                planSaving={planSaving}
               />
             )}
 
