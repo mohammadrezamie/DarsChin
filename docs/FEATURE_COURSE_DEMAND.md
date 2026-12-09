@@ -231,3 +231,7 @@ The paginated private roster accepts `includeAnswers: true` only for an explicit
 ### Academic scope and workbook counts
 
 Private participant rows resolve the major and degree labels from the authorized form's academic scope, never from a student's current profile. Missing catalog labels are displayed as unknown. CSV and XLSX include these labels. Private workbook metadata distinguishes response rows from unique accounts, with a unique count supplied by the group report rather than inferred from names or student numbers.
+
+### Private roster response contract
+
+The browser validates the selected report identity and kind, page, counts, grouped totals and row shape before presenting private records or generating a workbook. Unexpected answer fields in default/export responses are rejected. A foreign or incomplete response clears roster options, withholds rows and disables export until a fresh valid read succeeds. This is a presentation safety guard, not a substitute for server-side authorization or audit persistence.

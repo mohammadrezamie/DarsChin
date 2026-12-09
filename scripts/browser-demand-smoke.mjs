@@ -2358,6 +2358,18 @@ try{
   const ordinaryExport=await api(exporter.token,detailsPath+'/export',200,'POST',{page:1});
   assert(ordinaryExport.rows.every(row=>!Object.hasOwn(row,'questionAnswers')));
   const detailsToggle=privateReport.getByRole('checkbox',{name:'نمایش پاسخ‌های اختصاصی این صفحه (محرمانه)',exact:true});
+  const privateReportUrl=origin+detailsPath;
+  for(const payload of [{...detailRoster,surveyId:'foreign-form',rows:detailRoster.rows.map(row=>({...row,studentName:'FOREIGN PRIVATE ROW'}))},{...detailRoster,rows:undefined}]){
+    await privatePage.route(privateReportUrl,route=>route.fulfill({status:200,json:{success:true,data:payload}}),{times:1});
+    await detailsToggle.check();
+    await privateReport.getByRole('alert').filter({hasText:'گزارش خصوصی دریافتی با فرم انتخاب‌شده مطابقت ندارد یا کامل نیست.'}).waitFor();
+    assert.equal(await privateReport.getByText('FOREIGN PRIVATE ROW',{exact:false}).count(),0);
+    assert.equal(await firstName.count(),0);
+    assert.equal(await privateReport.getByRole('button',{name:'دریافت اکسل فیلترشده',exact:true}).count(),0);
+    await detailsToggle.uncheck();
+    await firstName.waitFor();await secondName.waitFor();
+  }
+  pass('Private roster rejects a foreign-form or incomplete response before rendering rows or enabling export');
   assert.equal(await privateReport.getByText('Evening',{exact:true}).count(),0);
   await detailsToggle.check();
   await privateReport.getByText('Evening',{exact:true}).waitFor();
