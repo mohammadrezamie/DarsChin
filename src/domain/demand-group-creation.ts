@@ -1,4 +1,4 @@
-import type {MultiCohortDraft} from './demand-multi-cohort';
+import {MAX_MULTI_COHORTS,type MultiCohortDraft} from './demand-multi-cohort';
 import {matchesDemandGroupRead,type DemandGroupSummary} from '../utils/demand-group-lookup';
 
 export type PlanSaveFields=Pick<MultiCohortDraft,
@@ -69,6 +69,25 @@ export function observedPlanRevision(rows:unknown,target:GroupCreationTarget):'u
  if(!row||row.createdSurveyGroupId!==undefined)return 'unverified';
  if((row.revision??1)===target.revision)return 'unchanged';
  return row.revision===target.revision+1&&matchesPlanFields(row,target)?'verified':'unverified';
+}
+
+/** A verified newer snapshot is for review, not confirmation of our write. */
+export function readConflictingPlanRevision(rows:unknown,target:GroupCreationTarget):MultiCohortDraft|undefined{
+ if(!scopedPlanList(rows,target))return;
+ const row=rows.find(item=>item.id===target.id);
+ if(!row||!Number.isSafeInteger(row.revision)||row.revision<=target.revision||
+  observedPlanRevision(rows,target)==='verified'||
+  (row.createdSurveyGroupId!==undefined&&!validId(row.createdSurveyGroupId))||
+  typeof row.updatedAt!=='string'||!Number.isFinite(Date.parse(row.updatedAt))||
+  row.title.trim().length<5||row.title.length>160||row.cohorts.length<2||row.cohorts.length>MAX_MULTI_COHORTS||
+  new Set(row.cohorts.map(cohort=>cohort.entryYearId)).size!==row.cohorts.length)return;
+ if(!row.cohorts.every(cohort=>{
+  const courses=new Set(cohort.courseIds),minimums=cohort.recommendedMinimumByCourse;
+  return courses.size>0&&courses.size<=100&&courses.size===cohort.courseIds.length&&(cohort.trackIds?.length??0)<=1&&
+   // A selected course can omit its threshold in an otherwise valid saved plan.
+   Object.entries(minimums).every(([id,count])=>courses.has(id)&&Number.isSafeInteger(count)&&count>=0&&count<=500);
+ }))return;
+ return row;
 }
 
 export function observedGroupCreation(rows:unknown,target:GroupCreationTarget):ObservedCreation{

@@ -3,7 +3,7 @@ import {apiRequest} from '../utils/api';
 import {catalogSearchKey} from '../utils/catalog-search';
 import {createDemandGroupLookup,matchingDemandGroup,matchesDemandGroupRead,type DemandGroupSummary} from '../utils/demand-group-lookup';
 import type {DemandAudienceScope,previewDemandAudience} from '../domain/demand-cohort-charts';
-import {observedGroupCreation,observedPlanRevision,groupMatchesCreatedPlan,firstPlanReceiptId,observedInitialPlanSave,scopedPlanList,type GroupCreationTarget,type InitialPlanSave} from '../domain/demand-group-creation';
+import {observedGroupCreation,observedPlanRevision,readConflictingPlanRevision,groupMatchesCreatedPlan,firstPlanReceiptId,observedInitialPlanSave,scopedPlanList,type GroupCreationTarget,type InitialPlanSave} from '../domain/demand-group-creation';
 import {MAX_MULTI_COHORTS,type MultiCohortChoice,type MultiCohortPreflight,type MultiCohortDraft} from '../domain/demand-multi-cohort';
 
 type GroupTransition={previous:DemandGroupSummary;next:'OPEN'|'CLOSED'|'ARCHIVED'};
@@ -26,8 +26,9 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
  const [failedGroupRead,setFailedGroupRead]=useState<GroupRead>();
  const [unconfirmedCreation,setUnconfirmedCreation]=useState<GroupCreationTarget>();
  const [unconfirmedRevision,setUnconfirmedRevision]=useState<GroupCreationTarget>();
+ const [revisionConflict,setRevisionConflict]=useState<MultiCohortDraft>();
  const [unconfirmedFirstSave,setUnconfirmedFirstSave]=useState<InitialPlanSave>();
- const verificationBlocked=!!unconfirmedCreation||!!unconfirmedRevision||!!unconfirmedFirstSave;
+ const verificationBlocked=!!unconfirmedCreation||!!unconfirmedRevision||!!revisionConflict||!!unconfirmedFirstSave;
  const [draftList,setDraftList]=useState<{key:string;data?:MultiCohortDraft[];error?:string}>();
  const [saveMessage,setSaveMessage]=useState('');
  const [listRevision,setListRevision]=useState(0);
@@ -78,8 +79,17 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   try{
    const fresh=await getDraftList(controller.signal);
    if(controller.signal.aborted)return;
-   const observed=observedPlanRevision(fresh.success===true?fresh.data:undefined,target);
-   if(observed==='unverified'){unavailable();return;}
+   const rows=fresh.success===true?fresh.data:undefined;
+   const observed=observedPlanRevision(rows,target);
+   if(observed==='unverified'){
+    const newer=readConflictingPlanRevision(rows,target);
+    if(!newer){unavailable();return;}
+    setDraftList({key:listKey,data:rows});
+    setUnconfirmedRevision(undefined);
+    setRevisionConflict(newer);
+    setSaveMessage('');
+    return;
+   }
    setUnconfirmedRevision(undefined);
    if(observed==='unchanged'){
     setSaveMessage('فهرست تازه نشان می‌دهد این تغییرات هنوز ذخیره نشده‌اند.');
@@ -172,7 +182,7 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
  const restore=async(draft:MultiCohortDraft)=>{
   const valid=!!draft.createdSurveyGroupId||draft.cohorts.every(c=>ready.some(row=>row.entryYearId===c.entryYearId&&row.chartId===c.curriculumId&&c.courseIds.every(id=>row.courses.some(course=>course.id===id))));
   if(!valid){setSaveMessage('چارت یا درس‌های این طرح تغییر کرده‌اند؛ طرح قبلی حفظ شده است.');return;}
-  request.current?.abort();groupLookup.cancel();setGroupInfo(undefined);setFailedGroupRead(undefined);setUnconfirmedCreation(undefined);setUnconfirmedRevision(undefined);setUnconfirmedFirstSave(undefined);
+  request.current?.abort();groupLookup.cancel();setGroupInfo(undefined);setFailedGroupRead(undefined);setUnconfirmedCreation(undefined);setUnconfirmedRevision(undefined);setUnconfirmedFirstSave(undefined);setRevisionConflict(undefined);
   const groupId=draft.createdSurveyGroupId;
   setEditing({id:draft.id,revision:draft.revision??1,createdSurveyGroupId:groupId});setTitle(draft.title);setCourseQueries(new Map());const restored=draft.cohorts.map(c=>({...c,trackIds:c.trackIds??[]}));setSelected(restored);setSavedFingerprint(JSON.stringify([draft.title.trim(),restored]));setResult(undefined);
   if(groupId)await readGroup({groupId,plan:{title:draft.title,cohorts:restored}});
@@ -181,12 +191,14 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
  const replacePlan=(action:PlanReplacement)=>{
   if(busy)return;
   if(action.kind==='restore'){
-   const draft=drafts.find(item=>item.id===action.id&&(item.revision??1)===action.revision);
+   const conflict=revisionConflict?.id===action.id?revisionConflict:undefined;
+   if(conflict&&action.revision<conflict.revision)return;
+   const draft=conflict?.revision===action.revision?conflict:drafts.find(item=>item.id===action.id&&(item.revision??1)===action.revision);
    if(draft)void restore(draft);
    return;
   }
   request.current?.abort();groupLookup.cancel();setEditing(undefined);setGroupInfo(undefined);setFailedGroupRead(undefined);
-  setUnconfirmedCreation(undefined);setUnconfirmedRevision(undefined);setUnconfirmedFirstSave(undefined);
+  setUnconfirmedCreation(undefined);setUnconfirmedRevision(undefined);setUnconfirmedFirstSave(undefined);setRevisionConflict(undefined);
   setSavedFingerprint('');setTitle('');setSelected([]);setCourseQueries(new Map());setResult(undefined);setSaveMessage('');
   heading.current?.focus();
  };
@@ -284,7 +296,7 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
    <button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>setListRevision(n=>n+1)}>تلاش دوباره برای فهرست طرح‌ها</button></div>}
   {currentList?.data?.length===0&&<p className="text-sm">طرح ذخیره‌شده‌ای در این حوزه و نیمسال نیست.</p>}
   {editing&&<div className="flex flex-wrap items-center gap-2 text-sm"><span>{editing.createdSurveyGroupId?'طرح استفاده‌شده برای ساخت فرم‌ها':'ویرایش طرح ذخیره‌شده'} · نسخه {editing.revision.toLocaleString('fa-IR')}</span><button type="button" className="min-h-11 rounded-lg border px-3" disabled={busy} onClick={e=>requestReplacement({kind:'new'},e.currentTarget)}>شروع طرح جدید</button></div>}
-  {!!drafts.length&&<div className="space-y-2"><h5 className="font-bold">طرح‌های ذخیره‌شده</h5>{drafts.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"><span className="min-w-0 break-words">{d.title} · {d.cohorts.length.toLocaleString('fa-IR')} ورودی</span><button type="button" className="min-h-11 rounded-lg border px-3 text-sm" disabled={busy} onClick={e=>requestReplacement({kind:'restore',id:d.id,revision:d.revision??1},e.currentTarget)}>بازکردن طرح</button></div>)}</div>}
+  {!!drafts.length&&<div className="space-y-2"><h5 className="font-bold">طرح‌های ذخیره‌شده</h5>{drafts.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"><span className="min-w-0 break-words">{d.title} · {d.cohorts.length.toLocaleString('fa-IR')} ورودی</span><button type="button" className="min-h-11 rounded-lg border px-3 text-sm" disabled={busy||(revisionConflict?.id===d.id&&(d.revision??1)<revisionConflict.revision)} onClick={e=>requestReplacement({kind:'restore',id:d.id,revision:d.revision??1},e.currentTarget)}>بازکردن طرح</button></div>)}</div>}
   {currentGroup&&<div className="space-y-2 rounded-xl border p-3" aria-label="وضعیت گروه فرم‌ها"><p className="font-bold">{currentGroup.title}</p><p className="text-sm">{currentGroup.surveys.length.toLocaleString('fa-IR')} فرم مستقل برای ورودی‌ها · وضعیت {currentGroup.status==='DRAFT'?'پیش‌نویس':currentGroup.status==='OPEN'?'باز':currentGroup.status==='CLOSED'?'بسته':currentGroup.status==='ARCHIVED'?'آرشیو':'ناسازگار'}</p><ul className="space-y-1 text-sm">{currentGroup.surveys.map(s=><li key={s.id}>ورودی {s.entryYearId} · {s.courseCount.toLocaleString('fa-IR')} درس · {s.status==='DRAFT'?'پیش‌نویس':s.status==='OPEN'?'باز':s.status==='CLOSED'?'بسته':'آرشیو'}</li>)}</ul>{currentGroup.status==='DRAFT'&&<button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" disabled={busy} onClick={()=>void changeGroupStatus('OPEN')}>بازکردن همهٔ ورودی‌ها برای دانشجویان</button>}{currentGroup.status==='OPEN'&&<button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" disabled={busy} onClick={()=>void changeGroupStatus('CLOSED')}>بستن پاسخ‌دهی همهٔ ورودی‌ها</button>}{currentGroup.status==='CLOSED'&&<button type="button" className="min-h-11 rounded-xl border px-3 text-sm font-bold disabled:opacity-50" disabled={busy} onClick={()=>void changeGroupStatus('OPEN')}>بازگشایی همهٔ ورودی‌ها</button>}</div>}
   {ready.length<2?<p className="text-sm">حداقل دو چارت فعال با درس قابل انتخاب لازم است.</p>:ready.map(row=>{
    const choice=selected.find(c=>c.entryYearId===row.entryYearId);
@@ -352,6 +364,12 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   {unconfirmedRevision&&editing?.id===unconfirmedRevision.id&&
    <button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-bold" disabled={busy}
     onClick={retryPlanRevision}>بررسی دوباره ذخیره طرح</button>}
+  {revisionConflict&&editing?.id===revisionConflict.id&&<div className="space-y-2 rounded-xl border p-3 text-sm">
+   <p role="status">نسخهٔ جدیدتری از این طرح ذخیره شده است. تغییرات فعلی شما هنوز در این صفحه هستند و ذخیره نشده‌اند.</p>
+   <p className="break-words">{revisionConflict.title} · نسخه {revisionConflict.revision.toLocaleString('fa-IR')}</p>
+   <button type="button" className="min-h-11 rounded-lg border px-3 font-bold" disabled={busy}
+    onClick={e=>requestReplacement({kind:'restore',id:revisionConflict.id,revision:revisionConflict.revision},e.currentTarget)}>بازکردن نسخهٔ جدیدتر طرح</button>
+  </div>}
   {unconfirmedCreation&&editing?.id===unconfirmedCreation.id&&
    <button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-bold" disabled={busy}
     onClick={retryGroupCreation}>بررسی دوباره ساخت گروه فرم‌ها</button>}

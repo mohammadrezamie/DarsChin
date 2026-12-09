@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {groupMatchesCreatedPlan,observedGroupCreation,observedPlanRevision,observedInitialPlanSave,firstPlanReceiptId,type GroupCreationTarget} from '../src/domain/demand-group-creation';
+import {groupMatchesCreatedPlan,observedGroupCreation,observedPlanRevision,readConflictingPlanRevision,observedInitialPlanSave,firstPlanReceiptId,type GroupCreationTarget} from '../src/domain/demand-group-creation';
 import type {DemandGroupSummary} from '../src/utils/demand-group-lookup';
 
 const target:GroupCreationTarget={id:'plan-a',revision:4,title:'Cohort drafts',universityId:'u',campusId:'c',
@@ -69,5 +69,29 @@ describe('confirming the first multi-cohort plan save',()=>{
   expect(observedInitialPlanSave([saved,saved],attempt)).toBe('unverified');
   expect(observedInitialPlanSave([{...saved,cohorts:[{}]}],attempt)).toBe('unverified');
   expect(observedInitialPlanSave(undefined,attempt)).toBe('unverified');
+ });
+});
+
+describe('reviewing a confirmed conflicting plan revision',()=>{
+ const snapshot={...target,title:'A different saved title',revision:target.revision+1,
+  createdAt:'2026-12-08T11:00:00Z',updatedAt:'2026-12-08T11:01:00Z'};
+ it('returns a newer scoped review snapshot without confirming the rejected write',()=>{
+  expect(observedPlanRevision([snapshot],target)).toBe('unverified');
+  expect(readConflictingPlanRevision([snapshot],target)).toEqual(snapshot);
+  const later={...snapshot,revision:6,title:target.title};
+  expect(readConflictingPlanRevision([later],target)).toEqual(later);
+  const used={...snapshot,createdSurveyGroupId:'group-a'};
+  expect(readConflictingPlanRevision([used],target)).toEqual(used);
+  const optionalThresholds={...snapshot,cohorts:[{...target.cohorts[0],recommendedMinimumByCourse:{}},target.cohorts[1]]};
+  expect(readConflictingPlanRevision([optionalThresholds],target)).toEqual(optionalThresholds);
+ });
+ it('does not reclassify the exact receipt or trust absent, old or malformed rows',()=>{
+  const changed=(override:Partial<typeof target.cohorts[number]>)=>({...snapshot,cohorts:[{...target.cohorts[0],...override},target.cohorts[1]]});
+  for(const rows of [undefined,[],[snapshot,snapshot],[{...snapshot,targetTermId:'other'}],
+   [{...snapshot,revision:target.revision}],[{...snapshot,revision:4.5}],
+   [{...snapshot,title:target.title}],[{...snapshot,updatedAt:'unknown'}],
+   [{...snapshot,createdSurveyGroupId:' '}],[changed({courseIds:[]})],
+   [changed({recommendedMinimumByCourse:{'course-a':501}})],[changed({recommendedMinimumByCourse:{'other-course':3}})],[changed({entryYearId:target.cohorts[1].entryYearId})],
+  ])expect(readConflictingPlanRevision(rows,target)).toBeUndefined();
  });
 });

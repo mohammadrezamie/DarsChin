@@ -948,6 +948,51 @@ try{
   admin.off('request',detectPlanWrite);
   assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
   pass('A persisted cohort plan revision is recovered by read without repeating its write');
+  stage='a second authorized manager saves a newer cohort plan';
+  const {id:competingId,revision:competingRevision,createdAt:_created,updatedAt:_updated,...sharedFields}=revisedPlan;
+  const competing=await api(exporter.token,savePlanPath,200,'PUT',{
+    ...sharedFields,expectedRevision:competingRevision,
+    cohorts:sharedFields.cohorts.map((c,index)=>index!==1?c:{...c,recommendedMinimumByCourse:{...c.recommendedMinimumByCourse,[courseId]:8}}),
+  });
+  assert.equal(competing.id,competingId);
+  assert.equal(competing.revision,3);
+  await secondMinimum.fill('9');
+  await validate.click();
+  await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
+  admin.on('request',detectPlanWrite);
+  try{
+    await admin.route(draftListPattern,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable conflict read'}}),{times:1});
+    const rejected=admin.waitForResponse(r=>r.url()===savePlanRoute&&r.request().method()==='PUT');
+    await editPlanButton.click();
+    assert.equal((await rejected).status(),409);
+    await retrySave.waitFor({timeout:4000});
+    assert.equal(await preflight.getByText('نسخهٔ جدیدتری از این طرح ذخیره شده است.',{exact:false}).count(),0);
+    await retrySave.click();
+    stage='a fresh list distinguishes a conflict from an unavailable read';
+    const conflict=preflight.getByText('نسخهٔ جدیدتری از این طرح ذخیره شده است.',{exact:false});
+    await conflict.waitFor({timeout:4000});
+    assert.equal(await secondMinimum.inputValue(),'9');
+    assert.equal(await createGroupButton.isDisabled(),true);
+    assert.equal(await editPlanButton.isDisabled(),true);
+    assert.equal(await retrySave.count(),0);
+    const openLatest=preflight.getByRole('button',{name:'بازکردن نسخهٔ جدیدتر طرح',exact:true});
+    await openLatest.click();
+    await discardPrompt.waitFor({timeout:4000});
+    await admin.keyboard.press('Escape');
+    await discardPrompt.waitFor({state:'hidden'});
+    assert.equal(await openLatest.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await secondMinimum.inputValue(),'9');
+    await openLatest.click();
+    await discardPrompt.waitFor({timeout:4000});
+    await discardPlan.click();
+    assert.equal(await secondMinimum.inputValue(),'8');
+    assert.equal(planWrites,3,'Verification and opening must not repeat the rejected write');
+    assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
+  }finally{admin.off('request',detectPlanWrite);}
+  revisedPlan=competing;
+  await validate.click();
+  await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
+  pass('A verified concurrent plan revision preserves local inputs until explicit discard and sends no extra write');
   await createGroupButton.waitFor();
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Unsaved synthetic title');
   assert.equal(await createGroupButton.isEnabled(),false,'Unsaved title must block group creation');
@@ -970,7 +1015,7 @@ try{
   await preflight.getByText('فهرست تازه نشان می‌دهد برای این نسخه از طرح هنوز گروهی ساخته نشده است.',{exact:true}).waitFor({timeout:4000});
   assert.equal(await openGroup.count(),0);
   assert.equal(await createGroupButton.isEnabled(),true);
-  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'7');
+  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'8');
   assert.equal(groupCreates,1);
   assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
   pass('A group creation acknowledgement cannot expose lifecycle actions for an unlinked group');
