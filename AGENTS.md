@@ -1,3 +1,7 @@
+## Mandatory Graphify workflow (owner directive, December 9, 2026)
+
+Every development task must use Graphify for the DarsChin repository before editing. Check graph statistics and indexed commit against current GitHub HEAD; inspect affected files/symbols, dependencies, impact and linked tests as appropriate. Confirm graph findings against exact source, especially when the index is behind or edges are inferred. Record indexed SHA, queries, findings, limitations and verification in the PR; consult Graphify PR review when available. Graphify is not a substitute for exact-head tests, security checks, or human review. If unavailable, record the blocker and restore access before proceeding with code changes; do not silently bypass this requirement. Do not query or change unrelated repositories or publish private data. GitHub remains the authoritative decision log.
+
 > **Current owner decision (December 2, 2026):** Write new GitHub documentation, PRs, issues, and development records in English. Keep the application, user-facing help, and fixtures Persian-first and RTL. Follow the [GitHub publication policy](docs/GITHUB_PUBLICATION_LANGUAGE.md). The existing Persian operational rules below still apply; this supersedes only their older GitHub publication-language instruction.
 
 

@@ -14,12 +14,12 @@ const wizard = (step: number, overrides: Record<string, unknown> = {}) => render
     onOpenProfile={() => {}} onStep={() => {}} {...overrides} />,
 );
 
-describe('guided seven-step student workflow', () => {
+describe('guided six-visible-step student workflow (seven persisted IDs)', () => {
   it('begins with a clear step, refuses to confirm a missing curriculum and does not show admin features', () => {
     const html = wizard(0);
     expect(STUDENT_JOURNEY_STEPS).toHaveLength(7);
     expect(html).toContain('پروندهٔ تحصیلی');
-    expect(html).toContain('از ۷');
+    expect(html).toContain('از ۶');
     expect(html).toContain('disabled');
     expect(html).not.toContain('پنل مدیریت');
   });
@@ -64,7 +64,7 @@ describe('guided seven-step student workflow', () => {
   it('disables progress during read recovery without saying that a save is pending', () => {
     const html = wizard(3, { blocked: true });
     const tags = html.split('<button').slice(1).map(part => part.split('>')[0]);
-    expect(tags).toHaveLength(9);
+    expect(tags).toHaveLength(8);
     expect(tags.every(tag => tag.includes('disabled=""'))).toBe(true);
     expect(html).not.toContain('در حال ذخیره');
   });
