@@ -22,13 +22,14 @@ interface Props {
   profile: StudentAcademicProfile | null;
   wishlistCount: number;
   selectedGroupCount?: number;
+  headingRef?: React.Ref<HTMLHeadingElement>;
   onOpenProfile: () => void;
-  onStep: (step: number) => void;
+  onStep: (step: number, restoreKeyboardFocus: boolean) => void;
 }
 
 export const StudentJourneyStepper: React.FC<Props> = ({
   step, busy, blocked = busy, hasProfile, hasCurriculum, academicLimits, profile, wishlistCount, selectedGroupCount = 0,
-  onOpenProfile, onStep,
+  headingRef, onOpenProfile, onStep,
 }) => {
   // Persisted step 3 is a legacy alias of course selection (step 4).
   step=step===3?4:step;
@@ -44,7 +45,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
           <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
             راهنمای انتخاب واحد · مرحلهٔ {(position + 1).toLocaleString('fa-IR')} از ۶
           </p>
-          <h2 className="mt-1 flex items-center gap-1.5 text-base font-extrabold text-slate-950 dark:text-white sm:text-lg">
+          <h2 ref={headingRef} tabIndex={-1} className="mt-1 flex items-center gap-1.5 text-base font-extrabold text-slate-950 dark:text-white sm:text-lg">
             <GraduationCap aria-hidden="true" className="h-5 w-5 shrink-0 text-teal-800 dark:text-teal-200" /> {current.title}
           </h2>
           <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">{current.description}</p>
@@ -56,12 +57,12 @@ export const StudentJourneyStepper: React.FC<Props> = ({
       <div className="mt-3 grid grid-cols-6 gap-1.5" aria-label="پیشرفت مراحل">
         {visibleSteps.map((index, ordinal) => {const item=STUDENT_JOURNEY_STEPS[index];return (
           <button key={item.title} type="button" disabled={blocked || index > step}
-            onClick={() => onStep(index)} title={item.title}
+            onClick={event => onStep(index, event.detail === 0)} title={item.title}
             aria-label={'مرحلهٔ ' + (ordinal + 1).toLocaleString('fa-IR') + ': ' + item.title}
             aria-current={index === step ? 'step' : undefined}
-            className={'min-h-4 rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600 ' +
-              (index <= step ? 'bg-emerald-700 dark:bg-emerald-400' : 'bg-slate-200 dark:bg-slate-700') +
-              (index > step ? ' opacity-70' : '')}>
+            className="flex min-h-7 min-w-0 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-emerald-600">
+            <span aria-hidden="true" className={'h-4 w-full rounded-lg transition-colors motion-reduce:transition-none ' +
+              (index <= step ? 'bg-emerald-700 dark:bg-emerald-400' : 'bg-slate-200 opacity-70 dark:bg-slate-700')}/>
             <span className="sr-only">{item.title}</span>
           </button>
         );})}
@@ -94,7 +95,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
           <BookOpen className="h-4 w-4" aria-hidden="true" /> {hasProfile ? 'اصلاح پرونده' : 'تکمیل پروندهٔ تحصیلی'}
         </button>}
         {step < 6 ? <button type="button" disabled={blocked || (step === 0 && (!hasProfile || !hasCurriculum)) || (step === 2 && !academicLimits) || (step === 4 && wishlistCount === 0) || (step === 5 && selectedGroupCount === 0)}
-          onClick={() => onStep(step===2?4:step+1)}
+          onClick={event => onStep(step===2?4:step+1, event.detail === 0)}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl dc-primary-action px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50">
           {busy ? 'در حال ذخیره…' : step === 0 ? 'پرونده‌ام را بررسی و تأیید کردم' :
             step === 1 ? 'سوابق ثبت‌شده را بررسی کردم' : step === 2 ? 'انتخاب درس‌ها و پیشنهادها' : step === 4 ? 'انتخاب استاد و ساعت' : 'مرور صف ثبت'}
@@ -102,7 +103,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
         </button> : <p className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
           <CheckCircle2 className="h-5 w-5" /> همهٔ بخش‌ها را مرور کردی. برنامهٔ نهایی همچنان باید با قوانین و اطلاعات واقعی بررسی شود.
         </p>}
-        {step > 0 && <button type="button" disabled={blocked} onClick={() => onStep(step===4?2:step-1)}
+        {step > 0 && <button type="button" disabled={blocked} onClick={event => onStep(step===4?2:step-1, event.detail === 0)}
           className="min-h-11 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
           مرحلهٔ قبل
         </button>}

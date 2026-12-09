@@ -142,6 +142,16 @@ try{
         assert.equal(await view.evaluate(()=>window.firstStudentWorkspaceHasJourney),true,
           'The student demo must not mount an empty plan before its guided journey is ready');
         report.checks.push('Student cold demo first workspace includes its loaded guided journey');
+        const journey=view.locator('.dc-stepper');
+        const confirm=journey.getByRole('button',{name:'پرونده‌ام را بررسی و تأیید کردم',exact:true});
+        await confirm.focus();
+        await view.keyboard.press('Enter');
+        await view.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&
+          document.activeElement.textContent?.includes('سوابق درس‌ها'));
+        const targets=await journey.locator('button[aria-label^="مرحلهٔ"]:not(:disabled)').evaluateAll(buttons=>
+          buttons.map(button=>{const box=button.getBoundingClientRect();return Math.min(box.width,box.height);}));
+        assert(targets.length>=2&&targets.every(size=>size>=24),'Enabled journey progress buttons must have a usable pointer target');
+        report.checks.push('Student journey keeps keyboard focus and usable progress targets after a confirmed step');
       }
       const other=role==='Student'?'Admin':'Student';
       assert([...assets].some(file=>file.startsWith(role+'Dashboard-')),role+' dashboard module must load');
