@@ -13,7 +13,8 @@ import { adminWorkspaceAccess } from './utils/admin-navigation';
 import { demandSurveyIdFromSearch } from './utils/demand-survey-link';
 const Landing = lazy(() => import('./pages/Landing').then((module) => ({ default: module.Landing })));
 const PlannerDemo = lazy(() => import('./pages/PlannerDemo').then((module) => ({ default: module.PlannerDemo })));
-const DemoWorkspace = lazy(() => import('./pages/DemoWorkspace').then((module) => ({ default: module.DemoWorkspace })));
+const StudentDemoWorkspace = lazy(() => import('./pages/StudentDemoWorkspace').then((module) => ({ default: module.StudentDemoWorkspace })));
+const AdminDemoWorkspace = lazy(() => import('./pages/AdminDemoWorkspace').then((module) => ({ default: module.AdminDemoWorkspace })));
 const Login = lazy(() => import('./pages/auth/Login').then((module) => ({ default: module.Login })));
 const Register = lazy(() => import('./pages/auth/Register').then((module) => ({ default: module.Register })));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword').then((module) => ({ default: module.ForgotPassword })));
@@ -52,11 +53,11 @@ const ProtectedRoute = ({ allowedRoles }: { allowedRoles?: string[] }) => {
 const AdminDemoGate: React.FC = () => {
   const { user, isLoading } = useAuth();
   // Only the synthetic admin workspace is accessible on the static Pages preview.
-  if (import.meta.env.VITE_STATIC_PREVIEW === 'true') return <DemoWorkspace role="admin" />;
+  if (import.meta.env.VITE_STATIC_PREVIEW === 'true') return <AdminDemoWorkspace />;
   if (isLoading) return <div role="status" className="flex min-h-[65dvh] items-center justify-center p-6">در حال بررسی دسترسی…</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (!adminWorkspaceAccess(user).isAdmin) return <Navigate to="/dashboard" replace />;
-  return <DemoWorkspace role="admin" />;
+  return <AdminDemoWorkspace />;
 };
 
 const DashboardLayout: React.FC = () => {
@@ -92,6 +93,9 @@ const DashboardLayout: React.FC = () => {
 
 const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
+  // These public pages always extend below the fold. Reserve their first
+  // viewport while the lazy route loads instead of painting a moving footer.
+  const fullViewportPlaceholder = ['/', '/demo', '/demo/student', '/demo/admin'].includes(location.pathname);
 
   return (
     <div dir="rtl" className="darschin-app-shell flex min-h-dvh flex-col">
@@ -99,7 +103,7 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       <div id="darschin-page-content" tabIndex={-1} className="min-w-0 flex-1">
         <AppErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={
-            <div dir="rtl" role="status" aria-live="polite" className="mx-auto flex min-h-[65dvh] max-w-6xl flex-col justify-center gap-5 px-4 py-16 sm:px-6">
+            <div dir="rtl" role="status" aria-live="polite" className={`mx-auto flex max-w-6xl flex-col justify-center gap-5 px-4 py-16 sm:px-6 ${fullViewportPlaceholder ? 'min-h-dvh' : 'min-h-[65dvh]'}`}>
               <div className="darschin-loading-pulse h-4 w-28 rounded-full bg-teal-200 dark:bg-teal-900" aria-hidden="true" />
               <div className="darschin-loading-pulse h-10 w-[min(75%,340px)] rounded-xl bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
@@ -130,7 +134,7 @@ export default function App() {
               {/* حالت بازبینی موقت؛ با خاموش‌شدن پرچم، این مسیرها نیز غیرفعال می‌شوند. */}
               {publicDemoEnabled && <>
                 <Route path="/demo" element={<PlannerDemo />} />
-                <Route path="/demo/student" element={<DemoWorkspace role="student" />} />
+                <Route path="/demo/student" element={<StudentDemoWorkspace />} />
                 <Route path="/demo/admin" element={<AdminDemoGate />} />
               </>}
               <Route path="/help" element={<StudentGuide />} />
