@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { DemoWorkspace } from '../src/pages/DemoWorkspace';
+import { AdminDemoWorkspace } from '../src/pages/AdminDemoWorkspace';
 import { ADMIN_TABS, resolveAdminTab, adminWorkspaceAccess } from '../src/utils/admin-navigation';
 
 describe('admin workspace navigation', () => {
@@ -39,7 +39,7 @@ describe('admin workspace navigation', () => {
   it('renders the deep-linked demo management section and visible navigation search', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/demo/admin?tab=courses']}>
-        <DemoWorkspace role="admin" />
+        <AdminDemoWorkspace />
       </MemoryRouter>,
     );
     expect(html).toContain('مرکز مدیریت درس‌چین');
@@ -52,7 +52,7 @@ describe('admin workspace navigation', () => {
   it('does not render a nonexistent workspace for an invalid query', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/demo/admin?tab=prerequisites']}>
-        <DemoWorkspace role="admin" />
+        <AdminDemoWorkspace />
       </MemoryRouter>,
     );
     expect(html).toContain('مدیریت / پیشخوان');

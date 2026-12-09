@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { browserDemoRequest, resetBrowserDemo } from '../src/demo/mock-api';
-import { DemoWorkspace } from '../src/pages/DemoWorkspace';
+import { AdminDemoWorkspace } from '../src/pages/AdminDemoWorkspace';
 
 beforeEach(() => resetBrowserDemo());
 const put = (endpoint: string, data: Record<string, unknown>) =>
@@ -103,7 +103,7 @@ describe('coherent synthetic academic workflows across the student and admin dem
   it('never advertises an online central database in demo or an unverified real dashboard', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/demo/admin']}>
-        <DemoWorkspace role="admin" />
+        <AdminDemoWorkspace />
       </MemoryRouter>,
     );
     expect(html).toContain('شبیه‌ساز محلی');
