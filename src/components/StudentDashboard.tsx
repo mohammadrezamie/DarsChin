@@ -1170,8 +1170,9 @@ export const StudentDashboard: React.FC = () => {
             {activeTab === 'registration' && !reviewingWeek && (
               <CourseRegistrationFlow
                 stage={registrationStage} onStage={(stage, restoreKeyboardFocus = false) => {
-                  // The guided continue button and the course picker share a single saved step.
-                  if (stage === 'preferences' && journeyReady && journeyStep === 4) {
+                  // Going from the course picker to teachers changes the saved step
+                  // both on the first pass and when revising a completed queue.
+                  if (stage === 'preferences' && journeyReady && (journeyStep === 4 || journeyStep === 6)) {
                     if (wishlistCourseIds.length) void updateJourney(5, restoreKeyboardFocus);
                     return;
                   }
