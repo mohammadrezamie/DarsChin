@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-GRAPHIFY-MANDATORY-20261209: Graph-assisted development required
+
+Owner directive, December 9, 2026: Graphify is mandatory for all development. Follow the workflow in [AGENTS.md](../AGENTS.md) and [DEVELOPMENT.md](DEVELOPMENT.md). First use: DarsChin indexed at 07d9f0a087987699b6ec84c1d955abb2c6e7852d, 2,309 nodes and 6,232 edges; dashboard dependency and journey test mapping inspected. Index predates current main; exact GitHub source remains authoritative. Graphify memory intake recorded, publication requires review. Status: policy recorded, tool used, ongoing requirement.
+
 ## OWN-QUALITY-FIRST-REBUILD-20261209: No deadline, original full product transformation
 
 Owner clarification, December 9, 2026: IRC is only an example of the expected quality level, not a design reference; no imitation of colors, branding, appearance, artwork, layout or code. Rebuild the entire visual experience from first principles, complete backend and domain functionality, and permit major architecture/technology modernization when comparative evidence supports it. Quality overrides calendar speed; even multi-year development is acceptable. Preserve validated data, security and academic behavior through reversible migration; do not rush release. [Updated roadmap and public benchmark audit](PRODUCT_UX_DESIGN_SYSTEM_ROADMAP.md), [issue #423](https://github.com/mohammadrezamie/DarsChin/issues/423). Firecrawl retrieved public HTML and routes; screenshot viewing and private/source-code access remain unverified. Status: directive recorded, implementation and architecture choices pending. No production deployment.
