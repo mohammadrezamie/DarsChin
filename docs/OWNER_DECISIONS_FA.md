@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-PRODUCT-UX-20261209: Product-wide design modernization alongside v1
+
+Owner directive, December 9, 2026: minimize user effort and duplicate screens while delivering exceptional visual and technical quality. Redesign the entire product progressively alongside functional development, using international references and appropriately licensed technology where evidence supports adoption. Record one shared design system, canonical workflows, accessibility, performance and measurable usability gates, and owner visual review before v1 acceptance. [Roadmap](PRODUCT_UX_DESIGN_SYSTEM_ROADMAP.md), [issue #423](https://github.com/mohammadrezamie/DarsChin/issues/423). P0 parallel track, requested; not implemented. Reference site provided by owner could not be retrieved; comparison remains open. No unapproved framework rewrite, paid dependency, academic policy change or deployment.
+
 ## OWN-DEPARTMENT-OFFERINGS-OVERLAP-20261209: Separate teaching-resource and student conflicts
 
 Owner clarification, December 9, 2026: department offering plans must allow simultaneous course sections and use instructors' available times. Do not optimize, penalize, warn about, or reject overlaps arising from hypothetical student selections. Checking overlaps between a student's selected courses belongs to the independent student course-selection planner. Keep actual instructor double-booking, workload, eligibility and resource feasibility checks. This supersedes the earlier suggestion to analyze likely student conflicts in the department workspace. [Updated requirements](DEPARTMENT_OFFERING_PLANNER.md), [issue #418](https://github.com/mohammadrezamie/DarsChin/issues/418). Status: requirement only, no implementation or deployment.
