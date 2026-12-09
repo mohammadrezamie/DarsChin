@@ -204,7 +204,7 @@ During a refresh or retry of the same managed form, the selected companion forms
 
 ### Protect unsaved multi-cohort plan edits
 
-Opening a saved plan or starting a new one cannot replace an edited plan until the manager explicitly discards the unsaved changes. Keep editing and Escape preserve the current cohort, course and threshold inputs. Confirming replaces only the local editor state; neither action saves a plan nor changes a survey.
+Opening a saved plan or starting a new one cannot replace an edited plan until the manager explicitly discards the unsaved changes. Keep editing and Escape preserve the current cohort, course and threshold inputs. Confirming replaces only the local editor state; neither action saves a plan nor changes a survey. Collapsing and reopening the comparison in the same scope and term keeps the current editor, verification state, and any unsaved inputs in place. The toggle makes no new request after a successful preview. Changing context or refreshing the catalog still invalidates the appropriate workspace.
 
 ### Review multi-cohort choices before validation
 
