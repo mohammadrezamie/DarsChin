@@ -66,3 +66,7 @@ Ordinary web open and indexing search failed. Firecrawl live retrieval returned 
 3. Evaluate backend modular boundaries, relational transactional persistence versus current JSON storage, migrations, backup/restore, concurrent writes, typed API contracts, authorization and observability. Select architecture by demonstrated reliability and operational cost, not novelty. No live migration or deployment without approval.
 4. Design an original, coherent visual system from scratch; prototype complete real workflows and compare task success with the baseline before replacing old UI. Maintain feature parity, migration and rollback plans.
 5. Release only when end-to-end behavior, security, accessibility, performance, data integrity, real-device and owner visual acceptance pass. Do not invent official academic policies or claim superiority without evidence. Sequence is proposed, not a deadline.
+
+## Schedule solver evaluation checkpoint
+
+[Independent exact reference](SCHEDULE_SOLVER_EVALUATION.md), [#433](https://github.com/mohammadrezamie/DarsChin/issues/433): test-only small-instance oracle for objective and feasibility comparison; candidate engine selection remains open.
