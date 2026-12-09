@@ -100,6 +100,19 @@ try{
     const isolated=await newOfflinePreviewContext();
     try{
       const view=await isolated.newPage();
+      if(role==='Student'){
+        await view.addInitScript(()=>{
+          // Observe the first mounted data workspace, not a later settled frame.
+          window.firstStudentWorkspaceHasJourney=null;
+          const observer=new MutationObserver(()=>{
+            const workspace=document.querySelector('.dc-student-workspace');
+            if(!workspace)return;
+            window.firstStudentWorkspaceHasJourney=Boolean(workspace.querySelector('.dc-stepper'));
+            observer.disconnect();
+          });
+          observer.observe(document,{subtree:true,childList:true});
+        });
+      }
       const assets=new Set();
       view.on('request',req=>{
         const url=new URL(req.url());
@@ -124,6 +137,12 @@ try{
         finishLoading();
       }
       await visible(view.getByText('دموی پایلوت برق علوم و تحقیقات — '+label,{exact:true}),role+' cold demo');
+      if(role==='Student'){
+        await view.locator('.dc-student-workspace .dc-stepper').waitFor();
+        assert.equal(await view.evaluate(()=>window.firstStudentWorkspaceHasJourney),true,
+          'The student demo must not mount an empty plan before its guided journey is ready');
+        report.checks.push('Student cold demo first workspace includes its loaded guided journey');
+      }
       const other=role==='Student'?'Admin':'Student';
       assert([...assets].some(file=>file.startsWith(role+'Dashboard-')),role+' dashboard module must load');
       assert(![...assets].some(file=>file.startsWith(other+'Dashboard-')||file.startsWith(other+'DemoWorkspace-')),
