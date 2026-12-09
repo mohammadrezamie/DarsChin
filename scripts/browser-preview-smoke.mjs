@@ -152,6 +152,38 @@ try{
           buttons.map(button=>{const box=button.getBoundingClientRect();return Math.min(box.width,box.height);}));
         assert(targets.length>=2&&targets.every(size=>size>=24),'Enabled journey progress buttons must have a usable pointer target');
         report.checks.push('Student journey keeps keyboard focus and usable progress targets after a confirmed step');
+        const seedCoursePicker = step => view.evaluate(step => {
+          const key = 'darschin_browser_mock_pilot_v4';
+          const demo = JSON.parse(localStorage.getItem(key));
+          if (!demo || demo.profile?.userId !== 'demo-student') throw new Error('Expected only the browser demo fixture');
+          demo.plan.journeyStep = step;
+          demo.plan.wishlistCourseIds = ['math2'];
+          localStorage.setItem(key, JSON.stringify(demo));
+        }, step);
+        await seedCoursePicker(4);
+        await view.goto(base+'#/demo/student?tab=registration');
+        await view.reload({waitUntil:'domcontentloaded'});
+        const nextTeacher = view.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
+        await nextTeacher.focus();
+        await view.keyboard.press('Enter');
+        await view.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&
+          document.activeElement.textContent?.includes('اولویت استاد'));
+        const demoPlan = () => view.evaluate(()=>JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')).plan);
+        const saved = await demoPlan();
+        assert.equal(saved.journeyStep,5);
+        assert.deepEqual(saved.wishlistCourseIds,['math2']);
+        await view.reload({waitUntil:'domcontentloaded'});
+        const stages = view.getByRole('group',{name:'مراحل انتخاب واحد'});
+        await stages.getByRole('button',{name:/استاد و صف ثبت/}).waitFor();
+        assert.match(await stages.locator('[aria-current="step"]').innerText(),/استاد و صف ثبت/);
+        assert.deepEqual(await demoPlan(),saved,'Refreshing must keep the same confirmed step and selected courses');
+        await seedCoursePicker(0);
+        await view.reload({waitUntil:'domcontentloaded'});
+        await nextTeacher.click();
+        await view.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first().waitFor();
+        assert.equal((await demoPlan()).journeyStep,0,'Direct registration access must not skip the academic profile review');
+        report.checks.push('Course picker saves the confirmed teacher step and keeps the selected courses on reload');
+
       }
       const other=role==='Student'?'Admin':'Student';
       assert([...assets].some(file=>file.startsWith(role+'Dashboard-')),role+' dashboard module must load');
