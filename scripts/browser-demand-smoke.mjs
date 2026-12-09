@@ -2773,6 +2773,76 @@ try{
   plannerPage.off('request',onCandidateRead);
   pass('Co-requisite pair is previewed from the current academic rules and saved only by an explicit atomic apply');
 
+  stage='a pending schedule preview does not lock or open a changed saved plan';
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
+  await plannerPage.goto(origin+'/dashboard?tab=registration');
+  await smart.or(stepToPreferences).waitFor();
+  if(await stepToPreferences.isVisible())await stepToPreferences.click();
+  const activeTheoryId='off-'+coReqCourses[1].id;
+  const theoryTeachers=plannerPage.locator('#course-teachers-'+coReqCourses[1].id);
+  const theoryPrimary=theoryTeachers.getByRole('button',{name:'استاد اول',exact:true});
+  await theoryPrimary.waitFor();
+  const pendingPattern='**/api/eligibility/evaluate';
+  let releasePrevious=()=>{};
+  const previousResponseHeld=new Promise(resolve=>{releasePrevious=resolve;});
+  let previousResponseReady=()=>{};
+  const previousResponseFetched=new Promise(resolve=>{previousResponseReady=resolve;});
+  let previousRouteDone=Promise.resolve();
+  const holdPreviousCandidate=route=>{
+    if(JSON.stringify(route.request().postDataJSON().plannedCourseIds)!==JSON.stringify(coReqIds))return route.fallback();
+    previousRouteDone=(async()=>{
+      const response=await route.fetch();
+      assert.equal(response.status(),200);
+      previousResponseReady();
+      await previousResponseHeld;
+      await route.fulfill({response});
+    })();
+    return previousRouteDone;
+  };
+  const writesBeforeChange=relatedWrites.length;
+  plannerPage.on('request',onPlannerWrite);
+  await plannerPage.route(pendingPattern,holdPreviousCandidate);
+  try{
+    await generate.click();
+    let previousResponseTimeout;
+    try{
+      await Promise.race([previousResponseFetched,new Promise((_,reject)=>{
+        previousResponseTimeout=setTimeout(()=>reject(Error('Old preview was not received by the isolated server')),6000);
+      })]);
+    }finally{clearTimeout(previousResponseTimeout);}
+    assert.equal(await generate.isDisabled(),true);
+    const primarySaved=plannerPage.waitForResponse(isSave);
+    const newAnalysis=plannerPage.waitForResponse(response=>
+      new URL(response.url()).pathname==='/api/eligibility/evaluate'&&
+      JSON.stringify(response.request().postDataJSON().plannedCourseIds)===JSON.stringify([activeTheoryId]));
+    await theoryPrimary.click();
+    assert.equal((await primarySaved).status(),200);
+    assert.equal((await newAnalysis).status(),200);
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,[activeTheoryId]);
+    await plannerPage.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(button=>
+      button.textContent?.trim()==='پیشنهاد برنامه‌ها'&&!button.disabled),{},{timeout:6000});
+    assert.equal(await proposal.count(),0,'A saved-plan change must not generate a preview by itself.');
+    const receivedPrevious=plannerPage.waitForResponse(response=>
+      new URL(response.url()).pathname==='/api/eligibility/evaluate'&&
+      JSON.stringify(response.request().postDataJSON().plannedCourseIds)===JSON.stringify(coReqIds));
+    releasePrevious();
+    const obsolete=await receivedPrevious;
+    assert.equal(obsolete.status(),200);
+    assert.equal(await obsolete.finished(),null);
+    await plannerPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await proposal.count(),0,'A late preview from the previous plan must not open the new plan.');
+    await generate.click();
+    await proposal.waitFor();
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,[activeTheoryId]);
+    assert.deepEqual(relatedWrites.slice(writesBeforeChange),['PUT'],'Only the explicit teacher selection can write.');
+  }finally{
+    releasePrevious();
+    await previousRouteDone;
+    await plannerPage.unroute(pendingPattern,holdPreviousCandidate);
+    plannerPage.off('request',onPlannerWrite);
+  }
+  pass('Late co-requisite previews never block, open, or save a changed student plan');
+
   stage='academic chart manager retries the same chart without stale details or writes';
   const chartAdmin=await login(chartAdminFixture,'/admin?tab=curricula');
   const chartPage=chartAdmin.page;

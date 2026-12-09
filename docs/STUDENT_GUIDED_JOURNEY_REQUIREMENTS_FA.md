@@ -66,3 +66,5 @@ Before a student applies a suggestion, show any unresolved same-day exam pairs b
 ### Previewing co-requisites in a complete proposed schedule
 
 If a wishlist course has no currently selectable group and its reported co-requisite is also on the wishlist, asking for schedules evaluates the complete proposed course set plus known saved groups that would remain. The authenticated preview is read-only and separate from the saved plan and manual eligibility controls. A failed or outdated preview cannot be applied; retrying only rechecks eligibility. Only an explicit apply submits one complete plan, and the server still validates every selected group, academic restriction, conflict, and credit limit.
+
+Changing the wishlist, saved groups, or confirmed evaluation invalidates a server-checked co-requisite proposal. Local-only suggestions still refresh against the current verified data for the same wishlist. A pending response for the older state neither blocks a new request nor opens a proposal for the changed plan. Generating again is read-only.
