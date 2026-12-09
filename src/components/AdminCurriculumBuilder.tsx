@@ -430,6 +430,16 @@ export const AdminCurriculumBuilder: React.FC = () => {
     }
   };
 
+  const renderRuleRow = (r: AcademicRule) => (
+    <div key={r.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
+        <span>{ruleSources(r)}</span>
+      </div>
+      {rulesEditable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
+    </div>
+  );
+
   if (loading && !curricula.length) return <div className="p-8 text-center">در حال بارگذاری...</div>;
 
   return (
@@ -721,28 +731,12 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
                   <div className="space-y-2">
                     <h4 className="text-xs font-bold text-slate-500">پیش‌نیازها</h4>
-                    {curriculumFull.prerequisites.filter((r: AcademicRule) => r.targetCourseId === activeCourseId).map((r: AcademicRule) => (
-                      <div key={r.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
-                          <span>{ruleSources(r)}</span>
-                        </div>
-                        {rulesEditable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
-                      </div>
-                    ))}
+                    {curriculumFull.prerequisites.filter((r: AcademicRule) => r.targetCourseId === activeCourseId).map(renderRuleRow)}
                   </div>
 
                   <div className="space-y-2">
                     <h4 className="text-xs font-bold text-slate-500 mt-4">هم‌نیازها</h4>
-                    {curriculumFull.corequisites.filter((r: AcademicRule) => r.targetCourseId === activeCourseId).map((r: AcademicRule) => (
-                      <div key={r.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
-                          <span>{ruleSources(r)}</span>
-                        </div>
-                        {rulesEditable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
-                      </div>
-                    ))}
+                    {curriculumFull.corequisites.filter((r: AcademicRule) => r.targetCourseId === activeCourseId).map(renderRuleRow)}
                   </div>
 
                   {rulesEditable&&<div className="mt-6 border-t pt-4 dark:border-slate-700 space-y-3">

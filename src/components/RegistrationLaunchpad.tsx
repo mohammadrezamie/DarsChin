@@ -199,7 +199,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
     </div>
     <p className="flex items-start gap-2 px-1 text-xs leading-6 text-slate-600 dark:text-slate-300">
       <LockKeyhole className="mt-1 h-4 w-4 shrink-0"/>
-      این فهرست ثبت خودکار در آموزشیار نیست؛ فقط بعد از ثبت واقعی همان گروه، تیکش را بزن. با تغییر گروه یا کد ارائه، تیک قبلی معتبر نیست. کدهای ساختگی دمو هم معتبر نیستند.
+      این فهرست فقط راهنمای ثبت دستی در سامانهٔ معیار است؛ فقط بعد از ثبت واقعی همان گروه، تیکش را بزن. با تغییر گروه یا کد ارائه، تیک قبلی معتبر نیست. کدهای ساختگی دمو هم معتبر نیستند.
     </p>
     {loading&&<p role="status" className="text-xs text-slate-600 dark:text-slate-300"><RefreshCw aria-hidden="true" className="ml-1 inline h-4 w-4 animate-spin motion-reduce:animate-none"/>در حال تطبیق قوانین… کپی سریع پس از بررسی فعال می‌شود.</p>}
     {!loading&&(error||rules.length===0)&&<p role="status" className="rounded-lg bg-amber-50 p-2 text-xs leading-6 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -215,7 +215,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
         ? 'درس‌ها را انتخاب کرده‌ای؛ حالا برای تشکیل صف ثبت، استاد و گروه اول هر درس را از کارت‌های بالای همین صفحه مشخص کن.'
         : 'هنوز درسی انتخاب نکرده‌ای؛ ابتدا از مرحلهٔ انتخاب درس‌ها شروع کن.'}
     </p>}
-    <ol id="registration-queue-list" className="space-y-1.5" aria-label="ترتیب ثبت دروس">
+    <ol id="registration-queue-list" tabIndex={-1} className="space-y-1.5" aria-label="ترتیب ثبت دروس">
       {displayedSteps.map((step,index)=>{
         const done=activeDoneTokens.includes(registrationProgressToken(step));
         const offering=evaluations.find(o=>o.offeringId===step.offeringId);
