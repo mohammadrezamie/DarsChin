@@ -67,21 +67,11 @@ async function layout(label){
 async function screenshot(name){
   await page.screenshot({path:path.join(artifacts,name+'.png'),animations:'disabled',timeout:15000});
 }
-try{
-  server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1',
-    '--port','4173','--strictPort','--base','/DarsChin/'],{stdio:'inherit'});
-  let ready=false;
-  for(let i=0;i<60;i++){
-    if(server.exitCode!==null)throw Error('Local preview exited early.');
-    try{const response=await fetch(base,{signal:AbortSignal.timeout(1000)});if(response.ok){ready=true;break;}}catch{}
-    await delay(500);
-  }
-  assert(ready,'Local static preview did not start.');
-  browser=await playwright[engine].launch({headless:true});
-  context=await browser.newContext({viewport,deviceScaleFactor:1,hasTouch:mobile,locale:'fa-IR',
+async function newOfflinePreviewContext(){
+  const isolated=await browser.newContext({viewport,deviceScaleFactor:1,hasTouch:mobile,locale:'fa-IR',
     reducedMotion:'reduce',serviceWorkers:'block',colorScheme:'light'});
   // This suite must never contact live providers or production endpoints.
-  await context.route('**/*',route=>{
+  await isolated.route('**/*',route=>{
     const url=new URL(route.request().url());
     if(url.origin!==origin){
       report.blockedExternalRequests.push(url.origin);
@@ -93,6 +83,76 @@ try{
     }
     return route.continue();
   });
+  return isolated;
+}
+try{
+  server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1',
+    '--port','4173','--strictPort','--base','/DarsChin/'],{stdio:'inherit'});
+  let ready=false;
+  for(let i=0;i<60;i++){
+    if(server.exitCode!==null)throw Error('Local preview exited early.');
+    try{const response=await fetch(base,{signal:AbortSignal.timeout(1000)});if(response.ok){ready=true;break;}}catch{}
+    await delay(500);
+  }
+  assert(ready,'Local static preview did not start.');
+  browser=await playwright[engine].launch({headless:true});
+  for(const [role,label] of [['Student','دانشجوی آزمایشی'],['Admin','مدیر آزمایشی']]){
+    const isolated=await newOfflinePreviewContext();
+    try{
+      const view=await isolated.newPage();
+      if(role==='Student'){
+        await view.addInitScript(()=>{
+          // Observe the first mounted data workspace, not a later settled frame.
+          window.firstStudentWorkspaceHasJourney=null;
+          const observer=new MutationObserver(()=>{
+            const workspace=document.querySelector('.dc-student-workspace');
+            if(!workspace)return;
+            window.firstStudentWorkspaceHasJourney=Boolean(workspace.querySelector('.dc-stepper'));
+            observer.disconnect();
+          });
+          observer.observe(document,{subtree:true,childList:true});
+        });
+      }
+      const assets=new Set();
+      view.on('request',req=>{
+        const url=new URL(req.url());
+        if(url.origin===origin&&url.pathname.endsWith('.js'))assets.add(path.basename(url.pathname));
+      });
+      view.on('pageerror',error=>report.pageErrors.push(error.message));
+      // Hold the real role entry long enough to inspect the cold loading state.
+      let finishLoading;
+      const resume = new Promise(resolve=>{finishLoading=resolve;});
+      await view.route(new RegExp('/'+role+'DemoWorkspace-[^/]+\\.js$'),async route=>{
+        await resume;
+        await route.fallback();
+      });
+      try{
+        await view.goto(base+'#/demo/'+role.toLowerCase(),{waitUntil:'commit'});
+        const loading=view.getByRole('status').filter({hasText:'در حال آماده‌سازی فضای درس‌چین…'});
+        await visible(loading,role+' cold demo exposes a loading status');
+        const footerTop=await view.locator('footer').evaluate(el=>el.getBoundingClientRect().top);
+        assert(footerTop>=viewport.height-1,role+' loading state must keep the footer below the viewport');
+        report.checks.push(role+' cold loading keeps the footer below the fold');
+      }finally{
+        finishLoading();
+      }
+      await visible(view.getByText('دموی پایلوت برق علوم و تحقیقات — '+label,{exact:true}),role+' cold demo');
+      if(role==='Student'){
+        await view.locator('.dc-student-workspace .dc-stepper').waitFor();
+        assert.equal(await view.evaluate(()=>window.firstStudentWorkspaceHasJourney),true,
+          'The student demo must not mount an empty plan before its guided journey is ready');
+        report.checks.push('Student cold demo first workspace includes its loaded guided journey');
+      }
+      const other=role==='Student'?'Admin':'Student';
+      assert([...assets].some(file=>file.startsWith(role+'Dashboard-')),role+' dashboard module must load');
+      assert(![...assets].some(file=>file.startsWith(other+'Dashboard-')||file.startsWith(other+'DemoWorkspace-')),
+        role+' demo must not download the other dashboard');
+      report.checks.push(role+' cold demo downloads only its dashboard');
+    }finally{
+      await isolated.close();
+    }
+  }
+  context=await newOfflinePreviewContext();
   page=await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror',error=>report.pageErrors.push(error.message));

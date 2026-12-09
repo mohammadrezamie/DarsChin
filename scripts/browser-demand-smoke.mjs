@@ -545,7 +545,7 @@ try{
   await firstWrite;
   const registrationNav=mode==='mobile'
     ? first.page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}).getByRole('button',{name:'صف ثبت',exact:true})
-    : first.page.getByRole('button',{name:'انتخاب و صف ثبت',exact:true});
+    : first.page.getByRole('button',{name:'انتخاب درس و صف ثبت',exact:true});
   try {
     await registrationNav.click();
     await first.page.waitForURL(/tab=registration/);
@@ -2567,8 +2567,8 @@ try{
   const journeyPage=first.page;
   await journeyPage.goto(origin+'/dashboard?tab=schedule');
   const stepper=journeyPage.getByRole('region',{name:'مسیر گام‌به‌گام آماده‌سازی انتخاب واحد'});
-  const stepSix=stepper.getByRole('button',{name:'مرحلهٔ ۶: اولویت استاد و جایگزین‌ها',exact:true});
-  const stepSeven=stepper.getByRole('button',{name:'مرحلهٔ ۷: صف ثبت مشترک',exact:true});
+  const stepSix=stepper.getByRole('button',{name:'مرحلهٔ ۵: اولویت استاد و جایگزین‌ها',exact:true});
+  const stepSeven=stepper.getByRole('button',{name:'مرحلهٔ ۶: صف ثبت مشترک',exact:true});
   const stepPattern='**'+journeyPath;
   const reads=[];
   journeyPage.on('request',observePlan);
@@ -2604,7 +2604,7 @@ try{
     assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);
     reads.length=0;
     await recovery.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
-    await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۶: اولویت استاد و جایگزین‌ها"][aria-current="step"]')!==null);
+    await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۵: اولویت استاد و جایگزین‌ها"][aria-current="step"]')!==null);
     assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'schedule');
     assert.deepEqual(reads,['GET']);
     assert.equal(journeyWrites,1,'Recovery must never resubmit a guided step.');
@@ -2613,9 +2613,9 @@ try{
     await journeyPage.unroute(stepPattern,breakReceipt);
     journeyPage.off('request',observePlan);
   }
-  const verifiedStep=stepper.getByRole('button',{name:'مرحلهٔ ۵: انتخاب درس‌ها',exact:true});
+  const verifiedStep=stepper.getByRole('button',{name:'مرحلهٔ ۴: انتخاب درس‌ها',exact:true});
   await verifiedStep.click();
-  await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۵: انتخاب درس‌ها"][aria-current="step"]')!==null);
+  await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۴: انتخاب درس‌ها"][aria-current="step"]')!==null);
   assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'registration');
   assert.equal((await api(first.token,'/api/student/plan')).journeyStep,4);
   assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);

@@ -267,7 +267,10 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           return previous.length ? [{next,previous}] : [];
         }) : [];
         const changeId = `${attendanceScopeId}-saved-plan-changes-${index}`;
+        const wholePlanId = savedReview.complete && savedReview.retained.length
+          ? `${attendanceScopeId}-whole-plan-days-${index}` : undefined;
         const describedBy = [
+          wholePlanId,
           savedReview.complete && savedReview.retained.length ? retainedReviewId : '',
           replacements.length ? changeId : '',
           option.unverifiedExamPairs.length ? `${attendanceScopeId}-exam-review-${index}` : '',
@@ -278,6 +281,11 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           <strong className="text-xs text-slate-950 dark:text-white">گزینه {(index+1).toLocaleString('fa-IR')} · {option.days.length.toLocaleString('fa-IR')} روز حضور برای درس‌های فهرست</strong>
           <span className="text-[11px] text-slate-600 dark:text-slate-300">{option.days.join('، ')} · فاصلهٔ بین کلاس‌های فهرست {option.gapsMinutes.toLocaleString('fa-IR')} دقیقه</span>
         </div>
+        {wholePlanId && <p id={wholePlanId} className="mt-2 text-[11px] leading-5 text-slate-700 dark:text-slate-200">
+          {option.wholePlanDays
+            ? `روزهای کلاس در کل برنامه (با گروه‌های باقی‌مانده): ${option.wholePlanDays.length.toLocaleString('fa-IR')} روز · ${option.wholePlanDays.join('، ')}`
+            : 'روزهای کلاس در کل برنامه قابل تأیید نیست؛ زمان یکی از گروه‌های باقی‌مانده کامل نیست.'}
+        </p>}
         <ol className="mt-2 space-y-1 text-[11px] leading-6 text-slate-700 dark:text-slate-200">
           {option.offerings.map(o=><li key={o.offeringId}>
             {o.courseName} — {o.instructor||'استاد نامشخص'}، گروه {o.groupCode}، {o.dayOfWeek} {o.startTime} تا {o.endTime}

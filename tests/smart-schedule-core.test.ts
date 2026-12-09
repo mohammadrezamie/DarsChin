@@ -390,3 +390,32 @@ it('reports saved groups inside and outside the wishlist without inferring an un
   expect(confirmed.complete).toBe(true);
   expect(confirmed.retained.map(row => row.offeringId)).toEqual(['physics-b']);
 });
+
+describe('attendance for the entire resulting schedule', () => {
+  const kept = mk('kept-other', 'other', 'دوشنبه', '07:00', '08:00');
+  const args = { ...base, maxDays: 1 as const, selectedOfferingIds: [kept.offeringId] };
+
+  it('adds retained weekdays without counting them against the wishlist cap', () => {
+    const {options} = suggestSmartSchedules({...args, evaluations: [...base.evaluations, kept]});
+    expect(options).toHaveLength(1);
+    expect(options[0]).toMatchObject({
+      days: ['شنبه'],
+      wholePlanDays: ['شنبه', 'دوشنبه'],
+      offeringIds: ['math-a', 'physics-a'],
+    });
+  });
+
+  it('counts shared weekdays once and does not confuse incomplete exams with unknown attendance', () => {
+    const sameDay = {...kept, dayOfWeek: 'شنبه'};
+    const {options} = suggestSmartSchedules({...args, evaluations: [...base.evaluations, sameDay]});
+    expect(options).toHaveLength(1);
+    expect(options[0]?.wholePlanDays).toEqual(['شنبه']);
+  });
+
+  it('keeps the proposed combination but withholds a total for an unverified retained class time', () => {
+    const unverified = {...kept, endTime: ''};
+    const {options} = suggestSmartSchedules({...args, evaluations: [...base.evaluations, unverified]});
+    expect(options).toHaveLength(1);
+    expect(options[0]).toMatchObject({days: ['شنبه'], wholePlanDays: null});
+  });
+});
