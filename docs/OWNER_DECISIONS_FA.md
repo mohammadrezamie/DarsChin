@@ -2,6 +2,26 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-GRAPHIFY-MANDATORY-20261209: Graph-assisted development required
+
+Owner directive, December 9, 2026: Graphify is mandatory for all development. Follow the workflow in [AGENTS.md](../AGENTS.md) and [DEVELOPMENT.md](DEVELOPMENT.md). First use: DarsChin indexed at 07d9f0a087987699b6ec84c1d955abb2c6e7852d, 2,309 nodes and 6,232 edges; dashboard dependency and journey test mapping inspected. Index predates current main; exact GitHub source remains authoritative. Graphify memory intake recorded, publication requires review. Status: policy recorded, tool used, ongoing requirement.
+
+## OWN-QUALITY-FIRST-REBUILD-20261209: No deadline, original full product transformation
+
+Owner clarification, December 9, 2026: IRC is only an example of the expected quality level, not a design reference; no imitation of colors, branding, appearance, artwork, layout or code. Rebuild the entire visual experience from first principles, complete backend and domain functionality, and permit major architecture/technology modernization when comparative evidence supports it. Quality overrides calendar speed; even multi-year development is acceptable. Preserve validated data, security and academic behavior through reversible migration; do not rush release. [Updated roadmap and public benchmark audit](PRODUCT_UX_DESIGN_SYSTEM_ROADMAP.md), [issue #423](https://github.com/mohammadrezamie/DarsChin/issues/423). Firecrawl retrieved public HTML and routes; screenshot viewing and private/source-code access remain unverified. Status: directive recorded, implementation and architecture choices pending. No production deployment.
+
+## OWN-PRODUCT-UX-20261209: Product-wide design modernization alongside v1
+
+Owner directive, December 9, 2026: minimize user effort and duplicate screens while delivering exceptional visual and technical quality. Redesign the entire product progressively alongside functional development, using international references and appropriately licensed technology where evidence supports adoption. Record one shared design system, canonical workflows, accessibility, performance and measurable usability gates, and owner visual review before v1 acceptance. [Roadmap](PRODUCT_UX_DESIGN_SYSTEM_ROADMAP.md), [issue #423](https://github.com/mohammadrezamie/DarsChin/issues/423). P0 parallel track, requested; not implemented. Reference site provided by owner could not be retrieved; comparison remains open. No unapproved framework rewrite, paid dependency, academic policy change or deployment.
+
+## OWN-DEPARTMENT-OFFERINGS-OVERLAP-20261209: Separate teaching-resource and student conflicts
+
+Owner clarification, December 9, 2026: department offering plans must allow simultaneous course sections and use instructors' available times. Do not optimize, penalize, warn about, or reject overlaps arising from hypothetical student selections. Checking overlaps between a student's selected courses belongs to the independent student course-selection planner. Keep actual instructor double-booking, workload, eligibility and resource feasibility checks. This supersedes the earlier suggestion to analyze likely student conflicts in the department workspace. [Updated requirements](DEPARTMENT_OFFERING_PLANNER.md), [issue #418](https://github.com/mohammadrezamie/DarsChin/issues/418). Status: requirement only, no implementation or deployment.
+
+## OWN-DEPARTMENT-OFFERINGS-20261209: Department-wide next-term teaching allocation
+
+Owner directive, December 9, 2026: create a dedicated department manager workspace to plan next-term course offerings using demand, faculty members, visiting lecturers, teaching assistants, eligible teaching subjects, availability and individual teaching-unit ceilings. Allocate courses, instructors, teaching days and exact times, display one weekly timetable and export Excel and an image. Scope is the entire authorized major and degree level (within campus and term), not intake or specialization; exclude general education and courses owned by other departments. Preserve the separate cohort recommendation feature. [Full requirements](DEPARTMENT_OFFERING_PLANNER.md) and [issue #418](https://github.com/mohammadrezamie/DarsChin/issues/418). Status: requested, not implemented; high-priority proposal, release sequencing not yet specified. No invented workload rules, real data, automatic publication or deployment.
+
 ## OWN-MULTI-COHORT-PLAN-REVISIONS-20261206: Safe plan editing
 
 PR #309 adds revision-checked replacement of a saved planning record, immutable scope/term, server-side revalidation, rollback, and browser save/reopen/update coverage. A successful edit increments the revision and retains the original ID. No delete or publication. Exact-head tests pending.
