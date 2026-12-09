@@ -113,6 +113,7 @@ export const StudentDashboard: React.FC = () => {
   const tabButtonsRef = useRef<Partial<Record<StudentTab, HTMLButtonElement | null>>>({});
   const tabStripRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLElement>(null);
+  const journeyHeadingRef = useRef<HTMLHeadingElement>(null);
   const conflictDialogRef = useRef<HTMLDivElement>(null);
   const conflictCancelRef = useRef<HTMLButtonElement>(null);
   const clearDialogRef = useRef<HTMLDivElement>(null);
@@ -235,12 +236,13 @@ export const StudentDashboard: React.FC = () => {
   };
 
   const stageDestination: StudentTab[] = ['offerings', 'passed', 'offerings', 'registration', 'registration', 'registration', 'registration'];
-  const updateJourney = async (next: number) => {
+  const updateJourney = async (next: number, restoreKeyboardFocus: boolean) => {
     if (!journeyReady || planWritesBlocked || planMutationRef.current || pendingPlanAnalysisRef.current !== null ||
         !user || next < 0 || next > 6) return;
     // Guided progress is stored on the same plan as selected groups and priorities.
     planMutationRef.current = true;
     const version = evaluationVersionRef.current;
+    const initiatingControl = restoreKeyboardFocus ? document.activeElement : null;
     const unconfirmed = () => {
       if (version !== evaluationVersionRef.current) return;
       retryPlanAnalysisRef.current = null;
@@ -258,9 +260,16 @@ export const StudentDashboard: React.FC = () => {
       setJourneyStep(next);
       if (next >= 4) setRegistrationStage(initialRegistrationStage(next, wishlistCourseIds.length));
       navigateWorkspace(stageDestination[next]);
-      if (next === 6) {
+      if (next === 6 || (restoreKeyboardFocus && next !== journeyStep)) {
         requestAnimationFrame(() => {
-          document.getElementById('registration-queue-list')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+          if (version !== evaluationVersionRef.current) return;
+          const active = document.activeElement;
+          const canRestoreFocus = restoreKeyboardFocus && (active === document.body || active === initiatingControl);
+          const queue = next === 6 ? document.getElementById('registration-queue-list') : null;
+          if (queue && (!restoreKeyboardFocus || canRestoreFocus)) {
+            queue.scrollIntoView({ block: 'start', behavior: 'instant' });
+          }
+          if (canRestoreFocus) (queue ?? journeyHeadingRef.current)?.focus({ preventScroll: true });
         });
       }
     } catch {
@@ -930,8 +939,8 @@ export const StudentDashboard: React.FC = () => {
           hasCurriculum={!!curriculumId} academicLimits={academicLimits} profile={profile}
           wishlistCount={wishlistCourseIds.length}
           selectedGroupCount={currentPrimaryCoverage(wishlistCourseIds, selectedOfferingIds, evaluations).ready}
-          onOpenProfile={() => setProfileModalOpen(true)}
-          onStep={step => void updateJourney(step)} />
+          headingRef={journeyHeadingRef} onOpenProfile={() => setProfileModalOpen(true)}
+          onStep={(step, restoreKeyboardFocus) => void updateJourney(step, restoreKeyboardFocus)} />
       )}
 
       {/* Global Conflict Warning Banner */}

@@ -2602,8 +2602,11 @@ try{
     journeyPage.off('request',observePlan);
   }
   const verifiedStep=stepper.getByRole('button',{name:'مرحلهٔ ۴: انتخاب درس‌ها',exact:true});
-  await verifiedStep.click();
+  await verifiedStep.focus();
+  await journeyPage.keyboard.press('Enter');
   await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۴: انتخاب درس‌ها"][aria-current="step"]')!==null);
+  await journeyPage.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&
+    document.activeElement.textContent?.includes('انتخاب درس‌ها'));
   assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'registration');
   assert.equal((await api(first.token,'/api/student/plan')).journeyStep,4);
   assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);
