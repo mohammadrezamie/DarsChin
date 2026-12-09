@@ -6,7 +6,7 @@ Owner directive, December 9, 2026. Decision OWN-PRODUCT-UX-20261209, [issue #423
 
 One task, one canonical workflow, one clear next action. Reuse verified information, avoid asking twice, and keep advanced options contextual. Preserve functionality, saved work, academic rules, permissions and safe manual registration. The student flow in #421 is the first vertical slice; do not defer redesign until after all features are built. Each feature must meet the same component and interaction contracts before acceptance.
 
-The owner supplied https://irc.srbiau.ac.ir/#home as a visual benchmark. Web retrieval failed on December 9, 2026. Do not invent a visual assessment or reverse engineer private code; review publicly accessible pages or owner-supplied screenshots when available. Compare actual task performance and design quality, not just decoration.
+The owner supplied https://irc.srbiau.ac.ir/#home solely as a quality benchmark, explicitly NOT a design or implementation reference. Do not copy its appearance, colors, layout, brand, artwork or code. Firecrawl successfully retrieved public pages after ordinary web retrieval failed; see the benchmark evidence below. DarsChin must have its own original visual identity.
 
 ## Architecture and technology evaluation
 
@@ -50,3 +50,19 @@ Functional development continues in parallel; every PR touching UI must use the 
 - [Storybook visual testing](https://storybook.js.org/docs/writing-tests/visual-testing) and [Playwright accessibility testing](https://playwright.dev/docs/accessibility-testing) — component and browser test approaches. Paid integrations are not required.
 
 References reviewed as initial research, not a claim of exhaustive global benchmarking or superiority. Track additional reference evaluations and results in #423. Related #294, #142, #421, #153, #154, #418 and #150.
+
+## Superseding owner decision: quality first, no deadline
+
+December 9, 2026 — OWN-QUALITY-FIRST-REBUILD-20261209. The owner explicitly removes calendar pressure, including the possibility of a multi-year development cycle. Rebuild the entire visual experience from first principles, not another cosmetic patch on the current design. Complete unfinished backend/domain functionality and audit existing architecture for reliability, correctness, scalability, security and maintainability. Technology migration, including replacement of major layers, is permitted when measured alternatives justify it. The earlier recommendation to keep the current stack initially is a provisional baseline, not a binding architecture restriction. Preserve validated behavior, data and permissions through staged, reversible changes; avoid a destructive big-bang rewrite. No rushed release to meet a date; release gates and owner approval remain mandatory.
+
+## IRC public benchmark audit — December 9, 2026
+
+Ordinary web open and indexing search failed. Firecrawl live retrieval returned HTTP 200 for `/`, `/faculty`, `/team`, `/register`, `/auth/login`, and `/sitemap.xml`. The sitemap lists the first three public content routes; navigation also exposes registration/login and home anchors for story, journey, XP, team, sponsors and FAQ. No forms were submitted, accounts created, or private routes accessed. Public homepage HTML was approximately 750,000 characters in the returned rendered representation (not network transfer size). Evidence includes Next.js asset paths, Turbopack-named chunks, CSS Modules, CSS semantic variables, responsive media queries, focus-visible rules, reduced-motion handling, local Yekan Bakh WOFF2 weights, SVG artwork, optimized WebP image URLs, RTL document metadata and a skip link. Public panel resources use a distinct `/_panel/_next/` asset prefix; this suggests a separated panel build, not proof of backend architecture. Screenshot generation returned URLs, but image retrieval for direct visual inspection failed. No full visual evaluation, interaction testing, network benchmark, original source, server code, private panel or WCAG compliance claim is made. Do not store third-party source, assets or signed screenshot URLs in the repository. No code or visuals are to be copied.
+
+## Engineering modernization workstream (proposed)
+
+1. Inventory source modules, routes, APIs, persistence and existing verified behavior; baseline performance, test coverage and failure modes. Prioritize correctness of eligibility, scheduling, registration queue, demand and department offerings.
+2. Evaluate front-end architecture against the current React/Vite baseline and alternatives (including Next.js where relevant) using isolated prototypes, not framework popularity. Evaluate SSR/static rendering for public routes separately from authenticated workspaces, accessible component primitives, local fonts, motion, caching and payload budgets.
+3. Evaluate backend modular boundaries, relational transactional persistence versus current JSON storage, migrations, backup/restore, concurrent writes, typed API contracts, authorization and observability. Select architecture by demonstrated reliability and operational cost, not novelty. No live migration or deployment without approval.
+4. Design an original, coherent visual system from scratch; prototype complete real workflows and compare task success with the baseline before replacing old UI. Maintain feature parity, migration and rollback plans.
+5. Release only when end-to-end behavior, security, accessibility, performance, data integrity, real-device and owner visual acceptance pass. Do not invent official academic policies or claim superiority without evidence. Sequence is proposed, not a deadline.
