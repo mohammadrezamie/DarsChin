@@ -1,0 +1,48 @@
+name: DarsChin disposable PostgreSQL architecture probe
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/check-postgres-persistence.sh"
+      - ".github/workflows/postgres-persistence-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darschin-postgres-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: darschin_probe
+          POSTGRES_USER: darschin_probe
+          POSTGRES_PASSWORD: probe-only-${{ github.run_id }}-${{ github.run_attempt }}
+        options: >-
+          --health-cmd "pg_isready -U darschin_probe -d darschin_probe"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Syntax check
+        run: bash -n scripts/check-postgres-persistence.sh
+      - name: Run isolated transaction probe inside service container
+        env:
+          PROBE_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          test -n "$PROBE_CONTAINER"
+          timeout 180s docker exec -i "$PROBE_CONTAINER" bash -s < scripts/check-postgres-persistence.sh
+      - name: Report checked revision
+        if: success()
+        run: echo "Verified probe checkout $GITHUB_SHA"
