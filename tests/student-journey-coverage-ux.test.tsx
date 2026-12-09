@@ -51,3 +51,8 @@ describe('دقیق‌بودن راهنمای استاد اول و صف مشتر�
     }
   });
 });
+
+it('merges legacy recommendation progress into the single course-selection step',()=>{
+ const html=renderToStaticMarkup(<StudentJourneyStepper step={3} busy={false} hasProfile hasCurriculum academicLimits={null} profile={profile} wishlistCount={1} onOpenProfile={()=>{}} onStep={()=>{}}/>);
+ expect(html).toContain('مرحلهٔ ۴ از ۶');expect(html).toContain('درس‌های مجاز و پیشنهادهای هوشمند را همین‌جا بررسی و انتخاب کن');expect(html).not.toContain('پیشنهادهای مهم');
+});
