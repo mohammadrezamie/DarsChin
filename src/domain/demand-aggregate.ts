@@ -98,6 +98,7 @@ export function validAggregateReport(value:unknown,ids:readonly string[],courseI
   const groupIds=new Set<string|null>();
   const byGroup=new Map<string,number>();
   let total=0;
+  let minRequesters=0,maxRequesters=0;
   for(const group of r.cohorts){
     if(!group||(group.entryYearId!==null&&(typeof group.entryYearId!=='string'||!group.entryYearId))||
       groupIds.has(group.entryYearId)||!nonnegative(group.participantCount)||group.participantCount===0||
@@ -105,12 +106,21 @@ export function validAggregateReport(value:unknown,ids:readonly string[],courseI
     groupIds.add(group.entryYearId);
     total+=group.participantCount;
     const courseSeen=new Set<string>();
+    let minInGroup=0,maxInGroup=0;
     for(const row of group.byCourse){
       if(!row||!overall.has(row.courseId)||courseSeen.has(row.courseId)||
         !nonnegative(row.count)||row.count<=0||row.count>group.participantCount)return false;
       courseSeen.add(row.courseId);
       byGroup.set(row.courseId,(byGroup.get(row.courseId)||0)+row.count);
+      minInGroup=Math.max(minInGroup,row.count);
+      maxInGroup+=Math.min(row.count,group.participantCount-maxInGroup);
     }
+    // Cohorts partition participants. Inside one cohort the overlap between
+    // courses is unknown: the largest course sets the lower bound, and
+    // the sum of course counts capped by the cohort size is the upper bound.
+    minRequesters+=minInGroup;
+    maxRequesters+=maxInGroup;
   }
-  return total===r.participantCount&&[...overall].every(([id,count])=>(byGroup.get(id)||0)===count);
+  return total===r.participantCount&&r.withRequests>=minRequesters&&r.withRequests<=maxRequesters&&
+    [...overall].every(([id,count])=>(byGroup.get(id)||0)===count);
 }
