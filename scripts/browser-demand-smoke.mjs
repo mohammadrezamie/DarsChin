@@ -1719,6 +1719,33 @@ try{
   }
   await verifyReport(2);
   pass('Manager sees exact counts without personal export permission');
+  {
+    stage='a current manager report must match the selected form and complete its totals';
+    const currentReportUrl=origin+endpoint+'/report';
+    const expected=await api(manager.token,endpoint+'/report');
+    const other=await api(manager.token,'/api/demand/surveys/'+encodeURIComponent(alternate.id)+'/report');
+    const managerCounts=admin.getByText('تعداد دانشجویان پاسخ‌دهنده',{exact:true}).locator('..').locator('strong');
+    const retry=admin.getByRole('button',{name:'تلاش دوباره برای دریافت اطلاعات همین فرم',exact:true});
+    const invalid=admin.getByText('گزارش دریافتی با این نیازسنجی مطابقت ندارد یا کامل نیست.',{exact:true});
+    const changes=[];
+    const watch=request=>{
+      if(new URL(request.url()).pathname.startsWith('/api/demand/')&&request.method()!=='GET')changes.push(request.method());
+    };
+    admin.on('request',watch);
+    for(const [index,data] of [other,{...expected,byCourse:undefined},{...expected,participation:{}}].entries()){
+      await admin.route(currentReportUrl,route=>route.fulfill({status:200,json:{success:true,data}}),{times:1});
+      if(index===0)await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+      else await retry.click();
+      await invalid.waitFor({timeout:5000});
+      assert.equal(await managerCounts.innerText(),'—');
+      assert.equal(await admin.getByRole('region',{name:'برنامه‌ریزی ظرفیت گروه‌های درسی',exact:true}).count(),0);
+    }
+    await retry.click();
+    await managerCounts.filter({hasText:/^2$/}).waitFor();
+    assert.deepEqual(changes,[]);
+    admin.off('request',watch);
+    pass('Current manager report rejects another form and incomplete statistics; one read-only retry restores exact counts');
+  }
   stage='same-form capacity assumptions survive report failure and refetch without stale results';
   const capacityPlanner=admin.getByRole('region',{name:'برنامه‌ریزی ظرفیت گروه‌های درسی',exact:true});
   const baseCapacity=capacityPlanner.getByLabel('ظرفیت هر گروه',{exact:true});
