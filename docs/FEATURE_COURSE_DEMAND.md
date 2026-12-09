@@ -215,3 +215,7 @@ Opening a saved plan or starting a new one cannot replace an edited plan until t
 ### Review multi-cohort choices before validation
 
 Managers can expand a single read-only view of the selected courses, track scope and thresholds for each cohort. Search filters do not hide selected items from the review, and a blank threshold is shown as missing rather than zero. This view does not validate, save or publish the plan.
+
+### Review a newer saved cohort plan
+
+If a read-only check after saving confirms a newer conflicting revision, the manager sees the saved title and revision without replacing their current inputs. Opening that revision uses the existing discard confirmation. Cancel preserves the current inputs, while accepting only reopens the saved snapshot for validation; neither action saves a plan or creates a group. An unavailable or malformed read still offers read-only verification and does not claim that a conflict exists.
