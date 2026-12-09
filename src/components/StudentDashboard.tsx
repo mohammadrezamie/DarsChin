@@ -1147,6 +1147,7 @@ export const StudentDashboard: React.FC = () => {
                 academicMaxUnits={academicLimits?.effectiveMaxUnits}
                 planBusy={planWritesBlocked}
                 planSaving={planSaving}
+                showStandaloneStages={!journeyReady || journeyStep < 4}
               />
             )}
 

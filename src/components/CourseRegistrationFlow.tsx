@@ -28,6 +28,7 @@ interface Props {
   academicMaxUnits?: number | null;
   planBusy?: boolean;
   planSaving?: boolean;
+  showStandaloneStages?: boolean;
 }
 
 export function moveAlternative(list: readonly string[], id: string, direction: -1 | 1): string[] {
@@ -44,6 +45,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
   stage, onStage, curriculumId, profile, evaluations, recommendations, wishlistCourseIds,
   selectedOfferingIds, coursePriorities, offeringPriorities, onSaveWishlist, onPrimary,
   onAddFallback, onRemoveFallback, onReorderAlternatives, onReorderCourses, onPreviewSuggestedSchedule, onApplySuggestedSchedule, academicMaxUnits, planBusy = false, planSaving = false,
+  showStandaloneStages = true,
 }) => {
   const [savingSelection, setSavingSelection] = useState(false);
   const [expandedCourseId, setExpandedCourseId] = useState<string | null>(null);
@@ -89,7 +91,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         صف ثبت از اولویت‌های تو پیروی می‌کند؛ اگر همنیازی لازم باشد، آن را جلوتر نشان می‌دهد.
       </p>
     </header>
-    <div className="grid grid-cols-2 gap-2" role="group" aria-label="مراحل انتخاب واحد">
+    {showStandaloneStages && <div className="grid grid-cols-2 gap-2" role="group" aria-label="مراحل انتخاب واحد">
       <button type="button" aria-current={stage === 'courses' ? 'step' : undefined} disabled={busy} onClick={() => onStage('courses')}
         className={'dc-flow-stage min-h-20 rounded-2xl p-3 text-right ' + (stage === 'courses' ? 'dc-flow-active' : '')}>
         <span className="block text-xs font-black">۱. انتخاب درس‌ها</span>
@@ -101,7 +103,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         <span className="block text-xs font-black">۲. استاد و صف ثبت</span>
         <span className="mt-1 block text-[11px] leading-5">اولویت اول + جایگزین‌ها</span>
       </button>
-    </div>
+    </div>}
     {stage === 'courses' ? <>
       <StudentWishlistBuilder curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
         evaluations={evaluations} recommendations={recommendations} onSave={onSaveWishlist}
