@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, BookOpenCheck, Plus, Search, Trash2 } from 'lucide-
 import { apiRequest } from '../utils/api';
 import { catalogSearchKey } from '../utils/catalog-search';
 import type { CourseEligibilityResult, CourseRecommendation } from '../types';
+import { canPrioritizeOffering } from '../domain/student-flow-stage';
 
 interface BasketCourse {
   id: string;
@@ -39,12 +40,13 @@ interface Props {
   courseFirst?: boolean;
   onSavingChange?: (busy: boolean) => void;
   locked?: boolean;
+  academicMaxUnits?: number | null;
 }
 
 /** A wish list is NOT a registered plan. It can contain more units than a
  * student may ultimately take, allowing meaningful comparison before section choice. */
 export const StudentWishlistBuilder: React.FC<Props> = ({
-  curriculumId, wishlistCourseIds, evaluations, recommendations, onSave, courseFirst = false, onSavingChange, locked = false,
+  curriculumId, wishlistCourseIds, evaluations, recommendations, onSave, courseFirst = false, onSavingChange, locked = false, academicMaxUnits,
 }) => {
   const [catalogResult, setCatalogResult] = useState<{ chartId: string; courses?: BasketCourse[]; error?: string } | null>(null);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
@@ -85,6 +87,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
 
   const byId = useMemo(() => new Map(catalog.map(c => [c.id, c])), [catalog]);
   const offered = useMemo(() => new Set(evaluations.map(e => e.courseId)), [evaluations]);
+  const evaluationsByCourse=useMemo(()=>{const map=new Map<string,CourseEligibilityResult[]>();for(const row of evaluations){const list=map.get(row.courseId)||[];list.push(row);map.set(row.courseId,list);}return map;},[evaluations]);
   const recByCourse = useMemo(() => new Map(recommendations.map(r => [r.courseId, r])), [recommendations]);
   const selected = wishlistCourseIds.map(id => byId.get(id)).filter((c): c is BasketCourse => !!c);
   const outdatedIds = currentCatalog?.courses ? wishlistCourseIds.filter(id => !byId.has(id)) : [];
@@ -120,11 +123,11 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
     <section dir="rtl" aria-labelledby="wishlist-heading" className="space-y-4">
       <header className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-950 dark:bg-emerald-950/30">
         <h3 id="wishlist-heading" className="flex items-center gap-2 text-base font-extrabold text-emerald-950 dark:text-emerald-100">
-          <BookOpenCheck className="h-5 w-5" aria-hidden="true" /> {courseFirst ? 'اول درس‌هایت را انتخاب کن' : 'سبد علاقه‌مندی به درس‌ها'}
+          <BookOpenCheck className="h-5 w-5" aria-hidden="true" /> {courseFirst ? 'انتخاب درس و پیشنهاد هوشمند' : 'سبد علاقه‌مندی به درس‌ها'}
         </h3>
         <p className="mt-1 text-xs leading-7 text-emerald-950 dark:text-emerald-200">
           {courseFirst
-            ? 'فعلاً فقط اسم درس‌های موردنظرت را انتخاب کن. در مرحلهٔ بعد استاد، گروه و جایگزین‌ها را مشخص می‌کنی؛ این انتخاب ثبت رسمی دانشگاه نیست.'
+            ? 'پیشنهادها، دلیل اولویت و وضعیت گروه‌ها را همین‌جا ببین و درس‌ها را یک بار انتخاب کن. استاد و ساعت را در مرحله بعد تعیین می‌کنی.'
             : <>این فقط فهرست درس‌هایی است که دوست داری بررسی کنی؛ حتی ۴۰ واحد یا بیشتر هم می‌توانی در آن نگه داری.
               این‌ها <strong>انتخاب واحد نهایی نیستند</strong>؛ پیش‌نیاز، ظرفیت، استاد، تداخل و سقف واحد هنگام ساخت برنامهٔ نهایی جداگانه بررسی می‌شوند.</>}
         </p>
@@ -133,6 +136,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
             <span>{selected.length.toLocaleString('fa-IR')} {courseFirst ? 'درس انتخاب‌شده' : 'درس علاقه‌مندی'}</span>
             <span aria-hidden="true">·</span>
             <span>{totalUnits.toLocaleString('fa-IR')} واحد پیشنهادی، غیرالزام‌آور</span>
+            {courseFirst&&<span>سقف این ترم: {typeof academicMaxUnits==='number'?academicMaxUnits.toLocaleString('fa-IR')+' واحد':'هنوز مشخص نیست'}</span>}
           </> : <>
             <span>{wishlistCourseIds.length.toLocaleString('fa-IR')} درس ذخیره‌شده</span>
             <span>جزئیات واحدها پس از دریافت چارت مشخص می‌شود.</span>
@@ -173,6 +177,9 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
           <div className="max-h-[28rem] space-y-2 overflow-y-auto">
             {available.map(c => {
               const rec = recByCourse.get(c.id);
+              const groups=evaluationsByCourse.get(c.id)||[];
+              const selectable=groups.some(canPrioritizeOffering);
+              const reason=groups.find(g=>g.primaryReason)?.primaryReason;
               return <div key={c.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-100 p-2.5 dark:border-slate-800">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-bold" title={c.name}>{c.name}</div>
@@ -181,6 +188,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
                     {rec ? ' · اهمیت پیشنهادی: ' + ({ HIGH: 'زیاد', MEDIUM: 'متوسط', LOW: 'کم' }[rec.priority] || 'نامشخص') : ''}
                     {!offered.has(c.id) ? ' · گروه ارائه‌شده یافت نشد' : ''}
                   </div>
+                  {courseFirst&&<div className="text-[11px] leading-5"><p className={selectable?'text-emerald-700 dark:text-emerald-300':'text-amber-800 dark:text-amber-200'}>{selectable?'گروه قابل انتخاب دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده'+(reason?'؛ '+reason:''):'وضعیت اخذ نامشخص؛ گروه ارائه‌شده یافت نشد'}</p>{rec?.reasons?.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}</div>}
                 </div>
                 <button type="button" disabled={editsDisabled} onClick={() => void mutate([...wishlistCourseIds, c.id])}
                   aria-label={'افزودن ' + c.name + ' به سبد'}

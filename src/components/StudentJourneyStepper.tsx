@@ -6,8 +6,8 @@ export const STUDENT_JOURNEY_STEPS = [
   { title: 'پروندهٔ تحصیلی', description: 'دانشگاه، رشته، ورودی و نیمسال را بررسی کن.' },
   { title: 'سوابق درس‌ها', description: 'درس‌های واقعاً پاس‌شده و نمره‌های مردودی را ثبت کن.' },
   { title: 'شرایط این ترم', description: 'سقف واحد، ترم تابستان و وضعیت معدل را بررسی کن.' },
-  { title: 'پیشنهادهای مهم', description: 'درس‌های مجاز و اولویت‌دار را با دلیل ببین.' },
-  { title: 'انتخاب درس‌ها', description: 'اول خود درس‌هایی را که می‌خواهی برداری انتخاب کن؛ بدون استاد.' },
+  { title: 'انتخاب درس‌ها', description: 'درس‌های مجاز و پیشنهادهای هوشمند را همین‌جا بررسی و انتخاب کن.' },
+  { title: 'انتخاب درس‌ها', description: 'درس‌های مجاز و پیشنهادهای هوشمند را همین‌جا بررسی و انتخاب کن.' },
   { title: 'اولویت استاد و جایگزین‌ها', description: 'استاد اول و بقیهٔ گروه‌ها را در همان صف ثبت مرتب کن.' },
   { title: 'صف ثبت مشترک', description: 'از همان اولویت‌ها برای کپی کد و ثبت دستی استفاده کن.' },
 ] as const;
@@ -30,6 +30,10 @@ export const StudentJourneyStepper: React.FC<Props> = ({
   step, busy, blocked = busy, hasProfile, hasCurriculum, academicLimits, profile, wishlistCount, selectedGroupCount = 0,
   onOpenProfile, onStep,
 }) => {
+  // Persisted step 3 is a legacy alias of course selection (step 4).
+  step=step===3?4:step;
+  const visibleSteps=[0,1,2,4,5,6];
+  const position=visibleSteps.indexOf(step);
   const current = STUDENT_JOURNEY_STEPS[Math.min(6, Math.max(0, step))];
   const limit = academicLimits?.effectiveMaxUnits;
   return (
@@ -38,7 +42,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-            راهنمای انتخاب واحد · مرحلهٔ {(step + 1).toLocaleString('fa-IR')} از ۷
+            راهنمای انتخاب واحد · مرحلهٔ {(position + 1).toLocaleString('fa-IR')} از ۶
           </p>
           <h2 className="mt-1 flex items-center gap-1.5 text-base font-extrabold text-slate-950 dark:text-white sm:text-lg">
             <GraduationCap aria-hidden="true" className="h-5 w-5 shrink-0 text-teal-800 dark:text-teal-200" /> {current.title}
@@ -46,21 +50,21 @@ export const StudentJourneyStepper: React.FC<Props> = ({
           <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">{current.description}</p>
         </div>
         <span className="shrink-0 rounded-xl bg-emerald-50 px-2.5 py-2 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-          {Math.round((step / 6) * 100).toLocaleString('fa-IR')}٪
+          {Math.round((position / 5) * 100).toLocaleString('fa-IR')}٪
         </span>
       </div>
-      <div className="mt-3 grid grid-cols-7 gap-1.5" aria-label="پیشرفت مراحل">
-        {STUDENT_JOURNEY_STEPS.map((item, index) => (
+      <div className="mt-3 grid grid-cols-6 gap-1.5" aria-label="پیشرفت مراحل">
+        {visibleSteps.map((index, ordinal) => {const item=STUDENT_JOURNEY_STEPS[index];return (
           <button key={item.title} type="button" disabled={blocked || index > step}
             onClick={() => onStep(index)} title={item.title}
-            aria-label={'مرحلهٔ ' + (index + 1).toLocaleString('fa-IR') + ': ' + item.title}
+            aria-label={'مرحلهٔ ' + (ordinal + 1).toLocaleString('fa-IR') + ': ' + item.title}
             aria-current={index === step ? 'step' : undefined}
             className={'min-h-4 rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600 ' +
               (index <= step ? 'bg-emerald-700 dark:bg-emerald-400' : 'bg-slate-200 dark:bg-slate-700') +
               (index > step ? ' opacity-70' : '')}>
             <span className="sr-only">{item.title}</span>
           </button>
-        ))}
+        );})}
       </div>
       {step === 0 && <p className="mt-3 rounded-xl bg-sky-50 p-3 text-xs leading-7 text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
         اطلاعات نمونهٔ سامانه به‌معنای تأیید پروندهٔ تو نیست. ابتدا دانشگاه، مقطع، رشته، ورودی و نیمسال را بررسی و ذخیره کن.
@@ -77,7 +81,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
         <p className="mt-1">این عدد از تنظیمات و تحلیل سمت سرور به دست می‌آید؛ مجوز قطعی انتخاب واحد دانشگاه نیست. اگر معدل یا نیمسال اشتباه است، پرونده را اصلاح کن.</p>
       </div>}
       {step === 4 && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs leading-7 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-200">
-        {wishlistCount.toLocaleString('fa-IR')} درس انتخاب کرده‌ای. حالا استاد و گروه اول هر درس را تعیین کن؛ هنوز چیزی در آموزشیار ثبت نشده است.
+        {wishlistCount.toLocaleString('fa-IR')} درس انتخاب کرده‌ای. حالا استاد و گروه اول هر درس را تعیین کن؛ هنوز چیزی در سامانه معیار ثبت نشده است.
       </p>}
       {step === 5 && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs leading-7 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-200">
         از {wishlistCount.toLocaleString('fa-IR')} درسِ انتخاب‌شده، {selectedGroupCount.toLocaleString('fa-IR')} درس استاد اولِ مجاز دارد. جایگزین‌ها را در همان صف مرتب کن؛ درس‌های بدون استاد اول آماده نیستند.
@@ -90,16 +94,15 @@ export const StudentJourneyStepper: React.FC<Props> = ({
           <BookOpen className="h-4 w-4" aria-hidden="true" /> {hasProfile ? 'اصلاح پرونده' : 'تکمیل پروندهٔ تحصیلی'}
         </button>}
         {step < 6 ? <button type="button" disabled={blocked || (step === 0 && (!hasProfile || !hasCurriculum)) || (step === 2 && !academicLimits) || (step === 4 && wishlistCount === 0) || (step === 5 && selectedGroupCount === 0)}
-          onClick={() => onStep(step + 1)}
+          onClick={() => onStep(step===2?4:step+1)}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl dc-primary-action px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50">
           {busy ? 'در حال ذخیره…' : step === 0 ? 'پرونده‌ام را بررسی و تأیید کردم' :
-            step === 1 ? 'سوابق ثبت‌شده را بررسی کردم' : step === 2 ? 'شرایط را دیدم؛ پیشنهادها' :
-            step === 3 ? 'انتخاب درس‌ها' : step === 4 ? 'اولویت استاد و صف ثبت' : 'مرور صف ثبت'}
+            step === 1 ? 'سوابق ثبت‌شده را بررسی کردم' : step === 2 ? 'انتخاب درس‌ها و پیشنهادها' : step === 4 ? 'انتخاب استاد و ساعت' : 'مرور صف ثبت'}
           <ArrowLeft aria-hidden="true" className="h-4 w-4" />
         </button> : <p className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
           <CheckCircle2 className="h-5 w-5" /> همهٔ بخش‌ها را مرور کردی. برنامهٔ نهایی همچنان باید با قوانین و اطلاعات واقعی بررسی شود.
         </p>}
-        {step > 0 && <button type="button" disabled={blocked} onClick={() => onStep(step - 1)}
+        {step > 0 && <button type="button" disabled={blocked} onClick={() => onStep(step===4?2:step-1)}
           className="min-h-11 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
           مرحلهٔ قبل
         </button>}

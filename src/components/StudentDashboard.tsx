@@ -54,9 +54,9 @@ const invalidEvaluationRows = 'شناسهٔ گروه‌ها در گزارش ار
 const studentTabs = [
   // Put the student's primary mobile journey first; all other workspaces
   // remain reachable via the same horizontal nav without a vertical menu.
-  { id: 'offerings', label: 'بررسی تطبیقی دروس ارائه‌شده', short: 'دروس ارائه‌شده', icon: Layers },
+  { id: 'offerings', label: 'بررسی تطبیقی دروس ارائه‌شده', short: 'گروه‌های ارائه‌شده', icon: Layers },
   { id: 'schedule', label: 'برنامه‌ریز و جدول زمانی', short: 'برنامه من', icon: Calendar },
-  { id: 'registration', label: 'انتخاب درس، استاد و صف ثبت', short: 'انتخاب و صف ثبت', icon: Zap },
+  { id: 'registration', label: 'انتخاب درس، استاد و صف ثبت', short: 'انتخاب درس و صف ثبت', icon: Zap },
   { id: 'recommendations', label: 'پیشنهاد هوشمند انتخاب واحد', short: 'پیشنهادها', icon: Sparkles },
   { id: 'wishlist', label: 'سبد علاقه‌مندی', short: 'سبد من', icon: BookOpen },
   { id: 'passed', label: 'دروس پاس‌شده', short: 'پاس‌شده‌ها', icon: BookOpen },
@@ -98,6 +98,7 @@ export const StudentDashboard: React.FC = () => {
   } | null>(null);
   const [activeTab, setActiveTab] = useState<StudentTab>(() => studentWorkspaceFromSearch(location.search));
   const [loading, setLoading] = useState(true);
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
   const [refreshingPlanAnalysis, setRefreshingPlanAnalysis] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
@@ -233,7 +234,7 @@ export const StudentDashboard: React.FC = () => {
     });
   };
 
-  const stageDestination: StudentTab[] = ['offerings', 'passed', 'offerings', 'recommendations', 'registration', 'registration', 'registration'];
+  const stageDestination: StudentTab[] = ['offerings', 'passed', 'offerings', 'registration', 'registration', 'registration', 'registration'];
   const updateJourney = async (next: number) => {
     if (!journeyReady || planWritesBlocked || planMutationRef.current || pendingPlanAnalysisRef.current !== null ||
         !user || next < 0 || next > 6) return;
@@ -369,7 +370,7 @@ export const StudentDashboard: React.FC = () => {
       setWishlistCourseIds(chosenIds);
       const savedStep = Number.isInteger(planRes.data.journeyStep) && planRes.data.journeyStep! >= 0 && planRes.data.journeyStep! <= 6
         ? planRes.data.journeyStep! : planRes.data.selectedOfferingIds.length > 0 ? 6 : 0;
-      setJourneyStep(savedStep);
+      setJourneyStep(savedStep===3?4:savedStep);
       // هنگام دریافت مجدد اطلاعات بعد از تغییر استاد، مرحلهٔ انتخاب کاربر را بازنشانی نکن.
       const stageContext = [profileRes.data.profile.userId, profileRes.data.profile.currentTermId,
         profileRes.data.curriculum?.id || 'none'].join('|');
@@ -421,7 +422,10 @@ export const StudentDashboard: React.FC = () => {
         setLoadError('ارتباط با سامانه برقرار نشد؛ پیش از تغییر برنامه، اطلاعات را دوباره دریافت کنید.');
       }
     } finally {
-      if (version === evaluationVersionRef.current) setLoading(false);
+      if (version === evaluationVersionRef.current) {
+        setLoading(false);
+        setInitialLoadComplete(true);
+      }
     }
   };
 
@@ -824,6 +828,19 @@ export const StudentDashboard: React.FC = () => {
     );
   }
 
+  // The demo's empty defaults are not the user's saved or synthetic plan.
+  // Mount the plan workspace once its first read settles instead of pushing
+  // an already-visible navigation strip down when the guidance arrives.
+  if (isBrowserDemo && !initialLoadComplete && !['demand', 'support', 'passed'].includes(activeTab)) {
+    return (
+      <div role="status" aria-live="polite" dir="rtl"
+        className="dc-workspace-hero flex min-h-dvh min-w-0 flex-col gap-3 rounded-2xl border px-4 py-6 sm:px-6">
+        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">در حال آماده‌سازی برنامهٔ دانشجو…</p>
+        <div aria-hidden="true" className="darschin-loading-pulse h-32 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+      </div>
+    );
+  }
+
   return (
     <div dir="rtl" className="dc-student-workspace darschin-page space-y-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:space-y-6 md:pb-0">
       {/* Compact app home header: the desktop hero remains a separate layout. */}
@@ -965,7 +982,7 @@ export const StudentDashboard: React.FC = () => {
       {/* Mobile-first student workspace navigation: no 4-tab overflow on phones. */}
       <nav aria-label="بخش‌های میز کار دانشجو" className={`dc-workspace-nav sticky top-[68px] z-30 hidden min-w-0 md:block rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 print:hidden ${isBrowserDemo ? 'md:top-0' : ''}`}>
         <div ref={tabStripRef} className="darschin-scroll-x flex flex-nowrap gap-1.5 pb-1" aria-label="جابجایی سریع بین بخش‌ها">
-          {studentTabs.filter(tab => tab.id !== 'wishlist').map(tab => {
+          {studentTabs.filter(tab => tab.id !== 'wishlist' && tab.id !== 'recommendations').map(tab => {
             const TabIcon = tab.icon;
             const current = activeTab === tab.id;
             return (
@@ -1032,7 +1049,7 @@ export const StudentDashboard: React.FC = () => {
             <p className="mt-2 text-sm leading-8 text-emerald-950 dark:text-emerald-200">
               {journeyStep === 0
                 ? 'بعد از بررسی مشخصات، درس‌هایی که واقعاً پاس کرده‌ای را ثبت می‌کنی. جدول گروه‌ها و انتخاب نهایی در مراحل بعد می‌آیند.'
-                : 'سقف واحد و شرایط این نیمسال در راهنمای بالا نمایش داده شده‌اند. پس از تأیید، پیشنهادهای درسی را می‌بینی.'}
+                : 'سقف واحد و شرایط این نیمسال در راهنمای بالا نمایش داده شده‌اند. پس از تأیید، درس‌های مجاز و پیشنهادها را در همان صفحه انتخاب درس می‌بینی.'}
             </p>
             <button type="button" onClick={() => setProfileModalOpen(true)}
               className="mt-3 min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-emerald-300">

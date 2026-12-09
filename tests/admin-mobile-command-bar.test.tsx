@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DemoWorkspace } from '../src/pages/DemoWorkspace';
+import { AdminDemoWorkspace } from '../src/pages/AdminDemoWorkspace';
 
 const source = () => readFileSync(resolve(process.cwd(), 'src/components/AdminDashboard.tsx'),'utf8');
 
@@ -12,7 +12,7 @@ describe('compact accessible mobile administration shell', () => {
   it('keeps a labelled workspace switcher available below the header in small layouts', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/demo/admin?tab=courses']}>
-        <DemoWorkspace role="admin" />
+        <AdminDemoWorkspace />
       </MemoryRouter>,
     );
     expect(html).toContain('aria-label="ناوبری سریع مدیریت"');

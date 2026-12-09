@@ -7,7 +7,8 @@ import {
   sanitizeDemoPathname,
   validateDemoBugReport,
 } from '../src/demo/bug-report';
-import { DemoWorkspace } from '../src/pages/DemoWorkspace';
+import { StudentDemoWorkspace } from '../src/pages/StudentDemoWorkspace';
+import { AdminDemoWorkspace } from '../src/pages/AdminDemoWorkspace';
 import { PlannerDemo } from '../src/pages/PlannerDemo';
 
 const sample = {
@@ -52,8 +53,8 @@ describe('offline demo bug-report workflow', () => {
   });
 
   it('includes a clearly labeled offline issue tool in both dashboard demos and the planner', () => {
-    const student = renderToStaticMarkup(<MemoryRouter><DemoWorkspace role="student" /></MemoryRouter>);
-    const admin = renderToStaticMarkup(<MemoryRouter><DemoWorkspace role="admin" /></MemoryRouter>);
+    const student = renderToStaticMarkup(<MemoryRouter><StudentDemoWorkspace /></MemoryRouter>);
+    const admin = renderToStaticMarkup(<MemoryRouter><AdminDemoWorkspace /></MemoryRouter>);
     const planner = renderToStaticMarkup(<MemoryRouter><PlannerDemo /></MemoryRouter>);
     for (const html of [student, admin, planner]) {
       expect(html).toContain('گزارش باگ دمو');
