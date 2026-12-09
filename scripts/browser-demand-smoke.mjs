@@ -545,7 +545,7 @@ try{
   await firstWrite;
   const registrationNav=mode==='mobile'
     ? first.page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}).getByRole('button',{name:'صف ثبت',exact:true})
-    : first.page.getByRole('button',{name:'انتخاب و صف ثبت',exact:true});
+    : first.page.getByRole('button',{name:'انتخاب درس و صف ثبت',exact:true});
   try {
     await registrationNav.click();
     await first.page.waitForURL(/tab=registration/);
