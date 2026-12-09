@@ -379,12 +379,14 @@ export const StudentDashboard: React.FC = () => {
       setWishlistCourseIds(chosenIds);
       const savedStep = Number.isInteger(planRes.data.journeyStep) && planRes.data.journeyStep! >= 0 && planRes.data.journeyStep! <= 6
         ? planRes.data.journeyStep! : planRes.data.selectedOfferingIds.length > 0 ? 6 : 0;
-      setJourneyStep(savedStep===3?4:savedStep);
-      // هنگام دریافت مجدد اطلاعات بعد از تغییر استاد، مرحلهٔ انتخاب کاربر را بازنشانی نکن.
+      const confirmedStep = savedStep === 3 ? 4 : savedStep;
+      setJourneyStep(confirmedStep);
+      // Preserve same-step edits, but follow a newly confirmed persisted step
+      // when a read recovers a successful write whose receipt was lost.
       const stageContext = [profileRes.data.profile.userId, profileRes.data.profile.currentTermId,
         profileRes.data.curriculum?.id || 'none'].join('|');
-      if (registrationStageOwnerRef.current !== stageContext) {
-        setRegistrationStage(initialRegistrationStage(savedStep, chosenIds.length));
+      if (registrationStageOwnerRef.current !== stageContext || confirmedStep !== journeyStep) {
+        setRegistrationStage(initialRegistrationStage(confirmedStep, chosenIds.length));
         registrationStageOwnerRef.current = stageContext;
       }
       setJourneyReady(true);

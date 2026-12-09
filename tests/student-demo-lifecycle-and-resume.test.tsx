@@ -24,8 +24,8 @@ describe('موقت‌بودن دمو و بازیابی تجربهٔ دانشجو
   });
   it('بازکردن مجدد پنل مرحله را بازیابی می‌کند و ذخیرهٔ استاد آن را ناخواسته بازنشانی نمی‌کند', () => {
     const dashboard = src('src/components/StudentDashboard.tsx');
-    expect(dashboard).toContain('registrationStageOwnerRef.current !== stageContext');
-    expect(dashboard).toContain('initialRegistrationStage(savedStep, chosenIds.length)');
+    expect(dashboard).toContain('registrationStageOwnerRef.current !== stageContext || confirmedStep !== journeyStep');
+    expect(dashboard).toContain('initialRegistrationStage(confirmedStep, chosenIds.length)');
     expect(dashboard).toContain('registrationStageOwnerRef.current = null');
   });
   it('قابلیت بستن دمو از انتشار نهایی موجود است اما نسخهٔ Pages همچنان آزمایشی می‌ماند', () => {
