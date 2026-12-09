@@ -1,36 +1,43 @@
-# بهبود اساسی ساخت و مدیریت چارت رشته و ورودی — ۱۵ آبان ۱۴۰۵
+# Explicit curriculum chart creation by major and intake
 
-## مسئلهٔ واقعی
-در پنل مدیریت، فرم ساخت چارت قبلاً **بدون انتخاب مدیر** اولین دانشگاه، مقطع، رشته، واحد و ورودی داده‌های موجود را فرض می‌کرد. این رفتار می‌توانست چارت اشتباهی برای ورودی یا رشتهٔ اشتباه ایجاد کند. هنگام ویرایش چارت نیز گرایش‌های همهٔ رشته‌ها در فهرست دیده می‌شدند، و مبدأ قوانین پیش‌نیاز از تمام دروس موجود انتخاب می‌شد. مقدار `suggestedSemester` در state بود اما فیلد قابل مشاهده‌ای برای آن وجود نداشت. جدول دسکتاپ در موبایل هم نیازمند اسکرول افقی بود.
+Historical implementation record, November 6, 2026.
 
-## تغییرات پیاده‌شده در این PR
-۱. ساخت چارت به دو بخش ساده تقسیم شد: انتخاب آگاهانهٔ **دانشگاه ← واحد، مقطع ← رشته، ورودی**؛ سپس عنوان/نسخه/مرجع. هیچ شناسهٔ پیش‌فرض از اولین دادهٔ seed وارد فرم نمی‌شود. انتخاب نشدن یا ناسازگاری رابطه‌ای، ساخت را مسدود می‌کند. تغییر دانشگاه، واحد قبلی و تغییر مقطع، رشتهٔ قبلی را پاک می‌کند. در صورت خطای شبکه یا API، ورودی‌های فرم باقی می‌مانند.
-۲. فرم ثبت چارت همیشه `status: 'draft'` ارسال می‌کند و از مسیر انتشار امن موجود، پس از افزودن درس‌ها، فعال می‌شود. هیچ حدس دربارهٔ قوانین دانشگاه، معارف یا مقطع اعمال نمی‌شود.
-۳. صفحهٔ مدیریت چارت جستجو بر اساس نام، رشته و ورودی دارد؛ انتخاب فعلی حتی هنگام فیلترشدن از لیست حفظ می‌شود.
-۴. در ویرایش درس‌ها، **گرایش‌ها فقط متعلق به رشتهٔ همین چارت** هستند؛ مبدأ پیش‌نیاز/هم‌نیاز تنها از **درس‌های فعال همین چارت و به‌جز خود درس** انتخاب می‌شود. اعتبارسنجی نهایی سمت سرور همچنان لازم است.
-۵. نیمسال پیشنهادی هر درس به‌صورت یک فیلد قابل ویرایش (۱ تا ۱۶) به فرم افزوده شد؛ فهرست درس‌ها این نیمسال را نشان می‌دهد.
-۶. در موبایل، کارت‌های خوانا با دکمهٔ حداقل ۴۴ پیکسل برای تنظیم روابط و حذف انتساب نمایش داده می‌شوند؛ جدول دسکتاپ حفظ شده است.
-۷. پاسخ درخواست جزئیات یک چارت قدیمی پس از انتخاب چارت جدید نباید صفحهٔ جدید را با اطلاعات قدیمی بازنویسی کند.
+## Problem
 
-## مرزبندی و وضعیت ناتمام
-- **این تغییر، موتور ترم‌به‌ترم تا فارغ‌التحصیلی را کامل نمی‌کند.** این کار و سنجش استادهای واقعی اولویت‌های P0/P1 بعدی‌اند.
-- برای «دانشکده» مدل دادهٔ مستقلی در ساختار فعلی این قسمت وجود ندارد؛ قبل از افزودن واقعی باید رابطهٔ دانشگاه/واحد/دانشکده/رشته در کل API و داده‌ها طراحی و با مالک بررسی شود. **فقط فیلد صوری اضافه نشود**.
-- زبان مستندات فارسی، دمو موقت، لندینگ و رنگ‌بندی لندینگ و VPS فعلی حفظ می‌شود؛ پروژهٔ تکین تغییر نمی‌کند.
-- قوانین «چارت معارف دانشگاه آزاد کارشناسی پیوستهٔ غیرپزشکی» تا شرح دقیق و تأیید مالک بدون تغییر می‌ماند.
+The admin creation form previously took the first university, degree level, major, campus, and intake from existing data without asking the administrator. This could create a chart for the wrong cohort or major. The editor also listed tracks from all majors and allowed any course as a prerequisite source. The form held `suggestedSemester` without a visible control, and the desktop table required horizontal scrolling on a phone.
 
-## معیارهای پذیرش
-- فرم از ابتدا پنج انتخاب خالی نشان دهد؛ بدون انتخاب صریح نتوان چارت را ثبت کرد.
-- در تغییر دانشگاه/مقطع، انتخاب قبلی فرزند پاک شود؛ گزینه‌های ناسازگار یا غیرفعال نمایش داده نشوند.
-- با جستجوی چندین چارت، نام و ورودی به‌طور خوانا نمایش داده شوند؛ انتخاب فعلی حفظ شود.
-- پس از بازکردن چارت مهندسی برق، در فهرست گرایش‌ها هیچ گرایش رشتهٔ دیگر و در مبدأ پیش‌نیاز هیچ درس خارج از چارت دیده نشود.
-- نیمسال پیشنهادی برای هر درس مشخص باشد و سرور دادهٔ ۱ تا ۱۶ را تأیید کند.
-- تست TypeScript و Vitest و Build در SHA دقیق PR موفق شوند؛ تأیید ظاهری آیفون/دسکتاپ و انتشار دمو مستقل و بعد از تست کد انجام شود.
+## Changes in the original implementation
 
-## بازگشت
-Revert همین PR؛ هیچ migration یا تبدیل دادهٔ قبلی اجرا نمی‌شود.
+1. Creation has two sections: explicitly choose the university and campus, degree level and major, and intake; then enter the title, version, and reference. No identifier is taken from the first seeded record. Missing or incompatible selections block creation. Changing the university clears the prior campus; changing the degree level clears the prior major. A network or API error leaves the entries intact.
+2. Creation submits `status: 'draft'`. Activation follows the existing safe publishing path after courses have been assigned. The form does not infer a university policy, a general-education rule, or a degree-specific rule.
+3. The list is searchable by title, major, and intake. Filtering does not clear the selected chart.
+4. Only tracks in the chart's major are listed. Prerequisite and corequisite sources must be active courses in that chart, and a course cannot reference itself. Server-side validation remains required.
+5. The form exposes a suggested semester from 1 to 16 for each course, and the course list displays that value.
+6. On phones, cards show relationship and removal controls at least 44 pixels tall. The desktop table remains available.
+7. A late detail response for a previous chart must not replace the chart most recently selected.
 
+## Scope at the time
 
-> **تکمیل و اصلاح طراحی در ۶ آذر ۱۴۰۵:** این سند فقط جریان پایهٔ ساخت چارت را توصیف می‌کند. تفکیک منبع مصوب وزارت علوم، چارت اجرایی دانشگاه، برنامهٔ پیشنهادی اختیاری، import و نسخه‌بندی در [سند جدید](MINISTRY_CURRICULUM_SOURCE_AND_IMPORT_FA.md) و [Issue #141](https://github.com/mohammadrezamie/DarsChin/issues/141) تعریف شده است. برنامهٔ پیشنهادی نباید شرط انتشار چارت باشد.
+- This work did not finish semester-by-semester planning through graduation. That work and using real instructor assessment were later P0/P1 priorities.
+- This part of the application had no independent faculty data model. Design the relationship among university, campus, faculty, and major across the API and data, and review it with the owner before introducing a real faculty field. Do not add a cosmetic field.
+- The original change left the publication language as then configured, and did not change the temporary demo, landing page or palette, current VPS, or Tekin. Follow the [current GitHub publication language](GITHUB_PUBLICATION_LANGUAGE.md) for new repository prose.
+- Do not change the general-education curriculum rules for non-medical continuous bachelor's programs at Islamic Azad University without a precise specification and owner approval.
 
+## Acceptance criteria
 
-> چهار نمونهٔ ارسالی مالک دریافت و بررسی اولیه شده‌اند. فرم چارت باید واحد نسخه‌ای، حداقل واحد گذرانده، گروه انتخابی، سهمیه، واحد کسری و جای‌نگهدار برنامهٔ پیشنهادی را پوشش دهد؛ مقایسه و معیار پذیرش در [سند مرجع](MINISTRY_CURRICULUM_SOURCE_AND_IMPORT_FA.md) ثبت شده است. این هنوز تغییر فرم اجرایی نیست.
+- The five scope choices start empty, and creation requires explicit selection.
+- Changing the university or degree clears the child choice. Incompatible or inactive choices are not displayed.
+- In the chart list, search across multiple charts and confirm that titles and intakes are readable and the current selection persists.
+- In an electrical engineering chart, no other major's track or out-of-chart prerequisite source appears.
+- Each course's suggested semester is visible, and the server validates the range from 1 through 16.
+- TypeScript, Vitest, and the build pass on the exact PR commit. Visual acceptance on an iPhone and desktop and separately publishing the demo come after code tests.
+
+## Rollback
+
+Revert the original PR. It did not require a migration or conversion of existing records.
+
+## Design clarification, November 27, 2026
+
+This document covers the base creation workflow only. The distinction between an approved Ministry of Science source, a university implementation chart, and an optional suggested plan, along with import and versioning, is defined in the [curriculum source and import reference](MINISTRY_CURRICULUM_SOURCE_AND_IMPORT_FA.md) and [issue #141](https://github.com/mohammadrezamie/DarsChin/issues/141). A suggested plan must not be a condition for publishing a chart.
+
+Four owner-provided samples had received an initial review. The chart form needs to cover units associated with the version, minimum completed credits, elective groups and quotas, fractional credits, and a placeholder for a suggested plan. The [reference document](MINISTRY_CURRICULUM_SOURCE_AND_IMPORT_FA.md) records the comparison and acceptance criteria; the note was not evidence that the operational form had changed.
