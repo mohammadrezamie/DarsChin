@@ -2611,6 +2611,39 @@ try{
   assert.equal((await api(first.token,'/api/student/plan')).journeyStep,4);
   assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);
   pass('Guided step keeps the prior view on a mismatched success receipt and recovers the committed step without a second write');
+  stage='course picker reconciles a committed teacher step after the receipt is lost';
+  await api(first.token,wishlistUrl,200,'PUT',{courseIds:[plannerCourseId]});
+  await journeyPage.goto(origin+'/dashboard?tab=registration');
+  const advance=journeyPage.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
+  let lostReceiptWrites=0;
+  const dropReceipt=async route=>{
+    lostReceiptWrites++;
+    const committed=await route.fetch();
+    assert.equal(committed.status(),200);
+    assert.deepEqual((await committed.json()).data,{step:5});
+    await route.abort('failed');
+  };
+  await journeyPage.route(stepPattern,dropReceipt);
+  journeyPage.on('request',observePlan);
+  try{
+    await advance.click();
+    const recovery=journeyPage.getByRole('alert').filter({hasText:'نتیجهٔ ثبت مرحله تأیید نشد'});
+    await recovery.waitFor();
+    assert.equal((await api(first.token,'/api/student/plan')).journeyStep,5);
+    reads.length=0;
+    await recovery.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+    await stepper.locator('[aria-current="step"][aria-label="مرحلهٔ ۵: اولویت استاد و جایگزین‌ها"]').waitFor();
+    assert.equal(await advance.count(),0,'The workspace must match the committed teacher step after recovery');
+    await journeyPage.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first().waitFor();
+    assert.deepEqual(reads,['GET'],'Recover from exactly one authoritative plan read');
+    assert.equal(lostReceiptWrites,1,'Recovery must not repeat a committed write');
+    assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);
+  }finally{
+    await journeyPage.unroute(stepPattern,dropReceipt);
+    journeyPage.off('request',observePlan);
+  }
+  pass('The course picker recovers the committed teacher workspace without repeating a write');
+
   stage='smart scheduler respects a strict one-day cap without saving a plan';
   const planPath='/api/student/plan';
   const previousPlans=await Promise.all([first,second].map(s=>api(s.token,planPath)));
