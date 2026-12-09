@@ -17,15 +17,14 @@ import { DemandCourseReport, defaultDemandCourseReportFilters, type DemandCourse
 import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
 import { comparisonCandidates } from '../domain/demand-comparison';
+import { validCurrentDemandReport,type CurrentDemandReport } from '../domain/demand-current-report';
 import { DemandTermAggregate } from './DemandTermAggregate';
 import { aggregateCandidates } from '../domain/demand-aggregate';
 import { DemandCapacityPlanner, emptyCapacityScenario, type CapacityScenarioInputs } from './DemandCapacityPlanner';
 import { DemandDependencyPanel } from './DemandDependencyPanel';
-import type { DemandDependencyReport } from '../domain/demand-dependency';
 import { DemandAudiencePreview } from './DemandAudiencePreview';
 import { DemandParticipantReport } from './DemandParticipantReport';
 import { DemandParticipationReport } from './DemandParticipationReport';
-import type { DemandParticipationStats } from '../domain/course-demand';
 import { DemandQuestionFields } from './DemandQuestionFields';
 import { DemandResponseWindow } from './DemandResponseWindow';
 import { demandWindowPhase, downstreamCourseIds } from '../domain/course-demand';
@@ -40,13 +39,6 @@ import type {
 } from '../types';
 
 type Option = { id: string; name: string; active?: boolean; universityId?: string; campusId?: string; majorId?: string; degreeLevelId?: string; entryYearId?: string };
-type SurveyStats = {
-  dependency?:DemandDependencyReport;
-  participantCount:number;
-  participation?:DemandParticipationStats;
-  byCourse:{courseId:string;count:number;threshold:number;meetsSuggestedThreshold:boolean;selfReportedFinalSemester:number}[];
-  byQuestion?:{id:string;title:string;kind:string;visibleCount?:number;answeredCount:number;options:{label:string;count:number}[];textAnswersPrivate:boolean}[];
-};
 type ManagedSurvey=DemandSurvey & {canRespond?:boolean};
 type ListedSurvey=ManagedSurvey | StudentDemandSurvey;
 const isManagedSurvey=(survey:ListedSurvey):survey is ManagedSurvey=>'recommendedMinimumByCourse' in survey;
@@ -112,7 +104,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [tracks, setTracks] = useState<Option[]>([]);
   const [assigned, setAssigned] = useState<CourseAssigned[]>([]);
   const [rules, setRules] = useState<AcademicRule[]>([]);
-  const [report, setReport] = useState<SurveyStats | null>(null);
+  const [report, setReport] = useState<CurrentDemandReport | null>(null);
   const [participantShortcut,setParticipantShortcut]=useState<{key:string|null;id:string;revision:number}|undefined>();
   const [listState,setListState]=useState<'loading'|'ready'|'error'>('loading');
   const [listIssue,setListIssue]=useState('');
@@ -535,10 +527,14 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         setDetailState('ready');
       }).catch(()=>markDetailError('پاسخ قبلی این نیازسنجی دریافت نشد؛ ذخیره تا بازیابی اطلاعات غیرفعال است.'));
     } else {
-      void apiRequest<SurveyStats>(`/api/demand/surveys/${survey.id}/report`).then(result=>{
+      void apiRequest<unknown>(`/api/demand/surveys/${survey.id}/report`).then(result=>{
         if(!active) return;
-        if (!result.success || !result.data) {
+        if (!result.success) {
           markDetailError(result.error || 'گزارش نیازسنجی دریافت نشد؛ دوباره تلاش کنید.');
+          return;
+        }
+        if(!isManagedSurvey(survey)||!validCurrentDemandReport(result.data,survey)){
+          markDetailError('گزارش دریافتی با این نیازسنجی مطابقت ندارد یا کامل نیست.');
           return;
         }
         setReport(result.data);

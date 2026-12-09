@@ -102,3 +102,7 @@ A successful write receipt does not mark an edited plan ready for materializatio
 ### Confirm the first save of a multi-cohort plan
 
 The first save sends one POST after the scoped plan list is available. To select a new plan automatically, match the receipt and a fresh list read to the same new ID, revision one and exact submitted fields. An unlisted receipt cannot enable edits or form creation. If a response was lost, show newly listed plans for explicit review rather than guessing which request produced them. Recheck by reading only; never retry the POST automatically.
+
+### Confirm the selected report before rendering statistics
+
+A manager report must identify the selected form and account for its exact courses and thresholds. Missing or contradictory statistics are not zero demand. An incorrect or incomplete response hides the figures and gives the manager a read-only retry for the same form. No demand response, survey, or academic record changes during that retry.
