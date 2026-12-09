@@ -109,6 +109,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [listState,setListState]=useState<'loading'|'ready'|'error'>('loading');
   const [listIssue,setListIssue]=useState('');
   const [detailIssue,setDetailIssue]=useState('');
+  const [unconfirmedResponseKey,setUnconfirmedResponseKey]=useState<string|null>(null);
   const [detailState, setDetailState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [detailRevision, setDetailRevision] = useState(0);
   const [audienceRevision, setAudienceRevision] = useState(0);
@@ -489,6 +490,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   useEffect(()=>{
     setDetailIssue('');
+    setUnconfirmedResponseKey(null);
     setStudentNumberDraft(null);
     if (!survey) {
       setMyResponse(null); setReport(null); setDetailState('idle');
@@ -578,9 +580,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     return ()=>{active=false};
   },[role,survey?.curriculumId,newCurriculum,detailRevision,createChartAttempt]);
 
-  const submit = async () => {
-    if(!survey || !detailReady || busy || survey.status !== 'OPEN')return;
-    if(!studentDemandEditable(survey))return;
+  const submit = async (verifyOnly = false) => {
+    if(!survey || !detailReady || !currentDetailKey || busy) return;
+    if(verifyOnly ? unconfirmedResponseKey !== currentDetailKey : !studentDemandEditable(survey)) return;
     const submittedKey = currentDetailKey;
     const submissionEpoch = saveRequestRef.current.begin();
     const stillCurrent = () => activeDetailKeyRef.current === submittedKey &&
@@ -589,28 +591,51 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     if(!validated.ok){setError(validated.error||'سؤال‌ها را بررسی کن.');return;}
     const submitted = {courseIds:selectedCourses,studentNumber,
       anticipatedGraduation:graduation,answers:validated.answers};
+    const endpoint = `/api/demand/surveys/${encodeURIComponent(survey.id)}/response`;
+    const markUnconfirmed = (message: string) => {
+      if(!stillCurrent()) return;
+      setUnconfirmedResponseKey(submittedKey);
+      setError(message);
+    };
     setError('');setSuccess('');setBusy(true);
     try {
-      const r=await apiRequest<DemandResponse>(`/api/demand/surveys/${survey.id}/response`,{
-        method:'PUT',
-        body:JSON.stringify(submitted),
-      });
+      // A lost write acknowledgment is ambiguous. Checking it never resends
+      // the write and never adopts another version over the student's fields.
+      const r=verifyOnly
+        ? await apiRequest<DemandResponse|null>(endpoint)
+        : await apiRequest<DemandResponse>(endpoint,{method:'PUT',body:JSON.stringify(submitted)});
       if (!stillCurrent()) return;
-      if(r.success!==true){setError(r.error || 'ذخیره نشد.');return;}
-      if (!isDemandResponseForContext(r.data, user?.id, survey.id, survey.courseIds,survey.questions||[]) ||
-          !r.data || !demandResponseReceiptMatches(submitted,r.data)) {
-        setError('تأیید پاسخ ذخیره‌شده معتبر نبود؛ وضعیت فرم را دوباره بارگذاری کن.');
+      if(r.success!==true){
+        markUnconfirmed(verifyOnly
+          ? 'پاسخ ذخیره‌شده قابل بررسی نیست؛ تغییراتت هنوز در فرم هستند.'
+          : r.error || 'ذخیرهٔ پاسخ تأیید نشد.');
+        return;
+      }
+      if (!isDemandResponseForContext(r.data, user?.id, survey.id, survey.courseIds,survey.questions||[])) {
+        markUnconfirmed('اطلاعات دریافتی با دانشجو یا این فرم مطابقت ندارد؛ تغییراتت هنوز در فرم هستند.');
+        return;
+      }
+      if (!r.data || !demandResponseReceiptMatches(submitted,r.data)) {
+        markUnconfirmed(verifyOnly
+          ? 'پاسخ ذخیره‌شده با تغییرات فعلی یکسان نیست؛ چیزی دوباره ارسال نشد.'
+          : 'تأیید پاسخ ذخیره‌شده معتبر نبود؛ وضعیت ثبت را بررسی کن.');
         return;
       }
       setMyResponse(r.data);
       setSelectedCourses(r.data.courseIds);
       setAnswers(r.data.answers || {});
-      studentNumberWriteVersion.current += 1;
-      setProfileStudentNumber(r.data.studentNumber);
+      // A read may confirm an older response, not the current academic profile.
+      if(!verifyOnly){
+        studentNumberWriteVersion.current += 1;
+        setProfileStudentNumber(r.data.studentNumber);
+      }
       setStudentNumberDraft(null);
       setGraduation(r.data.anticipatedGraduation);
+      setUnconfirmedResponseKey(null);
       setSuccess('پاسخ نیازسنجی ذخیره شد. این کار انتخاب واحد یا تضمین تشکیل گروه نیست.');
-    } finally{if (stillCurrent()) setBusy(false)}
+    } catch {
+      markUnconfirmed('ثبت پاسخ قابل تأیید نیست؛ تغییراتت هنوز در فرم هستند.');
+    } finally {if (stillCurrent()) setBusy(false);}
   };
 
   const createSurvey=async()=>{
@@ -1268,6 +1293,13 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 width:((answeredRequired/requiredAnswers.length)*100)+'%',
               }}/>
             </div>}
+          </div>}
+          {detailReady&&unconfirmedResponseKey===currentDetailKey&&<div className="rounded-xl border border-amber-300 p-3 text-xs leading-6 dark:border-amber-800">
+            <p>بدون پاک‌کردن تغییرات فرم یا ارسال دوباره، می‌توانی پاسخ ذخیره‌شده را بررسی کنی.</p>
+            <button type="button" disabled={busy} onClick={()=>void submit(true)}
+              className="mt-2 min-h-11 rounded-xl border border-amber-400 px-4 font-bold disabled:opacity-50">
+              بررسی پاسخ ذخیره‌شده
+            </button>
           </div>}
           <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-600 dark:text-slate-300">{visibleSelectedCourses.length} درس انتخاب شده · {visibleResponse?(responseEditable?'پاسخ قبلی قابل ویرایش است':'پاسخ قبلی · فقط مشاهده'):(responseEditable?'اولین پاسخ شما':'پاسخ‌دهی در دسترس نیست')}</p>
             <button type="button" disabled={busy||!detailReady||!responseEditable} onClick={()=>void submit()} className="min-h-12 rounded-xl bg-teal-800 px-6 text-sm font-black text-white disabled:opacity-50">{busy?'در حال ذخیره…':'ثبت/به‌روزرسانی درخواست‌ها'}</button>
