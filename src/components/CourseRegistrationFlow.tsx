@@ -8,7 +8,7 @@ import { canPrioritizeOffering, currentPrimaryCoverage, orderedChosenCourses } f
 
 interface Props {
   stage: 'courses' | 'preferences';
-  onStage: (value: 'courses' | 'preferences') => void;
+  onStage: (value: 'courses' | 'preferences', restoreKeyboardFocus?: boolean) => void;
   curriculumId: string | null;
   profile: StudentAcademicProfile | null;
   evaluations: CourseEligibilityResult[];
@@ -93,7 +93,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         <span className="mt-1 block text-[11px] leading-5">هنوز استاد انتخاب نکن</span>
       </button>
       <button type="button" aria-current={stage === 'preferences' ? 'step' : undefined}
-        disabled={busy || !wishlistCourseIds.length} onClick={() => onStage('preferences')}
+        disabled={busy || !wishlistCourseIds.length} onClick={event => onStage('preferences', event.detail === 0)}
         className={'dc-flow-stage min-h-20 rounded-2xl p-3 text-right disabled:opacity-50 ' + (stage === 'preferences' ? 'dc-flow-active' : '')}>
         <span className="block text-xs font-black">۲. استاد و صف ثبت</span>
         <span className="mt-1 block text-[11px] leading-5">اولویت اول + جایگزین‌ها</span>
@@ -107,7 +107,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
           {wishlistCourseIds.length.toLocaleString('fa-IR')} درس انتخاب شده
         </span>
-        <button type="button" disabled={busy || !wishlistCourseIds.length} onClick={() => onStage('preferences')}
+        <button type="button" disabled={busy || !wishlistCourseIds.length} onClick={event => onStage('preferences', event.detail === 0)}
           className="dc-flow-next-button inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-xs font-black text-white disabled:opacity-50">
           مرحله بعد: اولویت استاد <ArrowLeft size={16} aria-hidden="true"/>
         </button>
