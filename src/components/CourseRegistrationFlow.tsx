@@ -27,6 +27,7 @@ interface Props {
   onApplySuggestedSchedule?: (ids: string[], previewRows?: CourseEligibilityResult[]) => Promise<boolean>;
   academicMaxUnits?: number | null;
   planBusy?: boolean;
+  planSaving?: boolean;
 }
 
 export function moveAlternative(list: readonly string[], id: string, direction: -1 | 1): string[] {
@@ -42,11 +43,13 @@ export function moveAlternative(list: readonly string[], id: string, direction: 
 export const CourseRegistrationFlow: React.FC<Props> = ({
   stage, onStage, curriculumId, profile, evaluations, recommendations, wishlistCourseIds,
   selectedOfferingIds, coursePriorities, offeringPriorities, onSaveWishlist, onPrimary,
-  onAddFallback, onRemoveFallback, onReorderAlternatives, onReorderCourses, onPreviewSuggestedSchedule, onApplySuggestedSchedule, academicMaxUnits, planBusy = false,
+  onAddFallback, onRemoveFallback, onReorderAlternatives, onReorderCourses, onPreviewSuggestedSchedule, onApplySuggestedSchedule, academicMaxUnits, planBusy = false, planSaving = false,
 }) => {
   const [savingSelection, setSavingSelection] = useState(false);
   const [expandedCourseId, setExpandedCourseId] = useState<string | null>(null);
-  const busy = savingSelection || planBusy;
+  const saving = savingSelection || planSaving;
+  // Verification failures still lock actions but are not an active save.
+  const busy = saving || planBusy;
   const courseHeaders = useRef(new Map<string, HTMLButtonElement>());
   const courseNames = new Map(recommendations.map(course => [course.courseId, course.courseName]));
   for (const row of evaluations) if (row.courseName) courseNames.set(row.courseId, row.courseName);
@@ -122,7 +125,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
           <ArrowRight size={16}/> ویرایش درس‌ها
         </button>
       </div>
-      {busy && <p role="status" aria-live="polite" className="rounded-xl bg-sky-50 p-3 text-xs text-sky-900 dark:bg-sky-950 dark:text-sky-200">در حال ذخیرهٔ تغییرات…</p>}
+      {saving && <p role="status" aria-live="polite" className="rounded-xl bg-sky-50 p-3 text-xs text-sky-900 dark:bg-sky-950 dark:text-sky-200">در حال ذخیرهٔ تغییرات…</p>}
       {unlisted.length > 0 && <p role="note" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
         گروه‌هایی از برنامهٔ قبلی خارج از درس‌های منتخب جدید وجود دارد. برای جلوگیری از حذف ناخواسته، باقی مانده‌اند؛ قبل از ثبت آن‌ها را بررسی کن.
       </p>}
