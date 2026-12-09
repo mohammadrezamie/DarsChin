@@ -82,7 +82,7 @@ export function observedGroupCreation(rows:unknown,target:GroupCreationTarget):O
  return {state:'unverified'};
 }
 
-export function groupMatchesCreatedPlan(group:DemandGroupSummary|undefined,groupId:string,target:GroupCreationTarget):group is DemandGroupSummary{
+export function groupMatchesCreatedPlan(group:DemandGroupSummary|undefined,groupId:string,target:Pick<PlanSaveFields,'title'|'cohorts'>):group is DemandGroupSummary{
  return !!group&&group.id===groupId&&group.title===target.title&&Array.isArray(group.surveys)&&
    group.surveys.length===target.cohorts.length&&group.surveys.every(s=>!!s)&&matchesDemandGroupRead(group,group)&&
    target.cohorts.every(cohort=>group.surveys.some(s=>s.entryYearId===cohort.entryYearId&&s.courseCount===cohort.courseIds.length));

@@ -7,7 +7,10 @@ import {observedGroupCreation,observedPlanRevision,groupMatchesCreatedPlan,first
 import {MAX_MULTI_COHORTS,type MultiCohortChoice,type MultiCohortPreflight,type MultiCohortDraft} from '../domain/demand-multi-cohort';
 
 type GroupTransition={previous:DemandGroupSummary;next:'OPEN'|'CLOSED'|'ARCHIVED'};
-type GroupRead={groupId:string;transition?:GroupTransition};
+type GroupRead={groupId:string}&(
+ |{plan:Pick<MultiCohortDraft,'title'|'cohorts'>;transition?:never}
+ |{transition:GroupTransition;plan?:never}
+);
 type PlanReplacement={kind:'new'}|{kind:'restore';id:string;revision:number};
 
 export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCreated}:{scope:DemandAudienceScope;termId:string;cohorts:ReturnType<typeof previewDemandAudience>['cohorts'];tracks?:{id:string;name:string}[];onCreated?:()=>void}){
@@ -146,7 +149,10 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   const response=await groupLookup.read(groupId,async signal=>{
    const r=await apiRequest<DemandGroupSummary>('/api/demand/multi-cohort-groups/'+encodeURIComponent(groupId),{signal});
    const group=r.success===true?r.data:undefined;
-   return !transition||matchesDemandGroupRead(transition.previous,group)?group:undefined;
+   const verified=transition
+    ?matchesDemandGroupRead(transition.previous,group)
+    :groupMatchesCreatedPlan(group,groupId,target.plan);
+   return verified?group:undefined;
   });
   if(!response)return;
   if(!response.group){
@@ -169,7 +175,7 @@ export function DemandMultiCohortPreflight({scope,termId,cohorts,tracks=[],onCre
   request.current?.abort();groupLookup.cancel();setGroupInfo(undefined);setFailedGroupRead(undefined);setUnconfirmedCreation(undefined);setUnconfirmedRevision(undefined);setUnconfirmedFirstSave(undefined);
   const groupId=draft.createdSurveyGroupId;
   setEditing({id:draft.id,revision:draft.revision??1,createdSurveyGroupId:groupId});setTitle(draft.title);setCourseQueries(new Map());const restored=draft.cohorts.map(c=>({...c,trackIds:c.trackIds??[]}));setSelected(restored);setSavedFingerprint(JSON.stringify([draft.title.trim(),restored]));setResult(undefined);
-  if(groupId)await readGroup({groupId});
+  if(groupId)await readGroup({groupId,plan:{title:draft.title,cohorts:restored}});
   else setSaveMessage('طرح بازیابی شد؛ برای استفاده دوباره اعتبارسنجی کنید.');
  };
  const replacePlan=(action:PlanReplacement)=>{
