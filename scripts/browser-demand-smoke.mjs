@@ -1225,6 +1225,15 @@ try{
   await groupReport.getByText('1403123457',{exact:true}).waitFor();
   await groupReport.getByText('1403123458',{exact:true}).waitFor();
   assert.equal(groupRosterPayload.data.uniqueStudentCount,2);
+  const sortControl=groupReport.getByRole('combobox',{name:'ترتیب دانشجویان'});
+  await sortControl.selectOption('courses-desc');
+  const groupSorted=await api(exporter.token,groupDetailPath,200,'POST',{page:1,sort:'courses-desc'});
+  assert.deepEqual(groupSorted.rows.map(row=>row.courses.length),[2,1]);
+  const sortedExport=await api(exporter.token,groupDetailPath+'/export',200,'POST',{page:1,sort:'courses-desc'});
+  assert.deepEqual(sortedExport.rows,groupSorted.rows);
+  await api(exporter.token,groupDetailPath,400,'POST',{page:1,sort:'invalid'});
+  await sortControl.selectOption('name');
+  await groupReportStatus.waitFor();
   await groupReport.getByRole('button',{name:/^ورودی .*سابقهٔ پاسخ$/}).first().waitFor();
   await groupReport.getByText('درس‌های درخواستی · ۲ درس',{exact:true}).waitFor();
   await groupReport.getByText('درس‌های درخواستی · ۱ درس',{exact:true}).waitFor();

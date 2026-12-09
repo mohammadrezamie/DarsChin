@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { apiRequest } from '../utils/api';
-import { participantCsv, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter, type DemandParticipantPage } from '../domain/demand-participants';
+import { participantCsv, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter, type DemandParticipantPage, type DemandParticipantSort } from '../domain/demand-participants';
 
 import {buildParticipantWorkbook,demandWorkbookMime} from '../domain/demand-workbook';
 
@@ -13,6 +13,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   const [cohort,setCohort]=useState('');
   const [track,setTrack]=useState('');
   const [page,setPage]=useState(1);
+  const [sort,setSort]=useState<DemandParticipantSort>('name');
   const [query,setQuery]=useState('');
   const [queryInput,setQueryInput]=useState('');
   const searchUnapplied=queryInput.trim()!==query;
@@ -28,16 +29,16 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   const [result,setResult]=useState<{key:string; data?:DemandParticipantPage&{uniqueStudentCount?:number}; error?:string}>();
   const reportId=groupId||surveyId;
   const reportBase=groupId?'/api/demand/multi-cohort-groups/'+encodeURIComponent(groupId):'/api/demand/surveys/'+encodeURIComponent(surveyId);
-  const requestKey=JSON.stringify([reportId,cohort,track,query,course,graduation,responseState,includeAnswers,page,rev]);
+  const requestKey=JSON.stringify([reportId,cohort,track,query,course,graduation,responseState,includeAnswers,sort,page,rev]);
   const active=useRef<string|null>(null);
   active.current=open?requestKey:null;
   const trigger=useRef<HTMLButtonElement>(null);
   const panel=useRef<HTMLElement>(null);
 
-  useEffect(()=>{if(shortcut){setOpen(true);setCourse(shortcut.id);setQuery('');setQueryInput('');setCohort('');setTrack('');setGraduation('');setResponseState('');setIncludeAnswers(false);setPage(1);}},[shortcut]);
+  useEffect(()=>{if(shortcut){setOpen(true);setCourse(shortcut.id);setQuery('');setQueryInput('');setCohort('');setTrack('');setGraduation('');setResponseState('');setIncludeAnswers(false);setSort('name');setPage(1);}},[shortcut]);
   useEffect(()=>()=>{exportRequest.current?.abort();},[]);
   useLayoutEffect(()=>{exportRequest.current?.abort();setExporting(false);setExportError('');},[requestKey,open,searchUnapplied]);
-  const makeFilter=():DemandParticipantFilter=>({page,cohort:cohort||undefined,track:track.startsWith('track:')?track.slice(6):undefined,trackState:track==='undeclared'?'undeclared':undefined,query:query.trim()||undefined,course:course||undefined,graduation:graduation||undefined,responseState:responseState||undefined});
+  const makeFilter=():DemandParticipantFilter=>({page,sort,cohort:cohort||undefined,track:track.startsWith('track:')?track.slice(6):undefined,trackState:track==='undeclared'?'undeclared':undefined,query:query.trim()||undefined,course:course||undefined,graduation:graduation||undefined,responseState:responseState||undefined});
   useEffect(()=>{
     if(!open)return;
     const controller=new AbortController();
@@ -58,7 +59,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   useEffect(()=>{ if(open)panel.current?.focus(); },[open]);
 
   const close=()=>{
-    active.current=null;exportRequest.current?.abort();setQuery('');setQueryInput('');setCourse('');setGraduation('');setResponseState('');setIncludeAnswers(false);
+    active.current=null;exportRequest.current?.abort();setQuery('');setQueryInput('');setCourse('');setGraduation('');setResponseState('');setIncludeAnswers(false);setSort('name');
     setOpen(false);setCohort('');setTrack('');setPage(1);setOptions(undefined);setResult(undefined);
     trigger.current?.focus();
   };
@@ -89,10 +90,11 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
         <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();setQuery(queryInput.trim());setPage(1);}}><label className="grid gap-1 text-sm">نام یا شماره دانشجویی<input className={control} type="search" maxLength={120} value={queryInput} onChange={e=>setQueryInput(e.target.value)}/></label><button type="submit" className={control}>جست‌وجو</button></form>
         <label className="grid gap-1 text-sm">درس درخواستی<select className={control} value={course} onChange={e=>{setCourse(e.target.value);setPage(1);}}><option value="">همه دروس</option>{courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="grid gap-1 text-sm">وضعیت پاسخ<select className={control} value={responseState} onChange={e=>{setResponseState(e.target.value as typeof responseState);setPage(1);}}><option value="">همهٔ پاسخ‌های ثبت‌شده</option><option value="with-courses">با درس درخواستی معتبر</option><option value="without-courses">بدون درس درخواستی معتبر</option></select></label>
+        <label className="grid gap-1 text-sm">ترتیب دانشجویان<select className={control} value={sort} onChange={e=>{setSort(e.target.value as DemandParticipantSort);setPage(1);}}><option value="name">نام دانشجو</option><option value="courses-desc">بیشترین دروس درخواستی</option><option value="recent">جدیدترین پاسخ</option></select></label>
         <label className="grid gap-1 text-sm">ترم آخر<select className={control} value={graduation} onChange={e=>{setGraduation(e.target.value as typeof graduation);setPage(1);}}><option value="">همه</option><option value="YES">بله</option><option value="NO">خیر</option><option value="UNKNOWN">نامشخص</option></select></label>
       </div>
       <p className="text-xs text-slate-600 dark:text-slate-300">این فیلتر فقط پاسخ‌های ثبت‌شده را بررسی می‌کند؛ دانشجویان بدون پاسخ در این گزارش شمارش نمی‌شوند.</p>
-      <button type="button" className={control} onClick={()=>{setQuery('');setQueryInput('');setCohort('');setTrack('');setCourse('');setGraduation('');setResponseState('');setIncludeAnswers(false);setPage(1);}}>پاک‌کردن همهٔ فیلترها</button>
+      <button type="button" className={control} onClick={()=>{setQuery('');setQueryInput('');setCohort('');setTrack('');setCourse('');setGraduation('');setResponseState('');setIncludeAnswers(false);setSort('name');setPage(1);}}>پاک‌کردن همهٔ فیلترها</button>
       {options&&<div className="flex flex-wrap gap-3">
         <div className="grid gap-1 text-sm"><label htmlFor={filterId+'-cohort'}>ورودی</label>
           <select id={filterId+'-cohort'} className={control} value={cohort} onChange={e=>{setCohort(e.target.value);setTrack('');setPage(1);}}>
