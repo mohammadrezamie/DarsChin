@@ -106,7 +106,23 @@ try{
         if(url.origin===origin&&url.pathname.endsWith('.js'))assets.add(path.basename(url.pathname));
       });
       view.on('pageerror',error=>report.pageErrors.push(error.message));
-      await view.goto(base+'#/demo/'+role.toLowerCase(),{waitUntil:'domcontentloaded'});
+      // Hold the real role entry long enough to inspect the cold loading state.
+      let finishLoading;
+      const resume = new Promise(resolve=>{finishLoading=resolve;});
+      await view.route(new RegExp('/'+role+'DemoWorkspace-[^/]+\\.js$'),async route=>{
+        await resume;
+        await route.fallback();
+      });
+      try{
+        await view.goto(base+'#/demo/'+role.toLowerCase(),{waitUntil:'commit'});
+        const loading=view.getByRole('status').filter({hasText:'در حال آماده‌سازی فضای درس‌چین…'});
+        await visible(loading,role+' cold demo exposes a loading status');
+        const footerTop=await view.locator('footer').evaluate(el=>el.getBoundingClientRect().top);
+        assert(footerTop>=viewport.height-1,role+' loading state must keep the footer below the viewport');
+        report.checks.push(role+' cold loading keeps the footer below the fold');
+      }finally{
+        finishLoading();
+      }
       await visible(view.getByText('دموی پایلوت برق علوم و تحقیقات — '+label,{exact:true}),role+' cold demo');
       const other=role==='Student'?'Admin':'Student';
       assert([...assets].some(file=>file.startsWith(role+'Dashboard-')),role+' dashboard module must load');
