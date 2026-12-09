@@ -1,3 +1,4 @@
+import { validateDemandAnswers } from './demand-form';
 import { reportableDemandResponses } from './demand-report-scope';
 import type { DemandResponse, DemandSurvey } from '../types';
 
@@ -10,6 +11,7 @@ export type DemandParticipantFilter = {
   course?: string;
   graduation?: 'YES'|'NO'|'UNKNOWN';
   responseState?: 'with-courses'|'without-courses';
+  includeAnswers?: boolean;
 };
 
 type CatalogLabels = {
@@ -32,6 +34,17 @@ const matchesResponseState=(survey:DemandSurvey,response:DemandResponse,state:De
 
 function academicScope(survey:DemandSurvey,catalog:CatalogLabels):{majorLabel?:string;degreeLabel?:string}{
   return {majorLabel:catalog.majors?.get(survey.majorId),degreeLabel:catalog.degrees?.get(survey.degreeLevelId)};
+}
+
+function privateAnswers(survey:DemandSurvey,response:DemandResponse,include:boolean|undefined,allRows:boolean):{questionAnswers?:{title:string;values:string[]}[];questionAnswersUnavailable?:boolean}{
+  if(!include||allRows)return {};
+  const questions=survey.questions||[];
+  const parsed=validateDemandAnswers(questions,response.answers);
+  if(!parsed.ok)return {questionAnswersUnavailable:true};
+  return {questionAnswers:questions.flatMap(q=>{
+    const value=Object.prototype.hasOwnProperty.call(parsed.answers,q.id)?parsed.answers[q.id]:undefined;
+    return value===undefined?[]:[{title:q.title,values:Array.isArray(value)?[...value]:[value]}];
+  })};
 }
 
 export function demandParticipants(
@@ -75,6 +88,7 @@ export function demandParticipants(
     const declaredTrackId = trackOf(r);
     return {
       ...academicScope(survey,catalog),
+      ...privateAnswers(survey,r,filter.includeAnswers,allRows),
       studentName: r.snapshot.studentName,
       studentNumber: r.studentNumber,
       cohortId: r.snapshot.entryYearId,
@@ -137,7 +151,7 @@ export function demandGroupParticipants(
   const rows=(allRows?relevant.slice(0,DEMAND_PARTICIPANT_EXPORT_MAX+1):relevant.slice(offset,offset+DEMAND_PARTICIPANT_PAGE_SIZE))
     .map(({survey,response})=>{
       const declaredTrackId=trackOf(response),permitted=new Set(survey.courseIds);
-      return {...academicScope(survey,catalog),studentName:response.snapshot.studentName,studentNumber:response.studentNumber,
+      return {...academicScope(survey,catalog),...privateAnswers(survey,response,filter.includeAnswers,allRows),studentName:response.snapshot.studentName,studentNumber:response.studentNumber,
         cohortId:response.snapshot.entryYearId,cohortLabel:catalog.cohorts.get(response.snapshot.entryYearId)??response.snapshot.entryYearId,
         declaredTrackId,declaredTrackLabel:declaredTrackId?catalog.tracks.get(declaredTrackId)??declaredTrackId:null,
         anticipatedGraduation:response.anticipatedGraduation,updatedAt:response.updatedAt,

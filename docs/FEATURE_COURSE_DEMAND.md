@@ -224,6 +224,10 @@ Managers can expand a single read-only view of the selected courses, track scope
 
 If a read-only check after saving confirms a newer conflicting revision, the manager sees the saved title and revision without replacing their current inputs. Opening that revision uses the existing discard confirmation. Cancel preserves the current inputs, while accepting only reopens the saved snapshot for validation; neither action saves a plan or creates a group. An unavailable or malformed read still offers read-only verification and does not claim that a conflict exists.
 
+### Opt-in private question details
+
+The paginated private roster accepts `includeAnswers: true` only for an explicitly requested detail view. Responses are validated against the matching form before projection; unvalidated historical answers are withheld. Default lists and course-roster exports omit these values. The existing private report authorization and audit-save gate apply unchanged, and the synthetic demo follows the same projection. Raw custom-answer exports remain separate.
+
 ### Academic scope and workbook counts
 
 Private participant rows resolve the major and degree labels from the authorized form's academic scope, never from a student's current profile. Missing catalog labels are displayed as unknown. CSV and XLSX include these labels. Private workbook metadata distinguishes response rows from unique accounts, with a unique count supplied by the group report rather than inferred from names or student numbers.

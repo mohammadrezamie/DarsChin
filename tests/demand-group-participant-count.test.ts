@@ -80,3 +80,24 @@ describe('registered response-state filters',()=>{
     expect(demandGroupParticipants([first,second],data,catalog,{page:1,responseState:'without-courses',course:'course-a'}).total).toBe(0);
   });
 });
+
+describe('opt-in private question details',()=>{
+  const form:DemandSurvey={...first,questions:[{id:'choice',kind:'single_choice',title:'Schedule',required:false,options:['Day','Night']},{id:'note',kind:'short_text',title:'Note',required:false,visibleWhen:{questionId:'choice',equals:'Night'}}]};
+  const record={...response('detail','student',form),answers:{choice:'Night',note:'Synthetic private text'}};
+  it('omits answers by default and from all-row exports even when requested',()=>{
+    expect(demandParticipants(form,[record],catalog,{page:1}).rows[0]).not.toHaveProperty('questionAnswers');
+    expect(demandParticipants(form,[record],catalog,{page:1,includeAnswers:true},true).rows[0]).not.toHaveProperty('questionAnswers');
+  });
+  it('uses only validated answers in the matching historical form',()=>{
+    const result=demandGroupParticipants([form,second],[record],catalog,{page:1,includeAnswers:true});
+    expect(result.rows[0].questionAnswers).toEqual([{title:'Schedule',values:['Night']},{title:'Note',values:['Synthetic private text']}]);
+    expect(result.rows[0]).not.toHaveProperty('userId');
+  });
+  it('does not disclose invalid hidden or foreign historical answers',()=>{
+    for(const answers of [{choice:'Day',note:'Hidden secret'},{choice:'Night',foreign:'Foreign secret'}]){
+      const result=demandParticipants(form,[{...record,answers}],catalog,{page:1,includeAnswers:true});
+      expect(result.rows[0].questionAnswersUnavailable).toBe(true);
+      expect(JSON.stringify(result)).not.toContain('secret');
+    }
+  });
+});
