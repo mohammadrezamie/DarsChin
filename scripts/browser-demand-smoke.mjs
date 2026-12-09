@@ -412,6 +412,41 @@ try{
   stage='saved schedule survives an unavailable post-write analysis';
   await api(first.token,'/api/student/journey',200,'PUT',{step:6});
   await api(first.token,'/api/student/plan',200,'PUT',{selectedOfferingIds:[plannerOfferingId]});
+  stage='bulk code copy is a manual handoff and never writes the plan';
+  const bulkEvalPattern='**/api/eligibility/evaluate';
+  const bulkEvalRoute=async route=>{
+    const response=await route.fetch();
+    assert.equal(response.status(),200);
+    const payload=await response.json();
+    const row=payload.data.report.results.find(item=>item.offeringId===plannerOfferingId);
+    assert(row);
+    row.rawCourseCode='410100';
+    await route.fulfill({response,json:payload});
+  };
+  await first.page.route(bulkEvalPattern,bulkEvalRoute);
+  const countBulkWrites=[];
+  const bulkWriteObserver=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/student/plan')&&request.method()!=='GET')countBulkWrites.push(request.method());
+  };
+  first.page.on('request',bulkWriteObserver);
+  try{
+    await first.page.goto(origin+'/dashboard?tab=offerings');
+    await first.page.evaluate(()=>{
+      Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:async text=>{window.qaBulkCopy=text;}});
+    });
+    const copyGroups=first.page.getByRole('button',{name:'کپی کد گروه‌های انتخاب‌شده',exact:true});
+    await copyGroups.getByText('کپی کد گروه‌ها (1)',{exact:true}).waitFor();
+    await copyGroups.click();
+    await first.page.getByText('کد گروه‌ها کپی شد؛ ثبت نهایی را در سامانهٔ رسمی دانشگاه بررسی کن.',{exact:true}).waitFor();
+    assert.equal(await first.page.evaluate(()=>window.qaBulkCopy),'410100_QA-PLAN');
+    assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,[plannerOfferingId]);
+    assert.deepEqual(countBulkWrites,[]);
+  }finally{
+    await first.page.unroute(bulkEvalPattern,bulkEvalRoute);
+    first.page.off('request',bulkWriteObserver);
+  }
+  pass('Bulk copy uses the selected source codes and leaves the saved plan unchanged');
+  stage='saved schedule survives an unavailable post-write analysis';
   await first.page.goto(origin+'/dashboard?tab=offerings');
   await first.page.getByRole('heading',{name:plannerCourseName,exact:true}).waitFor();
   const removeOffering=first.page.getByRole('button',{name:'حذف از برنامه',exact:true});

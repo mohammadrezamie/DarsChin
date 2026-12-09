@@ -188,10 +188,16 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
     }
   };
 
-  const selectedOfferingsList = evaluations.filter((e) => selectedOfferingIds.includes(e.offeringId));
-  const selectedCodes = selectedOfferingsList.map(offeringCopyCode);
+  const selectedIds = new Set(selectedOfferingIds);
+  const selectedById = new Map<string, string | null>();
+  for (const offering of evaluations) {
+    if (!selectedIds.has(offering.offeringId)) continue;
+    // A duplicated result cannot prove which code belongs to the saved group.
+    selectedById.set(offering.offeringId, selectedById.has(offering.offeringId) ? null : offeringCopyCode(offering));
+  }
+  const selectedCodes = selectedOfferingIds.map(id => selectedById.get(id));
   const canCopySelected = selectedCodes.length > 0 &&
-    selectedCodes.length === selectedOfferingIds.length && selectedCodes.every(Boolean);
+    selectedIds.size === selectedOfferingIds.length && selectedCodes.every(Boolean);
   const bulkCode = canCopySelected ? selectedCodes.join('\n') : '';
   const activeNotice = copyNotice && (copyNotice.offeringId === null
     ? copyNotice.codes === bulkCode
@@ -240,7 +246,7 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
             />
           </div>
 
-          {/* Educationalyar Copy & Category Dropdown */}
+          {/* Group code copy and category filter */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <select
               id="selectOfferingsCategoryFilter"
@@ -266,16 +272,16 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
                 className="flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white rounded-xl shadow-xs transition-all shrink-0 disabled:opacity-50"
               >
                 <Copy className="w-3.5 h-3.5" />
-                <span>کپی برای آموزشیار ({selectedOfferingIds.length})</span>
+                <span>کپی کد گروه‌ها ({selectedOfferingIds.length})</span>
               </button>
             )}
           </div>
           {selectedOfferingIds.length > 0 && !canCopySelected && (
-            <p className="text-xs text-slate-600 dark:text-slate-300">کد ارائهٔ بعضی گروه‌های انتخاب‌شده در دسترس نیست.</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">کد بعضی گروه‌های انتخاب‌شده موجود نیست یا چند نتیجه برای یک گروه وجود دارد. گروه‌ها را دوباره بررسی کن.</p>
           )}
           <p role="status" className="text-xs text-slate-600 dark:text-slate-300">
             {activeNotice && (activeNotice.copied
-              ? 'کد گروه‌ها کپی شد.'
+              ? 'کد گروه‌ها کپی شد؛ ثبت نهایی را در سامانهٔ رسمی دانشگاه بررسی کن.'
               : 'کپی خودکار ممکن نیست؛ کد زیر را دستی کپی کن.')}
           </p>
           {activeNotice && !activeNotice.copied && (
