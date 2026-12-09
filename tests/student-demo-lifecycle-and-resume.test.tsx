@@ -18,8 +18,8 @@ describe('موقت‌بودن دمو و بازیابی تجربهٔ دانشجو
     const html = renderToStaticMarkup(<StudentWishlistBuilder curriculumId={null}
       wishlistCourseIds={[]} evaluations={[]} recommendations={[]}
       onSave={async () => true} courseFirst />);
-    expect(html).toContain('اول درس‌هایت را انتخاب کن');
-    expect(html).toContain('فقط اسم درس‌های موردنظرت را انتخاب کن');
+    expect(html).toContain('انتخاب درس و پیشنهاد هوشمند');
+    expect(html).toContain('درس‌ها را یک بار انتخاب کن');
     expect(html).not.toContain('حتی ۴۰ واحد');
   });
   it('بازکردن مجدد پنل مرحله را بازیابی می‌کند و ذخیرهٔ استاد آن را ناخواسته بازنشانی نمی‌کند', () => {

@@ -1,7 +1,7 @@
 import {workspaceTone} from '../domain/workspace-tone';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, CalendarDays, Layers3, MoreHorizontal, Sparkles, MessageCircle, Zap } from 'lucide-react';
+import { BookOpen, CalendarDays, Layers3, MoreHorizontal, MessageCircle, Zap } from 'lucide-react';
 
 export type StudentDestination = 'offerings' | 'schedule' | 'registration' | 'recommendations' | 'wishlist' | 'passed' | 'demand' | 'support';
 
@@ -12,7 +12,6 @@ const PRIMARY = [
 ] as const;
 
 const SECONDARY = [
-  { id: 'recommendations', label: 'پیشنهادهای هوشمند', detail: 'بررسی پیشنهادهای قابل انتخاب', icon: Sparkles },
 
   { id: 'passed', label: 'دروس پاس‌شده', detail: 'ثبت و مرور سوابق تحصیلی', icon: BookOpen },
   { id: 'demand', label: 'نیازسنجی ترم آینده', detail: 'فرم‌های قابل پاسخ و سوابق ثبت‌شده', icon: Layers3 },

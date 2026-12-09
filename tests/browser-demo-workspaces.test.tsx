@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { browserDemoRequest, resetBrowserDemo } from '../src/demo/mock-api';
-import { DemoWorkspace } from '../src/pages/DemoWorkspace';
+import { StudentDemoWorkspace } from '../src/pages/StudentDemoWorkspace';
+import { AdminDemoWorkspace } from '../src/pages/AdminDemoWorkspace';
 import { apiRequest } from '../src/utils/api';
 
 beforeEach(() => resetBrowserDemo());
@@ -54,8 +55,8 @@ describe('isolated browser demo API', () => {
   });
 
   it('shows distinct roles and the prominent fake-data notice on actual dashboards', () => {
-    const student = renderToStaticMarkup(<MemoryRouter><DemoWorkspace role="student" /></MemoryRouter>);
-    const admin = renderToStaticMarkup(<MemoryRouter><DemoWorkspace role="admin" /></MemoryRouter>);
+    const student = renderToStaticMarkup(<MemoryRouter><StudentDemoWorkspace /></MemoryRouter>);
+    const admin = renderToStaticMarkup(<MemoryRouter><AdminDemoWorkspace /></MemoryRouter>);
     expect(student).toContain('محیط آزمایشیِ بدون حساب واقعی');
     expect(admin).toContain('پنل مدیر');
     expect(student).toContain('دانشجوی آزمایشی');
