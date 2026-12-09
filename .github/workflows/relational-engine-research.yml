@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - scripts/research-relational-compare.py
+      - scripts/research-relational-concurrency.py
       - .github/workflows/relational-engine-research.yml
   workflow_dispatch:
 
@@ -13,7 +14,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -39,3 +40,6 @@ jobs:
       - name: Verify identical workloads and report latency
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-compare.py --postgres
+      - name: Compare concurrent transactions and verify every audit record
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres
