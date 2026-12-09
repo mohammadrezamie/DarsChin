@@ -1,68 +1,68 @@
-# امنیت و روند تطبیق واردات آموزشیار با چارت درس‌چین
+# Historical review of Educationalyar imports against the DarsChin curriculum
 
-> وضعیت توسعه روی `main` — ۲۰۲۶/۱۰/۲۵. داده‌های آموزشی و اساتید نمونه ساختگی هستند؛ این سند تأیید صحت اطلاعات دانشگاه آزاد یا انتشار عمومی نیست.
+> Development checkpoint on `main`, October 25, 2026. Sample academic records and instructors were synthetic. This document does not verify Islamic Azad University data or a public release. For current context, see the [documentation guide](START_HERE.md); this is not evidence of a Me'yar integration. The product direction is Me'yar, but live direct access is unverified. Keep the import contract independent of a provider. Follow [readiness issue #159](https://github.com/mohammadrezamie/DarsChin/issues/159) for current evidence.
 
-## تمایز سه نوع داده
+## Distinguish three kinds of records
 
-- **چارت تأییدشده**: برای یک دانشگاه/واحد، مقطع، رشته، سال ورود، نسخه مصوبه و گرایش مجاز. این موجودیت به‌خودی‌خود به معنی ارائه‌شدن درس در یک ترم نیست.
-- **کاتالوگ دروس و شناسه‌های معتبر**: کد فعلی، کدهای قدیمی/معادلِ تأییدشده، شناسه داخلی و نام رسمی درس، زیر نظارت مدیر.
-- **پیشنهاد ارائه استخراج‌شده از آموزشیار**: فایل دانشجو/افزونه شامل نام، کد، شماره گروه، استاد، ساعت و ظرفیت. تا قبل از تأیید نباید به موجودیت قطعی «گروه ارائه‌شده» تبدیل شود.
+- **Approved curriculum:** Applies to a particular university/campus, degree, major, cohort, approved revision and allowed track. A curriculum alone does not establish that a course is offered in a given term.
+- **Catalog and accepted identifiers:** Administrator-maintained current codes, approved earlier/equivalent codes, internal identifiers and official course names.
+- **Candidate Educationalyar offering:** A student or extension file may provide name, code, group, instructor, time and capacity. It remains a proposal until confirmed; do not treat it as a published offering.
 
-## فرآیند واردکردن فایل
+## Import path at the checkpoint
 
-1. مرورگر JSON ساختاریافته افزونه یا CSV/TSV را به `POST /api/imports/process` می‌فرستد. سازگاری قرارداد با شیء JSON، فهرست یا رشته در `server/schemas/imports.ts` پیش‌بینی شده است. حجم بدنه در Express محدود است.
-2. شناسه دانشجو/مدیر از توکن احراز هویت گرفته می‌شود، نه از متن فایل. برای دانشجو، واحد و نیمسال باید با پرونده خودش سازگار باشد.
-3. فقط **کد درسی یکتا** در فهرست شناسه‌های معتبر + عنوان معادل استانداردشده اجازه تطبیق اولیه می‌دهد. **کد جایگزینی که برای سال ورود، رشته یا گرایش مشخص تعریف شده است، بدون احراز همان بافت آموزشی خودکار اعمال نمی‌شود** و نیازمند بازبینی انسانی است. اگر کد یافت نشود، دو درس یک کد مشترک داشته باشند، عنوان با کد نخواند، یا فقط نام مشابه وجود داشته باشد، نتیجه `NEEDS_REVIEW` است.
-4. گروه، استاد، روز، ساعت شروع/پایان و ظرفیت باید از **منبع واقعی همان رکورد** آمده باشند. در CSV/TSV دارای سربرگ، ستون‌های «نام درس» و «نام استاد» مستقل تفسیر می‌شوند؛ ساعات ثبت‌شده به‌شکل `۰۹:۰۰ - ۱۱:۰۰` و ظرفیت با ارقام فارسی خوانده می‌شوند، اما مقدار خالی خودکار ساخته نمی‌شود. اگر ناقص/نامعتبر باشند، گروه ایجاد نمی‌شود؛ سامانه دیگر «شنبه ۸–۱۰»، «ظرفیت ۳۵» یا «استاد گروه» را از حدس ایجاد نمی‌کند.
-5. ظرفیت باقیمانده اختیاری است؛ در صورت فقدان، `enrolledCountKnown: false` نگهداری می‌شود و UI «ظرفیت باقیمانده: نامشخص» را نشان می‌دهد. مقدار ۰ داخلی هرگز ادعای «هیچ کس ثبت‌نام نکرده» نیست.
-6. با ثبت پرونده Import، تنها `ImportBatch` و `ImportRecord` در دیتابیس ذخیره می‌شوند و `requiresReview: true` برمی‌گردد. `createdOfferingsCount: 0` است؛ **هیچ `CourseOffering` در این API منتشر نمی‌شود**.
-7. **محیط مرورگری دمو هنوز روی شاخه اصلی منتشر نشده است.** شبیه‌ساز ایزولهٔ واردات داخل PR جداگانه نگهداری می‌شود؛ تا وقتی در `main` یکپارچه و تست نشده، وجود مسیر `/demo/student` نباید فرض شود.
+1. The browser sends the extension's structured JSON or CSV/TSV to `POST /api/imports/process`. The contract in `server/schemas/imports.ts` accounts for a JSON object, list or string. Express limits the request body.
+2. Determine student or administrator identity from the authentication token, not file contents. A student's campus and term must match their profile.
+3. A unique accepted course code and a matching standardized title are required for an initial match. An alternate code restricted by year of entry, major or track cannot be used automatically unless that context is established; otherwise it requires human review. Unknown, shared or missing codes, contradictions and title-only matches result in `NEEDS_REVIEW`.
+4. Group, instructor, weekday, start/end time and capacity must come from the source record. A headered CSV/TSV distinguishes course-name and instructor-name columns, and accepts times such as `۰۹:۰۰ - ۱۱:۰۰` (09:00–11:00) and capacities written with Persian digits. Blanks are not filled. If required information is absent or invalid, no group is created by guessing values such as Saturday from 08:00 to 10:00, a capacity of 35, or a generic department instructor.
+5. Remaining capacity is optional. When it is unknown, store `enrolledCountKnown: false` and show that the remaining capacity is unknown. An internal zero does not establish that nobody enrolled.
+6. Only `ImportBatch` and `ImportRecord` are stored by this endpoint. It returns `requiresReview: true` and `createdOfferingsCount: 0`. It publishes no `CourseOffering`.
+7. The isolated browser import demo was still on a separate PR at this checkpoint. Do not use the historical branch as evidence that `/demo/student` was already integrated and verified on main.
 
-## طرح آینده صف مدیر (انتشار هنوز غیرفعال است)
+## Manager review roadmap: publication was disabled at the checkpoint
 
-- بررسی شناسه، سال ورود، برنامه مصوب و گرایش؛ مقایسه شناسه‌های جایگزین و متن خام از منظر کیفیت منبع.
-- **تصمیم نگاشت کاتالوگ در کد main پیاده‌سازی شده است:** مدیر دارای مجوز `offering.manage` می‌تواند برای هر ردیف، `CONFIRM_MATCH` با شناسه درس موجود یا `REJECT_MATCH` را همراه دلیل حداقل ۱۰ نویسه‌ای ثبت کند. تصمیم با شناسه مدیر، تاریخ و Audit Log ذخیره می‌شود؛ این اقدام **هرگز تأیید گروه، ساعت، ظرفیت یا انتشار درس نیست**. تصمیماتی مانند بررسی ظرفیت و انتشار همچنان مستقل و غیرفعال‌اند.
-- تطبیق شناسه پایدار گروه در چارچوب `termId + campusId + courseId + groupCode` به‌علاوه شناسه معتبر ارائه منبع؛ اگر شناسه پایدار قابل اثبات نیست، درخواست بررسی.
-- انتشار باید دارای `audit log`، شماره نسخه، زمان و امکان توقف/برگرداندن باشد؛ هرگز با شناسه تصادفی جدید در هر ورود، گروه تکراری نسازد.
-- فایل یک دانشجو هرگز به تنهایی مرجع حقیقت عمومی برای همه دانشجویان نیست. تأیید گروه آموزشی یا منبع معتبر و مجوز لازم است.
-- نباید غیبت در یک snapshot را مساوی لغو ارائه دانست؛ داده منبع ممکن است ناقص باشد. هماهنگی با `server/sync/reconciliation.ts` الزامی است.
-- به جای ذخیره JSON خام نامحدود، فقط فیلدهای لازم برای بازبینی و گزارش خطا ذخیره شوند. سیاست نگهداری و حذف رکوردها پیش از کار با داده واقعی باید تعیین شود.
+- Verify identifiers, entry cohort, approved curriculum and track. Compare alternate identifiers and raw source text when assessing evidence quality.
+- **Catalog mapping was already implemented on main:** an administrator with `offering.manage` could record `CONFIRM_MATCH` with an existing course ID or `REJECT_MATCH` and a reason of at least ten characters. The administrator identity, date and audit entry were stored. This does not confirm the offering, time or capacity and does not publish it. Capacity review and publication were separate and inactive.
+- Reconcile stable offering identifiers within `termId + campusId + courseId + groupCode` and the verified source offering identifier. If stable identity cannot be established, require review.
+- Publication should have an `audit log`, revision, timestamp and a way to suspend or roll it back. Do not create duplicates by assigning a new random identifier on every import.
+- One student's file is not a general source of truth for all students. Require departmental or reliable source verification and appropriate authorization.
+- Do not infer cancellation merely because a group is absent from one snapshot. Align with `server/sync/reconciliation.ts` because source records can be incomplete.
+- Persist only the fields needed for review and diagnostics, not unlimited raw JSON. Define retention and deletion before handling real data.
 
-## کنترل‌های پایداری و امنیت ورودی‌ها در main
+## Stability and input controls recorded on main
 
-- در `POST /api/sync/jobs`، دانشجو تنها می‌تواند برای واحد دانشگاهی و نیمسال فعلیِ پروندهٔ خود همگام‌سازی ایجاد کند. شناسهٔ معتبرِ یک نیمسال دیگر به‌تنهایی مجوز نیست؛ مدیرانِ دارای مجوز مناسب از این محدودیت خاص مستثنا هستند.
-- شناسه‌های معادل محدود به سال ورود/رشته/گرایش و دروس غیرفعال بدون تأیید معتبر، تطبیق قطعی نمی‌شوند.
-- فایل‌های داده قدیمی و پشتیبان‌هایی که آرایهٔ `importBatches` یا `importRecords` ندارند، در زمان خواندن یا بازگرداندن پشتیبان با آرایهٔ خالی سازگار می‌شوند. داده‌های بررسی موجود بازنویسی یا پاک نمی‌شوند.
-- در تکرار درخواست نهایی Sync، سامانه اثرانگشت SHA-256 همان بخش نهایی را بررسی می‌کند؛ داده متفاوت درخواست جدید محسوب نشده و با `409` رد می‌شود.
-- خروجی افزونه تعداد افراد ثبت‌نام‌شدهٔ معتبر نمی‌دهد؛ `enrolledCountKnown: false` باید تا نمایش دانشجو حفظ شود و ظرفیت خالی نباید حدس زده شود.
-- تاریخچهٔ بسته‌ها و جزئیات ثبت‌شده در API، مقدار قدیمی `rawJson` را به مرورگر برنمی‌گردانند و با سرآیند `Cache-Control: private, no-store` عرضه می‌شوند. این کار دادهٔ موجود روی دیسک را حذف نمی‌کند؛ برنامهٔ حذف امن سوابق و سیاست ماندگاری باید جداگانه بررسی شود.
-- تست‌های این کنترل‌ها در `tests/sync-review-staging.test.ts`، `tests/import-staging-security.test.ts`، `tests/sync-reconciliation.test.ts` و `tests/legacy-review-migration.test.ts` ثبت شده‌اند؛ **صرف ثبت تست مساوی اجرای موفق آنها نیست**.
-- رکوردهای Sync که پیش از دریافت بخش نهایی نیمه‌کاره مانده‌اند، هنوز سیاست پاکسازی خودکار زمان‌دار ندارند. استقرار چندنمونه‌ای نیز به پایگاه دادهٔ تراکنشی مستقل نیاز دارد.
+- On `POST /api/sync/jobs`, students can start a sync only for the campus and current term in their profile. A valid identifier for another term is not itself authorization. Appropriately authorized administrators are not subject to that particular student restriction.
+- Restricted equivalent identifiers and inactive courses are not treated as confirmed matches without valid approval.
+- Reading or restoring older data without `importBatches` or `importRecords` supplies empty arrays. Existing review records are not overwritten or removed.
+- Replaying the final sync chunk checks its SHA-256 fingerprint. A different chunk is rejected with `409`, not accepted as a fresh request.
+- The extension output does not establish a valid enrollment count. Preserve `enrolledCountKnown: false` through the student display and do not guess missing capacity.
+- Batch history and record detail do not return legacy `rawJson` to the browser. The API sets `Cache-Control: private, no-store`. This does not remove existing material from disk; safe deletion and retention require separate decisions.
+- The checkpoint listed tests in `tests/sync-review-staging.test.ts`, `tests/import-staging-security.test.ts`, `tests/sync-reconciliation.test.ts` and `tests/legacy-review-migration.test.ts`. The presence of tests was not proof they had passed.
+- Incomplete syncs that never receive their final chunk lacked timed automatic cleanup. Multi-instance deployment required a separate transactional database.
 
-## وضعیت صادقانه قابلیت‌ها
+## Historical implementation status
 
-| جریان | وضعیت |
+| Flow | Evidence at this checkpoint |
 | --- | --- |
-| اعتبارسنجی و پیشنهاد تطبیق با ردیف بررسی دستی | ثبت‌شده روی main، در انتظار تست و اعتبارسنجی |
-| نمایش بسته‌ها و جزئیات برای مدیر در موبایل | ثبت‌شده روی main، در انتظار تست و اعتبارسنجی |
-| ذخیره پیشنهادها بدون تغییر در بانک اصلی | ثبت‌شده روی main، در انتظار تست و اعتبارسنجی |
-| تأیید/رد نگاشت شناسه درس با دلیل و ثبت حسابرسی | ثبت‌شده در API اصلی؛ **بدون انتشار گروه** (دموی ایزوله هنوز در PR جداست) |
-| انتشار بعد از تأیید انسانی | **هنوز پیاده‌سازی نشده؛ عمداً غیر‌فعال** |
-| نگاشت قطعی استاد به شناسه یکتا | **هنوز پیاده‌سازی نشده** |
-| هماهنگی کامل Extension با نسخه‌های متغیر آموزشیار | **نیازمند تست روی خروجی معتبر** |
-| اتصال Vercel به API و دیتابیس پایدار | **انجام نشده** |
+| Validate records and suggest initial mappings with a manual review row | Committed to main; test and validation still pending. |
+| Show batches and record details to a manager on mobile | Committed to main; test and validation still pending. |
+| Store proposals without writing to the primary offering catalog | Committed to main; test and validation still pending. |
+| Confirm or reject a course mapping with a reason and audit record | In the main API, without offering publication; isolated demo still in a separate PR. |
+| Publish after human review | Not implemented and intentionally disabled. |
+| Definitively link an instructor to a unique identifier | Not implemented. |
+| Support changing versions of the Educationalyar extension workflow | Requires tests with a verified export. |
+| Connect the Vercel frontend to a production API and durable database | Not done at the checkpoint. |
 
-## سناریوهای کنترل کیفیت الزامی
+## Required QA scenarios at the checkpoint
 
-- کد معتبر + نام مطابق + گروه و ساعت واقعی → تطبیق اولیه، **بدون انتشار**.
-- کد مشترک در دو درس / کد ناشناخته / نام متناقض با کد / کد خالی → بررسی دستی.
-- روز نامعتبر، ساعت خروجی معیوب، ظرفیت منفی یا تکرار گروه → بررسی دستی.
-- ظرفیت باقیمانده ناموجود → نمایش «نامشخص» بدون عدد ساختگی.
-- فایل دانشجو با واحد یا نیمسال دیگر → رد روی API واقعی.
-- ذخیره بسته، راه‌اندازی دوباره سرور و بازیابی سابقه؛ محافظت از حریم خصوصی.
-- دموی ایزولهٔ پیشنهادی در PR جداست و هنوز مسیر قابل اتکا روی `main` ندارد؛ آن را جایگزین تست احراز هویت و بررسی واقعی سرور نکنید.
-- آزمایش `npm test`، `npm run lint`، `npm run build`، امنیت نشست، پایداری فایل‌های وارداتی و مرورگر موبایل برای همین commit `main` پیش از استقرار الزامی است.
-- درخواست تکراری بخش نهایی Sync تنها با اثرانگشت SHA-256 مطابق همان داده پذیرفته می‌شود و **نباید گروه تکراری بسازد**.
-- داده خام بخش‌های نیمه‌تمام در جدول Snapshot تا پایان عملیات نگهداری می‌شود؛ سیاست پاکسازی زمانی آن هنوز باید طراحی و اجرایی شود.
+- Valid code, matching title, actual group and valid time: an initial match, not publication.
+- Shared, unknown, contradictory or empty code: manual review.
+- Invalid weekday, malformed time, negative capacity or duplicate group: manual review.
+- Unknown remaining capacity: show that it is unknown, not an invented number.
+- Student file for another campus or term: rejection by the real API.
+- Save a batch, restart the server, recover the history, and preserve privacy.
+- Do not replace real authorization/API tests with the isolated demo, which still had no accepted main path at the checkpoint.
+- Before deployment, require `npm test`, `npm run lint`, `npm run build`, session security, durable imported records and mobile browser checks against the exact main commit.
+- Retry of the final sync chunk requires the identical SHA-256 fingerprint and must not create duplicates.
+- Pending raw chunks are retained in the snapshot store until completion. A timed cleanup policy still needed design and implementation.
 
-این سند مکمل [ARCHITECTURE.md](ARCHITECTURE.md) و [ACADEMIC_RULES_INTAKE_FA.md](ACADEMIC_RULES_INTAKE_FA.md) است. تحقیق جامع سیاست آموزشی فعلاً در PR پژوهشی جدا نگهداری می‌شود.
+This report complements [Architecture](ARCHITECTURE.md) and [Academic rules intake](ACADEMIC_RULES_INTAKE_FA.md). The broader academic-policy research was still tracked in a separate research PR.
