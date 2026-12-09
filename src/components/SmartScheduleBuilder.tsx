@@ -39,12 +39,18 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
   const attendanceScopeId = useId();
   const [maxDays,setMaxDays]=useState<PresenceDays>(3);
   const [criterion,setCriterion]=useState<ScheduleCriterion>('fewest-days');
-  const [show,setShow]=useState(false);
   const [applying,setApplying]=useState(false);
   const [feedback,setFeedback]=useState('');
-  const [preview,setPreview]=useState<{ scope: string; base: CourseEligibilityResult[]; rows: CourseEligibilityResult[] | null } | null>(null);
-  const [checking,setChecking]=useState(false);
-  const requestInFlight=useRef(false);
+  const wishlistScope=JSON.stringify(chosenCourseIds);
+  const scope=JSON.stringify([chosenCourseIds,selectedOfferingIds]);
+  const snapshot=useMemo(()=>({scope,evaluations}),[scope,evaluations]);
+  type ServerGeneration={snapshot:typeof snapshot}&(
+    | {kind:'pending'|'failed'}
+    | {kind:'confirmed';rows:CourseEligibilityResult[]}
+  );
+  type Generation=ServerGeneration|{kind:'local';wishlistScope:string};
+  const [generation,setGeneration]=useState<Generation|null>(null);
+  const inFlight=useRef<typeof snapshot|null>(null);
   const confirmedPreview=useMemo(()=>{
     if(!onPreview||chosenCourseIds.length<2)return null;
     const chosen=new Set(chosenCourseIds);
@@ -56,34 +62,37 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     // The suggestion replaces chosen courses and retains known saved groups outside the wishlist.
     return [...new Set([...chosenCourseIds,...selectedOfferingIds.filter(id=>!chosen.has(byId.get(id)!.courseId))])];
   },[onPreview,chosenCourseIds,selectedOfferingIds,evaluations]);
-  const scope=JSON.stringify([chosenCourseIds,selectedOfferingIds]);
-  const currentPreview=preview?.scope===scope&&preview.base===evaluations?preview:null;
-  const previewRows=confirmedPreview?currentPreview?.rows:null;
-  const scheduleRows=confirmedPreview?previewRows: evaluations;
-  const results=useMemo(()=>show&&scheduleRows?suggestSmartSchedules({
+  const currentGeneration=generation?.kind==='local'
+    ? generation.wishlistScope===wishlistScope?generation:null
+    : generation?.snapshot===snapshot?generation:null;
+  const checking=currentGeneration?.kind==='pending';
+  const previewRows=currentGeneration?.kind==='confirmed'?currentGeneration.rows:null;
+  const scheduleRows=currentGeneration?.kind==='local'&&!confirmedPreview?evaluations:previewRows;
+  const results=useMemo(()=>scheduleRows?suggestSmartSchedules({
     chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations:scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits,
-  }):null,[show,chosenCourseIds,coursePriorities,selectedOfferingIds,scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits]);
+  }):null,[chosenCourseIds,coursePriorities,selectedOfferingIds,scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits]);
 
   async function generate(){
-    if(!chosenCourseIds.length||busy||applying||requestInFlight.current)return;
+    if(!chosenCourseIds.length||busy||applying||inFlight.current===snapshot)return;
     setFeedback('');
-    if(!confirmedPreview||!onPreview){setShow(true);return;}
-    requestInFlight.current=true;
-    setChecking(true);setPreview(null);
+    if(!confirmedPreview||!onPreview){setGeneration({wishlistScope,kind:'local'});return;}
+    inFlight.current=snapshot;
+    const pending:ServerGeneration={snapshot,kind:'pending'};
+    setGeneration(pending);
+    // A previous academic snapshot must neither reveal results nor replace a newer request.
+    const settle=(result:ServerGeneration)=>setGeneration(current=>current===pending?result:current);
     try {
       const rows=await onPreview(confirmedPreview);
-      setPreview({scope,base:evaluations,rows});
-      setShow(true);
+      settle({snapshot,kind:'confirmed',rows});
     }catch{
-      setPreview({scope,base:evaluations,rows:null});
+      settle({snapshot,kind:'failed'});
     }finally{
-      requestInFlight.current=false;
-      setChecking(false);
+      if(inFlight.current===snapshot)inFlight.current=null;
     }
   }
 
   const apply=async(ids:string[])=>{
-    if(busy||applying||checking||(confirmedPreview&&!previewRows))return;
+    if(busy||applying||checking||!scheduleRows)return;
     setFeedback('');setApplying(true);
     try {
       const ok=await onApply(ids,previewRows??undefined);
@@ -132,7 +141,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
       <CalendarDays className="h-4 w-4"/> پیشنهاد برنامه‌ها
     </button>
     {checking&&<p role="status" className="mt-2 text-xs">در حال بررسی هم‌نیازهای همین ترکیب؛ برنامهٔ ذخیره‌شده تغییر نمی‌کند.</p>}
-    {confirmedPreview&&currentPreview?.rows===null&&<p role="alert" className="mt-2 text-xs text-amber-900 dark:text-amber-200">بررسی هم‌نیازها انجام نشد. دوباره پیشنهاد برنامه‌ها را بزن؛ هیچ گروهی ذخیره نشده است.</p>}
+    {currentGeneration?.kind==='failed'&&<p role="alert" className="mt-2 text-xs text-amber-900 dark:text-amber-200">بررسی هم‌نیازها انجام نشد. دوباره پیشنهاد برنامه‌ها را بزن؛ هیچ گروهی ذخیره نشده است.</p>}
     {results&&<div className="mt-3 space-y-2" aria-live="polite">
       {previewRows&&results.options.length>0&&<p className="text-xs leading-5 text-slate-700 dark:text-slate-200">هم‌نیازها برای همین فهرست بررسی شده‌اند. فقط تأیید ترکیب، گروه‌ها را با بررسی سرور ذخیره می‌کند.</p>}
       {(results.missingCourseIds.length>0||results.unverifiedTimeCourseIds.length>0)&&
