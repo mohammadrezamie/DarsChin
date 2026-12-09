@@ -76,3 +76,5 @@ When the current eligibility report has no selectable group for a requested cour
 ### Review the saved-plan impact before applying a suggestion
 
 When the current saved group records are complete, the planner lists the groups outside the wishlist that would remain and the saved groups each option would replace. The comparison uses the known current group and instructor, not an assumed registration. Generating or reviewing an option does not change the plan. There is no apply option if part of the saved plan cannot be identified, and an explicit apply still uses the existing server checks.
+
+The attendance cap and ranking still apply to wishlist courses only. When saved groups will remain, each option also shows the distinct class days across the full resulting plan. If a retained class does not have a verifiable interval, the full-plan total is withheld rather than presented as confirmed. Missing exam times alone do not change the class-day count.
