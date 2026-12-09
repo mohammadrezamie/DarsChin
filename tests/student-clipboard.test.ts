@@ -42,6 +42,21 @@ describe('safe student code copying', () => {
     expect(focused.focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
+  it('does not use the clipboard fallback after a newer action supersedes a pending copy', async () => {
+    let rejectOlder!: (reason: Error) => void;
+    const pending = new Promise((_, reject) => { rejectOlder = reject; });
+    const createElement = vi.fn();
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockReturnValue(pending) } });
+    vi.stubGlobal('HTMLElement', class Focusable {});
+    vi.stubGlobal('document', { createElement, activeElement: null });
+    let current = true;
+    const result = copyTextWithFallback('410019', () => current);
+    current = false;
+    rejectOlder(new Error('late denial'));
+    expect(await result).toBe(false);
+    expect(createElement).not.toHaveBeenCalled();
+  });
+
   it('never reports success on a failed fallback and does not leak temporary DOM', async () => {
     const textarea = {
       value: '', dir: '', readOnly: false, style: {} as Record<string, string>,
