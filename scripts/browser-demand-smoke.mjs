@@ -2841,6 +2841,52 @@ try{
   };
   await ready();
   assert.deepEqual(await order(),[independent.name,corequisite.name,dependent.name]);
+  stage='registration clipboard never replays an older write after a newer code is copied';
+  const afterCopyPlan=await api(first.token,planPath);
+  const queueCopyWrites=[];
+  const onCopyPlanWrite=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/student/plan')&&request.method()!=='GET')queueCopyWrites.push(request.method());
+  };
+  queuePage.on('request',onCopyPlanWrite);
+  await queuePage.evaluate(()=>{
+    window.qaQueueClipboard='';
+    window.qaQueueWrites=[];
+    window.qaQueueFallback=[];
+    Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:text=>{
+      window.qaQueueWrites.push(text);
+      if(window.qaQueueWrites.length===1)return new Promise((_,reject)=>{
+        window.qaDenyQueueOlder=()=>reject(new DOMException('Synthetic late queue clipboard denial','NotAllowedError'));
+      });
+      window.qaQueueClipboard=text;
+      return Promise.resolve();
+    }});
+    document.execCommand=command=>{
+      if(command!=='copy')return false;
+      window.qaQueueFallback.push(document.activeElement?.value);
+      window.qaQueueClipboard=document.activeElement?.value;
+      return true;
+    };
+  });
+  try {
+    await next.click();
+    await queuePage.waitForFunction(()=>typeof window.qaDenyQueueOlder==='function');
+    await queue.getByRole('button',{name:'کپی کد '+corequisite.name,exact:true}).click();
+    await queue.getByText('کد «'+corequisite.name+'» کپی شد.',{exact:true}).waitFor();
+    await queuePage.evaluate(async()=>{
+      window.qaDenyQueueOlder();
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    assert.deepEqual(await queuePage.evaluate(()=>window.qaQueueWrites),['QAQUEUE3','QAQUEUE4']);
+    assert.deepEqual(await queuePage.evaluate(()=>window.qaQueueFallback),[],'Do not overwrite a newer queue code with a superseded fallback');
+    assert.equal(await queuePage.evaluate(()=>window.qaQueueClipboard),'QAQUEUE4');
+    assert.equal(await queue.getByText('کد «'+corequisite.name+'» کپی شد.',{exact:true}).isVisible(),true);
+    assert.deepEqual(await api(first.token,planPath),afterCopyPlan);
+    assert.deepEqual(queueCopyWrites,[]);
+  } finally {
+    await queuePage.evaluate(()=>{delete navigator.clipboard.writeText;delete document.execCommand;});
+    queuePage.off('request',onCopyPlanWrite);
+  }
+  pass('Registration queue preserves its latest copied code and status without changing the saved plan');
   const dependentCopy=queue.getByRole('button',{name:'کپی کد '+dependent.name,exact:true});
   assert.equal(await dependentCopy.isDisabled(),true,'An unmarked corequisite must still lock its dependent.');
   await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
