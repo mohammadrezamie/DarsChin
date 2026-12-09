@@ -98,6 +98,7 @@ export const StudentDashboard: React.FC = () => {
   } | null>(null);
   const [activeTab, setActiveTab] = useState<StudentTab>(() => studentWorkspaceFromSearch(location.search));
   const [loading, setLoading] = useState(true);
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
   const [refreshingPlanAnalysis, setRefreshingPlanAnalysis] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
@@ -421,7 +422,10 @@ export const StudentDashboard: React.FC = () => {
         setLoadError('ارتباط با سامانه برقرار نشد؛ پیش از تغییر برنامه، اطلاعات را دوباره دریافت کنید.');
       }
     } finally {
-      if (version === evaluationVersionRef.current) setLoading(false);
+      if (version === evaluationVersionRef.current) {
+        setLoading(false);
+        setInitialLoadComplete(true);
+      }
     }
   };
 
@@ -820,6 +824,19 @@ export const StudentDashboard: React.FC = () => {
     return (
       <div className="p-8 text-center text-slate-500 text-xs">
         لطفاً ابتدا به عنوان دانشجو وارد سامانه شوید.
+      </div>
+    );
+  }
+
+  // The demo's empty defaults are not the user's saved or synthetic plan.
+  // Mount the plan workspace once its first read settles instead of pushing
+  // an already-visible navigation strip down when the guidance arrives.
+  if (isBrowserDemo && !initialLoadComplete && !['demand', 'support', 'passed'].includes(activeTab)) {
+    return (
+      <div role="status" aria-live="polite" dir="rtl"
+        className="dc-workspace-hero flex min-h-dvh min-w-0 flex-col gap-3 rounded-2xl border px-4 py-6 sm:px-6">
+        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">در حال آماده‌سازی برنامهٔ دانشجو…</p>
+        <div aria-hidden="true" className="darschin-loading-pulse h-32 rounded-2xl bg-slate-200 dark:bg-slate-800" />
       </div>
     );
   }
