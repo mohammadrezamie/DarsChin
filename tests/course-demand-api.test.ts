@@ -303,6 +303,55 @@ describe('department course-demand workflow',()=>{
         expect(emptyExport.body.data.rows[0].courses).toEqual([]);
         expect((await request(app).post(rosterPath).set('Authorization',auth.manager).send({responseState:'not-submitted'})).status).toBe(400);
         expect((await request(app).post(rosterPath+'/export').set('Authorization',auth.student).send({responseState:'without-courses'})).status).toBe(403);
+        // Existing bearer tokens must not retain revoked permissions or academic scope.
+        const groupManager=db.users.find(u=>u.id===userIds[0])!;
+        const groupPermissions=groupManager.permissions,groupScopes=groupManager.demandScopes;
+        const groupAuditCount=db.auditLogs.length;
+        const privateRequests=[
+          {path:rosterPath,body:{page:1,includeAnswers:true}},
+          {path:rosterPath+'/export',body:{responseState:'without-courses'}},
+        ];
+        const denyGroup=async()=>{
+          for(const probe of privateRequests){
+            const denied=await request(app).post(probe.path).set('Authorization',auth.manager).send(probe.body);
+            expect(denied.status).toBe(403);
+            expect(denied.body.data).toBeUndefined();
+            expect(denied.text).not.toContain('1403123456');
+          }
+          expect(db.auditLogs).toHaveLength(groupAuditCount);
+        };
+        try{
+          groupManager.permissions=['demand.manage'];
+          await denyGroup();
+          groupManager.permissions=['demand.export'];
+          await denyGroup();
+          groupManager.permissions=groupPermissions;
+          const originalScope=groupScopes![0];
+          for(const dimension of ['campusId','degreeLevelId','majorId'] as const){
+            groupManager.demandScopes=[{...originalScope,[dimension]:'unrelated-test-scope'}];
+            await denyGroup();
+          }
+        }finally{groupManager.permissions=groupPermissions;groupManager.demandScopes=groupScopes;}
+        for(const probe of privateRequests){
+          const saveFailure=vi.spyOn(db,'save').mockImplementationOnce(()=>{throw new Error('test-only group audit failure');});
+          try{
+            const unavailable=await request(app).post(probe.path).set('Authorization',auth.manager).send(probe.body);
+            expect(unavailable.status).toBe(503);
+            expect(unavailable.body.data).toBeUndefined();
+            expect(unavailable.text).not.toContain('1403123456');
+            expect(db.auditLogs).toHaveLength(groupAuditCount);
+          }finally{saveFailure.mockRestore();}
+        }
+        const forged=await request(app).post('/api/demand/multi-cohort-groups/nonexistent-test-group/participants')
+          .set('Authorization',auth.manager).send({includeAnswers:true});
+        expect(forged.status).toBe(404);expect(forged.body.data).toBeUndefined();
+        expect(db.auditLogs).toHaveLength(groupAuditCount);
+        const restoredGroupAccess=await request(app).post(rosterPath+'/export').set('Authorization',auth.manager).send({responseState:'without-courses'});
+        expect(restoredGroupAccess.status).toBe(200);
+        expect(restoredGroupAccess.body.data.rows).toHaveLength(1);
+        expect(restoredGroupAccess.headers['cache-control']).toBe('private, no-store');
+        expect(db.auditLogs).toHaveLength(groupAuditCount+1);
+
 
         expect((await createGroup(auth.manager,3)).status).toBe(409);
         const closed=await request(app).put('/api/demand/multi-cohort-groups/'+groupId+'/status').set('Authorization',auth.manager).send({status:'CLOSED'});
