@@ -11,6 +11,7 @@ export interface SmartScheduleOption {
   unverifiedExamOfferingIds: string[];
   unverifiedExamPairs: Array<{ offeringIds: [string, string]; courseNames: [string, string]; date: string }>;
   days: string[];
+  wholePlanDays: string[] | null;
   gapsMinutes: number;
   preferencePenalty: number;
 }
@@ -226,6 +227,8 @@ export function suggestSmartSchedules(args:{
     states=next.slice(0,width);
     if(!states.length)break;
   }
+  const retainedClassDays = new Set(retained.flatMap(item => item.session ? [item.session.day] : []));
+  const allClassTimesKnown = retained.every(item => item.session !== null);
   const unique=new Set<string>();
   result.options=states.map(s=>{
     const offerings=chosen.map(id=>s.offerings.find(o=>o.courseId===id)!).filter(Boolean);
@@ -256,6 +259,9 @@ export function suggestSmartSchedules(args:{
         .filter(offering => prepared(offering).exam === null)
         .map(offering => offering.offeringId),
       unverifiedExamPairs,
+      wholePlanDays: allClassTimesKnown
+        ? CLASS_WEEKDAYS.filter(day => retainedClassDays.has(day) || option.days.includes(day))
+        : null,
     };
   });
   return result;
