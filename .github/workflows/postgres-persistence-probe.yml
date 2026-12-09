@@ -1,10 +1,14 @@
-name: DarsChin disposable PostgreSQL architecture probe
+name: DarsChin disposable persistence architecture probes
 
 on:
   pull_request:
     branches: [main]
     paths:
       - "scripts/check-postgres-persistence.sh"
+      - "scripts/check-transactional-persistence.mjs"
+      - "scripts/check-persistence-contention.mjs"
+      - "scripts/benchmark-persistence.mjs"
+      - "server/db/durable-json.ts"
       - ".github/workflows/postgres-persistence-probe.yml"
   workflow_dispatch:
 
@@ -43,6 +47,27 @@ jobs:
         run: |
           test -n "$PROBE_CONTAINER"
           timeout 180s docker exec -i "$PROBE_CONTAINER" bash -s < scripts/check-postgres-persistence.sh
+      - name: Report checked revision
+        if: success()
+        run: echo "Verified probe checkout $GITHUB_SHA"
+
+  sqlite-probes:
+    name: JSON and SQLite synthetic correctness and baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.16.0"
+      - name: Verify transaction rollback and abrupt process recovery
+        run: timeout 30s node scripts/check-transactional-persistence.mjs
+      - name: Verify concurrent writers and audit integrity
+        run: timeout 30s node scripts/check-persistence-contention.mjs
+      - name: Measure JSON and SQLite baseline from exact checkout
+        run: timeout 60s node --experimental-strip-types scripts/benchmark-persistence.mjs
       - name: Report checked revision
         if: success()
         run: echo "Verified probe checkout $GITHUB_SHA"
