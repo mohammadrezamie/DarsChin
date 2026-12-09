@@ -72,3 +72,7 @@ Changing the wishlist, saved groups, or confirmed evaluation invalidates a serve
 ### Reviewing courses that block a schedule suggestion
 
 When the current eligibility report has no selectable group for a requested course, or a selectable group lacks a verifiable class time, the planner names the affected courses separately. Each action opens and focuses the matching group card. Courses without a confirmed name retain a numbered wishlist label. This is navigation only: reviewing an issue neither changes the wishlist nor applies a schedule. The server remains authoritative for an explicit apply.
+
+### Review the saved-plan impact before applying a suggestion
+
+When the current saved group records are complete, the planner lists the groups outside the wishlist that would remain and the saved groups each option would replace. The comparison uses the known current group and instructor, not an assumed registration. Generating or reviewing an option does not change the plan. There is no apply option if part of the saved plan cannot be identified, and an explicit apply still uses the existing server checks.
