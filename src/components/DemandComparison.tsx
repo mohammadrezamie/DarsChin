@@ -23,16 +23,25 @@ export function DemandComparison({survey,surveys,report,selected,onSelect,course
     const load=async()=>{
       try{
         const res=await apiRequest<ComparisonReport>('/api/demand/surveys/'+encodeURIComponent(target.id)+'/report',{signal:controller.signal});
-        if(active)setResult({key:targetKey,report:res.success&&validComparisonReport(res.data,target)?res.data:null,
-          error:!res.success||!validComparisonReport(res.data,target)});
+        if(active){
+          const verified=res.success&&validComparisonReport(res.data,target)?res.data:null;
+          setResult({key:targetKey,report:verified,error:!verified});
+        }
       }catch{if(active)setResult({key:targetKey,report:null,error:true});}
     };
     void load();
     return ()=>{active=false;controller.abort();};
   },[targetKey]);
   if(survey.status==='DRAFT')return null;
-  const baseline=result?.key===targetKey?result.report:null;
-  const error=result?.key===targetKey&&result.error;
+  const settled=result?.key===targetKey?result:null;
+  const pending=!!target&&!settled;
+  const baseline=settled?.report??null;
+  const error=settled?.error;
+  const refreshBaseline=()=>{
+    if(!target||pending)return;
+    setResult(null);
+    setRevision(n=>n+1);
+  };
   const valid=validComparisonReport(report,survey);
   const rows=valid&&baseline?compareDemandReports(report,baseline):[];
   return <section aria-label="مقایسه نیازسنجی‌ها" dir="rtl" className="min-w-0 space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700 sm:p-4">
@@ -51,9 +60,9 @@ export function DemandComparison({survey,surveys,report,selected,onSelect,course
           </select>
         </div>
       </div>
-      {target&&<button type="button" onClick={()=>{setResult(null);setRevision(n=>n+1);}}
-        className="min-h-11 rounded-xl border px-3 text-xs font-bold">به‌روزرسانی گزارش مبنا</button>}
-      {target&&!baseline&&!error&&<p role="status" className="text-xs">در حال دریافت گزارش فرم مبنا…</p>}
+      {target&&<button type="button" onClick={refreshBaseline} disabled={pending}
+        className="min-h-11 rounded-xl border px-3 text-xs font-bold disabled:opacity-50">به‌روزرسانی گزارش مبنا</button>}
+      {pending&&<p role="status" className="text-xs">در حال دریافت گزارش فرم مبنا…</p>}
       {error&&<p role="alert" className="text-xs text-rose-700 dark:text-rose-300">گزارش مبنا معتبر یا در دسترس نیست؛ دوباره تلاش کنید.</p>}
       {target&&!valid&&<p role="alert" className="text-xs">گزارش فرم جاری معتبر نیست؛ ابتدا آن را به‌روزرسانی کنید.</p>}
       {valid&&baseline&&<>

@@ -2029,6 +2029,7 @@ try{
   const comparePanel=admin.getByRole('region',{name:'مقایسه نیازسنجی‌ها',exact:true});
   const baselinePicker=comparePanel.getByRole('combobox');
   const compareRows=comparePanel.getByRole('table');
+  const refreshBaseline=comparePanel.getByRole('button',{name:'به‌روزرسانی گزارش مبنا',exact:true});
   const baselineReportUrl=origin+'/api/demand/surveys/'+encodeURIComponent(alternate.id)+'/report';
   const baselineCalls=[];
   let releaseBaseline, observeBaseline;
@@ -2088,6 +2089,58 @@ try{
   assert.deepEqual(demandChanges,[],'Comparison recovery must be read-only');
   admin.off('request',trackDemandChanges);
   pass('Comparison restores an eligible baseline, fetches fresh rows, and never restores a removed or cross-form choice');
+  stage='comparison refresh cannot restart the pending read of the same selected baseline';
+  assert.equal(await baselinePicker.inputValue(),'');
+  const heldBaselineMethods=[];
+  let releaseInitialBaseline=()=>{}, acknowledgeInitialBaseline=()=>{};
+  const initialBaselineHeld=new Promise(resolve=>{releaseInitialBaseline=resolve;});
+  const initialBaselineStarted=new Promise(resolve=>{acknowledgeInitialBaseline=resolve;});
+  let initialBaselineDone=Promise.resolve();
+  const holdInitialBaseline=route=>{
+    heldBaselineMethods.push(route.request().method());
+    if(heldBaselineMethods.length!==1)return route.continue();
+    initialBaselineDone=(async()=>{
+      acknowledgeInitialBaseline();
+      await initialBaselineHeld;
+      await route.continue();
+    })();
+    return initialBaselineDone;
+  };
+  demandChanges.length=0;
+  admin.on('request',trackDemandChanges);
+  await admin.route(baselineReportUrl,holdInitialBaseline);
+  try{
+    await baselinePicker.selectOption(alternate.id);
+    let initialBaselineTimeout;
+    try{
+      await Promise.race([initialBaselineStarted,new Promise((_,reject)=>{
+        initialBaselineTimeout=setTimeout(()=>reject(Error('Scoped baseline read never started')),5000);
+      })]);
+    }finally{clearTimeout(initialBaselineTimeout);}
+    await comparePanel.getByRole('status').filter({hasText:'در حال دریافت گزارش فرم مبنا'}).waitFor({timeout:4000});
+    assert.equal(await refreshBaseline.isDisabled(),true,'Do not enable a duplicate refresh while the same baseline is loading');
+    assert.equal(await baselinePicker.isEnabled(),true,'Managers may still choose a different baseline');
+    await refreshBaseline.dispatchEvent('click');
+    await admin.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.deepEqual(heldBaselineMethods,['GET'],'A repeat action must not restart the in-flight read');
+    assert.equal(await compareRows.count(),0);
+    releaseInitialBaseline();
+    await compareRows.waitFor({timeout:5000});
+    assert.equal(await refreshBaseline.isEnabled(),true,'An explicit refresh is available again after the baseline settles');
+    const refreshedBaseline=admin.waitForResponse(r=>r.url()===baselineReportUrl&&r.request().method()==='GET');
+    await refreshBaseline.click();
+    assert.equal((await refreshedBaseline).status(),200);
+    await compareRows.waitFor({timeout:5000});
+    assert.deepEqual(heldBaselineMethods,['GET','GET']);
+    assert.deepEqual(demandChanges,[],'Comparison refreshes must stay read-only');
+  }finally{
+    releaseInitialBaseline();
+    await initialBaselineDone;
+    await admin.unroute(baselineReportUrl,holdInitialBaseline);
+    admin.off('request',trackDemandChanges);
+  }
+  await baselinePicker.selectOption('');
+  pass('Comparison avoids duplicate baseline fetches while preserving selection and read-only retry');
   stage='verified personal participant report';
   const privatePage=exporter.page;
   await privatePage.goto(origin+'/admin?tab=demand');
