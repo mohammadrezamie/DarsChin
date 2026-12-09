@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, ChevronDown, Sparkles, Zap } from 'lucide-react';
 import type { CourseEligibilityResult, CourseRecommendation, StudentAcademicProfile } from '../types';
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
@@ -47,6 +47,15 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
   const [savingSelection, setSavingSelection] = useState(false);
   const [expandedCourseId, setExpandedCourseId] = useState<string | null>(null);
   const busy = savingSelection || planBusy;
+  const courseHeaders = useRef(new Map<string, HTMLButtonElement>());
+  const courseNames = new Map(recommendations.map(course => [course.courseId, course.courseName]));
+  for (const row of evaluations) if (row.courseName) courseNames.set(row.courseId, row.courseName);
+  function reviewCourse(courseId: string) {
+    const header = courseHeaders.current.get(courseId);
+    if (!header) return;
+    setExpandedCourseId(courseId);
+    header.focus();
+  }
   const courseGroups = orderedChosenCourses(wishlistCourseIds, coursePriorities).map(courseId => {
     const offerings = evaluations.filter(item => item.courseId === courseId);
     const primary = offerings.find(item => selectedOfferingIds.includes(item.offeringId)) || null;
@@ -128,6 +137,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
           const expanded = openCourseId === courseId;
           return <article key={courseId} className="dc-flow-course overflow-hidden rounded-[1.3rem]">
             <button type="button" aria-expanded={expanded} aria-controls={'course-teachers-' + courseId}
+              ref={node => { if (node) courseHeaders.current.set(courseId, node); else courseHeaders.current.delete(courseId); }}
               onClick={() => setExpandedCourseId(expanded ? '__all_closed__' : courseId)}
               className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 px-3 py-3 text-right focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 sm:px-4">
               <div className="flex min-w-0 items-center gap-2">
@@ -135,7 +145,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
                   {(index + 1).toLocaleString('fa-IR')}
                 </span>
                 <div>
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white">{offerings[0]?.courseName || 'درس بدون گروه ارائه‌شده'}</h3>
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white">{courseNames.get(courseId) || 'درس ' + (index + 1).toLocaleString('fa-IR') + ' از فهرست'}</h3>
                   <span className="text-[11px] text-slate-500 dark:text-slate-300">{offerings.length.toLocaleString('fa-IR')} گروه ارائه‌شده</span>
                 </div>
               </div>
@@ -201,7 +211,8 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
       </div>
       {onApplySuggestedSchedule && <SmartScheduleBuilder chosenCourseIds={wishlistCourseIds} coursePriorities={coursePriorities}
         evaluations={evaluations} offeringPriorities={offeringPriorities} selectedOfferingIds={selectedOfferingIds} busy={busy}
-        academicMaxUnits={academicMaxUnits} onPreview={onPreviewSuggestedSchedule} onApply={onApplySuggestedSchedule}/>}
+        academicMaxUnits={academicMaxUnits} onPreview={onPreviewSuggestedSchedule} onApply={onApplySuggestedSchedule}
+        courseNames={courseNames} onReviewCourse={reviewCourse}/>}
       <div className="dc-flow-queue-heading flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-black text-indigo-950 dark:text-indigo-100">
         <Zap className="h-5 w-5 text-indigo-600 dark:text-indigo-300"/> همان اولویت‌ها در صف آمادهٔ ثبت
       </div>

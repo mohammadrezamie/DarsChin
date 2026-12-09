@@ -2,6 +2,7 @@ import React, { useId, useMemo, useRef, useState } from 'react';
 import { CalendarDays, CheckCircle2, Sparkles } from 'lucide-react';
 import type { CourseEligibilityResult } from '../types';
 import { suggestSmartSchedules, type PresenceDays, type ScheduleCriterion } from '../domain/smart-schedule';
+import { orderedChosenCourses } from '../domain/student-flow-stage';
 
 interface Props {
   chosenCourseIds: string[];
@@ -11,6 +12,8 @@ interface Props {
   offeringPriorities: Record<string,string[]>;
   busy: boolean;
   academicMaxUnits?: number | null;
+  courseNames?: ReadonlyMap<string, string>;
+  onReviewCourse?: (courseId: string) => void;
   onPreview?: (plannedIds: string[]) => Promise<CourseEligibilityResult[]>;
   onApply: (ids: string[], previewRows?: CourseEligibilityResult[]) => Promise<boolean>;
 }
@@ -34,7 +37,7 @@ export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: bo
 
 /** A suggestion is a local preview until the student explicitly confirms it. */
 export const SmartScheduleBuilder: React.FC<Props> = ({
-  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,academicMaxUnits,onPreview,onApply,
+  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,academicMaxUnits,onPreview,onApply,courseNames,onReviewCourse,
 }) => {
   const attendanceScopeId = useId();
   const [maxDays,setMaxDays]=useState<PresenceDays>(3);
@@ -71,6 +74,22 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
   const results=useMemo(()=>scheduleRows?suggestSmartSchedules({
     chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations:scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits,
   }):null,[chosenCourseIds,coursePriorities,selectedOfferingIds,scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits]);
+
+  const orderedCourses = orderedChosenCourses(chosenCourseIds, coursePriorities);
+  function courseLabel(id: string) {
+    return courseNames?.get(id) || evaluations.find(item => item.courseId === id)?.courseName ||
+      'درس ' + (orderedCourses.indexOf(id) + 1).toLocaleString('fa-IR') + ' از فهرست';
+  }
+  function blockerList(ids: string[]) {
+    return <ul className="list-disc ps-4">{ids.map(id => (
+      <li key={id}>{onReviewCourse ? (
+        <button type="button" disabled={busy || applying} aria-label={'بررسی گروه‌ها: ' + courseLabel(id)}
+          className="min-h-11 text-start font-bold underline underline-offset-2" onClick={() => onReviewCourse(id)}>
+          {courseLabel(id)}
+        </button>
+      ) : courseLabel(id)}</li>
+    ))}</ul>;
+  }
 
   async function generate(){
     if(!chosenCourseIds.length||busy||applying||inFlight.current===snapshot)return;
@@ -144,12 +163,19 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     {currentGeneration?.kind==='failed'&&<p role="alert" className="mt-2 text-xs text-amber-900 dark:text-amber-200">بررسی هم‌نیازها انجام نشد. دوباره پیشنهاد برنامه‌ها را بزن؛ هیچ گروهی ذخیره نشده است.</p>}
     {results&&<div className="mt-3 space-y-2" aria-live="polite">
       {previewRows&&results.options.length>0&&<p className="text-xs leading-5 text-slate-700 dark:text-slate-200">هم‌نیازها برای همین فهرست بررسی شده‌اند. فقط تأیید ترکیب، گروه‌ها را با بررسی سرور ذخیره می‌کند.</p>}
-      {(results.missingCourseIds.length>0||results.unverifiedTimeCourseIds.length>0)&&
-        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
-          {results.missingCourseIds.length.toLocaleString('fa-IR')} درس گروه مجاز ندارد؛
-          {results.unverifiedTimeCourseIds.length.toLocaleString('fa-IR')} درس هم زمان معتبر ندارد.
-          اول این موارد را بررسی کن تا برنامهٔ کامل ساخته شود.
-        </p>}
+      {(results.missingCourseIds.length > 0 || results.unverifiedTimeCourseIds.length > 0) && (
+        <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+          <p>تا این درس‌ها بررسی نشوند، پیشنهاد کامل ساخته نمی‌شود. فهرست و برنامهٔ ذخیره‌شده تغییر نکرده‌اند.</p>
+          {results.missingCourseIds.length > 0 && <div>
+            <p className="font-bold">گروه مجاز در گزارش فعلی پیدا نشد:</p>
+            {blockerList(results.missingCourseIds)}
+          </div>}
+          {results.unverifiedTimeCourseIds.length > 0 && <div>
+            <p className="font-bold">گروه مجاز هست، اما زمان معتبر کلاس مشخص نیست:</p>
+            {blockerList(results.unverifiedTimeCourseIds)}
+          </div>}
+        </div>
+      )}
       {results.unverifiedSavedOfferingIds.length > 0 && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           {results.unverifiedSavedOfferingIds.length.toLocaleString('fa-IR')} گروه ذخیره‌شده در گزارش فعلی یافت نشد.
