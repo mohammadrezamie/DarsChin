@@ -13,7 +13,8 @@ import { adminWorkspaceAccess } from './utils/admin-navigation';
 import { demandSurveyIdFromSearch } from './utils/demand-survey-link';
 const Landing = lazy(() => import('./pages/Landing').then((module) => ({ default: module.Landing })));
 const PlannerDemo = lazy(() => import('./pages/PlannerDemo').then((module) => ({ default: module.PlannerDemo })));
-const DemoWorkspace = lazy(() => import('./pages/DemoWorkspace').then((module) => ({ default: module.DemoWorkspace })));
+const StudentDemoWorkspace = lazy(() => import('./pages/StudentDemoWorkspace').then((module) => ({ default: module.StudentDemoWorkspace })));
+const AdminDemoWorkspace = lazy(() => import('./pages/AdminDemoWorkspace').then((module) => ({ default: module.AdminDemoWorkspace })));
 const Login = lazy(() => import('./pages/auth/Login').then((module) => ({ default: module.Login })));
 const Register = lazy(() => import('./pages/auth/Register').then((module) => ({ default: module.Register })));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword').then((module) => ({ default: module.ForgotPassword })));
@@ -52,11 +53,11 @@ const ProtectedRoute = ({ allowedRoles }: { allowedRoles?: string[] }) => {
 const AdminDemoGate: React.FC = () => {
   const { user, isLoading } = useAuth();
   // Only the synthetic admin workspace is accessible on the static Pages preview.
-  if (import.meta.env.VITE_STATIC_PREVIEW === 'true') return <DemoWorkspace role="admin" />;
+  if (import.meta.env.VITE_STATIC_PREVIEW === 'true') return <AdminDemoWorkspace />;
   if (isLoading) return <div role="status" className="flex min-h-[65dvh] items-center justify-center p-6">در حال بررسی دسترسی…</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (!adminWorkspaceAccess(user).isAdmin) return <Navigate to="/dashboard" replace />;
-  return <DemoWorkspace role="admin" />;
+  return <AdminDemoWorkspace />;
 };
 
 const DashboardLayout: React.FC = () => {
@@ -130,7 +131,7 @@ export default function App() {
               {/* حالت بازبینی موقت؛ با خاموش‌شدن پرچم، این مسیرها نیز غیرفعال می‌شوند. */}
               {publicDemoEnabled && <>
                 <Route path="/demo" element={<PlannerDemo />} />
-                <Route path="/demo/student" element={<DemoWorkspace role="student" />} />
+                <Route path="/demo/student" element={<StudentDemoWorkspace />} />
                 <Route path="/demo/admin" element={<AdminDemoGate />} />
               </>}
               <Route path="/help" element={<StudentGuide />} />

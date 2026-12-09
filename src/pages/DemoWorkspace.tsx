@@ -3,12 +3,10 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, FlaskConical, RotateCcw, GraduationCap, AlertTriangle } from 'lucide-react';
 import { DemoAuthProvider } from '../context/AuthContext';
 import { resetBrowserDemo } from '../demo/mock-api';
-import { StudentDashboard } from '../components/StudentDashboard';
 import { DemoFeedback } from '../components/DemoFeedback';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { AdminDashboard } from '../components/AdminDashboard';
 
-export const DemoWorkspace: React.FC<{ role: 'student' | 'admin' }> = ({ role }) => {
+export const DemoWorkspace: React.FC<{ role: 'student' | 'admin'; children: React.ReactNode }> = ({ role, children }) => {
   const [resetConfirm, setResetConfirm] = useState(false);
   return (
     <DemoAuthProvider role={role}>
@@ -54,7 +52,7 @@ export const DemoWorkspace: React.FC<{ role: 'student' | 'admin' }> = ({ role })
         </div>
 
         <main className="mx-auto max-w-7xl min-w-0 px-3 py-5 sm:px-6 sm:py-7">
-          {role === 'student' ? <StudentDashboard /> : <AdminDashboard />}
+          {children}
         </main>
         <aside role="note" className="mx-auto max-w-7xl border-t border-slate-200 px-4 pb-28 pt-6 text-xs text-slate-500 dark:border-slate-800 md:pb-6">
           محدودیت محیط آزمایشی: این نسخه برای دیباگ رابط کاربری است. بخش‌های متصل به سرور واقعی ممکن است در شبیه‌ساز هنوز پشتیبانی نشوند.
