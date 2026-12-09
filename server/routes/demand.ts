@@ -583,6 +583,7 @@ demandRouter.get('/surveys/:id/participants', (req: AuthenticatedRequest, res) =
 const participantBody=z.object({cohort:identifier.optional(),track:identifier.optional(),
   trackState:z.literal('undeclared').optional(),page:z.number().int().min(1).max(999999).default(1),
   query:z.string().trim().max(120).optional(),course:identifier.optional(),
+  includeAnswers:z.boolean().optional(),
   responseState:z.enum(['with-courses','without-courses']).optional(),
   graduation:z.enum(['YES','NO','UNKNOWN']).optional()}).strict().refine(v=>!(v.track&&v.trackState));
 function filteredParticipants(req:AuthenticatedRequest,res:any,download:boolean){
@@ -592,6 +593,7 @@ function filteredParticipants(req:AuthenticatedRequest,res:any,download:boolean)
     return failure(res,403,'دسترسی به اطلاعات شناسایی‌کنندهٔ دانشجویان ندارید.');
   const filter=participantBody.safeParse(req.body);
   if(!filter.success)return failure(res,400,'فیلتر گزارش دانشجویان معتبر نیست.');
+  if(download&&filter.data.includeAnswers)return failure(res,400,'پاسخ‌های اختصاصی در خروجی فهرست قرار نمی‌گیرند.');
   const data=demandParticipants(survey,db.demandResponses,{
     cohorts:new Map(db.entryYears.map(y=>[y.id,String(y.year)])),
     majors:new Map(db.majors.map(m=>[m.id,m.name])),degrees:new Map(db.degreeLevels.map(d=>[d.id,d.name])),
@@ -616,6 +618,7 @@ function filteredGroupParticipants(req:AuthenticatedRequest,res:any,download:boo
    return failure(res,403,'دسترسی به اطلاعات شناسایی‌کنندهٔ دانشجویان ندارید.');
  const filter=participantBody.safeParse(req.body);
  if(!filter.success)return failure(res,400,'فیلتر گزارش دانشجویان معتبر نیست.');
+ if(download&&filter.data.includeAnswers)return failure(res,400,'پاسخ‌های اختصاصی در خروجی فهرست قرار نمی‌گیرند.');
  const majorId=surveys[0].majorId;
  const data=demandGroupParticipants(surveys,db.demandResponses,{
   cohorts:new Map(db.entryYears.map(y=>[y.id,String(y.year)])),

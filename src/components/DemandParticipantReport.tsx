@@ -17,6 +17,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   const [queryInput,setQueryInput]=useState('');
   const searchUnapplied=queryInput.trim()!==query;
   const [course,setCourse]=useState('');
+  const [includeAnswers,setIncludeAnswers]=useState(false);
   const [responseState,setResponseState]=useState<''|'with-courses'|'without-courses'>('');
   const [graduation,setGraduation]=useState<''|'YES'|'NO'|'UNKNOWN'>('');
   const [exporting,setExporting]=useState(false);
@@ -27,13 +28,13 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   const [result,setResult]=useState<{key:string; data?:DemandParticipantPage&{uniqueStudentCount?:number}; error?:string}>();
   const reportId=groupId||surveyId;
   const reportBase=groupId?'/api/demand/multi-cohort-groups/'+encodeURIComponent(groupId):'/api/demand/surveys/'+encodeURIComponent(surveyId);
-  const requestKey=JSON.stringify([reportId,cohort,track,query,course,graduation,responseState,page,rev]);
+  const requestKey=JSON.stringify([reportId,cohort,track,query,course,graduation,responseState,includeAnswers,page,rev]);
   const active=useRef<string|null>(null);
   active.current=open?requestKey:null;
   const trigger=useRef<HTMLButtonElement>(null);
   const panel=useRef<HTMLElement>(null);
 
-  useEffect(()=>{if(shortcut){setOpen(true);setCourse(shortcut.id);setQuery('');setQueryInput('');setCohort('');setTrack('');setGraduation('');setResponseState('');setPage(1);}},[shortcut]);
+  useEffect(()=>{if(shortcut){setOpen(true);setCourse(shortcut.id);setQuery('');setQueryInput('');setCohort('');setTrack('');setGraduation('');setResponseState('');setIncludeAnswers(false);setPage(1);}},[shortcut]);
   useEffect(()=>()=>{exportRequest.current?.abort();},[]);
   useLayoutEffect(()=>{exportRequest.current?.abort();setExporting(false);setExportError('');},[requestKey,open,searchUnapplied]);
   const makeFilter=():DemandParticipantFilter=>({page,cohort:cohort||undefined,track:track.startsWith('track:')?track.slice(6):undefined,trackState:track==='undeclared'?'undeclared':undefined,query:query.trim()||undefined,course:course||undefined,graduation:graduation||undefined,responseState:responseState||undefined});
@@ -44,7 +45,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
     void (async()=>{
       try{
         const r=await apiRequest<DemandParticipantPage&{uniqueStudentCount?:number}>(reportBase+
-          '/participants',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
+          '/participants',{method:'POST',body:JSON.stringify({...makeFilter(),includeAnswers:includeAnswers||undefined}),signal:controller.signal});
         if(!stillCurrent())return;
         if(!r.success||!r.data){setResult({key:requestKey,error:r.error||'گزارش دانشجویان دریافت نشد.'});return;}
         const {cohortIds,declaredTracks,hasUndeclared}=r.data;
@@ -57,7 +58,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   useEffect(()=>{ if(open)panel.current?.focus(); },[open]);
 
   const close=()=>{
-    active.current=null;exportRequest.current?.abort();setQuery('');setQueryInput('');setCourse('');setGraduation('');setResponseState('');
+    active.current=null;exportRequest.current?.abort();setQuery('');setQueryInput('');setCourse('');setGraduation('');setResponseState('');setIncludeAnswers(false);
     setOpen(false);setCohort('');setTrack('');setPage(1);setOptions(undefined);setResult(undefined);
     trigger.current?.focus();
   };
@@ -91,7 +92,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
         <label className="grid gap-1 text-sm">ترم آخر<select className={control} value={graduation} onChange={e=>{setGraduation(e.target.value as typeof graduation);setPage(1);}}><option value="">همه</option><option value="YES">بله</option><option value="NO">خیر</option><option value="UNKNOWN">نامشخص</option></select></label>
       </div>
       <p className="text-xs text-slate-600 dark:text-slate-300">این فیلتر فقط پاسخ‌های ثبت‌شده را بررسی می‌کند؛ دانشجویان بدون پاسخ در این گزارش شمارش نمی‌شوند.</p>
-      <button type="button" className={control} onClick={()=>{setQuery('');setQueryInput('');setCohort('');setTrack('');setCourse('');setGraduation('');setResponseState('');setPage(1);}}>پاک‌کردن همهٔ فیلترها</button>
+      <button type="button" className={control} onClick={()=>{setQuery('');setQueryInput('');setCohort('');setTrack('');setCourse('');setGraduation('');setResponseState('');setIncludeAnswers(false);setPage(1);}}>پاک‌کردن همهٔ فیلترها</button>
       {options&&<div className="flex flex-wrap gap-3">
         <div className="grid gap-1 text-sm"><label htmlFor={filterId+'-cohort'}>ورودی</label>
           <select id={filterId+'-cohort'} className={control} value={cohort} onChange={e=>{setCohort(e.target.value);setTrack('');setPage(1);}}>
@@ -107,6 +108,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
           </select>
         </div>
       </div>}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={includeAnswers} onChange={e=>setIncludeAnswers(e.target.checked)}/> نمایش پاسخ‌های اختصاصی این صفحه (محرمانه)</label>
       {!visible&&<p role="status">در حال دریافت گزارش خصوصی…</p>}
       {visible?.error&&<div><p role="alert">{visible.error}</p>
         <button type="button" className={control} onClick={()=>setRev(x=>x+1)}>تلاش دوباره</button></div>}
@@ -139,6 +141,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
           {row.courses.length?<ul className="list-inside list-disc text-sm">
             {row.courses.map((course,j)=><li key={j}>{course.name} · <bdi>{course.code}</bdi></li>)}
           </ul>:<p className="text-sm">درس درخواستی ندارد.</p>}
+          {includeAnswers&&<div className="mt-3 space-y-2 border-t pt-2"><p className="text-sm font-bold">پاسخ‌های اختصاصی فرم</p>{row.questionAnswersUnavailable?<p className="text-sm">پاسخ‌های تاریخی قابل اعتبارسنجی نیستند.</p>:row.questionAnswers?.length?<dl className="space-y-2">{row.questionAnswers.map((answer,j)=><div key={j}><dt className="text-sm font-medium">{answer.title}</dt><dd className="whitespace-pre-wrap break-words text-sm">{answer.values.join(' · ')}</dd></div>)}</dl>:<p className="text-sm">پاسخ اختصاصی ثبت نشده است.</p>}</div>}
         </li>)}</ul>
         {(page>1||page*data.pageSize<data.total)&&<nav aria-label="صفحه‌های گزارش" className="flex gap-2">
           <button type="button" className={control} disabled={page<=1} onClick={()=>setPage(x=>x-1)}>صفحهٔ قبل</button>
