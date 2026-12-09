@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { CourseRecommendation } from '../src/types';
+import { CourseRegistrationFlow } from '../src/components/CourseRegistrationFlow';
 import { SmartScheduleBuilder, smartScheduleEmptyMessage } from '../src/components/SmartScheduleBuilder';
 
 describe('student smart scheduler empty-result guidance', () => {
@@ -28,4 +30,19 @@ it('labels the attendance cap for the wishlist rather than the whole saved timet
   expect(html).toContain('aria-label="حداکثر روز حضور برای درس‌های فهرست"');
   expect(html).toContain('حداکثر ۱ روز');
   expect(html).toContain('گروه‌های ذخیره‌شدهٔ خارج از فهرست در برنامه می‌مانند');
+});
+
+
+it('keeps named and unknown wishlist courses identifiable even without offering rows', () => {
+  const noop = () => {};
+  const html = renderToStaticMarkup(<CourseRegistrationFlow stage="preferences" onStage={noop}
+    curriculumId="fixture" profile={null} evaluations={[]}
+    recommendations={[{ courseId: 'without-offering', courseName: 'ریاضیات گسسته' } as CourseRecommendation]}
+    wishlistCourseIds={['without-offering', 'unknown']} selectedOfferingIds={[]} coursePriorities={[]}
+    offeringPriorities={{}} onSaveWishlist={async () => false} onPrimary={noop} onAddFallback={noop}
+    onRemoveFallback={noop} onReorderAlternatives={noop} onReorderCourses={noop}
+    onApplySuggestedSchedule={async () => false} />);
+  expect(html).toMatch(/<h3[^>]*>ریاضیات گسسته<\/h3>/);
+  expect(html).toMatch(/<h3[^>]*>درس ۲ از فهرست<\/h3>/);
+  expect(html).not.toContain('اعمال این ترکیب در برنامه من');
 });
