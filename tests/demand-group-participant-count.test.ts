@@ -54,6 +54,13 @@ describe('multi-cohort roster distinct student count',()=>{
   });
 });
 
+it('uses form-bound academic scope and catalog labels, not mutable profile details',()=>{
+  const labels={...catalog,majors:new Map([['major','Synthetic major']]),degrees:new Map([['degree','Synthetic degree']])};
+  const report=demandGroupParticipants([first,second],rows,labels,{page:1},true);
+  expect(report.rows.every(row=>row.majorLabel==='Synthetic major'&&row.degreeLabel==='Synthetic degree')).toBe(true);
+  expect(participantExportRows(report.rows)[0].slice(-2)).toEqual(['Synthetic major','Synthetic degree']);
+});
+
 describe('registered response-state filters',()=>{
   const empty={...response('empty','empty-account',first),courseIds:[]};
   const excluded={...response('excluded','excluded-account',first),courseIds:['outside-chart']};

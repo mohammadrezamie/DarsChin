@@ -565,6 +565,7 @@ demandRouter.get('/surveys/:id/participants', (req: AuthenticatedRequest, res) =
   if (!filter.success) return failure(res, 400, 'فیلتر گزارش دانشجویان معتبر نیست.');
   const data = demandParticipants(survey, db.demandResponses, {
     cohorts: new Map(db.entryYears.map(year => [year.id, String(year.year)])),
+    majors:new Map(db.majors.map(m=>[m.id,m.name])),degrees:new Map(db.degreeLevels.map(d=>[d.id,d.name])),
     tracks: new Map(db.tracks.filter(track => track.majorId === survey.majorId).map(track => [track.id, track.name])),
     courses: new Map(db.courses.map(course => [course.id, course])),
   }, { ...filter.data, page: filter.data.page ?? 1 });
@@ -593,6 +594,7 @@ function filteredParticipants(req:AuthenticatedRequest,res:any,download:boolean)
   if(!filter.success)return failure(res,400,'فیلتر گزارش دانشجویان معتبر نیست.');
   const data=demandParticipants(survey,db.demandResponses,{
     cohorts:new Map(db.entryYears.map(y=>[y.id,String(y.year)])),
+    majors:new Map(db.majors.map(m=>[m.id,m.name])),degrees:new Map(db.degreeLevels.map(d=>[d.id,d.name])),
     tracks:new Map(db.tracks.filter(t=>t.majorId===survey.majorId).map(t=>[t.id,t.name])),
     courses:new Map(db.courses.map(c=>[c.id,c])),
   },filter.data,download);
@@ -617,6 +619,7 @@ function filteredGroupParticipants(req:AuthenticatedRequest,res:any,download:boo
  const majorId=surveys[0].majorId;
  const data=demandGroupParticipants(surveys,db.demandResponses,{
   cohorts:new Map(db.entryYears.map(y=>[y.id,String(y.year)])),
+  majors:new Map(db.majors.map(m=>[m.id,m.name])),degrees:new Map(db.degreeLevels.map(d=>[d.id,d.name])),
   tracks:new Map(db.tracks.filter(t=>t.majorId===majorId).map(t=>[t.id,t.name])),
   courses:new Map(db.courses.map(c=>[c.id,c])),
  },filter.data,download);
