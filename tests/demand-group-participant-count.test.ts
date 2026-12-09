@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demandGroupParticipants } from '../src/domain/demand-participants';
+import { demandGroupParticipants, participantExportRows } from '../src/domain/demand-participants';
 import type { DemandResponse, DemandSurvey } from '../src/types';
 
 const time='2026-01-01T00:00:00Z';
@@ -52,4 +52,11 @@ describe('multi-cohort roster distinct student count',()=>{
     expect(page.uniqueStudentCount).toBe(28);
     expect(page.rows).toHaveLength(4);
   });
+});
+
+it('uses form-bound academic scope and catalog labels, not mutable profile details',()=>{
+  const labels={...catalog,majors:new Map([['major','Synthetic major']]),degrees:new Map([['degree','Synthetic degree']])};
+  const report=demandGroupParticipants([first,second],rows,labels,{page:1},true);
+  expect(report.rows.every(row=>row.majorLabel==='Synthetic major'&&row.degreeLabel==='Synthetic degree')).toBe(true);
+  expect(participantExportRows(report.rows)[0].slice(-2)).toEqual(['Synthetic major','Synthetic degree']);
 });

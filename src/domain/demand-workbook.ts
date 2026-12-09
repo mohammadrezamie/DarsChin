@@ -73,12 +73,13 @@ export function buildDemandWorkbook(survey:DemandSurvey,report:unknown,scopeLabe
   return twoSheetWorkbook(overview,courses,'آمار دروس',[36,18,16,24,20,20,22,32],3);
 }
 
-export function buildParticipantWorkbook(surveyId:string,rows:DemandParticipantPage['rows'],courseId?:string):ArrayBuffer{
-  const overview:Cell[][]=[['مشخصات گزارش','مقدار'],['شناسه فرم',surveyId],['تعداد دانشجویان',rows.length],
+export function buildParticipantWorkbook(surveyId:string,rows:DemandParticipantPage['rows'],courseId?:string,uniqueStudentCount?:number):ArrayBuffer{
+  const overview:Cell[][]=[['مشخصات گزارش','مقدار'],['شناسه فرم',surveyId],['تعداد سوابق پاسخ',rows.length],
     ['درس فیلترشده',courseId||'همه دروس'],['محرمانگی','حاوی اطلاعات دانشجویان؛ فقط برای استفاده مجاز مدیر گروه.'],
     ['توضیح','بر اساس مشخصات زمان ثبت پاسخ؛ نیازسنجی ثبت‌نام رسمی نیست.']];
+  if(Number.isSafeInteger(uniqueStudentCount)&&uniqueStudentCount!>=0&&uniqueStudentCount!<=rows.length)overview.push(['تعداد دانشجویان یکتا',uniqueStudentCount!]);
   const records:Cell[][]=[participantExportHeader,...participantExportRows(rows,courseId)];
-  return twoSheetWorkbook(overview,records,'درخواست دانشجویان',[32,23,14,24,23,34,18,28]);
+  return twoSheetWorkbook(overview,records,'درخواست دانشجویان',[32,23,14,24,23,34,18,28,30,24]);
 }
 
 export function buildTermAggregateWorkbook(report:DemandAggregate,termId:string,surveyLabel:(id:string)=>string,courseName:(id:string)=>string,yearLabel:(id:string)=>string,exportedAt:string):ArrayBuffer{

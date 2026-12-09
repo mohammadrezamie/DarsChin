@@ -66,10 +66,10 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
     setExporting(true);setExportError('');
     const current=()=>!controller.signal.aborted&&active.current===requestKey&&exportRequest.current===controller;
     try{
-      const r=await apiRequest<DemandParticipantPage&{surveyId?:string;groupId?:string}>(reportBase+'/participants/export',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
+      const r=await apiRequest<DemandParticipantPage&{surveyId?:string;groupId?:string;uniqueStudentCount?:number}>(reportBase+'/participants/export',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
       if(!current())return;
       if(!r.success||(groupId?r.data?.groupId!==groupId:r.data?.surveyId!==surveyId)||r.data.rows.length!==r.data.total||r.data.total>DEMAND_PARTICIPANT_EXPORT_MAX){setExportError(r.error||'فایل گزارش دریافت نشد.');return;}
-      const blob=format==='xlsx'?new Blob([buildParticipantWorkbook(reportId,r.data.rows,course||undefined)],{type:demandWorkbookMime}):new Blob([participantCsv(r.data.rows,course||undefined)],{type:'text/csv;charset=utf-8'});
+      const blob=format==='xlsx'?new Blob([buildParticipantWorkbook(reportId,r.data.rows,course||undefined,groupId?r.data.uniqueStudentCount:undefined)],{type:demandWorkbookMime}):new Blob([participantCsv(r.data.rows,course||undefined)],{type:'text/csv;charset=utf-8'});
       const url=URL.createObjectURL(blob);
       try{const a=document.createElement('a');a.href=url;a.download='darschin-participants.'+format;document.body.appendChild(a);a.click();a.remove();}finally{window.setTimeout(()=>URL.revokeObjectURL(url),2000);}
     }catch{if(current())setExportError('فایل گزارش دریافت نشد.');}finally{if(current())setExporting(false);}
@@ -128,6 +128,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
         {data.rows.length===0&&<p>در این صفحه پاسخی برای نمایش نیست.</p>}
         <ul className="space-y-2">{data.rows.map((row,i)=><li key={i} className="break-words rounded-xl border border-slate-300 p-3 dark:border-slate-700">
           <p className="font-bold">{row.studentName} · <bdi>{row.studentNumber}</bdi></p>
+          <p className="text-sm">رشته: {row.majorLabel||'نامشخص'} · مقطع: {row.degreeLabel||'نامشخص'}</p>
           <p className="text-sm">ورودی {row.cohortLabel} · {row.declaredTrackLabel??'بدون گرایش رسمی'}</p>
           <p className="text-sm">ترم آخر: {positive[row.anticipatedGraduation]??'نامشخص'}</p>
           <p className="text-xs text-slate-600 dark:text-slate-300">آخرین ویرایش: <time dateTime={row.updatedAt}>{Number.isFinite(Date.parse(row.updatedAt))?new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(row.updatedAt)):'نامشخص'}</time></p>
