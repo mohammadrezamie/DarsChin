@@ -562,13 +562,14 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
       (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
       (data.includeAnswers!==undefined&&typeof data.includeAnswers!=='boolean')||
-        (data.responseState!==undefined&&!['with-courses','without-courses'].includes(data.responseState))||
+      (data.responseState!==undefined&&!['with-courses','without-courses'].includes(data.responseState))||
         (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
       (data.page!==undefined&&(!Number.isInteger(data.page)||data.page<1||data.page>999999)))return fail('فیلتر گزارش نامعتبر است.');
     const download=Boolean(groupParticipantsMatch[2]);
     if(download&&data.includeAnswers)return fail('پاسخ‌های اختصاصی در خروجی فهرست قرار نمی‌گیرند.');
     const result=demandGroupParticipants(children,s.demandResponses,{
       cohorts:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
+        majors:new Map([[major.id,major.name]]),degrees:new Map([[degree.id,degree.name]]),
       tracks:new Map(tracks.map(t=>[t.id,t.name])),courses:new Map(currentCourses(s).map(c=>[c.id,c])),
     },{...data,page:data.page||1} as DemandParticipantFilter,download);
     if(download&&result.total>DEMAND_PARTICIPANT_EXPORT_MAX)return fail('محدوده گزارش را کوچک‌تر کنید.');
@@ -778,6 +779,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       const filter={...data,page:data.page||1} as DemandParticipantFilter;
       const result=demandParticipants(survey,s.demandResponses,{
         cohorts:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
+        majors:new Map([[major.id,major.name]]),degrees:new Map([[degree.id,degree.name]]),
         tracks:new Map(tracks.map(t=>[t.id,t.name])),courses:new Map(currentCourses(s).map(c=>[c.id,c])),
       },filter,operation==='participants/export');
       if(operation==='participants/export'&&result.total>DEMAND_PARTICIPANT_EXPORT_MAX)return fail('محدوده گزارش را کوچک‌تر کنید.');
@@ -796,6 +798,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         return fail('فیلتر گزارش دانشجویان معتبر نیست.');
       return good(demandParticipants(survey,s.demandResponses,{
         cohorts:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
+        majors:new Map([[major.id,major.name]]),degrees:new Map([[degree.id,degree.name]]),
         tracks:new Map(tracks.map(track=>[track.id,track.name])),
         courses:new Map(currentCourses(s).map(course=>[course.id,course])),
       },{cohort,track,trackState:trackState==='undeclared'?'undeclared':undefined,page:Number(page)})) as ApiResponse<T>;

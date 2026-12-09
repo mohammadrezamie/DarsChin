@@ -16,6 +16,8 @@ export type DemandParticipantFilter = {
 
 type CatalogLabels = {
   cohorts: ReadonlyMap<string, string>;
+  majors?: ReadonlyMap<string,string>;
+  degrees?: ReadonlyMap<string,string>;
   tracks: ReadonlyMap<string, string>;
   courses: ReadonlyMap<string, { code: string; name: string }>;
 };
@@ -29,6 +31,10 @@ const matchesResponseState=(survey:DemandSurvey,response:DemandResponse,state:De
   const hasCourses=response.courseIds.some(id=>survey.courseIds.includes(id));
   return state==='with-courses'?hasCourses:!hasCourses;
 };
+
+function academicScope(survey:DemandSurvey,catalog:CatalogLabels):{majorLabel?:string;degreeLabel?:string}{
+  return {majorLabel:catalog.majors?.get(survey.majorId),degreeLabel:catalog.degrees?.get(survey.degreeLevelId)};
+}
 
 function privateAnswers(survey:DemandSurvey,response:DemandResponse,include:boolean|undefined,allRows:boolean):{questionAnswers?:{title:string;values:string[]}[];questionAnswersUnavailable?:boolean}{
   if(!include||allRows)return {};
@@ -81,6 +87,7 @@ export function demandParticipants(
   const rows = (allRows?relevant.slice(0,DEMAND_PARTICIPANT_EXPORT_MAX+1):relevant.slice(offset,offset+DEMAND_PARTICIPANT_PAGE_SIZE)).map(r => {
     const declaredTrackId = trackOf(r);
     return {
+      ...academicScope(survey,catalog),
       ...privateAnswers(survey,r,filter.includeAnswers,allRows),
       studentName: r.snapshot.studentName,
       studentNumber: r.studentNumber,
@@ -144,7 +151,7 @@ export function demandGroupParticipants(
   const rows=(allRows?relevant.slice(0,DEMAND_PARTICIPANT_EXPORT_MAX+1):relevant.slice(offset,offset+DEMAND_PARTICIPANT_PAGE_SIZE))
     .map(({survey,response})=>{
       const declaredTrackId=trackOf(response),permitted=new Set(survey.courseIds);
-      return {...privateAnswers(survey,response,filter.includeAnswers,allRows),studentName:response.snapshot.studentName,studentNumber:response.studentNumber,
+      return {...academicScope(survey,catalog),...privateAnswers(survey,response,filter.includeAnswers,allRows),studentName:response.snapshot.studentName,studentNumber:response.studentNumber,
         cohortId:response.snapshot.entryYearId,cohortLabel:catalog.cohorts.get(response.snapshot.entryYearId)??response.snapshot.entryYearId,
         declaredTrackId,declaredTrackLabel:declaredTrackId?catalog.tracks.get(declaredTrackId)??declaredTrackId:null,
         anticipatedGraduation:response.anticipatedGraduation,updatedAt:response.updatedAt,
@@ -165,11 +172,11 @@ export function participantExportRows(rows:DemandParticipantPage['rows'],courseI
     return (courses.length?courses:[null]).map(c=>[
       r.studentName,r.studentNumber,r.cohortLabel,r.declaredTrackLabel||'بدون گرایش رسمی',
       r.anticipatedGraduation==='YES'?'بله':r.anticipatedGraduation==='NO'?'خیر':'نامشخص',
-      c?.name||'بدون درس درخواستی',c?.code||'',r.updatedAt,
+      c?.name||'بدون درس درخواستی',c?.code||'',r.updatedAt,r.majorLabel||'نامشخص',r.degreeLabel||'نامشخص',
     ]);
   });
 }
-export const participantExportHeader=['نام دانشجو','شماره دانشجویی','ورودی','گرایش رسمی','ترم آخر (خوداظهاری)','نام درس','کد درس','آخرین ویرایش'];
+export const participantExportHeader=['نام دانشجو','شماره دانشجویی','ورودی','گرایش رسمی','ترم آخر (خوداظهاری)','نام درس','کد درس','آخرین ویرایش','رشته','مقطع'];
 export function participantCsv(rows:DemandParticipantPage['rows'],courseId?:string){
   const cell=(value:string)=>{const t=value.replace(/[\r\n\t\u2028\u2029]/g,' ');return '"'+(/^[\s\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]*[=+\-@]/.test(t)?"'"+t:t).replace(/"/g,'""')+'"';};
   return '\uFEFF'+[participantExportHeader,...participantExportRows(rows,courseId)].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';

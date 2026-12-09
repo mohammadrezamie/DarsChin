@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import AdmZip from 'adm-zip';
-import {buildDemandWorkbook,validDemandWorkbookReport} from '../src/domain/demand-workbook';
+import {buildDemandWorkbook,validDemandWorkbookReport,buildParticipantWorkbook} from '../src/domain/demand-workbook';
 import type {DemandSurvey} from '../src/types';
 const survey:DemandSurvey={id:'survey',title:'Synthetic & <demand>',description:'not exported',targetTermId:'t',
  universityId:'u',campusId:'c',degreeLevelId:'d',majorId:'m',curriculumId:'chart',entryYearIds:['y'],trackIds:[],
@@ -50,4 +50,14 @@ describe('aggregate demand XLSX export',()=>{
   expect(build(survey,{...report,byCourse:[{...report.byCourse[0],selfReportedFinalSemester:4},report.byCourse[1]]})).toBeNull();
   expect(validDemandWorkbookReport(report,survey)).toBe(true);
  });
+});
+
+it('labels historical response totals separately from unique students in private XLSX',()=>{
+  const row={studentName:'Synthetic',studentNumber:'00123',cohortId:'y',cohortLabel:'Year',declaredTrackId:null,declaredTrackLabel:null,anticipatedGraduation:'UNKNOWN' as const,updatedAt:'2026-01-01',courses:[],majorLabel:'Synthetic major',degreeLabel:'Synthetic degree'};
+  const zip=new AdmZip(Buffer.from(buildParticipantWorkbook('group',[row,row],undefined,1)));
+  const overview=zip.readAsText('xl/worksheets/sheet1.xml');
+  const records=zip.readAsText('xl/worksheets/sheet2.xml');
+  expect(overview).toContain('تعداد سوابق پاسخ');expect(overview).toContain('تعداد دانشجویان یکتا');
+  expect(records).toContain('Synthetic major');expect(records).toContain('Synthetic degree');
+  expect(records).toContain('autoFilter ref="A1:J3"');
 });
