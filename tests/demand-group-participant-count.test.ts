@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demandGroupParticipants, participantExportRows } from '../src/domain/demand-participants';
+import { demandGroupParticipants, demandParticipants, participantExportRows } from '../src/domain/demand-participants';
 import type { DemandResponse, DemandSurvey } from '../src/types';
 
 const time='2026-01-01T00:00:00Z';
@@ -59,4 +59,24 @@ it('uses form-bound academic scope and catalog labels, not mutable profile detai
   const report=demandGroupParticipants([first,second],rows,labels,{page:1},true);
   expect(report.rows.every(row=>row.majorLabel==='Synthetic major'&&row.degreeLabel==='Synthetic degree')).toBe(true);
   expect(participantExportRows(report.rows)[0].slice(-2)).toEqual(['Synthetic major','Synthetic degree']);
+});
+
+describe('registered response-state filters',()=>{
+  const empty={...response('empty','empty-account',first),courseIds:[]};
+  const excluded={...response('excluded','excluded-account',first),courseIds:['outside-chart']};
+  const data=[...rows,empty,excluded];
+  it('filters only submitted responses by reportable courses in a single form',()=>{
+    const result=demandParticipants(first,data,catalog,{page:1,responseState:'without-courses'},true);
+    expect(result.total).toBe(2);
+    expect(result.rows.every(row=>row.courses.length===0)).toBe(true);
+    expect(participantExportRows(result.rows)).toHaveLength(2);
+    expect(demandParticipants(first,data,catalog,{page:1,responseState:'with-courses'}).total).toBe(1);
+  });
+  it('applies the same rules to a group, including combined filters and exports',()=>{
+    const result=demandGroupParticipants([first,second],data,catalog,{page:1,responseState:'without-courses',cohort:'a'},true);
+    expect(result.total).toBe(2);expect(result.uniqueStudentCount).toBe(2);
+    expect(participantExportRows(result.rows)).toHaveLength(2);
+    expect(demandGroupParticipants([first,second],data,catalog,{page:1,responseState:'with-courses'}).uniqueStudentCount).toBe(2);
+    expect(demandGroupParticipants([first,second],data,catalog,{page:1,responseState:'without-courses',course:'course-a'}).total).toBe(0);
+  });
 });

@@ -290,6 +290,20 @@ describe('department course-demand workflow',()=>{
         expect((await request(app).post('/api/demand/multi-cohort-groups/'+groupId+'/participants').set('Authorization',auth.student).send({page:1})).status).toBe(403);
         const groupExport=await request(app).post('/api/demand/multi-cohort-groups/'+groupId+'/participants/export').set('Authorization',auth.manager).send({page:1});
         expect(groupExport.status).toBe(200);expect(groupExport.body.data.rows).toHaveLength(1);
+        const rosterPath='/api/demand/multi-cohort-groups/'+groupId+'/participants';
+        const withCourses=await request(app).post(rosterPath).set('Authorization',auth.manager).send({responseState:'with-courses'});
+        expect(withCourses.status).toBe(200);expect(withCourses.body.data.total).toBe(1);
+        const noCourses=await request(app).post(rosterPath).set('Authorization',auth.manager).send({responseState:'without-courses'});
+        expect(noCourses.status).toBe(200);expect(noCourses.body.data.total).toBe(0);
+        const emptySubmission=await request(app).put('/api/demand/surveys/'+groupStudentRows[0].id+'/response').set('Authorization',auth.student)
+          .send({studentNumber:'1403123456',anticipatedGraduation:'UNKNOWN',courseIds:[]});
+        expect(emptySubmission.status).toBe(200);
+        const emptyExport=await request(app).post(rosterPath+'/export').set('Authorization',auth.manager).send({responseState:'without-courses'});
+        expect(emptyExport.status).toBe(200);expect(emptyExport.body.data.total).toBe(1);
+        expect(emptyExport.body.data.rows[0].courses).toEqual([]);
+        expect((await request(app).post(rosterPath).set('Authorization',auth.manager).send({responseState:'not-submitted'})).status).toBe(400);
+        expect((await request(app).post(rosterPath+'/export').set('Authorization',auth.student).send({responseState:'without-courses'})).status).toBe(403);
+
         expect((await createGroup(auth.manager,3)).status).toBe(409);
         const closed=await request(app).put('/api/demand/multi-cohort-groups/'+groupId+'/status').set('Authorization',auth.manager).send({status:'CLOSED'});
         expect(closed.status).toBe(200);expect(closed.body.data.status).toBe('CLOSED');
