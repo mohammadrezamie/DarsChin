@@ -127,6 +127,10 @@ The draft editor displays dates at local minute precision. Saving other fields d
 
 In the student survey workspace, refreshing or choosing another form requires confirmation when the current response has unsubmitted edits. Cancel keeps the current fields and does not send an answer. Confirm discards that local draft but does not delete or change a submitted response. Drafts are not stored across page reloads, account changes, or sessions.
 
+### Verify a response after an unconfirmed save
+
+Students can check the saved response for the current form without resending the submission or discarding their inputs. The check confirms only a response for the same student and form with the same normalized answers and course choices. An unavailable, different, or invalid response leaves the draft unchanged.
+
 ## Catalogue restore and survey choices
 
 Restoring a catalogue cannot remove or deactivate a currently valid course choice in an open or draft survey, including by moving its only usable assignment out of the selected track scope. A restore may repair an already unavailable choice without editing saved survey definitions or responses. A direct catalogue edit also refuses to deactivate a currently selectable course on an explicitly bound open or draft survey. Revisit the survey choices before deactivating that course. This check uses the existing single-chart membership rule; it does not enable multi-cohort surveys.

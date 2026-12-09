@@ -1756,6 +1756,56 @@ try{
   await submit(first,'۱۴۰۵۰۰۰۰۰۱','Morning',true);
   assert.equal(await number.inputValue(),'1405000001');
   pass('Only a matching student receipt confirms a save and restores the canonical student number');
+  stage='student checks a lost save acknowledgment without resending the response';
+  let confirmReads=0,lostWrites=0,confirmMode='fail',recoveryReceipt;
+  const lostSave=async route=>{
+    if(route.request().method()==='PUT'){
+      lostWrites++;
+      if(lostWrites===1){
+        const persisted=await route.fetch();
+        assert.equal(persisted.status(),200);
+        recoveryReceipt=(await persisted.json()).data;
+      }
+      return route.abort();
+    }
+    confirmReads++;
+    if(confirmMode==='fail')return route.abort();
+    if(confirmMode==='stale')return route.fulfill({status:200,json:{success:true,data:originalReceipt}});
+    if(confirmMode==='other')return route.fulfill({status:200,json:{success:true,data:{...recoveryReceipt,userId:'other-student'}}});
+    return route.fallback();
+  };
+  await first.page.route(responsePath,lostSave);
+  try{
+    await firstForm.getByRole('checkbox').uncheck();
+    await evening.check();
+    await firstForm.getByRole('button',{name:'ثبت/به‌روزرسانی درخواست‌ها',exact:true}).click();
+    const verifySave=firstForm.getByRole('button',{name:'بررسی پاسخ ذخیره‌شده',exact:true});
+    await verifySave.waitFor({timeout:3000});
+    assert.equal(lostWrites,1);
+    assert.equal(confirmReads,0);
+    assert.equal((await api(first.token,endpoint+'/response')).answers.choice,'Evening');
+    for(const mode of ['fail','stale','other']){
+      confirmMode=mode;
+      const before=confirmReads;
+      await verifySave.click();
+      await firstForm.locator('button:not([disabled])').filter({hasText:'بررسی پاسخ ذخیره‌شده'}).waitFor();
+      assert.equal(confirmReads,before+1);
+      assert.equal(lostWrites,1);
+      assert(await evening.isChecked(),'An inconclusive read must preserve the draft answer');
+      assert(!(await firstForm.getByRole('checkbox').isChecked()),'An inconclusive read must preserve selected courses');
+      assert.equal(await first.page.getByRole('status').filter({hasText:'پاسخ نیازسنجی ذخیره شد.'}).count(),0);
+    }
+    confirmMode='match';
+    await verifySave.click();
+    await first.page.getByRole('status').filter({hasText:'پاسخ نیازسنجی ذخیره شد.'}).waitFor();
+    assert.equal(confirmReads,4);
+    assert.equal(lostWrites,1);
+    assert(await evening.isChecked());
+    assert(!(await firstForm.getByRole('checkbox').isChecked()));
+    assert.equal(await verifySave.count(),0);
+  }finally{await first.page.unroute(responsePath,lostSave);}
+  await submit(first,'1405000001','Morning',true);
+  pass('A lost acknowledgment can be verified with one read per click, preserving drafts on failed, older, or wrong-account reads');
   stage='review confirmed demand response';
   const reviewSaved=first.page.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/response'&&r.request().method()==='GET');
   await refresh.click();
