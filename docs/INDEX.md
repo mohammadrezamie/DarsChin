@@ -128,3 +128,7 @@ No changes to academic eligibility rules without the owner's explicit confirmati
 - [تکمیل فرم‌ساز نیازسنجی واقعی و برنامهٔ خروج تدریجی از دمو](DEMAND_FORM_BUILDER_PRODUCTION_20261115_FA.md).
 
 - [فرم‌ساز شرطی و ویرایش کامل دروس و حدنصاب در پیش‌نویس نیازسنجی](SMART_DEMAND_DRAFT_EDITOR_20261115_FA.md).
+
+- [Department-wide next-term teaching allocation and timetable planner](DEPARTMENT_OFFERING_PLANNER.md) — owner directive OWN-DEPARTMENT-OFFERINGS-20261209, issue #418; requested, not implemented.
+
+- [Product-wide UX and design-system roadmap](PRODUCT_UX_DESIGN_SYSTEM_ROADMAP.md) — OWN-PRODUCT-UX-20261209, #423; requested, parallel v1 track.
