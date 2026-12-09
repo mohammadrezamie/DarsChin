@@ -29,6 +29,7 @@ interface Props {
   planBusy?: boolean;
   planSaving?: boolean;
   showStandaloneStages?: boolean;
+  preferenceView?: 'combined' | 'teachers' | 'queue';
 }
 
 export function moveAlternative(list: readonly string[], id: string, direction: -1 | 1): string[] {
@@ -40,12 +41,12 @@ export function moveAlternative(list: readonly string[], id: string, direction: 
   return result;
 }
 
-/** One persisted plan: course selection first, then teachers and registration queue together. */
+/** Guided and standalone views share the same saved choices and priority order. */
 export const CourseRegistrationFlow: React.FC<Props> = ({
   stage, onStage, curriculumId, profile, evaluations, recommendations, wishlistCourseIds,
   selectedOfferingIds, coursePriorities, offeringPriorities, onSaveWishlist, onPrimary,
   onAddFallback, onRemoveFallback, onReorderAlternatives, onReorderCourses, onPreviewSuggestedSchedule, onApplySuggestedSchedule, academicMaxUnits, planBusy = false, planSaving = false,
-  showStandaloneStages = true,
+  showStandaloneStages = true, preferenceView = 'combined',
 }) => {
   const [savingSelection, setSavingSelection] = useState(false);
   const [expandedCourseId, setExpandedCourseId] = useState<string | null>(null);
@@ -84,11 +85,14 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         <Sparkles size={15} aria-hidden="true"/> انتخاب واحد، بدون سردرگمی
       </span>
       <h2 className="mt-3 text-xl font-black leading-9 text-slate-950 dark:text-white sm:text-2xl">
-        اول درس‌ها؛ بعد استادها و صف ثبت
+        {stage === 'courses' || preferenceView === 'combined' ? 'اول درس‌ها؛ بعد استادها و صف ثبت' :
+          preferenceView === 'teachers' ? 'استاد و ساعت کلاس' : 'صف ثبت دستی در معیار'}
       </h2>
       <p className="mt-1 text-xs leading-7 text-slate-700 dark:text-slate-200">
-        اول درس‌هایی را که می‌خواهی برداری انتخاب کن؛ سپس استاد اول، گروه‌های جایگزین و ترتیب ثبت را در یک جای مشترک بچین.
-        صف ثبت از اولویت‌های تو پیروی می‌کند؛ اگر همنیازی لازم باشد، آن را جلوتر نشان می‌دهد.
+        {stage === 'courses' || preferenceView === 'combined'
+          ? 'درس‌های دلخواهت را انتخاب کن؛ سپس استاد اول و گروه‌های جایگزین را از همین فهرست تعیین کن.'
+          : preferenceView === 'teachers' ? 'برای همان درس‌ها یک گروه اول و در صورت نیاز گروه‌های جایگزین انتخاب کن.'
+            : 'کدهای همین برنامه را برای ثبت دستی آماده کن. اگر همنیازی لازم باشد، در صف جلوتر می‌آید.'}
       </p>
     </header>
     {showStandaloneStages && <div className="grid grid-cols-2 gap-2" role="group" aria-label="مراحل انتخاب واحد">
@@ -118,6 +122,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         </button>
       </div>
     </> : <div className="space-y-4">
+      {preferenceView !== 'queue' && <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">
           {currentPrimaryCoverage(wishlistCourseIds, selectedOfferingIds, evaluations).ready.toLocaleString('fa-IR')} از {courseGroups.length.toLocaleString('fa-IR')} درس دارای استاد اولِ مجاز؛ کارت‌ها به‌ترتیب اولویت دلخواه تو هستند.
@@ -218,15 +223,18 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         evaluations={evaluations} offeringPriorities={offeringPriorities} selectedOfferingIds={selectedOfferingIds} busy={busy}
         academicMaxUnits={academicMaxUnits} onPreview={onPreviewSuggestedSchedule} onApply={onApplySuggestedSchedule}
         courseNames={courseNames} onReviewCourse={reviewCourse}/>}
-      <div className="dc-flow-queue-heading flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-black text-indigo-950 dark:text-indigo-100">
+      </>}
+      {preferenceView !== 'teachers' && <>
+      {preferenceView === 'combined' && <div className="dc-flow-queue-heading flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-black text-indigo-950 dark:text-indigo-100">
         <Zap className="h-5 w-5 text-indigo-600 dark:text-indigo-300"/> همان اولویت‌ها در صف آمادهٔ ثبت
-      </div>
+      </div>}
       <RegistrationLaunchpad evaluations={evaluations} selectedOfferingIds={selectedOfferingIds}
         offeringPriorities={offeringPriorities} coursePriorities={coursePriorities} profile={profile}
         chosenCourseIds={wishlistCourseIds} planBusy={busy}
         onSelectPrimaryOffering={onPrimary}
         curriculumId={curriculumId} onEditPriorities={() => onStage('courses')}
         onReorderCourses={onReorderCourses} />
+      </>}
     </div>}
   </section>;
 };

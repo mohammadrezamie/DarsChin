@@ -2691,7 +2691,7 @@ try{
   plannerPage.on('request',onPlannerWrite);
   async function showAttendance(secondCourse) {
     await api(first.token,wishlistUrl,200,'PUT',{courseIds:[plannerCourseId,secondCourse.id]});
-    await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+    await api(first.token,'/api/student/journey',200,'PUT',{step:5});
     await plannerPage.goto(origin+'/dashboard?tab=registration');
     await smart.or(stepToPreferences).waitFor();
     if(await stepToPreferences.isVisible())await stepToPreferences.click();
@@ -3176,10 +3176,92 @@ try{
   await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
   assert.deepEqual(await order(),[independent.name,dependent.name,corequisite.name]);
   pass('Registration sorts saved preferences separately from corequisite order and preserves courses without a group');
+  stage='weekly review preserves confirmed groups before opening the manual queue';
+  await api(first.token,journeyPath,200,'PUT',{step:5});
+  const weeklyUrl=origin+'/dashboard?tab=registration';
+  const reviewRegionName='جدول هفتگی گروه‌های ذخیره‌شده';
+  const weekly=queuePage.getByRole('region',{name:reviewRegionName,exact:true});
+  const reviewWeek=stepper.getByRole('button',{name:'مرور جدول هفتگی',exact:true});
+  const continueQueue=stepper.getByRole('button',{name:'رفتن به صف ثبت',exact:true});
+  const weeklyWrites=[];
+  const onWeeklyWrite=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/student/')&&request.method()!=='GET'){
+      weeklyWrites.push([new URL(request.url()).pathname,request.postDataJSON()]);
+    }
+  };
+  queuePage.on('request',onWeeklyWrite);
+  try{
+    await queuePage.goto(weeklyUrl);
+    await reviewWeek.waitFor();
+    assert.equal(await queue.count(),0,'The teacher workspace must not expose the manual queue');
+    await reviewWeek.focus();
+    await queuePage.keyboard.press('Enter');
+    await weekly.waitFor();
+    assert.equal(await queue.count(),0,'Week review must not expose queue controls');
+    assert.equal(await weekly.getByRole('button',{name:/حذف .* از برنامه/}).count(),0);
+    await queuePage.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&
+      document.activeElement.textContent?.includes('مرور جدول هفتگی'));
+    assert.equal(new URL(queuePage.url()).searchParams.get('review'),'week');
+    assert.match(await weekly.innerText(),/۰۷:۰۰ تا ۲۰:۰۰/);
+    if(mode==='mobile'){
+      await weekly.getByRole('tab',{name:/یکشنبه/}).click();
+      const actualClass=weekly.getByRole('tabpanel').getByRole('listitem').filter({hasText:independent.name});
+      assert.equal(await actualClass.isVisible(),true);
+      assert.deepEqual(await actualClass.locator('time').allTextContents(),['11:00','12:00']);
+    }else{
+      const actualClass=weekly.getByText(independent.name,{exact:true}).filter({visible:true}).first();
+      assert.equal(await actualClass.isVisible(),true);
+      assert.match(await actualClass.locator('..').getAttribute('title'),/11:00.*12:00/);
+      assert.equal(await weekly.getByText(pending.name,{exact:true}).count(),0);
+    }
+    const savedWeek=await api(first.token,planPath);
+    assert.deepEqual(planChoices(savedWeek),planChoices(reorderedPlan));
+    assert.equal(savedWeek.journeyStep,5);
+    await queuePage.reload();
+    await weekly.waitFor();
+    assert.equal(await queue.count(),0);
+    await stepper.getByRole('button',{name:'بازگشت به استاد و ساعت',exact:true}).click();
+    await reviewWeek.waitFor();
+    assert.equal(await weekly.count(),0);
+    assert.equal(new URL(queuePage.url()).searchParams.has('review'),false);
+    await queuePage.goBack();
+    await weekly.waitFor();
+    assert.deepEqual(weeklyWrites,[],'Opening, reloading and leaving weekly review must be read-only');
+    let releaseFinal=()=>{};
+    const holdFinal=new Promise(resolve=>{releaseFinal=resolve;});
+    const heldFinalRoute=async route=>{await holdFinal;await route.continue();};
+    await queuePage.route(stepPattern,heldFinalRoute);
+    try{
+      const started=queuePage.waitForRequest(request=>new URL(request.url()).pathname===journeyPath&&request.method()==='PUT');
+      await continueQueue.click();
+      await started;
+      assert.equal(await weekly.isVisible(),true,'Keep the week on screen until the save receipt arrives');
+      assert.equal(await queue.count(),0);
+      assert.equal(await stepper.getByRole('button',{name:'در حال ذخیره…',exact:true}).isDisabled(),true);
+    }finally{
+      releaseFinal();
+    }
+    await ready();
+    await queuePage.unroute(stepPattern,heldFinalRoute);
+    assert.equal(await weekly.count(),0);
+    assert.equal(new URL(queuePage.url()).searchParams.has('review'),false);
+    assert.deepEqual(weeklyWrites,[[journeyPath,{step:6}]]);
+    assert.deepEqual(planChoices(await api(first.token,planPath)),planChoices(reorderedPlan));
+    assert.deepEqual(await order(),[independent.name,corequisite.name,dependent.name]);
+    await queuePage.goto(weeklyUrl+'&review=week');
+    await waitForGuidedQueue();
+    await ready();
+    assert.equal(await weekly.count(),0,'A stale review link must not override confirmed final progress');
+    await queuePage.goto(origin+'/dashboard?tab=schedule');
+    await queuePage.getByRole('heading',{name:'جدول پیوسته هفتگی',exact:true}).waitFor();
+    assert.equal(await weekly.count(),0,'The standalone schedule link remains independent');
+  } finally { queuePage.off('request',onWeeklyWrite); }
+  pass('Guided weekly review is read-only, survives reload and browser Back, and carries the same plan to the manual queue');
+
   stage='smart schedule previews a complete co-requisite pair before saving';
   await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
   await api(first.token,wishlistUrl,200,'PUT',{courseIds:coReqCourses.map(course=>course.id)});
-  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+  await api(first.token,'/api/student/journey',200,'PUT',{step:5});
   await plannerPage.goto(origin+'/dashboard?tab=registration');
   await smart.or(stepToPreferences).waitFor();
   if(await stepToPreferences.isVisible())await stepToPreferences.click();

@@ -212,7 +212,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
     {copyState&&<p role="status" aria-live="polite" className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-950 dark:bg-teal-950 dark:text-teal-200">{copyState}</p>}
     {queue.steps.length===0&&<p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm leading-7 dark:border-slate-700">
       {chosenCourseIds?.length
-        ? 'درس‌ها را انتخاب کرده‌ای؛ حالا برای تشکیل صف ثبت، استاد و گروه اول هر درس را از کارت‌های بالای همین صفحه مشخص کن.'
+        ? 'درس‌ها را انتخاب کرده‌ای؛ حالا برای تشکیل صف ثبت، در مرحلهٔ استاد و ساعت، استاد و گروه اول هر درس را مشخص کن.'
         : 'هنوز درسی انتخاب نکرده‌ای؛ ابتدا از مرحلهٔ انتخاب درس‌ها شروع کن.'}
     </p>}
     <ol id="registration-queue-list" tabIndex={-1} className="space-y-1.5" aria-label="ترتیب ثبت دروس">
