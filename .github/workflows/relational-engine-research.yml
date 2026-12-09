@@ -1,0 +1,41 @@
+name: Isolated relational engine research
+
+on:
+  pull_request:
+    paths:
+      - scripts/research-relational-compare.py
+      - .github/workflows/relational-engine-research.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: darschin_research
+          POSTGRES_USER: research
+          POSTGRES_PASSWORD: synthetic-research-only
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U research -d darschin_research"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install research-only driver
+        run: |
+          python3 -m venv "$RUNNER_TEMP/relational-research"
+          "$RUNNER_TEMP/relational-research/bin/python" -m pip install 'psycopg[binary]==3.2.9'
+      - name: Verify identical workloads and report latency
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-compare.py --postgres
