@@ -2,7 +2,7 @@
 // DARSCHYN (درس‌چین) - Course Offerings, Section Selection & Priority Planning
 // ============================================================================
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useLayoutEffect } from 'react';
 import { catalogSearchKey } from '../utils/catalog-search';
 import {
   CheckCircle2,
@@ -199,6 +199,10 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
   const canCopySelected = selectedCodes.length > 0 &&
     selectedIds.size === selectedOfferingIds.length && selectedCodes.every(Boolean);
   const bulkCode = canCopySelected ? selectedCodes.join('\n') : '';
+  useLayoutEffect(() => () => {
+    // An old request may no longer represent this eligibility report or selection.
+    copyRequest.current++;
+  }, [evaluations, bulkCode]);
   const activeNotice = copyNotice && (copyNotice.offeringId === null
     ? copyNotice.codes === bulkCode
     : evaluations.some(item => item.offeringId === copyNotice.offeringId &&
@@ -206,8 +210,9 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
   async function copyOfferingCodes(codes: string, offeringId: string | null) {
     const currentRequest = ++copyRequest.current;
     setCopyNotice(null);
-    const copied = await copyTextWithFallback(codes);
-    if (currentRequest === copyRequest.current) setCopyNotice({codes, offeringId, copied});
+    const isCurrent = () => currentRequest === copyRequest.current;
+    const copied = await copyTextWithFallback(codes, isCurrent);
+    if (isCurrent()) setCopyNotice({codes, offeringId, copied});
   }
 
   return (

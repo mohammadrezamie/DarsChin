@@ -421,6 +421,7 @@ try{
     const row=payload.data.report.results.find(item=>item.offeringId===plannerOfferingId);
     assert(row);
     row.rawCourseCode='410100';
+    payload.data.report.results.push({...row,offeringId:'qa-copy-only-alternate',groupCode:'QA-ALT',rawCourseCode:'410101'});
     await route.fulfill({response,json:payload});
   };
   await first.page.route(bulkEvalPattern,bulkEvalRoute);
@@ -439,6 +440,39 @@ try{
     await copyGroups.click();
     await first.page.getByText('کد گروه‌ها کپی شد؛ ثبت نهایی را در سامانهٔ رسمی دانشگاه بررسی کن.',{exact:true}).waitFor();
     assert.equal(await first.page.evaluate(()=>window.qaBulkCopy),'410100_QA-PLAN');
+    stage='a late clipboard denial cannot overwrite a newer group code';
+    await first.page.evaluate(()=>{
+      window.qaClipboardWrites=[];
+      window.qaFallbackWrites=[];
+      Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:text=>{
+        window.qaClipboardWrites.push(text);
+        if(window.qaClipboardWrites.length===1)return new Promise((_,reject)=>{
+          window.qaDenyOlderCopy=()=>reject(new DOMException('Synthetic late denial','NotAllowedError'));
+        });
+        window.qaBulkCopy=text;
+        return Promise.resolve();
+      }});
+      document.execCommand=command=>{
+        if(command!=='copy')return false;
+        window.qaFallbackWrites.push(document.activeElement?.value);
+        window.qaBulkCopy=document.activeElement?.value;
+        return true;
+      };
+    });
+    try {
+      await copyGroups.click();
+      await first.page.waitForFunction(()=>typeof window.qaDenyOlderCopy==='function');
+      await first.page.getByRole('button',{name:'کپی کد '+plannerCourseName+'، گروه QA-ALT',exact:true}).click();
+      await first.page.waitForFunction(()=>window.qaBulkCopy==='410101_QA-ALT');
+      await first.page.evaluate(async()=>{
+        window.qaDenyOlderCopy();
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      });
+      assert.deepEqual(await first.page.evaluate(()=>window.qaClipboardWrites),['410100_QA-PLAN','410101_QA-ALT']);
+      assert.deepEqual(await first.page.evaluate(()=>window.qaFallbackWrites),[],'Do not start a clipboard fallback for a superseded request');
+      assert.equal(await first.page.evaluate(()=>window.qaBulkCopy),'410101_QA-ALT');
+      pass('Late denial skips the older clipboard fallback and preserves the newer group code');
+    } finally { await first.page.evaluate(()=>{delete document.execCommand;}); }
     assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,[plannerOfferingId]);
     assert.deepEqual(countBulkWrites,[]);
   }finally{
