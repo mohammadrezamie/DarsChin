@@ -1,0 +1,28 @@
+# Transactional persistence evaluation: first baseline
+
+Issue [#431](https://github.com/mohammadrezamie/DarsChin/issues/431), related to quality-first modernization #423. Evidence date: 2026-12-09. No engine decision, production migration or release authorization.
+
+## Current implementation and impact
+
+Graphify index and GitHub main both at `516c0298d40cdd2c8964125f1dbfc46a0e139127`. The rank-files query found `server/db/database.ts`; file-neighbors reports 80 indexed related files (including routes, tests and shared types; not necessarily 80 direct callers). Exact source inspection: public mutable DatabaseSchema, save() writes the full snapshot via writeDurableJson; that helper serializes, writes a private temporary file, fsyncs, renames and fsyncs the containing directory on POSIX. It explicitly documents single-process operation and is not a cross-process transaction system. Existing safety behavior must remain intact.
+
+## Reproducible experiment
+
+Run `node --experimental-strip-types scripts/benchmark-persistence.mjs` with Node 22.13+ (node:sqlite and type stripping may be experimental). Uses the existing JSON writer and a disposable SQLite candidate, WAL and synchronous FULL. No production data, credentials, application startup or network connections. Changes one synthetic student plan plus appends an audit event per transaction, alternates writer order, excludes five warmups, measures 40 sequential writes at each size; verifies both final states including every plan and audit event. Private temporary directory removed on exit.
+
+First run: Linux sandbox, Node 22.16.0, SQLite 3.49.1. Git clone unavailable due to DNS; the current writeDurableJson function was transcribed from the exact GitHub source (comments and formatting omitted) and the benchmark script executed in a temporary local directory. This is a local experiment, not exact-commit CI. PostgreSQL was not installed.
+
+| Synthetic plans | JSON bytes at end | JSON p50 ms | JSON p95 ms | SQLite p50 ms | SQLite p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 100 | 32635 | 1.131 | 1.639 | 0.501 | 0.660 |
+| 1000 | 293635 | 1.843 | 2.340 | 0.332 | 0.653 |
+| 10000 | 2912635 | 9.124 | 10.599 | 0.526 | 0.833 |
+
+All final-state assertions passed. At 10,000 synthetic plans this run's p95 ratio is approximately 12.7. This is not a production latency estimate: one process, one synthetic operation shape, one run, no network/HTTP, no competing writers, no crash injection, no full DatabaseSchema, no application authorization, no hardware-controlled disk measurement. The candidates differ in layout by design (whole snapshot versus indexed row transaction); durability equivalence is not proven. The SQLite prototype stores row payloads as JSON and is not a final relational schema. Do not select SQLite or claim PostgreSQL speed from this result.
+
+## Next experiments and migration guardrails
+
+- Rerun from exact checkout and publish repeat distributions; include concurrent writes, rollback, stale revision, unique constraints, audit atomicity and recovery from forced interruption.
+- Evaluate a disposable PostgreSQL candidate using identical logical workload and documented durability settings. Compare throughput, correctness, latency, backup/restore, operational burden, migrations and resource usage.
+- Inventory mutation contracts using Graphify plus direct source search; cover permissions, academic scope, audit, credentials, OTP, imports, sync and backups. Introduce typed transactional boundaries incrementally; preserve IDs and verified semantics. No direct replacement of the public mutable database object until dependent routes/tests are accounted for.
+- Select a candidate in a reviewed architecture decision record. Keep the existing JSON safeguards, preserve compatibility and rollback, and prohibit touching real data before a tested migration/restore procedure and separate deployment approval.
