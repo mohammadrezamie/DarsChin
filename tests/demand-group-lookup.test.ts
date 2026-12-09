@@ -56,6 +56,14 @@ describe('a lifecycle write needs a fresh read of the same cohort forms',()=>{
     ])expect(matchesDemandGroupRead(draft,observed)).toBe(false);
   });
 
+  it('rejects altered names or course counts during a status-only change',()=>{
+    for(const observed of [
+      {...open,title:'Different group name'},
+      {...open,surveys:[open.surveys[0],{...open.surveys[1],title:'Different cohort title'}]},
+      {...open,surveys:[open.surveys[0],{...open.surveys[1],courseCount:2}]},
+    ])expect(matchesDemandGroupRead(draft,observed)).toBe(false);
+  });
+
   it('only accepts an aggregate state that agrees with all the member statuses',()=>{
     const split=[open.surveys[0],draft.surveys[1]];
     expect(matchesDemandGroupRead(draft,{...open,surveys:split})).toBe(false);

@@ -1043,6 +1043,36 @@ try{
   admin.off('request',logGroupChange);
   pass('Group stays in the same editor after create and open');
   pass('A lost group write response recovers by read without publishing again');
+  stage='a restored group must match all cohorts before its controls become available';
+  const restorePlan=preflight.getByRole('button',{name:'بازکردن طرح',exact:true});
+  const groupAvailability=preflight.getByLabel('وضعیت گروه فرم‌ها',{exact:true});
+  const restoreReads=[],restoreWrites=[];
+  const logRestore=r=>{
+    const routePath=new URL(r.url()).pathname;
+    if(routePath===groupPath&&r.method()==='GET')restoreReads.push(routePath);
+    if(routePath.startsWith('/api/demand/multi-cohort-')&&r.method()!=='GET')restoreWrites.push(routePath);
+  };
+  admin.on('request',logRestore);
+  const variants=[
+    {...confirmedOpen,surveys:confirmedOpen.surveys.slice(0,1)},
+    {...confirmedOpen,surveys:confirmedOpen.surveys.map((s,i)=>i===0?{...s,courseCount:s.courseCount+1}:s)},
+    {...confirmedOpen,title:'Different synthetic plan'},
+  ];
+  try{
+    for(const [index,summary] of variants.entries()){
+      await admin.route(groupRoute,route=>route.fulfill({status:200,json:{success:true,data:summary}}),{times:1});
+      await (index===0?restorePlan:retryGroupRead).click();
+      await retryGroupRead.waitFor({timeout:4000});
+      assert.equal(await groupAvailability.count(),0,'An incomplete or unrelated group must not be shown');
+      assert.equal(await closeGroup.count(),0);
+    }
+    await retryGroupRead.click();
+    await closeGroup.waitFor();
+    assert.equal(await retryGroupRead.count(),0);
+    assert.deepEqual(restoreReads,[groupPath,groupPath,groupPath,groupPath]);
+    assert.deepEqual(restoreWrites,[]);
+  }finally{admin.off('request',logRestore);}
+  pass('Restored groups require the saved membership and title, and recovery never changes form state');
   stage='retry a failed group lookup without reissuing a group mutation';
   await admin.route(groupRoute,route=>route.fulfill({status:503,contentType:'application/json',
     body:JSON.stringify({success:false,error:'Synthetic group read unavailable'})}),{times:1});
