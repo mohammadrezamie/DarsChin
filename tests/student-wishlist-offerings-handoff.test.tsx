@@ -70,6 +70,22 @@ describe('wishlist-to-offerings student handoff', () => {
     expect(html).toContain('role="status"');
   });
 
+  it('rejects duplicate result rows instead of copying the wrong saved group list', () => {
+    const first = {...sample('first'), rawCourseCode: '410100', groupCode: '01'};
+    const duplicate = {...first, groupCode: '02'};
+    const second = {...sample('second'), rawCourseCode: '410200', groupCode: '03'};
+    const render = (rows: CourseEligibilityResult[], selected: string[]) => renderToStaticMarkup(
+      <OfferingsList evaluations={rows} selectedOfferingIds={selected}
+        onToggleScheduleOffering={() => {}} onOpenProfileModal={() => {}} />,
+    );
+    const disabled = /<button[^>]*disabled=""[^>]*aria-label="کپی کد گروه‌های انتخاب‌شده"/;
+    expect(render([first, duplicate], [first.offeringId, second.offeringId])).toMatch(disabled);
+    expect(render([first, duplicate], [first.offeringId])).toMatch(disabled);
+    const complete = render([first, second], [second.offeringId, first.offeringId]);
+    expect(complete).not.toMatch(disabled);
+    expect(complete).not.toContain('آموزشیار');
+  });
+
   it('does not advance from an empty wishlist or empty selected schedule to the queue', () => {
     const props = {
       busy:false,hasProfile:true,hasCurriculum:true,academicLimits:null,profile:null,

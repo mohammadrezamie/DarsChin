@@ -143,19 +143,34 @@ try{
     classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
   data.courseOfferings.push({id:plannerOfferingId,termId,campusId:chart.campusId,courseId:plannerCourseId,
     groupCode:'QA-PLAN',instructor:'Synthetic planner teacher',dayOfWeek:'سه‌شنبه',startTime:'08:00',endTime:'09:00',
+    examDate:'۱۴۰۵/۰۱/۲۱ - ۰۸:۰۰',
     capacity:30,enrolledCount:0,source:'manual',active:true});
   const attendanceCourses = [
-    {id:'browser-attendance-same',day:'سه‌شنبه',name:'Synthetic same-day section'},
-    {id:'browser-attendance-other',day:'چهارشنبه',name:'Synthetic second-day section'},
+    {id:'browser-attendance-same',day:'سه‌شنبه',name:'Synthetic same-day section',examDate:'2026-04-10T09:00'},
+    {id:'browser-attendance-other',day:'چهارشنبه',name:'Synthetic second-day section',examDate:'2026-04-11T09:00'},
   ];
-  for (const {id,day,name} of attendanceCourses) {
+  for (const {id,day,name,examDate} of attendanceCourses) {
     data.courses.push({...template,id,name,code:id,units:1});
     data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
       classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
     data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
-      groupCode:id,instructor:'Synthetic attendance teacher',dayOfWeek:day,startTime:'10:00',endTime:'11:00',
+      groupCode:id,instructor:'Synthetic attendance teacher',dayOfWeek:day,startTime:'10:00',endTime:'11:00',examDate,
       capacity:30,enrolledCount:0,source:'manual',active:true});
   }
+  const coReqCourses=[
+    {id:'browser-coreq-lab', name:'Synthetic linked lab', start:'08:00', end:'09:00'},
+    {id:'browser-coreq-theory', name:'Synthetic companion theory', start:'09:00', end:'10:00'},
+  ];
+  for (const {id,name,start,end} of coReqCourses) {
+    data.courses.push({...template,id,name,code:id,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
+      groupCode:id,instructor:'Synthetic co-requisite teacher',dayOfWeek:'سه‌شنبه',startTime:start,endTime:end,
+      capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
+  data.academicRules.push({id:'browser-coreq-link',curriculumId:chart.id,targetCourseId:coReqCourses[0].id,
+    relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:coReqCourses[1].id}});
   const offGridCourses=[
     {id:'browser-offgrid-early',name:'Synthetic early class',day:'شنبه',start:'06:45',end:'09:00'},
     {id:'browser-offgrid-invalid',name:'Synthetic invalid class interval',day:'جمعه',start:'12:00',end:'10:00'},
@@ -215,8 +230,10 @@ try{
       permissions:['demand.manage','demand.export'],
       demandScopes:[{campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId}]},
   ];
-  const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage']};
-  for(const account of [...accounts,chartAdminFixture]){
+  const chartAdminFixture={id:'browser-chart-admin',mobile:'09999999996',name:'Synthetic chart manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage','system.settings.manage','prerequisite.manage']};
+  const chartOnlyFixture={id:'browser-chart-only',mobile:'09999999997',name:'Synthetic chart-only manager',roles:['admin'],permissions:['admin.panel.access','curriculum.manage']};
+  const chartReaderFixture={id:'browser-chart-reader',mobile:'09999999998',name:'Synthetic chart reader',roles:['admin'],permissions:['admin.panel.access']};
+  for(const account of [...accounts,chartAdminFixture,chartOnlyFixture,chartReaderFixture]){
     assert(!data.users.some(u=>u.id===account.id||u.mobile===account.mobile));
     data.users.push({...account,password:bcrypt.hashSync(password,10),createdAt:new Date().toISOString()});
   }
@@ -343,9 +360,127 @@ try{
   const endpoint='/api/demand/surveys/'+encodeURIComponent(draft.id);
   for(const student of [first,second,other])assert(!(await api(student.token,'/api/demand/surveys')).some(s=>s.id===draft.id));
   pass('Draft hidden from every student');
+  stage='student analysis waits for the exact student, term and curriculum';
+  const contextPlanPath='/api/student/plan';
+  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+  const contextSelected=(await api(first.token,contextPlanPath)).selectedOfferingIds;
+  const otherSelected=(await api(second.token,contextPlanPath)).selectedOfferingIds;
+  const contextPage=first.page;
+  const contextPattern='**/api/eligibility/evaluate';
+  const contextAlert=contextPage.getByRole('alert').filter({hasText:'گزارش با پرونده، چارت یا نیمسال فعلی مطابقت ندارد'});
+  const contextWrites=[];
+  const contextWriteObserver=request=>{
+    const route=new URL(request.url()).pathname;
+    if(route.startsWith('/api/student/')&&request.method()!=='GET')contextWrites.push(route);
+  };
+  contextPage.on('request',contextWriteObserver);
+  const marker='Synthetic unrelated evaluation must stay hidden';
+  let scopeMutation='studentId';
+  const changedScopes=[];
+  const mismatchedContext=async route=>{
+    const r=await route.fetch();
+    assert.equal(r.status(),200);
+    const payload=await r.json();
+    assert(payload.data.report.results.length>0);
+    changedScopes.push(scopeMutation);
+    payload.data.report[scopeMutation]='synthetic-unrelated-'+scopeMutation;
+    for(const row of payload.data.report.results)row.courseName=marker;
+    await route.fulfill({response:r,json:payload});
+  };
+  await contextPage.route(contextPattern,mismatchedContext);
+  try{
+    await contextPage.goto(origin+'/dashboard?tab=offerings');
+    for(const field of ['studentId','termId','curriculumId']){
+      await contextAlert.waitFor({timeout:5000});
+      assert.equal(await contextPage.getByText(marker,{exact:true}).count(),0);
+      assert.deepEqual((await api(first.token,contextPlanPath)).selectedOfferingIds,contextSelected);
+      assert.deepEqual((await api(second.token,contextPlanPath)).selectedOfferingIds,otherSelected);
+      scopeMutation=field==='studentId'?'termId':'curriculumId';
+      if(field==='curriculumId')await contextPage.unroute(contextPattern,mismatchedContext);
+      await contextAlert.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+      await contextAlert.waitFor({state:'hidden',timeout:5000});
+    }
+    await contextPage.getByRole('heading',{name:plannerCourseName,exact:true}).waitFor();
+    assert.equal(await contextPage.getByText(marker,{exact:true}).count(),0);
+    assert.deepEqual(changedScopes,['studentId','termId','curriculumId']);
+    assert.deepEqual(contextWrites,[]);
+  }finally{
+    await contextPage.unroute(contextPattern,mismatchedContext);
+    contextPage.off('request',contextWriteObserver);
+  }
+  pass('Student dashboard rejects a different student, term or curriculum and retries without writing the plan');
   stage='saved schedule survives an unavailable post-write analysis';
   await api(first.token,'/api/student/journey',200,'PUT',{step:6});
   await api(first.token,'/api/student/plan',200,'PUT',{selectedOfferingIds:[plannerOfferingId]});
+  stage='bulk code copy is a manual handoff and never writes the plan';
+  const bulkEvalPattern='**/api/eligibility/evaluate';
+  const bulkEvalRoute=async route=>{
+    const response=await route.fetch();
+    assert.equal(response.status(),200);
+    const payload=await response.json();
+    const row=payload.data.report.results.find(item=>item.offeringId===plannerOfferingId);
+    assert(row);
+    row.rawCourseCode='410100';
+    payload.data.report.results.push({...row,offeringId:'qa-copy-only-alternate',groupCode:'QA-ALT',rawCourseCode:'410101'});
+    await route.fulfill({response,json:payload});
+  };
+  await first.page.route(bulkEvalPattern,bulkEvalRoute);
+  const countBulkWrites=[];
+  const bulkWriteObserver=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/student/plan')&&request.method()!=='GET')countBulkWrites.push(request.method());
+  };
+  first.page.on('request',bulkWriteObserver);
+  try{
+    await first.page.goto(origin+'/dashboard?tab=offerings');
+    await first.page.evaluate(()=>{
+      Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:async text=>{window.qaBulkCopy=text;}});
+    });
+    const copyGroups=first.page.getByRole('button',{name:'کپی کد گروه‌های انتخاب‌شده',exact:true});
+    await copyGroups.getByText('کپی کد گروه‌ها (1)',{exact:true}).waitFor();
+    await copyGroups.click();
+    await first.page.getByText('کد گروه‌ها کپی شد؛ ثبت نهایی را در سامانهٔ رسمی دانشگاه بررسی کن.',{exact:true}).waitFor();
+    assert.equal(await first.page.evaluate(()=>window.qaBulkCopy),'410100_QA-PLAN');
+    stage='a late clipboard denial cannot overwrite a newer group code';
+    await first.page.evaluate(()=>{
+      window.qaClipboardWrites=[];
+      window.qaFallbackWrites=[];
+      Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:text=>{
+        window.qaClipboardWrites.push(text);
+        if(window.qaClipboardWrites.length===1)return new Promise((_,reject)=>{
+          window.qaDenyOlderCopy=()=>reject(new DOMException('Synthetic late denial','NotAllowedError'));
+        });
+        window.qaBulkCopy=text;
+        return Promise.resolve();
+      }});
+      document.execCommand=command=>{
+        if(command!=='copy')return false;
+        window.qaFallbackWrites.push(document.activeElement?.value);
+        window.qaBulkCopy=document.activeElement?.value;
+        return true;
+      };
+    });
+    try {
+      await copyGroups.click();
+      await first.page.waitForFunction(()=>typeof window.qaDenyOlderCopy==='function');
+      await first.page.getByRole('button',{name:'کپی کد '+plannerCourseName+'، گروه QA-ALT',exact:true}).click();
+      await first.page.waitForFunction(()=>window.qaBulkCopy==='410101_QA-ALT');
+      await first.page.evaluate(async()=>{
+        window.qaDenyOlderCopy();
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      });
+      assert.deepEqual(await first.page.evaluate(()=>window.qaClipboardWrites),['410100_QA-PLAN','410101_QA-ALT']);
+      assert.deepEqual(await first.page.evaluate(()=>window.qaFallbackWrites),[],'Do not start a clipboard fallback for a superseded request');
+      assert.equal(await first.page.evaluate(()=>window.qaBulkCopy),'410101_QA-ALT');
+      pass('Late denial skips the older clipboard fallback and preserves the newer group code');
+    } finally { await first.page.evaluate(()=>{delete document.execCommand;}); }
+    assert.deepEqual((await api(first.token,'/api/student/plan')).selectedOfferingIds,[plannerOfferingId]);
+    assert.deepEqual(countBulkWrites,[]);
+  }finally{
+    await first.page.unroute(bulkEvalPattern,bulkEvalRoute);
+    first.page.off('request',bulkWriteObserver);
+  }
+  pass('Bulk copy uses the selected source codes and leaves the saved plan unchanged');
+  stage='saved schedule survives an unavailable post-write analysis';
   await first.page.goto(origin+'/dashboard?tab=offerings');
   await first.page.getByRole('heading',{name:plannerCourseName,exact:true}).waitFor();
   const removeOffering=first.page.getByRole('button',{name:'حذف از برنامه',exact:true});
@@ -553,6 +688,71 @@ try{
   await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('2');
   await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('5');
   assert.equal(await secondBinding.getByTestId('multi-cohort-course-'+electiveId).count(),0);
+  stage='find a course without losing either cohort selection or writing a plan';
+  const firstSearch=firstBinding.getByRole('searchbox',{name:'جستجوی درس‌های این ورودی',exact:true});
+  const secondSearch=secondBinding.getByRole('searchbox',{name:'جستجوی درس‌های این ورودی',exact:true});
+  const firstElective=firstBinding.getByTestId('multi-cohort-course-'+electiveId);
+  const cohortSearchRequests=[];
+  const onCohortSearchRequest=r=>{if(new URL(r.url()).pathname.startsWith('/api/demand/'))cohortSearchRequests.push(r.method());};
+  admin.on('request',onCohortSearchRequest);
+  try{
+    await firstSearch.waitFor({timeout:4000});
+    for(const query of ['كامپيوتر','qa-۴۲','QA-٤٢']){
+      await firstSearch.fill(query);
+      assert.equal(await firstElective.isChecked(),true);
+      assert.equal(await firstBinding.getByTestId('multi-cohort-course-'+courseId).count(),0);
+      assert.equal(await secondSearch.inputValue(),'');
+      assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'5');
+    }
+    await secondSearch.fill('qa-۴۲');
+    await secondBinding.getByText('در درس‌های این ورودی نتیجه‌ای پیدا نشد.',{exact:true}).waitFor();
+    assert.equal(await secondBinding.getByTestId('multi-cohort-course-'+electiveId).count(),0);
+    assert.equal(await firstElective.isChecked(),true);
+    await firstSearch.fill('');
+    await secondSearch.fill('');
+    assert.equal(await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'2');
+    assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'5');
+    assert.deepEqual(cohortSearchRequests,[]);
+  }finally{admin.off('request',onCohortSearchRequest);}
+  pass('Cohort course search normalizes keyboards and preserves independent choices and thresholds');
+  stage='review only selected plan courses and thresholds across cohorts before validation';
+  const reviewRegion=preflight.getByRole('region',{name:'مرور انتخاب‌های طرح',exact:true});
+  const summary=reviewRegion.locator('summary');
+  const reviewFirst=reviewRegion.getByTestId('multi-cohort-review-'+scope.entryYearId);
+  const reviewSecond=reviewRegion.getByTestId('multi-cohort-review-'+preflightYear.id);
+  const reviewMethods=[];
+  const onCourseReview=r=>{if(new URL(r.url()).pathname.startsWith('/api/demand/'))reviewMethods.push(r.method());};
+  admin.on('request',onCourseReview);
+  try{
+    await summary.waitFor({timeout:4000});
+    await summary.focus();
+    await admin.keyboard.press('Enter');
+    await reviewFirst.waitFor({timeout:4000});
+    const firstItem=reviewFirst.getByTestId('review-course-'+courseId);
+    const secondItem=reviewSecond.getByTestId('review-course-'+courseId);
+    assert.match(await firstItem.innerText(),/حدنصاب: ۲/u);
+    assert.match(await secondItem.innerText(),/حدنصاب: ۵/u);
+    assert.equal(await reviewFirst.getByTestId('review-course-'+electiveId).count(),1);
+    assert.equal(await reviewSecond.getByTestId('review-course-'+electiveId).count(),0);
+    await firstSearch.fill('qa-۴۲');
+    assert.equal(await firstBinding.getByTestId('multi-cohort-course-'+courseId).count(),0);
+    assert.equal(await firstItem.isVisible(),true,'Search cannot hide a selected course from plan review');
+    await firstElective.uncheck();
+    assert.equal(await reviewFirst.getByTestId('review-course-'+electiveId).count(),0);
+    await firstElective.check();
+    await firstSearch.fill('');
+    await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('');
+    assert.match(await firstItem.innerText(),/حدنصاب: وارد نشده/u);
+    assert.match(await secondItem.innerText(),/حدنصاب: ۵/u);
+    assert.equal(await validate.isEnabled(),false);
+    await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('2');
+    assert.match(await firstItem.innerText(),/حدنصاب: ۲/u);
+    assert.equal(await validate.isEnabled(),true);
+    await summary.click();
+    assert.equal(await reviewFirst.isVisible(),false);
+    assert.deepEqual(reviewMethods,[]);
+  }finally{admin.off('request',onCourseReview);}
+  pass('The plan review lists only selected courses and their independent cohort thresholds without sending requests');
   const pendingPreflight=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-preflight');
   await validate.click();
   const preflightResponse=await pendingPreflight;
@@ -570,6 +770,30 @@ try{
   await validate.click();
   await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Synthetic saved cohort plan');
+  stage='collapsing the cohort workspace keeps its unsaved plan and verification in place';
+  const closeAudience=preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true});
+  const openAudience=preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true});
+  const collapseTraffic=[];
+  const onCollapseRequest=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/demand/'))collapseTraffic.push(request.method());
+  };
+  admin.on('request',onCollapseRequest);
+  try{
+    await firstSearch.fill('qa-۴۲');
+    await closeAudience.focus();
+    await admin.keyboard.press('Enter');
+    assert.equal(await preflight.count(),0,'A collapsed workspace is absent from keyboard and accessibility navigation.');
+    await openAudience.click();
+    await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).waitFor({timeout:5000});
+    assert.equal(await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).inputValue(),'Synthetic saved cohort plan');
+    assert.equal(await firstSearch.inputValue(),'qa-۴۲');
+    assert.equal(await firstElective.isChecked(),true);
+    assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'6');
+    assert.equal(await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).count(),1);
+    assert.deepEqual(collapseTraffic,[],'Closing and reopening never reads, validates again, or writes.');
+    await firstSearch.fill('');
+  }finally{admin.off('request',onCollapseRequest);}
+  pass('Collapse and reopen preserves the current multi-cohort plan without making a request');
   stage='saved multi-cohort list retries without losing the current unsaved plan';
   const savedListRetry=preflight.getByRole('button',{name:'تلاش دوباره برای فهرست طرح‌ها',exact:true});
   await savedListRetry.waitFor({timeout:5000});
@@ -589,61 +813,312 @@ try{
   assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
   await admin.unroute(draftListPattern);
   pass('A failed saved-plan list reloads without replaying writes, losing inputs or inventing empty results');
-  const savePlanResponse=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-drafts'&&r.request().method()==='POST');
-  await preflight.getByRole('button',{name:'ذخیره طرح چندورودی',exact:true}).click();
-  const savedPlanResponse=await savePlanResponse;
-  assert.equal(savedPlanResponse.status(),201);
-  const savedPlan=(await savedPlanResponse.json()).data;
+  stage='an unlisted first-save receipt cannot switch the editor into saved state';
+  const createPlanRoute=origin+'/api/demand/multi-cohort-drafts';
+  const createPlanButton=preflight.getByRole('button',{name:'ذخیره طرح چندورودی',exact:true});
+  const retryFirstSave=preflight.getByRole('button',{name:'بررسی دوباره ذخیره طرح جدید',exact:true});
+  const editSaveButton=preflight.getByRole('button',{name:'ذخیره تغییرات طرح',exact:true});
+  let initialPlanWrites=0;
+  const detectInitialPlanWrite=r=>{if(r.url()===createPlanRoute&&r.method()==='POST')initialPlanWrites++;};
+  admin.on('request',detectInitialPlanWrite);
+  await admin.route(createPlanRoute,route=>route.fulfill({status:201,json:{success:true,data:{
+    ...route.request().postDataJSON(),id:'unlisted-plan',revision:1,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),
+  }}}),{times:1});
+  await createPlanButton.click();
+  await preflight.getByText('فهرست تازه ثبت طرح جدید را تأیید نکرد.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await editSaveButton.count(),0);
+  assert.equal(await createPlanButton.isEnabled(),true);
+  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'6');
+  assert.equal(initialPlanWrites,1);
+  pass('An unlisted first-save receipt cannot claim a plan or enable group creation');
+
+  stage='a lost first-save response offers read-only recovery and explicit selection';
+  let savedPlan;
+  await admin.route(createPlanRoute,async route=>{
+    const realWrite=await route.fetch();
+    assert.equal(realWrite.status(),201);
+    savedPlan=(await realWrite.json()).data;
+    await route.fulfill({status:503,json:{success:false,error:'Synthetic lost initial plan save response'}});
+  },{times:1});
+  await admin.route(draftListPattern,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic new plan verification unavailable'}}),{times:1});
+  await createPlanButton.click();
+  await retryFirstSave.waitFor({timeout:4000});
+  assert.equal(await createPlanButton.isDisabled(),true);
+  assert.equal(await editSaveButton.count(),0);
+  await retryFirstSave.click();
+  await preflight.getByText('طرح تازه‌ای در فهرست هست. آن را خودتان باز و بررسی کنید؛ ذخیره دوباره انجام نشد.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await createPlanButton.isDisabled(),true);
+  assert.equal(await editSaveButton.count(),0);
   assert.equal(savedPlan.revision,1);
-  await preflight.getByText('Synthetic saved cohort plan',{exact:false}).first().waitFor();
-  await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
-  await preview.getByRole('button',{name:'مقایسهٔ چارت ورودی‌های این رشته',exact:true}).click();
+  assert.equal(initialPlanWrites,2);
+  admin.off('request',detectInitialPlanWrite);
+  const savedPlanListing=preflight.getByText('Synthetic saved cohort plan',{exact:false}).first();
+  await savedPlanListing.waitFor();
+  pass('A lost first save lists the possible plan without selecting it or replaying the POST');
+  await closeAudience.click();
+  await openAudience.click();
+  assert.equal(await retryFirstSave.isEnabled(),true,'Collapse must not forget a previously uncertain write.');
+  assert.equal(await createPlanButton.isDisabled(),true,'Reopening must not allow the same create request again.');
   await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
+  await preflight.getByRole('alertdialog',{name:'تغییرات ذخیره‌نشدهٔ طرح',exact:true})
+    .getByRole('button',{name:'کنارگذاشتن تغییرات',exact:true}).click();
   assert.equal(await firstBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'2');
   assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'6');
-  await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).fill('7');
+  stage='keep unsaved plan changes when reopening or starting over';
+  const openSavedPlan=preflight.getByRole('button',{name:'بازکردن طرح',exact:true});
+  const newCohortPlan=preflight.getByRole('button',{name:'شروع طرح جدید',exact:true});
+  const discardPrompt=preflight.getByRole('alertdialog',{name:'تغییرات ذخیره‌نشدهٔ طرح',exact:true});
+  const keepPlan=discardPrompt.getByRole('button',{name:'ادامهٔ ویرایش',exact:true});
+  const discardPlan=discardPrompt.getByRole('button',{name:'کنارگذاشتن تغییرات',exact:true});
+  const secondMinimum=secondBinding.getByTestId('multi-cohort-minimum-'+courseId);
+  const draftSwitchTraffic=[];
+  const onDraftSwitch=r=>{if(new URL(r.url()).pathname.startsWith('/api/demand/multi-cohort-'))draftSwitchTraffic.push(r.method());};
+  admin.on('request',onDraftSwitch);
+  try{
+    await secondMinimum.fill('7');
+    await openSavedPlan.click();
+    await discardPrompt.waitFor({timeout:4000});
+    assert.equal(await keepPlan.evaluate(el=>document.activeElement===el),true);
+    await admin.keyboard.press('Escape');
+    await discardPrompt.waitFor({state:'hidden'});
+    assert.equal(await openSavedPlan.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await secondMinimum.inputValue(),'7');
+
+    await newCohortPlan.click();
+    await discardPrompt.waitFor({timeout:4000});
+    await keepPlan.click();
+    assert.equal(await newCohortPlan.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await secondMinimum.inputValue(),'7');
+    await newCohortPlan.click();
+    await discardPlan.click();
+    assert.equal(await secondMinimum.count(),0);
+
+    await firstBinding.getByRole('checkbox').first().check();
+    await openSavedPlan.click();
+    await discardPrompt.waitFor({timeout:4000});
+    await keepPlan.click();
+    assert.equal(await firstBinding.getByRole('checkbox').first().isChecked(),true);
+    await openSavedPlan.click();
+    await discardPlan.click();
+    assert.equal(await secondMinimum.inputValue(),'6');
+    assert.deepEqual(draftSwitchTraffic,[]);
+  }finally{admin.off('request',onDraftSwitch);}
+  pass('Opening a saved multi-cohort plan or starting over requires explicit discard and sends no mutation');
+  await secondMinimum.fill('7');
   await validate.click();
   await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
-  const editResponse=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/multi-cohort-drafts/'+savedPlan.id&&r.request().method()==='PUT');
-  await preflight.getByRole('button',{name:'ذخیره تغییرات طرح',exact:true}).click();
-  const revisedResponse=await editResponse;
-  assert.equal(revisedResponse.status(),200);
-  const revisedPlan=(await revisedResponse.json()).data;
+  stage='an optimistic cohort plan revision cannot enable group creation';
+  const savePlanPath='/api/demand/multi-cohort-drafts/'+savedPlan.id;
+  const savePlanRoute=origin+savePlanPath;
+  const editPlanButton=preflight.getByRole('button',{name:'ذخیره تغییرات طرح',exact:true});
+  const createGroupButton=preflight.getByRole('button',{name:'ساخت پیش‌نویس فرم‌ها برای همهٔ ورودی‌ها',exact:true});
+  const retrySave=preflight.getByRole('button',{name:'بررسی دوباره ذخیره طرح',exact:true});
+  let planWrites=0;
+  const detectPlanWrite=r=>{if(r.url()===savePlanRoute&&r.method()==='PUT')planWrites++;};
+  admin.on('request',detectPlanWrite);
+  await admin.route(savePlanRoute,route=>route.fulfill({status:200,json:{success:true,data:{...savedPlan,revision:2}}}),{times:1});
+  await editPlanButton.click();
+  await preflight.getByText('فهرست تازه نشان می‌دهد این تغییرات هنوز ذخیره نشده‌اند.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await createGroupButton.isDisabled(),true);
+  assert.equal(await editPlanButton.isEnabled(),true);
+  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'7');
+  assert.equal(planWrites,1);
+  pass('A stale plan save acknowledgement preserves cohort edits and cannot enable group creation');
+
+  stage='recover a persisted plan revision without a second write';
+  let revisedPlan;
+  await admin.route(savePlanRoute,async route=>{
+    const realWrite=await route.fetch();
+    assert.equal(realWrite.status(),200);
+    revisedPlan=(await realWrite.json()).data;
+    await route.fulfill({status:503,json:{success:false,error:'Synthetic lost plan save response'}});
+  },{times:1});
+  await admin.route(draftListPattern,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic plan revision verification unavailable'}}),{times:1});
+  await editPlanButton.click();
+  await retrySave.waitFor({timeout:4000});
+  assert.equal(await createGroupButton.isDisabled(),true);
+  assert.equal(await editPlanButton.isDisabled(),true);
+  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'7');
   assert.equal(revisedPlan.id,savedPlan.id);
   assert.equal(revisedPlan.revision,2);
   assert.equal(revisedPlan.cohorts[1].recommendedMinimumByCourse[courseId],7);
+  await retrySave.click();
+  await preflight.getByText('طرح ذخیره شد؛ هنوز منتشر نشده است.',{exact:true}).waitFor();
+  assert.equal(planWrites,2);
+  admin.off('request',detectPlanWrite);
   assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
-  const createGroupButton=preflight.getByRole('button',{name:'ساخت پیش‌نویس فرم‌ها برای همهٔ ورودی‌ها',exact:true});
+  pass('A persisted cohort plan revision is recovered by read without repeating its write');
+  stage='a second authorized manager saves a newer cohort plan';
+  const {id:competingId,revision:competingRevision,createdAt:_created,updatedAt:_updated,...sharedFields}=revisedPlan;
+  const competing=await api(exporter.token,savePlanPath,200,'PUT',{
+    ...sharedFields,expectedRevision:competingRevision,
+    cohorts:sharedFields.cohorts.map((c,index)=>index!==1?c:{...c,recommendedMinimumByCourse:{...c.recommendedMinimumByCourse,[courseId]:8}}),
+  });
+  assert.equal(competing.id,competingId);
+  assert.equal(competing.revision,3);
+  await secondMinimum.fill('9');
+  await validate.click();
+  await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
+  admin.on('request',detectPlanWrite);
+  try{
+    await admin.route(draftListPattern,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable conflict read'}}),{times:1});
+    const rejected=admin.waitForResponse(r=>r.url()===savePlanRoute&&r.request().method()==='PUT');
+    await editPlanButton.click();
+    assert.equal((await rejected).status(),409);
+    await retrySave.waitFor({timeout:4000});
+    assert.equal(await preflight.getByText('نسخهٔ جدیدتری از این طرح ذخیره شده است.',{exact:false}).count(),0);
+    await retrySave.click();
+    stage='a fresh list distinguishes a conflict from an unavailable read';
+    const conflict=preflight.getByText('نسخهٔ جدیدتری از این طرح ذخیره شده است.',{exact:false});
+    await conflict.waitFor({timeout:4000});
+    assert.equal(await secondMinimum.inputValue(),'9');
+    assert.equal(await createGroupButton.isDisabled(),true);
+    assert.equal(await editPlanButton.isDisabled(),true);
+    assert.equal(await retrySave.count(),0);
+    const openLatest=preflight.getByRole('button',{name:'بازکردن نسخهٔ جدیدتر طرح',exact:true});
+    await openLatest.click();
+    await discardPrompt.waitFor({timeout:4000});
+    await admin.keyboard.press('Escape');
+    await discardPrompt.waitFor({state:'hidden'});
+    assert.equal(await openLatest.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await secondMinimum.inputValue(),'9');
+    await openLatest.click();
+    await discardPrompt.waitFor({timeout:4000});
+    await discardPlan.click();
+    assert.equal(await secondMinimum.inputValue(),'8');
+    assert.equal(planWrites,3,'Verification and opening must not repeat the rejected write');
+    assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
+  }finally{admin.off('request',detectPlanWrite);}
+  revisedPlan=competing;
+  await validate.click();
+  await preflight.getByRole('status').filter({hasText:'هنوز هیچ فرمی ایجاد نشده است'}).waitFor();
+  pass('A verified concurrent plan revision preserves local inputs until explicit discard and sends no extra write');
   await createGroupButton.waitFor();
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Unsaved synthetic title');
   assert.equal(await createGroupButton.isEnabled(),false,'Unsaved title must block group creation');
   await preflight.getByRole('textbox',{name:'عنوان طرح',exact:true}).fill('Synthetic saved cohort plan');
   assert.equal(await createGroupButton.isEnabled(),true);
-  stage='atomically materialize the saved plan';
-  const createdPromise=admin.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/create-group'));
-  await createGroupButton.click();
-  const created=await createdPromise;
-  assert.equal(created.status(),201);
-  const groupCreateResponse=(await created.json()).data;
-  assert.equal(groupCreateResponse.status,'DRAFT');assert.equal(groupCreateResponse.surveys.length,2);
-  const groupId=groupCreateResponse.id;
-  stage='keep the group editor open after creation';
+  stage='a group create acknowledgement alone cannot replace the saved plan';
+  const createGroupPath='/api/demand/multi-cohort-drafts/'+savedPlan.id+'/create-group';
+  const createGroupRoute=origin+createGroupPath;
+  const draftListMatch=url=>url.origin===origin&&url.pathname==='/api/demand/multi-cohort-drafts';
   const openGroup=preflight.getByRole('button',{name:'بازکردن همهٔ ورودی‌ها برای دانشجویان',exact:true});
+  const retryCreatedGroup=preflight.getByRole('button',{name:'بررسی دوباره ساخت گروه فرم‌ها',exact:true});
+  let groupCreates=0;
+  const detectGroupCreate=r=>{if(r.url()===createGroupRoute&&r.method()==='POST')groupCreates++;};
+  admin.on('request',detectGroupCreate);
+  await admin.route(createGroupRoute,route=>route.fulfill({status:201,json:{success:true,data:{
+    id:'synthetic-unpersisted-group',revision:revisedPlan.revision+1,title:revisedPlan.title,status:'DRAFT',
+    surveys:revisedPlan.cohorts.map((c,index)=>({id:'synthetic-unpersisted-survey-'+index,entryYearId:c.entryYearId,title:'Synthetic cohort',status:'DRAFT',courseCount:c.courseIds.length})),
+  }}}),{times:1});
+  await createGroupButton.click();
+  await preflight.getByText('فهرست تازه نشان می‌دهد برای این نسخه از طرح هنوز گروهی ساخته نشده است.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await openGroup.count(),0);
+  assert.equal(await createGroupButton.isEnabled(),true);
+  assert.equal(await secondBinding.getByTestId('multi-cohort-minimum-'+courseId).inputValue(),'8');
+  assert.equal(groupCreates,1);
+  assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(s=>s.id).sort(),beforePreflight);
+  pass('A group creation acknowledgement cannot expose lifecycle actions for an unlinked group');
+
+  stage='recover materialization without repeating a group creation write';
+  let groupCreateResponse;
+  await admin.route(createGroupRoute,async route=>{
+    const realWrite=await route.fetch();
+    assert.equal(realWrite.status(),201);
+    groupCreateResponse=(await realWrite.json()).data;
+    await route.fulfill({status:503,json:{success:false,error:'Synthetic lost group creation response'}});
+  },{times:1});
+  await admin.route(draftListMatch,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic saved draft verification unavailable'}}),{times:1});
+  await createGroupButton.click();
+  await retryCreatedGroup.waitFor({timeout:4000});
+  assert.equal(await createGroupButton.isDisabled(),true);
+  assert.equal(await openGroup.count(),0);
+  assert.equal(groupCreates,2);
+  assert.equal(groupCreateResponse.status,'DRAFT');
+  assert.equal(groupCreateResponse.surveys.length,2);
+  const groupId=groupCreateResponse.id;
+  await retryCreatedGroup.click();
   await openGroup.waitFor({timeout:4000});
+  assert.equal(groupCreates,2);
+  assert.equal(await retryCreatedGroup.count(),0);
+  admin.off('request',detectGroupCreate);
+  pass('A lost group creation response restores its linked drafts without repeating the write');
   stage='group member cannot independently open';
   await api(manager.token,'/api/demand/surveys/'+groupCreateResponse.surveys[0].id+'/status',409,'PUT',{status:'OPEN'});
-  stage='atomically open group through the same still-open editor';
-  const openedPromise=admin.waitForResponse(r=>r.request().method()==='PUT'&&new URL(r.url()).pathname==='/api/demand/multi-cohort-groups/'+groupId+'/status');
-  await openGroup.click();
-  const opened=await openedPromise;
-  assert.equal(opened.status(),200);
-  assert.equal((await opened.json()).data.status,'OPEN');
-  await preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true}).waitFor({timeout:4000});
-  pass('Group stays in the same editor after create and open');
-  stage='retry a failed group lookup without reissuing a group mutation';
   const groupPath='/api/demand/multi-cohort-groups/'+groupId;
   const groupRoute=origin+groupPath;
+  const groupStatusRoute=groupRoute+'/status';
+  const closeGroup=preflight.getByRole('button',{name:'بستن پاسخ‌دهی همهٔ ورودی‌ها',exact:true});
   const retryGroupRead=preflight.getByRole('button',{name:'تلاش دوباره برای وضعیت گروه فرم‌ها',exact:true});
+  stage='a group success acknowledgement is not proof students can see the forms';
+  const attemptedGroupChanges=[];
+  const logGroupChange=r=>{if(r.url()===groupStatusRoute)attemptedGroupChanges.push(r.method());};
+  admin.on('request',logGroupChange);
+  await admin.route(groupStatusRoute,route=>route.fulfill({status:200,json:{success:true,data:{
+    ...groupCreateResponse,status:'OPEN',surveys:groupCreateResponse.surveys.map(s=>({...s,status:'OPEN'})),
+  }}}),{times:1});
+  await openGroup.click();
+  await preflight.getByText('فهرست تازه نشان می‌دهد وضعیت گروه به حالت درخواستی تغییر نکرده است.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await closeGroup.count(),0);
+  assert.equal(await openGroup.isEnabled(),true);
+  assert.equal((await api(manager.token,groupPath)).status,'DRAFT');
+  assert.deepEqual(attemptedGroupChanges,['PUT']);
+  pass('An acknowledgement cannot open a group unless every original cohort is confirmed in a fresh read');
+
+  stage='recover from a lost group write response and failed verification without issuing another write';
+  await admin.route(groupStatusRoute,async route=>{
+    const realWrite=await route.fetch();
+    assert.equal(realWrite.status(),200);
+    await route.fulfill({status:503,json:{success:false,error:'Synthetic lost write response'}});
+  },{times:1});
+  await admin.route(groupRoute,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic status verification unavailable'}}),{times:1});
+  await openGroup.click();
+  await retryGroupRead.waitFor({timeout:4000});
+  assert.equal(await closeGroup.count(),0);
+  assert.equal(await openGroup.count(),0);
+  assert.equal((await api(manager.token,groupPath)).status,'OPEN');
+  const openedRead=admin.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===groupPath);
+  await retryGroupRead.click();
+  const confirmedOpen=(await (await openedRead).json()).data;
+  assert.equal(confirmedOpen.status,'OPEN');
+  assert.equal(confirmedOpen.surveys.length,2);
+  assert(confirmedOpen.surveys.every(s=>s.status==='OPEN'));
+  await closeGroup.waitFor({timeout:4000});
+  assert.deepEqual(attemptedGroupChanges,['PUT','PUT']);
+  admin.off('request',logGroupChange);
+  pass('Group stays in the same editor after create and open');
+  pass('A lost group write response recovers by read without publishing again');
+  stage='a restored group must match all cohorts before its controls become available';
+  const restorePlan=preflight.getByRole('button',{name:'بازکردن طرح',exact:true});
+  const groupAvailability=preflight.getByLabel('وضعیت گروه فرم‌ها',{exact:true});
+  const restoreReads=[],restoreWrites=[];
+  const logRestore=r=>{
+    const routePath=new URL(r.url()).pathname;
+    if(routePath===groupPath&&r.method()==='GET')restoreReads.push(routePath);
+    if(routePath.startsWith('/api/demand/multi-cohort-')&&r.method()!=='GET')restoreWrites.push(routePath);
+  };
+  admin.on('request',logRestore);
+  const variants=[
+    {...confirmedOpen,surveys:confirmedOpen.surveys.slice(0,1)},
+    {...confirmedOpen,surveys:confirmedOpen.surveys.map((s,i)=>i===0?{...s,courseCount:s.courseCount+1}:s)},
+    {...confirmedOpen,title:'Different synthetic plan'},
+  ];
+  try{
+    for(const [index,summary] of variants.entries()){
+      await admin.route(groupRoute,route=>route.fulfill({status:200,json:{success:true,data:summary}}),{times:1});
+      await (index===0?restorePlan:retryGroupRead).click();
+      await retryGroupRead.waitFor({timeout:4000});
+      assert.equal(await groupAvailability.count(),0,'An incomplete or unrelated group must not be shown');
+      assert.equal(await closeGroup.count(),0);
+    }
+    await retryGroupRead.click();
+    await closeGroup.waitFor();
+    assert.equal(await retryGroupRead.count(),0);
+    assert.deepEqual(restoreReads,[groupPath,groupPath,groupPath,groupPath]);
+    assert.deepEqual(restoreWrites,[]);
+  }finally{admin.off('request',logRestore);}
+  pass('Restored groups require the saved membership and title, and recovery never changes form state');
+  stage='retry a failed group lookup without reissuing a group mutation';
   await admin.route(groupRoute,route=>route.fulfill({status:503,contentType:'application/json',
     body:JSON.stringify({success:false,error:'Synthetic group read unavailable'})}),{times:1});
   await preflight.getByRole('button',{name:'بازکردن طرح',exact:true}).click();
@@ -749,11 +1224,19 @@ try{
 
   await groupReport.getByRole('combobox',{name:'درس درخواستی'}).selectOption(electiveId);
   await groupReport.getByRole('status').filter({hasText:/۱ دانشجو با این فیلترها/}).waitFor();
+  await groupReport.getByRole('combobox',{name:'وضعیت پاسخ'}).selectOption('without-courses');
+  await groupReport.getByRole('status').filter({hasText:/۰ دانشجو با این فیلترها/}).waitFor();
+  await groupReport.getByRole('combobox',{name:'وضعیت پاسخ'}).selectOption('with-courses');
+  await groupReport.getByRole('status').filter({hasText:/۱ دانشجو با این فیلترها/}).waitFor();
+  await groupReport.getByRole('button',{name:'پاک‌کردن همهٔ فیلترها',exact:true}).click();
+  await groupReport.getByRole('status').filter({hasText:/۲ دانشجو با این فیلترها/}).waitFor();
+  assert.equal(await groupReport.getByRole('combobox',{name:'وضعیت پاسخ'}).inputValue(),'');
+  pass('Submitted response-state filters combine with course and reset without inferring nonrespondents');
   pass('Authorized manager sees one private roster across all cohorts, with course filters and historical cohort/track details');
   pass('Atomic multi-cohort group opens all cohort forms; each student receives only their exact cohort and track form');
   pass('Independent cohort choices save, reopen and revise the same plan without publication or student access');
   await preview.getByRole('button',{name:'بستن مقایسهٔ ورودی‌ها',exact:true}).click();
-  assert.equal(await preview.getByText('چارت فعال',{exact:true}).count(),0);
+  assert.equal(await preview.getByRole('region',{name:'اعتبارسنجی طرح چندورودی',exact:true}).count(),0);
   pass('Authorized manager previews active cohort charts without creating or publishing a survey');
   stage='manager retries the selected chart without resetting a new survey';
   await createSection.getByRole('combobox',{name:'سال ورود',exact:true}).selectOption(chart.entryYearId);
@@ -832,6 +1315,85 @@ try{
   assert.equal(await newTerm.locator(`option[value="${ambiguousTermId}"]`).count(),0);
   assert.equal(await newTerm.inputValue(),termId);
   await admin.getByRole('button',{name:new RegExp(unavailableTitle)}).click();
+  stage='manager creation keeps intended choices after a stale existing draft receipt';
+  const createTitle=createSection.getByPlaceholder('مثلاً نیازسنجی برق ورودی ۱۴۰۴');
+  const createButton=createSection.getByRole('button',{name:'ساخت نیازسنجی مستقل برای همین ورودی',exact:true});
+  const originalTitle=await createTitle.inputValue();
+  const originalCourse=await creationElective.isChecked();
+  const draftBeforeCreate=await api(manager.token,'/api/demand/surveys');
+  const existingDraft=draftBeforeCreate.find(item=>item.id===unavailableDraftId);
+  assert(existingDraft);
+  const scopeUrl=url=>url.origin===origin&&url.pathname==='/api/demand/surveys';
+  let createAttempts=0;
+  const staleCreate=route=>{
+    if(route.request().method()!=='POST')return route.fallback();
+    createAttempts++;
+    return route.fulfill({status:201,json:{success:true,data:existingDraft}});
+  };
+  await admin.route(scopeUrl,staleCreate);
+  try{
+    await createTitle.fill('Synthetic standalone create receipt');
+    await creationElective.check();
+    await createButton.click();
+    await admin.waitForFunction(()=>document.querySelector('input[placeholder="مثلاً نیازسنجی برق ورودی ۱۴۰۴"]')?.disabled===false);
+    assert.equal(createAttempts,1);
+    assert(await creationElective.isChecked(),'An existing draft receipt must not reset the new form');
+    assert.equal(await createTitle.inputValue(),'Synthetic standalone create receipt');
+    assert.deepEqual((await api(manager.token,'/api/demand/surveys')).map(x=>x.id).sort(),draftBeforeCreate.map(x=>x.id).sort());
+    assert.equal(await createButton.isDisabled(),true);
+    await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+    await createButton.waitFor();
+    await admin.waitForFunction(()=>[...document.querySelectorAll('button')]
+      .some(b=>b.textContent.includes('ساخت نیازسنجی مستقل برای همین ورودی')&&!b.disabled));
+    assert.equal(createAttempts,1,'Refresh must not replay the POST');
+    assert(await creationElective.isChecked());
+  }finally{await admin.unroute(scopeUrl,staleCreate);}
+  pass('An existing draft receipt cannot clear a new standalone survey form');
+
+  stage='a fresh list is necessary to confirm a new standalone survey';
+  let hideNewDraftOnce=false, savedCreate;
+  const createWithLostList=async route=>{
+    if(route.request().method()==='POST'){
+      createAttempts++;
+      const response=await route.fetch();
+      assert.equal(response.status(),201);
+      savedCreate=(await response.json()).data;
+      hideNewDraftOnce=true;
+      return route.fulfill({response});
+    }
+    if(route.request().method()==='GET'&&hideNewDraftOnce){
+      hideNewDraftOnce=false;
+      return route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable create verification list'}});
+    }
+    return route.fallback();
+  };
+  await admin.route(scopeUrl,createWithLostList);
+  try{
+    await createButton.click();
+    await admin.getByRole('alert').filter({hasText:'ساخت فرم تأیید نشد. انتخاب‌ها باقی مانده‌اند'}).waitFor();
+    assert.equal(createAttempts,2);
+    assert(await creationElective.isChecked());
+    assert.equal(await createButton.isDisabled(),true);
+    await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+    await admin.getByRole('button',{name:new RegExp(savedCreate.title)}).waitFor();
+    assert.equal(createAttempts,2);
+    assert(await creationElective.isChecked());
+    assert.equal((await api(manager.token,'/api/demand/surveys')).filter(x=>x.id===savedCreate.id).length,1);
+  }finally{await admin.unroute(scopeUrl,createWithLostList);}
+  const verifiedTitle='Synthetic verified standalone creation';
+  await createTitle.fill(verifiedTitle);
+  const confirmed=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/demand/surveys'&&r.request().method()==='POST');
+  await createButton.click();
+  const confirmedResponse=await confirmed;
+  assert.equal(confirmedResponse.status(),201);
+  await admin.getByRole('status').filter({hasText:'پیش‌نویس مستقل این رشته و ورودی ساخته شد'}).waitFor();
+  await admin.getByRole('heading',{name:verifiedTitle,exact:true}).waitFor();
+  assert(!(await creationElective.isChecked()));
+  await createTitle.fill(originalTitle);
+  await creationElective.setChecked(originalCourse);
+  pass('Only the exact newly listed standalone draft clears choices and confirms creation');
+  await admin.getByRole('button',{name:unavailableTitle,exact:false}).click();
+  await admin.getByRole('heading',{name:unavailableTitle,exact:true}).waitFor();
   stage='manager retries the draft chart without dropping unsaved edits';
   const editCatalogPath='/api/curriculum/'+encodeURIComponent(chart.id)+'/full';
   const editCatalogMatch=url=>url.origin===origin&&url.pathname===editCatalogPath;
@@ -973,13 +1535,40 @@ try{
   assert.equal(await openDraftButton.isDisabled(),true);
   assert.equal(activeDraftWrites,1);
   assert.equal(activeStatusWrites,0);
+  stage='draft save receipts must match the requested form and edit';
+  const beforeReceipt=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
+  const badReceipt=admin.getByRole('alert').filter({hasText:'ذخیرهٔ همین پیش‌نویس تأیید نشد'});
+  for(const variant of [
+    {...beforeReceipt,id:'synthetic-different-draft',description:finalDraftDescription},
+    {...beforeReceipt,status:'OPEN',description:finalDraftDescription},
+    {...beforeReceipt,description:finalDraftDescription,courseIds:[]},
+    {...beforeReceipt,description:finalDraftDescription,questions:null},
+    {id:draft.id,status:'DRAFT',description:finalDraftDescription},
+  ]){
+    await admin.route(matchDraftWrite,route=>route.fulfill({status:200,json:{success:true,data:variant}}),{times:1});
+    await attemptSave.click();
+    await badReceipt.waitFor({timeout:3000});
+    assert.equal(await activeDescription.inputValue(),finalDraftDescription);
+    assert.equal(await openDraftButton.isDisabled(),true);
+    assert.deepEqual((await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id),beforeReceipt);
+  }
+  await admin.route(matchDraftWrite,route=>route.fulfill({status:200,json:{
+    success:'true',data:{...beforeReceipt,description:finalDraftDescription},
+  }}),{times:1});
+  await attemptSave.click();
+  await badReceipt.waitFor({timeout:3000});
+  assert.equal(await activeDescription.inputValue(),finalDraftDescription);
+  assert.equal(await openDraftButton.isDisabled(),true);
+  assert.equal(activeDraftWrites,7);
+  assert.equal(activeStatusWrites,0);
   const draftSaved=admin.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/draft'&&r.request().method()==='PUT');
   await attemptSave.click();
   assert.equal((await draftSaved).status(),200);
   await activeEditor.waitFor({state:'hidden'});
   assert.equal(await openDraftButton.isEnabled(),true);
-  assert.equal(activeDraftWrites,2);
+  assert.equal(activeDraftWrites,8);
   assert.equal(activeStatusWrites,0);
+  pass('Only a matching draft receipt clears the editor and enables publication');
   const reviewedDraft=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
   assert.equal(reviewedDraft.description,finalDraftDescription);
   assert.equal(reviewedDraft.status,'DRAFT');
@@ -1058,6 +1647,32 @@ try{
     assert.equal(await createTitle.inputValue(),'Unsaved manager draft');
     assert.equal(await createDescription.inputValue(),'Unsaved details');
     assert.equal(await createStarts.inputValue(),'2099-12-30T09:00');
+    stage='a duplicate chart cannot replace an unsaved manager draft';
+    const chartList=url=>url.origin===origin&&url.pathname==='/api/curriculum';
+    const duplicateChartList=async route=>{
+      const response=await route.fetch();
+      const payload=await response.json();
+      const chart=payload.data.find(row=>row.id===draft.curriculumId);
+      assert(chart,'Synthetic template source chart must be in the manager list');
+      return route.fulfill({response,json:{...payload,data:[
+        ...payload.data,{...chart,status:'archived',version:'synthetic-duplicate'},
+      ]}});
+    };
+    const refreshManager=admin.getByRole('button',{name:'به‌روزرسانی',exact:true});
+    await admin.route(chartList,duplicateChartList);
+    try{
+      await refreshManager.click();
+      await reuse.click();
+      await replaceTemplate.getByRole('button',{name:'جایگزینی با الگو',exact:true}).click();
+      await replaceTemplate.waitFor({state:'hidden'});
+      assert.equal(await createTitle.inputValue(),'Unsaved manager draft');
+      assert.equal(await createDescription.inputValue(),'Unsaved details');
+      assert.equal(await createStarts.inputValue(),'2099-12-30T09:00');
+      assert.equal(templateWrites,0);
+      await admin.getByRole('alert').filter({hasText:'چارت معتبر و یکتای این فرم در دسترس نیست.'}).waitFor();
+    }finally{await admin.unroute(chartList,duplicateChartList);}
+    pass('An ambiguous chart cannot replace a local manager draft or send a write');
+    await refreshManager.click();
     await reuse.click();
     await replaceTemplate.getByRole('button',{name:'جایگزینی با الگو',exact:true}).click();
     await replaceTemplate.waitFor({state:'hidden'});
@@ -1198,6 +1813,83 @@ try{
   assert(!(await evening.isChecked()));
   pass('Unsaved responses remain on cancel; explicit discard refreshes or switches without carrying fields');
   await studentPage(first);await submit(first,'1405000001','Morning',true);
+  stage='student save rejects a stale receipt for the same student and survey';
+  const originalReceipt=await api(first.token,endpoint+'/response');
+  const responsePath=url=>url.pathname===endpoint+'/response';
+  let staleWrites=0;
+  const duplicateReceipt=async route=>{
+    if(route.request().method()!=='PUT')return route.fallback();
+    staleWrites++;
+    await route.fulfill({status:200,json:{success:true,data:originalReceipt}});
+  };
+  await first.page.route(responsePath,duplicateReceipt);
+  try{
+    await number.fill('۱۴۰۵۰۰۰۰۹۹');
+    await firstForm.getByRole('checkbox').uncheck();
+    await evening.check();
+    await firstForm.getByRole('button',{name:'ثبت/به‌روزرسانی درخواست‌ها',exact:true}).click();
+    await firstForm.locator('button:not([disabled])').filter({hasText:'ثبت/به‌روزرسانی درخواست‌ها'}).waitFor();
+    assert.equal(staleWrites,1);
+    assert.equal(await number.inputValue(),'۱۴۰۵۰۰۰۰۹۹','A stale receipt must not overwrite the student number');
+    assert(await evening.isChecked(),'A stale receipt must not overwrite the answer');
+    assert(!(await firstForm.getByRole('checkbox').isChecked()),'A stale receipt must not restore a removed course');
+    assert.equal(await first.page.getByRole('status').filter({hasText:'پاسخ نیازسنجی ذخیره شد.'}).count(),0);
+    assert.deepEqual(await api(first.token,endpoint+'/response'),originalReceipt);
+  }finally{await first.page.unroute(responsePath,duplicateReceipt);}
+  await submit(first,'۱۴۰۵۰۰۰۰۰۱','Morning',true);
+  assert.equal(await number.inputValue(),'1405000001');
+  pass('Only a matching student receipt confirms a save and restores the canonical student number');
+  stage='student checks a lost save acknowledgment without resending the response';
+  let confirmReads=0,lostWrites=0,confirmMode='fail',recoveryReceipt;
+  const lostSave=async route=>{
+    if(route.request().method()==='PUT'){
+      lostWrites++;
+      if(lostWrites===1){
+        const persisted=await route.fetch();
+        assert.equal(persisted.status(),200);
+        recoveryReceipt=(await persisted.json()).data;
+      }
+      return route.abort();
+    }
+    confirmReads++;
+    if(confirmMode==='fail')return route.abort();
+    if(confirmMode==='stale')return route.fulfill({status:200,json:{success:true,data:originalReceipt}});
+    if(confirmMode==='other')return route.fulfill({status:200,json:{success:true,data:{...recoveryReceipt,userId:'other-student'}}});
+    return route.fallback();
+  };
+  await first.page.route(responsePath,lostSave);
+  try{
+    await firstForm.getByRole('checkbox').uncheck();
+    await evening.check();
+    await firstForm.getByRole('button',{name:'ثبت/به‌روزرسانی درخواست‌ها',exact:true}).click();
+    const verifySave=firstForm.getByRole('button',{name:'بررسی پاسخ ذخیره‌شده',exact:true});
+    await verifySave.waitFor({timeout:3000});
+    assert.equal(lostWrites,1);
+    assert.equal(confirmReads,0);
+    assert.equal((await api(first.token,endpoint+'/response')).answers.choice,'Evening');
+    for(const mode of ['fail','stale','other']){
+      confirmMode=mode;
+      const before=confirmReads;
+      await verifySave.click();
+      await firstForm.locator('button:not([disabled])').filter({hasText:'بررسی پاسخ ذخیره‌شده'}).waitFor();
+      assert.equal(confirmReads,before+1);
+      assert.equal(lostWrites,1);
+      assert(await evening.isChecked(),'An inconclusive read must preserve the draft answer');
+      assert(!(await firstForm.getByRole('checkbox').isChecked()),'An inconclusive read must preserve selected courses');
+      assert.equal(await first.page.getByRole('status').filter({hasText:'پاسخ نیازسنجی ذخیره شد.'}).count(),0);
+    }
+    confirmMode='match';
+    await verifySave.click();
+    await first.page.getByRole('status').filter({hasText:'پاسخ نیازسنجی ذخیره شد.'}).waitFor();
+    assert.equal(confirmReads,4);
+    assert.equal(lostWrites,1);
+    assert(await evening.isChecked());
+    assert(!(await firstForm.getByRole('checkbox').isChecked()));
+    assert.equal(await verifySave.count(),0);
+  }finally{await first.page.unroute(responsePath,lostSave);}
+  await submit(first,'1405000001','Morning',true);
+  pass('A lost acknowledgment can be verified with one read per click, preserving drafts on failed, older, or wrong-account reads');
+  stage='review confirmed demand response';
   const reviewSaved=first.page.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/response'&&r.request().method()==='GET');
   await refresh.click();
   assert.equal((await reviewSaved).status(),200);
@@ -1257,6 +1949,33 @@ try{
   }
   await verifyReport(2);
   pass('Manager sees exact counts without personal export permission');
+  {
+    stage='a current manager report must match the selected form and complete its totals';
+    const currentReportUrl=origin+endpoint+'/report';
+    const expected=await api(manager.token,endpoint+'/report');
+    const other=await api(manager.token,'/api/demand/surveys/'+encodeURIComponent(alternate.id)+'/report');
+    const managerCounts=admin.getByText('تعداد دانشجویان پاسخ‌دهنده',{exact:true}).locator('..').locator('strong');
+    const retry=admin.getByRole('button',{name:'تلاش دوباره برای دریافت اطلاعات همین فرم',exact:true});
+    const invalid=admin.getByText('گزارش دریافتی با این نیازسنجی مطابقت ندارد یا کامل نیست.',{exact:true});
+    const changes=[];
+    const watch=request=>{
+      if(new URL(request.url()).pathname.startsWith('/api/demand/')&&request.method()!=='GET')changes.push(request.method());
+    };
+    admin.on('request',watch);
+    for(const [index,data] of [other,{...expected,byCourse:undefined},{...expected,participation:{}}].entries()){
+      await admin.route(currentReportUrl,route=>route.fulfill({status:200,json:{success:true,data}}),{times:1});
+      if(index===0)await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+      else await retry.click();
+      await invalid.waitFor({timeout:5000});
+      assert.equal(await managerCounts.innerText(),'—');
+      assert.equal(await admin.getByRole('region',{name:'برنامه‌ریزی ظرفیت گروه‌های درسی',exact:true}).count(),0);
+    }
+    await retry.click();
+    await managerCounts.filter({hasText:/^2$/}).waitFor();
+    assert.deepEqual(changes,[]);
+    admin.off('request',watch);
+    pass('Current manager report rejects another form and incomplete statistics; one read-only retry restores exact counts');
+  }
   stage='same-form capacity assumptions survive report failure and refetch without stale results';
   const capacityPlanner=admin.getByRole('region',{name:'برنامه‌ریزی ظرفیت گروه‌های درسی',exact:true});
   const baseCapacity=capacityPlanner.getByLabel('ظرفیت هر گروه',{exact:true});
@@ -1372,6 +2091,17 @@ try{
         submittedResponseCount:3,withRequests:2,withoutRequests:0,forms:[],
         byCourse:[{courseId,count:200}]}}});
     }
+    if(aggregateAttempts.length===2){
+      const response=await route.fetch();
+      const json=await response.json();
+      assert.equal(response.status(),200);
+      assert(json.data.withRequests>0);
+      // The form totals and cohort sizes all still match; no course can
+      // account for the response's positive count of unique requesters.
+      json.data.byCourse=json.data.byCourse.map(row=>({...row,count:0}));
+      json.data.cohorts=json.data.cohorts.map(group=>({...group,byCourse:[]}));
+      return route.fulfill({response,json});
+    }
     return route.continue();
   });
   const clickAggregate=async status=>{
@@ -1386,12 +2116,18 @@ try{
   assert(await secondFormCheck.isChecked());
   assert(!await otherFormCheck.isChecked());
   await clickAggregate(200);
+  await termAggregate.getByRole('alert').filter({hasText:'گزارش تجمیعی کامل یا معتبر نیست'}).waitFor({timeout:5000});
+  assert.equal(await aggregateResult.count(),0);
+  assert.equal(await termAggregate.getByRole('button',{name:'دریافت اکسل گزارش تجمیعی',exact:true}).count(),0);
+  assert(await secondFormCheck.isChecked());
+  assert(!await otherFormCheck.isChecked());
+  await clickAggregate(200);
   assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(3));
   assert.equal(await termAggregate.getByRole('alert').count(),0);
-  assert.deepEqual(aggregateAttempts,[selectionIds,selectionIds]);
+  assert.deepEqual(aggregateAttempts,[selectionIds,selectionIds,selectionIds]);
   assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
   await admin.unroute(aggregateUrl);
-  pass('Manager recovers from malformed success using the same read-only selection without a misleading report');
+  pass('Manager recovers from incomplete and inconsistent success responses using the same read-only selection without a misleading report');
   stage='same-form report recovery keeps aggregate inputs but not results';
   const restoredAggregateCalls=[];
   await admin.route(aggregateUrl,route=>{
@@ -1477,6 +2213,7 @@ try{
   const comparePanel=admin.getByRole('region',{name:'مقایسه نیازسنجی‌ها',exact:true});
   const baselinePicker=comparePanel.getByRole('combobox');
   const compareRows=comparePanel.getByRole('table');
+  const refreshBaseline=comparePanel.getByRole('button',{name:'به‌روزرسانی گزارش مبنا',exact:true});
   const baselineReportUrl=origin+'/api/demand/surveys/'+encodeURIComponent(alternate.id)+'/report';
   const baselineCalls=[];
   let releaseBaseline, observeBaseline;
@@ -1536,6 +2273,58 @@ try{
   assert.deepEqual(demandChanges,[],'Comparison recovery must be read-only');
   admin.off('request',trackDemandChanges);
   pass('Comparison restores an eligible baseline, fetches fresh rows, and never restores a removed or cross-form choice');
+  stage='comparison refresh cannot restart the pending read of the same selected baseline';
+  assert.equal(await baselinePicker.inputValue(),'');
+  const heldBaselineMethods=[];
+  let releaseInitialBaseline=()=>{}, acknowledgeInitialBaseline=()=>{};
+  const initialBaselineHeld=new Promise(resolve=>{releaseInitialBaseline=resolve;});
+  const initialBaselineStarted=new Promise(resolve=>{acknowledgeInitialBaseline=resolve;});
+  let initialBaselineDone=Promise.resolve();
+  const holdInitialBaseline=route=>{
+    heldBaselineMethods.push(route.request().method());
+    if(heldBaselineMethods.length!==1)return route.continue();
+    initialBaselineDone=(async()=>{
+      acknowledgeInitialBaseline();
+      await initialBaselineHeld;
+      await route.continue();
+    })();
+    return initialBaselineDone;
+  };
+  demandChanges.length=0;
+  admin.on('request',trackDemandChanges);
+  await admin.route(baselineReportUrl,holdInitialBaseline);
+  try{
+    await baselinePicker.selectOption(alternate.id);
+    let initialBaselineTimeout;
+    try{
+      await Promise.race([initialBaselineStarted,new Promise((_,reject)=>{
+        initialBaselineTimeout=setTimeout(()=>reject(Error('Scoped baseline read never started')),5000);
+      })]);
+    }finally{clearTimeout(initialBaselineTimeout);}
+    await comparePanel.getByRole('status').filter({hasText:'در حال دریافت گزارش فرم مبنا'}).waitFor({timeout:4000});
+    assert.equal(await refreshBaseline.isDisabled(),true,'Do not enable a duplicate refresh while the same baseline is loading');
+    assert.equal(await baselinePicker.isEnabled(),true,'Managers may still choose a different baseline');
+    await refreshBaseline.dispatchEvent('click');
+    await admin.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.deepEqual(heldBaselineMethods,['GET'],'A repeat action must not restart the in-flight read');
+    assert.equal(await compareRows.count(),0);
+    releaseInitialBaseline();
+    await compareRows.waitFor({timeout:5000});
+    assert.equal(await refreshBaseline.isEnabled(),true,'An explicit refresh is available again after the baseline settles');
+    const refreshedBaseline=admin.waitForResponse(r=>r.url()===baselineReportUrl&&r.request().method()==='GET');
+    await refreshBaseline.click();
+    assert.equal((await refreshedBaseline).status(),200);
+    await compareRows.waitFor({timeout:5000});
+    assert.deepEqual(heldBaselineMethods,['GET','GET']);
+    assert.deepEqual(demandChanges,[],'Comparison refreshes must stay read-only');
+  }finally{
+    releaseInitialBaseline();
+    await initialBaselineDone;
+    await admin.unroute(baselineReportUrl,holdInitialBaseline);
+    admin.off('request',trackDemandChanges);
+  }
+  await baselinePicker.selectOption('');
+  pass('Comparison avoids duplicate baseline fetches while preserving selection and read-only retry');
   stage='verified personal participant report';
   const privatePage=exporter.page;
   await privatePage.goto(origin+'/admin?tab=demand');
@@ -1560,11 +2349,37 @@ try{
   await privateReport.getByRole('button',{name:'پاک‌کردن همهٔ فیلترها',exact:true}).click();
   await firstName.waitFor();await secondName.waitFor();
   const search=privateReport.getByRole('searchbox',{name:'نام یا شماره دانشجویی'});
-  await search.fill('۱۴۰۵۰۰۰۰۰۱');
-  assert.equal(await secondName.count(),1,'Unsubmitted search must not change disclosed rows');
-  await privateReport.getByRole('button',{name:'جست‌وجو',exact:true}).click();
-  await firstName.waitFor();
-  await secondName.waitFor({state:'hidden'});
+  const csvExport=privateReport.getByRole('button',{name:'دریافت CSV فیلترشده',exact:true});
+  const excelExport=privateReport.getByRole('button',{name:'دریافت اکسل فیلترشده',exact:true});
+  const exportUrl=origin+endpoint+'/participants/export';
+  const exportFilters=[];
+  const trackPrivateExport=request=>{if(request.url()===exportUrl)exportFilters.push(request.postDataJSON());};
+  privatePage.on('request',trackPrivateExport);
+  try{
+    await search.fill('۱۴۰۵۰۰۰۰۰۱');
+    assert.equal(await secondName.count(),1,'Unsubmitted search must not change disclosed rows');
+    assert.equal(await csvExport.isDisabled(),true,'Do not export a broader private report while search is unapplied');
+    assert.equal(await excelExport.isDisabled(),true);
+    await privateReport.getByRole('status').filter({hasText:'برای خروجی، ابتدا جست‌وجو را اعمال کنید'}).waitFor();
+    await csvExport.dispatchEvent('click');
+    assert.deepEqual(exportFilters,[],'An unapplied search must not start a report export');
+    await privateReport.getByRole('button',{name:'جست‌وجو',exact:true}).click();
+    await firstName.waitFor();
+    await secondName.waitFor({state:'hidden'});
+    assert.equal(await csvExport.isEnabled(),true);
+    assert.equal(await excelExport.isEnabled(),true);
+    const download=privatePage.waitForEvent('download');
+    await csvExport.click();
+    const file=await download;
+    const saved=await file.path();
+    assert(saved,'The submitted search must produce an authorized export');
+    const csv=await readFile(saved,'utf8');
+    assert.match(csv,/Synthetic student one/);
+    assert.doesNotMatch(csv,/Synthetic student two/);
+    assert.equal(exportFilters.length,1);
+    assert.equal(exportFilters[0].query,'۱۴۰۵۰۰۰۰۰۱');
+  }finally{privatePage.off('request',trackPrivateExport);}
+  pass('Private exports use only an explicitly applied participant search');
   await privateReport.getByRole('button',{name:'پاک‌کردن همهٔ فیلترها',exact:true}).click();
   await secondName.waitFor();
   await privateReport.getByRole('button',{name:'بستن گزارش خصوصی',exact:true}).click();
@@ -1578,9 +2393,53 @@ try{
   assert.deepEqual(await api(second.token,endpoint+'/response'),secondResponse);
   await verifyReport(1);
   pass('Editing one answer does not alter the other student or duplicate totals');
+  stage='status mutation recovery only rereads the selected demand form';
+  const closeDemand=admin.getByRole('button',{name:'بستن نیازسنجی',exact:true});
+  const reopenDemand=admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true});
+  const demandStatusAlert=admin.getByRole('alert').filter({hasText:'وضعیت جدید این فرم هنوز قابل تأیید نیست'});
+  let closeWrites=0, statusListReads=0;
+  let hideNextStatusList=false;
+  const statusTarget=url=>url.origin===origin&&url.pathname===endpoint+'/status';
+  const statusList=url=>url.origin===origin&&url.pathname==='/api/demand/surveys';
+  const loseStatusResponse=async route=>{
+    closeWrites++;
+    const committed=await route.fetch();
+    assert.equal(committed.status(),200);
+    assert.equal((await committed.json()).data.status,'CLOSED');
+    hideNextStatusList=true;
+    await route.fulfill({status:503,json:{success:false,error:'Synthetic lost close acknowledgment'}});
+  };
+  const recoverStatusList=async route=>{
+    if(route.request().method()!=='GET')return route.continue();
+    statusListReads++;
+    if(hideNextStatusList){
+      hideNextStatusList=false;
+      return route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable status read'}});
+    }
+    await route.continue();
+  };
+  await admin.route(statusTarget,loseStatusResponse);
+  await admin.route(statusList,recoverStatusList);
+  try{
+    await closeDemand.click();
+    await demandStatusAlert.waitFor({timeout:4000});
+    assert.equal(await closeDemand.count(),0,'An ambiguous write and no current list cannot expose a repeat action.');
+    assert.equal(await reopenDemand.count(),0);
+    assert.equal(closeWrites,1);
+    assert.equal(statusListReads,1);
+    await admin.getByRole('button',{name:'به‌روزرسانی',exact:true}).click();
+    await reopenDemand.waitFor();
+    await admin.getByRole('status').filter({hasText:'وضعیت ذخیره‌شدهٔ فرم تأیید شد'}).waitFor();
+    assert.equal(await demandStatusAlert.count(),0);
+    assert.equal(closeWrites,1);
+    assert.equal(statusListReads,2);
+  } finally{
+    await admin.unroute(statusTarget,loseStatusResponse);
+    await admin.unroute(statusList,recoverStatusList);
+  }
+  assert.equal((await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id)?.status,'CLOSED');
+  pass('A lost demand status acknowledgment and list failure recover through one read-only retry');
   stage='closed history and restart';
-  await admin.getByRole('button',{name:'بستن نیازسنجی',exact:true}).click();
-  await admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).waitFor();
   await stop();await start();
   for(const student of [first,second]){
     await student.page.goto(origin+'/dashboard?tab=demand');
@@ -1656,6 +2515,66 @@ try{
   await addHistory.waitFor();
   assert.deepEqual((await api(first.token,historyPath)).passedCourses,[]);
   pass('Academic history distinguishes unavailable, stale and confirmed records without repeating a write');
+  stage='guided step only advances after a matching save receipt';
+  const journeyPath='/api/student/journey';
+  await api(first.token,journeyPath,200,'PUT',{step:6});
+  const peersJourney=(await api(second.token,'/api/student/plan')).journeyStep;
+  const journeyPage=first.page;
+  await journeyPage.goto(origin+'/dashboard?tab=schedule');
+  const stepper=journeyPage.getByRole('region',{name:'مسیر گام‌به‌گام آماده‌سازی انتخاب واحد'});
+  const stepSix=stepper.getByRole('button',{name:'مرحلهٔ ۶: اولویت استاد و جایگزین‌ها',exact:true});
+  const stepSeven=stepper.getByRole('button',{name:'مرحلهٔ ۷: صف ثبت مشترک',exact:true});
+  const stepPattern='**'+journeyPath;
+  const reads=[];
+  journeyPage.on('request',observePlan);
+  function observePlan(request){
+    if(new URL(request.url()).pathname==='/api/student/plan')reads.push(request.method());
+  }
+  let journeyWrites=0, releaseJourney=()=>{};
+  const heldJourney=new Promise(resolve=>{releaseJourney=resolve;});
+  const breakReceipt=async route=>{
+    journeyWrites++;
+    await heldJourney;
+    const saved=await route.fetch();
+    assert.equal(saved.status(),200);
+    assert.deepEqual((await saved.json()).data,{step:5});
+    await route.fulfill({response:saved,json:{success:true,data:{step:4}}});
+  };
+  await journeyPage.route(stepPattern,breakReceipt);
+  try{
+    await stepSeven.waitFor();
+    assert.equal(await stepSeven.getAttribute('aria-current'),'step');
+    const requestedStep=journeyPage.waitForRequest(request=>new URL(request.url()).pathname===journeyPath&&request.method()==='PUT',{timeout:5000});
+    await stepSix.click();
+    await requestedStep;
+    assert.equal(await stepSix.isDisabled(),true);
+    await stepSix.dispatchEvent('click');
+    releaseJourney();
+    const recovery=journeyPage.getByRole('alert').filter({hasText:'نتیجهٔ ثبت مرحله تأیید نشد'});
+    await recovery.waitFor({timeout:5000});
+    assert.equal(await stepSeven.getAttribute('aria-current'),'step');
+    assert.equal(await stepSix.isDisabled(),true);
+    assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'schedule');
+    assert.equal((await api(first.token,'/api/student/plan')).journeyStep,5);
+    assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);
+    reads.length=0;
+    await recovery.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+    await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۶: اولویت استاد و جایگزین‌ها"][aria-current="step"]')!==null);
+    assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'schedule');
+    assert.deepEqual(reads,['GET']);
+    assert.equal(journeyWrites,1,'Recovery must never resubmit a guided step.');
+  }finally{
+    releaseJourney();
+    await journeyPage.unroute(stepPattern,breakReceipt);
+    journeyPage.off('request',observePlan);
+  }
+  const verifiedStep=stepper.getByRole('button',{name:'مرحلهٔ ۵: انتخاب درس‌ها',exact:true});
+  await verifiedStep.click();
+  await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۵: انتخاب درس‌ها"][aria-current="step"]')!==null);
+  assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'registration');
+  assert.equal((await api(first.token,'/api/student/plan')).journeyStep,4);
+  assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);
+  pass('Guided step keeps the prior view on a mismatched success receipt and recovers the committed step without a second write');
   stage='smart scheduler respects a strict one-day cap without saving a plan';
   const planPath='/api/student/plan';
   const previousPlans=await Promise.all([first,second].map(s=>api(s.token,planPath)));
@@ -1689,18 +2608,27 @@ try{
   await proposal.waitFor();
   await smart.getByRole('listitem').filter({hasText:attendanceCourses[1].name}).waitFor();
   await smart.getByText(/۲ روز حضور برای درس‌های فهرست/).waitFor();
+  const examReview=smart.getByText('امتحان‌های هم‌روز نیاز به بررسی دارند.',{exact:true});
+  assert.equal(await examReview.count(),0,'Different exam dates need no same-day warning');
   await showAttendance(attendanceCourses[0]);
   await proposal.waitFor();
-  await smart.getByRole('listitem').filter({hasText:attendanceCourses[0].name}).waitFor();
+  await smart.locator('article > ol').getByRole('listitem').filter({hasText:attendanceCourses[0].name}).waitFor();
   await smart.getByText(/۱ روز حضور برای درس‌های فهرست/).waitFor();
   await smart.getByText(/فاصلهٔ بین کلاس‌های فهرست ۶۰ دقیقه/).waitFor();
   assert.equal(await unavailable.count(),0);
+  await examReview.waitFor();
+  const review = smart.getByRole('listitem').filter({hasText:plannerCourseName+' و '+attendanceCourses[0].name});
+  assert.equal(await review.locator('bdi').innerText(),'1405/01/21');
+  const reviewId=await proposal.getAttribute('aria-describedby');
+  assert(reviewId);
+  assert.match(await plannerPage.locator('[id='+JSON.stringify(reviewId)+']').innerText(),/نبود تداخل تأیید نشده است/);
   assert.deepEqual(relatedWrites,[]);
   for(const [index,student] of [first,second].entries()){
     assert.deepEqual((await api(student.token,planPath)).selectedOfferingIds,previousPlans[index].selectedOfferingIds);
   }
   plannerPage.off('request',onPlannerWrite);
   pass('Authenticated smart scheduling accepts a genuine one-day combination, rejects a two-day combination under that cap, and never saves automatically');
+  pass('Same-day exam uncertainty names both courses and the date before any plan save');
   stage='committed suggested schedule stays visible while verified analysis is refreshed';
   const analysisPath='**/api/eligibility/evaluate';
   const isAnalysis=request=>new URL(request.url()).pathname==='/api/eligibility/evaluate';
@@ -1775,7 +2703,8 @@ try{
     const payload=await verified.json();
     const row=payload.data.report.results.find(row=>row.offeringId===expectedPrimary[0]);
     assert(row);
-    payload.data.report.results.push({...row,startTime:'11:11',endTime:'12:12'});
+    if(manualReads===1)payload.data.context.term.id='synthetic-wrong-display-term';
+    else payload.data.report.results.push({...row,startTime:'11:11',endTime:'12:12'});
     await route.fulfill({response:verified,json:payload});
   };
   const duplicateRowsError=plannerPage.getByRole('alert').filter({hasText:'شناسهٔ گروه‌ها در گزارش ارائه‌ها معتبر نیست'});
@@ -1794,6 +2723,11 @@ try{
     assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,expectedPrimary);
     assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,previousPlans[1].selectedOfferingIds);
   }finally{finishManualAnalysis();}
+  await contextAlert.waitFor({timeout:6000});
+  assert.equal(await smart.isVisible(),true);
+  assert.equal(await proposal.count(),0);
+  assert.equal(await one.getAttribute('aria-pressed'),'true');
+  await contextAlert.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
   await duplicateRowsError.waitFor({timeout:6000});
   assert.equal(await smart.isVisible(),true);
   assert.equal(await proposal.count(),0);
@@ -1802,10 +2736,10 @@ try{
   await duplicateRowsError.waitFor({state:'hidden'});
   await manualCourse.getByText('اولویت ۱',{exact:true}).waitFor();
   assert.equal(await one.getAttribute('aria-pressed'),'true');
-  assert.equal(manualReads,1);
+  assert.equal(manualReads,2);
   assert.deepEqual(relatedWrites,['PUT'],'Retrying analysis must not write the primary again.');
   plannerPage.off('request',onPlannerWrite);
-  pass('Duplicate groups in a successful report block actions and recover without saving the primary twice');
+  pass('Mismatched display context and duplicate groups block actions and recover without saving the primary twice');
   stage='timetable separates valid off-grid times from invalid or incomplete times';
   const offGridPlan=offGridCourses.map(course=>'off-'+course.id);
   const secondUnchanged=(await api(second.token,planPath)).selectedOfferingIds;
@@ -1890,6 +2824,13 @@ try{
   await first.page.locator('#tabPlannerExams').click();
   await first.page.getByText('همزمانی تاریخ آزمون:',{exact:true}).first().waitFor();
   assert.equal(await first.page.getByText('تداخل دقیق آزمون:',{exact:true}).count(),0);
+  assert.equal(await first.page.getByText(/مورد تداخل/,{exact:false}).count(),0,
+    'Unverified exam times must not count as confirmed conflicts.');
+  await first.page.getByText('تداخل قطعی پیدا نشد',{exact:true}).waitFor();
+  const examTimeReview=first.page.getByRole('region',{name:'بررسی زمان امتحان',exact:true});
+  await examTimeReview.waitFor();
+  assert.equal(await examTimeReview.getByRole('listitem').count(),3);
+  assert.equal(await first.page.locator('#tabPlannerExams').getByText('۳',{exact:true}).getAttribute('aria-label'),'۳ مورد نیازمند بررسی ساعت امتحان');
   assert.equal(await first.page.getByText('ساعت نامشخص',{exact:true}).count(),2);
   assert.equal(await first.page.getByText('۰۹:۰۰–۱۰:۳۰',{exact:true}).count(),1);
   const examDownload=first.page.waitForEvent('download');
@@ -1908,6 +2849,7 @@ try{
     assert.doesNotMatch(event,/^DTSTART:/m);
   }
   pass('Verified exam ranges keep their end in downloads; uncertain clocks stay date-only without changing save rules');
+  pass('The planner separates exam-time review from confirmed conflicts without changing the saved plan');
   stage='verified adjacent exam windows do not show an uncertainty advisory';
   const adjacentPlan=['verified','adjacent'].map(examOfferingId);
   await api(first.token,planPath,200,'PUT',{selectedOfferingIds:adjacentPlan});
@@ -1919,7 +2861,55 @@ try{
   assert.equal(await first.page.getByText('تداخل دقیق آزمون:',{exact:true}).count(),0);
   assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,adjacentPlan);
   assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
+  assert.equal(await examTimeReview.count(),0);
   pass('Verified adjacent exams are shown without an uncertainty advisory and preserve each saved plan');
+  stage='a partial offering report cannot certify the saved timetable as complete';
+  const partialPlanPage=first.page;
+  const partialCoverage=partialPlanPage.getByRole('region',{name:'پوشش گروه‌های برنامه',exact:true});
+  const hiddenOffering=examOfferingId('adjacent');
+  const lostOfferingReport=async route=>{
+    const verified=await route.fetch();
+    assert.equal(verified.status(),200);
+    const payload=await verified.json();
+    const rows=payload.data.report.results;
+    assert.equal(rows.filter(row=>row.offeringId===hiddenOffering).length,1);
+    payload.data.report.results=rows.filter(row=>row.offeringId!==hiddenOffering);
+    await route.fulfill({response:verified,json:payload});
+  };
+  relatedWrites.length=0;
+  partialPlanPage.on('request',onPlannerWrite);
+  await partialPlanPage.route(analysisPath,lostOfferingReport);
+  try{
+    await partialPlanPage.goto(origin+'/dashboard?tab=schedule');
+    await partialPlanPage.locator('#tabPlannerExams').click();
+    await partialPlanPage.getByText('۰۹:۰۰–۱۰:۳۰',{exact:true}).waitFor();
+    await partialCoverage.waitFor({timeout:3000});
+    assert.match(await partialCoverage.innerText(),/۱ گروه/);
+    assert.equal(await partialPlanPage.getByText('بدون تداخل',{exact:true}).count(),0);
+    await partialPlanPage.getByText('بررسی تداخل کامل نیست',{exact:true}).waitFor();
+    assert.equal(await partialPlanPage.getByText('۱۰:۳۰–۱۱:۰۰',{exact:true}).count(),0);
+    assert.match(await partialPlanPage.locator('#btnExportICS').getAttribute('aria-describedby'),/saved-plan-coverage/);
+    await partialPlanPage.getByText('واحد گروه‌های قابل مشاهده',{exact:true}).waitFor();
+    await partialPlanPage.getByText('با گزارش ناقص مشخص نیست',{exact:true}).waitFor();
+    const partialDownload=partialPlanPage.waitForEvent('download');
+    await partialPlanPage.locator('#btnExportICS').click();
+    const partialCalendar=(await readFile(await (await partialDownload).path(),'utf8')).replace(/\r\n[ \t]/g,'');
+    assert.equal(partialCalendar.split('BEGIN:VEVENT').length-1,1);
+    assert.match(partialCalendar,/Verified start QA/);
+    await partialPlanPage.emulateMedia({media:'print'});
+    try{assert(await partialCoverage.isVisible());}
+    finally{await partialPlanPage.emulateMedia({media:'screen'});}
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,adjacentPlan);
+    assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
+  }finally{await partialPlanPage.unroute(analysisPath,lostOfferingReport);}
+  await partialPlanPage.goto(origin+'/dashboard?tab=schedule');
+  await partialPlanPage.locator('#tabPlannerExams').click();
+  await partialPlanPage.getByText('۱۰:۳۰–۱۱:۰۰',{exact:true}).waitFor();
+  await partialPlanPage.getByText('بدون تداخل',{exact:true}).waitFor();
+  assert.equal(await partialCoverage.count(),0);
+  assert.deepEqual(relatedWrites,[]);
+  partialPlanPage.off('request',onPlannerWrite);
+  pass('Partial offering coverage limits timetable claims without modifying either saved plan');
   stage='confirmed plan reset preserves the open exam calendar and does not repeat the write';
   const resetPage=first.page,resetPlan=resetPage.locator('#btnClearSchedule');
   const plannerWorkspace=resetPage.getByRole('region',{name:'برنامه‌ریز و جدول زمانی',exact:true});
@@ -2001,6 +2991,52 @@ try{
   };
   await ready();
   assert.deepEqual(await order(),[independent.name,corequisite.name,dependent.name]);
+  stage='registration clipboard never replays an older write after a newer code is copied';
+  const afterCopyPlan=await api(first.token,planPath);
+  const queueCopyWrites=[];
+  const onCopyPlanWrite=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/student/plan')&&request.method()!=='GET')queueCopyWrites.push(request.method());
+  };
+  queuePage.on('request',onCopyPlanWrite);
+  await queuePage.evaluate(()=>{
+    window.qaQueueClipboard='';
+    window.qaQueueWrites=[];
+    window.qaQueueFallback=[];
+    Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:text=>{
+      window.qaQueueWrites.push(text);
+      if(window.qaQueueWrites.length===1)return new Promise((_,reject)=>{
+        window.qaDenyQueueOlder=()=>reject(new DOMException('Synthetic late queue clipboard denial','NotAllowedError'));
+      });
+      window.qaQueueClipboard=text;
+      return Promise.resolve();
+    }});
+    document.execCommand=command=>{
+      if(command!=='copy')return false;
+      window.qaQueueFallback.push(document.activeElement?.value);
+      window.qaQueueClipboard=document.activeElement?.value;
+      return true;
+    };
+  });
+  try {
+    await next.click();
+    await queuePage.waitForFunction(()=>typeof window.qaDenyQueueOlder==='function');
+    await queue.getByRole('button',{name:'کپی کد '+corequisite.name,exact:true}).click();
+    await queue.getByText('کد «'+corequisite.name+'» کپی شد.',{exact:true}).waitFor();
+    await queuePage.evaluate(async()=>{
+      window.qaDenyQueueOlder();
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    assert.deepEqual(await queuePage.evaluate(()=>window.qaQueueWrites),['QAQUEUE3','QAQUEUE4']);
+    assert.deepEqual(await queuePage.evaluate(()=>window.qaQueueFallback),[],'Do not overwrite a newer queue code with a superseded fallback');
+    assert.equal(await queuePage.evaluate(()=>window.qaQueueClipboard),'QAQUEUE4');
+    assert.equal(await queue.getByText('کد «'+corequisite.name+'» کپی شد.',{exact:true}).isVisible(),true);
+    assert.deepEqual(await api(first.token,planPath),afterCopyPlan);
+    assert.deepEqual(queueCopyWrites,[]);
+  } finally {
+    await queuePage.evaluate(()=>{delete navigator.clipboard.writeText;delete document.execCommand;});
+    queuePage.off('request',onCopyPlanWrite);
+  }
+  pass('Registration queue preserves its latest copied code and status without changing the saved plan');
   const dependentCopy=queue.getByRole('button',{name:'کپی کد '+dependent.name,exact:true});
   assert.equal(await dependentCopy.isDisabled(),true,'An unmarked corequisite must still lock its dependent.');
   await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
@@ -2037,6 +3073,113 @@ try{
   await queue.getByRole('button',{name:'چیدمان',exact:true}).click();
   assert.deepEqual(await order(),[independent.name,dependent.name,corequisite.name]);
   pass('Registration sorts saved preferences separately from corequisite order and preserves courses without a group');
+  stage='smart schedule previews a complete co-requisite pair before saving';
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
+  await api(first.token,wishlistUrl,200,'PUT',{courseIds:coReqCourses.map(course=>course.id)});
+  await api(first.token,'/api/student/journey',200,'PUT',{step:6});
+  await plannerPage.goto(origin+'/dashboard?tab=registration');
+  await smart.or(stepToPreferences).waitFor();
+  if(await stepToPreferences.isVisible())await stepToPreferences.click();
+  const possibleReads=[];
+  const onCandidateRead=request=>{
+    if(new URL(request.url()).pathname==='/api/eligibility/evaluate')possibleReads.push(request.postDataJSON().plannedCourseIds);
+  };
+  const writesBefore=relatedWrites.length;
+  plannerPage.on('request',onPlannerWrite);
+  plannerPage.on('request',onCandidateRead);
+  const coReqIds=coReqCourses.map(course=>course.id);
+  const simulateUnavailablePreview=route=>route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable co-requisite preview'}});
+  await plannerPage.route('**/api/eligibility/evaluate',simulateUnavailablePreview);
+  await generate.click();
+  await smart.getByRole('alert').filter({hasText:'بررسی هم‌نیازها انجام نشد'}).waitFor({timeout:6000});
+  assert.equal(await proposal.count(),0);
+  assert.equal(relatedWrites.length,writesBefore);
+  await plannerPage.unroute('**/api/eligibility/evaluate',simulateUnavailablePreview);
+  await generate.click();
+  await proposal.waitFor({timeout:6000});
+  assert.deepEqual(possibleReads,[coReqIds,coReqIds]);
+  for(const course of coReqCourses)await smart.locator('article > ol').getByRole('listitem').filter({hasText:course.name}).waitFor();
+  assert.equal(relatedWrites.length,writesBefore,'Preview must not save any groups');
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,[]);
+  const acceptedPair=plannerPage.waitForResponse(response=>new URL(response.url()).pathname===planPath&&response.request().method()==='PUT');
+  await proposal.click();
+  assert.equal((await acceptedPair).status(),200);
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds.sort(),coReqCourses.map(course=>'off-'+course.id).sort());
+  assert.deepEqual(relatedWrites.slice(writesBefore),['PUT']);
+  plannerPage.off('request',onPlannerWrite);
+  plannerPage.off('request',onCandidateRead);
+  pass('Co-requisite pair is previewed from the current academic rules and saved only by an explicit atomic apply');
+
+  stage='a pending schedule preview does not lock or open a changed saved plan';
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
+  await plannerPage.goto(origin+'/dashboard?tab=registration');
+  await smart.or(stepToPreferences).waitFor();
+  if(await stepToPreferences.isVisible())await stepToPreferences.click();
+  const activeTheoryId='off-'+coReqCourses[1].id;
+  const theoryTeachers=plannerPage.locator('#course-teachers-'+coReqCourses[1].id);
+  const theoryPrimary=theoryTeachers.getByRole('button',{name:'استاد اول',exact:true});
+  await theoryPrimary.waitFor();
+  const pendingPattern='**/api/eligibility/evaluate';
+  let releasePrevious=()=>{};
+  const previousResponseHeld=new Promise(resolve=>{releasePrevious=resolve;});
+  let previousResponseReady=()=>{};
+  const previousResponseFetched=new Promise(resolve=>{previousResponseReady=resolve;});
+  let previousRouteDone=Promise.resolve();
+  const holdPreviousCandidate=route=>{
+    if(JSON.stringify(route.request().postDataJSON().plannedCourseIds)!==JSON.stringify(coReqIds))return route.fallback();
+    previousRouteDone=(async()=>{
+      const response=await route.fetch();
+      assert.equal(response.status(),200);
+      previousResponseReady();
+      await previousResponseHeld;
+      await route.fulfill({response});
+    })();
+    return previousRouteDone;
+  };
+  const writesBeforeChange=relatedWrites.length;
+  plannerPage.on('request',onPlannerWrite);
+  await plannerPage.route(pendingPattern,holdPreviousCandidate);
+  try{
+    await generate.click();
+    let previousResponseTimeout;
+    try{
+      await Promise.race([previousResponseFetched,new Promise((_,reject)=>{
+        previousResponseTimeout=setTimeout(()=>reject(Error('Old preview was not received by the isolated server')),6000);
+      })]);
+    }finally{clearTimeout(previousResponseTimeout);}
+    assert.equal(await generate.isDisabled(),true);
+    const primarySaved=plannerPage.waitForResponse(isSave);
+    const newAnalysis=plannerPage.waitForResponse(response=>
+      new URL(response.url()).pathname==='/api/eligibility/evaluate'&&
+      JSON.stringify(response.request().postDataJSON().plannedCourseIds)===JSON.stringify([activeTheoryId]));
+    await theoryPrimary.click();
+    assert.equal((await primarySaved).status(),200);
+    assert.equal((await newAnalysis).status(),200);
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,[activeTheoryId]);
+    await plannerPage.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(button=>
+      button.textContent?.trim()==='پیشنهاد برنامه‌ها'&&!button.disabled),{},{timeout:6000});
+    assert.equal(await proposal.count(),0,'A saved-plan change must not generate a preview by itself.');
+    const receivedPrevious=plannerPage.waitForResponse(response=>
+      new URL(response.url()).pathname==='/api/eligibility/evaluate'&&
+      JSON.stringify(response.request().postDataJSON().plannedCourseIds)===JSON.stringify(coReqIds));
+    releasePrevious();
+    const obsolete=await receivedPrevious;
+    assert.equal(obsolete.status(),200);
+    assert.equal(await obsolete.finished(),null);
+    await plannerPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await proposal.count(),0,'A late preview from the previous plan must not open the new plan.');
+    await generate.click();
+    await proposal.waitFor();
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,[activeTheoryId]);
+    assert.deepEqual(relatedWrites.slice(writesBeforeChange),['PUT'],'Only the explicit teacher selection can write.');
+  }finally{
+    releasePrevious();
+    await previousRouteDone;
+    await plannerPage.unroute(pendingPattern,holdPreviousCandidate);
+    plannerPage.off('request',onPlannerWrite);
+  }
+  pass('Late co-requisite previews never block, open, or save a changed student plan');
+
   stage='academic chart manager retries the same chart without stale details or writes';
   const chartAdmin=await login(chartAdminFixture,'/admin?tab=curricula');
   const chartPage=chartAdmin.page;
@@ -2168,6 +3311,337 @@ try{
   assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+chartA.id+'/full')).courses,[]);
   assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+chartB.id+'/full')).courses.map(x=>x.courseId),[courseId]);
   pass('Late course removal affects only its original chart and preserves the active rule editor');
+  stage='delayed chart clone is available without replacing a newer selection';
+  const cloneSection=chartPage.getByRole('region',{name:'تکثیر چارت یا ایجاد نسخه جدید',exact:true});
+  await cloneSection.getByRole('button',{name:'ساخت پیش‌نویس جدید',exact:true}).click();
+  await cloneSection.getByRole('combobox').selectOption(preflightYear.id);
+  await cloneSection.getByLabel('نسخه چارت جدید',{exact:true}).fill('qa-late-copy');
+  const clonedName='Synthetic delayed chart clone';
+  await cloneSection.getByLabel('عنوان مستقل چارت مقصد',{exact:true}).fill(clonedName);
+  const clonePath='/api/curriculum/'+encodeURIComponent(chartB.id)+'/clone';
+  let releaseClone,recordClone;
+  const cloneOnServer=new Promise(resolve=>{recordClone=resolve;});
+  let clonePosts=0;
+  await chartPage.route(url=>url.origin===origin&&url.pathname===clonePath,async route=>{
+    assert.equal(route.request().method(),'POST');
+    clonePosts++;
+    const response=await route.fetch();
+    recordClone(response);
+    await new Promise(resolve=>{releaseClone=resolve;});
+    await route.fulfill({response});
+  });
+  chartPage.once('dialog',dialog=>dialog.accept());
+  await cloneSection.getByRole('button',{name:'کپی چارت و بازکردن پیش‌نویس جدید',exact:true}).click();
+  const cloneReceipt=await cloneOnServer;
+  assert.equal(cloneReceipt.status(),201);
+  const newChart=(await cloneReceipt.json()).data.curriculum;
+  assert.equal(newChart.status,'draft');
+  assert.equal(newChart.entryYearId,preflightYear.id);
+  await chartSelect.selectOption(chartA.id);
+  await publish.getByText(chartA.name,{exact:false}).first().waitFor();
+  await coursePicker.selectOption(electiveId);
+  await semester.fill('6');
+  const cloneReply=chartPage.waitForResponse(r=>new URL(r.url()).pathname===clonePath&&r.request().method()==='POST');
+  releaseClone();
+  assert.equal((await cloneReply).status(),201);
+  await chartSelect.locator('option[value="'+newChart.id+'"]').waitFor({state:'attached'});
+  assert.equal(await chartSelect.inputValue(),chartA.id,'Late clone must not replace the chart chosen during the request.');
+  assert.equal(await coursePicker.inputValue(),electiveId);
+  assert.equal(await semester.inputValue(),'6');
+  await chartPage.getByRole('button',{name:'بازکردن پیش‌نویس کپی‌شده',exact:true}).click();
+  assert.equal(await chartSelect.inputValue(),newChart.id);
+  await publish.getByText(clonedName,{exact:false}).first().waitFor();
+  assert.equal(clonePosts,1);
+  assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+newChart.id+'/full')).courses.map(x=>x.courseId),[courseId]);
+  assert.deepEqual((await api(chartAdmin.token,'/api/curriculum/'+chartA.id+'/full')).courses,[]);
+  pass('Delayed cloning keeps the current chart and opens the new draft only on request');
+  stage='late chart publication is credited to the chart actually activated';
+  const years=await api(chartAdmin.token,'/api/academic/entry-years');
+  const publicationYear=await api(chartAdmin.token,'/api/academic/entry-years',200,'POST',{
+    year:Math.max(...years.map(year=>year.year))+1,
+  });
+  const activationName='Synthetic chart to activate';
+  const activateChart=await api(chartAdmin.token,'/api/curriculum',200,'POST',{
+    ...scope,entryYearId:publicationYear.id,name:activationName,version:'qa-activation',
+  });
+  await api(chartAdmin.token,'/api/curriculum/'+activateChart.id+'/courses',200,'POST',{
+    courseId,classification:'MAJOR_REQUIRED',suggestedSemester:2,
+  });
+  await chartPage.reload();
+  await chartSelect.locator('option[value="'+activateChart.id+'"]').waitFor({state:'attached'});
+  await chartSelect.selectOption(activateChart.id);
+  const activatePath='/api/curriculum/'+encodeURIComponent(activateChart.id);
+  let deliverActivation, confirmStoredActivation;
+  const activationOnServer=new Promise(resolve=>{confirmStoredActivation=resolve;});
+  let activationWrites=0;
+  await chartPage.route(url=>url.origin===origin&&url.pathname===activatePath,async route=>{
+    assert.equal(route.request().method(),'PUT');
+    activationWrites++;
+    const response=await route.fetch();
+    confirmStoredActivation(response);
+    await new Promise(resolve=>{deliverActivation=resolve;});
+    await route.fulfill({response});
+  });
+  chartPage.once('dialog',dialog=>dialog.accept());
+  await publish.getByRole('button',{name:'فعال‌کردن چارت پس از بررسی',exact:true}).click();
+  const activeReceipt=await activationOnServer;
+  assert.equal(activeReceipt.status(),200);
+  assert.equal((await activeReceipt.json()).data.status,'active');
+  await chartSelect.selectOption(chartA.id);
+  await publish.getByText(chartA.name,{exact:false}).first().waitFor();
+  await coursePicker.selectOption(electiveId);
+  await semester.fill('6');
+  const activationReply=chartPage.waitForResponse(r=>new URL(r.url()).pathname===activatePath&&r.request().method()==='PUT');
+  deliverActivation();
+  assert.equal((await activationReply).status(),200);
+  await chartSelect.locator('option[value="'+activateChart.id+'"]').filter({hasText:'فعال (qa-activation)'}).waitFor({state:'attached'});
+  assert.equal(await publish.getByRole('status').filter({hasText:'چارت با موفقیت فعال شد.'}).count(),0,
+    'An activation confirmation must not appear inside a different chart.');
+  await chartPage.getByRole('status').filter({hasText:activationName}).filter({hasText:'فعال شد'}).waitFor();
+  assert.equal(await chartSelect.inputValue(),chartA.id);
+  assert.equal(await coursePicker.inputValue(),electiveId);
+  assert.equal(await semester.inputValue(),'6');
+  assert.equal(activationWrites,1);
+  assert.equal((await api(chartAdmin.token,'/api/curriculum/'+activateChart.id+'/full')).curriculum.status,'active');
+  assert.equal((await api(chartAdmin.token,'/api/curriculum/'+chartA.id+'/full')).curriculum.status,'draft');
+  pass('Late publication identifies the chart actually activated and preserves the current draft');
+
+  stage='draft rule deletion asks about the exact chart and scope';
+  const ruleBase='/api/curriculum/rules';
+  const chartBFull='/api/curriculum/'+encodeURIComponent(chartB.id)+'/full';
+  const addBCourse=(extra)=>api(chartAdmin.token,'/api/curriculum/'+chartB.id+'/courses',200,'POST',extra);
+  await addBCourse({courseId:plannerCourseId,classification:'MAJOR_REQUIRED',suggestedSemester:3});
+  await addBCourse({courseId:requiredId,classification:'TRACK_REQUIRED',trackId,suggestedSemester:4});
+  const sharedRule=await api(chartAdmin.token,ruleBase,200,'POST',{
+    curriculumId:chartB.id,targetCourseId:courseId,relationshipType:'PREREQUISITE',
+    expression:{type:'COURSE',courseId:plannerCourseId},
+  });
+  const scopedRule=await api(chartAdmin.token,ruleBase,200,'POST',{
+    curriculumId:chartB.id,targetCourseId:courseId,relationshipType:'COREQUISITE',trackId,
+    expression:{type:'COURSE',courseId:requiredId},
+  });
+  stage='chart-only managers can read rules without edit controls';
+  const chartOnly=await login(chartOnlyFixture,'/admin?tab=curricula');
+  const chartOnlyPage=chartOnly.page;
+  await chartOnlyPage.goto(origin+'/admin?tab=curricula');
+  await chartOnlyPage.locator('#chart-selection').selectOption(chartB.id);
+  await chartOnlyPage.getByRole('heading',{name:'افزودن درس به چارت',exact:true}).waitFor();
+  await chartOnlyPage.getByRole('button',{name:mode==='mobile'
+    ? 'نمایش پیش‌نیاز و هم‌نیاز' : /^نمایش پیش‌نیاز و هم‌نیاز،/}).first().click({timeout:5000});
+  const readOnlyRules=chartOnlyPage.getByRole('region',{name:'قوانین درس',exact:true});
+  await readOnlyRules.getByText('برای ویرایش پیش‌نیازها و هم‌نیازها دسترسی جداگانه لازم است.',{exact:true}).waitFor();
+  await readOnlyRules.getByText(plannerCourseName,{exact:true}).waitFor();
+  await readOnlyRules.getByText('فقط گرایش: Synthetic survey track',{exact:true}).waitFor();
+  assert.equal(await readOnlyRules.getByRole('button',{name:/حذف|ثبت قانون/}).count(),0);
+  assert.equal(await readOnlyRules.getByRole('heading',{name:'افزودن قانون جدید'}).count(),0);
+  await chartOnlyPage.context().close();
+  pass('Chart-only managers can read both rule scopes and keep course assignment controls');
+
+  stage='draft rule deletion asks about the exact chart and scope';
+  await chartSelect.selectOption(chartB.id);
+  await chooseCourse().click();
+  const deleteShared=ruleEditor.getByRole('button',{name:/حذف .*مشترک برای همهٔ گرایش‌ها/});
+  const keepScoped=ruleEditor.getByRole('button',{name:/حذف .*فقط گرایش: Synthetic survey track/});
+  const ruleDeletes=[];
+  const onRuleDelete=request=>{
+    if(request.method()==='DELETE'&&new URL(request.url()).pathname.startsWith(ruleBase+'/'))
+      ruleDeletes.push(new URL(request.url()).pathname);
+  };
+  chartPage.on('request',onRuleDelete);
+  const dialogCheck=async accept=>{
+    const opens=chartPage.waitForEvent('dialog',{timeout:3500});
+    const clicked=deleteShared.click();
+    const dialog=await opens;
+    const message=dialog.message();
+    await (accept?dialog.accept():dialog.dismiss());
+    await clicked;
+    assert.equal(dialog.type(),'confirm');
+    assert(message.includes(chartB.name));
+    assert(message.includes(plannerCourseName));
+    assert(message.includes('مشترک برای همهٔ گرایش‌ها'));
+  };
+  await dialogCheck(false);
+  assert.deepEqual(ruleDeletes,[]);
+  let storedRules=await api(chartAdmin.token,chartBFull);
+  assert(storedRules.prerequisites.some(rule=>rule.id===sharedRule.id));
+  assert(storedRules.corequisites.some(rule=>rule.id===scopedRule.id));
+  const finishedDelete=chartPage.waitForResponse(r=>new URL(r.url()).pathname===ruleBase+'/'+sharedRule.id&&r.request().method()==='DELETE');
+  await dialogCheck(true);
+  assert.equal((await finishedDelete).status(),200);
+  await deleteShared.waitFor({state:'hidden'});
+  await keepScoped.waitFor();
+  assert.equal(await deleteShared.count(),0);
+  assert.deepEqual(ruleDeletes,[ruleBase+'/'+sharedRule.id]);
+  storedRules=await api(chartAdmin.token,chartBFull);
+  assert(!storedRules.prerequisites.some(rule=>rule.id===sharedRule.id));
+  assert(storedRules.corequisites.some(rule=>rule.id===scopedRule.id));
+  chartPage.off('request',onRuleDelete);
+  pass('Cancel leaves all draft rules intact; confirmation deletes only the named chart and scope');
+
+  stage='workspace readers see active charts without lifecycle actions';
+  const reader=await login(chartReaderFixture,'/admin?tab=curricula');
+  await reader.page.goto(origin+'/admin?tab=curricula');
+  const readerSelect=reader.page.locator('#chart-selection');
+  await readerSelect.selectOption(activateChart.id);
+  const readerStatus=reader.page.getByRole('region',{name:'وضعیت انتشار چارت',exact:true});
+  await readerStatus.getByText(activateChart.name,{exact:false}).first().waitFor();
+  assert.equal(await readerSelect.locator('option[value="'+chartB.id+'"]').count(),0);
+  assert.equal(await reader.page.getByRole('button',{name:'چارت جدید',exact:true}).count(),0);
+  assert.equal(await reader.page.getByRole('region',{name:'تکثیر چارت یا ایجاد نسخه جدید',exact:true}).count(),0);
+  assert.equal(await reader.page.getByRole('region',{name:'مدیریت نسخه چارت',exact:true}).count(),0);
+  await reader.page.getByText('برای ساخت یا تغییر چارت دسترسی جداگانه لازم است.',{exact:false}).waitFor();
+  await reader.page.getByRole('button',{name:mode==='mobile'
+    ? 'نمایش پیش‌نیاز و هم‌نیاز' : /^نمایش پیش‌نیاز و هم‌نیاز،/}).first().click();
+  await reader.page.getByRole('region',{name:'قوانین درس',exact:true}).waitFor();
+  assert.equal(await readerStatus.getByRole('button',{name:/فعال‌کردن|جایگزینی/}).count(),0);
+  assert.equal(await chartPage.getByRole('button',{name:'چارت جدید',exact:true}).count(),1);
+  assert.equal(await chartPage.getByRole('region',{name:'تکثیر چارت یا ایجاد نسخه جدید',exact:true}).count(),1);
+  pass('Workspace readers can inspect active charts without exposing draft or lifecycle controls');
+
+  {
+    stage='ambiguous draft creation preserves the form and recovers by reading';
+    await chartPage.getByRole('button',{name:'چارت جدید',exact:true}).click();
+    const createForm=chartPage.locator('form').filter({has:chartPage.getByRole('button',{name:'ساخت پیش‌نویس برای این رشته و ورودی',exact:true})});
+    const scopes=createForm.locator('fieldset').first().getByRole('combobox');
+    for(const [index,value] of [chart.universityId,chart.campusId,chart.degreeLevelId,chart.majorId,chart.entryYearId].entries())
+      await scopes.nth(index).selectOption(value);
+    const title=createForm.getByPlaceholder('مثلاً کارشناسی مهندسی برق ـ ورودی ۱۴۰۳',{exact:true});
+    const version=createForm.getByPlaceholder('مثلاً 1403-v1',{exact:true});
+    const notes=createForm.getByPlaceholder('شماره مصوبه و توضیح تغییر نسخه',{exact:true});
+    await title.fill('Synthetic exact draft receipt');
+    await version.fill('qa-exact-draft-receipt');
+    await notes.fill('Synthetic receipt recovery note');
+    const saveDraft=createForm.getByRole('button',{name:'ساخت پیش‌نویس برای این رشته و ورودی',exact:true});
+    const listPath='/api/curriculum';
+    const creationRoute=url=>url.origin===origin&&url.pathname===listPath;
+    let storedDraftId,creationWrites=0,verificationReads=0;
+    await chartPage.route(creationRoute,async route=>{
+      if(route.request().method()==='GET'){
+        verificationReads++;
+        if(verificationReads===1)return route.fulfill({status:200,json:{success:true,data:{}}});
+        return route.continue();
+      }
+      assert.equal(route.request().method(),'POST');
+      creationWrites++;
+      const response=await route.fetch();
+      assert.equal(response.status(),200);
+      const payload=await response.json();
+      storedDraftId=payload.data.id;
+      await route.fulfill({response,json:{...payload,data:{...payload.data,id:chart.id,status:'active'}}});
+    });
+    const selectedBefore=await chartSelect.inputValue();
+    await saveDraft.click();
+    const recover=createForm.getByRole('button',{name:'بررسی فهرست چارت‌ها',exact:true});
+    await recover.waitFor({timeout:5000});
+    assert.equal(await title.inputValue(),'Synthetic exact draft receipt');
+    assert.equal(await version.inputValue(),'qa-exact-draft-receipt');
+    assert.equal(await notes.inputValue(),'Synthetic receipt recovery note');
+    assert.equal(await chartSelect.inputValue(),selectedBefore);
+    assert.equal(await saveDraft.isDisabled(),true);
+    assert.equal(creationWrites,1);
+    assert.equal(verificationReads,0);
+    await recover.click();
+    await createForm.getByText('فهرست معتبر دریافت نشد؛ فرم بدون تغییر مانده است.',{exact:true}).waitFor();
+    assert.equal(await title.inputValue(),'Synthetic exact draft receipt');
+    assert.equal(await chartSelect.inputValue(),selectedBefore);
+    assert.equal(creationWrites,1);
+    assert.equal(verificationReads,1);
+    await recover.click();
+    await chartPage.getByRole('region',{name:'وضعیت انتشار چارت',exact:true})
+      .getByText('Synthetic exact draft receipt',{exact:false}).first().waitFor();
+    assert.equal(await chartSelect.inputValue(),storedDraftId);
+    assert.equal(creationWrites,1);
+    assert(verificationReads>=2);
+    assert.equal((await api(chartAdmin.token,listPath+'/'+storedDraftId+'/full')).curriculum.status,'draft');
+    await chartPage.unroute(creationRoute);
+    pass('An incorrect creation receipt preserves all inputs until a read confirms the exact draft; it never replays creation');
+  }
+
+  {
+    stage='a mismatched clone receipt cannot switch charts or cause a second copy';
+    await chartSelect.selectOption(chartB.id);
+    await publish.getByText(chartB.name,{exact:false}).first().waitFor();
+    const cloneSection=chartPage.getByRole('region',{name:'تکثیر چارت یا ایجاد نسخه جدید',exact:true});
+    await cloneSection.getByRole('button',{name:'ساخت پیش‌نویس جدید',exact:true}).click();
+    await cloneSection.getByRole('combobox').selectOption(preflightYear.id);
+    const title=cloneSection.getByLabel('عنوان مستقل چارت مقصد',{exact:true});
+    const version=cloneSection.getByLabel('نسخه چارت جدید',{exact:true});
+    await title.fill('Synthetic exact destination copy');
+    await version.fill('qa-exact-copy-receipt');
+    await cloneSection.getByRole('checkbox').uncheck();
+    let destinationId,copyWrites=0,listReads=0;
+    const cloneRoute=url=>url.origin===origin&&url.pathname===clonePath;
+    const listRoute=url=>url.origin===origin&&url.pathname==='/api/curriculum';
+    await chartPage.route(cloneRoute,async route=>{
+      copyWrites++;
+      const response=await route.fetch();
+      assert.equal(response.status(),201);
+      const payload=await response.json();
+      destinationId=payload.data.curriculum.id;
+      await route.fulfill({response,json:{...payload,data:{...payload.data,curriculum:activateChart}}});
+    });
+    await chartPage.route(listRoute,async route=>{assert.equal(route.request().method(),'GET');listReads++;await route.continue();});
+    chartPage.once('dialog',dialog=>dialog.accept());
+    const copy=cloneSection.getByRole('button',{name:'کپی چارت و بازکردن پیش‌نویس جدید',exact:true});
+    await copy.click();
+    const lookup=cloneSection.getByRole('button',{name:'بررسی پیش‌نویس مقصد',exact:true});
+    await lookup.waitFor({timeout:5000});
+    assert.equal(await title.inputValue(),'Synthetic exact destination copy');
+    assert.equal(await version.inputValue(),'qa-exact-copy-receipt');
+    assert.equal(await chartSelect.inputValue(),chartB.id);
+    assert.equal(await copy.isDisabled(),true);
+    assert.equal(listReads,0);
+    await lookup.click();
+    const open=chartPage.getByRole('button',{name:'بازکردن پیش‌نویس مطابق',exact:true});
+    await open.waitFor();
+    assert.equal(await chartSelect.inputValue(),chartB.id);
+    assert.equal(copyWrites,1);
+    assert.equal(listReads,1);
+    await open.click();
+    await publish.getByText('Synthetic exact destination copy',{exact:false}).first().waitFor();
+    assert.equal(await chartSelect.inputValue(),destinationId);
+    const stored=await api(chartAdmin.token,'/api/curriculum/'+destinationId+'/full');
+    assert.equal(stored.curriculum.status,'draft');
+    assert.equal(stored.curriculum.entryYearId,preflightYear.id);
+    assert.equal(stored.corequisites.length+stored.prerequisites.length,0);
+    assert.equal(copyWrites,1);
+    await chartPage.unroute(cloneRoute);
+    await chartPage.unroute(listRoute);
+    pass('An incorrect clone receipt preserves the source and offers the exact destination draft without replaying the copy');
+  }
+
+  {
+    stage='a failed curriculum list retries without inventing an empty result or replaying writes';
+    const listRoute=url=>url.origin===origin&&url.pathname==='/api/curriculum';
+    let listReads=0,listWrites=0;
+    await chartPage.route(listRoute,async route=>{
+      if(route.request().method()!=='GET'){listWrites++;return route.abort();}
+      listReads++;
+      if(listReads===1)return route.fulfill({status:503,json:{success:false,error:'Synthetic chart list unavailable'}});
+      if(listReads===2)return route.fulfill({status:200,json:{success:true,data:{notAChartList:true}}});
+      return route.continue();
+    });
+    await chartPage.goto(origin+'/admin?tab=curricula');
+    const chartFilter=chartPage.locator('#chart-filter');
+    const reloadCharts=chartPage.getByRole('button',{name:'دریافت دوبارهٔ فهرست چارت‌ها',exact:true});
+    await reloadCharts.waitFor({timeout:5000});
+    assert.equal(await chartPage.getByText('نتیجه‌ای برای جستجوی فعلی نبود؛ عبارت را تغییر بده.',{exact:true}).count(),0);
+    await chartFilter.fill(chartB.name);
+    await reloadCharts.click();
+    await chartPage.getByText('پاسخ فهرست چارت‌ها کامل یا معتبر نیست.',{exact:true}).waitFor();
+    assert.equal(await chartFilter.inputValue(),chartB.name);
+    assert.equal(await chartPage.locator('#chart-selection').locator('option[value="'+chartB.id+'"]').count(),0);
+    await reloadCharts.click();
+    await chartPage.locator('#chart-selection').selectOption(chartB.id);
+    await chartPage.getByRole('region',{name:'وضعیت انتشار چارت',exact:true})
+      .getByText(chartB.name,{exact:false}).first().waitFor();
+    assert.equal(await chartFilter.inputValue(),chartB.name);
+    assert.equal(listReads,3);
+    assert.equal(listWrites,0);
+    await chartPage.unroute(listRoute);
+    pass('Failed and malformed curriculum lists offer read-only retry while preserving the manager search and exact chart selection');
+  }
+
   assert.equal(report.pageErrorCount,0);
   report.success=true;
   console.log('PASS: '+report.checks.length+' isolated multi-user demand browser checks.');

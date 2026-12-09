@@ -28,6 +28,16 @@ describe('نیازسنجی مستقل برای رشته، مقطع و ورودی
     expect(manageableDemandCharts(charts,{...manager,demandScopes:[]})).toEqual([]);
     expect(manageableDemandCharts(charts,root)).toHaveLength(charts.length);
   });
+  it('omits all copies of an ambiguous chart before applying scope or archive filters',()=>{
+    const archived={...charts[0],status:'archived' as const,campusId:'campus-2'};
+    const active={...charts[0],version:'v2'};
+    for(const duplicate of [archived,active]){
+      for(const rows of [[...charts,duplicate],[duplicate,...charts]]){
+        expect(manageableDemandCharts(rows,manager).map(c=>c.id)).toEqual(['ee-1404']);
+        expect(manageableDemandCharts(rows,root).map(c=>c.id)).not.toContain('ee-1403');
+      }
+    }
+  });
   it('انتخاب متوالی حوزه، مقطع و ورودی را بدون اختلاط هم‌نام‌ها فیلتر می‌کند',()=>{
     let scope=emptyDemandChartScope();
     scope=changeDemandChartScope(scope,'universityId','uni');

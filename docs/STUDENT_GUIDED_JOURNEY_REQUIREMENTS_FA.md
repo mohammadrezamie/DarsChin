@@ -58,3 +58,21 @@ The recorded gate tied all 337 text/source files to the branch revision. Frozen 
 **Wishlist-to-offerings slice, October 29, 2026:** Step five links desired courses to actual offerings, shows wishlist order and coverage, and lets the student return to the wishlist. Server eligibility remains authoritative; the filter changes only presentation. Onboarding will not advance an empty wishlist to offerings or an offering-free plan to the registration queue. The wishlist remains separate from the final plan.
 
 Instructor quality, attendance-day optimization, real mobile QA, and authoritative university rules remained open in this historical update. The decision is recorded as OWN-067; branch QA is reported separately.
+
+### Same-day exams in smart schedule previews
+
+Before a student applies a suggestion, show any unresolved same-day exam pairs by course and date. Include saved groups that would remain outside the wishlist. If published starts differ but the earlier exam has no verified end, do not claim the pair is conflict-free. This is a review notice, not an automatic save or a rejection; confirmed overlaps still block the affected suggestion, and adjacent verified times do not show the notice.
+
+### Previewing co-requisites in a complete proposed schedule
+
+If a wishlist course has no currently selectable group and its reported co-requisite is also on the wishlist, asking for schedules evaluates the complete proposed course set plus known saved groups that would remain. The authenticated preview is read-only and separate from the saved plan and manual eligibility controls. A failed or outdated preview cannot be applied; retrying only rechecks eligibility. Only an explicit apply submits one complete plan, and the server still validates every selected group, academic restriction, conflict, and credit limit.
+
+Changing the wishlist, saved groups, or confirmed evaluation invalidates a server-checked co-requisite proposal. Local-only suggestions still refresh against the current verified data for the same wishlist. A pending response for the older state neither blocks a new request nor opens a proposal for the changed plan. Generating again is read-only.
+
+### Reviewing courses that block a schedule suggestion
+
+When the current eligibility report has no selectable group for a requested course, or a selectable group lacks a verifiable class time, the planner names the affected courses separately. Each action opens and focuses the matching group card. Courses without a confirmed name retain a numbered wishlist label. This is navigation only: reviewing an issue neither changes the wishlist nor applies a schedule. The server remains authoritative for an explicit apply.
+
+### Review the saved-plan impact before applying a suggestion
+
+When the current saved group records are complete, the planner lists the groups outside the wishlist that would remain and the saved groups each option would replace. The comparison uses the known current group and instructor, not an assumed registration. Generating or reviewing an option does not change the plan. There is no apply option if part of the saved plan cannot be identified, and an explicit apply still uses the existing server checks.

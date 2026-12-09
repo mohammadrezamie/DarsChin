@@ -24,3 +24,11 @@ A circular corequisite chain must not disable manual quick copy for unrelated, o
 ## Unsafe or unreadable saved rule structures
 
 Registration quick copy checks the entire structure of each applicable saved prerequisite or corequisite before interpreting it. If the expression is unreadable, the affected row shows that the rule needs review and remains locked. A readable branch of a malformed OR expression does not grant readiness. Unrelated eligible rows remain usable, and there is no change to academic eligibility, the selected groups, or university registration.
+
+### Unverified exam times
+
+The planner counts only confirmed class and exam overlaps as conflicts. Same-day exam pairs with an unverified time have a separate review notice, count and course-level hint. This distinction does not change server save rules or the dates exported to calendars.
+
+### Partial timetable coverage
+
+If a successful analysis omits a saved offering, the timetable and its print view disclose the incomplete coverage, including alongside the calendar download button. Known groups and conflicts remain visible, but an incomplete result does not certify conflict-free scheduling or remaining credit capacity. No saved selection is removed or rewritten by this warning.

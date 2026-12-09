@@ -2,19 +2,20 @@
  * Copy a manually verified course/group code in HTTPS and embedded/HTTP demos.
  * The obsolete execCommand path is an intentional compatibility fallback.
  */
-export async function copyTextWithFallback(value: string): Promise<boolean> {
-  if (!value) return false;
+export async function copyTextWithFallback(value: string, isCurrent: () => boolean = () => true): Promise<boolean> {
+  if (!value || !isCurrent()) return false;
 
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(value);
-      return true;
+      return isCurrent();
     }
   } catch {
     // Clipboard API may be denied on insecure origins or inside an iframe.
   }
 
-  if (typeof document === 'undefined') return false;
+  // A denial can arrive after a newer action or after the original page closed.
+  if (!isCurrent() || typeof document === 'undefined') return false;
   let input: HTMLTextAreaElement | null = null;
   const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   try {

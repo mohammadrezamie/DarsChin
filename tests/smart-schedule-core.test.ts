@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest';
-import { suggestSmartSchedules } from '../src/domain/smart-schedule';
+import { savedScheduleReview, suggestSmartSchedules } from '../src/domain/smart-schedule';
 import type { CourseEligibilityResult } from '../src/types';
 
 const mk=(id:string,courseId:string,day='شنبه',start='08:00',end='10:00',examDate?:string):CourseEligibilityResult=>({
@@ -209,6 +209,26 @@ describe('exam coverage of each student schedule suggestion', () => {
     expect(suggestions.get('invalid')).toEqual(['invalid']);
     expect(suggestions.get('valid-local')).toEqual([]);
   });
+  it.each([
+    ['۱۴۰۵/۰۱/۲۱ - ۰۸:۰۰', '2026-04-10T09:00', true, true],
+    ['2026-04-10 08:00 - 09:00', '2026-04-10T09:00', false, true],
+    ['2026-04-10 08:00 - 09:01', '2026-04-10T09:00', false, false],
+    ['2026-04-10T08:00', '2026-04-11T09:00', false, true],
+  ])('distinguishes unresolved exam pairs from adjacent, overlapping and different-day exams', (first, second, needsReview, available) => {
+    const saved = mk('kept', 'outside', 'چهارشنبه', '08:00', '10:00', first);
+    const proposed = mk('candidate', 'math', 'شنبه', '08:00', '10:00', second);
+    const result = suggestSmartSchedules({
+      ...base, chosenCourseIds: ['math'], selectedOfferingIds: ['kept'], evaluations: [saved, proposed],
+    });
+    expect(result.options).toHaveLength(available ? 1 : 0);
+    if (!available) return;
+    expect(result.options[0].offeringIds).toEqual(['candidate']);
+    expect(result.options[0].unverifiedExamOfferingIds).toEqual([]);
+    expect(result.options[0].unverifiedExamPairs).toEqual(needsReview
+      ? [{ offeringIds: ['candidate', 'kept'], courseNames: ['math', 'outside'], date: '2026/04/10' }]
+      : []);
+  });
+
   it('flags an invalid exam range for verification without removing the candidate schedule', () => {
     const result = suggestSmartSchedules({
       ...base, evaluations: [
@@ -358,4 +378,15 @@ it('preserves ranking, retained groups and uncertain exams for a wide, bounded s
     offeringIds:['g-7-11','g-6-11','g-5-11','g-4-13','g-3-4','g-2-11','g-1-11','g-0-11'],
     gapsMinutes:620, preferencePenalty:9, unverifiedExamOfferingIds:[],
   });
+});
+
+
+it('reports saved groups inside and outside the wishlist without inferring an unknown group', () => {
+  const result = savedScheduleReview(['math-a', 'math-a', 'physics-a', 'unknown'], [m1, p1, p2], ['math']);
+  expect(result.complete).toBe(false);
+  expect(result.retained.map(row => row.offeringId)).toEqual(['physics-a']);
+  expect(result.selectedByCourse.get('math')?.map(row => row.offeringId)).toEqual(['math-a']);
+  const confirmed = savedScheduleReview(['math-b', 'physics-b'], [m2, p2], ['math']);
+  expect(confirmed.complete).toBe(true);
+  expect(confirmed.retained.map(row => row.offeringId)).toEqual(['physics-b']);
 });

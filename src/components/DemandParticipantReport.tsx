@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { apiRequest } from '../utils/api';
 import { participantCsv, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter, type DemandParticipantPage } from '../domain/demand-participants';
 
@@ -15,6 +15,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   const [page,setPage]=useState(1);
   const [query,setQuery]=useState('');
   const [queryInput,setQueryInput]=useState('');
+  const searchUnapplied=queryInput.trim()!==query;
   const [course,setCourse]=useState('');
   const [responseState,setResponseState]=useState<''|'with-courses'|'without-courses'>('');
   const [graduation,setGraduation]=useState<''|'YES'|'NO'|'UNKNOWN'>('');
@@ -34,7 +35,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
 
   useEffect(()=>{if(shortcut){setOpen(true);setCourse(shortcut.id);setQuery('');setQueryInput('');setCohort('');setTrack('');setGraduation('');setResponseState('');setPage(1);}},[shortcut]);
   useEffect(()=>()=>{exportRequest.current?.abort();},[]);
-  useEffect(()=>{exportRequest.current?.abort();setExporting(false);setExportError('');},[requestKey,open]);
+  useLayoutEffect(()=>{exportRequest.current?.abort();setExporting(false);setExportError('');},[requestKey,open,searchUnapplied]);
   const makeFilter=():DemandParticipantFilter=>({page,cohort:cohort||undefined,track:track.startsWith('track:')?track.slice(6):undefined,trackState:track==='undeclared'?'undeclared':undefined,query:query.trim()||undefined,course:course||undefined,graduation:graduation||undefined,responseState:responseState||undefined});
   useEffect(()=>{
     if(!open)return;
@@ -61,6 +62,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
     trigger.current?.focus();
   };
   const download=async(format:'csv'|'xlsx')=>{
+    if(searchUnapplied||exporting)return;
     exportRequest.current?.abort();const controller=new AbortController();exportRequest.current=controller;
     setExporting(true);setExportError('');
     const current=()=>!controller.signal.aborted&&active.current===requestKey&&exportRequest.current===controller;
@@ -111,9 +113,10 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
       {data&&<div className="space-y-3">
         <p role="status">{(data.uniqueStudentCount??data.total).toLocaleString('fa-IR')} دانشجو با این فیلترها{groupId&&data.uniqueStudentCount!==undefined&&data.uniqueStudentCount!==data.total&&` (${data.total.toLocaleString('fa-IR')} سابقهٔ پاسخ)`}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={control} disabled={exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('xlsx')}>دریافت اکسل فیلترشده</button>
-          <button type="button" className={control} disabled={exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('csv')}>دریافت CSV فیلترشده</button>
+          <button type="button" className={control} disabled={searchUnapplied||exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('xlsx')}>دریافت اکسل فیلترشده</button>
+          <button type="button" className={control} disabled={searchUnapplied||exporting||data.total>DEMAND_PARTICIPANT_EXPORT_MAX} onClick={()=>void download('csv')}>دریافت CSV فیلترشده</button>
         </div>
+        {searchUnapplied&&<p role="status" className="text-sm">برای خروجی، ابتدا جست‌وجو را اعمال کنید. فهرست هنوز بر اساس فیلتر قبلی است.</p>}
         {exportError&&<p role="alert">{exportError}</p>}
         {data.total>DEMAND_PARTICIPANT_EXPORT_MAX&&<p>برای خروجی، فیلترها را محدودتر کنید.</p>}
         {!!data.groups?.length&&<div aria-label="تفکیک ورودی و گرایش" className="space-y-2">

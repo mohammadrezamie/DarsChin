@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, Check, CheckCheck, ClipboardCopy, LockKeyhole, RefreshCw, Zap } from 'lucide-react';
 import type { AcademicRule, CourseEligibilityResult, StudentAcademicProfile, StudentPassedCourse } from '../types';
 import { apiRequest } from '../utils/api';
@@ -39,6 +39,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   // synchronously, before React's effects run.
   const [verifiedContextKey,setVerifiedContextKey]=useState<string|null>(null);
   const [copyNotice,setCopyNotice]=useState<{contextKey:string;message:string}|null>(null);
+  const copyRequest=useRef(0);
   const [reordering,setReordering]=useState(false);
   // Default to the student's real task: see a course and copy its code.
   // Reordering is an explicit compact mode, not four permanent row buttons.
@@ -137,12 +138,16 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   // course code. Changing a group's offering invalidates its old check mark.
   const completedCourses=completedRegistrationCourseIds(queue.steps,activeDoneTokens);
   const next=rulesReady&&progressReady?queue.steps.find(s=>s.ready&&!completedCourses.has(s.courseId)&&s.copyCode&&!s.dependencyCourseIds.some(id=>!completedCourses.has(id))):undefined;
-  const copy=useCallback(async(value:string|null,courseName:string)=>{
+  useLayoutEffect(()=>()=>{copyRequest.current++;},[academicContextKey,queue,rulesReady,sortMode,planBusy,next?.offeringId]);
+  const copy=async(value:string|null,courseName:string)=>{
+    const revision=++copyRequest.current;
+    const isCurrent=()=>revision===copyRequest.current;
     if(planBusy){setCopyState('برنامه در حال ذخیره است؛ پس از پایان، کد معتبر را کپی کن.');return;}
-    if(!value){setCopyState('کد معتبر در دسترس نیست.');return;}
-    const ok=await copyTextWithFallback(value);
-    setCopyState(ok?`کد «${courseName}» کپی شد.`:`کپی خودکار ممکن نیست؛ کد ${value} را انتخاب و دستی کپی کن.`);
-  },[academicContextKey,planBusy]);
+    if(!value||!rulesReady||sortMode){setCopyState('کد معتبر در دسترس نیست.');return;}
+    setCopyNotice(null);
+    const ok=await copyTextWithFallback(value,isCurrent);
+    if(isCurrent())setCopyState(ok?`کد «${courseName}» کپی شد.`:`کپی خودکار ممکن نیست؛ کد ${value} را انتخاب و دستی کپی کن.`);
+  };
   const toggleDone=(step:RegistrationStep)=>{
     if(!progressReady||planBusy)return;
     const token=registrationProgressToken(step);

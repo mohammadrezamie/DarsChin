@@ -17,10 +17,14 @@ const fields:DemandScopeField[]=['universityId','campusId','degreeLevelId','majo
 /** Hide manager-inaccessible charts in the selector. The server remains authoritative. */
 export function manageableDemandCharts(charts:readonly Curriculum[],user:Pick<User,'roles'|'permissions'|'demandScopes'>|null|undefined):Curriculum[] {
   if (!user) return [];
-  if(user.roles.includes('super-admin')||user.permissions?.includes('curriculum.manage'))
-    return charts.filter(chart=>chart.status!=='archived');
+  // Count identities in the received catalog before filtering scope or
+  // status. An archived or out-of-scope copy cannot disambiguate an ID.
+  const counts=new Map<string,number>();
+  for(const chart of charts)counts.set(chart.id,(counts.get(chart.id)??0)+1);
+  const available=charts.filter(chart=>chart.status!=='archived'&&counts.get(chart.id)===1);
+  if(user.roles.includes('super-admin')||user.permissions?.includes('curriculum.manage'))return available;
   if(!user.roles.includes('admin')||!user.permissions?.includes('demand.manage'))return [];
-  return charts.filter(chart=>chart.status!=='archived'&&user.demandScopes?.some(scope=>
+  return available.filter(chart=>user.demandScopes?.some(scope=>
     scope.campusId===chart.campusId&&scope.degreeLevelId===chart.degreeLevelId&&
     scope.majorId===chart.majorId));
 }

@@ -1,7 +1,8 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { CalendarDays, CheckCircle2, Sparkles } from 'lucide-react';
 import type { CourseEligibilityResult } from '../types';
-import { suggestSmartSchedules, type PresenceDays, type ScheduleCriterion } from '../domain/smart-schedule';
+import { savedScheduleReview, suggestSmartSchedules, type PresenceDays, type ScheduleCriterion } from '../domain/smart-schedule';
+import { orderedChosenCourses } from '../domain/student-flow-stage';
 
 interface Props {
   chosenCourseIds: string[];
@@ -11,7 +12,10 @@ interface Props {
   offeringPriorities: Record<string,string[]>;
   busy: boolean;
   academicMaxUnits?: number | null;
-  onApply: (ids: string[]) => Promise<boolean>;
+  courseNames?: ReadonlyMap<string, string>;
+  onReviewCourse?: (courseId: string) => void;
+  onPreview?: (plannedIds: string[]) => Promise<CourseEligibilityResult[]>;
+  onApply: (ids: string[], previewRows?: CourseEligibilityResult[]) => Promise<boolean>;
 }
 const presenceDayOptions = [1, 2, 3, 4, 5] as const satisfies readonly PresenceDays[];
 const maxSupportedDays = presenceDayOptions[presenceDayOptions.length - 1];
@@ -33,22 +37,89 @@ export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: bo
 
 /** A suggestion is a local preview until the student explicitly confirms it. */
 export const SmartScheduleBuilder: React.FC<Props> = ({
-  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,academicMaxUnits,onApply,
+  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,academicMaxUnits,onPreview,onApply,courseNames,onReviewCourse,
 }) => {
   const attendanceScopeId = useId();
   const [maxDays,setMaxDays]=useState<PresenceDays>(3);
   const [criterion,setCriterion]=useState<ScheduleCriterion>('fewest-days');
-  const [show,setShow]=useState(false);
   const [applying,setApplying]=useState(false);
   const [feedback,setFeedback]=useState('');
-  const results=useMemo(()=>show?suggestSmartSchedules({
-    chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion,academicMaxUnits,
-  }):null,[show,chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,maxDays,criterion,academicMaxUnits]);
+  const wishlistScope=JSON.stringify(chosenCourseIds);
+  const scope=JSON.stringify([chosenCourseIds,selectedOfferingIds]);
+  const snapshot=useMemo(()=>({scope,evaluations}),[scope,evaluations]);
+  type ServerGeneration={snapshot:typeof snapshot}&(
+    | {kind:'pending'|'failed'}
+    | {kind:'confirmed';rows:CourseEligibilityResult[]}
+  );
+  type Generation=ServerGeneration|{kind:'local';wishlistScope:string};
+  const [generation,setGeneration]=useState<Generation|null>(null);
+  const inFlight=useRef<typeof snapshot|null>(null);
+  const confirmedPreview=useMemo(()=>{
+    if(!onPreview||chosenCourseIds.length<2)return null;
+    const chosen=new Set(chosenCourseIds);
+    const byId=new Map(evaluations.map(row=>[row.offeringId,row]));
+    if(selectedOfferingIds.some(id=>!byId.has(id)))return null; // An incomplete saved plan is not safe to preview.
+    const selectable=new Set(evaluations.filter(row=>row.overallStatus==='AVAILABLE'&&row.canSelect&&row.isEligible).map(row=>row.courseId));
+    if(!evaluations.some(row=>chosen.has(row.courseId)&&!selectable.has(row.courseId)&&row.overallStatus==='BLOCKED_COREQUISITE'
+      &&row.missingCorequisites?.some(dependency=>chosen.has(dependency.id)&&dependency.id!==row.courseId)))return null;
+    // The suggestion replaces chosen courses and retains known saved groups outside the wishlist.
+    return [...new Set([...chosenCourseIds,...selectedOfferingIds.filter(id=>!chosen.has(byId.get(id)!.courseId))])];
+  },[onPreview,chosenCourseIds,selectedOfferingIds,evaluations]);
+  const currentGeneration=generation?.kind==='local'
+    ? generation.wishlistScope===wishlistScope?generation:null
+    : generation?.snapshot===snapshot?generation:null;
+  const checking=currentGeneration?.kind==='pending';
+  const previewRows=currentGeneration?.kind==='confirmed'?currentGeneration.rows:null;
+  const scheduleRows=currentGeneration?.kind==='local'&&!confirmedPreview?evaluations:previewRows;
+  const results=useMemo(()=>scheduleRows?suggestSmartSchedules({
+    chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations:scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits,
+  }):null,[chosenCourseIds,coursePriorities,selectedOfferingIds,scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits]);
+
+  const savedReview = useMemo(() => savedScheduleReview(selectedOfferingIds, evaluations, chosenCourseIds),
+    [selectedOfferingIds, evaluations, chosenCourseIds]);
+  const retainedReviewId = `${attendanceScopeId}-kept-plan-groups`;
+  const formatGroup = (row: CourseEligibilityResult) =>
+    [row.groupCode && `گروه ${row.groupCode}`, row.instructor].filter(Boolean).join('، ') || 'نام گروه ثبت نشده';
+  const orderedCourses = orderedChosenCourses(chosenCourseIds, coursePriorities);
+  function courseLabel(id: string) {
+    return courseNames?.get(id) || evaluations.find(item => item.courseId === id)?.courseName ||
+      'درس ' + (orderedCourses.indexOf(id) + 1).toLocaleString('fa-IR') + ' از فهرست';
+  }
+  function blockerList(ids: string[]) {
+    return <ul className="list-disc ps-4">{ids.map(id => (
+      <li key={id}>{onReviewCourse ? (
+        <button type="button" disabled={busy || applying} aria-label={'بررسی گروه‌ها: ' + courseLabel(id)}
+          className="min-h-11 text-start font-bold underline underline-offset-2" onClick={() => onReviewCourse(id)}>
+          {courseLabel(id)}
+        </button>
+      ) : courseLabel(id)}</li>
+    ))}</ul>;
+  }
+
+  async function generate(){
+    if(!chosenCourseIds.length||busy||applying||inFlight.current===snapshot)return;
+    setFeedback('');
+    if(!confirmedPreview||!onPreview){setGeneration({wishlistScope,kind:'local'});return;}
+    inFlight.current=snapshot;
+    const pending:ServerGeneration={snapshot,kind:'pending'};
+    setGeneration(pending);
+    // A previous academic snapshot must neither reveal results nor replace a newer request.
+    const settle=(result:ServerGeneration)=>setGeneration(current=>current===pending?result:current);
+    try {
+      const rows=await onPreview(confirmedPreview);
+      settle({snapshot,kind:'confirmed',rows});
+    }catch{
+      settle({snapshot,kind:'failed'});
+    }finally{
+      if(inFlight.current===snapshot)inFlight.current=null;
+    }
+  }
+
   const apply=async(ids:string[])=>{
-    if(busy||applying)return;
+    if(busy||applying||checking||!scheduleRows)return;
     setFeedback('');setApplying(true);
     try {
-      const ok=await onApply(ids);
+      const ok=await onApply(ids,previewRows??undefined);
       setFeedback(ok?'ترکیب پیشنهادی با بررسی سرور در برنامه ذخیره شد.':'ترکیب ذخیره نشد؛ دلیل را در پیام خطای برنامه بررسی کن.');
     } catch {setFeedback('ذخیره انجام نشد؛ برنامهٔ قبلی حفظ شده است.');}
     finally {setApplying(false);}
@@ -88,18 +159,28 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
       امتیاز عمومی معتبر استادها هنوز متصل نیست؛ این حالت فقط ترتیب استادهای انتخابی خودت را مبنا می‌گیرد.
       گروه بدون زمان کلاس تأییدشده وارد پیشنهاد قطعی نمی‌شود.
     </p>
-    <button type="button" disabled={!chosenCourseIds.length||busy||applying}
-      onClick={()=>{setShow(true);setFeedback('');}}
+    <button type="button" disabled={!chosenCourseIds.length||busy||applying||checking}
+      onClick={()=>void generate()}
       className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full dc-primary-action px-4 text-xs font-bold disabled:opacity-50">
       <CalendarDays className="h-4 w-4"/> پیشنهاد برنامه‌ها
     </button>
+    {checking&&<p role="status" className="mt-2 text-xs">در حال بررسی هم‌نیازهای همین ترکیب؛ برنامهٔ ذخیره‌شده تغییر نمی‌کند.</p>}
+    {currentGeneration?.kind==='failed'&&<p role="alert" className="mt-2 text-xs text-amber-900 dark:text-amber-200">بررسی هم‌نیازها انجام نشد. دوباره پیشنهاد برنامه‌ها را بزن؛ هیچ گروهی ذخیره نشده است.</p>}
     {results&&<div className="mt-3 space-y-2" aria-live="polite">
-      {(results.missingCourseIds.length>0||results.unverifiedTimeCourseIds.length>0)&&
-        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
-          {results.missingCourseIds.length.toLocaleString('fa-IR')} درس گروه مجاز ندارد؛
-          {results.unverifiedTimeCourseIds.length.toLocaleString('fa-IR')} درس هم زمان معتبر ندارد.
-          اول این موارد را بررسی کن تا برنامهٔ کامل ساخته شود.
-        </p>}
+      {previewRows&&results.options.length>0&&<p className="text-xs leading-5 text-slate-700 dark:text-slate-200">هم‌نیازها برای همین فهرست بررسی شده‌اند. فقط تأیید ترکیب، گروه‌ها را با بررسی سرور ذخیره می‌کند.</p>}
+      {(results.missingCourseIds.length > 0 || results.unverifiedTimeCourseIds.length > 0) && (
+        <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+          <p>تا این درس‌ها بررسی نشوند، پیشنهاد کامل ساخته نمی‌شود. فهرست و برنامهٔ ذخیره‌شده تغییر نکرده‌اند.</p>
+          {results.missingCourseIds.length > 0 && <div>
+            <p className="font-bold">گروه مجاز در گزارش فعلی پیدا نشد:</p>
+            {blockerList(results.missingCourseIds)}
+          </div>}
+          {results.unverifiedTimeCourseIds.length > 0 && <div>
+            <p className="font-bold">گروه مجاز هست، اما زمان معتبر کلاس مشخص نیست:</p>
+            {blockerList(results.unverifiedTimeCourseIds)}
+          </div>}
+        </div>
+      )}
       {results.unverifiedSavedOfferingIds.length > 0 && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           {results.unverifiedSavedOfferingIds.length.toLocaleString('fa-IR')} گروه ذخیره‌شده در گزارش فعلی یافت نشد.
@@ -171,7 +252,27 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           </ul>
         </div>
       )}
-      {results.options.map((option,index)=><article key={option.offeringIds.join('|')}
+      {results.options.length > 0 && savedReview.complete && savedReview.retained.length > 0 && (
+        <div id={retainedReviewId} className="rounded-xl border border-teal-200 p-3 text-xs leading-6 dark:border-teal-800">
+          <p className="font-bold">گروه‌های خارج از فهرست که در برنامه می‌مانند</p>
+          <ul className="list-disc ps-4">
+            {savedReview.retained.map(row => <li key={row.offeringId}>{row.courseName}، {formatGroup(row)}</li>)}
+          </ul>
+        </div>
+      )}
+      {results.options.map((option,index)=>{
+        const replacements = savedReview.complete ? option.offerings.flatMap(next => {
+          const previous = (savedReview.selectedByCourse.get(next.courseId) ?? [])
+            .filter(saved => saved.offeringId !== next.offeringId);
+          return previous.length ? [{next,previous}] : [];
+        }) : [];
+        const changeId = `${attendanceScopeId}-saved-plan-changes-${index}`;
+        const describedBy = [
+          savedReview.complete && savedReview.retained.length ? retainedReviewId : '',
+          replacements.length ? changeId : '',
+          option.unverifiedExamPairs.length ? `${attendanceScopeId}-exam-review-${index}` : '',
+        ].filter(Boolean).join(' ');
+        return <article key={option.offeringIds.join('|')}
         className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong className="text-xs text-slate-950 dark:text-white">گزینه {(index+1).toLocaleString('fa-IR')} · {option.days.length.toLocaleString('fa-IR')} روز حضور برای درس‌های فهرست</strong>
@@ -185,16 +286,39 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
             )}
           </li>)}
         </ol>
+        {replacements.length > 0 && <div id={changeId} className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+          <p className="font-semibold">گروه‌های ذخیره‌شده‌ای که این گزینه جایگزین می‌کند</p>
+          <ul className="list-disc ps-4">
+            {replacements.map(({next,previous}) => (
+              <li key={next.courseId}>{next.courseName}؛ قبلی: {previous.map(formatGroup).join(' / ')}؛ پیشنهادی: {formatGroup(next)}</li>
+            ))}
+          </ul>
+        </div>}
         {option.unverifiedExamOfferingIds.length > 0 && (
           <p className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
             نبود تداخل امتحان‌های مشخص‌شده تأیید نشده است؛ زمان رسمی آن‌ها را جداگانه بررسی کن.
           </p>
         )}
-        <button type="button" disabled={busy||applying} onClick={()=>void apply(option.offeringIds)}
+        {option.unverifiedExamPairs.length > 0 && (
+          <div id={`${attendanceScopeId}-exam-review-${index}`} className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+            <p className="font-semibold">امتحان‌های هم‌روز نیاز به بررسی دارند.</p>
+            <ul className="list-disc ps-4">
+              {option.unverifiedExamPairs.map(pair => (
+                <li key={JSON.stringify(pair.offeringIds)}>
+                  {pair.courseNames.join(' و ')}، <bdi dir="ltr">{pair.date}</bdi>
+                </li>
+              ))}
+            </ul>
+            <p>تا زمان شروع و پایان را از منبع رسمی بررسی نکنی، نبود تداخل تأیید نشده است.</p>
+          </div>
+        )}
+        <button type="button" disabled={busy||applying}
+          aria-describedby={describedBy || undefined}
+          onClick={()=>void apply(option.offeringIds)}
           className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold disabled:opacity-50">
           <CheckCircle2 className="h-4 w-4"/> اعمال این ترکیب در برنامه من
         </button>
-      </article>)}
+      </article>;})}
     </div>}
     {feedback&&<p role="status" className="mt-2 rounded-lg bg-white p-2 text-xs font-bold text-teal-900 dark:bg-slate-900 dark:text-teal-100">{feedback}</p>}
   </section>;

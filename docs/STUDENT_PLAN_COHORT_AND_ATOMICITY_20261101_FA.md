@@ -33,3 +33,11 @@ The owner must clarify and approve the scope, exceptions, and structure of Islam
 ## Archived-term protection
 
 The current plan, selected groups, priorities, wishlist, and guided progress use the student's explicitly selected term only while it is active. If that term becomes inactive, current planner actions return a conflict and leave the stored plan and profile unchanged; they never silently move the student to another term. If no term was chosen, the existing current-term fallback considers only active terms. Archived records are not deleted or rewritten, and the student can explicitly change to an active term in the academic profile.
+
+## Guided-step recovery
+
+The dashboard only advances when the save response confirms the exact requested step. If the receipt is missing, mismatched, or unavailable, the dashboard keeps the last confirmed step and pauses plan changes. Retry fetches the saved plan and refreshes the analysis without submitting the step again. An explicit workspace link stays selected while progress is confirmed.
+
+## Eligibility report identity
+
+Dashboard analysis, post-save refresh, and hypothetical schedule previews accept a report only when its student, resolved term, and curriculum match the saved plan and current profile. A mismatched report cannot supply recommendations, limits, or actionable groups. The saved plan is retained after an analysis failure, and retry fetches analysis without repeating the save. Legacy profiles with no explicit term use the active term actually resolved by the server; a conflicting explicit term is never silently replaced.

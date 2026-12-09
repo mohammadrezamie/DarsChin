@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../utils/api';
 import { CurriculumVersionControls, activeVersionsFor } from './CurriculumVersionControls';
 import { NewCurriculumForm } from './NewCurriculumForm';
 import { extractSourceCourseIds } from '../utils/academic';
 import { ruleScopeCourseIds } from '../domain/curriculum-rule-scope';
+import { isCurriculumRecord } from '../domain/curriculum-receipt';
+import { sameCurriculumScope, type CurriculumScope } from '../domain/student-curriculum';
 import { Plus, Search, Layers, ChevronDown, ChevronRight, Edit2, Trash2, Check, X, ShieldAlert, BookOpen, GitFork } from 'lucide-react';
 import { Curriculum, CurriculumCourse, Course, AcademicRule, Track, Major, EntryYear, CourseClassification } from '../types';
 
@@ -25,10 +28,15 @@ const validChartDetails=(details:ChartDetails|undefined,id:string):details is Ch
 );
 
 type RuleForm = { sourceCourseId: string; relationshipType: 'PREREQUISITE' | 'COREQUISITE'; trackId: string };
+type CloneIntent = {sourceId:string; scope:CurriculumScope; version:string; name:string};
+const matchesCloneDestination=(value:unknown,intent:CloneIntent):value is Curriculum=>
+  isCurriculumRecord(value)&&value.id!==intent.sourceId&&value.status==='draft'&&
+  sameCurriculumScope(value,intent.scope)&&value.version===intent.version&&value.name===intent.name;
 const emptyRule: RuleForm = { sourceCourseId: '', relationshipType: 'PREREQUISITE', trackId: '' };
 const emptyCourseAssignment = {courseId:'',trackId:'',suggestedSemester:1,classification:'MAJOR_REQUIRED'};
 
 export const AdminCurriculumBuilder: React.FC = () => {
+  const { user } = useAuth();
   const [curricula, setCurricula] = useState<Curriculum[]>([]);
   const [majors, setMajors] = useState<Major[]>([]);
   const [entryYears, setEntryYears] = useState<EntryYear[]>([]);
@@ -38,15 +46,29 @@ export const AdminCurriculumBuilder: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [operationError, setOperationError] = useState('');
   const [chartSearch,setChartSearch]=useState('');
+  const [chartListError,setChartListError]=useState('');
+  const [chartListPending,setChartListPending]=useState(true);
+  const chartListRequest=useRef(0);
+  const chartListChanges=useRef(0);
+
   const [publishing, setPublishing] = useState(false);
   const [publishNotice, setPublishNotice] = useState('');
+  const [publishedAway,setPublishedAway]=useState<Curriculum|null>(null);
+  const publishPending=useRef(false);
   const [cloneOpen,setCloneOpen]=useState(false);
   const [cloneYear,setCloneYear]=useState('');
   const [cloneVersion,setCloneVersion]=useState('1.0');
   const [cloneName,setCloneName]=useState('');
   const [cloneRules,setCloneRules]=useState(true);
   const [cloning,setCloning]=useState(false);
+  const [checkingClone,setCheckingClone]=useState(false);
+  const [cloneRecovery,setCloneRecovery]=useState<CloneIntent|null>(null);
+  const [recoveredClone,setRecoveredClone]=useState<Curriculum|null>(null);
+  const cloneBusy=cloning||checkingClone;
+
   const [cloneFeedback,setCloneFeedback]=useState('');
+  const [completedClone,setCompletedClone]=useState<Curriculum|null>(null);
+  const clonePending=useRef(false);
   const [selectedCurriculumId, setSelectedCurriculumId] = useState<string | null>(null);
   const detailsRequestRef = useRef(0);
   const selectedChartRef = useRef<string | null>(null);
@@ -71,7 +93,15 @@ export const AdminCurriculumBuilder: React.FC = () => {
   });
   const selectedChart=curriculumFull?.curriculum.id===selectedCurriculumId ? curriculumFull.curriculum : undefined;
   const currentDetailError=detailError?.id===selectedCurriculumId?detailError:null;
-  const editable=selectedChart?.status==='draft';
+  const hasAdminPermission=(permission:string)=>Boolean(user && (
+    (user.id==='usr-super' && user.roles.includes('super-admin')) ||
+    (user.roles.includes('admin') && user.permissions?.includes(permission))
+  ));
+  const canManageChart=hasAdminPermission('curriculum.manage');
+  const canManageRules=hasAdminPermission('prerequisite.manage');
+  const editable=canManageChart&&selectedChart?.status==='draft';
+  const rulesEditable=editable&&canManageRules;
+  const ruleActionLabel=rulesEditable?'تنظیم پیش‌نیاز و هم‌نیاز':'نمایش پیش‌نیاز و هم‌نیاز';
   const savingAssignment=selectedCurriculumId!==null&&assignmentSaves.has(selectedCurriculumId);
   const activeVersions=selectedChart?activeVersionsFor(selectedChart,curricula):[];
   const isDemo=typeof window!=='undefined'&&(window.location.pathname.startsWith('/demo/')||window.location.hash==='#/demo'||window.location.hash.startsWith('#/demo/'));
@@ -87,10 +117,14 @@ export const AdminCurriculumBuilder: React.FC = () => {
     ? ruleScopeCourseIds(assignments,selectedCurriculumId||'',addRuleForm.trackId)
     : new Set<string>();
   const relevantRuleCourses=courses.filter(c=>c.active&&scopeCourses.has(c.id)&&c.id!==activeCourseId);
-  const canWriteRule=editable&&ruleScopeValid&&!ruleSaving&&relevantRuleCourses.some(c=>c.id===addRuleForm.sourceCourseId);
+  const canWriteRule=rulesEditable&&ruleScopeValid&&!ruleSaving&&relevantRuleCourses.some(c=>c.id===addRuleForm.sourceCourseId);
   const scopeLabel=(trackId?:string|null)=>trackId
     ? 'فقط گرایش: '+(tracks.find(t=>t.id===trackId)?.name||'گرایش نامشخص')
     : 'مشترک برای همهٔ گرایش‌ها';
+  const courseName=(id:string)=>courses.find(course=>course.id===id)?.name||id;
+  const ruleKind=(rule:AcademicRule)=>rule.relationshipType==='PREREQUISITE'?'پیش‌نیاز':'هم‌نیاز';
+  const ruleSources=(rule:AcademicRule)=>extractSourceCourseIds(rule.expression).map(courseName).join('، ');
+  const ruleRemoveLabel=(rule:AcademicRule)=>'حذف '+ruleKind(rule)+' '+ruleSources(rule)+'، '+scopeLabel(rule.trackId);
 
   function selectChart(id:string|null){
     if(selectedChartRef.current!==id)chartSelectionRevision.current++;
@@ -105,20 +139,48 @@ export const AdminCurriculumBuilder: React.FC = () => {
     setOperationError('');
   }
 
+  const updateStoredCharts=(update:(charts:Curriculum[])=>Curriculum[])=>{
+    chartListChanges.current++;
+    setCurricula(update);
+  };
+  const reloadChartList = async () => {
+    const request=++chartListRequest.current;
+    const change=chartListChanges.current;
+    setChartListError('');
+    setChartListPending(true);
+    try {
+      const response=await apiRequest<unknown>('/api/curriculum');
+      if(request!==chartListRequest.current)return;
+      if(change!==chartListChanges.current){
+        setChartListError('چارت‌ها هنگام دریافت فهرست تغییر کردند؛ برای دیدن فهرست تازه دوباره بررسی کن.');
+        return;
+      }
+      if(response.success&&Array.isArray(response.data)&&response.data.every(isCurriculumRecord)&&
+        new Set(response.data.map(chart=>chart.id)).size===response.data.length){
+        setCurricula(response.data);
+      }else{
+        setChartListError(response.success?'پاسخ فهرست چارت‌ها کامل یا معتبر نیست.':response.error||'فهرست چارت‌ها دریافت نشد.');
+      }
+    }catch{
+      if(request===chartListRequest.current)setChartListError('ارتباط برای دریافت فهرست چارت‌ها برقرار نشد.');
+    }finally{
+      if(request===chartListRequest.current)setChartListPending(false);
+    }
+  };
+
   const fetchData = async () => {
     setLoading(true);
-    const [currRes, majRes, yearRes, trkRes, crsRes] = await Promise.all([
-      apiRequest('/api/curriculum'),
+    const [,majRes,yearRes,trkRes,crsRes] = await Promise.all([
+      reloadChartList(),
       apiRequest('/api/academic/majors'),
       apiRequest('/api/academic/entry-years'),
       apiRequest('/api/academic/tracks'),
       apiRequest('/api/academic/courses')
     ]);
-    if (currRes.success) setCurricula(currRes.data);
-    if (majRes.success) setMajors(majRes.data);
-    if (yearRes.success) setEntryYears(yearRes.data);
-    if (trkRes.success) setTracks(trkRes.data);
-    if (crsRes.success) setCourses(crsRes.data);
+    if(majRes.success&&Array.isArray(majRes.data))setMajors(majRes.data);
+    if(yearRes.success&&Array.isArray(yearRes.data))setEntryYears(yearRes.data);
+    if(trkRes.success&&Array.isArray(trkRes.data))setTracks(trkRes.data);
+    if(crsRes.success&&Array.isArray(crsRes.data))setCourses(crsRes.data);
     setLoading(false);
   };
 
@@ -152,6 +214,8 @@ export const AdminCurriculumBuilder: React.FC = () => {
     setCloneYear('');
     setCloneName('');
     setCloneFeedback('');
+    setCloneRecovery(null);
+    setRecoveredClone(null);
     setAddCourseForm(emptyCourseAssignment);
     setAddRuleForm(emptyRule);
     setActiveCourseId(null);
@@ -160,46 +224,100 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handlePublishChart = async () => {
     const id=selectedCurriculumId;
-    if(!id||!selectedChart||selectedChart.status!=='draft'||activeVersions.length||!curriculumFull?.courses?.length||publishing)return;
+    if(!id||!selectedChart||!editable||activeVersions.length||!curriculumFull?.courses?.length||publishPending.current)return;
     if(!window.confirm('پس از فعال‌سازی، این چارت برای دانشجویان همین رشته و ورودی در دسترس قرار می‌گیرد. ادامه می‌دهید؟'))return;
-    setPublishing(true);setPublishNotice('');
+    const revision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===id&&chartSelectionRevision.current===revision;
+    const uncertain='نتیجهٔ فعال‌سازی مشخص نیست. پیش از تلاش دوباره، وضعیت همین چارت را بررسی کن.';
+    publishPending.current=true;
+    setPublishing(true);setPublishNotice('');setPublishedAway(null);
     try {
       const result=await apiRequest<Curriculum>('/api/curriculum/'+encodeURIComponent(id),{
         method:'PUT',body:JSON.stringify({status:'active'}),
       });
-      if(!result.success||!result.data){setPublishNotice(result.error||'فعال‌سازی چارت انجام نشد.');return;}
-      setCurricula(prev=>prev.map(c=>c.id===id?result.data!:c));
+      if(!result.success){
+        if(sameSelection())setPublishNotice(result.error||uncertain);
+        return;
+      }
       const published=result.data;
+      if(published?.id!==id||published.status!=='active'){
+        if(sameSelection())setPublishNotice(uncertain);
+        return;
+      }
+      updateStoredCharts(prev=>prev.map(c=>c.id===id?published:c));
       setCurriculumFull(prev=>prev?.curriculum.id===id?{...prev,curriculum:published}:prev);
-      setPublishNotice('چارت با موفقیت فعال شد.');
-    } catch {setPublishNotice('ارتباط هنگام انتشار چارت برقرار نشد؛ وضعیت قبلی حفظ شده است.');}
-    finally {setPublishing(false);}
+      if(sameSelection())setPublishNotice('چارت با موفقیت فعال شد.');
+      else setPublishedAway(published);
+    } catch {if(sameSelection())setPublishNotice(uncertain);}
+    finally {publishPending.current=false;setPublishing(false);}
   };
 
   const handleClone = async () => {
     const source=selectedChart;
-    if(!source||!cloneYear||!cloneVersion.trim()||!cloneName.trim()||cloning)return;
+    if(!canManageChart||!source||!cloneYear||!cloneVersion.trim()||!cloneName.trim()||clonePending.current||cloneRecovery)return;
     if(!window.confirm('چارت تازه صرفاً پیش‌نویس مستقل است. دروس و روابط انتخاب‌شده از چارت مبدأ کپی شوند؟'))return;
-    setCloning(true);setCloneFeedback('');
+    const revision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===source.id&&chartSelectionRevision.current===revision;
+    const intent:CloneIntent={sourceId:source.id,scope:{...source,entryYearId:cloneYear},version:cloneVersion.trim(),name:cloneName.trim()};
+    const recover=(message:string)=>{
+      if(!sameSelection())return;
+      setCloneRecovery(intent);
+      setCloneFeedback(message+' برای جلوگیری از کپی دوباره، پیش‌نویس مقصد را بررسی کن.');
+    };
+    clonePending.current=true;
+    setCloning(true);setCloneFeedback('');setCompletedClone(null);setRecoveredClone(null);
     try {
-      const result=await apiRequest<{curriculum:Curriculum;copiedCourses:number;copiedRules:number}>(
+      const result=await apiRequest<{curriculum:unknown;copiedCourses:number;copiedRules:number}>(
         '/api/curriculum/'+encodeURIComponent(source.id)+'/clone',{
           method:'POST',body:JSON.stringify({
-            entryYearId:cloneYear,version:cloneVersion.trim(),name:cloneName.trim(),copyRules:cloneRules,
-            revision:cloneYear===source.entryYearId,
+            entryYearId:intent.scope.entryYearId,version:intent.version,name:intent.name,copyRules:cloneRules,
+            revision:intent.scope.entryYearId===source.entryYearId,
           }),
         });
-      if(!result.success||!result.data?.curriculum) {
-        setCloneFeedback(result.error||'ساخت چارت جدید موفق نبود.');return;
+      const receipt=result.data;
+      const draft=receipt?.curriculum;
+      if(!result.success||!receipt||!matchesCloneDestination(draft,intent)||
+        !Number.isSafeInteger(receipt.copiedCourses)||receipt.copiedCourses<=0||
+        !Number.isSafeInteger(receipt.copiedRules)||receipt.copiedRules<0||
+        (!cloneRules&&receipt.copiedRules!==0)){
+        recover(result.success?'نتیجهٔ ساخت پیش‌نویس تأیید نشد.':result.error||'ساخت چارت جدید تأیید نشد.');
+        return;
       }
-      const draft=result.data.curriculum;
-      setCurricula(old=>[...old,draft]);
-      selectChart(draft.id);
-      setCloneOpen(false);
-      setCloneFeedback('');
-      await fetchData();
-    } catch {setCloneFeedback('ارتباط قطع شد؛ هیچ چارت جدیدی بدون تأیید سرور در فهرست ثبت نشد.');}
-    finally {setCloning(false);}
+      updateStoredCharts(old=>old.some(chart=>chart.id===draft.id)?old:[...old,draft]);
+      if(sameSelection()){
+        selectChart(draft.id);
+        setCloneOpen(false);
+        setCloneFeedback('');
+      } else {
+        setCompletedClone(draft);
+      }
+    } catch {recover('نتیجهٔ ساخت پیش‌نویس مشخص نیست.');}
+    finally {clonePending.current=false;setCloning(false);}
+  };
+  const recoverClone = async () => {
+    if(!canManageChart||!cloneRecovery||cloneRecovery.sourceId!==selectedCurriculumId||clonePending.current)return;
+    const expected=cloneRecovery;
+    const revision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===expected.sourceId&&chartSelectionRevision.current===revision;
+    clonePending.current=true;setCheckingClone(true);setCloneFeedback('');
+    try {
+      const result=await apiRequest<unknown>('/api/curriculum');
+      if(!sameSelection())return;
+      if(!result.success||!Array.isArray(result.data)||!result.data.every(isCurriculumRecord)){
+        setCloneFeedback('فهرست معتبر دریافت نشد؛ فرم کپی و چارت فعلی حفظ شدند.');return;
+      }
+      const candidates=result.data.filter(chart=>sameCurriculumScope(chart,expected.scope)&&chart.version===expected.version);
+      if(candidates.length===1&&matchesCloneDestination(candidates[0],expected)){
+        updateStoredCharts(old=>old.some(chart=>chart.id===candidates[0].id)?old:[...old,candidates[0]]);
+        setRecoveredClone(candidates[0]);
+      }else if(candidates.length){
+        setCloneFeedback('نسخهٔ مقصد پیدا شد اما پیش‌نویس مطابق یکتا نیست؛ کپی انجام نمی‌شود.');
+      }else{
+        setCloneRecovery(null);
+        setCloneFeedback('نسخهٔ مطابق پیدا نشد؛ فرم کپی حفظ شده و می‌توانی دوباره تلاش کنی.');
+      }
+    } catch {if(sameSelection())setCloneFeedback('فهرست دریافت نشد؛ فرم کپی حفظ شده است.');}
+    finally {clonePending.current=false;setCheckingClone(false);}
   };
 
   const handleAddCourse = async () => {
@@ -287,18 +405,26 @@ export const AdminCurriculumBuilder: React.FC = () => {
     }
   };
 
-  const handleRemoveRule = async (ruleId: string) => {
+  const handleRemoveRule = async (rule: AcademicRule) => {
     const id=selectedCurriculumId;
-    if(!editable||!id||ruleWritePending.current)return;
+    if(!rulesEditable||!selectedChart||!id||rule.curriculumId!==id||rule.targetCourseId!==activeCourseId||ruleWritePending.current)return;
+    const message=`در چارت «${selectedChart.name}»، ${ruleKind(rule)} «${ruleSources(rule)}» برای درس «${courseName(rule.targetCourseId)}» حذف شود؟ دامنه: ${scopeLabel(rule.trackId)}.`;
+    if(!window.confirm(message))return;
+    const revision=chartSelectionRevision.current;
+    const sameSelection=()=>selectedChartRef.current===id&&chartSelectionRevision.current===revision;
+    const uncertain='نتیجهٔ حذف قانون مشخص نیست. پیش از تلاش دوباره، جزئیات همین چارت را بررسی کن.';
     ruleWritePending.current=true;
     setRuleSaving(true);
     setOperationError('');
     try {
-      const result=await apiRequest('/api/curriculum/rules/'+encodeURIComponent(ruleId),{method:'DELETE'});
-      if(selectedChartRef.current!==id)return;
-      if(!result.success){setOperationError(result.error||'حذف قانون انجام نشد.');return;}
-      await loadCurriculumDetails(id);
-    } finally {
+      const result=await apiRequest('/api/curriculum/rules/'+encodeURIComponent(rule.id),{method:'DELETE'});
+      if(!result.success){
+        if(sameSelection())setOperationError(result.error||uncertain);
+        return;
+      }
+      if(selectedChartRef.current===id)await loadCurriculumDetails(id);
+    } catch {if(sameSelection())setOperationError(uncertain);}
+    finally {
       ruleWritePending.current=false;
       setRuleSaving(false);
     }
@@ -308,11 +434,11 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   return (
     <div dir="rtl" className="darschin-page space-y-4">
-      <NewCurriculumForm onCreated={(chart) => {
-        setCurricula(prev => [...prev, chart]);
+      {canManageChart&&<NewCurriculumForm onCreated={(chart) => {
+        updateStoredCharts(prev => [...prev, chart]);
         selectChart(chart.id);
         void fetchData();
-      }} />
+      }} />}
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-xs border border-slate-200 dark:border-slate-800">
         <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
           <Layers className="w-5 h-5 text-emerald-600" />
@@ -341,17 +467,32 @@ export const AdminCurriculumBuilder: React.FC = () => {
                 {curricula.find(chart=>chart.id===selectedCurriculumId)?.name||'چارت انتخابی'} (انتخاب فعلی)
               </option>}
           </select>
-          {!matchingCharts.length&&<p className="mt-2 text-xs text-amber-800 dark:text-amber-200">
+          {chartListPending&&<p role="status" className="mt-2 text-xs">در حال دریافت فهرست چارت‌ها…</p>}
+          {chartListError&&<div className="mt-2 rounded-xl border border-rose-300 p-3 text-xs dark:border-rose-800">
+            <p role="alert">{chartListError}</p>
+            {curricula.length>0&&<p className="mt-1">آخرین فهرست دریافت‌شده بدون تغییر نمایش داده می‌شود.</p>}
+            <button type="button" onClick={()=>void reloadChartList()}
+              className="mt-2 min-h-11 rounded-lg border px-3 font-bold">دریافت دوبارهٔ فهرست چارت‌ها</button>
+          </div>}
+          {!chartListPending&&!chartListError&&!matchingCharts.length&&<p className="mt-2 text-xs text-amber-800 dark:text-amber-200">
             نتیجه‌ای برای جستجوی فعلی نبود؛ عبارت را تغییر بده.
           </p>}
         </div>
 
+        {canManageChart&&publishedAway&&<p role="status" className="mb-4 rounded-xl border border-emerald-300 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:text-emerald-200">
+          چارت «{publishedAway.name}» فعال شد. چارت فعلی تغییر نکرد.
+        </p>}
+        {canManageChart&&completedClone&&<div className="mb-4 rounded-xl border border-emerald-300 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:text-emerald-200">
+          <p role="status">پیش‌نویس «{completedClone.name}» ساخته شد. چارت فعلی تغییر نکرد.</p>
+          <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-emerald-600"
+            onClick={()=>{selectChart(completedClone.id);setCompletedClone(null);}}>بازکردن پیش‌نویس کپی‌شده</button>
+        </div>}
         {selectedCurriculumId&&!selectedChart&&(currentDetailError?<div className="mb-4 rounded-xl border border-rose-300 p-3 text-sm text-rose-900 dark:border-rose-900 dark:text-rose-200">
           <p role="alert">{currentDetailError.message}</p>
           <button type="button" className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-rose-600"
             onClick={()=>void loadCurriculumDetails(selectedCurriculumId)}>دریافت دوبارهٔ جزئیات چارت</button>
         </div>:<p role="status" className="mb-4 text-sm">در حال دریافت جزئیات چارت…</p>)}
-        {selectedChart&&<section aria-label="تکثیر چارت یا ایجاد نسخه جدید"
+        {selectedChart&&canManageChart&&<section aria-label="تکثیر چارت یا ایجاد نسخه جدید"
           className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-900 dark:bg-indigo-950/25">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -365,15 +506,15 @@ export const AdminCurriculumBuilder: React.FC = () => {
                 پاسخ‌های نیازسنجی و اطلاعات دانشجو کپی نمی‌شوند.
               </p>
             </div>
-            <button type="button" aria-expanded={cloneOpen} onClick={()=>{
-              setCloneOpen(v=>!v);setCloneYear('');setCloneName('');setCloneFeedback('');
+            <button type="button" aria-expanded={cloneOpen} disabled={cloneBusy||Boolean(cloneRecovery)} onClick={()=>{
+              setCloneOpen(v=>!v);setCloneYear('');setCloneName('');setCloneFeedback('');setRecoveredClone(null);
             }} className="min-h-11 rounded-xl bg-indigo-800 px-3 text-xs font-bold text-white">
               {cloneOpen?'بستن':'ساخت پیش‌نویس جدید'}
             </button>
           </div>
           {cloneOpen&&<div className="mt-3 grid gap-3 border-t border-indigo-200 pt-3 sm:grid-cols-2 dark:border-indigo-900">
             <label className="text-xs font-bold">سال ورود مقصد
-              <select value={cloneYear} disabled={cloning} onChange={e=>setCloneYear(e.target.value)}
+              <select value={cloneYear} disabled={cloneBusy||Boolean(cloneRecovery)} onChange={e=>setCloneYear(e.target.value)}
                 className="darschin-field mt-1 min-h-11 w-full">
                 <option value="">ورودی مقصد را انتخاب کن</option>
                 {selectedChart.status==='active'&&entryYears.some(year=>year.active&&year.id===selectedChart.entryYearId)&&
@@ -387,22 +528,31 @@ export const AdminCurriculumBuilder: React.FC = () => {
             </p>}
             <label className="text-xs font-bold">نسخه چارت جدید
               <input className="darschin-field mt-1 min-h-11" maxLength={48} value={cloneVersion}
-                disabled={cloning} onChange={e=>setCloneVersion(e.target.value)}/>
+                disabled={cloneBusy||Boolean(cloneRecovery)} onChange={e=>setCloneVersion(e.target.value)}/>
             </label>
             <label className="text-xs font-bold sm:col-span-2">عنوان مستقل چارت مقصد
               <input className="darschin-field mt-1 min-h-11" maxLength={150} value={cloneName}
-                disabled={cloning} onChange={e=>setCloneName(e.target.value)}
+                disabled={cloneBusy||Boolean(cloneRecovery)} onChange={e=>setCloneName(e.target.value)}
                 placeholder="مثلاً چارت کارشناسی برق ورودی ۱۴۰۴"/>
             </label>
             <label className="flex min-h-11 items-center gap-2 text-xs font-bold sm:col-span-2">
-              <input type="checkbox" checked={cloneRules} disabled={cloning}
+              <input type="checkbox" checked={cloneRules} disabled={cloneBusy||Boolean(cloneRecovery)}
                 onChange={e=>setCloneRules(e.target.checked)}/>
               پیش‌نیازها و هم‌نیازهای موجود را هم کپی کن (نیازمند بازبینی مدیر)
             </label>
-            <button type="button" disabled={cloning||!cloneYear||!cloneName.trim()||!cloneVersion.trim()||(cloneYear===selectedChart.entryYearId&&cloneVersion.trim()===selectedChart.version)}
+            <button type="button" disabled={cloneBusy||Boolean(cloneRecovery)||!cloneYear||!cloneName.trim()||!cloneVersion.trim()||(cloneYear===selectedChart.entryYearId&&cloneVersion.trim()===selectedChart.version)}
               onClick={()=>void handleClone()} className="min-h-11 rounded-xl bg-indigo-800 px-4 text-xs font-black text-white disabled:opacity-50 sm:col-span-2">
               {cloning?'در حال ایجاد پیش‌نویس…':'کپی چارت و بازکردن پیش‌نویس جدید'}
             </button>
+          </div>}
+          {cloneRecovery&&!recoveredClone&&<button type="button" disabled={cloneBusy}
+            onClick={()=>void recoverClone()} className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold disabled:opacity-50">
+            {checkingClone?'در حال بررسی فهرست…':'بررسی پیش‌نویس مقصد'}
+          </button>}
+          {recoveredClone&&<div className="mt-2 text-sm">
+            <p role="status">پیش‌نویس مطابق در مقصد پیدا شد. دروس و روابط آن را بررسی کن؛ چارت فعلی باز می‌ماند.</p>
+            <button type="button" onClick={()=>selectChart(recoveredClone.id)}
+              className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-bold">بازکردن پیش‌نویس مطابق</button>
           </div>}
           {cloneFeedback&&<p role="alert" className="mt-2 text-xs font-bold text-rose-700 dark:text-rose-300">{cloneFeedback}</p>}
         </section>}
@@ -421,25 +571,27 @@ export const AdminCurriculumBuilder: React.FC = () => {
                   {((curriculumFull.prerequisites?.length||0)+(curriculumFull.corequisites?.length||0)).toLocaleString('fa-IR')} رابطهٔ آموزشی
                 </p>
               </div>
-              {selectedChart?.status==='draft'&&!activeVersions.length&&<button type="button"
+              {editable&&!activeVersions.length&&<button type="button"
                 disabled={publishing||!curriculumFull.courses?.length} onClick={()=>void handlePublishChart()}
                 className="min-h-11 rounded-xl bg-emerald-800 px-4 text-xs font-black text-white disabled:opacity-50">
                 {publishing?'در حال فعال‌سازی…':'فعال‌کردن چارت پس از بررسی'}
               </button>}
             </div>
-            {curriculumFull.curriculum?.status==='draft'&&!curriculumFull.courses?.length&&
+            {editable&&!curriculumFull.courses?.length&&
               <p className="mt-2 text-xs text-amber-900 dark:text-amber-200">پیش از فعال‌سازی، درس‌ها را به چارت اضافه کن.</p>}
             {publishNotice&&<p role="status" className="mt-2 text-xs font-bold text-emerald-900 dark:text-emerald-200">{publishNotice}</p>}
           </section>
-          {selectedChart&&<CurriculumVersionControls key={selectedChart.id+':'+selectedChart.version+':'+selectedChart.status}
+          {selectedChart&&canManageChart&&<CurriculumVersionControls key={selectedChart.id+':'+selectedChart.version+':'+selectedChart.status}
             chart={selectedChart} charts={curricula} hasCourses={!!curriculumFull.courses?.length} demo={isDemo}
             onReplaced={(next,previousId)=>{
-              setCurricula(old=>old.map(row=>row.id===next.id?next:row.id===previousId?{...row,status:'archived'}:row));
+              updateStoredCharts(old=>old.map(row=>row.id===next.id?next:row.id===previousId?{...row,status:'archived'}:row));
               setCurriculumFull((old:any)=>old?.curriculum?.id===next.id?{...old,curriculum:next}:old);
             }}/>}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-4">
-              {!editable&&<p role="status" className="rounded-xl border border-slate-200 p-3 text-xs leading-6 dark:border-slate-700">این نسخه فقط خواندنی است. برای تغییر دروس یا مقررات، پیش‌نویس مستقل بساز.</p>}
+              {!editable&&<p role="status" className="rounded-xl border border-slate-200 p-3 text-xs leading-6 dark:border-slate-700">{canManageChart
+                ? 'این نسخه فقط خواندنی است. برای تغییر دروس یا مقررات، پیش‌نویس مستقل بساز.'
+                : 'این چارت فقط برای مشاهده است. برای ساخت یا تغییر چارت دسترسی جداگانه لازم است.'}</p>}
               {editable&&<div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
                 <h3 className="font-bold text-sm mb-4">افزودن درس به چارت</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -506,7 +658,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                         <td className="p-2 font-mono text-xs">{cc.course?.code}</td>
                         <td className="p-2 font-bold">
                           <button type="button" disabled={ruleSaving}
-                            aria-label={'تنظیم پیش‌نیاز و هم‌نیاز، '+(cc.course?.name||'درس نامشخص')+'، '+scopeLabel(cc.trackId)}
+                            aria-label={ruleActionLabel+'، '+(cc.course?.name||'درس نامشخص')+'، '+scopeLabel(cc.trackId)}
                             className="min-h-11 rounded px-1 text-right focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 disabled:opacity-50"
                             onClick={event=>{event.stopPropagation();chooseRuleTarget(cc);}}>
                             {cc.course?.name||'درس نامشخص'}
@@ -540,7 +692,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" disabled={ruleSaving} onClick={()=>chooseRuleTarget(cc)} className="min-h-11 rounded-lg bg-teal-700 px-3 text-xs font-bold text-white">
-                      تنظیم پیش‌نیاز و هم‌نیاز
+                      {ruleActionLabel}
                     </button>
                     {editable&&<button type="button" aria-label={'حذف درس '+(cc.course?.name||'نامشخص')+' از چارت'}
                       onClick={()=>void handleRemoveCourse(cc.courseId,cc.trackId)}
@@ -556,13 +708,16 @@ export const AdminCurriculumBuilder: React.FC = () => {
             <div className="lg:col-span-1 bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
               {!activeCourseId ? (
                 <div className="text-center text-slate-500 text-sm py-8">
-                  یک درس را از جدول انتخاب کنید تا قوانین آن را مدیریت کنید.
+                  یک درس را از جدول انتخاب کنید تا قوانین آن را ببینید.
                 </div>
               ) : (
                 <div role="region" aria-label="قوانین درس" className="space-y-4">
                   <h3 className="font-bold text-md text-slate-800 dark:text-white border-b pb-2 dark:border-slate-700">
                     قوانین درس: {courses.find(c => c.id === activeCourseId)?.name}
                   </h3>
+                  {editable&&!canManageRules&&<p className="text-xs leading-6 text-slate-600 dark:text-slate-300">
+                    برای ویرایش پیش‌نیازها و هم‌نیازها دسترسی جداگانه لازم است.
+                  </p>}
 
                   <div className="space-y-2">
                     <h4 className="text-xs font-bold text-slate-500">پیش‌نیازها</h4>
@@ -570,9 +725,9 @@ export const AdminCurriculumBuilder: React.FC = () => {
                       <div key={r.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
-                          <span>{extractSourceCourseIds(r.expression).map(id=>courses.find(c=>c.id===id)?.name||id).join('، ')}</span>
+                          <span>{ruleSources(r)}</span>
                         </div>
-                        {editable&&<button aria-label={"حذف قانون، "+scopeLabel(r.trackId)} disabled={ruleSaving} onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
+                        {rulesEditable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
@@ -583,14 +738,14 @@ export const AdminCurriculumBuilder: React.FC = () => {
                       <div key={r.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">{scopeLabel(r.trackId)}</span>
-                          <span>{extractSourceCourseIds(r.expression).map(id=>courses.find(c=>c.id===id)?.name||id).join('، ')}</span>
+                          <span>{ruleSources(r)}</span>
                         </div>
-                        {editable&&<button aria-label={"حذف قانون، "+scopeLabel(r.trackId)} disabled={ruleSaving} onClick={() => handleRemoveRule(r.id)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
+                        {rulesEditable&&<button type="button" aria-label={ruleRemoveLabel(r)} disabled={ruleSaving} onClick={() => void handleRemoveRule(r)} className="text-red-500"><X className="w-3.5 h-3.5" /></button>}
                       </div>
                     ))}
                   </div>
 
-                  {editable&&<div className="mt-6 border-t pt-4 dark:border-slate-700 space-y-3">
+                  {rulesEditable&&<div className="mt-6 border-t pt-4 dark:border-slate-700 space-y-3">
                     <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">افزودن قانون جدید</h4>
                     <label className="block space-y-1 text-xs">
                       <span>دامنهٔ قانون</span>

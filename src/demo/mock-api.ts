@@ -904,7 +904,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     if (method === 'GET') {
       cleanDemoPlan(s);
       cleanDemoWishlist(s);
-      return good(s.plan) as ApiResponse<T>;
+      return good({ ...s.plan, userId: s.profile.userId, termId: semester.id }) as ApiResponse<T>;
     }
     if (method === 'PUT') {
       if (data.selectedOfferingIds !== undefined &&

@@ -62,3 +62,47 @@ A course assignment is submitted once per chart while the request is pending. A 
 ### Removing a course while switching charts
 
 A confirmed removal targets the chart and assignment selected at submission. Its response must not close the rule editor or show an error in a later selection, even if both charts contain the same course. If the original chart is still selected, successful removal refreshes its details. An unconfirmed result is never retried automatically.
+
+### Cloning while viewing a different chart
+
+A confirmed clone opens automatically only if the originating chart selection has not changed. Otherwise the independent draft appears in the list with an explicit open action; the current chart and unsaved form remain untouched. Late failures cannot display in an unrelated chart, and an uncertain result is not replayed.
+
+### Confirming chart activation after navigation
+
+Only a confirmed response that identifies the submitted chart as active updates the chart list. If the manager has moved to another chart, the success notice names the activated chart separately; it never appears as the new chart's publication status. The selected chart and its unsaved fields remain unchanged, and an uncertain result is not replayed.
+
+### Verify individual survey status after a write
+
+Opening, closing or archiving a standalone form sends one mutation. The manager sees a confirmation only when a fresh scoped list includes exactly that managed form with the requested state. If the acknowledgment is lost and the list is unavailable, the old form is non-actionable and Refresh checks status without repeating the mutation. A different observed status is presented as unconfirmed, not as success.
+
+### Verify the draft save receipt before clearing the editor
+
+A successful HTTP response is not enough to dismiss a draft editor. The receipt must name the same draft and chart and match the submitted fields, question definitions, course thresholds and exact effective response window. An incomplete or different receipt leaves edits intact and does not enable publication or replay the save.
+
+### Verify the student response receipt before replacing form values
+
+A receipt can identify the correct student and survey but describe an older response. Confirm the submitted student number, graduation status, requested courses and validated answers before replacing the current values or reporting success. Accept the API's canonical digits for a localized student number. A mismatched receipt leaves the current edits intact and does not replay the write.
+
+### Confirm a newly created standalone draft before resetting the form
+
+Creating an independent survey sends one POST. A receipt must identify a new, ungrouped draft and match the submitted scope, questions, response window and course thresholds. A fresh scoped list must contain exactly that confirmed draft before the editor selects it or clears the current course choices. An unconfirmed result preserves the form. Refresh is a read-only check, not another creation attempt.
+
+### Verify multi-cohort group status from a separate read
+
+Send one lifecycle write for the selected saved group. Then fetch that group again and verify the same unique cohort and form IDs, with a coherent status across all forms. A write acknowledgement does not prove publication or closure. A failed or inconsistent read hides lifecycle controls and offers a read-only retry; it never replays the write. If the read confirms a different state, show that state rather than a success notice.
+
+### Confirm the saved plan is linked to the newly materialized group
+
+Creating all cohort drafts sends one POST for the selected saved revision. Before enabling lifecycle actions, re-read the scoped plan list and confirm the same plan, choices, next revision and linked group; then re-read the linked group and check every expected cohort. If the original unchanged revision is still unlinked, the editor stays open for a deliberate new attempt. Unavailable or inconsistent receipts keep the selections, block further creation and offer a retry that only reads.
+
+### Confirm changes to an existing multi-cohort plan
+
+A successful write receipt does not mark an edited plan ready for materialization. Check the same scoped draft and exact next revision, title, charts, courses, tracks and thresholds in a fresh list read. If verification fails or another revision is returned, preserve the editor and offer a read-only retry. Only a verified revision can enable form creation. An unchanged prior revision leaves the edits unsaved and allows a deliberate new save.
+
+### Confirm the first save of a multi-cohort plan
+
+The first save sends one POST after the scoped plan list is available. To select a new plan automatically, match the receipt and a fresh list read to the same new ID, revision one and exact submitted fields. An unlisted receipt cannot enable edits or form creation. If a response was lost, show newly listed plans for explicit review rather than guessing which request produced them. Recheck by reading only; never retry the POST automatically.
+
+### Confirm the selected report before rendering statistics
+
+A manager report must identify the selected form and account for its exact courses and thresholds. Missing or contradictory statistics are not zero demand. An incorrect or incomplete response hides the figures and gives the manager a read-only retry for the same form. No demand response, survey, or academic record changes during that retry.

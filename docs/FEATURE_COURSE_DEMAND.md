@@ -31,10 +31,11 @@ Server-side profile scope and structural keys, not a title label, control which 
 - Managers can copy an invitation for the selected open form. If the browser
   blocks the clipboard, the exact invitation is available as selectable,
   read-only text. Switching forms clears it; a link does not grant student access.
+- In the multi-cohort plan builder, managers can search each cohort’s eligible courses independently by name or code, including Persian and Arabic digits and keyboard variants. Filtering the list does not change hidden selections or thresholds and does not send a request.
 - Copying a saved form as a template requires confirmation before replacing an
   in-progress new-form draft. Cancel keeps all local selections and fields.
   Confirm copies only the template into the builder; it neither saves nor
-  publishes and never copies student responses.
+  publishes and never copies student responses. The chart ID must be unique in the received catalog, even if another row is archived or outside the selected scope. If it is ambiguous, copying leaves the existing draft intact.
 
 ## Student workflow
 
@@ -79,6 +80,12 @@ Copying a reference set into another scope creates an independent draft; changes
 ### Academic scope and historical integrity
 
 - Persist an assignment's `trackId` and verify on the server that it belongs to the chart's major.
+- Removing a prerequisite or co-requisite from a draft chart requires confirmation that names the chart, target, related course and scope. Cancel does not send a request; the existing server authorization and draft-only restrictions still apply.
+- If the curriculum list cannot be loaded or validated, the chart workspace preserves the last confirmed choices and search instead of showing an empty catalog. Reloading the list is read-only and does not repeat administrative actions.
+- Copying a chart accepts only the exact destination draft receipt. An uncertain reply keeps the source chart and the form in place; a read-only lookup can offer a matching destination for review without repeating the copy.
+- A new chart form opens a draft only after the returned title, version, notes and academic scope match. For an uncertain receipt, explicitly read the chart list to recover the exact draft without replaying creation; an ambiguous result never opens another chart.
+- Panel access alone allows reading active charts but does not expose chart creation, copying, version pinning, replacement, or course assignment actions. The existing server permissions still apply.
+- Chart administrators without rule-edit access can still read shared and track-specific rules and manage authorized course assignments. The interface hides rule mutations; existing server authorization remains unchanged.
 - Match the student's active chart exactly by university, campus, degree, major and cohort. Return `null` instead of guessing when no match exists.
 - Do not silently invalidate survey history by deleting linked charts, courses or tracks, or moving a chart to another cohort or major.
 - Where shared and track-specific course assignments coexist, require explicit track context for deletion. Removing one assignment must preserve rules for a remaining shared assignment. The demo exercises the same behavior.
@@ -120,6 +127,10 @@ The draft editor displays dates at local minute precision. Saving other fields d
 
 In the student survey workspace, refreshing or choosing another form requires confirmation when the current response has unsubmitted edits. Cancel keeps the current fields and does not send an answer. Confirm discards that local draft but does not delete or change a submitted response. Drafts are not stored across page reloads, account changes, or sessions.
 
+### Verify a response after an unconfirmed save
+
+Students can check the saved response for the current form without resending the submission or discarding their inputs. The check confirms only a response for the same student and form with the same normalized answers and course choices. An unavailable, different, or invalid response leaves the draft unchanged.
+
 ## Catalogue restore and survey choices
 
 Restoring a catalogue cannot remove or deactivate a currently valid course choice in an open or draft survey, including by moving its only usable assignment out of the selected track scope. A restore may repair an already unavailable choice without editing saved survey definitions or responses. A direct catalogue edit also refuses to deactivate a currently selectable course on an explicitly bound open or draft survey. Revisit the survey choices before deactivating that course. This check uses the existing single-chart membership rule; it does not enable multi-cohort surveys.
@@ -130,7 +141,7 @@ For the exact cohort chart, a general survey may offer common courses and active
 
 ## Aggregate Excel workbook
 
-The selected comparison baseline is retained across a refresh or retry of the same managed form. If it is still eligible in the confirmed list, the baseline is read again after the current report succeeds; comparison rows are hidden until both reports are fresh. A baseline removed from that list is not restored later. Selecting a different form or changing the manager's scope clears the choice. This does not write or combine response records.
+The selected comparison baseline is retained across a refresh or retry of the same managed form. If it is still eligible in the confirmed list, the baseline is read again after the current report succeeds; comparison rows are hidden until both reports are fresh. A baseline removed from that list is not restored later. An already pending baseline read cannot be restarted by the refresh button. Managers can still select a different eligible baseline, or refresh explicitly after the read settles. Selecting a different form or changing the manager's scope clears the choice. This does not write or combine response records.
 
 Course report search, status filter and ordering are kept when retrying the same selected form. During a failure, previous course rows are hidden; retained filters apply only to the refreshed report. Switching the form, account or managed scope resets the controls. They are not written to the server.
 
@@ -146,7 +157,7 @@ Issue #287: main acquired a separate participant report while PR #289 was in pro
 
 ### Integrated participant report search
 
-Explicitly submit name/number search instead of requesting a private report for every keystroke. Clear all filters with one action; selecting a cohort resets a stale track filter. Display the stored response revision time in Tehran time, with the original timestamp in exports. Preserve the current-main ambiguity guard for chart-bound submissions; saved responses remain readable by their owners.
+Explicitly submit name/number search instead of requesting a private report for every keystroke. An unapplied search leaves the confirmed rows in place but disables CSV and Excel and stops any pending browser download; apply or clear the search to export again. Clear all filters with one action; selecting a cohort resets a stale track filter. Display the stored response revision time in Tehran time, with the original timestamp in exports. Preserve the current-main ambiguity guard for chart-bound submissions; saved responses remain readable by their owners.
 
 
 ## Same-term cross-survey aggregate
@@ -181,6 +192,8 @@ A validated saved plan can now be materialized as one ordinary single-cohort sur
 Individual member status and draft-edit endpoints reject grouped surveys, including direct API calls; group operations remain the only lifecycle path. Group membership must have unique survey, cohort and chart identities. Creating a group requires the current saved plan in the manager interface, not unsaved changes. The multi-user browser fixture now explicitly denies the management-only account access to the private roster and uses its separately authorized exporter account to verify the response. No permission was broadened. Exact-head tests pending.
 
 
+When a saved plan is reopened, the group summary must match the saved name, every cohort, and each cohort’s course count before lifecycle controls appear. A status-only refresh cannot change group or member names or course counts. A mismatched summary offers an exact read-only retry.
+
 ## Group-wide private student roster
 
 For an atomically published multi-cohort group, the manager's private participant report combines all child forms while preserving each response's historical entry year, selected track, and that cohort's permitted course list. Filters for entry year, official track, requested course, graduation self-report, and student name/number apply across the group. Rows are deduplicated per student account within each child survey, not across different historical cohorts, so a later cohort change does not rewrite an earlier response. The group report and filtered XLSX/CSV export require both demand-management scope and explicit `demand.export` permission. The internal group ID and other management metadata remain excluded from student-facing survey projections.
@@ -198,3 +211,15 @@ During a refresh or retry of the same managed form, the selected companion forms
 ### Submitted response state
 
 Private participant lists and filtered exports accept `responseState` (`with-courses` or `without-courses`), evaluated against the submitted response and that form's permitted courses before pagination. Responses with no reportable courses remain represented, including in exports. This is not a nonresponse or participation-rate report: it never invents an eligible student roster. The same rules apply to individual and multi-cohort reports and the synthetic demo.
+
+### Protect unsaved multi-cohort plan edits
+
+Opening a saved plan or starting a new one cannot replace an edited plan until the manager explicitly discards the unsaved changes. Keep editing and Escape preserve the current cohort, course and threshold inputs. Confirming replaces only the local editor state; neither action saves a plan nor changes a survey. Collapsing and reopening the comparison in the same scope and term keeps the current editor, verification state, and any unsaved inputs in place. The toggle makes no new request after a successful preview. Changing context or refreshing the catalog still invalidates the appropriate workspace.
+
+### Review multi-cohort choices before validation
+
+Managers can expand a single read-only view of the selected courses, track scope and thresholds for each cohort. Search filters do not hide selected items from the review, and a blank threshold is shown as missing rather than zero. This view does not validate, save or publish the plan.
+
+### Review a newer saved cohort plan
+
+If a read-only check after saving confirms a newer conflicting revision, the manager sees the saved title and revision without replacing their current inputs. Opening that revision uses the existing discard confirmation. Cancel preserves the current inputs, while accepting only reopens the saved snapshot for validation; neither action saves a plan or creates a group. An unavailable or malformed read still offers read-only verification and does not claim that a conflict exists.

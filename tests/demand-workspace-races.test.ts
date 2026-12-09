@@ -130,7 +130,7 @@ describe('render-time survey detail isolation', () => {
       "value={detailReady ? graduation : 'UNKNOWN'}",
       '{visibleReport?.participantCount',
       '{visibleReport?.byCourse.map',
-      "if(!survey || !detailReady || busy || survey.status !== 'OPEN')return;",
+      "if(!survey || !detailReady || !currentDetailKey || busy) return;",
     ]) expect(s).toContain(token);
     expect(s).toContain('setSettledDetailKey(requestedKey)');
     expect(s).toContain('setSettledDetailKey(null)');
@@ -153,7 +153,7 @@ describe('demand UI account/survey guards', () => {
     const s=source();
     expect(s).toContain('studentNumberDraft ?? visibleResponse?.studentNumber ?? profileStudentNumber');
     expect(s).toContain('setStudentNumberDraft(e.target.value)');
-    expect(s).toContain("setDetailIssue('');\n    setStudentNumberDraft(null);");
+    expect(s).toContain("setDetailIssue('');\n    setUnconfirmedResponseKey(null);\n    setStudentNumberDraft(null);");
     expect(s).toContain('numberVersion === studentNumberWriteVersion.current');
     expect(s).toContain('studentNumberWriteVersion.current += 1;');
     expect(s).toContain('setProfileStudentNumber(r.data.studentNumber);');
@@ -161,12 +161,13 @@ describe('demand UI account/survey guards', () => {
 
   it('does not allow edits before confirmed response loading or after survey closes', () => {
     const s=source();
-    expect(s).toContain("if(!survey || !detailReady || busy || survey.status !== 'OPEN')return;");
+    expect(s).toContain("if(!survey || !detailReady || !currentDetailKey || busy) return;");
     expect(s).toContain("disabled={busy||!detailReady||!responseEditable}");
     expect(s).toContain("disabled={busy || !detailReady || !responseEditable}");
-    expect(s).toContain("if(!studentDemandEditable(survey))return;");
+    expect(s).toContain("if(verifyOnly ? unconfirmedResponseKey !== currentDetailKey : !studentDemandEditable(survey)) return;");
+    expect(s).toContain("survey?.canRespond===true&&survey.status==='OPEN'");
     expect(s).toContain("survey?.canRespond===true");
-    expect(s).toContain("disabled={busy||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||");
+    expect(s).toContain("disabled={busy||listState!=='ready'||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||");
     expect(s).toContain("newCourseIds.some(id=>!availableDemandCourseIds.includes(id))");
     expect(s).toContain("disabled={busy||listState!=='ready'} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)}");
     expect(s).toContain("currentDetailError&&detailIssue");

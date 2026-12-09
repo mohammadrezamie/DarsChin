@@ -7,24 +7,24 @@ import { catalogSearchKey } from '../utils/catalog-search';
 import { useAuth } from '../context/AuthContext';
 import { createRequestEpoch } from '../utils/request-epoch';
 import { demandSurveyIdFromSearch, demandSurveyPath } from '../utils/demand-survey-link';
+import { matchesDemandDraftFields, matchesNewStandaloneDraft, type StandaloneDemandDraft } from '../domain/demand-draft-receipt';
 import { demandDraftWindowPatch, demandLocalMinute } from '../utils/demand-draft-window';
 import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-context';
-import { hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
+import { demandResponseReceiptMatches, hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
 import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } from '../domain/demand-form';
 import { DemandFormBuilder } from './DemandFormBuilder';
 import { DemandCourseReport, defaultDemandCourseReportFilters, type DemandCourseReportFilters } from './DemandCourseReport';
 import { DemandWorkbookExport } from './DemandWorkbookExport';
 import { DemandComparison } from './DemandComparison';
 import { comparisonCandidates } from '../domain/demand-comparison';
+import { validCurrentDemandReport,type CurrentDemandReport } from '../domain/demand-current-report';
 import { DemandTermAggregate } from './DemandTermAggregate';
 import { aggregateCandidates } from '../domain/demand-aggregate';
 import { DemandCapacityPlanner, emptyCapacityScenario, type CapacityScenarioInputs } from './DemandCapacityPlanner';
 import { DemandDependencyPanel } from './DemandDependencyPanel';
-import type { DemandDependencyReport } from '../domain/demand-dependency';
 import { DemandAudiencePreview } from './DemandAudiencePreview';
 import { DemandParticipantReport } from './DemandParticipantReport';
 import { DemandParticipationReport } from './DemandParticipationReport';
-import type { DemandParticipationStats } from '../domain/course-demand';
 import { DemandQuestionFields } from './DemandQuestionFields';
 import { DemandResponseWindow } from './DemandResponseWindow';
 import { demandWindowPhase, downstreamCourseIds } from '../domain/course-demand';
@@ -39,17 +39,12 @@ import type {
 } from '../types';
 
 type Option = { id: string; name: string; active?: boolean; universityId?: string; campusId?: string; majorId?: string; degreeLevelId?: string; entryYearId?: string };
-type SurveyStats = {
-  dependency?:DemandDependencyReport;
-  participantCount:number;
-  participation?:DemandParticipationStats;
-  byCourse:{courseId:string;count:number;threshold:number;meetsSuggestedThreshold:boolean;selfReportedFinalSemester:number}[];
-  byQuestion?:{id:string;title:string;kind:string;visibleCount?:number;answeredCount:number;options:{label:string;count:number}[];textAnswersPrivate:boolean}[];
-};
 type ManagedSurvey=DemandSurvey & {canRespond?:boolean};
 type ListedSurvey=ManagedSurvey | StudentDemandSurvey;
 const isManagedSurvey=(survey:ListedSurvey):survey is ManagedSurvey=>'recommendedMinimumByCourse' in survey;
 type SurveyNavigation = { kind:'refresh' } | { kind:'select'; surveyId:string };
+type StatusTarget = { id:string; title:string; next:'OPEN'|'CLOSED'|'ARCHIVED' };
+type StatusCheck = { target:StatusTarget; result:'verified'|'different'|'unavailable' };
 
 const demandPhaseLabels: Record<ReturnType<typeof demandWindowPhase>, string> = {
   draft:'پیش‌نویس',
@@ -109,11 +104,12 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [tracks, setTracks] = useState<Option[]>([]);
   const [assigned, setAssigned] = useState<CourseAssigned[]>([]);
   const [rules, setRules] = useState<AcademicRule[]>([]);
-  const [report, setReport] = useState<SurveyStats | null>(null);
+  const [report, setReport] = useState<CurrentDemandReport | null>(null);
   const [participantShortcut,setParticipantShortcut]=useState<{key:string|null;id:string;revision:number}|undefined>();
   const [listState,setListState]=useState<'loading'|'ready'|'error'>('loading');
   const [listIssue,setListIssue]=useState('');
   const [detailIssue,setDetailIssue]=useState('');
+  const [unconfirmedResponseKey,setUnconfirmedResponseKey]=useState<string|null>(null);
   const [detailState, setDetailState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [detailRevision, setDetailRevision] = useState(0);
   const [audienceRevision, setAudienceRevision] = useState(0);
@@ -127,6 +123,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [createChartIssue,setCreateChartIssue]=useState<{chartId:string;revision:number;message:string}|null>(null);
   const [createChartAttempt,setCreateChartAttempt]=useState(0);
   const refreshVersionRef = useRef(createRequestEpoch());
+  const statusRequestRef = useRef(createRequestEpoch());
+  const draftRequestRef = useRef(createRequestEpoch());
+  const [statusCheck,setStatusCheck] = useState<StatusCheck|null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -141,6 +140,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const templateTrigger=useRef<HTMLButtonElement|null>(null);
   const createTitleInput=useRef<HTMLInputElement>(null);
 
+  const [confirmedCreateId,setConfirmedCreateId]=useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newQuestions,setNewQuestions]=useState<DemandFormQuestion[]>([]);
@@ -345,8 +345,19 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }
 
   function continueSurveyNavigation(action:SurveyNavigation){
-    if(action.kind==='refresh')void refresh();
-    else setSelectedId(action.surveyId);
+    setConfirmedCreateId('');
+    if(action.kind==='refresh'){
+      if(statusCheck?.result==='unavailable'){
+        setBusy(true);
+        void verifyStatus(statusCheck.target,statusRequestRef.current.begin());
+      }else{
+        setStatusCheck(null);
+        void refresh();
+      }
+    }else{
+      setStatusCheck(null);
+      setSelectedId(action.surveyId);
+    }
   }
 
   function requestSurveyNavigation(action:SurveyNavigation,button:HTMLButtonElement){
@@ -430,6 +441,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     }
     // A survey must never default to the first chart from an unrelated cohort.
     // The manager explicitly selects all five academic dimensions and a chart version.
+    return visibleSurveys;
   };
 
   useEffect(()=>{
@@ -464,10 +476,13 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     setNewTrack('');
     setError('');
     setSuccess('');
+    setStatusCheck(null);
     setBusy(false);
     void refresh(true);
     return () => {
       refreshVersionRef.current.invalidate();
+      statusRequestRef.current.invalidate();
+      draftRequestRef.current.invalidate();
       saveRequestRef.current.invalidate();
       exportRequestRef.current.invalidate();
     };
@@ -475,6 +490,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   useEffect(()=>{
     setDetailIssue('');
+    setUnconfirmedResponseKey(null);
     setStudentNumberDraft(null);
     if (!survey) {
       setMyResponse(null); setReport(null); setDetailState('idle');
@@ -513,10 +529,14 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         setDetailState('ready');
       }).catch(()=>markDetailError('پاسخ قبلی این نیازسنجی دریافت نشد؛ ذخیره تا بازیابی اطلاعات غیرفعال است.'));
     } else {
-      void apiRequest<SurveyStats>(`/api/demand/surveys/${survey.id}/report`).then(result=>{
+      void apiRequest<unknown>(`/api/demand/surveys/${survey.id}/report`).then(result=>{
         if(!active) return;
-        if (!result.success || !result.data) {
+        if (!result.success) {
           markDetailError(result.error || 'گزارش نیازسنجی دریافت نشد؛ دوباره تلاش کنید.');
+          return;
+        }
+        if(!isManagedSurvey(survey)||!validCurrentDemandReport(result.data,survey)){
+          markDetailError('گزارش دریافتی با این نیازسنجی مطابقت ندارد یا کامل نیست.');
           return;
         }
         setReport(result.data);
@@ -560,41 +580,66 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     return ()=>{active=false};
   },[role,survey?.curriculumId,newCurriculum,detailRevision,createChartAttempt]);
 
-  const submit = async () => {
-    if(!survey || !detailReady || busy || survey.status !== 'OPEN')return;
-    if(!studentDemandEditable(survey))return;
+  const submit = async (verifyOnly = false) => {
+    if(!survey || !detailReady || !currentDetailKey || busy) return;
+    if(verifyOnly ? unconfirmedResponseKey !== currentDetailKey : !studentDemandEditable(survey)) return;
     const submittedKey = currentDetailKey;
     const submissionEpoch = saveRequestRef.current.begin();
     const stillCurrent = () => activeDetailKeyRef.current === submittedKey &&
       saveRequestRef.current.isCurrent(submissionEpoch);
     const validated=validateDemandAnswers(survey.questions||[],answers);
     if(!validated.ok){setError(validated.error||'سؤال‌ها را بررسی کن.');return;}
+    const submitted = {courseIds:selectedCourses,studentNumber,
+      anticipatedGraduation:graduation,answers:validated.answers};
+    const endpoint = `/api/demand/surveys/${encodeURIComponent(survey.id)}/response`;
+    const markUnconfirmed = (message: string) => {
+      if(!stillCurrent()) return;
+      setUnconfirmedResponseKey(submittedKey);
+      setError(message);
+    };
     setError('');setSuccess('');setBusy(true);
     try {
-      const r=await apiRequest<DemandResponse>(`/api/demand/surveys/${survey.id}/response`,{
-        method:'PUT',
-        body:JSON.stringify({courseIds:selectedCourses,studentNumber,
-          anticipatedGraduation:graduation,answers:validated.answers}),
-      });
+      // A lost write acknowledgment is ambiguous. Checking it never resends
+      // the write and never adopts another version over the student's fields.
+      const r=verifyOnly
+        ? await apiRequest<DemandResponse|null>(endpoint)
+        : await apiRequest<DemandResponse>(endpoint,{method:'PUT',body:JSON.stringify(submitted)});
       if (!stillCurrent()) return;
-      if(!r.success){setError(r.error || 'ذخیره نشد.');return;}
-      if (!isDemandResponseForContext(r.data, user?.id, survey.id, survey.courseIds,survey.questions||[]) || !r.data) {
-        setError('تأیید پاسخ ذخیره‌شده معتبر نبود؛ وضعیت فرم را دوباره بارگذاری کن.');
+      if(r.success!==true){
+        markUnconfirmed(verifyOnly
+          ? 'پاسخ ذخیره‌شده قابل بررسی نیست؛ تغییراتت هنوز در فرم هستند.'
+          : r.error || 'ذخیرهٔ پاسخ تأیید نشد.');
+        return;
+      }
+      if (!isDemandResponseForContext(r.data, user?.id, survey.id, survey.courseIds,survey.questions||[])) {
+        markUnconfirmed('اطلاعات دریافتی با دانشجو یا این فرم مطابقت ندارد؛ تغییراتت هنوز در فرم هستند.');
+        return;
+      }
+      if (!r.data || !demandResponseReceiptMatches(submitted,r.data)) {
+        markUnconfirmed(verifyOnly
+          ? 'پاسخ ذخیره‌شده با تغییرات فعلی یکسان نیست؛ چیزی دوباره ارسال نشد.'
+          : 'تأیید پاسخ ذخیره‌شده معتبر نبود؛ وضعیت ثبت را بررسی کن.');
         return;
       }
       setMyResponse(r.data);
       setSelectedCourses(r.data.courseIds);
       setAnswers(r.data.answers || {});
-      studentNumberWriteVersion.current += 1;
-      setProfileStudentNumber(r.data.studentNumber);
+      // A read may confirm an older response, not the current academic profile.
+      if(!verifyOnly){
+        studentNumberWriteVersion.current += 1;
+        setProfileStudentNumber(r.data.studentNumber);
+      }
       setStudentNumberDraft(null);
       setGraduation(r.data.anticipatedGraduation);
+      setUnconfirmedResponseKey(null);
       setSuccess('پاسخ نیازسنجی ذخیره شد. این کار انتخاب واحد یا تضمین تشکیل گروه نیست.');
-    } finally{if (stillCurrent()) setBusy(false)}
+    } catch {
+      markUnconfirmed('ثبت پاسخ قابل تأیید نیست؛ تغییراتت هنوز در فرم هستند.');
+    } finally {if (stillCurrent()) setBusy(false);}
   };
 
   const createSurvey=async()=>{
-    if(busy)return;
+    if(busy||listState!=='ready')return;
     if(!curriculum||!chartReady||!newTermValid) {
       setError('اول حوزهٔ رشته/مقطع/ورودی، چارت و نیمسال هدف را کامل انتخاب کن.');return;
     }
@@ -612,28 +657,42 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     let minimums:Record<string,number>;
     try {minimums=demandCourseThresholds(newCourseIds,thresholdByCourse,threshold);}
     catch (e) {setError(e instanceof Error?e.message:'حدنصاب‌ها معتبر نیستند.');return;}
-    const chartId=curriculum.id;
-    setBusy(true);setError('');setSuccess('');
+    const requested:StandaloneDemandDraft={
+      title:newTitle.trim(),description:newDescription.trim(),targetTermId:newTerm,
+      universityId:curriculum.universityId,campusId:curriculum.campusId,
+      degreeLevelId:curriculum.degreeLevelId,majorId:curriculum.majorId,
+      curriculumId:curriculum.id,entryYearIds:[curriculum.entryYearId],
+      trackIds:newTrack?[newTrack]:[],courseIds:[...newCourseIds],
+      recommendedMinimumByCourse:minimums,questions:parsedQuestions.questions,
+      startsAt:start?.toISOString(),endsAt:end?.toISOString(),
+    };
+    const knownIds=new Set(surveys.map(item=>item.id));
+    const unconfirmed=()=>{
+      setListIssue('ساخت فرم تأیید نشد. انتخاب‌ها باقی مانده‌اند؛ پیش از تلاش دوباره، فهرست را به‌روزرسانی کن.');
+      setListState('error');
+    };
+    setBusy(true);setError('');setSuccess('');setConfirmedCreateId('');
     try {
       const r=await apiRequest<DemandSurvey>('/api/demand/surveys',{
-        method:'POST',body:JSON.stringify({
-          title:newTitle,description:newDescription,targetTermId:newTerm,
-          universityId:curriculum.universityId,campusId:curriculum.campusId,
-          degreeLevelId:curriculum.degreeLevelId,majorId:curriculum.majorId,
-          curriculumId:chartId,entryYearIds:[curriculum.entryYearId],
-          trackIds:newTrack?[newTrack]:[],courseIds:newCourseIds,
-          recommendedMinimumByCourse:minimums,
-          questions:parsedQuestions.questions,
-          ...(start?{startsAt:start.toISOString()}:{}),
-          ...(end?{endsAt:end.toISOString()}:{}),
-        }),
+        method:'POST',body:JSON.stringify(requested),
       });
-      if(!r.success||!r.data){setError(r.error||'ایجاد نیازسنجی ناموفق بود.');return;}
-      setSuccess('پیش‌نویس مستقل این رشته و ورودی ساخته شد؛ برای پاسخ دانشجویان آن را باز کن.');
-      await refresh();setSelectedId(r.data.id);
+      const receipt=r.data;
+      if(r.success!==true||!receipt||!matchesNewStandaloneDraft(receipt,requested,knownIds)){
+        if(typeof r.error==='string'&&r.error)setError(r.error);
+        unconfirmed();
+        return;
+      }
+      const refreshed=await refresh();
+      const matches=refreshed?.filter(item=>item?.id===receipt.id);
+      if(matches?.length!==1||!isManagedSurvey(matches[0])||!matchesNewStandaloneDraft(matches[0],requested,knownIds)){
+        unconfirmed();
+        return;
+      }
+      setSelectedId(receipt.id);
+      setConfirmedCreateId(receipt.id);
       setNewCourseIds([]);setThresholdByCourse({});setNewQuestions([]);
       setNewStartsAt('');setNewEndsAt('');
-    } catch {setError('ساخت نیازسنجی به‌علت مشکل ارتباط ذخیره نشد.');}
+    } catch {unconfirmed();}
     finally {setBusy(false);}
   };
 
@@ -689,24 +748,46 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     if(!checked.ok){setError(checked.error||'سؤال‌ها معتبر نیستند.');return;}
     const windowPatch=demandDraftWindowPatch(survey,initialEditWindow.current,{startsAt:editStartsAt,endsAt:editEndsAt});
     if(!windowPatch){setError('زمان‌بندی فرم معتبر نیست.');return;}
-    setBusy(true);setError('');
+    const draftId=survey.id;
+    const patch={
+      title:editTitle.trim(),description:editDescription.trim(),targetTermId:editTerm,
+      courseIds:[...editCourseIds],recommendedMinimumByCourse:minimums,
+      questions:checked.questions,...windowPatch,
+    };
+    const expectedBound=(key:'startsAt'|'endsAt')=>
+      Object.hasOwn(windowPatch,key)?windowPatch[key]??undefined:survey[key];
+    const request=draftRequestRef.current.begin();
+    const stillCurrent=()=>draftRequestRef.current.isCurrent(request);
+    setBusy(true);setError('');setSuccess('');
     try{
       const result=await apiRequest<DemandSurvey>(
-        '/api/demand/surveys/'+encodeURIComponent(survey.id)+'/draft',{
-          method:'PUT',body:JSON.stringify({
-            title:editTitle.trim(),description:editDescription.trim(),
-            targetTermId:editTerm,
-            courseIds:editCourseIds,recommendedMinimumByCourse:minimums,
-            questions:checked.questions,
-            ...windowPatch,
-          }),
-        });
-      if(!result.success||!result.data){setError(result.error||'ویرایش پیش‌نویس ذخیره نشد.');return;}
-      setSurveys(previous=>previous.map(item=>item.id===result.data!.id?result.data!:item));
+        '/api/demand/surveys/'+encodeURIComponent(draftId)+'/draft',
+        {method:'PUT',body:JSON.stringify(patch)},
+      );
+      if(!stillCurrent())return;
+      if(result.success===false){setError(result.error||'ویرایش پیش‌نویس ذخیره نشد.');return;}
+      const saved=result.data;
+      // Do not discard the editor on a partial or cross-form acknowledgment.
+      // Compare only the expected mutation, then apply those fields to the
+      // retained form instead of trusting unrelated metadata from the reply.
+      if(result.success!==true||!saved||saved.id!==draftId||
+        !matchesDemandDraftFields(saved,{...patch,curriculumId:survey.curriculumId,
+          startsAt:expectedBound('startsAt'),endsAt:expectedBound('endsAt')})){
+        setError('ذخیرهٔ همین پیش‌نویس تأیید نشد. تغییرات در ویرایشگر باقی مانده‌اند.');
+        return;
+      }
+      setSurveys(previous=>previous.map(item=>item.id===draftId&&isManagedSurvey(item)&&item.status==='DRAFT'
+        ?{...item,title:patch.title,description:patch.description,targetTermId:patch.targetTermId,
+          courseIds:patch.courseIds,recommendedMinimumByCourse:minimums,questions:patch.questions,
+          startsAt:saved.startsAt,endsAt:saved.endsAt,updatedAt:saved.updatedAt}
+        :item));
       setEditingSurveyId('');
       setSuccess('تغییرات فرم ذخیره شد. پیش از انتشار، سؤال‌ها را بررسی کن.');
-    }catch{setError('ذخیرهٔ تغییرات به‌دلیل قطع ارتباط انجام نشد.');}
-    finally{setBusy(false);}
+    }catch{
+      if(stillCurrent())setError('ذخیرهٔ تغییرات به‌دلیل قطع ارتباط تأیید نشد.');
+    }finally{
+      if(stillCurrent())setBusy(false);
+    }
   };
   const shareSurvey=async(target:DemandSurvey,trigger:HTMLButtonElement)=>{
     if(!invitationKey||target.status!=='OPEN'||typeof window==='undefined')return;
@@ -728,7 +809,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
 
   const copySurveyTemplate=(target:DemandSurvey)=>{
     const chart=managerCharts.find(c=>c.id===target.curriculumId);
-    if(!chart){setError('چارت این فرم در حوزهٔ مجاز شما نیست.');return;}
+    if(!chart){setError('چارت معتبر و یکتای این فرم در دسترس نیست. پیش‌نویس شما تغییر نکرد.');return;}
     setNewScope({universityId:chart.universityId,campusId:chart.campusId,
       degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,entryYearId:chart.entryYearId});
     setNewCurriculum(chart.id);
@@ -761,16 +842,39 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     }else templateTrigger.current?.focus();
   }
 
-  const updateStatus=async(next:'OPEN'|'CLOSED'|'ARCHIVED')=>{
-    if(!survey||busy||(next==='OPEN'&&selectedDraftIsEditing))return;
-    setBusy(true);setError('');setSuccess('');
-    const r=await apiRequest<DemandSurvey>(`/api/demand/surveys/${survey.id}/status`,{
+  async function verifyStatus(target:StatusTarget,request:number){
+    try{
+      const latest=await refresh();
+      if(!statusRequestRef.current.isCurrent(request))return;
+      const matches=latest?.filter(item=>item.id===target.id&&isManagedSurvey(item));
+      const observed=matches?.length===1?matches[0].status:undefined;
+      const valid=observed==='DRAFT'||observed==='OPEN'||observed==='CLOSED'||observed==='ARCHIVED';
+      if(!valid&&latest){
+        setListIssue('وضعیت این فرم در فهرست تازه قابل بررسی نیست.');
+        setListState('error');
+      }
+      setStatusCheck({target,result:!valid?'unavailable':observed===target.next?'verified':'different'});
+    }catch{
+      if(!statusRequestRef.current.isCurrent(request))return;
+      setListIssue('فهرست تازهٔ نیازسنجی قابل بررسی نیست.');
+      setListState('error');
+      setStatusCheck({target,result:'unavailable'});
+    }finally{
+      if(statusRequestRef.current.isCurrent(request))setBusy(false);
+    }
+  }
+
+  const updateStatus=async(next:StatusTarget['next'])=>{
+    if(!survey||!isManagedSurvey(survey)||busy||(next==='OPEN'&&selectedDraftIsEditing))return;
+    const target={id:survey.id,title:survey.title,next};
+    const request=statusRequestRef.current.begin();
+    setBusy(true);setError('');setSuccess('');setStatusCheck(null);
+    // The mutation can commit even if the response is lost. Never retry a write
+    // automatically or confirm the outcome from that acknowledgment alone.
+    await apiRequest<DemandSurvey>(`/api/demand/surveys/${encodeURIComponent(target.id)}/status`,{
       method:'PUT',body:JSON.stringify({status:next}),
-    });
-    setBusy(false);
-    if(!r.success){setError(r.error || 'تغییر وضعیت ناموفق بود.');return;}
-    setSuccess('وضعیت نیازسنجی تغییر کرد؛ هیچ گروه درسی منتشر نشده است.');
-    await refresh();
+    }).catch(()=>null);
+    if(statusRequestRef.current.isCurrent(request))await verifyStatus(target,request);
   };
 
   const exportFile=async()=>{
@@ -899,7 +1003,18 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       </p>}
       {currentDetailError&&detailIssue&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">{detailIssue}</p>}
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
+      {confirmedCreateId&&survey?.id===confirmedCreateId&&survey.status==='DRAFT'&&
+        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">پیش‌نویس مستقل این رشته و ورودی ساخته شد؛ برای پاسخ دانشجویان آن را باز کن.</p>}
       {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{success}</div>}
+      {role==='admin'&&statusCheck&&(statusCheck.result==='verified'
+        ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+            وضعیت ذخیره‌شدهٔ فرم تأیید شد: «{statusCheck.target.title}». این تغییر گروه درسی منتشر نمی‌کند.
+          </p>
+        : <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+            {statusCheck.result==='unavailable'
+              ? 'وضعیت جدید این فرم هنوز قابل تأیید نیست. به‌روزرسانی فقط وضعیت ذخیره‌شده را می‌خواند.'
+              : 'وضعیت ذخیره‌شده با درخواست یکسان نیست. وضعیت کنونی را روی فرم بررسی کن؛ درخواست تکرار نشده است.'}
+          </p>)}
       {survey && !detailReady && !currentDetailError && <p role="status" aria-live="polite" className="rounded-xl bg-teal-50 p-3 text-xs font-bold text-teal-950 dark:bg-teal-950/40 dark:text-teal-200">در حال دریافت پاسخ و گزارش همین نیازسنجی…</p>}
       {survey && currentDetailError && <button type="button" onClick={()=>setDetailRevision(value=>value+1)} className="min-h-11 rounded-xl border border-amber-300 px-4 text-xs font-bold text-amber-900 dark:text-amber-200">تلاش دوباره برای دریافت اطلاعات همین فرم</button>}
 
@@ -1117,7 +1232,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             <DemandFormBuilder value={newQuestions} onChange={setNewQuestions} disabled={busy}/>
           </div>
           <button type="button"
-            disabled={busy||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||
+            disabled={busy||listState!=='ready'||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||
               !newCourseIds.length||newCourseIds.length>100||
               newCourseIds.some(id=>!availableDemandCourseIds.includes(id))||
               !parseDemandQuestions(newQuestions).ok}
@@ -1178,6 +1293,13 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 width:((answeredRequired/requiredAnswers.length)*100)+'%',
               }}/>
             </div>}
+          </div>}
+          {detailReady&&unconfirmedResponseKey===currentDetailKey&&<div className="rounded-xl border border-amber-300 p-3 text-xs leading-6 dark:border-amber-800">
+            <p>بدون پاک‌کردن تغییرات فرم یا ارسال دوباره، می‌توانی پاسخ ذخیره‌شده را بررسی کنی.</p>
+            <button type="button" disabled={busy} onClick={()=>void submit(true)}
+              className="mt-2 min-h-11 rounded-xl border border-amber-400 px-4 font-bold disabled:opacity-50">
+              بررسی پاسخ ذخیره‌شده
+            </button>
           </div>}
           <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-600 dark:text-slate-300">{visibleSelectedCourses.length} درس انتخاب شده · {visibleResponse?(responseEditable?'پاسخ قبلی قابل ویرایش است':'پاسخ قبلی · فقط مشاهده'):(responseEditable?'اولین پاسخ شما':'پاسخ‌دهی در دسترس نیست')}</p>
             <button type="button" disabled={busy||!detailReady||!responseEditable} onClick={()=>void submit()} className="min-h-12 rounded-xl bg-teal-800 px-6 text-sm font-black text-white disabled:opacity-50">{busy?'در حال ذخیره…':'ثبت/به‌روزرسانی درخواست‌ها'}</button>
