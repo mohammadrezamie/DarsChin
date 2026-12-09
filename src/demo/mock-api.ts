@@ -558,13 +558,15 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       children.some(x=>x.multiCohortGroupSize!==size||x.universityId!==university.id||x.campusId!==campus.id||x.degreeLevelId!==degree.id||x.majorId!==major.id))
       return fail('گروه فرم‌ها ناقص یا خارج از حوزهٔ آزمایشی است.');
     if(!data||typeof data!=='object'||Array.isArray(data)||
-      Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState'].includes(k))||
+      Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers'].includes(k))||
       ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
       (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
-      (data.responseState!==undefined&&!['with-courses','without-courses'].includes(data.responseState))||
+      (data.includeAnswers!==undefined&&typeof data.includeAnswers!=='boolean')||
+        (data.responseState!==undefined&&!['with-courses','without-courses'].includes(data.responseState))||
         (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
       (data.page!==undefined&&(!Number.isInteger(data.page)||data.page<1||data.page>999999)))return fail('فیلتر گزارش نامعتبر است.');
     const download=Boolean(groupParticipantsMatch[2]);
+    if(download&&data.includeAnswers)return fail('پاسخ‌های اختصاصی در خروجی فهرست قرار نمی‌گیرند.');
     const result=demandGroupParticipants(children,s.demandResponses,{
       cohorts:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
       tracks:new Map(tracks.map(t=>[t.id,t.name])),courses:new Map(currentCourses(s).map(c=>[c.id,c])),
@@ -765,12 +767,14 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     if((operation==='participants'||operation==='participants/export')&&method==='POST'){
       const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
       if(!managerDemo)return fail('گزارش خصوصی فقط در محیط مدیر نمونه در دسترس است.');
-      if(Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState'].includes(k))||
+      if(Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers'].includes(k))||
         ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
         (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
+        (data.includeAnswers!==undefined&&typeof data.includeAnswers!=='boolean')||
         (data.responseState!==undefined&&!['with-courses','without-courses'].includes(data.responseState))||
         (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
         (data.page!==undefined&&(!Number.isInteger(data.page)||data.page<1||data.page>999999)))return fail('فیلتر گزارش نامعتبر است.');
+      if(operation==='participants/export'&&data.includeAnswers)return fail('پاسخ‌های اختصاصی در خروجی فهرست قرار نمی‌گیرند.');
       const filter={...data,page:data.page||1} as DemandParticipantFilter;
       const result=demandParticipants(survey,s.demandResponses,{
         cohorts:new Map([[entryYear.id,String(entryYear.year)],[entryYear1402.id,String(entryYear1402.year)]]),
