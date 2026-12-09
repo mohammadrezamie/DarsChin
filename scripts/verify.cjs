@@ -32,7 +32,10 @@ try {
     console.log(`\n=== ${title} ===`);
     const outcome = spawnSync('bun', args, {
       cwd: root,
-      env: environment,
+      // Only the build needs the deployed React bundle, not test-mode React.
+      env: args[0] === 'run' && args[1] === 'build'
+        ? { ...environment, NODE_ENV: 'production' }
+        : environment,
       stdio: 'inherit',
       shell: false,
     });
