@@ -2,6 +2,14 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-DEPARTMENT-OFFERINGS-OVERLAP-20261209: Separate teaching-resource and student conflicts
+
+Owner clarification, December 9, 2026: department offering plans must allow simultaneous course sections and use instructors' available times. Do not optimize, penalize, warn about, or reject overlaps arising from hypothetical student selections. Checking overlaps between a student's selected courses belongs to the independent student course-selection planner. Keep actual instructor double-booking, workload, eligibility and resource feasibility checks. This supersedes the earlier suggestion to analyze likely student conflicts in the department workspace. [Updated requirements](DEPARTMENT_OFFERING_PLANNER.md), [issue #418](https://github.com/mohammadrezamie/DarsChin/issues/418). Status: requirement only, no implementation or deployment.
+
+## OWN-DEPARTMENT-OFFERINGS-20261209: Department-wide next-term teaching allocation
+
+Owner directive, December 9, 2026: create a dedicated department manager workspace to plan next-term course offerings using demand, faculty members, visiting lecturers, teaching assistants, eligible teaching subjects, availability and individual teaching-unit ceilings. Allocate courses, instructors, teaching days and exact times, display one weekly timetable and export Excel and an image. Scope is the entire authorized major and degree level (within campus and term), not intake or specialization; exclude general education and courses owned by other departments. Preserve the separate cohort recommendation feature. [Full requirements](DEPARTMENT_OFFERING_PLANNER.md) and [issue #418](https://github.com/mohammadrezamie/DarsChin/issues/418). Status: requested, not implemented; high-priority proposal, release sequencing not yet specified. No invented workload rules, real data, automatic publication or deployment.
+
 ## OWN-MULTI-COHORT-PLAN-REVISIONS-20261206: Safe plan editing
 
 PR #309 adds revision-checked replacement of a saved planning record, immutable scope/term, server-side revalidation, rollback, and browser save/reopen/update coverage. A successful edit increments the revision and retains the original ID. No delete or publication. Exact-head tests pending.
