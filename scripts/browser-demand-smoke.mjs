@@ -1958,6 +1958,17 @@ try{
         submittedResponseCount:3,withRequests:2,withoutRequests:0,forms:[],
         byCourse:[{courseId,count:200}]}}});
     }
+    if(aggregateAttempts.length===2){
+      const response=await route.fetch();
+      const json=await response.json();
+      assert.equal(response.status(),200);
+      assert(json.data.withRequests>0);
+      // The form totals and cohort sizes all still match; no course can
+      // account for the response's positive count of unique requesters.
+      json.data.byCourse=json.data.byCourse.map(row=>({...row,count:0}));
+      json.data.cohorts=json.data.cohorts.map(group=>({...group,byCourse:[]}));
+      return route.fulfill({response,json});
+    }
     return route.continue();
   });
   const clickAggregate=async status=>{
@@ -1972,12 +1983,18 @@ try{
   assert(await secondFormCheck.isChecked());
   assert(!await otherFormCheck.isChecked());
   await clickAggregate(200);
+  await termAggregate.getByRole('alert').filter({hasText:'گزارش تجمیعی کامل یا معتبر نیست'}).waitFor({timeout:5000});
+  assert.equal(await aggregateResult.count(),0);
+  assert.equal(await termAggregate.getByRole('button',{name:'دریافت اکسل گزارش تجمیعی',exact:true}).count(),0);
+  assert(await secondFormCheck.isChecked());
+  assert(!await otherFormCheck.isChecked());
+  await clickAggregate(200);
   assert.equal(await countFor('پاسخ فرم‌ها').textContent(),localNumber(3));
   assert.equal(await termAggregate.getByRole('alert').count(),0);
-  assert.deepEqual(aggregateAttempts,[selectionIds,selectionIds]);
+  assert.deepEqual(aggregateAttempts,[selectionIds,selectionIds,selectionIds]);
   assert.deepEqual((await fixture()).demandResponses,beforeAggregate);
   await admin.unroute(aggregateUrl);
-  pass('Manager recovers from malformed success using the same read-only selection without a misleading report');
+  pass('Manager recovers from incomplete and inconsistent success responses using the same read-only selection without a misleading report');
   stage='same-form report recovery keeps aggregate inputs but not results';
   const restoredAggregateCalls=[];
   await admin.route(aggregateUrl,route=>{

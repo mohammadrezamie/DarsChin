@@ -29,6 +29,21 @@ describe('same-term unique demand aggregation',()=>{
     {...r,cohorts:[{...r.cohorts[0],byCourse:[{...r.cohorts[0].byCourse[0],count:2}]}]},
   ])expect(validAggregateReport(invalid,ids,courses)).toBe(false);
  });
+ it('rejects unique requester totals that cannot match the disjoint cohort subtotals',()=>{
+  const a=survey('s1','1402'),b=survey('s2','1403');
+  const ids=[a.id,b.id],courses=['a','b'];
+  const rows=[response(a,'one','1',['a','b']),response(a,'idle','2',[]),response(b,'two','3',['b'])];
+  const r=aggregateDemand([a,b],rows);
+  expect(validAggregateReport(r,ids,courses)).toBe(true);
+  const none=aggregateDemand([a,b],[response(a,'idle','4',[]),response(b,'other-idle','5',[])]);
+  expect(validAggregateReport({...none,withRequests:1,withoutRequests:1},ids,courses)).toBe(false);
+  const crossCohort=aggregateDemand([a,b],[response(a,'one','1',['a']),response(b,'two','3',['b'])]);
+  expect(validAggregateReport(crossCohort,ids,courses)).toBe(true);
+  expect(validAggregateReport({...crossCohort,withRequests:1,withoutRequests:1},ids,courses)).toBe(false);
+  const limitedToOneCohort=aggregateDemand([a,b],[response(a,'one','1',['a','b']),response(b,'idle','2',[])]);
+  expect(validAggregateReport(limitedToOneCohort,ids,courses)).toBe(true);
+  expect(validAggregateReport({...limitedToOneCohort,withRequests:2,withoutRequests:0},ids,courses)).toBe(false);
+ });
  it('excludes a captured chart pin that contradicts the selected form',()=>{
   const a={...survey('s1','1402'),curriculumId:'chart-one'},b=survey('s2','1403');
   const good=response(a,'valid','1',['a']);
