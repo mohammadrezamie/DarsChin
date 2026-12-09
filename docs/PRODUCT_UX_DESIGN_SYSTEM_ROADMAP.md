@@ -70,3 +70,7 @@ Ordinary web open and indexing search failed. Firecrawl live retrieval returned 
 ## Schedule solver evaluation checkpoint
 
 [Independent exact reference](SCHEDULE_SOLVER_EVALUATION.md), [#433](https://github.com/mohammadrezamie/DarsChin/issues/433): test-only small-instance oracle for objective and feasibility comparison; candidate engine selection remains open.
+
+## Persistence evaluation checkpoint
+
+[First synthetic benchmark and migration evaluation](TRANSACTIONAL_PERSISTENCE_EVALUATION.md), [#431](https://github.com/mohammadrezamie/DarsChin/issues/431). Graphify and direct source inventory confirm the single-process snapshot boundary. Local JSON versus SQLite experiment completed; PostgreSQL evaluation, concurrency, failure recovery and architecture decision remain open.
