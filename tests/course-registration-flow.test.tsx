@@ -22,6 +22,16 @@ const props = {
 };
 
 describe('انتخاب درس قبل از استاد و صف ثبت مشترک', () => {
+  it('lets the parent journey own progress without hiding contextual actions', () => {
+    const courses = renderToStaticMarkup(<CourseRegistrationFlow {...props}
+      stage="courses" showStandaloneStages={false} />);
+    const teachers = renderToStaticMarkup(<CourseRegistrationFlow {...props}
+      stage="preferences" showStandaloneStages={false} />);
+    expect(courses).not.toContain('مراحل انتخاب واحد');
+    expect(teachers).not.toContain('مراحل انتخاب واحد');
+    expect(courses).toContain('مرحله بعد: اولویت استاد');
+    expect(teachers).toContain('ویرایش درس‌ها');
+  });
   it('does not describe a blocked teacher workspace as saving', () => {
     const html = renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" planBusy />);
     expect(html).not.toContain('در حال ذخیرهٔ تغییرات…');

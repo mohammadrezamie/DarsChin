@@ -163,7 +163,11 @@ try{
         await seedCoursePicker(4);
         await view.goto(base+'#/demo/student?tab=registration');
         await view.reload({waitUntil:'domcontentloaded'});
-        const nextTeacher = view.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
+        const flow = view.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
+        const stages = flow.getByRole('group',{name:'مراحل انتخاب واحد',exact:true});
+        const nextTeacher = flow.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
+        const editCourses = flow.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first();
+        assert.equal(await stages.count(),0,'The guided course picker must not render a second progress strip');
         await nextTeacher.focus();
         await view.keyboard.press('Enter');
         await view.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&
@@ -173,16 +177,24 @@ try{
         assert.equal(saved.journeyStep,5);
         assert.deepEqual(saved.wishlistCourseIds,['math2']);
         await view.reload({waitUntil:'domcontentloaded'});
-        const stages = view.getByRole('group',{name:'مراحل انتخاب واحد'});
-        await stages.getByRole('button',{name:/استاد و صف ثبت/}).waitFor();
-        assert.match(await stages.locator('[aria-current="step"]').innerText(),/استاد و صف ثبت/);
+        await editCourses.waitFor();
+        assert.equal(await stages.count(),0,'The guided teacher workspace has one progress strip');
+        await journey.getByRole('button',{name:'مرحلهٔ ۵: اولویت استاد و جایگزین‌ها',exact:true}).waitFor();
+        assert.equal(await journey.getByRole('button',{name:'مرحلهٔ ۵: اولویت استاد و جایگزین‌ها',exact:true}).getAttribute('aria-current'),'step');
         assert.deepEqual(await demoPlan(),saved,'Refreshing must keep the same confirmed step and selected courses');
+        await editCourses.click();
+        await nextTeacher.waitFor();
+        assert.deepEqual(await demoPlan(),saved,'Opening the course editor must not change the confirmed step');
+        await nextTeacher.click();
+        await editCourses.waitFor();
+        assert.deepEqual(await demoPlan(),saved,'Returning to the confirmed teacher step must not save again');
         await seedCoursePicker(0);
         await view.reload({waitUntil:'domcontentloaded'});
+        await stages.waitFor();
         await nextTeacher.click();
-        await view.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first().waitFor();
+        await editCourses.waitFor();
         assert.equal((await demoPlan()).journeyStep,0,'Direct registration access must not skip the academic profile review');
-        report.checks.push('Course picker saves the confirmed teacher step and keeps the selected courses on reload');
+        report.checks.push('Guided course and teacher selection share one progress strip, retain edits on refresh and preserve direct entry');
 
       }
       const other=role==='Student'?'Admin':'Student';
