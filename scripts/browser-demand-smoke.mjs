@@ -1948,6 +1948,11 @@ try{
     assert.equal(await bar.getAttribute('aria-valuenow'),String(count));
     const stats=await api(manager.token,endpoint+'/report');
     assert.equal(stats.participantCount,2);assert.equal(stats.byCourse[0].count,count);
+    const coverage=admin.getByRole('region',{name:'پوشش فهرست دانشجویان واجد شرایط',exact:true});
+    await coverage.getByText('قابل محاسبه نیست',{exact:true}).waitFor();
+    assert.equal(await coverage.getByText('نامشخص',{exact:true}).count(),2);
+    assert.equal(await coverage.getByText('پاسخ‌های ثبت‌شده',{exact:true}).locator('..').locator('dd').innerText(),'۲');
+    assert.equal(await coverage.getByRole('button').count(),0,'Unavailable roster must not offer an inferred nonrespondent list');
     assert(!JSON.stringify(stats).includes('1405000001')&&!JSON.stringify(stats).includes('1405000002'));
     assert.equal(await admin.getByRole('button',{name:/CSV با مشخصات دانشجویان/}).count(),0);
     await api(manager.token,endpoint+'/export.csv?format=json',403);
