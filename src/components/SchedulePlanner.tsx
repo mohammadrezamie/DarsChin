@@ -57,7 +57,11 @@ export interface PlannedCourseCardData {
   examTimeReviewDetails: string[];
 }
 
+export type PlannerView = 'priorities' | 'timetable' | 'exams';
+
 interface SchedulePlannerProps {
+  plannerView?: PlannerView;
+  onPlannerViewChange?: (view: PlannerView) => void;
   profile?: any;
   currentTerm?: any;
   academicLimits?: AcademicLimitInfo | null;
@@ -89,8 +93,17 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   academicLimits,
   hidePriorityTab = false,
   planBusy = false,
+  plannerView,
+  onPlannerViewChange,
 }) => {
-  const [activePlannerTab, setActivePlannerTab] = useState<'priorities' | 'timetable' | 'exams'>(hidePriorityTab ? 'timetable' : 'priorities');
+  const [localPlannerView, setLocalPlannerView] = useState<PlannerView>(hidePriorityTab ? 'timetable' : 'priorities');
+  const requestedPlannerView = plannerView ?? localPlannerView;
+  const activePlannerTab = hidePriorityTab && requestedPlannerView === 'priorities' ? 'timetable' : requestedPlannerView;
+  const setActivePlannerTab = (view: PlannerView) => {
+    if (hidePriorityTab && view === 'priorities') return;
+    if (plannerView === undefined) setLocalPlannerView(view);
+    onPlannerViewChange?.(view);
+  };
   const [copyFeedback, setCopyFeedback] = useState<{ code: string; success: boolean } | null>(null);
   useEffect(() => {
     if (!copyFeedback) return;
@@ -611,6 +624,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
       <div className="flex items-center gap-2 p-1.5 bg-slate-200/70 dark:bg-slate-800/70 rounded-2xl border border-slate-300/60 dark:border-slate-700/60 print:hidden">
         {!hidePriorityTab && <button
           id="tabPlannerPriorities"
+          aria-pressed={activePlannerTab === 'priorities'}
           onClick={() => setActivePlannerTab('priorities')}
           className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
             activePlannerTab === 'priorities'
@@ -624,6 +638,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
         <button
           id="tabPlannerTimetable"
+          aria-pressed={activePlannerTab === 'timetable'}
           onClick={() => setActivePlannerTab('timetable')}
           className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
             activePlannerTab === 'timetable'
@@ -642,6 +657,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
         <button
           id="tabPlannerExams"
+          aria-pressed={activePlannerTab === 'exams'}
           onClick={() => setActivePlannerTab('exams')}
           className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
             activePlannerTab === 'exams'

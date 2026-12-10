@@ -3036,17 +3036,42 @@ try{
   await resetPage.route(resetPlanRoute,resetWriteFailure);
   await resetPlan.click();
   await confirmReset.click();
+  stage='reset recovery: uncertain response must disable confirmation';
   await resetDialog.getByRole('alert').waitFor();
   assert.equal(await confirmReset.isDisabled(),true,'An uncertain reset must block blind replay.');
   assert.deepEqual(await api(first.token,planPath),beforeReset);
   await resetPage.unroute(resetPlanRoute,resetWriteFailure);
   await resetDialog.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
   await resetDialog.waitFor({state:'hidden'});
+  stage='reset recovery: missing receipt, read-only reconciliation and retained exam view';
   await resetPage.getByRole('status').filter({hasText:'رسید عملیات قبلی پیدا نشد'}).waitFor();
+  await resetPage.waitForFunction(()=>document.querySelector('#tabPlannerExams')?.getAttribute('aria-pressed')==='true');
   assert.deepEqual(await api(first.token,planPath),beforeReset);
   assert.deepEqual(relatedWrites,['PUT'],'Recovery is read-only, even for an unobserved operation.');
+  // A second authenticated session writes the same valid plan while the
+  // first browser still holds its prior version. The browser must refuse
+  // the stale reset even though the selected groups have not changed.
+  stage='reset recovery: real competing session invalidates prior version';
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:beforeReset.selectedOfferingIds});
+  const afterCompetingWrite=await api(first.token,planPath);
+  assert.notEqual(afterCompetingWrite.writeVersion,beforeReset.writeVersion);
+  await resetPlan.click();
+  const staleReset=resetPage.waitForResponse(isSave);
+  await confirmReset.click();
+  assert.equal((await staleReset).status(),412);
+  await resetDialog.getByRole('alert').waitFor();
+  assert.equal(await confirmReset.isDisabled(),true);
+  assert.deepEqual(await api(first.token,planPath),afterCompetingWrite);
+  assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
+  stage='reset recovery: stale version reload never writes and retains exam view';
+  await resetDialog.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await resetDialog.waitFor({state:'hidden'});
+  await resetPage.getByRole('status').filter({hasText:'رسید عملیات قبلی پیدا نشد'}).waitFor();
+  await resetPage.waitForFunction(()=>document.querySelector('#tabPlannerExams')?.getAttribute('aria-pressed')==='true');
+  assert.deepEqual(relatedWrites,['PUT','PUT']);
   await resetPlan.click();
   await confirmReset.waitFor();
+  stage='reset recovery: fresh explicit confirmation and retained workspace';
   let releaseResetAnalysis=()=>{};
   const heldResetAnalysis=new Promise(resolve=>{releaseResetAnalysis=resolve;});
   let resetReads=0;
@@ -3058,8 +3083,13 @@ try{
     await confirmReset.click();
     assert.equal((await resetSaved).status(),200);
     await resetRead;
+    stage='reset recovery: committed empty exam view';
+    await emptyExams.waitFor({state:'visible'});
     assert.equal(await emptyExams.isVisible(),true,'A confirmed reset must keep the selected exam calendar mounted.');
+    stage='reset recovery: accessible focus after removal of reset trigger';
+    await resetPage.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='برنامه‌ریز و جدول زمانی');
     assert.equal(await plannerWorkspace.evaluate(el=>document.activeElement===el),true,'After its trigger disappears, move focus to the retained workspace.');
+    stage='reset recovery: exact persisted empty plan and peer isolation';
     const saved=await api(first.token,planPath);
     assert.deepEqual(saved.selectedOfferingIds,[]);
     assert.deepEqual(saved.coursePriorities,[]);
@@ -3067,6 +3097,7 @@ try{
     assert.deepEqual(saved.wishlistCourseIds,beforeReset.wishlistCourseIds);
     assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,secondPlanBeforeExam);
   }finally{releaseResetAnalysis();}
+  stage='reset recovery: failed analysis and read-only retry';
   await failure.waitFor();
   assert.equal(await emptyExams.isVisible(),true);
   await resetPage.unroute(analysisPath,resetAnalysis);
@@ -3074,7 +3105,7 @@ try{
   await failure.waitFor({state:'hidden'});
   await emptyExams.waitFor();
   assert.equal(resetReads,1);
-  assert.deepEqual(relatedWrites,['PUT','PUT'],'Only the rejected attempt and explicit confirmation can write.');
+  assert.deepEqual(relatedWrites,['PUT','PUT','PUT'],'Only the uncertain attempt, stale attempt and fresh explicit confirmation may send a write.');
   resetPage.off('request',onPlannerWrite);
   pass('Clearing the plan preserves the open exam calendar and focus; analysis retry never clears twice');
   stage='editing registration priorities never saves the corequisite-adjusted execution order';

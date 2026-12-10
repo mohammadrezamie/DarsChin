@@ -32,7 +32,7 @@ import { StudentHelpCenter } from './StudentHelpCenter';
 import { ImportOfferingsModal } from './ImportOfferingsModal';
 import { OfferingsList } from './OfferingsList';
 import { RecommendationsPanel } from './RecommendationsPanel';
-import { SchedulePlanner } from './SchedulePlanner';
+import { SchedulePlanner, type PlannerView } from './SchedulePlanner';
 import { FluidWeekTimetable } from './FluidWeekTimetable';
 import { ExamCalendar } from './ExamCalendar';
 import { DemandWorkspace } from './DemandWorkspace';
@@ -90,6 +90,10 @@ export const StudentDashboard: React.FC = () => {
   const [wishlistCourseIds, setWishlistCourseIds] = useState<string[]>([]);
   const [journeyStep, setJourneyStep] = useState(0);
   const [registrationStage, setRegistrationStage] = useState<'courses' | 'preferences'>('courses');
+  // The planner can unmount while reloading. Own its view at the verified
+  // account/term boundary so an uncertain write does not reset the exam tab.
+  const [plannerView, setPlannerView] = useState<PlannerView>('timetable');
+  const plannerViewOwnerRef = useRef<{ userId: string; termId: string } | null>(null);
   const [journeyReady, setJourneyReady] = useState(false);
   const [journeyBusy, setJourneyBusy] = useState(false);
 
@@ -455,7 +459,14 @@ export const StudentDashboard: React.FC = () => {
         setLoadError('نسخهٔ برنامه قابل تأیید نیست؛ اطلاعات را دوباره دریافت کنید.');
         return;
       }
-      planScopeRef.current = { userId: profileRes.data.profile.userId, termId: savedTermId };
+      const verifiedPlanScope = { userId: profileRes.data.profile.userId, termId: savedTermId };
+      const previousPlannerOwner = plannerViewOwnerRef.current;
+      if (!previousPlannerOwner || previousPlannerOwner.userId !== verifiedPlanScope.userId ||
+          previousPlannerOwner.termId !== verifiedPlanScope.termId) {
+        setPlannerView('timetable');
+        plannerViewOwnerRef.current = verifiedPlanScope;
+      }
+      planScopeRef.current = verifiedPlanScope;
       const pending = pendingReceiptRef.current;
       if (pending && pending.userId === user?.id && pending.termId === savedTermId) {
         const observed = await apiRequest('/api/student/plan/receipts/' + pending.operationId);
@@ -1246,6 +1257,8 @@ export const StudentDashboard: React.FC = () => {
                 onClearSchedule={handleClearSchedule}
                 planBusy={planWritesBlocked}
                 hidePriorityTab={true}
+                plannerView={plannerView}
+                onPlannerViewChange={setPlannerView}
                 profile={profile}
                 currentTerm={currentTerm}
                 academicLimits={academicLimits}
