@@ -8,6 +8,7 @@ on:
       - scripts/research-plan-receipts.py
       - scripts/research-plan-migration.py
       - scripts/research-plan-authorization.py
+      - scripts/research-plan-write-gateway.py
       - .github/workflows/relational-engine-research.yml
   workflow_dispatch:
 
@@ -52,6 +53,9 @@ jobs:
       - name: Verify PostgreSQL row-level authorization using real restricted logins
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-authorization.py
+      - name: Verify restricted transactional writes and session revocation
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-write-gateway.py
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres
