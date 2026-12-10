@@ -6,7 +6,7 @@ function fixture(fail: string[] = []) {
   const query = vi.fn<PostgresTransactionClient['query']>(async statement => {
     calls.push(statement);
     if (fail.includes(statement)) throw Error('SYNTHETIC_PRIVATE_DRIVER_ERROR');
-    return { rows: [], rowCount: null };
+    return { command: statement.split(' ')[0], rows: [], rowCount: null };
   });
   const release = vi.fn<(discard: boolean) => void>();
   const client = { query, release };
@@ -106,6 +106,33 @@ describe('PostgreSQL transaction lifecycle', () => {
     if (result.status !== 'committed') throw Error('Expected commit');
     await expect(result.value.query('SELECT fixture')).rejects.toThrow('Transaction is closed');
     expect(f.calls).toEqual([begin, 'COMMIT']);
+  });
+
+  it('does not acknowledge an aborted transaction when COMMIT returns ROLLBACK', async () => {
+    const f = fixture();
+    f.query.mockResolvedValueOnce({ command: 'BEGIN', rows: [], rowCount: null })
+      .mockResolvedValueOnce({ command: 'ROLLBACK', rows: [], rowCount: null });
+    expect(await runPostgresTransaction(f.pool, async () => 1)).toEqual({ status: 'not-committed' });
+    expect(f.release).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('rolls back even when work catches a query error', async () => {
+    const f = fixture(['UPDATE fixture']);
+    const result = await runPostgresTransaction(f.pool, async tx => {
+      try { await tx.query('UPDATE fixture'); } catch { /* Deliberately caught. */ }
+      return 1;
+    });
+    expect(result).toEqual({ status: 'not-committed' });
+    expect(f.calls).toEqual([begin, 'UPDATE fixture', 'ROLLBACK']);
+    expect(f.release).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('discards a client with an unexpected COMMIT completion tag', async () => {
+    const f = fixture();
+    f.query.mockResolvedValueOnce({ command: 'BEGIN', rows: [], rowCount: null })
+      .mockResolvedValueOnce({ command: 'SELECT', rows: [], rowCount: null });
+    expect(await runPostgresTransaction(f.pool, async () => 1)).toEqual({ status: 'uncertain' });
+    expect(f.release).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('does not reuse a handle from a rolled-back transaction', async () => {
