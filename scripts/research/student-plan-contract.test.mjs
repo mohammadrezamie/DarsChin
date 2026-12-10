@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { MemoryPlanStore } from './student-plan-contract.ts';
 const plan = () => ({ selectedOfferingIds: ['group-1'], wishlistCourseIds: ['course-1'], journeyStep: 2 });
 const cmd = (operationId = 'op-1', expectedRevision = 0) => ({ operationId, expectedRevision, plan: plan() });
