@@ -44,7 +44,9 @@ test('verified envelope projects to real PostgreSQL domain tables, constraints a
       return {command:result.command,rows:result.rows,rowCount:result.rowCount};
     },release(discard){c.release(discard);}};
   }};
-  const source=syntheticSnapshot(),original=canonicalSnapshot(source),digest=prepareSnapshot(source).digest;
+  const source=syntheticSnapshot();
+  source.studentPlans.push({id:'historic-plan',userId:'student-a',termId:'historical',updatedAt:'2026-01-01T00:00:00Z',selectedOfferingIds:[]});
+  const original=canonicalSnapshot(source),digest=prepareSnapshot(source).digest;
   const prepared=prepareDomainProjection(source,digest);
   const total=[...prepared.rows.values(),...prepared.links.values()].reduce((s,v)=>s+v.length,0);
   const empty=async()=>{for(const t of ALL_TABLES)assert.equal((await pool.query('SELECT count(*)::int AS n FROM '+qualified(t))).rows[0].n,0);};
@@ -66,6 +68,19 @@ test('verified envelope projects to real PostgreSQL domain tables, constraints a
     const orphan=structuredClone(source);delete orphan.demandResponses[0].surveyId;
     const orphanDigest=prepareSnapshot(orphan).digest;
     assert.equal((await projectDomainSnapshot(driver,orphan,orphanDigest)).status,'not-committed');
+    await empty();
+    const legacy=structuredClone(source);
+    delete legacy.smsSettings;
+    delete legacy.studentPlanReceipts;
+    delete legacy.demandMultiCohortDrafts;
+    const legacyDigest=prepareSnapshot(legacy).digest;
+    assert.equal((await projectDomainSnapshot(driver,legacy,legacyDigest)).status,'committed');
+    const legacyExport=await exportDomainBaseline(driver,legacyDigest);
+    assert.equal(legacyExport.status,'committed');
+    assert.equal(canonicalSnapshot(legacyExport.value),canonicalSnapshot(legacy));
+    assert.equal(Object.hasOwn(legacyExport.value,'smsSettings'),false);
+    assert.equal(Object.hasOwn(legacyExport.value,'studentPlanReceipts'),false);
+    await pool.query('TRUNCATE '+ALL_TABLES.map(qualified).join(','));
     await empty();
     loseCommit=true;
     assert.equal((await projectDomainSnapshot(driver,baseline.value,digest)).status,'uncertain');
@@ -133,6 +148,11 @@ test('verified envelope projects to real PostgreSQL domain tables, constraints a
       await reader.query("SELECT set_config('darschin.user_id','student-b',false)");
       assert.equal((await reader.query('SELECT user_id FROM '+qualified('student_plan'))).rowCount,own?1:0);accessChecks++;
     }
+    // Change the scope on an already authenticated connection; the existing
+    // session must no longer see its previous term or associated receipts.
+    await pool.query("UPDATE darschin_domain_research.reader_scope SET term_id='historical' WHERE principal='domain_student_a'");
+    assert.deepEqual((await readers[0].query('SELECT user_id,term_id FROM '+qualified('student_plan'))).rows,[{user_id:'student-a',term_id:'historical'}]);accessChecks++;
+    assert.equal((await readers[0].query('SELECT user_id FROM '+qualified('plan_receipt'))).rowCount,0);accessChecks++;
     await pool.query("DELETE FROM darschin_domain_research.reader_scope WHERE principal='domain_student_a'");
     for(const table of SCOPED_TABLES){
       assert.equal((await readers[0].query('SELECT user_id FROM '+qualified(table))).rowCount,0);accessChecks++;
