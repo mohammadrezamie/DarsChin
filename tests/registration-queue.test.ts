@@ -27,7 +27,7 @@ const input=(rules:AcademicRule[], passedCourses:StudentPassedCourse[]=[])=>({
 });
 const coreq=rule('COREQUISITE','diff',{type:'COURSE',courseId:'math2'});
 
-describe('manual Educationalyar registration priority queue',()=>{
+describe('manual Me’yar registration priority queue',()=>{
   it('places a planned unpassed corequisite before its dependent course without changing other priorities',()=>{
     const queue=buildRegistrationQueue(input([coreq]));
     expect(queue.steps.map(s=>s.courseId)).toEqual(['physics','math2','diff']);
@@ -129,6 +129,24 @@ describe('manual Educationalyar registration priority queue',()=>{
       expect(result.hasUnresolvedRules).toBe(true);
       expect(result.steps[0].warnings.join(' ')).toContain('DEMO');
     }
+  });
+  it('names the current Me’yar portal without changing the catalog or demo readiness policy',()=>{
+    const result=buildRegistrationQueue({
+      ...input([]),
+      evaluations:[
+        {...diff,courseCode:'410019',rawCourseCode:''},
+        {...physics,courseCode:'DEMO-103',rawCourseCode:'DEMO-103'},
+      ],
+      selectedOfferingIds:['off-diff','off-physics'],
+    });
+    const [catalog, demo]=result.steps;
+    expect([catalog.copyCode,catalog.codeFromOffering,catalog.ready]).toEqual(['410019',false,true]);
+    expect(catalog.warnings.join(' ')).toContain('معیار');
+    expect(catalog.warnings.join(' ')).toContain('تأیید نشده');
+    expect([demo.copyCode,demo.ready]).toEqual(['DEMO-103',false]);
+    expect(demo.warnings.join(' ')).toContain('معیار');
+    expect(demo.warnings.join(' ')).toContain('معتبر نیست');
+    expect([...catalog.warnings,...demo.warnings].join(' ')).not.toContain('آموزشیار');
   });
   it('does not silently claim readiness when neither imported nor catalog code exists',()=>{
     const result=buildRegistrationQueue({
