@@ -4,7 +4,7 @@ import type { CourseEligibilityResult, CourseRecommendation, StudentAcademicProf
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
 import { RegistrationLaunchpad } from './RegistrationLaunchpad';
 import { SmartScheduleBuilder } from './SmartScheduleBuilder';
-import { canPrioritizeOffering, currentPrimaryCoverage, orderedChosenCourses } from '../domain/student-flow-stage';
+import { canPrioritizeOffering, currentPrimaryCoverage, orderedChosenCourses, selectedGroupsByCourse } from '../domain/student-flow-stage';
 
 interface Props {
   stage: 'courses' | 'preferences';
@@ -62,13 +62,16 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
     setExpandedCourseId(courseId);
     header.focus();
   }
+  const savedGroups=selectedGroupsByCourse(selectedOfferingIds,evaluations);
   const courseGroups = orderedChosenCourses(wishlistCourseIds, coursePriorities).map(courseId => {
     const offerings = evaluations.filter(item => item.courseId === courseId);
-    const primary = offerings.find(item => selectedOfferingIds.includes(item.offeringId)) || null;
+    const groups=savedGroups.get(courseId)??[];
+    const primary=groups.length===1?groups[0]:null;
+    const ambiguous=groups.length>1;
     const availableIds = new Set(offerings.map(item => item.offeringId));
-    const alternativeIds = [...new Set(offeringPriorities[courseId] || [])]
+    const alternativeIds = ambiguous ? [] : [...new Set(offeringPriorities[courseId] || [])]
       .filter(id => id !== primary?.offeringId && availableIds.has(id));
-    return { courseId, offerings, primary, alternativeIds };
+    return { courseId, offerings, primary, alternativeIds, ambiguous };
   });
   const unlisted = evaluations.filter(item => selectedOfferingIds.includes(item.offeringId) &&
     !wishlistCourseIds.includes(item.courseId));
@@ -137,7 +140,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         گروه‌هایی از برنامهٔ قبلی خارج از درس‌های منتخب جدید وجود دارد. برای جلوگیری از حذف ناخواسته، باقی مانده‌اند؛ قبل از ثبت آن‌ها را بررسی کن.
       </p>}
       <div className="space-y-3" aria-label="استادهای اولویت‌دار">
-        {courseGroups.map(({ courseId, offerings, primary, alternativeIds }, index) => {
+        {courseGroups.map(({ courseId, offerings, primary, alternativeIds, ambiguous }, index) => {
           const ordered = [
             ...(primary ? [primary] : []),
             ...alternativeIds.map(id => offerings.find(item => item.offeringId === id))
@@ -161,7 +164,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
               </div>
               <span className="flex items-center gap-2">
                 {primary && canPrioritizeOffering(primary) ? <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300"><CheckCircle2 size={15} className="ml-1 inline"/>{primary.instructor || 'استاد اول مشخص است'}</span>
-                  : <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200">{primary ? 'استاد اول قبلی فعلاً مجاز نیست؛ جایگزین انتخاب کن' : 'استاد اول مشخص نیست'}</span>}
+                  : <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200">{ambiguous ? 'چند گروه ذخیره شده؛ گروه اول را مشخص کن' : primary ? 'استاد اول قبلی فعلاً مجاز نیست؛ جایگزین انتخاب کن' : 'استاد اول مشخص نیست'}</span>}
                 <ChevronDown aria-hidden="true" className={'h-4 w-4 text-slate-500 transition-transform ' + (expanded ? 'rotate-180' : '')}/>
               </span>
             </button>
@@ -232,7 +235,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         offeringPriorities={offeringPriorities} coursePriorities={coursePriorities} profile={profile}
         chosenCourseIds={wishlistCourseIds} planBusy={busy}
         onSelectPrimaryOffering={onPrimary}
-        curriculumId={curriculumId} onEditPriorities={() => onStage('courses')}
+        curriculumId={curriculumId} onEditPriorities={() => onStage('courses')} onResolvePrimary={keyboard=>onStage('preferences',keyboard)}
         onReorderCourses={onReorderCourses} />
       </>}
     </div>}

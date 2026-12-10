@@ -141,9 +141,9 @@ describe('compact manual Me’yar registration queue', () => {
     expect(component).toContain('},[academicContextKey]);');
     expect(component).toContain('const activeDoneTokens=progressReady?doneTokens:[];');
     expect(component).toContain('const completedCourses=completedRegistrationCourseIds(queue.steps,activeDoneTokens);');
-    expect(component).toContain('const done=activeDoneTokens.includes(registrationProgressToken(step));');
+    expect(component).toContain('const done=!step.ambiguousPrimary&&activeDoneTokens.includes(registrationProgressToken(step));');
     expect(component).toContain('const locked=step.dependencyCourseIds.some(id=>!completedCourses.has(id));');
-    expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy}');
+    expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy||step.ambiguousPrimary}');
     expect(component).toContain('!Array.isArray(history.data.passedCourses)');
     expect(component).toContain('parseStoredRegistrationTokens(window.sessionStorage.getItem(progressKey))');
     expect(component).toContain('const current=pruneRegistrationTokens(queue.steps,previous);');

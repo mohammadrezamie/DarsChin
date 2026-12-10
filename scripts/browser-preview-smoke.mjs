@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { verifyAmbiguousRegistration } from './browser-registration-primary-safety.mjs';
 
 const engine=process.env.BROWSER_ENGINE||'chromium';
 const viewportName=process.env.BROWSER_VIEWPORT||'desktop';
@@ -788,6 +789,17 @@ try{
   } finally {
     await page.evaluate(priorDemo => localStorage.setItem('darschin_browser_mock_pilot_v4', priorDemo), priorDemo);
   }
+
+  const registrationContext=await newOfflinePreviewContext();
+  try {
+    const registrationPage=await registrationContext.newPage();
+    registrationPage.on('pageerror',error=>report.pageErrors.push(error.message));
+    const apiRequests=report.unexpectedApiRequests.length,externalRequests=report.blockedExternalRequests.length;
+    await verifyAmbiguousRegistration(registrationPage,base);
+    assert.equal(report.unexpectedApiRequests.length,apiRequests);
+    assert.equal(report.blockedExternalRequests.length,externalRequests);
+    report.checks.push('Ambiguous saved primary stays locked through reload and needs an explicit repair');
+  } finally { await registrationContext.close(); }
 
   await page.goto(base+'#/demo',{waitUntil:'domcontentloaded'});
   const sampleSearch=page.getByRole('textbox',{name:'جست‌وجوی درس',exact:true});

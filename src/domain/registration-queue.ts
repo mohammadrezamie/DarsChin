@@ -4,6 +4,7 @@ import type {
 } from '../types';
 
 import { readDependencySources } from './course-dependency-insights';
+import { selectedGroupsByCourse } from './student-flow-stage';
 
 /**
  * Planning aid for the *manual* Me’yar registration workflow.
@@ -26,6 +27,7 @@ export interface RegistrationStep {
   dependencyCourseIds: string[];
   warnings: string[];
   ready: boolean;
+  ambiguousPrimary?: true;
 }
 export interface RegistrationQueue {
   steps: RegistrationStep[];
@@ -110,12 +112,7 @@ export function buildRegistrationQueue(input: {
   profile: Pick<StudentAcademicProfile, 'majorId' | 'entryYearId' | 'selectedTrackId'>;
 }): RegistrationQueue {
   const { evaluations, selectedOfferingIds, preferredCourseIds, rules, passedCourses, profile } = input;
-  const selected = new Map<string, CourseEligibilityResult>();
-  // Preserve explicitly selected groups, rather than advertising an unselected alternative.
-  for (const id of selectedOfferingIds) {
-    const offering = evaluations.find(e => e.offeringId === id);
-    if (offering && !selected.has(offering.courseId)) selected.set(offering.courseId, offering);
-  }
+  const selected=selectedGroupsByCourse(selectedOfferingIds,evaluations);
   const ranks = new Map(preferredCourseIds.map((id, i) => [id, i]));
   const requested = [...selected.keys()].sort((a,b) =>
     (ranks.get(a) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(b) ?? Number.MAX_SAFE_INTEGER));
@@ -180,7 +177,8 @@ export function buildRegistrationQueue(input: {
     ordered.push(...requested.filter(id => remaining.has(id))); // no silent loss
   }
   const steps = ordered.map((id, index): RegistrationStep => {
-    const o = selected.get(id)!;
+    const groups=selected.get(id)!;
+    const o=groups[0],ambiguous=groups.length>1;
     const explicit = typeof o.rawCourseCode === 'string' ? o.rawCourseCode.trim() : '';
     const catalog = typeof o.courseCode === 'string' ? o.courseCode.trim() : '';
     const code = explicit || (catalog && catalog !== '---' ? catalog : '');
@@ -188,32 +186,37 @@ export function buildRegistrationQueue(input: {
     // A code is not permission to select an ineligible offering. Honor the
     // evaluated eligibility report rather than inventing academic exceptions.
     const blocked = !o.canSelect || !o.isEligible || o.overallStatus !== 'AVAILABLE';
-    if (blocked) {
+    if(ambiguous){
+      unresolved.value=true;
+      problems.push('برای این درس بیش از یک گروه در برنامه ذخیره شده است؛ ابتدا گروه اول را دوباره مشخص کن.');
+    }
+    if (!ambiguous && blocked) {
       unresolved.value = true;
       problems.push(`این گروه در گزارش فعلی قابل اخذ نیست: ${o.primaryReason || 'نیازمند بررسی شرایط آموزشی است.'}`);
     }
-    if (!explicit) problems.push('کد از کاتالوگ/تطبیق درس آمده و برای ثبت در سامانهٔ معیار تأیید نشده؛ قبل از جست‌وجو کد ارائه را کنترل کن.');
-    if (!code) {
+    if (!ambiguous && !explicit) problems.push('کد از کاتالوگ/تطبیق درس آمده و برای ثبت در سامانهٔ معیار تأیید نشده؛ قبل از جست‌وجو کد ارائه را کنترل کن.');
+    if (!ambiguous && !code) {
       unresolved.value = true;
       problems.push('کد این درس نامشخص است؛ ابتدا کد رسمی ارائه را تأیید کن.');
     }
     // A synthetic demo code is visible as a sample only; it cannot be a
     // quick-registration action in the real Me’yar portal.
-    if (/^DEMO[-_]/i.test(code)) {
+    if (!ambiguous && /^DEMO[-_]/i.test(code)) {
       unresolved.value = true;
       problems.push('این کد نمایشی DEMO است و برای ثبت واقعی در سامانهٔ معیار معتبر نیست.');
     }
     const requestedRank = requested.indexOf(id) + 1;
     return {
       courseId: id, courseName: o.courseName,
-      copyCode: code || null, codeFromOffering: Boolean(explicit),
-      groupCode: o.groupCode, offeringId: o.offeringId, requestedRank,
+      copyCode: ambiguous ? null : code || null, codeFromOffering: !ambiguous && Boolean(explicit),
+      groupCode: ambiguous ? '' : o.groupCode, offeringId: ambiguous ? '' : o.offeringId, requestedRank,
+      ...(ambiguous?{ambiguousPrimary:true as const}:{}),
       effectiveRank: index + 1, advancedForCorequisite: index + 1 !== requestedRank,
       dependencyNames: [...(dependencies.get(id) || [])].map(dep => names.get(dep) || dep),
       dependencyCourseIds: [...(dependencies.get(id) || [])],
       warnings: [...new Set(problems)],
       // Only the unresolved cycle and courses that depend on it stay locked.
-      ready: !remaining.has(id) && !blocked && !problems.some(text =>
+      ready: !ambiguous && !remaining.has(id) && !blocked && !problems.some(text =>
         !text.startsWith('کد از کاتالوگ/تطبیق')),
     };
   });
