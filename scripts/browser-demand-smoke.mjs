@@ -214,7 +214,9 @@ try{
       classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
     if(dayOfWeek)data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
       groupCode:'0'+(index+1),rawCourseCode:code,instructor:'Synthetic queue teacher',
-      dayOfWeek,startTime:'11:00',endTime:'12:00',capacity:30,enrolledCount:0,source:'manual',active:true});
+      dayOfWeek,startTime:'11:00',endTime:'12:00',
+      ...(id==='browser-queue-independent'?{examDate:'2026-04-10 09:00 - 10:00'}:{}),
+      capacity:30,enrolledCount:0,source:'manual',active:true});
   }
   data.academicRules.push({id:'browser-queue-corequisite-rule',curriculumId:chart.id,
     targetCourseId:queueCourses[0].id,relationshipType:'COREQUISITE',
@@ -3214,6 +3216,21 @@ try{
       assert.match(await actualClass.locator('..').getAttribute('title'),/11:00.*12:00/);
       assert.equal(await weekly.getByText(pending.name,{exact:true}).count(),0);
     }
+    const examToggle=weekly.locator('summary').filter({hasText:'مرور امتحان‌ها'});
+    const examReview=weekly.getByRole('heading',{name:'تقویم و تجمعات امتحانات پایان‌ترم',exact:true});
+    await examToggle.waitFor();
+    assert.equal(await examReview.isVisible(),false,'Exam detail should not crowd the initial weekly view');
+    await examToggle.focus();
+    await queuePage.keyboard.press('Enter');
+    await examReview.waitFor();
+    const exams=examToggle.locator('..');
+    const exactExam=exams.getByText(independent.name,{exact:true}).locator('..');
+    assert.match(await exactExam.innerText(),/۰۹:۰۰–۱۰:۰۰/);
+    assert.equal(await exams.getByText(corequisite.name,{exact:true}).isVisible(),true);
+    assert.equal(await exams.getByText('دروس بدون تاریخ امتحان مشخص:',{exact:true}).isVisible(),true);
+    assert.equal(await exams.getByText(pending.name,{exact:true}).count(),0);
+    await queuePage.keyboard.press('Enter');
+    assert.equal(await examReview.isVisible(),false);
     const savedWeek=await api(first.token,planPath);
     assert.deepEqual(planChoices(savedWeek),planChoices(reorderedPlan));
     assert.equal(savedWeek.journeyStep,5);
