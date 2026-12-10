@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../utils/api';
+import { createPlanOperationId, planMutationOutcome, planVersionOptions, readPlanVersion, receiptObservation, type PendingPlanOperation } from '../utils/student-plan-version';
 import { CourseEligibilityResult, CourseRecommendation, StudentAcademicProfile, AcademicLimitInfo } from '../types';
 
 import { AcademicProfileModal } from './AcademicProfileModal';
@@ -31,7 +32,7 @@ import { StudentHelpCenter } from './StudentHelpCenter';
 import { ImportOfferingsModal } from './ImportOfferingsModal';
 import { OfferingsList } from './OfferingsList';
 import { RecommendationsPanel } from './RecommendationsPanel';
-import { SchedulePlanner } from './SchedulePlanner';
+import { SchedulePlanner, type PlannerView } from './SchedulePlanner';
 import { FluidWeekTimetable } from './FluidWeekTimetable';
 import { ExamCalendar } from './ExamCalendar';
 import { DemandWorkspace } from './DemandWorkspace';
@@ -89,6 +90,10 @@ export const StudentDashboard: React.FC = () => {
   const [wishlistCourseIds, setWishlistCourseIds] = useState<string[]>([]);
   const [journeyStep, setJourneyStep] = useState(0);
   const [registrationStage, setRegistrationStage] = useState<'courses' | 'preferences'>('courses');
+  // The planner can unmount while reloading. Own its view at the verified
+  // account/term boundary so an uncertain write does not reset the exam tab.
+  const [plannerView, setPlannerView] = useState<PlannerView>('timetable');
+  const plannerViewOwnerRef = useRef<{ userId: string; termId: string } | null>(null);
   const [journeyReady, setJourneyReady] = useState(false);
   const [journeyBusy, setJourneyBusy] = useState(false);
 
@@ -110,6 +115,19 @@ export const StudentDashboard: React.FC = () => {
   const planSaving = journeyBusy || planStatus === 'saving';
   const planWritesBlocked = planSaving || loading || refreshingPlanAnalysis || Boolean(loadError);
   const planMutationRef = useRef(false);
+  const planVersionRef = useRef<string | null>(null);
+  const planScopeRef = useRef<{ userId: string; termId: string } | null>(null);
+  const pendingReceiptRef = useRef<PendingPlanOperation | null>(null);
+  const [receiptNotice, setReceiptNotice] = useState<string | null>(null);
+  const rememberUnconfirmedOperation = (operation: PendingPlanOperation | null) => {
+    pendingReceiptRef.current = operation;
+    setReceiptNotice(null);
+  };
+  const makePlanOperation = (version: string | null): PendingPlanOperation | null => {
+    const operationId = createPlanOperationId(version);
+    const scope = planScopeRef.current;
+    return operationId && scope && scope.userId === user?.id ? { ...scope, operationId } : null;
+  };
   const registrationStageOwnerRef = useRef<string | null>(null);
   const evaluationVersionRef = useRef(0);
   const evaluationScopeRef = useRef<StudentEvaluationScope | null>(null);
@@ -290,9 +308,13 @@ export const StudentDashboard: React.FC = () => {
     }
     // Guided progress is stored on the same plan as selected groups and priorities.
     planMutationRef.current = true;
+    const expectedPlanVersion = planVersionRef.current;
+    const operation = makePlanOperation(expectedPlanVersion);
+    setReceiptNotice(null);
     const unconfirmed = () => {
       if (version !== evaluationVersionRef.current) return;
       retryPlanAnalysisRef.current = null;
+      rememberUnconfirmedOperation(operation);
       setLoadError('نتیجهٔ ثبت مرحله تأیید نشد. مرحلهٔ ذخیره‌شده را دوباره دریافت کنید؛ درخواست ثبت تکرار نمی‌شود.');
     };
     setJourneyBusy(true);
@@ -300,10 +322,12 @@ export const StudentDashboard: React.FC = () => {
     setPlanError(null);
     try {
       const res = await apiRequest<{ step: number }>('/api/student/journey', {
-        method: 'PUT', body: JSON.stringify({ step: next }),
+        method: 'PUT', body: JSON.stringify({ step: next }), ...planVersionOptions(expectedPlanVersion, operation?.operationId ?? null),
       });
       if (version !== evaluationVersionRef.current) return;
       if (!res.success || res.data?.step !== next) { unconfirmed(); return; }
+      if (planMutationOutcome(res, expectedPlanVersion) !== 'accepted') { unconfirmed(); return; }
+      planVersionRef.current = readPlanVersion(res.planVersion);
       setJourneyStep(next);
       if (next >= 4) setRegistrationStage(destinationStage);
       // Commit the confirmed step, but do not override newer navigation.
@@ -333,8 +357,8 @@ export const StudentDashboard: React.FC = () => {
   const saveWishlist = async (ids: string[]): Promise<boolean> => {
     // Both wishlist surfaces edit the same saved plan. A local child lock
     // disappears when navigating away, so serialize at the dashboard boundary.
-    const saved = await runPlanMutation(() => apiRequest('/api/student/wishlist', {
-      method: 'PUT', body: JSON.stringify({ courseIds: ids }),
+    const saved = await runPlanMutation(operationId => apiRequest('/api/student/wishlist', {
+      method: 'PUT', body: JSON.stringify({ courseIds: ids }), ...planVersionOptions(planVersionRef.current, operationId),
     }));
     if (saved) setWishlistCourseIds(ids);
     return saved;
@@ -350,6 +374,12 @@ export const StudentDashboard: React.FC = () => {
 
   const fetchDashboardData = async () => {
     const version = ++evaluationVersionRef.current;
+    planVersionRef.current = null;
+    planScopeRef.current = null;
+    setReceiptNotice(null);
+    if (pendingReceiptRef.current?.userId !== user?.id) pendingReceiptRef.current = null;
+    setPlanError(null);
+    setPlanStatus('idle');
     pendingPlanAnalysisRef.current = null;
     retryPlanAnalysisRef.current = null;
     evaluationScopeRef.current = null;
@@ -423,6 +453,33 @@ export const StudentDashboard: React.FC = () => {
           ? profileRes.error || 'پرونده تحصیلی دریافت نشد؛ پیش‌نمایش موقتاً خالی است.'
           : planRes.error || 'برنامه ذخیره‌شده دریافت نشد؛ اطلاعات حساب حذف نشده‌اند. دوباره تلاش کنید.');
         return;
+      }
+      planVersionRef.current = readPlanVersion(planRes.planVersion);
+      if (planRes.planVersion !== undefined && planVersionRef.current === null) {
+        setLoadError('نسخهٔ برنامه قابل تأیید نیست؛ اطلاعات را دوباره دریافت کنید.');
+        return;
+      }
+      const verifiedPlanScope = { userId: profileRes.data.profile.userId, termId: savedTermId };
+      const previousPlannerOwner = plannerViewOwnerRef.current;
+      if (!previousPlannerOwner || previousPlannerOwner.userId !== verifiedPlanScope.userId ||
+          previousPlannerOwner.termId !== verifiedPlanScope.termId) {
+        setPlannerView('timetable');
+        plannerViewOwnerRef.current = verifiedPlanScope;
+      }
+      planScopeRef.current = verifiedPlanScope;
+      const pending = pendingReceiptRef.current;
+      if (pending && pending.userId === user?.id && pending.termId === savedTermId) {
+        const observed = await apiRequest('/api/student/plan/receipts/' + pending.operationId);
+        if (version !== evaluationVersionRef.current) return;
+        const observation = observed.success ? receiptObservation(observed.data, pending) : 'unavailable';
+        setReceiptNotice(observation === 'observed'
+          ? 'رسید عملیات قبلی در داده‌های فعلی سرور مشاهده شد؛ وضعیت فعلی برنامه را بررسی کنید.'
+          : observation === 'missing'
+            ? 'رسید عملیات قبلی پیدا نشد؛ این به معنی ثبت‌نشدن قطعی نیست. برنامه فعلی را بررسی کنید.'
+            : 'رسید عملیات قبلی قابل بررسی نبود؛ درخواست تکرار نشده است.');
+        if (observation !== 'unavailable') pendingReceiptRef.current = null;
+      } else if (pending) {
+        pendingReceiptRef.current = null;
       }
       setProfile(profileRes.data.profile);
       const chosenIds = Array.isArray(planRes.data.wishlistCourseIds) ? planRes.data.wishlistCourseIds : [];
@@ -530,7 +587,7 @@ export const StudentDashboard: React.FC = () => {
   // and after the last open survey closes. The workspace owns access checks.
 
   // Serialize plan writes: simultaneous controls must never overwrite a newer plan.
-  const runPlanMutation = async (request: () => Promise<{ success: boolean; error?: string }>) => {
+  const runPlanMutation = async (request: (operationId: string | null) => Promise<{ success: boolean; error?: string; code?: string; planVersion?: string }>) => {
     if (pendingPlanAnalysisRef.current !== null) return false;
     if (loading || loadError) {
       setPlanError('برنامه هنوز به‌طور معتبر بارگذاری نشده است. ابتدا دریافت دوباره اطلاعات را انجام دهید.');
@@ -541,19 +598,37 @@ export const StudentDashboard: React.FC = () => {
       return false;
     }
     planMutationRef.current = true;
+    const expectedPlanVersion = planVersionRef.current;
+    const operation = makePlanOperation(expectedPlanVersion);
+    setReceiptNotice(null);
+    const evaluationVersion = evaluationVersionRef.current;
+    const requireReload = () => {
+      rememberUnconfirmedOperation(operation);
+      retryPlanAnalysisRef.current = null;
+      const message = 'وضعیت نهایی برنامه قابل تأیید نیست یا در نشست دیگری تغییر کرده است؛ اطلاعات را دوباره دریافت کنید. درخواست به‌صورت خودکار تکرار نمی‌شود.';
+      setLoadError(message);
+      setPlanError(message);
+      setPlanStatus('error');
+    };
     setPlanStatus('saving');
     setPlanError(null);
     try {
-      const response = await request();
+      const response = await request(operation?.operationId ?? null);
+      if (evaluationVersion !== evaluationVersionRef.current) return false;
+      const outcome = planMutationOutcome(response, expectedPlanVersion);
+      if (outcome === 'reload') { requireReload(); return false; }
       if (!response.success) {
         setPlanStatus('error');
         setPlanError(response.error || 'تغییر برنامه ذخیره نشد. برنامه قبلی حفظ شده است.');
         return false;
       }
+      planVersionRef.current = readPlanVersion(response.planVersion);
       setPlanError(null);
       setPlanStatus('saved');
       return true;
     } catch {
+      if (evaluationVersion !== evaluationVersionRef.current) return false;
+      if (expectedPlanVersion !== null) { requireReload(); return false; }
       setPlanStatus('error');
       setPlanError('ارتباط هنگام ذخیره‌سازی برقرار نشد. برنامه قبلی حفظ شده است.');
       return false;
@@ -567,8 +642,8 @@ export const StudentDashboard: React.FC = () => {
     selectedOfferingIds?: string[];
     coursePriorities?: string[];
     offeringPriorities?: Record<string, string[]>;
-  }) => runPlanMutation(() => apiRequest('/api/student/plan', {
-    method: 'PUT', body: JSON.stringify(changes),
+  }) => runPlanMutation(operationId => apiRequest('/api/student/plan', {
+    method: 'PUT', body: JSON.stringify(changes), ...planVersionOptions(planVersionRef.current, operationId),
   }));
 
   // The visible queue omits courses without a primary; keep their priorities.
@@ -733,7 +808,7 @@ export const StudentDashboard: React.FC = () => {
     // render an offering the API may reject.
     let acceptedSelectedIds = newSelected;
     let acceptedPriorities: Record<string, string[]> | undefined;
-    const saved = await runPlanMutation(async () => {
+    const saved = await runPlanMutation(async operationId => {
       const response = await apiRequest<{
         selectedOfferingIds?: string[];
         plan?: { offeringPriorities?: Record<string, string[]> };
@@ -741,8 +816,12 @@ export const StudentDashboard: React.FC = () => {
       }>('/api/student/plan/select', {
         method: 'POST',
         body: JSON.stringify({ offeringId, action: isAdding ? 'add' : 'remove' }),
+        ...planVersionOptions(planVersionRef.current, operationId),
       });
       if (response.success) {
+        if (planVersionRef.current !== null && !Array.isArray(response.data?.selectedOfferingIds)) {
+          return { success: false, code: 'PLAN_WRITE_UNCONFIRMED' };
+        }
         if (Array.isArray(response.data?.selectedOfferingIds)) {
           acceptedSelectedIds = response.data.selectedOfferingIds;
         }
@@ -1080,7 +1159,7 @@ export const StudentDashboard: React.FC = () => {
             : <CheckCircle2 aria-hidden={true} className="h-4 w-4 text-slate-400" />}
           {planStatus === 'saving' ? 'در حال ذخیره تغییرات…'
             : planStatus === 'saved' ? 'تغییرات برنامه ثبت شد.'
-            : planStatus === 'error' ? 'برنامه ذخیره نشد.'
+            : planStatus === 'error' ? (loadError ? 'تأیید ذخیره ممکن نشد.' : 'برنامه ذخیره نشد.')
             : 'برای ثبت تغییرات از بخش برنامه‌ریز استفاده کنید.'}
         </span>}
         {refreshingPlanAnalysis && <span role="status">در حال به‌روزرسانی تحلیل برنامه…</span>}
@@ -1100,6 +1179,13 @@ export const StudentDashboard: React.FC = () => {
               دریافت دوباره اطلاعات
             </button>
           )}
+        </div>
+      )}
+
+      {receiptNotice && !loading && !loadError && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
+          <AlertCircle aria-hidden={true} className="h-5 w-5 shrink-0" />
+          <span>{receiptNotice}</span>
         </div>
       )}
 
@@ -1171,6 +1257,8 @@ export const StudentDashboard: React.FC = () => {
                 onClearSchedule={handleClearSchedule}
                 planBusy={planWritesBlocked}
                 hidePriorityTab={true}
+                plannerView={plannerView}
+                onPlannerViewChange={setPlannerView}
                 profile={profile}
                 currentTerm={currentTerm}
                 academicLimits={academicLimits}
@@ -1275,6 +1363,12 @@ export const StudentDashboard: React.FC = () => {
             {planStatus === 'error' && planError && (
               <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{planError}</p>
             )}
+            {loadError && (
+              <button type="button" className="mb-3 min-h-11 w-full rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-sm font-bold text-sky-900 focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100"
+                onClick={() => { setClearConfirmOpen(false); void fetchDashboardData(); }}>
+                دریافت دوباره اطلاعات
+              </button>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <button ref={clearCancelRef} type="button" disabled={planStatus === 'saving'}
                 onClick={() => setClearConfirmOpen(false)}
@@ -1316,6 +1410,12 @@ export const StudentDashboard: React.FC = () => {
             {planStatus === 'error' && planError && (
               <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{planError}</p>
             )}
+            {loadError && (
+              <button type="button" className="mb-3 min-h-11 w-full rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-sm font-bold text-sky-900 focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100"
+                onClick={() => { setConflictWarning(null); void fetchDashboardData(); }}>
+                دریافت دوباره اطلاعات
+              </button>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <button type="button" ref={conflictCancelRef} disabled={planStatus === 'saving'}
                 onClick={() => setConflictWarning(null)}
@@ -1323,7 +1423,7 @@ export const StudentDashboard: React.FC = () => {
               >
                 انصراف
               </button>
-              <button type="button" disabled={planStatus === 'saving'}
+              <button type="button" disabled={planWritesBlocked}
                 onClick={() => void confirmToggleScheduleOffering(conflictWarning.offeringId)}
                 className="min-h-11 min-w-0 rounded-xl bg-amber-600 px-3 py-2 text-xs font-extrabold leading-6 text-white shadow-lg shadow-amber-500/20 transition-colors hover:bg-amber-700 focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 sm:text-sm"
               >
