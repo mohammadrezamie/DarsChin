@@ -14,6 +14,13 @@ on:
       - server/db/student-plan-repository.ts
       - server/utils/student-wishlist.ts
       - server/utils/student-term.ts
+      - server/utils/academic-limits.ts
+      - server/utils/student-evaluation.ts
+      - server/routes/eligibility.ts
+      - src/domain/eligibility-engine.ts
+      - src/domain/recommendation-engine.ts
+      - src/domain/course-demand.ts
+      - src/utils/academic.ts
       - src/domain/student-curriculum.ts
       - scripts/research-relational-compare.py
       - scripts/research-relational-concurrency.py
@@ -79,7 +86,7 @@ jobs:
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-write-gateway.py
       - name: Install isolated Node PostgreSQL research driver
         run: |
-          npm install --prefix "$RUNNER_TEMP/plan-node-driver" --no-save --ignore-scripts --no-audit --no-fund pg@8.16.3
+          npm install --prefix "$RUNNER_TEMP/plan-node-driver" --no-save --ignore-scripts --no-audit --no-fund pg@8.16.3 tsx@4.23.12
       - name: Verify actual TypeScript repository against PostgreSQL
         env:
           DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
@@ -95,7 +102,7 @@ jobs:
       - name: Verify scoped SQL academic read model and measure unrelated catalogue load
         env:
           DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
-        run: node --experimental-strip-types --test scripts/research/academic-read-probe.mjs
+        run: '"$RUNNER_TEMP/plan-node-driver/node_modules/.bin/tsx" --test scripts/research/academic-read-probe.mjs'
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres
