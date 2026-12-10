@@ -18,7 +18,7 @@ function fixture(){
     courseOfferings:[{id:'main',courseId:'course',termId:'term',campusId:'camp'},{id:'fallback',courseId:'fallback-course',termId:'term',campusId:'camp'}],
     studentProfiles:[{userId:'synthetic-user',universityId:'u',provinceId:'province',campusId:'camp',degreeLevelId:'level',majorId:'major',entryYearId:'entry',currentTermId:'term'}],
     studentPassedCourses:[{id:'past',userId:'synthetic-user',courseId:'history',termId:'historic'}],
-    studentPlans:[{id:'plan',userId:'synthetic-user',termId:'term',selectedOfferingIds:['main'],wishlistCourseIds:['interest'],coursePriorities:{priority:1},offeringPriorities:{'fallback-course':['fallback']}}],
+    studentPlans:[{id:'plan',userId:'synthetic-user',termId:'term',updatedAt:'2026-01-01T00:00:00.000Z',selectedOfferingIds:['main'],wishlistCourseIds:['interest'],coursePriorities:{priority:1},offeringPriorities:{'fallback-course':['fallback']}}],
     demandSurveys:[{id:'survey',majorId:'major',targetTermId:'term',courseIds:['course']}],
     demandResponses:[{id:'response',surveyId:'survey',userId:'synthetic-user',courseIds:['response-only'],snapshot:{campusId:'other',majorId:'major',entryYearId:'entry'}}],
     studentPlanReceipts:[{userId:'synthetic-user',termId:'term',operationId:'a'.repeat(32),requestHash:'b'.repeat(64),planVersion:'c'.repeat(64)}],
@@ -90,6 +90,23 @@ describe('catalogue restore and private migration preflight',()=>{
     expect(report.readyForFurtherReview).toBe(false);
     expect(report.issueCounts).toMatchObject({DUPLICATE_IDENTITY:2,DUPLICATE_PLAN_SCOPE:1,COLLECTION_SHAPE:1,UNCLASSIFIED_FIELD:1});
     expect(JSON.stringify(report)).not.toMatch(/PRIVATE_|synthetic-user|duplicate-scope/);
+  });
+  it('flags baseline catalogue, import and support relationships without inventing repairs',()=>{
+    const source=fixture();
+    source.curricula[0].universityId='missing-university';
+    source.courseOfferings[0].courseId='missing-course';
+    source.importRecords.push({id:'synthetic-import',batchId:'missing-batch'} as DatabaseSchema['importRecords'][number]);
+    source.supportMessages.push({id:'synthetic-message',ticketId:'missing-ticket',senderId:'synthetic-user'} as DatabaseSchema['supportMessages'][number]);
+    const report=inspectMigrationSnapshot(source);
+    expect(report.issueCounts.BASE_REFERENCE).toBe(4);
+    expect(report.issueCounts.CHART_SCOPE).toBe(1);
+    expect(report.readyForFurtherReview).toBe(false);
+    expect(JSON.stringify(report)).not.toContain('missing-');
+  });
+  it('checks complete plan payload shapes rather than normalizing corrupt values',()=>{
+    const source=fixture();
+    Object.assign(source.studentPlans![0],{updatedAt:'bad',journeyStep:7,coursePriorities:{priority:'bad'},wishlistCourseIds:null});
+    expect(inspectMigrationSnapshot(source).issueCounts.PLAN_SHAPE).toBe(1);
   });
   it('does not silently treat an orphaned or malformed receipt as migration-ready',()=>{
     const source=fixture();

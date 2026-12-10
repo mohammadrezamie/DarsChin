@@ -193,9 +193,51 @@ export function inspectMigrationSnapshot(input:unknown){
     else collectionCounts[name]=1;
   }
   for(const name of Object.keys(snapshot))if(!Object.hasOwn(SNAPSHOT_INVENTORY,name))add(issues,'UNCLASSIFIED_FIELD',[name]);
+  // Strict baseline links for the offline review, independently of the
+  // differential restore guard. No guessing at historical missing fields.
+  const indexes=new Map<Collection,Map<string,Row>>();
+  const get=(name:Collection)=>{let v=indexes.get(name);if(!v){v=mapRows(snapshot,name);indexes.set(name,v);}return v;};
+  const reference=(row:Row,source:Collection,field:string,target:Collection,optional=false)=>{
+    const value=row[field];
+    if(optional&&(value===undefined||value===null||value===''))return;
+    if(!id(value)||!get(target).has(value))add(issues,'BASE_REFERENCE',[source,row.id??row.userId,field,value??null]);
+  };
+  const links:Partial<Record<Collection,readonly [string,Collection,boolean?][]>>={
+    campuses:[['universityId','universities']],
+    majors:[['degreeLevelId','degreeLevels']],
+    tracks:[['majorId','majors']],
+    curricula:[['universityId','universities'],['campusId','campuses'],['degreeLevelId','degreeLevels'],['majorId','majors'],['entryYearId','entryYears']],
+    curriculumCourses:[['curriculumId','curricula'],['courseId','courses'],['trackId','tracks',true]],
+    academicRules:[['curriculumId','curricula'],['targetCourseId','courses'],['trackId','tracks',true]],
+    courseOfferings:[['courseId','courses'],['termId','academicTerms'],['campusId','campuses']],
+    studentProfiles:[['universityId','universities'],['campusId','campuses'],['degreeLevelId','degreeLevels'],['majorId','majors'],['entryYearId','entryYears'],['currentTermId','academicTerms',true],['selectedTrackId','tracks',true]],
+    demandSurveys:[['targetTermId','academicTerms'],['majorId','majors'],['curriculumId','curricula',true]],
+    importBatches:[['userId','users'],['termId','academicTerms']],
+    importRecords:[['batchId','importBatches'],['matchedCourseId','courses',true]],
+    supportTickets:[['userId','users']],
+    supportMessages:[['ticketId','supportTickets'],['senderId','users']],
+  };
+  for(const [name,fields] of Object.entries(links)){
+    for(const row of entries(snapshot[name]))for(const [field,target,optional] of fields)
+      reference(row,name as Collection,field,target,optional);
+  }
+  for(const chart of entries(snapshot.curricula)){
+    const campus=id(chart.campusId)?get('campuses').get(chart.campusId):undefined;
+    const major=id(chart.majorId)?get('majors').get(chart.majorId):undefined;
+    if(campus&&campus.universityId!==chart.universityId)add(issues,'CHART_SCOPE',[chart.id,'university']);
+    if(major&&major.degreeLevelId!==chart.degreeLevelId)add(issues,'CHART_SCOPE',[chart.id,'level']);
+  }
   const planScopes=new Set<string>();
   for(const plan of entries(snapshot.studentPlans)){
-    if(!id(plan.userId)||!id(plan.termId)||!Array.isArray(plan.selectedOfferingIds))add(issues,'PLAN_SHAPE',[plan.id]);
+    const validIds=(v:unknown)=>Array.isArray(v)&&v.every(id);
+    const cp=plan.coursePriorities,op=plan.offeringPriorities;
+    if(!id(plan.userId)||!id(plan.termId)||!validIds(plan.selectedOfferingIds)||
+      typeof plan.updatedAt!=='string'||!Number.isFinite(Date.parse(plan.updatedAt))||
+      (plan.wishlistCourseIds!==undefined&&!validIds(plan.wishlistCourseIds))||
+      (cp!==undefined&&!validIds(cp)&&!(isRecord(cp)&&Object.values(cp).every(v=>typeof v==='number'&&Number.isFinite(v))))||
+      (op!==undefined&&!(isRecord(op)&&Object.values(op).every(validIds)))||
+      (plan.journeyStep!==undefined&&!(typeof plan.journeyStep==='number'&&Number.isInteger(plan.journeyStep)&&plan.journeyStep>=0&&plan.journeyStep<=6)))
+      add(issues,'PLAN_SHAPE',[plan.id]);
     const scope=key([plan.userId,plan.termId]);
     if(planScopes.has(scope))add(issues,'DUPLICATE_PLAN_SCOPE',[scope]);else planScopes.add(scope);
   }
