@@ -20,6 +20,12 @@ on:
       - src/domain/eligibility-engine.ts
       - src/domain/recommendation-engine.ts
       - src/domain/course-demand.ts
+      - src/domain/demand-report.ts
+      - src/domain/demand-report-scope.ts
+      - src/domain/demand-aggregate.ts
+      - src/domain/demand-dependency.ts
+      - src/domain/demand-form.ts
+      - server/routes/demand.ts
       - src/utils/academic.ts
       - src/domain/student-curriculum.ts
       - scripts/research-relational-compare.py
@@ -103,6 +109,10 @@ jobs:
         env:
           DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
         run: '"$RUNNER_TEMP/plan-node-driver/node_modules/.bin/tsx" --test scripts/research/academic-read-probe.mjs'
+      - name: Verify scoped SQL demand reports, aggregate parity and unrelated response load
+        env:
+          DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
+        run: '"$RUNNER_TEMP/plan-node-driver/node_modules/.bin/tsx" --test scripts/research/demand-read-probe.mjs'
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres

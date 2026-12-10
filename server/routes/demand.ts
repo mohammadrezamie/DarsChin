@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, isRootOwner, type AuthenticatedRequest } from '../middleware/auth';
-import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, summarizeDemand, validDemandWindow } from '../../src/domain/course-demand';
-import { demandDependencyReport } from '../../src/domain/demand-dependency';
+import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, validDemandWindow } from '../../src/domain/course-demand';
+import { buildDemandReport } from '../../src/domain/demand-report';
 import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
 import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts, demandSurveyMatchesStudent, demandResponseMatchesBinding } from '../../src/domain/demand-cohort-charts';
@@ -489,8 +489,7 @@ demandRouter.get('/surveys/:id/report', (req: AuthenticatedRequest, res) => {
   const survey = getSurvey(req.params.id);
   if (!survey) return failure(res, 404, 'نیازسنجی یافت نشد.');
   if (!mayManageDemand(req, survey)) return failure(res, 403, 'گزارش این رشته در دسترسی شما نیست.');
-  return res.json({ success: true, data: {...summarizeDemand(survey, db.demandResponses),
-    dependency:demandDependencyReport(survey,db.curricula,db.curriculumCourses,db.academicRules,db.tracks)} });
+  return res.json({ success: true, data: buildDemandReport(survey,db) });
 });
 
 // All selected forms must independently pass authorization before any aggregation.

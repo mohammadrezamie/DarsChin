@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { db } from '../server/db/database';
+import * as academicLimits from '../server/utils/academic-limits';
 import { eligibilityRouter } from '../server/routes/eligibility';
 import { generateToken } from '../server/middleware/auth';
 
@@ -64,13 +65,15 @@ describe('private student evaluation response hardening', () => {
 
   it('never leaks filesystem paths or internal exception details in HTTP 500', async () => {
     const privateMarker = 'SYNTHETIC_SECRET_MARKER:/private/runtime/darschyn-db.json';
-    const spy = vi.spyOn(db, 'calculateStudentAcademicLimits').mockImplementationOnce(() => {
+    const spy = vi.spyOn(academicLimits, 'calculateAcademicLimits').mockImplementationOnce(() => {
       throw new Error(privateMarker);
     });
     try {
       const res = await request(app).post('/api/eligibility/evaluate')
         .set('Authorization', auth).send({ plannedCourseIds: [] });
+      expect(spy).toHaveBeenCalledTimes(1);
       expect(res.status).toBe(500);
+      expect(res.headers['cache-control']).toBe('no-store');
       expect(res.body).toMatchObject({
         success: false,
         error: 'ارزیابی دروس با خطای داخلی مواجه شد.',

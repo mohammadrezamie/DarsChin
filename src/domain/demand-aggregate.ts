@@ -1,5 +1,5 @@
-import type {DemandSurvey,DemandResponse} from '../types';
-import {reportableDemandResponses} from './demand-report-scope';
+import type {DemandSurvey} from '../types';
+import {reportableDemandResponses,type DemandReportResponse} from './demand-report-scope';
 
 export const DEMAND_AGGREGATE_MAX=20;
 export function sameDemandTermScope(a:DemandSurvey,b:DemandSurvey){
@@ -23,8 +23,8 @@ export function validAggregateSelection(anchor:DemandSurvey,surveys:readonly Dem
 /** Unique accounts, not student-entered numbers. Each form keeps only its latest
  * effective response; requested courses are the union across selected forms.
  * A person whose historical cohort differs across forms is not reassigned. */
-export function aggregateDemand(surveys:readonly DemandSurvey[],responses:readonly DemandResponse[]){
-  const latest=new Map<string,Map<string,DemandResponse>>();
+export function aggregateDemand(surveys:readonly DemandSurvey[],responses:readonly DemandReportResponse[]){
+  const latest=new Map<string,Map<string,DemandReportResponse>>();
   for(const s of surveys)for(const r of reportableDemandResponses(s,responses)){
     if(!r.userId)continue;
     let users=latest.get(s.id);if(!users){users=new Map();latest.set(s.id,users);}
