@@ -6,6 +6,19 @@ DarsChin is a Persian-first product with a demo still under development. The `ma
 
 Read the [repository agent guide](../AGENTS.md), [owner decision log](OWNER_DECISIONS_FA.md), [GitHub publication policy](GITHUB_PUBLICATION_LANGUAGE.md), and [security charter](PERMANENT_SECURITY_POLICY_FA.md). Record each new owner decision with its date, stable identifier, actual status, priority, dependencies and related PR or issue, even if implementation is deferred. A plan in chat or on an unmerged branch is not a decision recorded on `main`.
 
+## Cohesive development batches
+
+**Mandatory owner decision OWN-BATCH-DEVELOPMENT-20261210 (December 10, 2026).** The unit of normal development is a substantial, reviewable milestone, not an individual tiny edit. This changes the cadence of validation, not its rigor.
+
+1. Inspect current main, open PRs, Graphify, and the prioritized backlog. Choose a coherent end-to-end milestone with observable acceptance criteria and an explicit rollback boundary.
+2. Implement all related changes within that boundary, including the relevant UI, domain/backend integration, negative and regression tests, and documentation. Write tests during implementation; use targeted local checks or isolated probes where they materially reduce risk.
+3. Review the complete candidate for correctness, privacy, security, accessibility, academic-rule preservation, compatibility and unrelated changes. Prefer a single candidate push over a sequence of tiny pushes that repeatedly trigger comprehensive CI. Use short-lived milestone branches, not one branch per trivial edit.
+4. Execute the full relevant gates against the completed candidate's exact SHA; parallelize independent suites (types, unit/integration, build, API, browser, security, persistence or performance where relevant). Inspect actual results. Do not cancel useful in-flight checks just to push another small change.
+5. On failure, identify root causes, group coherent corrections and run the necessary exact-head gates again. Do not omit, relax or fabricate tests. Merge only with required evidence and approvals; production deployment remains separately authorized.
+6. Report the meaningful delivered capability, changed areas, measured results, remaining risks and merge/deployment status. When a small isolated urgent security/data-integrity fix, release blocker or CI repair is necessary, record the reason.
+
+A substantial batch is measured by coherent user or architectural value, not line count. Keep unrelated work separate and changes reversible. This supersedes historical per-edit full verification or small-PR cadence only where inconsistent; the security charter and quality-first requirements are unchanged.
+
 ## Local setup and verification
 
 Use Node.js 22 or newer and Bun. Bun is the package manager of record and `bun.lock` is the authoritative lockfile:
@@ -35,7 +48,7 @@ Acceptance means the entire gate succeeded on the exact SHA. Do not claim a resu
 
 ## Pull request checklist
 
-- [ ] Document the goal, observable behavior, scope and owner decision ID.
+- [ ] Document the coherent milestone, observable behavior, scope, owner decision ID, and any justified narrow-batch exception.
 - [ ] If the meaning of an academic rule changed, record explicit owner approval. Do not guess general-education rules or official requirements.
 - [ ] Check the diff for private information, secrets, ZIP archives, accidental files and unrelated changes.
 - [ ] Record actual TypeScript, Vitest, build and API results for the exact revision.

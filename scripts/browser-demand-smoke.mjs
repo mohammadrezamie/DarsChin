@@ -3272,6 +3272,16 @@ try{
     assert.deepEqual(weeklyWrites,[[journeyPath,{step:6}]]);
     assert.deepEqual(planChoices(await api(first.token,planPath)),planChoices(reorderedPlan));
     assert.deepEqual(await order(),[independent.name,corequisite.name,dependent.name]);
+    const quickCopyState=queue.locator('#registration-queue-copy-state');
+    assert.equal(await quickCopyState.getAttribute('data-copy-state'),'ready');
+    assert.equal(await next.getAttribute('aria-describedby'),'registration-queue-copy-state');
+    const queueSort=queue.getByRole('button',{name:'چیدمان',exact:true});
+    await queueSort.click();
+    assert.equal(await next.isDisabled(),true);
+    assert.equal(await quickCopyState.getAttribute('data-copy-state'),'sorting');
+    await queue.getByRole('button',{name:'اتمام چیدمان',exact:true}).click();
+    assert.equal(await next.isEnabled(),true);
+    assert.equal(await quickCopyState.getAttribute('data-copy-state'),'ready');
     const confirmedWeek=stepper.getByRole('button',{name:'بازبینی جدول هفتگی',exact:true});
     assert.equal(await confirmedWeek.isVisible(),true,'The final queue should provide its own read-only timetable review');
     await confirmedWeek.focus();
@@ -3290,6 +3300,7 @@ try{
     await queuePage.keyboard.press('Enter');
     await ready();
     await queuePage.waitForFunction(()=>document.activeElement?.id==='registration-queue-list');
+    assert.equal(await quickCopyState.getAttribute('data-copy-state'),'ready');
     assert.equal(new URL(queuePage.url()).searchParams.has('review'),false);
     assert.deepEqual(await order(),[independent.name,corequisite.name,dependent.name]);
     await queuePage.goBack();

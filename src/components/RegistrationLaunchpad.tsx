@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { AlertTriangle, ArrowDown, ArrowUp, Check, CheckCheck, ClipboardCopy, LockKeyhole, RefreshCw, Zap } from 'lucide-react';
 import type { AcademicRule, CourseEligibilityResult, StudentAcademicProfile, StudentPassedCourse } from '../types';
 import { apiRequest } from '../utils/api';
-import { buildRegistrationQueue } from '../domain/registration-queue';
+import { buildRegistrationQueue, registrationQueueCopyState } from '../domain/registration-queue';
 import { activeRegistrationOfferingIds, canPrioritizeOffering } from '../domain/student-flow-stage';
 import type { RegistrationStep } from '../domain/registration-queue';
 import { completedRegistrationCourseIds, parseStoredRegistrationTokens, pruneRegistrationTokens, registrationProgressToken } from '../domain/registration-progress';
@@ -26,6 +26,18 @@ interface Props {
   onEditPriorities: () => void;
   onReorderCourses: (orderedCourseIds: string[]) => void | boolean | Promise<void | boolean>;
 }
+
+const queueCopyMessage: Record<ReturnType<typeof registrationQueueCopyState>, string> = {
+  saving: 'تا پایان ذخیرهٔ برنامه، کپی سریع غیرفعال است.',
+  empty: 'برای تشکیل صف، اول گروه درس‌ها را در برنامه مشخص کن.',
+  sorting: 'برای کپی سریع، ابتدا چیدمان را تمام کن.',
+  checking: 'در حال بررسی امکان کپی سریع…',
+  marked: 'همهٔ گروه‌های این صف در همین مرورگر علامت خورده‌اند؛ ثبت را در معیار بررسی کن.',
+  manual: 'فعلاً کپی سریع در دسترس نیست؛ قوانین و سوابق را دوباره بررسی کن.',
+  unavailable: 'کد آماده‌ای برای درس بعدی نیست؛ جزئیات گروه‌ها و هشدارها را ببین.',
+  ready: 'کد درس بعدی قابل کپی است؛ ثبت همچنان دستی است.',
+  'verify-catalog': 'کد درس بعدی از کاتالوگ آمده؛ پیش از ثبت، آن را در معیار تطبیق بده.',
+};
 
 export const RegistrationLaunchpad: React.FC<Props> = ({
   evaluations,selectedOfferingIds,coursePriorities,offeringPriorities = {},chosenCourseIds,planBusy = false,onSelectPrimaryOffering,profile,curriculumId,onEditPriorities,onReorderCourses,
@@ -138,6 +150,10 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   // course code. Changing a group's offering invalidates its old check mark.
   const completedCourses=completedRegistrationCourseIds(queue.steps,activeDoneTokens);
   const next=rulesReady&&progressReady?queue.steps.find(s=>s.ready&&!completedCourses.has(s.courseId)&&s.copyCode&&!s.dependencyCourseIds.some(id=>!completedCourses.has(id))):undefined;
+  const quickCopyState=registrationQueueCopyState({
+    total:queue.steps.length,marked:completedCourses.size,saving:planBusy,sorting:sortMode,
+    checking:loading||!progressReady,rulesReady,next,
+  });
   useLayoutEffect(()=>()=>{copyRequest.current++;},[academicContextKey,queue,rulesReady,sortMode,planBusy,next?.offeringId]);
   const copy=async(value:string|null,courseName:string)=>{
     const revision=++copyRequest.current;
@@ -181,11 +197,14 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
           <Zap className="h-4 w-4"/> صف ثبت و اولویت‌ها
         </h2>
         <p className="mt-0.5 text-xs leading-6 text-teal-900 dark:text-teal-300">
-          {queue.steps.length} درس · {completedCourses.size} گروه علامت‌خورده در همین مرورگر · یک لمس برای کپی
+          {queue.steps.length} درس · {completedCourses.size} گروه علامت‌خورده در همین مرورگر
+        </p>
+        <p id="registration-queue-copy-state" role="status" data-copy-state={quickCopyState} className="mt-0.5 text-xs leading-6 text-teal-900 dark:text-teal-300">
+          {queueCopyMessage[quickCopyState]}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-label="کپی کد درس بعدی" onClick={()=>void copy(next?.copyCode||null,next?.courseName||'درس بعدی')}
+        <button type="button" aria-label="کپی کد درس بعدی" aria-describedby="registration-queue-copy-state" onClick={()=>void copy(next?.copyCode||null,next?.courseName||'درس بعدی')}
           disabled={sortMode||!rulesReady||!next?.copyCode||planBusy} className="inline-flex min-h-11 items-center gap-1 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-50">
           <ClipboardCopy className="h-4 w-4"/> کپی بعدی
         </button>

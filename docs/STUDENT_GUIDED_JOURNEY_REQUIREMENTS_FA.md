@@ -92,3 +92,8 @@ When a student switches workspaces while a guided progress request is pending, a
 The guided week also offers a collapsed exam review using the same known saved primary groups. It shows published dates and times, and names groups without a known exam date. Opening or closing it changes no saved data or progress. It does not certify that the plan is conflict-free or enrolled.
 
 If saved groups share an exam date but published clocks cannot establish whether they overlap, the calendar names the affected courses and asks the student to check their times. Verified adjacent times do not show this advisory. It never asserts a conflict from a common date alone and does not change validation or queue progress.
+
+
+### Explain manual quick-copy availability alongside the confirmed queue
+
+The queue shows a read-only weekly and exam review, correctly names Me’yar, and explains whether copying the next code is available or paused. A local check mark does not certify external enrollment, and a catalog-only code is not portal-verified. A missing, demo, or academically blocked code is not promoted to a new quick-copy action. Existing eligibility, verification, saved plan, course ordering and clipboard gates are unchanged.
