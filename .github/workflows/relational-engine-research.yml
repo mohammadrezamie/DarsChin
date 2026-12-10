@@ -16,6 +16,8 @@ on:
       - server/utils/student-term.ts
       - server/utils/academic-limits.ts
       - server/utils/student-evaluation.ts
+      - server/utils/demand-response-policy.ts
+      - server/db/demand-response-storage.ts
       - server/routes/eligibility.ts
       - src/domain/eligibility-engine.ts
       - src/domain/recommendation-engine.ts
@@ -113,6 +115,10 @@ jobs:
         env:
           DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
         run: '"$RUNNER_TEMP/plan-node-driver/node_modules/.bin/tsx" --test scripts/research/demand-read-probe.mjs'
+      - name: Verify transactional SQL demand submission, concurrent conflict and rollback
+        env:
+          DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
+        run: '"$RUNNER_TEMP/plan-node-driver/node_modules/.bin/tsx" --test scripts/research/demand-write-probe.mjs'
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres
