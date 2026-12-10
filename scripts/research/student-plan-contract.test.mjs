@@ -68,3 +68,42 @@ test('invalid operation metadata fails without creating state', async () => {
   await assert.rejects(s.commit(cmd(' ')), TypeError);
   assert.equal(await s.read(), null);
 });
+
+test('legacy numeric priorities survive without collapsing into ordered arrays', async () => {
+  const s = scoped();
+  const original = { ...cmd(), plan: { ...plan(), coursePriorities: { c1: 1, c2: 2 }, offeringPriorities: { c1: ['g1', 'g2'] } } };
+  const result = await s.commit(original);
+  assert.equal(result.status, 'committed');
+  assert.deepEqual((await s.read()).plan, original.plan);
+  assert.deepEqual(await s.commit({ ...original, plan: { ...original.plan, coursePriorities: { c2: 2, c1: 1 } } }), result);
+  assert.deepEqual(await s.commit({ ...original, plan: { ...original.plan, coursePriorities: ['c1', 'c2'] } }), { status: 'operation-mismatch' });
+  assert.deepEqual(await s.commit({ ...original, plan: { ...original.plan, coursePriorities: { c1: 2, c2: 1 } } }), { status: 'operation-mismatch' });
+  assert.equal((await s.read()).revision, 1);
+});
+test('ordered courses and fallback group order are meaningful; map insertion order is not', async () => {
+  const s = scoped();
+  const original = { ...cmd(), plan: { ...plan(), coursePriorities: ['c1', 'c2'], offeringPriorities: { c1: ['g1', 'g2'], c2: ['g3'] } } };
+  const result = await s.commit(original);
+  assert.deepEqual(await s.commit({ ...original, plan: { ...original.plan, offeringPriorities: { c2: ['g3'], c1: ['g1', 'g2'] } } }), result);
+  assert.deepEqual(await s.commit({ ...original, plan: { ...original.plan, coursePriorities: ['c2', 'c1'] } }), { status: 'operation-mismatch' });
+  assert.deepEqual(await s.commit({ ...original, plan: { ...original.plan, offeringPriorities: { c1: ['g2', 'g1'], c2: ['g3'] } } }), { status: 'operation-mismatch' });
+  assert.deepEqual((await s.read()).plan, original.plan);
+});
+test('absent optional fields are not silently replaced by empty selections or a journey default', async () => {
+  const s = scoped();
+  const original = { ...cmd(), plan: { selectedOfferingIds: [] } };
+  const result = await s.commit(original);
+  assert.deepEqual((await s.read()).plan, original.plan);
+  for (const patch of [{ wishlistCourseIds: [] }, { coursePriorities: [] }, { coursePriorities: {} }, { offeringPriorities: {} }, { journeyStep: 0 }]) {
+    assert.deepEqual(await s.commit({ ...original, plan: { ...original.plan, ...patch } }), { status: 'operation-mismatch' });
+  }
+  assert.deepEqual(await s.commit(original), result);
+  assert.equal((await s.read()).revision, 1);
+});
+test('priority maps compare own keys only, including names inherited by ordinary objects', async () => {
+  const s = scoped();
+  const original = { ...cmd(), plan: { ...plan(), coursePriorities: { constructor: 1 } } };
+  assert.equal((await s.commit(original)).status, 'committed');
+  assert.deepEqual(await s.commit({ ...original, plan: { ...original.plan, coursePriorities: { toString: 1 } } }), { status: 'operation-mismatch' });
+  assert.deepEqual((await s.read()).plan, original.plan);
+});
