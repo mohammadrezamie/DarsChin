@@ -127,6 +127,8 @@ async function requestLiveApi<T>(endpoint: string, options: RequestInit): Promis
         success: false,
         error: typeof data.error === 'string' && data.error ? data.error : `خطای سرور (${response.status})`,
         ...(guardedPlanWrite && response.status === 412 ? { code: 'PLAN_VERSION_CONFLICT' }
+          : guardedPlanWrite && response.status === 409 &&
+            (data.code === 'PLAN_OPERATION_RECORDED' || data.code === 'PLAN_OPERATION_MISMATCH') ? { code: data.code }
           : guardedPlanWrite && response.status >= 500 ? uncertain() : {}),
       };
     }
