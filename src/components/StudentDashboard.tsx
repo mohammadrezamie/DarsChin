@@ -111,6 +111,7 @@ export const StudentDashboard: React.FC = () => {
   const planWritesBlocked = planSaving || loading || refreshingPlanAnalysis || Boolean(loadError);
   const planMutationRef = useRef(false);
   const registrationStageOwnerRef = useRef<string | null>(null);
+  const confirmedReviewReturn = useRef<{ keyboard: boolean; initiatingControl: Element | null } | null>(null);
   const evaluationVersionRef = useRef(0);
   const evaluationScopeRef = useRef<StudentEvaluationScope | null>(null);
   const pendingPlanAnalysisRef = useRef<number | null>(null);
@@ -215,11 +216,25 @@ export const StudentDashboard: React.FC = () => {
   }, [activeTab]);
 
   const registrationView = studentRegistrationViewFromSearch(searchParams);
-  const reviewingWeek = journeyReady && journeyStep === 5 && activeTab === 'registration' && registrationView === 'week';
+  const reviewingWeek = journeyReady && activeTab === 'registration' &&
+    ((journeyStep === 5 && registrationView === 'week') || (journeyStep === 6 && registrationView === 'confirmed-week'));
   const canEditConfirmedCourses = journeyReady && (journeyStep === 5 || journeyStep === 6);
   const editingConfirmedCourses = canEditConfirmedCourses && activeTab === 'registration' && registrationView === 'courses';
+
+  useLayoutEffect(() => {
+    const pending = confirmedReviewReturn.current;
+    if (!pending || reviewingWeek) return;
+    confirmedReviewReturn.current = null;
+    if (activeTab !== 'registration' || journeyStep !== 6 || editingConfirmedCourses) return;
+    const target = document.getElementById('registration-queue-list') ?? journeyHeadingRef.current;
+    if (pending.keyboard && (document.activeElement === document.body || document.activeElement === pending.initiatingControl)) {
+      target?.focus();
+    } else if (!pending.keyboard) {
+      target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+  }, [activeTab, editingConfirmedCourses, journeyStep, reviewingWeek]);
   const navigateWorkspace = (tab: StudentTab, replace = false, view?: StudentRegistrationView) => {
-    const review = tab === 'registration' && view === 'week' ? 'week' : null;
+    const review = tab === 'registration' && (view === 'week' || view === 'confirmed-week') ? view : null;
     const edit = tab === 'registration' && view === 'courses' ? 'courses' : null;
     setActiveTab(tab);
     if (searchParams.get('tab') !== tab || searchParams.get('review') !== review || searchParams.get('edit') !== edit) {
@@ -318,11 +333,14 @@ export const StudentDashboard: React.FC = () => {
   };
 
   const reviewWeeklyPlan = (open: boolean, restoreKeyboardFocus: boolean) => {
-    if (journeyStep !== 5 || !journeyReady || planWritesBlocked || planMutationRef.current ||
+    if ((journeyStep !== 5 && journeyStep !== 6) || !journeyReady || planWritesBlocked || planMutationRef.current ||
         (open && readyPrimaryCount === 0)) return;
-    setRegistrationStage('preferences');
-    navigateWorkspace('registration', false, open ? 'week' : undefined);
     const initiatingControl = document.activeElement;
+    const returningToQueue = journeyStep === 6 && !open;
+    if (returningToQueue) confirmedReviewReturn.current = { keyboard: restoreKeyboardFocus, initiatingControl };
+    setRegistrationStage('preferences');
+    navigateWorkspace('registration', false, open ? (journeyStep === 6 ? 'confirmed-week' : 'week') : undefined);
+    if (returningToQueue) return;
     requestAnimationFrame(() => {
       if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === initiatingControl)) {
         journeyHeadingRef.current?.focus();
@@ -995,6 +1013,7 @@ export const StudentDashboard: React.FC = () => {
           hasCurriculum={!!curriculumId} academicLimits={academicLimits} profile={profile}
           wishlistCount={wishlistCourseIds.length}
           selectedGroupCount={readyPrimaryCount} reviewingWeek={reviewingWeek} onReviewWeek={reviewWeeklyPlan}
+          canReviewConfirmedWeek={activeTab === 'registration' && !editingConfirmedCourses && registrationStage === 'preferences' && readyPrimaryCount > 0}
           headingRef={journeyHeadingRef} onOpenProfile={() => setProfileModalOpen(true)}
           onStep={(step, restoreKeyboardFocus) => void updateJourney(step, restoreKeyboardFocus)} />
       )}
