@@ -3,11 +3,14 @@ export type Field = readonly [column:string,jsonKey:string,optional?:boolean];
 type ForeignKey = readonly [columns:readonly string[],table:string,target:readonly string[]];
 export type DomainTable = Readonly<{
   collection:string; table:string; fields:readonly Field[];
+  singleton?:boolean;
   primary:readonly string[]; unique?:readonly (readonly string[])[];
   foreign?:readonly ForeignKey[];
 }>;
 const identity:Field=['id','id'];
 const idTable=(collection:string,table:string):DomainTable=>({collection,table,fields:[identity],primary:['id']});
+// Opaque legacy collections are keyed by original ordinal, not invented IDs.
+const opaque=(collection:string,table:string,singleton=false):DomainTable=>({collection,table,fields:[],primary:['ordinal'],singleton});
 const field=(column:string,jsonKey:string,optional=false):Field=>[column,jsonKey,optional];
 const fk=(column:string,table:string,target='id'):ForeignKey=>[[column],table,[target]];
 const entity=(collection:string,table:string,fields:Field[],foreign:ForeignKey[]=[],unique:readonly (readonly string[])[]=[]):DomainTable=>({collection,table,fields:[identity,...fields],primary:['id'],foreign,unique});
@@ -34,6 +37,14 @@ export const DOMAIN_TABLES:readonly DomainTable[]=[
   entity('importRecords','import_record',[field('batch_id','batchId'),field('course_id','matchedCourseId',true)],[fk('batch_id','import_batch'),fk('course_id','course')]),
   entity('supportTickets','support_ticket',[field('user_id','userId')],[fk('user_id','account')]),
   entity('supportMessages','support_message',[field('ticket_id','ticketId'),field('sender_id','senderId')],[fk('ticket_id','support_ticket'),fk('sender_id','account')]),
+  // Preserve historical opaque and transient/security data privately. No
+  // operational retention or authorization semantics are inferred here.
+  opaque('syncJobs','sync_job'),opaque('syncSnapshots','sync_snapshot'),
+  opaque('demandMultiCohortDrafts','demand_draft'),
+  idTable('bugReports','bug_report'),idTable('auditLogs','audit_log'),idTable('errorLogs','error_log'),
+  idTable('otpChallenges','otp_challenge'),idTable('captchaChallenges','captcha_challenge'),
+  opaque('smsHistory','sms_delivery'),opaque('academicSettings','academic_settings',true),
+  opaque('smsSettings','sms_settings',true),
 ] as const;
 
 export const SCHEMA='darschin_domain_research';
@@ -64,11 +75,27 @@ export function domainSchemaSql():string{
       defs.push(name+' text GENERATED ALWAYS AS ('+extracted+') STORED'+(optional?'':' NOT NULL'));
       defs.push("CHECK(jsonb_typeof(payload->'"+key+"')='string'"+(optional?" OR NOT(payload ? '"+key+"') OR payload->'"+key+"'='null'::jsonb":'')+')');
     }
+    if(spec.singleton)defs.push('CHECK(ordinal=0)');
     defs.push('PRIMARY KEY('+columns(spec.primary)+')',...(spec.unique??[]).map(u=>'UNIQUE('+columns(u)+')'),...(spec.foreign??[]).map(foreignSql));
     if(spec.table==='plan_receipt')defs.push("CHECK(operation_id ~ '^[0-9a-f]{32}$')","CHECK(request_hash ~ '^[0-9a-f]{64}$')","CHECK(plan_version ~ '^[0-9a-f]{64}$')");
     ddl.push('CREATE TABLE '+qualified(spec.table)+' ('+defs.join(',')+')');
   }
   for(const spec of LINK_TABLES)ddl.push('CREATE TABLE '+qualified(spec.table)+' (ordinal integer PRIMARY KEY CHECK(ordinal>=0),'+[...spec.definitions,...spec.foreign.map(foreignSql)].join(',')+')');
+  // Index FK lookup paths and the main scoped offering/profile queries.
+  // This is a candidate index inventory, not a measured performance claim.
+  for(const spec of [...DOMAIN_TABLES,...LINK_TABLES]){
+    const covered=new Set<string>();
+    for(const f of spec.foreign??[]){
+      const key=f[0].join(',');
+      if(covered.has(key))continue;
+      covered.add(key);
+      ddl.push('CREATE INDEX '+spec.table+'_fk_'+covered.size+' ON '+qualified(spec.table)+'('+key+')');
+    }
+  }
+  ddl.push('CREATE INDEX offering_term_campus_course ON '+qualified('offering')+'(term_id,campus_id,course_id)',
+    'CREATE INDEX profile_cohort ON '+qualified('student_profile')+'(campus_id,major_id,entry_year_id)',
+    'CREATE INDEX survey_term_major ON '+qualified('demand_survey')+'(term_id,major_id)',
+    'CREATE INDEX response_survey_account ON '+qualified('demand_response')+'(survey_id,user_id)');
   ddl.push('REVOKE ALL ON SCHEMA '+SCHEMA+' FROM PUBLIC','REVOKE ALL ON ALL TABLES IN SCHEMA '+SCHEMA+' FROM PUBLIC');
   return ddl.join(';\n')+';\n';
 }

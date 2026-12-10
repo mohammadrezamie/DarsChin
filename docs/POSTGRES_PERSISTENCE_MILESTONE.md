@@ -60,3 +60,7 @@ See [whole-snapshot transfer rehearsal](SNAPSHOT_TRANSFER_REHEARSAL.md). The iso
 ## Domain-specific relational projection
 
 See [domain-specific PostgreSQL projection rehearsal](DOMAIN_RELATIONAL_PROJECTION.md) for the first 24 dedicated entity tables and six relationship tables, with exact source parity and relational constraints. The remaining 11 collections stay in the verified envelope. No runtime activation.
+
+## Complete collection projection and restricted reads
+
+The next research candidate extends the dedicated schema to all 35 collections, independently reconstructs the unchanged baseline and tests real restricted database logins for student-plan read scope. See [domain projection](DOMAIN_RELATIONAL_PROJECTION.md#complete-collection-coverage-and-restricted-read-experiment). No production activation.
