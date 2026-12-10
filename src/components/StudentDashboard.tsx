@@ -33,6 +33,7 @@ import { OfferingsList } from './OfferingsList';
 import { RecommendationsPanel } from './RecommendationsPanel';
 import { SchedulePlanner } from './SchedulePlanner';
 import { FluidWeekTimetable } from './FluidWeekTimetable';
+import { ExamCalendar } from './ExamCalendar';
 import { DemandWorkspace } from './DemandWorkspace';
 import { CourseRegistrationFlow } from './CourseRegistrationFlow';
 import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks } from '../domain/student-flow-stage';
@@ -1163,12 +1164,20 @@ export const StudentDashboard: React.FC = () => {
                   اطلاعات بعضی گروه‌های ذخیره‌شده در دسترس نیست؛ این جدول همهٔ برنامه را نشان نمی‌دهد.
                 </p>}
                 {selectedItems.length === 0 ? <p>هنوز گروه ذخیره‌شده‌ای برای نمایش در جدول در دسترس نیست.</p> :
-                  <FluidWeekTimetable entries={selectedItems.map(item => ({
-                    id: item.offeringId, title: item.courseName, day: item.dayOfWeek,
-                    start: item.startTime, end: item.endTime,
-                    subtitle: `گروه ${item.groupCode || 'نامشخص'} · ${item.instructor || 'استاد نامشخص'}`,
-                    conflict: classConflictOfferings.has(item.offeringId),
-                  }))} />}
+                  <>
+                    <details className="rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+                      <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-3 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600">
+                        مرور امتحان‌ها
+                      </summary>
+                      <ExamCalendar selectedItems={selectedItems} />
+                    </details>
+                    <FluidWeekTimetable entries={selectedItems.map(item => ({
+                      id: item.offeringId, title: item.courseName, day: item.dayOfWeek,
+                      start: item.startTime, end: item.endTime,
+                      subtitle: `گروه ${item.groupCode || 'نامشخص'} · ${item.instructor || 'استاد نامشخص'}`,
+                      conflict: classConflictOfferings.has(item.offeringId),
+                    }))} />
+                  </>}
               </section>
             )}
 

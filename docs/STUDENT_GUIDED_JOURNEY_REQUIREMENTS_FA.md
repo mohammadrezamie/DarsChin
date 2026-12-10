@@ -88,3 +88,5 @@ In guided step 5, use the same saved primary groups to display a read-only weekl
 Editing courses from a confirmed queue opens the course picker without moving saved progress. When the student explicitly continues to teachers, a confirmed journey receipt reopens step 5 with the same wishlist, groups and priorities. Reload resumes the teacher workspace; the manual queue remains a separate next destination after the week review.
 
 When a student switches workspaces while a guided progress request is pending, a matching receipt still saves progress without switching the current workspace or stealing focus. The student can reopen the confirmed step explicitly.
+
+The guided week also offers a collapsed exam review using the same known saved primary groups. It shows published dates and times, and names groups without a known exam date. Opening or closing it changes no saved data or progress. It does not certify that the plan is conflict-free or enrolled.
