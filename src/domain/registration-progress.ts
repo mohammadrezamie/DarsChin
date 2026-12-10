@@ -20,7 +20,7 @@ export function completedRegistrationCourseIds(
 ): Set<string> {
   const tokens = new Set(storedTokens);
   return new Set(steps
-    .filter(step => tokens.has(registrationProgressToken(step)))
+    .filter(step => !step.ambiguousPrimary && tokens.has(registrationProgressToken(step)))
     .map(step => step.courseId));
 }
 
@@ -29,7 +29,7 @@ export function pruneRegistrationTokens(
   steps: readonly RegistrationStep[],
   storedTokens: readonly string[],
 ): string[] {
-  const current = new Set(steps.map(registrationProgressToken));
+  const current = new Set(steps.filter(step=>!step.ambiguousPrimary).map(registrationProgressToken));
   return storedTokens.filter(token => current.has(token));
 }
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { currentPrimaryCoverage } from '../src/domain/student-flow-stage';
+import { currentPrimaryCoverage, selectPrimaryGroup } from '../src/domain/student-flow-stage';
 import { StudentJourneyStepper } from '../src/components/StudentJourneyStepper';
 import { RegistrationLaunchpad } from '../src/components/RegistrationLaunchpad';
 import type { CourseEligibilityResult, StudentAcademicProfile } from '../src/types';
@@ -55,4 +55,25 @@ describe('دقیق‌بودن راهنمای استاد اول و صف مشتر�
 it('merges legacy recommendation progress into the single course-selection step',()=>{
  const html=renderToStaticMarkup(<StudentJourneyStepper step={3} busy={false} hasProfile hasCurriculum academicLimits={null} profile={profile} wishlistCount={1} onOpenProfile={()=>{}} onStep={()=>{}}/>);
  expect(html).toContain('مرحلهٔ ۴ از ۶');expect(html).toContain('درس‌های مجاز و پیشنهادهای هوشمند را همین‌جا بررسی و انتخاب کن');expect(html).not.toContain('پیشنهادهای مهم');
+});
+
+it('does not count two distinct saved primaries as one verified instructor',()=>{
+  const alternative={...a,offeringId:'a-second',groupCode:'02'};
+  expect(currentPrimaryCoverage(['math','physics'],['a','a-second','b'],[alternative,b,a])).toEqual({total:2,ready:1,pending:1});
+  expect(currentPrimaryCoverage(['math'],['a','a'],[a])).toEqual({total:1,ready:1,pending:0});
+});
+
+
+it('repairs only the requested course and keeps prior eligible groups as ordered fallbacks',()=>{
+  const alternative={...a,offeringId:'a-second',groupCode:'02'};
+  const third={...a,offeringId:'a-third',groupCode:'03'};
+  const chosen=['a','b','a-second','unknown-saved'];
+  const values=[alternative,b,third,a];
+  expect(selectPrimaryGroup('math','a-second',chosen,values,['a-third','a'])).toEqual({
+    selectedOfferingIds:['b','unknown-saved','a-second'],
+    offeringPriority:['a-second','a','a-third'],
+  });
+  expect(selectPrimaryGroup('math','b',chosen,values,[])).toBeNull();
+  expect(selectPrimaryGroup('math','a-second',chosen,[{...alternative,canSelect:false},b,a],[])).toBeNull();
+  expect(chosen).toEqual(['a','b','a-second','unknown-saved']);
 });

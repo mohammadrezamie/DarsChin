@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { completedRegistrationCourseIds, pruneRegistrationTokens, registrationProgressToken } from '../src/domain/registration-progress';
 import { buildRegistrationQueue, registrationQueueCopyState } from '../src/domain/registration-queue';
 import type { AcademicRule, CourseEligibilityResult, StudentPassedCourse } from '../src/types';
 
@@ -196,4 +197,23 @@ describe('manual queue quick-copy status', () => {
     expect(registrationQueueCopyState({ ...available, rulesReady: false, next: undefined })).toBe('manual');
     expect(registrationQueueCopyState({ ...available, marked: 3, next: undefined })).toBe('marked');
   });
+});
+
+it('does not present a guessed group when a previously saved course has two distinct primaries',()=>{
+  const a={...math,rawCourseCode:'510042',groupCode:'01'};
+  const b={...a,offeringId:'off-math-02',rawCourseCode:'510042',groupCode:'02'};
+  const data={...input([coreq]),evaluations:[b,{...diff,rawCourseCode:'510049'},{...physics,rawCourseCode:'510043'},a]};
+  for(const order of [[a.offeringId,b.offeringId],[b.offeringId,a.offeringId]]){
+    const queue=buildRegistrationQueue({...data,selectedOfferingIds:[...order,'off-diff','off-physics']});
+    const mathStep=queue.steps.find(s=>s.courseId==='math2');
+    expect(mathStep).toMatchObject({copyCode:null,groupCode:'',offeringId:'',ready:false});
+    expect(mathStep?.warnings.join(' ')).toContain('بیش از یک گروه');
+    const stale=registrationProgressToken({courseId:'math2',offeringId:a.offeringId,groupCode:a.groupCode,copyCode:a.rawCourseCode!});
+    expect(completedRegistrationCourseIds(queue.steps,[stale])).not.toContain('math2');
+    expect(pruneRegistrationTokens(queue.steps,[stale])).toEqual([]);
+
+    expect(queue.steps.find(s=>s.courseId==='physics')?.ready).toBe(true);
+    expect(queue.steps.find(s=>s.courseId==='diff')?.dependencyCourseIds).toEqual(['math2']);
+  }
+  expect(buildRegistrationQueue({...data,selectedOfferingIds:[a.offeringId,a.offeringId]}).steps[0].ready).toBe(true);
 });
