@@ -27,3 +27,40 @@ The isolated workflow runs the previous JSON/SQLite and PostgreSQL probes, plus 
 5. Demonstrate staging load, restore and rollback; separately authorize production cutover. Revert this milestone to remove candidate files and restore the old JSON route helper; there is no data migration in this change.
 
 Graphify index 53744b8 was one documentation-only commit behind base 876026d when analyzed; direct comparison confirmed four governing Markdown changes only. Impact on saveStudentPlan identifies four route callers (five mutation branches); authenticate impact is truncated; exact route, middleware and type source reviewed. Automated PR review cap exhausted. This does not assert a security certification or live migration.
+
+
+## Current JSON HTTP concurrency milestone
+
+The current single-process API issues an opaque scope-bound planVersion on GET and each confirmed mutation, including read-only selection no-ops. Older unguarded callers remain compatible. The dashboard sends X-Student-Plan-Version on wishlist, journey, whole-plan and selection requests after loading a valid version. Stale versions return HTTP 412 without writes; malformed versions return 400. Each actual JSON write stores a server-owned nonce so even identical payloads or timestamps cannot reuse the prior token. A failed pre-rename save retains the old token; after rename, uncertain durability retains the visible new token but sends no success receipt. On guarded network errors, server failures, stale versions or missing confirmation, the dashboard blocks further edits until a full read succeeds; it never automatically retries. Selection responses keep existing top-level fields and add the canonical data envelope. Existing browser demo and old clients without a token remain unguarded during compatibility rollout.
+
+This is optimistic concurrency for the current single-process JSON store, not distributed locking or durable idempotency receipts. Future PostgreSQL activation must perform revision checks in the actual database transaction; a real operation/receipt protocol remains separate. No migration of existing rows is needed; legacy plans without a nonce are read and hashed as-is. Reverting the PR leaves harmless optional nonce fields in persisted snapshots. No academic rules, permissions or production deployment changed. Integration tests exercise all four guarded endpoints, stale and malformed versions, competing requests, account/term isolation, unguarded compatibility and save failure; frontend helper and API transport tests check reload behavior and ambiguous failures. Full exact candidate gates still required.
+
+
+## Scoped operation observation and recovery
+
+A guarded client may supply a random 128-bit operation ID in X-Student-Plan-Operation, together with the existing version precondition. The JSON repository records its scope, canonical validated request fingerprint and resulting plan version in the same atomic replacement as the plan, retaining the latest 64 actual writes per account and term. No request payload or token is stored in this receipt collection, and the browser catalogue backup excludes it. The catalogue restore allowlist preserves live receipts and ignores uploaded receipt metadata.
+
+A repeated retained operation is rejected without a write, even if its old version no longer matches; identical and changed requests have distinct error codes. Read-only selection no-ops do not create receipts. The authenticated active-term observation endpoint returns only the operation ID, term and observed version, never the request hash or an earlier plan. The dashboard retains a pending operation in memory on uncertain or conflicted writes, checks its receipt after reloading the same account/term, and displays a neutral observation without retrying the write. A missing receipt is not proof of failure; an observed receipt after a late directory-flush error is not proof of power-loss durability. Receipt lookup and plan read are separate snapshots. Historical eviction, page reload, legacy clients without a version, or a full database restore can limit recovery. Random IDs are not credentials; current academic and authentication checks remain authoritative.
+
+This milestone is single-process JSON behavior, not durable infinite idempotency, multi-process locking or SQL runtime activation. New guarded writes are protected by version preconditions even after a receipt is evicted. Retention and deletion policy for the whole database must be reviewed before production cutover. No automatic replay, real student data or production deployment.
+
+
+### Recovery view continuity
+
+The dashboard owns the active planner subview across an authoritative reload, rather than relying on a child component that unmounts while loading. The selected exam or timetable view survives recovery within the verified account and term; a new account/term resets to the timetable. The planner exposes its active view with aria-pressed and retains a local fallback for standalone usage. Browser coverage retains the uncertain reset and confirmed analysis-failure scenarios, adds a real competing same-account write with a stale 412 reset and read-only reconciliation, and checks the exact view, focus, persisted plan and peer account. Fixed stage names provide diagnostics without emitting payloads. The preceding #460 candidate passed 1,340 unit/API tests and four gates but failed the reset browser assertion on both viewports; this code review identifies subview loss as a concrete defect, not proof of the exact assertion that failed. Fresh exact-head CI remains mandatory.
+
+## Academic snapshot integrity
+
+See [academic reference integrity and private migration preflight](ACADEMIC_MIGRATION_PREFLIGHT.md) for additional restore protections and the read-only, count-only operator checkpoint. No production migration is authorized.
+
+## Whole-snapshot transfer rehearsal
+
+See [whole-snapshot transfer rehearsal](SNAPSHOT_TRANSFER_REHEARSAL.md). The isolated envelope verifies semantic round-trip integrity for all classified collections before a separate domain-schema conversion; it is not the runtime database.
+
+## Domain-specific relational projection
+
+See [domain-specific PostgreSQL projection rehearsal](DOMAIN_RELATIONAL_PROJECTION.md) for the first 24 dedicated entity tables and six relationship tables, with exact source parity and relational constraints. The remaining 11 collections stay in the verified envelope. No runtime activation.
+
+## Complete collection projection and restricted reads
+
+The next research candidate extends the dedicated schema to all 35 collections, independently reconstructs the unchanged baseline and tests real restricted database logins for student-plan read scope. See [domain projection](DOMAIN_RELATIONAL_PROJECTION.md#complete-collection-coverage-and-restricted-read-experiment). No production activation.

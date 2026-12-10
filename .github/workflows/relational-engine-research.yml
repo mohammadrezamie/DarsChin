@@ -8,6 +8,8 @@ on:
       - scripts/persistence-recovery-probe.mjs
       - scripts/research/**
       - server/db/durable-json.ts
+      - server/db/academic-reference-integrity.ts
+      - server/db/catalog-restore.ts
       - server/db/postgres-*.ts
       - server/db/student-plan-repository.ts
       - scripts/research-relational-compare.py
@@ -49,6 +51,8 @@ jobs:
           node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 13)) throw Error("Node 22.13+ required"); console.log(process.version)'
       - name: Verify exact-checkout durable JSON and SQLite baseline
         run: node --experimental-strip-types scripts/benchmark-persistence.mjs
+      - name: Verify offline migration preflight and private output boundary
+        run: node --experimental-strip-types --test scripts/research/migration-preflight-probe.mjs
       - name: Verify SQLite atomic writes and crash recovery
         run: node --test scripts/persistence-atomicity-probe.mjs scripts/persistence-recovery-probe.mjs
       - name: Install research-only driver
@@ -77,6 +81,14 @@ jobs:
         env:
           DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
         run: node --experimental-strip-types scripts/research/postgres-plan-repository-probe.mjs
+      - name: Rehearse whole-snapshot transfer and verified baseline recovery
+        env:
+          DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
+        run: node --experimental-strip-types --test scripts/research/snapshot-bridge-probe.mjs
+      - name: Rehearse domain-specific PostgreSQL projection and constraint parity
+        env:
+          DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
+        run: node --experimental-strip-types --test scripts/research/domain-projection-probe.mjs
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres

@@ -41,6 +41,7 @@ function fixture(): DatabaseSchema {
     studentProfiles: [{ userId: 'u1', universityId: 'u', campusId: 'camp', degreeLevelId: 'deg', majorId: 'major', entryYearId: 'entry', currentTermId: 'term' }],
     studentPassedCourses: [{ id: 'p1', userId: 'u1', courseId: 'course' }],
     studentPlans: [{ id: 'plan', userId: 'u1', termId: 'term', selectedOfferingIds: ['off1'] }],
+    studentPlanReceipts: [{userId:'u1',termId:'term',operationId:'a'.repeat(32),requestHash:'b'.repeat(64),planVersion:'c'.repeat(64)}],
     demandSurveys: [{ id: 'survey', courseIds: ['course'], targetTermId: 'term', majorId: 'major' }],
     demandResponses: [{ id: 'response', userId: 'u1', courseIds: ['course'] }],
     importBatches: [],
@@ -65,6 +66,7 @@ function uploaded(current: DatabaseSchema) {
     courses: [{ id: 'course' }, { id: 'new-course' }],
     users: [{ id: 'u1', password: 'evil-replacement', sessionVersion: 0 }],
     studentPlans: [],
+    studentPlanReceipts: [],
     studentProfiles: [],
     studentPassedCourses: [],
     demandResponses: [],
@@ -84,6 +86,7 @@ describe('P0 catalogue backup restore must protect live student data', () => {
     expect(next.courses.map(x => x.id)).toEqual(['course', 'new-course']);
     expect(next.users).toBe(current.users);
     expect(next.studentPlans).toBe(current.studentPlans);
+    expect(next.studentPlanReceipts).toBe(current.studentPlanReceipts);
     expect(next.studentProfiles).toBe(current.studentProfiles);
     expect(next.studentPassedCourses).toBe(current.studentPassedCourses);
     expect(next.demandResponses).toBe(current.demandResponses);
@@ -187,6 +190,8 @@ describe('P0 catalogue backup restore must protect live student data', () => {
     expect(backup.users[0].password).toBeUndefined();
     expect(backup.users[0].recoveryKey).toBeUndefined();
     expect(backup.smsSettings).toBeUndefined();
+    expect(backup.studentPlanReceipts).toBeUndefined();
+    expect(instance.data.studentPlanReceipts).toHaveLength(1);
     expect(backup.smsHistory).toEqual([]);
     expect(backup.otpChallenges).toEqual([]);
     expect(backup.captchaChallenges).toEqual([]);

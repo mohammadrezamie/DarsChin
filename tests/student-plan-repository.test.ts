@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { JsonStudentPlanRepository, type StudentPlanStorage } from '../server/db/student-plan-repository';
+import { JsonStudentPlanRepository, PLAN_RECEIPT_LIMIT, planRequestHash, type StudentPlanStorage } from '../server/db/student-plan-repository';
 
 const a = { userId: 'synthetic-a', termId: 'term-a' };
 const b = { userId: 'synthetic-b', termId: 'term-a' };
@@ -12,6 +12,88 @@ function fixture() {
 }
 
 describe('JSON student plan persistence boundary', () => {
+  const operation = (i: number) => ({ operationId: i.toString(16).padStart(32,'0'), requestHash: 'a'.repeat(64) });
+
+  it('records a detached scoped receipt with the exact resulting plan version', () => {
+    const { repository, storage, save } = fixture();
+    const op=operation(1);
+    expect(repository.write(a,draft=>{draft.journeyStep=1;},op).status).toBe('committed');
+    expect(save).toHaveBeenCalledTimes(1);
+    const observed=repository.receipt(a,op.operationId)!;
+    expect(observed.planVersion).toBe(repository.version(a));
+    expect(repository.receipt(b,op.operationId)).toBeNull();
+    expect(repository.receipt(next,op.operationId)).toBeNull();
+    expect(repository.write(a,draft=>{draft.journeyStep=2;},op).status).toBe('not-written');
+    expect(repository.read(a).journeyStep).toBe(1);
+    expect(storage.data.studentPlanReceipts).toHaveLength(1);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(repository.write(b,()=>{},op).status).toBe('committed');
+    expect(repository.receipt(b,op.operationId)?.userId).toBe(b.userId);
+  });
+
+  it('keeps receipt and plan atomic across pre-rename and late failures', () => {
+    const { repository, storage, save }=fixture();
+    save.mockImplementationOnce(()=>{throw Error('before rename');});
+    expect(repository.write(a,()=>{},operation(1)).status).toBe('not-written');
+    expect(storage.data).toEqual({});
+    expect(repository.write(a,draft=>{draft.journeyStep=1;},operation(1)).status).toBe('committed');
+    const before=structuredClone(storage.data);
+    save.mockImplementationOnce(()=>{throw Error('before rename');});
+    expect(repository.write(a,draft=>{draft.journeyStep=2;},operation(2)).status).toBe('not-written');
+    expect(storage.data).toEqual(before);
+    save.mockImplementationOnce(replaced=>{replaced?.();throw Error('late flush');});
+    expect(repository.write(a,draft=>{draft.journeyStep=3;},operation(3)).status).toBe('uncertain');
+    expect(repository.read(a).journeyStep).toBe(3);
+    expect(repository.receipt(a,operation(3).operationId)?.planVersion).toBe(repository.version(a));
+    expect(repository.receipt(a,operation(2).operationId)).toBeNull();
+  });
+
+  it('bounds receipts per scope without evicting other accounts or terms', () => {
+    const {repository,storage}=fixture();
+    repository.write(b,()=>{},operation(0));
+    repository.write(next,()=>{},operation(0));
+    for(let i=0;i<PLAN_RECEIPT_LIMIT+2;i++) expect(repository.write(a,()=>{},operation(i)).status).toBe('committed');
+    expect(storage.data.studentPlanReceipts).toHaveLength(PLAN_RECEIPT_LIMIT+2);
+    expect(repository.receipt(a,operation(0).operationId)).toBeNull();
+    expect(repository.receipt(a,operation(1).operationId)).toBeNull();
+    expect(repository.receipt(a,operation(2).operationId)).not.toBeNull();
+    expect(repository.receipt(b,operation(0).operationId)).not.toBeNull();
+    expect(repository.receipt(next,operation(0).operationId)).not.toBeNull();
+  });
+
+  it('hashes validated request meaning without storing raw body, preserving array order and route', () => {
+    const v='a'.repeat(64);
+    const hash=planRequestHash('PUT','/plan',v,{b:['1','2'],a:1});
+    expect(hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(planRequestHash('PUT','/plan',v,{a:1,b:['1','2']})).toBe(hash);
+    expect(planRequestHash('PUT','/plan',v,{a:1,b:['2','1']})).not.toBe(hash);
+    expect(planRequestHash('PUT','/wishlist',v,{a:1,b:['1','2']})).not.toBe(hash);
+    expect(planRequestHash('PUT','/plan','b'.repeat(64),{a:1,b:['1','2']})).not.toBe(hash);
+  });
+
+  it('issues stable scoped legacy tokens and rotates even when a write restores the previous payload', () => {
+    const { storage, save, repository } = fixture();
+    const absent = repository.version(a);
+    expect(absent).toMatch(/^[a-f0-9]{64}$/);
+    expect(repository.version(a)).toBe(absent);
+    expect(repository.version(b)).not.toBe(absent);
+    expect(repository.version(next)).not.toBe(absent);
+    expect(save).not.toHaveBeenCalled();
+    repository.write(a, draft => { draft.journeyStep = 1; });
+    const first = repository.version(a);
+    repository.write(a, draft => { draft.journeyStep = 1; });
+    const second = repository.version(a);
+    expect(first).not.toBe(absent);
+    expect(second).not.toBe(first);
+    save.mockImplementationOnce(() => { throw Error('synthetic disk failure'); });
+    expect(repository.write(a, draft => { draft.journeyStep = 2; })).toEqual({ status: 'not-written' });
+    expect(repository.version(a)).toBe(second);
+    save.mockImplementationOnce(onReplaced => { onReplaced?.(); throw Error('synthetic late failure'); });
+    expect(repository.write(a, draft => { draft.journeyStep = 2; })).toEqual({ status: 'uncertain' });
+    expect(repository.version(a)).not.toBe(second);
+    expect(storage.data.studentPlans![0].journeyStep).toBe(2);
+  });
+
   it('reads an absent scope without changing the storage or writing a phantom plan', () => {
     const { storage, save, repository } = fixture();
     expect(repository.read(a)).toMatchObject({ ...a, selectedOfferingIds: [] });

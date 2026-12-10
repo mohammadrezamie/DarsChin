@@ -2,10 +2,10 @@
 // DARSCHYN (درس‌چین) - Student Academic Profile & Passed Courses Routes
 // ============================================================================
 
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/database';
-import { JsonStudentPlanRepository } from '../db/student-plan-repository';
+import { JsonStudentPlanRepository, planRequestHash, validPlanOperationId, type StudentPlanOperation, type StudentPlanScope } from '../db/student-plan-repository';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth';
 import { StudentAcademicProfile, StudentPassedCourse } from '../../src/types';
 import { evaluateStudentEligibility } from '../../src/domain/eligibility-engine';
@@ -17,6 +17,47 @@ import { updateProfileSchema, addPassedCourseSchema, batchPassedCoursesSchema, u
 
 export const studentRouter = Router();
 const studentPlans = new JsonStudentPlanRepository(db);
+
+// Optional version precondition during rolling client compatibility.
+// All current JSON handlers run synchronously after authentication. A future
+// SQL adapter must enforce the precondition inside its database transaction.
+function checkPlanVersion(req: AuthenticatedRequest, res: Response, scope: StudentPlanScope): { operation?: StudentPlanOperation } | null {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const expected = req.get('X-Student-Plan-Version');
+  const operationId = req.get('X-Student-Plan-Operation');
+  if (operationId !== undefined && (!validPlanOperationId(operationId) || expected === undefined)) {
+    res.status(400).json({ success: false, error: 'شناسهٔ عملیات ذخیره نامعتبر است.' });
+    return null;
+  }
+  if (expected !== undefined && !/^[a-f0-9]{64}$/.test(expected)) {
+    res.status(400).json({ success: false, error: 'نسخهٔ برنامه نامعتبر است؛ اطلاعات را دوباره دریافت کنید.' });
+    return null;
+  }
+  const operation = operationId && expected ? {
+    operationId, requestHash: planRequestHash(req.method, req.route.path, expected, req.body),
+  } : undefined;
+  if (operation) {
+    const recorded = studentPlans.receipt(scope, operation.operationId);
+    if (recorded) {
+      // A receipt can predate the current snapshot. Never return an old plan
+      // or acknowledge a late-flush failure as a newly confirmed commit.
+      res.status(409).json({
+        success: false,
+        code: recorded.requestHash === operation.requestHash ? 'PLAN_OPERATION_RECORDED' : 'PLAN_OPERATION_MISMATCH',
+        error: 'این شناسهٔ عملیات قبلاً ثبت شده است؛ برنامه را دوباره دریافت کنید.',
+      });
+      return null;
+    }
+  }
+  if (expected !== undefined && expected !== studentPlans.version(scope)) {
+    res.status(412).json({
+      success: false, code: 'PLAN_VERSION_CONFLICT',
+      error: 'برنامه در نشست دیگری تغییر کرده است. ابتدا اطلاعات را دوباره دریافت کنید.',
+    });
+    return null;
+  }
+  return { operation };
+}
 
 // Get student academic profile
 studentRouter.get('/profile', authenticate, (req: AuthenticatedRequest, res) => {
@@ -380,25 +421,31 @@ studentRouter.put('/wishlist', authenticate, validate(updateWishlistSchema), (re
   }
   const termId = currentStudentTerm(req.user!.id);
   if (!termId) return res.status(409).json({ success: false, error: 'نیمسال پروندهٔ تحصیلی معتبر نیست.' });
-  const saved = studentPlans.write({ userId: req.user!.id, termId }, plan => {
+  const planScope = { userId: req.user!.id, termId };
+  const checkedWrite = checkPlanVersion(req, res, planScope);
+  if (!checkedWrite) return;
+  const saved = studentPlans.write(planScope, plan => {
     plan.wishlistCourseIds = [...courseIds];
     plan.updatedAt = new Date().toISOString();
-  });
-  if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ سبد درس‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+  }, checkedWrite.operation);
+  if (saved.status !== 'committed') return res.status(503).json({ success: false, code: 'PLAN_WRITE_UNCONFIRMED', error: 'تأیید ذخیرهٔ سبد درس‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.json({ success: true, data: { wishlistCourseIds: [...courseIds] } });
+  return res.json({ success: true, data: { wishlistCourseIds: [...courseIds] }, planVersion: studentPlans.version(planScope) });
 });
 
 studentRouter.put('/journey', authenticate, validate(updateJourneySchema), (req: AuthenticatedRequest, res) => {
   const termId = currentStudentTerm(req.user!.id);
   if (!termId) return res.status(409).json({ success: false, error: 'نیمسال پروندهٔ تحصیلی معتبر نیست.' });
-  const saved = studentPlans.write({ userId: req.user!.id, termId }, plan => {
+  const planScope = { userId: req.user!.id, termId };
+  const checkedWrite = checkPlanVersion(req, res, planScope);
+  if (!checkedWrite) return;
+  const saved = studentPlans.write(planScope, plan => {
     plan.journeyStep = req.body.step;
     plan.updatedAt = new Date().toISOString();
-  });
-  if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ مرحلهٔ راهنما ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+  }, checkedWrite.operation);
+  if (saved.status !== 'committed') return res.status(503).json({ success: false, code: 'PLAN_WRITE_UNCONFIRMED', error: 'تأیید ذخیرهٔ مرحلهٔ راهنما ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.json({ success: true, data: { step: saved.plan.journeyStep } });
+  return res.json({ success: true, data: { step: saved.plan.journeyStep }, planVersion: studentPlans.version(planScope) });
 });
 
 // --- Student Course Planning & Authoritative Selection ---
@@ -412,9 +459,24 @@ studentRouter.get('/plan', authenticate, (req: AuthenticatedRequest, res) => {
     return res.status(409).json({ success: false, error: 'ابتدا پروندهٔ تحصیلی و نیمسال معتبر خود را تعیین کنید.' });
   }
   // GET is read-only; creating empty accounts/plans on a read is unnecessary.
-  const plan = studentPlans.read({ userId, termId: currentTermId });
+  const planScope = { userId, termId: currentTermId };
+  const plan = studentPlans.read(planScope);
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.json({ success: true, data: plan });
+  return res.json({ success: true, data: plan, planVersion: studentPlans.version(planScope) });
+});
+
+// Observe a prior operation only in the authenticated account's active term.
+studentRouter.get('/plan/receipts/:operationId', authenticate, (req: AuthenticatedRequest, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const userId = req.user!.id;
+  const termId = currentStudentTerm(userId);
+  const operationId = req.params.operationId;
+  if (!validPlanOperationId(operationId)) return res.status(400).json({ success: false, error: 'شناسهٔ عملیات نامعتبر است.' });
+  if (!termId) return res.status(409).json({ success: false, error: 'نیمسال معتبر نیست.' });
+  const receipt = studentPlans.receipt({ userId, termId }, operationId);
+  return res.json({ success: true, data: receipt
+    ? { status: 'observed', operationId, termId, planVersion: receipt.planVersion }
+    : { status: 'missing', operationId, termId } });
 });
 
 // Update whole plan (e.g. sync priorities or offerings)
@@ -521,15 +583,18 @@ studentRouter.put('/plan', authenticate, validate(updatePlanSchema), (req: Authe
     }
   }
 
-  const saved = studentPlans.write({ userId, termId }, plan => {
+  const planScope = { userId, termId };
+  const checkedWrite = checkPlanVersion(req, res, planScope);
+  if (!checkedWrite) return;
+  const saved = studentPlans.write(planScope, plan => {
     if (Array.isArray(selectedOfferingIds)) plan.selectedOfferingIds = [...selectedOfferingIds];
     if (coursePriorities !== undefined) plan.coursePriorities = structuredClone(coursePriorities);
     if (offeringPriorities !== undefined) plan.offeringPriorities = structuredClone(offeringPriorities);
     plan.updatedAt = new Date().toISOString();
-  });
-  if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ برنامه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+  }, checkedWrite.operation);
+  if (saved.status !== 'committed') return res.status(503).json({ success: false, code: 'PLAN_WRITE_UNCONFIRMED', error: 'تأیید ذخیرهٔ برنامه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.json({ success: true, data: saved.plan });
+  return res.json({ success: true, data: saved.plan, planVersion: studentPlans.version(planScope) });
 });
 // Authoritative Add/Remove offering validation endpoint
 studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (req: AuthenticatedRequest, res) => {
@@ -550,12 +615,16 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
     return res.status(409).json({ success: false, error: 'نیمسال معتبر در پروندهٔ شما ثبت نشده است.' });
   }
   // Never create a phantom plan before academic validation has completed.
-  const plan = studentPlans.read({ userId, termId: currentTermId });
+  const planScope = { userId, termId: currentTermId };
+  const checkedWrite = checkPlanVersion(req, res, planScope);
+  if (!checkedWrite) return;
+  const plan = studentPlans.read(planScope);
 
   if (action === 'remove') {
     // Removing a group that was never selected is idempotent and read-only.
     if (!plan.selectedOfferingIds.includes(offeringId)) {
-      return res.json({ success: true, action: 'removed', selectedOfferingIds: plan.selectedOfferingIds });
+      const data = { action: 'removed', selectedOfferingIds: plan.selectedOfferingIds, plan };
+      return res.json({ success: true, ...data, data, planVersion: studentPlans.version(planScope) });
     }
     const remainingIds = plan.selectedOfferingIds.filter(id => id !== offeringId);
     if (remainingIds.length > 0) {
@@ -597,16 +666,13 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
         }
       }
     }
-    const saved = studentPlans.write({ userId, termId: currentTermId }, draft => {
+    const saved = studentPlans.write(planScope, draft => {
       draft.selectedOfferingIds = remainingIds;
       draft.updatedAt = new Date().toISOString();
-    });
-    if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید حذف گروه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
-    return res.json({
-      success: true,
-      action: 'removed',
-      selectedOfferingIds: saved.plan.selectedOfferingIds,
-    });
+    }, checkedWrite.operation);
+    if (saved.status !== 'committed') return res.status(503).json({ success: false, code: 'PLAN_WRITE_UNCONFIRMED', error: 'تأیید حذف گروه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+    const data = { action: 'removed', selectedOfferingIds: saved.plan.selectedOfferingIds, plan: saved.plan };
+    return res.json({ success: true, ...data, data, planVersion: studentPlans.version(planScope) });
   }
 
   // Action: 'add' -> Strict Backend Eligibility & Limits Validation
@@ -698,25 +764,22 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
   if (previous[0] === offeringId &&
       finalIds.length === plan.selectedOfferingIds.length &&
       finalIds.every((id, index) => id === plan.selectedOfferingIds[index])) {
-    return res.json({ success: true, action: 'added', selectedOfferingIds: plan.selectedOfferingIds, plan });
+    const data = { action: 'added', selectedOfferingIds: plan.selectedOfferingIds, plan };
+    return res.json({ success: true, ...data, data, planVersion: studentPlans.version(planScope) });
   }
 
   // Group swaps and alternative priorities are one atomic student-owned write.
-  const saved = studentPlans.write({ userId, termId: currentTermId }, draft => {
+  const saved = studentPlans.write(planScope, draft => {
     draft.selectedOfferingIds = finalIds;
     if (!draft.offeringPriorities) draft.offeringPriorities = {};
     draft.offeringPriorities[targetOffering.courseId] = [
       offeringId, ...previous.filter(id => id !== offeringId),
     ];
     draft.updatedAt = new Date().toISOString();
-  });
-  if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید ثبت گروه یا جایگزین‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+  }, checkedWrite.operation);
+  if (saved.status !== 'committed') return res.status(503).json({ success: false, code: 'PLAN_WRITE_UNCONFIRMED', error: 'تأیید ثبت گروه یا جایگزین‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
 
-  res.json({
-    success: true,
-    action: 'added',
-    selectedOfferingIds: saved.plan.selectedOfferingIds,
-    plan: saved.plan,
-  });
+  const data = { action: 'added', selectedOfferingIds: saved.plan.selectedOfferingIds, plan: saved.plan };
+  res.json({ success: true, ...data, data, planVersion: studentPlans.version(planScope) });
 });
 

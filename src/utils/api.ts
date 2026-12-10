@@ -3,6 +3,7 @@
 // ============================================================================
 
 import type { ApiResponse } from '../types';
+import { PLAN_VERSION_HEADER } from './student-plan-version';
 
 export const TOKEN_STORAGE_KEY = 'darschyn_auth_token';
 export const API_TIMEOUT_MS = 20_000;
@@ -77,6 +78,8 @@ async function requestLiveApi<T>(endpoint: string, options: RequestInit): Promis
     return { success: false, error: 'این صفحه فقط پیش‌نمایش است؛ سرویس واقعی در GitHub Pages فعال نیست.' };
   }
 
+  let guardedPlanWrite = false;
+  const uncertain = () => guardedPlanWrite ? { code: 'PLAN_WRITE_UNCONFIRMED' } : {};
   const controller = new AbortController();
   const externalSignal = options.signal;
   const onExternalAbort = () => controller.abort();
@@ -86,6 +89,7 @@ async function requestLiveApi<T>(endpoint: string, options: RequestInit): Promis
 
   try {
     const headers = new Headers(options.headers || {});
+    guardedPlanWrite = headers.has(PLAN_VERSION_HEADER);
     if (!headers.has('Content-Type') && options.body != null && !(options.body instanceof FormData)) {
       headers.set('Content-Type', 'application/json');
     }
@@ -104,17 +108,17 @@ async function requestLiveApi<T>(endpoint: string, options: RequestInit): Promis
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
       // Never print HTML/body content: it can contain private data or secrets.
-      return { success: false, error: `پاسخ نامعتبر از سرور (${response.status}).` };
+      return { success: false, ...uncertain(), error: `پاسخ نامعتبر از سرور (${response.status}).` };
     }
 
     let payload: unknown;
     try {
       payload = await response.json();
     } catch {
-      return { success: false, error: 'پاسخ سرور قابل خواندن نیست.' };
+      return { success: false, ...uncertain(), error: 'پاسخ سرور قابل خواندن نیست.' };
     }
     if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
-      return { success: false, error: 'ساختار پاسخ سرور نامعتبر است.' };
+      return { success: false, ...uncertain(), error: 'ساختار پاسخ سرور نامعتبر است.' };
     }
 
     const data = payload as Record<string, unknown>;
@@ -122,14 +126,21 @@ async function requestLiveApi<T>(endpoint: string, options: RequestInit): Promis
       return {
         success: false,
         error: typeof data.error === 'string' && data.error ? data.error : `خطای سرور (${response.status})`,
+        ...(guardedPlanWrite && response.status === 412 ? { code: 'PLAN_VERSION_CONFLICT' }
+          : guardedPlanWrite && response.status === 409 &&
+            (data.code === 'PLAN_OPERATION_RECORDED' || data.code === 'PLAN_OPERATION_MISMATCH') ? { code: data.code }
+          : guardedPlanWrite && response.status >= 500 ? uncertain() : {}),
       };
+    }
+    if (guardedPlanWrite && typeof data.success !== 'boolean') {
+      return { success: false, ...uncertain(), error: 'ساختار پاسخ ذخیره معتبر نیست.' };
     }
     // Preserve the established server response envelope for existing call sites.
     return payload as ApiResponse<T>;
   } catch (error) {
     if (controller.signal.aborted) {
       return {
-        success: false,
+        success: false, ...uncertain(),
         error: externalSignal?.aborted
           ? 'درخواست لغو شد.'
           : 'زمان پاسخ‌گویی سرور تمام شد؛ دوباره تلاش کنید.',
@@ -137,7 +148,7 @@ async function requestLiveApi<T>(endpoint: string, options: RequestInit): Promis
     }
     // Avoid sending the raw Error.message/URL to the UI: network failures may
     // include addresses, tokens and other sensitive connection details.
-    return { success: false, error: 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.' };
+    return { success: false, ...uncertain(), error: 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.' };
   } finally {
     clearTimeout(timeout);
     externalSignal?.removeEventListener('abort', onExternalAbort);

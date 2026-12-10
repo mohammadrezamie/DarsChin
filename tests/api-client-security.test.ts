@@ -147,6 +147,55 @@ describe('same-origin API client security and resiliency', () => {
     expect(result.error).toContain('لغو');
   });
 
+  it('preserves guarded version conflicts but does not relabel ordinary domain rejection', async () => {
+    const headers = {'X-Student-Plan-Version':'a'.repeat(64)};
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({success:false,error:'stale'},412))
+      .mockResolvedValueOnce(json({success:false,error:'academic'},409))
+      .mockResolvedValueOnce(json({success:false,error:'unavailable'},503));
+    vi.stubGlobal('fetch',fetchMock);
+    vi.stubGlobal('localStorage',{getItem:()=>null});
+    const options = {method:'PUT',body:'{}',headers};
+    expect((await apiRequest('/api/student/plan',options)).code).toBe('PLAN_VERSION_CONFLICT');
+    expect((await apiRequest('/api/student/plan',options)).code).toBeUndefined();
+    expect((await apiRequest('/api/student/plan',options)).code).toBe('PLAN_WRITE_UNCONFIRMED');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(new Headers(fetchMock.mock.calls[0][1].headers).get('X-Student-Plan-Version')).toBe(headers['X-Student-Plan-Version']);
+  });
+
+  it('passes the two guarded operation conflict codes but not arbitrary server codes', async () => {
+    const fetchMock=vi.fn()
+      .mockResolvedValueOnce(json({success:false,code:'PLAN_OPERATION_RECORDED'},409))
+      .mockResolvedValueOnce(json({success:false,code:'PLAN_OPERATION_MISMATCH'},409))
+      .mockResolvedValueOnce(json({success:false,code:'OTHER_PRIVATE_CODE'},409));
+    vi.stubGlobal('fetch',fetchMock);
+    vi.stubGlobal('localStorage',{getItem:()=>null});
+    const options={method:'PUT',body:'{}',headers:{'X-Student-Plan-Version':'a'.repeat(64),'X-Student-Plan-Operation':'b'.repeat(32)}};
+    expect((await apiRequest('/api/student/plan',options)).code).toBe('PLAN_OPERATION_RECORDED');
+    expect((await apiRequest('/api/student/plan',options)).code).toBe('PLAN_OPERATION_MISMATCH');
+    expect((await apiRequest('/api/student/plan',options)).code).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports uncertainty for guarded network and malformed response failures without retry', async () => {
+    const fetchMock=vi.fn()
+      .mockRejectedValueOnce(Error('SYNTHETIC_PRIVATE_CONNECTION'))
+      .mockResolvedValueOnce(new Response('<html>private</html>',{status:502}))
+      .mockResolvedValueOnce(new Response('{',{headers:{'content-type':'application/json'}}))
+      .mockResolvedValueOnce(json({unexpected:true}));
+    vi.stubGlobal('fetch',fetchMock);
+    vi.stubGlobal('localStorage',{getItem:()=>null});
+    const options={method:'PUT',body:'{}',headers:{'X-Student-Plan-Version':'a'.repeat(64)}};
+    for(let i=0;i<4;i++){
+      const result=await apiRequest('/api/student/plan',options);
+      expect(result.success).toBe(false);
+      expect(result.code).toBe('PLAN_WRITE_UNCONFIRMED');
+      expect(JSON.stringify(result)).not.toContain('SYNTHETIC_PRIVATE_CONNECTION');
+      expect(JSON.stringify(result)).not.toContain('<html>');
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it('does not crash when browsers block storage access', () => {
     vi.stubGlobal('localStorage', {
       getItem: () => { throw new Error('denied'); },

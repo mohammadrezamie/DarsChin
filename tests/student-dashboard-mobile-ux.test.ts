@@ -46,6 +46,19 @@ describe('student-facing responsive dashboard and conflict UX',()=>{
     expect(dashboard).toContain('demandAvailable={demandHistoryAccessible}');
   });
 
+  it('keeps the active planner subview across reload and resets it at the account/term boundary',()=>{
+    const dashboard=source('src/components/StudentDashboard.tsx');
+    const planner=source('src/components/SchedulePlanner.tsx');
+    expect(dashboard).toContain('plannerViewOwnerRef');
+    expect(dashboard).toContain('previousPlannerOwner.userId !== verifiedPlanScope.userId');
+    expect(dashboard).toContain('previousPlannerOwner.termId !== verifiedPlanScope.termId');
+    expect(dashboard).toContain("setPlannerView('timetable')");
+    expect(dashboard).toContain('plannerView={plannerView}');
+    expect(dashboard).toContain('onPlannerViewChange={setPlannerView}');
+    expect(planner).toContain('plannerView ?? localPlannerView');
+    expect(planner).toContain("aria-pressed={activePlannerTab === 'exams'}");
+  });
+
   it('clears the whole saved plan only after an accessible confirmation and server acceptance',()=>{
     const dashboard=source('src/components/StudentDashboard.tsx');
     expect(dashboard).not.toContain("confirm('آیا از پاکسازی کل برنامه");
