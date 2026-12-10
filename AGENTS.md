@@ -1,3 +1,15 @@
+## Mandatory cohesive development batches (owner directive, December 10, 2026)
+
+**OWN-BATCH-DEVELOPMENT-20261210 — Binding across the entire DarsChin repository.** Develop substantial, coherent product or architecture improvements in each normal work cycle instead of repeatedly making tiny edits and triggering full test gates. A continuation request authorizes advancing the selected milestone as far as safely possible in the current session, not stopping after the first small change.
+
+- Start with the highest-priority milestone, current GitHub/Graphify evidence, dependencies and measurable acceptance criteria. Combine related implementation, integration, UX, tests and documentation into one reviewable end-to-end batch.
+- Complete the batch before pushing its candidate for comprehensive CI. Prefer one atomic candidate push and one coordinated set of parallel quality, API, browser, security and relevant research gates. Write tests alongside implementation; use cheap targeted checks when needed to prevent defects, not a full pipeline after every minor edit.
+- Do not deliberately fragment a coherent deliverable into micro-PRs, repeated CI runs, or chat-only checkpoints. Do not start another tiny change simply because a gate is running; inspect independent milestone work or consolidate the next coherent batch without canceling necessary evidence.
+- Size is measured by a meaningful capability or milestone, not arbitrary line counts or unrelated changes. Keep the scope reviewable and reversible. A narrow urgent security, data-integrity, release-blocking or CI-failure correction may be isolated; record why.
+- Quality, privacy, academic approval, Graphify, exact-head verification, branch protection, rollback and separate production authorization remain mandatory. Never skip or weaken a gate, hide failures, or merge an unverified sensitive change to satisfy this cadence. When a batch fails, diagnose and group related fixes, then rerun the necessary gates on the corrected candidate.
+
+This supersedes historical guidance favoring small PRs or per-edit full verification where it conflicts with the batch cadence. See [development guide](docs/DEVELOPMENT.md#cohesive-development-batches) and [owner decision log](docs/OWNER_DECISIONS_FA.md#own-batch-development-20261210-cohesive-development-batches).
+
 ## Mandatory Graphify workflow (owner directive, December 9, 2026)
 
 Every development task must use Graphify for the DarsChin repository before editing. Check graph statistics and indexed commit against current GitHub HEAD; inspect affected files/symbols, dependencies, impact and linked tests as appropriate. Confirm graph findings against exact source, especially when the index is behind or edges are inferred. Record indexed SHA, queries, findings, limitations and verification in the PR; consult Graphify PR review when available. Graphify is not a substitute for exact-head tests, security checks, or human review. If unavailable, record the blocker and restore access before proceeding with code changes; do not silently bypass this requirement. Do not query or change unrelated repositories or publish private data. GitHub remains the authoritative decision log.
@@ -59,7 +71,7 @@ Every development task must use Graphify for the DarsChin repository before edit
 
 1. آیا **تمام** خواسته‌ها و تغییر اولویت‌های جدید مالک با وضعیت دقیق در GitHub ثبت شده‌اند؟
 2. آیا سند فنی، UX، آزمون و برنامهٔ مرتبط به‌روز و به دفتر تصمیمات پیوند شده است؟
-3. آیا PR کوچک، توضیح تغییر، شواهد اجرای تست و محدودیت‌های تأیید دارد؟
+3. Does the PR deliver a coherent milestone with an explanation, exact-head test evidence and verification limitations, following OWN-BATCH-DEVELOPMENT-20261210?
 4. آیا دستور جدید با تصمیم قبلی تناقض دارد؟ اگر دارد، جایگزینی را صریح ثبت کرده‌ایم؟
 5. آیا مخزن تکین واقعاً دست‌نخورده، اطلاعات خصوصی محفوظ و شاخه‌ها کنترل‌شده مانده‌اند؟
 

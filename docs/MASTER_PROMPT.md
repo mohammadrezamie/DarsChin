@@ -86,6 +86,12 @@ React/Vite برای UI، Express برای API و مجوز، موتور مستق�
 - مخزن عمومی دسترسی به سرور شخصی مالک یا دادهٔ واقعی ایجاد نمی‌کند.
 - [چک‌لیست امنیتی شخصی مالک](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) تا تأیید واقعی مراحل باز می‌ماند.
 
+## Mandatory batch cadence (December 10, 2026)
+
+Follow OWN-BATCH-DEVELOPMENT-20261210 in the [owner decision log](OWNER_DECISIONS_FA.md#own-batch-development-20261210-cohesive-development-batches) and the [development guide](DEVELOPMENT.md#cohesive-development-batches). For every normal continuation, select a substantial coherent milestone and complete related implementation, integration, regression tests and documentation before publishing the candidate for the comprehensive quality cycle. Avoid micro-PRs and full CI after each trivial edit; use necessary targeted checks during implementation, then run the relevant full gates in parallel. Group related corrections before retesting. Record justified exceptions for urgent security, data integrity, release-blocking defects or CI repair. Do not inflate scope artificially or compromise reviewability, security, academic approvals, exact-head tests or deployment boundaries.
+
+The historical workflow below applies per coherent batch, not per minor edit. Its Persian PR-authoring instruction is superseded by the December 2 English publication policy. All existing quality and authorization requirements remain binding.
+
 ## هفت. گردش کار لازم برای هر تغییر
 
 1. SHA `main`، PRهای باز، وضعیت مسئله، کد، آزمون‌ها و اسناد مربوطه را بررسی کنید.
