@@ -56,3 +56,7 @@ See [academic reference integrity and private migration preflight](ACADEMIC_MIGR
 ## Whole-snapshot transfer rehearsal
 
 See [whole-snapshot transfer rehearsal](SNAPSHOT_TRANSFER_REHEARSAL.md). The isolated envelope verifies semantic round-trip integrity for all classified collections before a separate domain-schema conversion; it is not the runtime database.
+
+## Domain-specific relational projection
+
+See [domain-specific PostgreSQL projection rehearsal](DOMAIN_RELATIONAL_PROJECTION.md) for the first 24 dedicated entity tables and six relationship tables, with exact source parity and relational constraints. The remaining 11 collections stay in the verified envelope. No runtime activation.
