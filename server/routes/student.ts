@@ -342,19 +342,25 @@ function blankStudentPlan(userId: string, termId: string): StudentPlan {
   };
 }
 /**
- * Each student's planning writes must either persist as a unit or restore the
- * original in-memory object. Never leave uncommitted selections visible.
+ * Keep memory aligned with the visible snapshot. Before rename, roll back a
+ * failed write; after rename, keep the replacement but do not acknowledge
+ * durability when the containing-directory flush failed.
  */
 function saveStudentPlan(userId: string, termId: string, change: (plan: StudentPlan) => void): StudentPlan | null {
   const old = db.studentPlans.find(row => row.userId === userId && row.termId === termId);
   const before = old ? structuredClone(old) : null;
   const plan = old ?? blankStudentPlan(userId, termId);
   if (!old) db.studentPlans.push(plan);
-  change(plan);
+  let replaced = false;
   try {
-    db.save();
+    change(plan);
+    db.save(() => { replaced = true; });
     return plan;
   } catch {
+    // A failed directory fsync can happen after the file was replaced.
+    // Restoring old memory here would contradict disk and risk losing the
+    // visible write on the next unrelated save. Return no success receipt.
+    if (replaced) return null;
     if (!old) db.data.studentPlans = db.studentPlans.filter(row => row !== plan);
     else {
       // Preserve the original object identity used in other in-process reads.
@@ -415,7 +421,7 @@ studentRouter.put('/wishlist', authenticate, validate(updateWishlistSchema), (re
     plan.wishlistCourseIds = [...courseIds];
     plan.updatedAt = new Date().toISOString();
   });
-  if (!saved) return res.status(503).json({ success: false, error: 'ذخیرهٔ سبد درس‌ها انجام نشد؛ دوباره تلاش کنید.' });
+  if (!saved) return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ سبد درس‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
   res.setHeader('Cache-Control', 'private, no-store');
   return res.json({ success: true, data: { wishlistCourseIds: [...courseIds] } });
 });
@@ -427,7 +433,7 @@ studentRouter.put('/journey', authenticate, validate(updateJourneySchema), (req:
     plan.journeyStep = req.body.step;
     plan.updatedAt = new Date().toISOString();
   });
-  if (!saved) return res.status(503).json({ success: false, error: 'ذخیرهٔ مرحلهٔ راهنما انجام نشد؛ دوباره تلاش کنید.' });
+  if (!saved) return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ مرحلهٔ راهنما ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
   res.setHeader('Cache-Control', 'private, no-store');
   return res.json({ success: true, data: { step: saved.journeyStep } });
 });
@@ -559,7 +565,7 @@ studentRouter.put('/plan', authenticate, validate(updatePlanSchema), (req: Authe
     if (offeringPriorities !== undefined) plan.offeringPriorities = structuredClone(offeringPriorities);
     plan.updatedAt = new Date().toISOString();
   });
-  if (!saved) return res.status(503).json({ success: false, error: 'ذخیرهٔ برنامه انجام نشد؛ دوباره تلاش کنید.' });
+  if (!saved) return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ برنامه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
   res.setHeader('Cache-Control', 'private, no-store');
   return res.json({ success: true, data: saved });
 });
@@ -634,7 +640,7 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
       draft.selectedOfferingIds = remainingIds;
       draft.updatedAt = new Date().toISOString();
     });
-    if (!saved) return res.status(503).json({ success: false, error: 'حذف گروه در برنامه ذخیره نشد.' });
+    if (!saved) return res.status(503).json({ success: false, error: 'تأیید حذف گروه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
     return res.json({
       success: true,
       action: 'removed',
@@ -743,7 +749,7 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
     ];
     draft.updatedAt = new Date().toISOString();
   });
-  if (!saved) return res.status(503).json({ success: false, error: 'ثبت گروه یا جایگزین‌ها در برنامه ذخیره نشد.' });
+  if (!saved) return res.status(503).json({ success: false, error: 'تأیید ثبت گروه یا جایگزین‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
 
   res.json({
     success: true,

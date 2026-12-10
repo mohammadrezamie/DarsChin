@@ -309,9 +309,9 @@ if (!this.data.supportTickets) this.data.supportTickets = [];
 this.isInitialized = true;
   }
 
-  public save() {
+  public save(onReplaced?: () => void) {
     this.ensureDataDir();
-    writeDurableJson(DB_FILE, this.data);
+    writeDurableJson(DB_FILE, this.data, onReplaced);
   }
 
   /** Publish the candidate only after rename, including when directory fsync fails late. */

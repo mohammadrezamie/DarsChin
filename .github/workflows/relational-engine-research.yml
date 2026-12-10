@@ -3,6 +3,11 @@ name: Isolated relational engine research
 on:
   pull_request:
     paths:
+      - scripts/benchmark-persistence.mjs
+      - scripts/persistence-atomicity-probe.mjs
+      - scripts/persistence-recovery-probe.mjs
+      - scripts/research/**
+      - server/db/durable-json.ts
       - scripts/research-relational-compare.py
       - scripts/research-relational-concurrency.py
       - scripts/research-plan-receipts.py
@@ -37,6 +42,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Verify Node runtime for isolated persistence probes
+        run: |
+          node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 13)) throw Error("Node 22.13+ required"); console.log(process.version)'
+      - name: Verify exact-checkout durable JSON and SQLite baseline
+        run: node --experimental-strip-types scripts/benchmark-persistence.mjs
+      - name: Verify SQLite atomic writes and crash recovery
+        run: node --test scripts/persistence-atomicity-probe.mjs scripts/persistence-recovery-probe.mjs
       - name: Install research-only driver
         run: |
           python3 -m venv "$RUNNER_TEMP/relational-research"

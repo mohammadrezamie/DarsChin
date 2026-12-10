@@ -214,7 +214,10 @@ try{
       classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
     if(dayOfWeek)data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
       groupCode:'0'+(index+1),rawCourseCode:code,instructor:'Synthetic queue teacher',
-      dayOfWeek,startTime:'11:00',endTime:'12:00',capacity:30,enrolledCount:0,source:'manual',active:true});
+      dayOfWeek,startTime:'11:00',endTime:'12:00',
+      ...(id==='browser-queue-independent'?{examDate:'2026-04-10 09:00 - 10:00'}:{}),
+      ...(id==='browser-queue-target'?{examDate:'2026-04-10T08:00'}:{}),
+      capacity:30,enrolledCount:0,source:'manual',active:true});
   }
   data.academicRules.push({id:'browser-queue-corequisite-rule',curriculumId:chart.id,
     targetCourseId:queueCourses[0].id,relationshipType:'COREQUISITE',
@@ -3214,6 +3217,27 @@ try{
       assert.match(await actualClass.locator('..').getAttribute('title'),/11:00.*12:00/);
       assert.equal(await weekly.getByText(pending.name,{exact:true}).count(),0);
     }
+    const examToggle=weekly.locator('summary').filter({hasText:'مرور امتحان‌ها'});
+    const examReview=weekly.getByRole('heading',{name:'تقویم و تجمعات امتحانات پایان‌ترم',exact:true});
+    await examToggle.waitFor();
+    assert.equal(await examReview.isVisible(),false,'Exam detail should not crowd the initial weekly view');
+    await examToggle.focus();
+    await queuePage.keyboard.press('Enter');
+    await examReview.waitFor();
+    const exams=examToggle.locator('..');
+    const exactExam=exams.getByText(independent.name,{exact:true}).and(exams.locator('span')).locator('..');
+    assert.match(await exactExam.innerText(),/۰۹:۰۰–۱۰:۰۰/);
+    assert.equal(await exams.getByText(corequisite.name,{exact:true}).isVisible(),true);
+    assert.equal(await exams.getByText('دروس بدون تاریخ امتحان مشخص:',{exact:true}).isVisible(),true);
+    assert.equal(await exams.getByText(pending.name,{exact:true}).count(),0);
+    const examReviewNotice=exams.getByTestId('exam-calendar-time-review');
+    await examReviewNotice.waitFor();
+    assert.match(await examReviewNotice.innerText(),/تداخل قطعی نیست/);
+    assert.ok((await examReviewNotice.innerText()).includes(independent.name));
+    assert.ok((await examReviewNotice.innerText()).includes(dependent.name));
+    assert.ok(!(await examReviewNotice.innerText()).includes(corequisite.name));
+    await queuePage.keyboard.press('Enter');
+    assert.equal(await examReview.isVisible(),false);
     const savedWeek=await api(first.token,planPath);
     assert.deepEqual(planChoices(savedWeek),planChoices(reorderedPlan));
     assert.equal(savedWeek.journeyStep,5);
@@ -3278,6 +3302,16 @@ try{
   try{
     await queue.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).click();
     await continueTeachers.waitFor();
+    await queuePage.reload();
+    await stepper.locator('[aria-current="step"][aria-label^="مرحلهٔ ۶:"]').waitFor();
+    assert.equal(await continueTeachers.isVisible(),true,'Reload must reopen the course editor without rewinding saved progress');
+    assert.equal(new URL(queuePage.url()).searchParams.get('edit'),'courses');
+    await queuePage.goBack();
+    await ready();
+    assert.equal(await continueTeachers.count(),0,'Back returns to the saved queue, not a second editor');
+    await queuePage.goForward();
+    await continueTeachers.waitFor();
+    assert.equal(await queue.count(),0,'Forward returns to the editor without opening the queue');
     assert.equal(beforeTeacherReturn.journeyStep,6);
     assert.deepEqual(await api(first.token,planPath),beforeTeacherReturn,'Opening the editor must not change progress or choices.');
     assert.deepEqual(editJourneyWrites,[]);
@@ -3290,6 +3324,7 @@ try{
     assert.equal(await queue.count(),0);
     releaseTeacherReturn();
     await teacherCards.waitFor();
+    assert.equal(new URL(queuePage.url()).searchParams.has('edit'),false);
     await queuePage.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&
       document.activeElement.textContent?.includes('اولویت استاد'));
     assert.equal(await queue.count(),0);
@@ -3301,13 +3336,114 @@ try{
     await teacherCards.waitFor();
     assert.equal(await queue.count(),0);
     await stepper.getByRole('button',{name:'مرور جدول هفتگی',exact:true}).waitFor();
-    assert.deepEqual(editJourneyWrites,[[journeyPath,{step:5}]],'Reload must not re-submit progress.');
+    const flow=queuePage.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
+    await flow.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).click();
+    await continueTeachers.waitFor();
+    assert.equal(new URL(queuePage.url()).searchParams.get('edit'),'courses');
+    await queuePage.reload();
+    await continueTeachers.waitFor();
+    await continueTeachers.focus();
+    await queuePage.keyboard.press('Enter');
+    await teacherCards.waitFor();
+    assert.equal(new URL(queuePage.url()).searchParams.has('edit'),false);
+    assert.deepEqual(await api(first.token,planPath),returned);
+    assert.deepEqual(editJourneyWrites,[[journeyPath,{step:5}]],'Reload and returning to the already confirmed teacher step must not resubmit progress.');
   }finally{
     releaseTeacherReturn();
     await queuePage.unroute(stepPattern,holdTeacherReturn);
     queuePage.off('request',onEditJourneyWrite);
   }
-  pass('Editing courses from the manual queue returns to the confirmed teacher workspace without changing the saved plan');
+  pass('Course editing survives reload and history; the teacher workspace opens only after the required receipt');
+
+  stage='completing a saved step does not pull the student out of another workspace';
+  await reviewWeek.click();
+  await weekly.waitFor();
+  let releaseNavigationSave=()=>{};
+  const navigationSlot=new Promise(resolve=>{releaseNavigationSave=resolve;});
+  const holdNavigation=async route=>{await navigationSlot;await route.continue();};
+  await queuePage.route(stepPattern,holdNavigation);
+  try{
+    const pending=queuePage.waitForRequest(request=>new URL(request.url()).pathname===journeyPath&&request.method()==='PUT');
+    await continueQueue.click();
+    await pending;
+    const scheduleNav=mode==='mobile'
+      ? queuePage.getByRole('button',{name:'مشاهدهٔ برنامهٔ انتخابی',exact:true})
+      : queuePage.getByRole('button',{name:'برنامه من',exact:true});
+    await scheduleNav.click();
+    const standaloneWeek=queuePage.getByRole('heading',{name:'جدول پیوسته هفتگی',exact:true});
+    await standaloneWeek.waitFor();
+    assert.equal(new URL(queuePage.url()).searchParams.get('tab'),'schedule');
+    const confirmed=queuePage.waitForResponse(response=>new URL(response.url()).pathname===journeyPath&&response.request().method()==='PUT');
+    releaseNavigationSave();
+    assert.equal((await confirmed).status(),200);
+    await stepper.getByRole('button',{name:'مرحلهٔ قبل',exact:true}).waitFor();
+    // The enabled previous-step action signals the matching response has been handled.
+    await queuePage.waitForFunction(()=>[...document.querySelectorAll('.dc-stepper button')].some(
+      button=>button.textContent?.trim()==='مرحلهٔ قبل'&&!button.disabled));
+    assert.equal(new URL(queuePage.url()).searchParams.get('tab'),'schedule',
+      'A confirmed progress write must not override a newer chosen workspace.');
+    assert.equal(await standaloneWeek.isVisible(),true);
+    assert.equal(await queue.count(),0);
+    const confirmedPlan=await api(first.token,planPath);
+    assert.equal(confirmedPlan.journeyStep,6);
+    assert.deepEqual(planChoices(confirmedPlan),planChoices(beforeTeacherReturn));
+    await queuePage.goto(weeklyUrl);
+    await waitForGuidedQueue();
+    await ready();
+  }finally{
+    releaseNavigationSave();
+    await queuePage.unroute(stepPattern,holdNavigation);
+  }
+  pass('A confirmed journey write preserves explicit workspace navigation and resumes the final queue on request');
+
+
+  stage='reopening a confirmed step does not rewrite it';
+  await queuePage.goto(origin+'/dashboard?tab=schedule');
+  await queuePage.getByRole('heading',{name:'جدول پیوسته هفتگی',exact:true}).waitFor();
+  const confirmedQueueStep=stepper.getByRole('button',{name:'مرحلهٔ ۶: صف ثبت مشترک',exact:true});
+  const reopenedWrites=[];
+  const onReopenWrite=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/student/')&&request.method()!=='GET'){
+      reopenedWrites.push(new URL(request.url()).pathname);
+    }
+  };
+  const savedBeforeReopen=await api(first.token,planPath);
+  queuePage.on('request',onReopenWrite);
+  try{
+    await confirmedQueueStep.focus();
+    await queuePage.keyboard.press('Enter');
+    await waitForGuidedQueue();
+    await ready();
+    assert.deepEqual(reopenedWrites,[],'Reopening the confirmed queue must not save the same progress again');
+    assert.equal(new URL(queuePage.url()).searchParams.get('tab'),'registration');
+    await queuePage.waitForFunction(()=>document.activeElement?.id==='registration-queue-list');
+    const historyLength=await queuePage.evaluate(()=>history.length);
+    await confirmedQueueStep.focus();
+    await queuePage.keyboard.press('Enter');
+    assert.equal(await confirmedQueueStep.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await queuePage.evaluate(()=>history.length),historyLength);
+    await queue.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).click();
+    await continueTeachers.waitFor();
+    await confirmedQueueStep.click();
+    await waitForGuidedQueue();
+    await ready();
+    assert.equal(await continueTeachers.count(),0);
+    await queuePage.reload();
+    await waitForGuidedQueue();
+    await ready();
+    assert.deepEqual(await api(first.token,planPath),savedBeforeReopen);
+    assert.deepEqual(reopenedWrites,[],'Opening, reselecting and reloading the saved queue are read-only');
+    // Simulate the same account deliberately changing steps in another tab.
+    await api(first.token,journeyPath,200,'PUT',{step:5});
+    assert.equal(await confirmedQueueStep.getAttribute('aria-current'),'step');
+    await confirmedQueueStep.click();
+    assert.equal((await api(first.token,planPath)).journeyStep,5,'An older tab must not overwrite progress just by reselecting its open step');
+    assert.deepEqual(reopenedWrites,[]);
+    await queuePage.reload();
+    await reviewWeek.waitFor();
+    assert.deepEqual(planChoices(await api(first.token,planPath)),planChoices(savedBeforeReopen));
+  }finally{queuePage.off('request',onReopenWrite);}
+  pass('Reopening the saved queue preserves focus, history, plan choices and progress changed in another tab');
 
   stage='smart schedule previews a complete co-requisite pair before saving';
   await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});

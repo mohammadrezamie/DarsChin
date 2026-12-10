@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { studentWorkspaceFromSearch, studentWorkspaceSearch } from '../src/utils/student-workspace-navigation';
+import { studentRegistrationViewFromSearch, studentWorkspaceFromSearch, studentWorkspaceSearch } from '../src/utils/student-workspace-navigation';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -18,6 +18,15 @@ describe('mobile student app launch and deep links', () => {
   it('keeps existing harmless URL parameters intact when switching tabs', () => {
     expect(studentWorkspaceSearch('schedule', '?utm_source=app&tab=offerings')).toBe('?utm_source=app&tab=schedule');
     expect(studentWorkspaceFromSearch(studentWorkspaceSearch('registration'))).toBe('registration');
+  });
+
+  it('allows only recognized subviews within registration and keeps weekly review canonical', () => {
+    const view = (search: string) => studentRegistrationViewFromSearch(new URLSearchParams(search));
+    expect(view('?tab=registration&edit=courses')).toBe('courses');
+    expect(view('?tab=registration&review=week&edit=courses')).toBe('week');
+    expect(view('?tab=registration&edit=admin')).toBeNull();
+    expect(view('?tab=schedule&edit=courses&review=week')).toBeNull();
+    expect(view('?edit=courses')).toBeNull();
   });
 
   it('installs as a student-oriented standalone app with native OS shortcuts', () => {

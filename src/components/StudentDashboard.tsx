@@ -5,9 +5,9 @@ import {workspaceTone} from '../domain/workspace-tone';
 // DARSCHYN (درس‌چین) - Student Dashboard
 // ============================================================================
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { studentWorkspaceFromSearch, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
+import { studentRegistrationViewFromSearch, studentWorkspaceFromSearch, type StudentRegistrationView, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
 import { detectPlanConflicts, normalizedExamDay, unverifiedSameDayExam } from '../domain/plan-conflicts';
 import {
   UploadCloud,
@@ -33,6 +33,7 @@ import { OfferingsList } from './OfferingsList';
 import { RecommendationsPanel } from './RecommendationsPanel';
 import { SchedulePlanner } from './SchedulePlanner';
 import { FluidWeekTimetable } from './FluidWeekTimetable';
+import { ExamCalendar } from './ExamCalendar';
 import { DemandWorkspace } from './DemandWorkspace';
 import { CourseRegistrationFlow } from './CourseRegistrationFlow';
 import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks } from '../domain/student-flow-stage';
@@ -68,6 +69,8 @@ const studentTabs = [
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
   const location = useLocation();
+  const latestLocationKey = useRef(location.key);
+  useLayoutEffect(() => { latestLocationKey.current = location.key; }, [location.key]);
   const [searchParams, setSearchParams] = useSearchParams();
   const isBrowserDemo = location.pathname.startsWith('/demo/');
   
@@ -211,18 +214,32 @@ export const StudentDashboard: React.FC = () => {
     if (Math.abs(delta) > 1) strip.scrollBy({ left: delta, behavior: 'auto' });
   }, [activeTab]);
 
-  const reviewingWeek = journeyReady && journeyStep === 5 && activeTab === 'registration' &&
-    searchParams.get('tab') === 'registration' && searchParams.get('review') === 'week';
-  const navigateWorkspace = (tab: StudentTab, replace = false, reviewWeek = false) => {
+  const registrationView = studentRegistrationViewFromSearch(searchParams);
+  const reviewingWeek = journeyReady && journeyStep === 5 && activeTab === 'registration' && registrationView === 'week';
+  const canEditConfirmedCourses = journeyReady && (journeyStep === 5 || journeyStep === 6);
+  const editingConfirmedCourses = canEditConfirmedCourses && activeTab === 'registration' && registrationView === 'courses';
+  const navigateWorkspace = (tab: StudentTab, replace = false, view?: StudentRegistrationView) => {
+    const review = tab === 'registration' && view === 'week' ? 'week' : null;
+    const edit = tab === 'registration' && view === 'courses' ? 'courses' : null;
     setActiveTab(tab);
-    if (searchParams.get('tab') !== tab || searchParams.get('review') !== (reviewWeek ? 'week' : null)) {
+    if (searchParams.get('tab') !== tab || searchParams.get('review') !== review || searchParams.get('edit') !== edit) {
       setSearchParams(previous => {
         const next = new URLSearchParams(previous);
         next.set('tab', tab);
-        if (reviewWeek) next.set('review', 'week');
+        if (review) next.set('review', review);
         else next.delete('review');
+        if (edit) next.set('edit', edit);
+        else next.delete('edit');
         return next;
       }, { replace });
+    }
+  };
+  const openRegistrationCourses = () => {
+    if (canEditConfirmedCourses) {
+      navigateWorkspace('registration', false, 'courses');
+    } else {
+      setRegistrationStage('courses');
+      navigateWorkspace('registration');
     }
   };
 
@@ -245,10 +262,34 @@ export const StudentDashboard: React.FC = () => {
   const updateJourney = async (next: number, restoreKeyboardFocus: boolean) => {
     if (!journeyReady || planWritesBlocked || planMutationRef.current || pendingPlanAnalysisRef.current !== null ||
         !user || next < 0 || next > 6) return;
+    const version = evaluationVersionRef.current;
+    const initiatingLocationKey = latestLocationKey.current;
+    const initiatingControl = restoreKeyboardFocus ? document.activeElement : null;
+    const showConfirmedStep = () => {
+      navigateWorkspace(stageDestination[next]);
+      if (next !== 6 && !restoreKeyboardFocus) return;
+      requestAnimationFrame(() => {
+        if (version !== evaluationVersionRef.current) return;
+        const active = document.activeElement;
+        const canRestoreFocus = restoreKeyboardFocus && (active === document.body || active === initiatingControl);
+        const queue = next === 6 ? document.getElementById('registration-queue-list') : null;
+        if (queue && (!restoreKeyboardFocus || canRestoreFocus)) {
+          queue.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+        if (canRestoreFocus) (queue ?? journeyHeadingRef.current)?.focus({ preventScroll: true });
+      });
+    };
+    const destinationStage = initialRegistrationStage(next, wishlistCourseIds.length);
+    if (next === journeyStep) {
+      // Reopening server-confirmed progress is navigation, not a plan mutation.
+      const needsRegistrationStage = next >= 4 && registrationStage !== destinationStage;
+      if (activeTab === stageDestination[next] && !needsRegistrationStage && !searchParams.has('review') && !searchParams.has('edit')) return;
+      if (needsRegistrationStage) setRegistrationStage(destinationStage);
+      showConfirmedStep();
+      return;
+    }
     // Guided progress is stored on the same plan as selected groups and priorities.
     planMutationRef.current = true;
-    const version = evaluationVersionRef.current;
-    const initiatingControl = restoreKeyboardFocus ? document.activeElement : null;
     const unconfirmed = () => {
       if (version !== evaluationVersionRef.current) return;
       retryPlanAnalysisRef.current = null;
@@ -264,20 +305,10 @@ export const StudentDashboard: React.FC = () => {
       if (version !== evaluationVersionRef.current) return;
       if (!res.success || res.data?.step !== next) { unconfirmed(); return; }
       setJourneyStep(next);
-      if (next >= 4) setRegistrationStage(initialRegistrationStage(next, wishlistCourseIds.length));
-      navigateWorkspace(stageDestination[next]);
-      if (next === 6 || (restoreKeyboardFocus && next !== journeyStep)) {
-        requestAnimationFrame(() => {
-          if (version !== evaluationVersionRef.current) return;
-          const active = document.activeElement;
-          const canRestoreFocus = restoreKeyboardFocus && (active === document.body || active === initiatingControl);
-          const queue = next === 6 ? document.getElementById('registration-queue-list') : null;
-          if (queue && (!restoreKeyboardFocus || canRestoreFocus)) {
-            queue.scrollIntoView({ block: 'start', behavior: 'instant' });
-          }
-          if (canRestoreFocus) (queue ?? journeyHeadingRef.current)?.focus({ preventScroll: true });
-        });
-      }
+      if (next >= 4) setRegistrationStage(destinationStage);
+      // Commit the confirmed step, but do not override newer navigation.
+      if (latestLocationKey.current !== initiatingLocationKey) return;
+      showConfirmedStep();
     } catch {
       unconfirmed();
     } finally {
@@ -290,7 +321,7 @@ export const StudentDashboard: React.FC = () => {
     if (journeyStep !== 5 || !journeyReady || planWritesBlocked || planMutationRef.current ||
         (open && readyPrimaryCount === 0)) return;
     setRegistrationStage('preferences');
-    navigateWorkspace('registration', false, open);
+    navigateWorkspace('registration', false, open ? 'week' : undefined);
     const initiatingControl = document.activeElement;
     requestAnimationFrame(() => {
       if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === initiatingControl)) {
@@ -1105,7 +1136,7 @@ export const StudentDashboard: React.FC = () => {
                 onOpenProfileModal={() => setProfileModalOpen(true)}
                 wishlistCourseIds={wishlistCourseIds}
                 initiallyShowWishlist={journeyStep === 5}
-                onOpenWishlist={() => { setRegistrationStage('courses'); navigateWorkspace('registration'); }}
+                onOpenWishlist={openRegistrationCourses}
               />
             )}
             
@@ -1158,21 +1189,33 @@ export const StudentDashboard: React.FC = () => {
                   اطلاعات بعضی گروه‌های ذخیره‌شده در دسترس نیست؛ این جدول همهٔ برنامه را نشان نمی‌دهد.
                 </p>}
                 {selectedItems.length === 0 ? <p>هنوز گروه ذخیره‌شده‌ای برای نمایش در جدول در دسترس نیست.</p> :
-                  <FluidWeekTimetable entries={selectedItems.map(item => ({
-                    id: item.offeringId, title: item.courseName, day: item.dayOfWeek,
-                    start: item.startTime, end: item.endTime,
-                    subtitle: `گروه ${item.groupCode || 'نامشخص'} · ${item.instructor || 'استاد نامشخص'}`,
-                    conflict: classConflictOfferings.has(item.offeringId),
-                  }))} />}
+                  <>
+                    <details className="rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+                      <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-3 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600">
+                        مرور امتحان‌ها
+                      </summary>
+                      <ExamCalendar selectedItems={selectedItems} />
+                    </details>
+                    <FluidWeekTimetable entries={selectedItems.map(item => ({
+                      id: item.offeringId, title: item.courseName, day: item.dayOfWeek,
+                      start: item.startTime, end: item.endTime,
+                      subtitle: `گروه ${item.groupCode || 'نامشخص'} · ${item.instructor || 'استاد نامشخص'}`,
+                      conflict: classConflictOfferings.has(item.offeringId),
+                    }))} />
+                  </>}
               </section>
             )}
 
             {activeTab === 'registration' && !reviewingWeek && (
               <CourseRegistrationFlow
-                stage={registrationStage} onStage={(stage, restoreKeyboardFocus = false) => {
+                stage={editingConfirmedCourses ? 'courses' : registrationStage} onStage={(stage, restoreKeyboardFocus = false) => {
+                  if (stage === 'courses') {
+                    openRegistrationCourses();
+                    return;
+                  }
                   // Going from the course picker to teachers changes the saved step
                   // both on the first pass and when revising a completed queue.
-                  if (stage === 'preferences' && journeyReady && (journeyStep === 4 || journeyStep === 6)) {
+                  if (journeyReady && (journeyStep === 4 || journeyStep === 6 || editingConfirmedCourses)) {
                     if (wishlistCourseIds.length) void updateJourney(5, restoreKeyboardFocus);
                     return;
                   }

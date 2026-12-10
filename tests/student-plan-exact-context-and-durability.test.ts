@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
+import fs from 'node:fs';
 import request from 'supertest';
 import { db, type DatabaseSchema } from '../server/db/database';
 import { studentRouter } from '../server/routes/student';
@@ -218,6 +219,57 @@ describe('real student term/chart-scoped planning and durable writes',()=>{
     expect(after.wishlistCourseIds).toEqual([courseId]);
     expect(after.journeyStep).toBe(5);
   });
+  // POSIX directory fsync happens after the replacement is visible on disk.
+  // Inject the real late failure, rather than a mock that simply rejects save.
+  it.skipIf(process.platform === 'win32')('keeps a newly visible wishlist after a late directory flush failure without acknowledging success',async()=>{
+    const sync=fs.fsyncSync;
+    const rename=vi.spyOn(fs,'renameSync');
+    const fail=vi.spyOn(fs,'fsyncSync').mockImplementation(fd=>{
+      if(fs.fstatSync(fd).isDirectory())throw Error(privateMarker);
+      return sync(fd);
+    });
+    const result=await put('/wishlist').send({courseIds:[courseId]});
+    fail.mockRestore();
+    expect(result.status).toBe(503);noLeak(result);
+    expect(rename).toHaveBeenCalledTimes(1);
+    const file=rename.mock.calls[0][1];
+    rename.mockRestore();
+    expect(db.studentPlans).toHaveLength(1);
+    expect(db.studentPlans[0].wishlistCourseIds).toEqual([courseId]);
+    expect(JSON.parse(fs.readFileSync(file,'utf8')).studentPlans).toEqual(db.studentPlans);
+    expect((await get('/plan')).body.data.wishlistCourseIds).toEqual([courseId]);
+    expect((await get('/plan',otherToken)).body.data.wishlistCourseIds).toBeUndefined();
+    // An unrelated subsequent save must not overwrite the visible plan.
+    db.save();
+    expect(JSON.parse(fs.readFileSync(file,'utf8')).studentPlans).toEqual(db.studentPlans);
+  });
+
+  it.skipIf(process.platform === 'win32')('keeps an existing plan and alternatives aligned with disk after a late flush failure',async()=>{
+    expect((await post('/plan/select').send({offeringId,action:'add'})).status).toBe(200);
+    const originalPlan=db.studentPlans[0];
+    const sync=fs.fsyncSync;
+    const rename=vi.spyOn(fs,'renameSync');
+    const fail=vi.spyOn(fs,'fsyncSync').mockImplementation(fd=>{
+      if(fs.fstatSync(fd).isDirectory())throw Error(privateMarker);
+      return sync(fd);
+    });
+    const result=await post('/plan/select').send({offeringId:alternateId,action:'add'});
+    fail.mockRestore();
+    expect(result.status).toBe(503);noLeak(result);
+    expect(rename).toHaveBeenCalledTimes(1);
+    const file=rename.mock.calls[0][1];
+    rename.mockRestore();
+    expect(db.studentPlans[0]).toBe(originalPlan);
+    expect(db.studentPlans[0].selectedOfferingIds).toEqual([alternateId]);
+    expect(db.studentPlans[0].offeringPriorities?.[courseId]).toEqual([alternateId,offeringId]);
+    expect(JSON.parse(fs.readFileSync(file,'utf8')).studentPlans).toEqual(db.studentPlans);
+    const confirmed=await get('/plan');
+    expect(confirmed.body.data.selectedOfferingIds).toEqual([alternateId]);
+    expect((await get('/plan',otherToken)).body.data.selectedOfferingIds).toEqual([]);
+    db.save();
+    expect(JSON.parse(fs.readFileSync(file,'utf8')).studentPlans).toEqual(db.studentPlans);
+  });
+
   it('calculates graduation units using only the exact active cohort, never another campus',()=>{
     const initial=db.calculateStudentAcademicLimits(studentId);
     expect(initial.totalCurriculumUnits).toBeGreaterThan(0);
