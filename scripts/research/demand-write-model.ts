@@ -30,8 +30,11 @@ async function context(tx:PostgresTransaction,actor:DemandWriteActor,surveyId:st
     [profile.universityId,profile.campusId,profile.degreeLevelId,profile.majorId,profile.entryYearId])).rows.map(r=>r.payload as Curriculum);
   const years=(await tx.query('SELECT payload FROM '+qualified('entry_year')+' WHERE id=$1',[profile.entryYearId])).rows.map(r=>r.payload as EntryYear);
   const audience=checkDemandAudience(survey,profile,charts,years);
-  if(audience)return audience.httpStatus===404?{status:'denied'}:audience;
+  if(write&&audience)return audience.httpStatus===404?{status:'denied'}:audience;
   const matches=(await tx.query('SELECT payload FROM '+qualified('demand_response')+' WHERE survey_id=$1 AND user_id=$2 ORDER BY ordinal',[surveyId,actor.userId])).rows;
+  // A fresh read can reconcile an existing own response after the window
+  // closes or the profile changes. It never grants permission to revise it.
+  if(!write&&audience?.httpStatus===404&&!matches.length)return {status:'denied'};
   if(matches.length>1)return {status:'ambiguous'};
   return {status:'ready',actor:{id:actor.userId,name:account.name},profile,survey,previous:matches[0]?.payload as DemandResponse|undefined};
 }

@@ -10,7 +10,7 @@ import { buildDemandReport } from '../../src/domain/demand-report';
 import { parseDemandQuestions } from '../../src/domain/demand-form';
 import { checkDemandAudience, demandAcceptsResponse, prepareDemandResponse } from '../utils/demand-response-policy';
 import { commitDemandResponse } from '../db/demand-response-storage';
-import type { DemandResponse, DemandSurvey } from '../../src/types';
+import type { DemandSurvey } from '../../src/types';
 import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts, demandSurveyMatchesStudent, demandResponseMatchesBinding } from '../../src/domain/demand-cohort-charts';
 import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
 import { studentDemandSurvey, type StudentDemandSurvey } from '../../src/domain/student-demand-survey';
