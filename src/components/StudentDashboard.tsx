@@ -7,7 +7,7 @@ import {workspaceTone} from '../domain/workspace-tone';
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { studentWorkspaceFromSearch, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
+import { studentRegistrationViewFromSearch, studentWorkspaceFromSearch, type StudentRegistrationView, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
 import { detectPlanConflicts, normalizedExamDay, unverifiedSameDayExam } from '../domain/plan-conflicts';
 import {
   UploadCloud,
@@ -214,18 +214,32 @@ export const StudentDashboard: React.FC = () => {
     if (Math.abs(delta) > 1) strip.scrollBy({ left: delta, behavior: 'auto' });
   }, [activeTab]);
 
-  const reviewingWeek = journeyReady && journeyStep === 5 && activeTab === 'registration' &&
-    searchParams.get('tab') === 'registration' && searchParams.get('review') === 'week';
-  const navigateWorkspace = (tab: StudentTab, replace = false, reviewWeek = false) => {
+  const registrationView = studentRegistrationViewFromSearch(searchParams);
+  const reviewingWeek = journeyReady && journeyStep === 5 && activeTab === 'registration' && registrationView === 'week';
+  const canEditConfirmedCourses = journeyReady && (journeyStep === 5 || journeyStep === 6);
+  const editingConfirmedCourses = canEditConfirmedCourses && activeTab === 'registration' && registrationView === 'courses';
+  const navigateWorkspace = (tab: StudentTab, replace = false, view?: StudentRegistrationView) => {
+    const review = tab === 'registration' && view === 'week' ? 'week' : null;
+    const edit = tab === 'registration' && view === 'courses' ? 'courses' : null;
     setActiveTab(tab);
-    if (searchParams.get('tab') !== tab || searchParams.get('review') !== (reviewWeek ? 'week' : null)) {
+    if (searchParams.get('tab') !== tab || searchParams.get('review') !== review || searchParams.get('edit') !== edit) {
       setSearchParams(previous => {
         const next = new URLSearchParams(previous);
         next.set('tab', tab);
-        if (reviewWeek) next.set('review', 'week');
+        if (review) next.set('review', review);
         else next.delete('review');
+        if (edit) next.set('edit', edit);
+        else next.delete('edit');
         return next;
       }, { replace });
+    }
+  };
+  const openRegistrationCourses = () => {
+    if (canEditConfirmedCourses) {
+      navigateWorkspace('registration', false, 'courses');
+    } else {
+      setRegistrationStage('courses');
+      navigateWorkspace('registration');
     }
   };
 
@@ -269,7 +283,7 @@ export const StudentDashboard: React.FC = () => {
     if (next === journeyStep) {
       // Reopening server-confirmed progress is navigation, not a plan mutation.
       const needsRegistrationStage = next >= 4 && registrationStage !== destinationStage;
-      if (activeTab === stageDestination[next] && !needsRegistrationStage && !searchParams.has('review')) return;
+      if (activeTab === stageDestination[next] && !needsRegistrationStage && !searchParams.has('review') && !searchParams.has('edit')) return;
       if (needsRegistrationStage) setRegistrationStage(destinationStage);
       showConfirmedStep();
       return;
@@ -307,7 +321,7 @@ export const StudentDashboard: React.FC = () => {
     if (journeyStep !== 5 || !journeyReady || planWritesBlocked || planMutationRef.current ||
         (open && readyPrimaryCount === 0)) return;
     setRegistrationStage('preferences');
-    navigateWorkspace('registration', false, open);
+    navigateWorkspace('registration', false, open ? 'week' : undefined);
     const initiatingControl = document.activeElement;
     requestAnimationFrame(() => {
       if (restoreKeyboardFocus && (document.activeElement === document.body || document.activeElement === initiatingControl)) {
@@ -1122,7 +1136,7 @@ export const StudentDashboard: React.FC = () => {
                 onOpenProfileModal={() => setProfileModalOpen(true)}
                 wishlistCourseIds={wishlistCourseIds}
                 initiallyShowWishlist={journeyStep === 5}
-                onOpenWishlist={() => { setRegistrationStage('courses'); navigateWorkspace('registration'); }}
+                onOpenWishlist={openRegistrationCourses}
               />
             )}
             
@@ -1194,10 +1208,14 @@ export const StudentDashboard: React.FC = () => {
 
             {activeTab === 'registration' && !reviewingWeek && (
               <CourseRegistrationFlow
-                stage={registrationStage} onStage={(stage, restoreKeyboardFocus = false) => {
+                stage={editingConfirmedCourses ? 'courses' : registrationStage} onStage={(stage, restoreKeyboardFocus = false) => {
+                  if (stage === 'courses') {
+                    openRegistrationCourses();
+                    return;
+                  }
                   // Going from the course picker to teachers changes the saved step
                   // both on the first pass and when revising a completed queue.
-                  if (stage === 'preferences' && journeyReady && (journeyStep === 4 || journeyStep === 6)) {
+                  if (journeyReady && (journeyStep === 4 || journeyStep === 6 || editingConfirmedCourses)) {
                     if (wishlistCourseIds.length) void updateJourney(5, restoreKeyboardFocus);
                     return;
                   }

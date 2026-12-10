@@ -7,6 +7,13 @@ export const STUDENT_WORKSPACE_IDS = [
 ] as const;
 
 export type StudentWorkspaceId = typeof STUDENT_WORKSPACE_IDS[number];
+export type StudentRegistrationView = 'week' | 'courses';
+
+export function studentRegistrationViewFromSearch(params: URLSearchParams): StudentRegistrationView | null {
+  if (params.get('tab') !== 'registration') return null;
+  if (params.get('review') === 'week') return 'week';
+  return params.get('edit') === 'courses' ? 'courses' : null;
+}
 
 export function studentWorkspaceFromSearch(search: string): StudentWorkspaceId {
   const requested = new URLSearchParams(search).get('tab');

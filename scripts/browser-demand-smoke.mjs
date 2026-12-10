@@ -3302,6 +3302,16 @@ try{
   try{
     await queue.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).click();
     await continueTeachers.waitFor();
+    await queuePage.reload();
+    await stepper.locator('[aria-current="step"][aria-label^="مرحلهٔ ۶:"]').waitFor();
+    assert.equal(await continueTeachers.isVisible(),true,'Reload must reopen the course editor without rewinding saved progress');
+    assert.equal(new URL(queuePage.url()).searchParams.get('edit'),'courses');
+    await queuePage.goBack();
+    await ready();
+    assert.equal(await continueTeachers.count(),0,'Back returns to the saved queue, not a second editor');
+    await queuePage.goForward();
+    await continueTeachers.waitFor();
+    assert.equal(await queue.count(),0,'Forward returns to the editor without opening the queue');
     assert.equal(beforeTeacherReturn.journeyStep,6);
     assert.deepEqual(await api(first.token,planPath),beforeTeacherReturn,'Opening the editor must not change progress or choices.');
     assert.deepEqual(editJourneyWrites,[]);
@@ -3314,6 +3324,7 @@ try{
     assert.equal(await queue.count(),0);
     releaseTeacherReturn();
     await teacherCards.waitFor();
+    assert.equal(new URL(queuePage.url()).searchParams.has('edit'),false);
     await queuePage.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&
       document.activeElement.textContent?.includes('اولویت استاد'));
     assert.equal(await queue.count(),0);
@@ -3325,13 +3336,24 @@ try{
     await teacherCards.waitFor();
     assert.equal(await queue.count(),0);
     await stepper.getByRole('button',{name:'مرور جدول هفتگی',exact:true}).waitFor();
-    assert.deepEqual(editJourneyWrites,[[journeyPath,{step:5}]],'Reload must not re-submit progress.');
+    const flow=queuePage.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
+    await flow.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).click();
+    await continueTeachers.waitFor();
+    assert.equal(new URL(queuePage.url()).searchParams.get('edit'),'courses');
+    await queuePage.reload();
+    await continueTeachers.waitFor();
+    await continueTeachers.focus();
+    await queuePage.keyboard.press('Enter');
+    await teacherCards.waitFor();
+    assert.equal(new URL(queuePage.url()).searchParams.has('edit'),false);
+    assert.deepEqual(await api(first.token,planPath),returned);
+    assert.deepEqual(editJourneyWrites,[[journeyPath,{step:5}]],'Reload and returning to the already confirmed teacher step must not resubmit progress.');
   }finally{
     releaseTeacherReturn();
     await queuePage.unroute(stepPattern,holdTeacherReturn);
     queuePage.off('request',onEditJourneyWrite);
   }
-  pass('Editing courses from the manual queue returns to the confirmed teacher workspace without changing the saved plan');
+  pass('Course editing survives reload and history; the teacher workspace opens only after the required receipt');
 
   stage='completing a saved step does not pull the student out of another workspace';
   await reviewWeek.click();
