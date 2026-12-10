@@ -85,6 +85,10 @@ jobs:
         env:
           DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
         run: node --experimental-strip-types --test scripts/research/snapshot-bridge-probe.mjs
+      - name: Rehearse domain-specific PostgreSQL projection and constraint parity
+        env:
+          DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
+        run: node --experimental-strip-types --test scripts/research/domain-projection-probe.mjs
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres
