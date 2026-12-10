@@ -27,7 +27,7 @@ beforeEach(()=>{
     majors:[{id:scope.majorId,degreeLevelId:scope.degreeLevelId,name:'Synthetic major',active:true}] as DatabaseSchema['majors'],
     entryYears:cohorts.map((c,i)=>({id:c.entryYearId,year:1400+i,active:true})) as DatabaseSchema['entryYears'],
     academicTerms:[{id:scope.targetTermId,active:true,isCurrent:true}] as DatabaseSchema['academicTerms'],
-    curricula:cohorts.map(c=>({...scope,id:c.curriculumId,entryYearId:c.entryYearId,status:'active',name:'Synthetic chart',version:'1'})) as DatabaseSchema['curricula'],
+    curricula:cohorts.map(c=>({...scope,id:c.curriculumId,entryYearId:c.entryYearId,status:'active',name:'Synthetic chart',version:'1',createdAt:'2026-01-01T00:00:00Z'})) as DatabaseSchema['curricula'],
     courses:cohorts.map((c,i)=>({id:c.courseIds[0],name:'Synthetic course '+i,code:'SYN'+i,active:true,units:3})) as DatabaseSchema['courses'],
     curriculumCourses:cohorts.map(c=>({id:'link-'+c.curriculumId,curriculumId:c.curriculumId,courseId:c.courseIds[0],active:true})) as DatabaseSchema['curriculumCourses'],
     academicRules:[],tracks:[],demandSurveys:[],demandResponses:[],auditLogs:[]};
@@ -35,8 +35,8 @@ beforeEach(()=>{
   token='Bearer '+generateToken(manager);deniedToken='Bearer '+generateToken(denied);
 });
 afterEach(()=>{vi.restoreAllMocks();db.data=previous;});
-const post=(path:string,body:unknown,authorization=token)=>request(app).post('/api/demand'+path).set('Authorization',authorization).send(body);
-const put=(path:string,body:unknown)=>request(app).put('/api/demand'+path).set('Authorization',token).send(body);
+const post=(path:string,body:object,authorization=token)=>request(app).post('/api/demand'+path).set('Authorization',authorization).send(body);
+const put=(path:string,body:object)=>request(app).put('/api/demand'+path).set('Authorization',token).send(body);
 const get=(path:string,authorization=token)=>request(app).get('/api/demand'+path).set('Authorization',authorization);
 const normalized=(value:unknown)=>JSON.parse(JSON.stringify(value));
 function assertUnconfirmed(res:{status:number;body:any}){
