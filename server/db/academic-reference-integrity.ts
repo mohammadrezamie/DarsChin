@@ -121,9 +121,6 @@ function academicFindings(snapshot:Row):Findings{
     else for(const source of sources)link('RULE_SOURCE',owner,'courses',source.id);
     link('RULE_MAJOR',owner,'majors',rule.majorId,true);
     link('RULE_ENTRY',owner,'entryYears',rule.entryYearId,true);
-    const chart=id(rule.curriculumId)?lookup('curricula').get(rule.curriculumId):undefined;
-    if(chart&&rule.majorId!=null&&rule.majorId!==chart.majorId)add(out,'RULE_MAJOR_SCOPE',[...owner,rule.majorId,chart.majorId]);
-    if(chart&&rule.entryYearId!=null&&rule.entryYearId!==chart.entryYearId)add(out,'RULE_ENTRY_SCOPE',[...owner,rule.entryYearId,chart.entryYearId]);
   }
   for(const row of entries(snapshot.campuses))link('CAMPUS_PROVINCE',[row.id],'provinces',row.provinceId,true);
   for(const course of courseIds.values())for(const code of entries(course.courseCodes)){
