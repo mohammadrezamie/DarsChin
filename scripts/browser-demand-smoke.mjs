@@ -3225,7 +3225,7 @@ try{
     await queuePage.keyboard.press('Enter');
     await examReview.waitFor();
     const exams=examToggle.locator('..');
-    const exactExam=exams.getByText(independent.name,{exact:true}).locator('..');
+    const exactExam=exams.getByText(independent.name,{exact:true}).and(exams.locator('span')).locator('..');
     assert.match(await exactExam.innerText(),/۰۹:۰۰–۱۰:۰۰/);
     assert.equal(await exams.getByText(corequisite.name,{exact:true}).isVisible(),true);
     assert.equal(await exams.getByText('دروس بدون تاریخ امتحان مشخص:',{exact:true}).isVisible(),true);

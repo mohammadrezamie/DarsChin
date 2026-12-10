@@ -38,8 +38,8 @@ describe('student exam calendar and downloadable ICS', () => {
       event('Different day', '2026-04-11T08:00'),
     ]} />);
     const review = html.match(/<p[^>]*data-testid="exam-calendar-time-review"[^>]*>(.*?)<\/p>/)?.[1];
-    expect(review).toContain('Synthetic No end');
-    expect(review).toContain('Synthetic Published range');
+    expect(review).toContain('<bdi>Synthetic No end</bdi>');
+    expect(review).toContain('<bdi>Synthetic Published range</bdi>');
     expect(review).not.toContain('Synthetic Different day');
     expect(review).toContain('تداخل قطعی نیست');
   });
