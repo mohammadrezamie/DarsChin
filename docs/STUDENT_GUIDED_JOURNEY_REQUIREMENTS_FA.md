@@ -90,3 +90,5 @@ Editing courses from a confirmed queue opens the course picker without moving sa
 When a student switches workspaces while a guided progress request is pending, a matching receipt still saves progress without switching the current workspace or stealing focus. The student can reopen the confirmed step explicitly.
 
 The guided week also offers a collapsed exam review using the same known saved primary groups. It shows published dates and times, and names groups without a known exam date. Opening or closing it changes no saved data or progress. It does not certify that the plan is conflict-free or enrolled.
+
+If saved groups share an exam date but published clocks cannot establish whether they overlap, the calendar names the affected courses and asks the student to check their times. Verified adjacent times do not show this advisory. It never asserts a conflict from a common date alone and does not change validation or queue progress.
