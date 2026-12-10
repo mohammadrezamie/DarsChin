@@ -3374,6 +3374,55 @@ try{
   }
   pass('A confirmed journey write preserves explicit workspace navigation and resumes the final queue on request');
 
+
+  stage='reopening a confirmed step does not rewrite it';
+  await queuePage.goto(origin+'/dashboard?tab=schedule');
+  await queuePage.getByRole('heading',{name:'جدول پیوسته هفتگی',exact:true}).waitFor();
+  const confirmedQueueStep=stepper.getByRole('button',{name:'مرحلهٔ ۶: صف ثبت مشترک',exact:true});
+  const reopenedWrites=[];
+  const onReopenWrite=request=>{
+    if(new URL(request.url()).pathname.startsWith('/api/student/')&&request.method()!=='GET'){
+      reopenedWrites.push(new URL(request.url()).pathname);
+    }
+  };
+  const savedBeforeReopen=await api(first.token,planPath);
+  queuePage.on('request',onReopenWrite);
+  try{
+    await confirmedQueueStep.focus();
+    await queuePage.keyboard.press('Enter');
+    await waitForGuidedQueue();
+    await ready();
+    assert.deepEqual(reopenedWrites,[],'Reopening the confirmed queue must not save the same progress again');
+    assert.equal(new URL(queuePage.url()).searchParams.get('tab'),'registration');
+    await queuePage.waitForFunction(()=>document.activeElement?.id==='registration-queue-list');
+    const historyLength=await queuePage.evaluate(()=>history.length);
+    await confirmedQueueStep.focus();
+    await queuePage.keyboard.press('Enter');
+    assert.equal(await confirmedQueueStep.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await queuePage.evaluate(()=>history.length),historyLength);
+    await queue.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).click();
+    await continueTeachers.waitFor();
+    await confirmedQueueStep.click();
+    await waitForGuidedQueue();
+    await ready();
+    assert.equal(await continueTeachers.count(),0);
+    await queuePage.reload();
+    await waitForGuidedQueue();
+    await ready();
+    assert.deepEqual(await api(first.token,planPath),savedBeforeReopen);
+    assert.deepEqual(reopenedWrites,[],'Opening, reselecting and reloading the saved queue are read-only');
+    // Simulate the same account deliberately changing steps in another tab.
+    await api(first.token,journeyPath,200,'PUT',{step:5});
+    assert.equal(await confirmedQueueStep.getAttribute('aria-current'),'step');
+    await confirmedQueueStep.click();
+    assert.equal((await api(first.token,planPath)).journeyStep,5,'An older tab must not overwrite progress just by reselecting its open step');
+    assert.deepEqual(reopenedWrites,[]);
+    await queuePage.reload();
+    await reviewWeek.waitFor();
+    assert.deepEqual(planChoices(await api(first.token,planPath)),planChoices(savedBeforeReopen));
+  }finally{queuePage.off('request',onReopenWrite);}
+  pass('Reopening the saved queue preserves focus, history, plan choices and progress changed in another tab');
+
   stage='smart schedule previews a complete co-requisite pair before saving';
   await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
   await api(first.token,wishlistUrl,200,'PUT',{courseIds:coReqCourses.map(course=>course.id)});

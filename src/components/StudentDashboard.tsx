@@ -248,11 +248,34 @@ export const StudentDashboard: React.FC = () => {
   const updateJourney = async (next: number, restoreKeyboardFocus: boolean) => {
     if (!journeyReady || planWritesBlocked || planMutationRef.current || pendingPlanAnalysisRef.current !== null ||
         !user || next < 0 || next > 6) return;
-    // Guided progress is stored on the same plan as selected groups and priorities.
-    planMutationRef.current = true;
     const version = evaluationVersionRef.current;
     const initiatingLocationKey = latestLocationKey.current;
     const initiatingControl = restoreKeyboardFocus ? document.activeElement : null;
+    const showConfirmedStep = () => {
+      navigateWorkspace(stageDestination[next]);
+      if (next !== 6 && !restoreKeyboardFocus) return;
+      requestAnimationFrame(() => {
+        if (version !== evaluationVersionRef.current) return;
+        const active = document.activeElement;
+        const canRestoreFocus = restoreKeyboardFocus && (active === document.body || active === initiatingControl);
+        const queue = next === 6 ? document.getElementById('registration-queue-list') : null;
+        if (queue && (!restoreKeyboardFocus || canRestoreFocus)) {
+          queue.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+        if (canRestoreFocus) (queue ?? journeyHeadingRef.current)?.focus({ preventScroll: true });
+      });
+    };
+    const destinationStage = initialRegistrationStage(next, wishlistCourseIds.length);
+    if (next === journeyStep) {
+      // Reopening server-confirmed progress is navigation, not a plan mutation.
+      const needsRegistrationStage = next >= 4 && registrationStage !== destinationStage;
+      if (activeTab === stageDestination[next] && !needsRegistrationStage && !searchParams.has('review')) return;
+      if (needsRegistrationStage) setRegistrationStage(destinationStage);
+      showConfirmedStep();
+      return;
+    }
+    // Guided progress is stored on the same plan as selected groups and priorities.
+    planMutationRef.current = true;
     const unconfirmed = () => {
       if (version !== evaluationVersionRef.current) return;
       retryPlanAnalysisRef.current = null;
@@ -268,22 +291,10 @@ export const StudentDashboard: React.FC = () => {
       if (version !== evaluationVersionRef.current) return;
       if (!res.success || res.data?.step !== next) { unconfirmed(); return; }
       setJourneyStep(next);
-      if (next >= 4) setRegistrationStage(initialRegistrationStage(next, wishlistCourseIds.length));
+      if (next >= 4) setRegistrationStage(destinationStage);
       // Commit the confirmed step, but do not override newer navigation.
       if (latestLocationKey.current !== initiatingLocationKey) return;
-      navigateWorkspace(stageDestination[next]);
-      if (next === 6 || (restoreKeyboardFocus && next !== journeyStep)) {
-        requestAnimationFrame(() => {
-          if (version !== evaluationVersionRef.current) return;
-          const active = document.activeElement;
-          const canRestoreFocus = restoreKeyboardFocus && (active === document.body || active === initiatingControl);
-          const queue = next === 6 ? document.getElementById('registration-queue-list') : null;
-          if (queue && (!restoreKeyboardFocus || canRestoreFocus)) {
-            queue.scrollIntoView({ block: 'start', behavior: 'instant' });
-          }
-          if (canRestoreFocus) (queue ?? journeyHeadingRef.current)?.focus({ preventScroll: true });
-        });
-      }
+      showConfirmedStep();
     } catch {
       unconfirmed();
     } finally {
