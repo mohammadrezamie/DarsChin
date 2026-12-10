@@ -6,7 +6,7 @@ import type {
 import { readDependencySources } from './course-dependency-insights';
 
 /**
- * Planning aid for the *manual* Educationalyar registration workflow.
+ * Planning aid for the *manual* Me’yar registration workflow.
  * Eligibility is still decided by the server and the university portal.
  * Enforces before-target sequencing ONLY for configured, scope-matching corequisites.
  */
@@ -31,6 +31,26 @@ export interface RegistrationQueue {
   steps: RegistrationStep[];
   hasCycle: boolean;
   hasUnresolvedRules: boolean;
+}
+
+/** Describes the existing quick-copy gate without changing eligibility or progress. */
+export function registrationQueueCopyState(input: {
+  total: number;
+  marked: number;
+  saving: boolean;
+  sorting: boolean;
+  checking: boolean;
+  rulesReady: boolean;
+  next: Pick<RegistrationStep, 'codeFromOffering'> | undefined;
+}) {
+  if (input.saving) return 'saving';
+  if (!input.total) return 'empty';
+  if (input.sorting) return 'sorting';
+  if (input.checking) return 'checking';
+  if (input.marked === input.total) return 'marked';
+  if (!input.rulesReady) return 'manual';
+  if (!input.next) return 'unavailable';
+  return input.next.codeFromOffering ? 'ready' : 'verify-catalog';
 }
 
 type Choice = { prerequisites: string[]; missing: string[]; notes: string[] };
@@ -172,16 +192,16 @@ export function buildRegistrationQueue(input: {
       unresolved.value = true;
       problems.push(`این گروه در گزارش فعلی قابل اخذ نیست: ${o.primaryReason || 'نیازمند بررسی شرایط آموزشی است.'}`);
     }
-    if (!explicit) problems.push('کد از کاتالوگ/تطبیق درس آمده و برای ثبت در آموزشیار تأیید نشده؛ قبل از جست‌وجو کد ارائه را کنترل کن.');
+    if (!explicit) problems.push('کد از کاتالوگ/تطبیق درس آمده و برای ثبت در سامانهٔ معیار تأیید نشده؛ قبل از جست‌وجو کد ارائه را کنترل کن.');
     if (!code) {
       unresolved.value = true;
       problems.push('کد این درس نامشخص است؛ ابتدا کد رسمی ارائه را تأیید کن.');
     }
     // A synthetic demo code is visible as a sample only; it cannot be a
-    // quick-registration action in the real Educationalyar portal.
+    // quick-registration action in the real Me’yar portal.
     if (/^DEMO[-_]/i.test(code)) {
       unresolved.value = true;
-      problems.push('این کد نمایشی DEMO است و برای ثبت واقعی در آموزشیار معتبر نیست.');
+      problems.push('این کد نمایشی DEMO است و برای ثبت واقعی در سامانهٔ معیار معتبر نیست.');
     }
     const requestedRank = requested.indexOf(id) + 1;
     return {

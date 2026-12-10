@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRegistrationQueue } from '../src/domain/registration-queue';
+import { buildRegistrationQueue, registrationQueueCopyState } from '../src/domain/registration-queue';
 import type { AcademicRule, CourseEligibilityResult, StudentPassedCourse } from '../src/types';
 
 const row = (courseId:string, courseName:string, code:string):CourseEligibilityResult => ({
@@ -27,7 +27,7 @@ const input=(rules:AcademicRule[], passedCourses:StudentPassedCourse[]=[])=>({
 });
 const coreq=rule('COREQUISITE','diff',{type:'COURSE',courseId:'math2'});
 
-describe('manual Educationalyar registration priority queue',()=>{
+describe('manual Me’yar registration priority queue',()=>{
   it('places a planned unpassed corequisite before its dependent course without changing other priorities',()=>{
     const queue=buildRegistrationQueue(input([coreq]));
     expect(queue.steps.map(s=>s.courseId)).toEqual(['physics','math2','diff']);
@@ -130,6 +130,24 @@ describe('manual Educationalyar registration priority queue',()=>{
       expect(result.steps[0].warnings.join(' ')).toContain('DEMO');
     }
   });
+  it('names the current Me’yar portal without changing the catalog or demo readiness policy',()=>{
+    const result=buildRegistrationQueue({
+      ...input([]),
+      evaluations:[
+        {...diff,courseCode:'410019',rawCourseCode:''},
+        {...physics,courseCode:'DEMO-103',rawCourseCode:'DEMO-103'},
+      ],
+      selectedOfferingIds:['off-diff','off-physics'],
+    });
+    const [catalog, demo]=result.steps;
+    expect([catalog.copyCode,catalog.codeFromOffering,catalog.ready]).toEqual(['410019',false,true]);
+    expect(catalog.warnings.join(' ')).toContain('معیار');
+    expect(catalog.warnings.join(' ')).toContain('تأیید نشده');
+    expect([demo.copyCode,demo.ready]).toEqual(['DEMO-103',false]);
+    expect(demo.warnings.join(' ')).toContain('معیار');
+    expect(demo.warnings.join(' ')).toContain('معتبر نیست');
+    expect([...catalog.warnings,...demo.warnings].join(' ')).not.toContain('آموزشیار');
+  });
   it('does not silently claim readiness when neither imported nor catalog code exists',()=>{
     const result=buildRegistrationQueue({
       ...input([]),
@@ -159,5 +177,23 @@ describe('manual Educationalyar registration priority queue',()=>{
     expect(q.steps[0].codeFromOffering).toBe(true);
     expect(q.steps[1].codeFromOffering).toBe(false);
     expect(q.steps[1].warnings.join(' ')).toContain('تأیید نشده');
+  });
+});
+
+describe('manual queue quick-copy status', () => {
+  const available = { total: 3, marked: 1, saving: false, sorting: false, checking: false,
+    rulesReady: true, next: { codeFromOffering: true } };
+  it('explains the existing action without claiming a catalog code is verified', () => {
+    expect(registrationQueueCopyState(available)).toBe('ready');
+    expect(registrationQueueCopyState({ ...available, next: { codeFromOffering: false } })).toBe('verify-catalog');
+    expect(registrationQueueCopyState({ ...available, next: undefined })).toBe('unavailable');
+  });
+  it('distinguishes loading, failed verification, empty, sorting, saving and manual marks', () => {
+    expect(registrationQueueCopyState({ ...available, total: 0, marked: 0 })).toBe('empty');
+    expect(registrationQueueCopyState({ ...available, saving: true, sorting: true })).toBe('saving');
+    expect(registrationQueueCopyState({ ...available, sorting: true, checking: true })).toBe('sorting');
+    expect(registrationQueueCopyState({ ...available, rulesReady: false, checking: true, next: undefined })).toBe('checking');
+    expect(registrationQueueCopyState({ ...available, rulesReady: false, next: undefined })).toBe('manual');
+    expect(registrationQueueCopyState({ ...available, marked: 3, next: undefined })).toBe('marked');
   });
 });

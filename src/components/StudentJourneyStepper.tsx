@@ -23,6 +23,7 @@ interface Props {
   wishlistCount: number;
   selectedGroupCount?: number;
   reviewingWeek?: boolean;
+  canReviewConfirmedWeek?: boolean;
   onReviewWeek?: (open: boolean, restoreKeyboardFocus: boolean) => void;
   headingRef?: React.Ref<HTMLHeadingElement>;
   onOpenProfile: () => void;
@@ -31,13 +32,17 @@ interface Props {
 
 export const StudentJourneyStepper: React.FC<Props> = ({
   step, busy, blocked = busy, hasProfile, hasCurriculum, academicLimits, profile, wishlistCount, selectedGroupCount = 0,
-  headingRef, onOpenProfile, onStep, reviewingWeek = false, onReviewWeek,
+  headingRef, onOpenProfile, onStep, reviewingWeek = false, canReviewConfirmedWeek = false, onReviewWeek,
 }) => {
   // Persisted step 3 is a legacy alias of course selection (step 4).
   step=step===3?4:step;
   const visibleSteps=[0,1,2,4,5,6];
   const position=visibleSteps.indexOf(step);
-  const current = reviewingWeek ? { title: 'مرور جدول هفتگی', description: 'ساعت کلاس‌های گروه‌های ذخیره‌شده را پیش از باز کردن صف ثبت بررسی کن.' } : STUDENT_JOURNEY_STEPS[Math.min(6, Math.max(0, step))];
+  const current = reviewingWeek ? {
+    title: 'مرور جدول هفتگی',
+    description: step === 6 ? 'ساعت کلاس‌ها و امتحان‌ها را بدون تغییر صف ثبت بررسی کن.'
+      : 'ساعت کلاس‌های گروه‌های ذخیره‌شده را پیش از باز کردن صف ثبت بررسی کن.',
+  } : STUDENT_JOURNEY_STEPS[Math.min(6, Math.max(0, step))];
   const limit = academicLimits?.effectiveMaxUnits;
   return (
     <section aria-label="مسیر گام‌به‌گام آماده‌سازی انتخاب واحد" dir="rtl"
@@ -59,7 +64,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
       <div className="mt-3 grid grid-cols-6 gap-1.5" aria-label="پیشرفت مراحل">
         {visibleSteps.map((index, ordinal) => {const item=STUDENT_JOURNEY_STEPS[index];return (
           <button key={item.title} type="button" disabled={blocked || index > step}
-            onClick={event => reviewingWeek && index === 5 ? onReviewWeek?.(false, event.detail === 0) : onStep(index, event.detail === 0)} title={item.title}
+            onClick={event => reviewingWeek && index === step ? onReviewWeek?.(false, event.detail === 0) : onStep(index, event.detail === 0)} title={item.title}
             aria-label={'مرحلهٔ ' + (ordinal + 1).toLocaleString('fa-IR') + ': ' + item.title}
             aria-current={index === step ? 'step' : undefined}
             className="flex min-h-7 min-w-0 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-emerald-600">
@@ -103,12 +108,17 @@ export const StudentJourneyStepper: React.FC<Props> = ({
           {busy ? 'در حال ذخیره…' : step === 0 ? 'پرونده‌ام را بررسی و تأیید کردم' :
             step === 1 ? 'سوابق ثبت‌شده را بررسی کردم' : step === 2 ? 'انتخاب درس‌ها و پیشنهادها' : step === 4 ? 'انتخاب استاد و ساعت' : reviewingWeek || !onReviewWeek ? 'رفتن به صف ثبت' : 'مرور جدول هفتگی'}
           <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-        </button> : <p className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+        </button> : !reviewingWeek && <p className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
           <CheckCircle2 className="h-5 w-5" /> همهٔ بخش‌ها را مرور کردی. برنامهٔ نهایی همچنان باید با قوانین و اطلاعات واقعی بررسی شود.
         </p>}
+        {step === 6 && !reviewingWeek && canReviewConfirmedWeek && onReviewWeek && <button type="button" disabled={blocked}
+          onClick={event => onReviewWeek(true, event.detail === 0)}
+          className="min-h-11 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+          بازبینی جدول هفتگی
+        </button>}
         {step > 0 && <button type="button" disabled={blocked} onClick={event => reviewingWeek ? onReviewWeek?.(false, event.detail === 0) : onStep(step===4?2:step-1, event.detail === 0)}
           className="min-h-11 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
-          {reviewingWeek ? 'بازگشت به استاد و ساعت' : 'مرحلهٔ قبل'}
+          {reviewingWeek ? (step === 6 ? 'بازگشت به صف ثبت' : 'بازگشت به استاد و ساعت') : 'مرحلهٔ قبل'}
         </button>}
       </div>
     </section>
