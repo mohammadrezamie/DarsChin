@@ -92,7 +92,9 @@ export async function transitionGroup(pool:PostgresTransactionPool,input:Manager
    const source=await catalog(tx);
    if(rows.some(row=>surveyCatalogError(row,true,source)))return failure('conflict');
   }
-  const stamp=new Date().toISOString(),updated=rows.map(row=>({...row,status:next,updatedAt:stamp}));
+  const latest=Math.max(0,...rows.map(row=>Date.parse(row.updatedAt)).filter(Number.isFinite));
+  const stamp=new Date(Math.max(Date.now(),latest+1)).toISOString();
+  const updated=rows.map(row=>({...row,status:next,updatedAt:stamp}));
   for(const row of updated){
    const changed=await tx.query('UPDATE '+qualified('demand_survey')+' SET payload=$1::jsonb WHERE id=$2',[JSON.stringify(row),row.id]);
    if(changed.rowCount!==1)throw Error('Group update mismatch');
