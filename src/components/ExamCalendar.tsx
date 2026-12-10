@@ -92,8 +92,13 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
                 </div>
                 {needsTimeReview.size > 0 && (
                   <p data-testid="exam-calendar-time-review" className="mt-3 break-words text-xs leading-6 text-amber-900 dark:text-amber-200">
-                    ساعت این امتحان‌ها را بررسی کن: {items.filter(({ item }) => needsTimeReview.has(item.offeringId))
-                      .map(({ item }) => item.courseName).join('، ')}. هم‌روزی به‌تنهایی تداخل قطعی نیست.
+                    ساعت این امتحان‌ها را بررسی کن:{' '}
+                    {items.filter(({ item }) => needsTimeReview.has(item.offeringId)).map(({ item }, index) => (
+                      <React.Fragment key={item.offeringId}>
+                        {index > 0 && '، '}<bdi>{item.courseName}</bdi>
+                      </React.Fragment>
+                    ))}.
+                    {' '}هم‌روزی به‌تنهایی تداخل قطعی نیست.
                   </p>
                 )}
               </div>
