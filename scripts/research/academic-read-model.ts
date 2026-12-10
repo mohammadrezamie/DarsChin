@@ -6,6 +6,7 @@ import type { AcademicTerm, CourseOffering, Curriculum, StudentAcademicProfile, 
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum.ts';
 import { resolveActiveStudentTerm } from '../../server/utils/student-term.ts';
 import { buildWishlistCatalog, sortedWishlistCatalog, type WishlistCatalogSource } from '../../server/utils/student-wishlist.ts';
+import { buildStudentEvaluation, type StudentEvaluationSource } from '../../server/utils/student-evaluation.ts';
 import { runPostgresTransaction, type PostgresTransactionPool } from '../../server/db/postgres-transaction.ts';
 
 export type AcademicReadActor=Readonly<{userId:string;sessionVersion:number}>;
@@ -55,8 +56,8 @@ WITH authorized AS (
 ), assignments AS (
   SELECT cc.* FROM darschin_domain_research.curriculum_course cc
   WHERE cc.curriculum_id IN (SELECT id FROM charts)
-), catalogue AS (
-  SELECT c.* FROM darschin_domain_research.course c WHERE c.id IN (SELECT course_id FROM assignments)
+), rules AS (
+  SELECT r.* FROM darschin_domain_research.academic_rule r WHERE r.curriculum_id IN (SELECT id FROM charts)
 ), tracks AS (
   SELECT t.* FROM darschin_domain_research.track t,profile p WHERE t.major_id=p.major_id
 ), history AS (
@@ -67,30 +68,62 @@ WITH authorized AS (
 ), offerings AS (
   SELECT o.* FROM darschin_domain_research.offering o,profile p,chosen_term t
   WHERE o.term_id=t.id AND o.campus_id=p.campus_id AND o.payload->'active'='true'::jsonb
+), catalogue AS (
+  SELECT c.* FROM darschin_domain_research.course c WHERE c.id IN (
+    SELECT course_id FROM assignments UNION SELECT course_id FROM offerings
+    UNION SELECT target_course_id FROM rules
+    UNION SELECT src #>> '{}' FROM rules r,
+      LATERAL jsonb_path_query(r.payload->'expression','$.**.courseId') AS src
+      WHERE jsonb_typeof(src)='string'
+  )
 )
 SELECT EXISTS(SELECT 1 FROM authorized) AS allowed,
   COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM profile),'[]'::jsonb) AS "studentProfiles",
   COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM charts),'[]'::jsonb) AS curricula,
-  COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM terms),'[]'::jsonb) AS "academicTerms",
+  COALESCE((SELECT jsonb_agg(t.payload ORDER BY t.ordinal) FROM darschin_domain_research.academic_term t WHERE EXISTS(SELECT 1 FROM profile)),'[]'::jsonb) AS "academicTerms",
   COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM assignments),'[]'::jsonb) AS "curriculumCourses",
   COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM catalogue),'[]'::jsonb) AS courses,
   COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM tracks),'[]'::jsonb) AS tracks,
   COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM history),'[]'::jsonb) AS "studentPassedCourses",
   COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM plans),'[]'::jsonb) AS "studentPlans",
-  COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM offerings),'[]'::jsonb) AS "courseOfferings"
+  COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM offerings),'[]'::jsonb) AS "courseOfferings",
+  COALESCE((SELECT jsonb_agg(payload ORDER BY ordinal) FROM rules),'[]'::jsonb) AS "academicRules",
+  COALESCE((SELECT jsonb_agg(c.payload ORDER BY c.ordinal) FROM darschin_domain_research.campus c,profile p WHERE c.id=p.campus_id),'[]'::jsonb) AS campuses,
+  COALESCE((SELECT jsonb_agg(m.payload ORDER BY m.ordinal) FROM darschin_domain_research.major m,profile p WHERE m.id=p.major_id),'[]'::jsonb) AS majors,
+  (SELECT payload FROM darschin_domain_research.academic_settings WHERE EXISTS(SELECT 1 FROM profile)) AS "academicSettings"
 `;
-export async function readPostgresAcademicModel(pool:PostgresTransactionPool,input:AcademicReadActor):Promise<AcademicReadOutcome>{
+type ReadFailure={status:'denied'|'unavailable'};
+type FullAcademicSource=PlanningReadSource & StudentEvaluationSource;
+async function readAuthorizedSource<T>(pool:PostgresTransactionPool,input:AcademicReadActor,consume:(source:FullAcademicSource)=>T):Promise<T|ReadFailure>{
   const actor={...input};
   if(typeof actor.userId!=='string'||!actor.userId.trim()||actor.userId.length>256||
     !Number.isSafeInteger(actor.sessionVersion)||actor.sessionVersion<0)return {status:'denied'};
-  const result=await runPostgresTransaction<AcademicReadOutcome>(pool,async tx=>{
+  const result=await runPostgresTransaction<T|ReadFailure>(pool,async tx=>{
     const row=(await tx.query(SQL,[actor.userId,actor.sessionVersion])).rows[0];
     if(!row||row.allowed!==true)return {status:'denied'};
-    // The projected fixture is preflight-verified; refuse malformed driver
-    // output rather than quietly substituting unrelated/default data.
-    for(const key of ['studentProfiles','curricula','academicTerms','curriculumCourses','courses','tracks','studentPassedCourses','studentPlans','courseOfferings'])
+    for(const key of ['studentProfiles','curricula','academicTerms','curriculumCourses','courses','tracks','studentPassedCourses','studentPlans','courseOfferings','academicRules','campuses','majors'])
       if(!Array.isArray(row[key]))throw Error('Invalid academic read result');
-    return planningReadModel(actor.userId,row as unknown as PlanningReadSource);
+    return consume(row as unknown as FullAcademicSource);
   });
   return result.status==='committed'?result.value:{status:'unavailable'};
+}
+export async function readPostgresAcademicModel(pool:PostgresTransactionPool,input:AcademicReadActor):Promise<AcademicReadOutcome>{
+  const actor={...input};
+  return readAuthorizedSource(pool,actor,source=>planningReadModel(actor.userId,source));
+}
+export type EligibilityReadOutcome=ReturnType<typeof buildStudentEvaluation>|ReadFailure;
+export async function readPostgresEligibilityModel(pool:PostgresTransactionPool,input:AcademicReadActor,plannedIds:readonly string[]):Promise<EligibilityReadOutcome>{
+  const actor={...input};
+  if(!Array.isArray(plannedIds)||plannedIds.length>100||plannedIds.some(id=>typeof id!=='string'||!id.trim()||id.length>120))
+    return {status:'unavailable'};
+  const planned=[...plannedIds];
+  return readAuthorizedSource(pool,actor,source=>{
+    if(source.studentProfiles.length){
+      const settings=source.academicSettings;
+      if(!settings||typeof settings.finalSemesterRuleEnabled!=='boolean'||
+        !['normalMinUnits','normalMaxUnits','gpaBonusThreshold','gpaBonusMaxUnits','summerMinUnits','summerMaxUnits','finalSemesterMaxUnits','finalSemesterThresholdUnits']
+          .every(key=>Number.isFinite(settings[key as keyof typeof settings])))throw Error('Invalid academic settings');
+    }
+    return buildStudentEvaluation(actor.userId,planned,source);
+  });
 }

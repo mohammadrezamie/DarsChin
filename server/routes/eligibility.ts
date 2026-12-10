@@ -6,10 +6,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/database';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth';
-import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
-import { resolveActiveStudentTerm } from '../utils/student-term';
-import { evaluateStudentEligibility } from '../../src/domain/eligibility-engine';
-import { generateCourseRecommendations } from '../../src/domain/recommendation-engine';
+import { buildStudentEvaluation } from '../utils/student-evaluation';
 
 export const eligibilityRouter = Router();
 
@@ -34,93 +31,20 @@ eligibilityRouter.post('/evaluate', authenticate, (req: AuthenticatedRequest, re
     const userId = req.user!.id;
     const plannedCourseIds = input.data.plannedCourseIds ?? [];
 
-    // Get student profile
-    const profile = db.studentProfiles.find((p) => p.userId === userId);
-    if (!profile) {
-      return res.status(400).json({
-        success: false,
-        error: 'پروفایل تحصیلی دانشجو هنوز تکمیل نشده است. لطفاً ابتدا اطلاعات تحصیلی خود را ثبت نمایید.',
-      });
-    }
-
-    // Find student's curriculum
-    // Never silently substitute another student's curriculum. A published
-    // academic chart belongs to one complete campus/degree/major/entry cohort.
-    const curricula = studentCurriculumCandidates(profile,db.curricula);
-
-    if (curricula.length !== 1) {
-      return res.status(curricula.length > 1 ? 409 : 400).json({
-        success: false,
-        error: curricula.length > 1
-          ? 'برای پروندهٔ شما چند چارت فعال تعریف شده است؛ ابتدا مدیر باید نسخهٔ معتبر را مشخص کند.'
-          : 'برای ترکیب واحد، مقطع، رشته و سال ورود شما چارت فعال و تأییدشده‌ای وجود ندارد.',
-      });
-    }
-    const curriculum = curricula[0];
-
-    // Filter relevant offerings for the term and campus
-    const term = resolveActiveStudentTerm(profile.currentTermId, db.academicTerms);
-    if (!term) {
-      return res.status(400).json({ success: false, error: 'نیمسال فعال برای پروندهٔ شما ثبت نشده است.' });
-    }
-    const relevantOfferings = db.courseOfferings.filter(
-      (o) => o.termId === term.id && o.campusId === profile.campusId && o.active
-    );
-
-
-    // Get student passed courses
-    const passedCourses = db.studentPassedCourses.filter((spc) => spc.userId === userId);
-
-    // Execute Deterministic Eligibility Engine
-    const report = evaluateStudentEligibility({
-      studentProfile: profile,
-      curriculum,
-      curriculumCourses: db.curriculumCourses,
-      allCourses: db.courses,
-      tracks: db.tracks,
-      academicRules: db.academicRules,
-      allowFinalSemesterPrerequisiteOverride: profile.isFinalSemesterOverride === true &&
-        db.academicSettings.finalSemesterRuleEnabled,
-      
-      passedCourses,
-      currentOfferings: relevantOfferings,
-      plannedOfferingIdsInSameTerm: plannedCourseIds,
+    const evaluation=buildStudentEvaluation(userId,plannedCourseIds,db);
+    if(evaluation.status==='missing-profile')return res.status(400).json({
+      success:false,error:'پروفایل تحصیلی دانشجو هنوز تکمیل نشده است. لطفاً ابتدا اطلاعات تحصیلی خود را ثبت نمایید.',
     });
-
-    // Also compute recommendations for eligible courses
-    const recommendations = generateCourseRecommendations({
-      curriculum,
-      curriculumCourses: db.curriculumCourses,
-      allCourses: db.courses,
-      academicRules: db.academicRules,
-      eligibilityResults: report.results,
-      passedCourseIds: passedCourses
-        .filter((row) => row.status !== 'FAILED' && row.status !== 'ABSENT' &&
-          (row.grade === undefined || row.grade >= 10))
-        .map((row) => row.courseId),
+    if(evaluation.status==='ambiguous-chart'||evaluation.status==='missing-chart')return res.status(evaluation.status==='ambiguous-chart'?409:400).json({
+      success:false,error:evaluation.status==='ambiguous-chart'
+        ?'برای پروندهٔ شما چند چارت فعال تعریف شده است؛ ابتدا مدیر باید نسخهٔ معتبر را مشخص کند.'
+        :'برای ترکیب واحد، مقطع، رشته و سال ورود شما چارت فعال و تأییدشده‌ای وجود ندارد.',
     });
-
-    // Calculate real-time academic limits & final semester eligibility
-    const academicLimits = db.calculateStudentAcademicLimits(userId);
-
-    return res.json({
-      success: true,
-      data: {
-        // An older profile may rely on the current-term fallback. Report the term actually evaluated.
-        report: { ...report, termId: term.id },
-        recommendations,
-        academicLimits,
-        context: {
-          profile,
-          curriculum,
-          academicLimits,
-          term,
-          campus: db.campuses.find((c) => c.id === profile.campusId),
-          major: db.majors.find((m) => m.id === profile.majorId),
-          tracks: db.tracks.filter((t) => t.majorId === profile.majorId && t.active),
-        },
-      },
+    if(evaluation.status==='missing-term')return res.status(400).json({
+      success:false,error:'نیمسال فعال برای پروندهٔ شما ثبت نشده است.',
     });
+    if(evaluation.status!=='ready')throw Error('Unknown evaluation state');
+    return res.json({success:true,data:evaluation.data});
   } catch {
     // Never return engine stack, academic record values or filesystem details.
     return res.status(500).json({ success: false, error: 'ارزیابی دروس با خطای داخلی مواجه شد.' });

@@ -1,4 +1,4 @@
-import { reportableDemandResponses } from './demand-report-scope';
+import { reportableDemandResponses, type DemandReportResponse } from './demand-report-scope';
 import type {
   AcademicRule, DemandResponse, DemandSurvey, DemandManagerScope,
   StudentAcademicProfile, User,
@@ -58,7 +58,7 @@ export type DemandParticipationStats={
   graduationUnknown:number;
 };
 
-export function summarizeDemand(survey: DemandSurvey, responses: DemandResponse[]) {
+export function summarizeDemand(survey: DemandSurvey, responses: readonly DemandReportResponse[]) {
   const relevant = reportableDemandResponses(survey, responses);
   const surveyCourseIds=new Set(survey.courseIds);
   const participation:DemandParticipationStats={
@@ -123,7 +123,7 @@ export function exportDemandCsv(survey: DemandSurvey, responses: DemandResponse[
  * All text (including course names) is escaped against spreadsheet formulas. */
 export function exportDemandSummaryCsv(
   survey: DemandSurvey,
-  responses: DemandResponse[],
+  responses: readonly DemandReportResponse[],
   courseNames: ReadonlyMap<string,string>,
   courseCodes: ReadonlyMap<string,string>,
 ):string {
@@ -145,7 +145,7 @@ export function exportDemandSummaryCsv(
 
 /** خروجی آماری سؤال‌ها؛ متن آزاد و شناسهٔ پاسخ‌دهنده هرگز صادر نمی‌شود. */
 export function exportDemandQuestionSummaryCsv(
-  survey:DemandSurvey,responses:DemandResponse[],
+  survey:DemandSurvey,responses:readonly DemandReportResponse[],
 ):string {
   const questions=summarizeDemand(survey,responses).byQuestion;
   const rows=[['عنوان سؤال','نوع سؤال','تعداد مشمولان','تعداد پاسخ معتبر',
