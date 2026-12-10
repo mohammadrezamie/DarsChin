@@ -10,6 +10,7 @@ import { buildDemandReport } from '../../src/domain/demand-report';
 import { parseDemandQuestions } from '../../src/domain/demand-form';
 import { checkDemandAudience, demandAcceptsResponse, prepareDemandResponse } from '../utils/demand-response-policy';
 import { commitDemandResponse } from '../db/demand-response-storage';
+import { commitDemandManagement, type DemandManagementPatch } from '../db/demand-management-storage';
 import type { DemandSurvey } from '../../src/types';
 import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts, demandSurveyMatchesStudent, demandResponseMatchesBinding } from '../../src/domain/demand-cohort-charts';
 import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
@@ -76,11 +77,19 @@ function mayManageDemand(
 const getSurvey = (id: string) => db.demandSurveys.find(s => s.id === id);
 const isOpen = demandAcceptsResponse;
 
-function audit(adminId: string, action: string, entityId: string) {
-  db.auditLogs.push({
-    id: 'audit-demand-' + randomUUID(), adminId, action,
-    entityType: 'DEMAND_SURVEY', entityId, createdAt: fresh(),
+function persistManagement(req:AuthenticatedRequest,res:any,action:string,entityId:string,
+  patch:DemandManagementPatch,notWritten:string,privateRead=false):boolean{
+  const outcome=commitDemandManagement(db,patch,{
+    id:'audit-demand-'+randomUUID(),adminId:req.user!.id,action,
+    entityType:'DEMAND_SURVEY',entityId,createdAt:fresh(),
   });
+  if(outcome==='committed')return true;
+  failure(res,503,outcome==='uncertain'
+    ? privateRead
+      ? 'ثبت قطعی رویداد دسترسی قابل تأیید نیست؛ اطلاعات خصوصی نمایش داده نشد.'
+      : 'نتیجهٔ ذخیره قابل تأیید نیست؛ ابتدا وضعیت فعلی را دوباره دریافت کنید.'
+    : notWritten);
+  return false;
 }
 
 type SurveyCatalogScope = Pick<DemandSurvey, 'universityId' | 'campusId' | 'degreeLevelId' |
@@ -195,10 +204,8 @@ demandRouter.post('/multi-cohort-drafts',(req:AuthenticatedRequest,res)=>{
  const rows=previous||[];
  if(rows.filter(d=>samePlanScope(d,plan)).length>=MAX_MULTI_COHORT_DRAFTS_PER_SCOPE)return failure(res,409,'سقف طرح‌های ذخیره‌شده این حوزه پر شده است.');
  const draft:MultiCohortDraft={...plan,id:'demand-plan-'+randomUUID(),createdAt:fresh(),updatedAt:fresh(),revision:1};
- const auditCount=db.auditLogs.length;
- db.data.demandMultiCohortDrafts=[...rows,draft];
- audit(req.user!.id,'DEMAND_MULTI_COHORT_PLAN_CREATED',draft.id);
- try{db.save();}catch{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(auditCount);return failure(res,503,'طرح ذخیره نشد؛ دوباره تلاش کنید.');}
+ if(!persistManagement(req,res,'DEMAND_MULTI_COHORT_PLAN_CREATED',draft.id,
+   {demandMultiCohortDrafts:[...rows,draft]},'طرح ذخیره نشد؛ دوباره تلاش کنید.'))return;
  return res.status(201).json({success:true,data:draft});
 });
 
@@ -216,10 +223,8 @@ demandRouter.put('/multi-cohort-drafts/:id',(req:AuthenticatedRequest,res)=>{
  if((original.revision??1)!==expectedRevision)return failure(res,409,'نسخهٔ جدیدتری از طرح وجود دارد؛ دوباره آن را باز کنید.');
  if(!validateMultiCohortPlan(plan).ok)return failure(res,409,'چارت یا درس‌های طرح تغییر کرده‌اند؛ دوباره بررسی کنید.');
  const updated:MultiCohortDraft={...plan,id:original.id,createdAt:original.createdAt,updatedAt:fresh(),revision:expectedRevision+1};
- const auditCount=db.auditLogs.length;
- db.data.demandMultiCohortDrafts=rows.map(d=>d===original?updated:d);
- audit(req.user!.id,'DEMAND_MULTI_COHORT_PLAN_UPDATED',updated.id);
- try{db.save();}catch{db.data.demandMultiCohortDrafts=previous;db.auditLogs.splice(auditCount);return failure(res,503,'ویرایش ذخیره نشد؛ نسخه قبلی حفظ شد.');}
+ if(!persistManagement(req,res,'DEMAND_MULTI_COHORT_PLAN_UPDATED',updated.id,
+   {demandMultiCohortDrafts:rows.map(d=>d===original?updated:d)},'ویرایش ذخیره نشد؛ نسخه قبلی حفظ شد.'))return;
  return res.json({success:true,data:updated});
 });
 
@@ -264,16 +269,11 @@ demandRouter.post('/multi-cohort-drafts/:id/create-group',(req:AuthenticatedRequ
    status:'DRAFT',createdBy:req.user!.id,createdAt:stamp,updatedAt:stamp,
    multiCohortGroupId:groupId,multiCohortGroupTitle:draft.title,multiCohortGroupSize:plan.cohorts.length,multiCohortGroupIndex:index};
  });
- const oldDrafts=db.data.demandMultiCohortDrafts;
- const surveyCount=db.demandSurveys.length,auditCount=db.auditLogs.length;
  const updatedDraft:MultiCohortDraft={...draft,cohorts:plan.cohorts,createdSurveyGroupId:groupId,revision:(draft.revision??1)+1,updatedAt:stamp};
- db.demandSurveys.push(...children);
- db.data.demandMultiCohortDrafts=rows.map(d=>d===draft?updatedDraft:d);
- audit(req.user!.id,'DEMAND_MULTI_COHORT_GROUP_CREATED',groupId);
- try{db.save();}catch{
-  db.demandSurveys.splice(surveyCount);db.data.demandMultiCohortDrafts=oldDrafts;db.auditLogs.splice(auditCount);
-  return failure(res,503,'ساخت گروه فرم ذخیره نشد؛ هیچ ورودی منتشر یا ثبت نشد.');
- }
+ if(!persistManagement(req,res,'DEMAND_MULTI_COHORT_GROUP_CREATED',groupId,{
+   demandSurveys:[...db.demandSurveys,...children],
+   demandMultiCohortDrafts:rows.map(d=>d===draft?updatedDraft:d),
+ },'ساخت گروه فرم ذخیره نشد؛ هیچ ورودی منتشر یا ثبت نشد.'))return;
  return res.status(201).json({success:true,data:{...multiCohortGroupSummary(groupId),revision:updatedDraft.revision}});
 });
 demandRouter.get('/multi-cohort-groups/:id',(req:AuthenticatedRequest,res)=>{
@@ -294,15 +294,11 @@ demandRouter.put('/multi-cohort-groups/:id/status',(req:AuthenticatedRequest,res
  if(parsed.data.status==='OPEN'){
   for(const survey of surveys)if(surveyCatalogError(survey,true))return failure(res,409,'چارت یا درس‌های یکی از ورودی‌ها دیگر معتبر نیست؛ هیچ فرمی باز نشد.');
  }
- const previous=surveys.map(s=>({survey:s,status:s.status,updatedAt:s.updatedAt})),auditCount=db.auditLogs.length;
  const stamp=fresh();
- for(const survey of surveys){survey.status=parsed.data.status;survey.updatedAt=stamp;}
- audit(req.user!.id,'DEMAND_MULTI_COHORT_GROUP_'+parsed.data.status,req.params.id);
- try{db.save();}catch{
-  for(const old of previous){old.survey.status=old.status;old.survey.updatedAt=old.updatedAt;}
-  db.auditLogs.splice(auditCount);
-  return failure(res,503,'تغییر وضعیت گروه ذخیره نشد؛ وضعیت قبلی همهٔ ورودی‌ها حفظ شد.');
- }
+ const groupRows=new Set(surveys);
+ if(!persistManagement(req,res,'DEMAND_MULTI_COHORT_GROUP_'+parsed.data.status,req.params.id,{
+   demandSurveys:db.demandSurveys.map(s=>groupRows.has(s)?{...s,status:parsed.data.status,updatedAt:stamp}:s),
+ },'تغییر وضعیت گروه ذخیره نشد؛ وضعیت قبلی همهٔ ورودی‌ها حفظ شد.'))return;
  return res.json({success:true,data:multiCohortGroupSummary(req.params.id)});
 });
 
@@ -334,16 +330,8 @@ demandRouter.post('/surveys', (req: AuthenticatedRequest, res) => {
   const survey: DemandSurvey = { ...x, questions:customQuestions.questions,
     id: 'demand-' + randomUUID(), status: 'DRAFT',
     createdBy: req.user!.id, createdAt: fresh(), updatedAt: fresh() };
-  const auditCount = db.auditLogs.length;
-  db.demandSurveys.push(survey);
-  audit(req.user!.id, 'DEMAND_SURVEY_CREATED', survey.id);
-  try {
-    db.save();
-  } catch {
-    db.data.demandSurveys = db.demandSurveys.filter(row => row.id !== survey.id);
-    db.auditLogs.splice(auditCount);
-    return failure(res, 503, 'ثبت نیازسنجی ناموفق بود؛ لطفاً دوباره تلاش کنید.');
-  }
+  if(!persistManagement(req,res,'DEMAND_SURVEY_CREATED',survey.id,
+    {demandSurveys:[...db.demandSurveys,survey]},'ثبت نیازسنجی ناموفق بود؛ لطفاً دوباره تلاش کنید.'))return;
   return res.status(201).json({ success: true, data: survey });
 });
 
@@ -377,20 +365,13 @@ demandRouter.put('/surveys/:id/draft', (req: AuthenticatedRequest, res) => {
   const start=startsAt===undefined?survey.startsAt:startsAt||undefined;
   const end=endsAt===undefined?survey.endsAt:endsAt||undefined;
   if(!validDemandWindow(start,end))return failure(res,400,'پایان پاسخ‌دهی باید پس از آغاز باشد.');
-  const previous=structuredClone(survey);
-  Object.assign(survey,fields,{
-    questions:questions.questions,
-    startsAt:start,endsAt:end,updatedAt:fresh(),
-  });
-  const auditCount=db.auditLogs.length;
-  audit(req.user!.id,'DEMAND_SURVEY_DRAFT_EDITED',survey.id);
-  try {db.save();}
-  catch {
-    Object.assign(survey,previous);
-    db.auditLogs.splice(auditCount);
-    return failure(res,503,'ویرایش پیش‌نویس ذخیره نشد؛ نسخه قبلی حفظ شد.');
-  }
-  return res.json({success:true,data:survey});
+  const updated:DemandSurvey={...survey,...fields,
+    questions:questions.questions,startsAt:start,endsAt:end,updatedAt:fresh(),
+  };
+  if(!persistManagement(req,res,'DEMAND_SURVEY_DRAFT_EDITED',survey.id,
+    {demandSurveys:db.demandSurveys.map(s=>s===survey?updated:s)},
+    'ویرایش پیش‌نویس ذخیره نشد؛ نسخه قبلی حفظ شد.'))return;
+  return res.json({success:true,data:updated});
 });
 
 demandRouter.put('/surveys/:id/status', (req: AuthenticatedRequest, res) => {
@@ -408,21 +389,10 @@ demandRouter.put('/surveys/:id/status', (req: AuthenticatedRequest, res) => {
     const catalogError = surveyCatalogError(survey, true);
     if (catalogError) return failure(res, 409, catalogError);
   }
-  const previousStatus = survey.status;
-  const previousUpdatedAt = survey.updatedAt;
-  const auditCount = db.auditLogs.length;
-  survey.status = input.data.status;
-  survey.updatedAt = fresh();
-  audit(req.user!.id, 'DEMAND_SURVEY_' + survey.status, survey.id);
-  try {
-    db.save();
-  } catch {
-    survey.status = previousStatus;
-    survey.updatedAt = previousUpdatedAt;
-    db.auditLogs.splice(auditCount);
-    return failure(res, 503, 'تغییر وضعیت نیازسنجی ذخیره نشد.');
-  }
-  return res.json({ success: true, data: survey });
+  const updated:DemandSurvey={...survey,status:input.data.status,updatedAt:fresh()};
+  if(!persistManagement(req,res,'DEMAND_SURVEY_'+updated.status,survey.id,
+    {demandSurveys:db.demandSurveys.map(s=>s===survey?updated:s)},'تغییر وضعیت نیازسنجی ذخیره نشد.'))return;
+  return res.json({success:true,data:updated});
 });
 
 demandRouter.get('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
@@ -506,10 +476,8 @@ demandRouter.get('/surveys/:id/answers.csv', (req: AuthenticatedRequest, res) =>
   if(!mayManageDemand(req,survey,true))
     return failure(res,403,'مجوز ویژهٔ مشاهده پاسخ‌های متنی دانشجویان را ندارید.');
   const csv=exportDemandAnswersCsv(survey,db.demandResponses);
-  const auditCount=db.auditLogs.length;
-  audit(req.user!.id,'DEMAND_PRIVATE_ANSWERS_EXPORTED',survey.id);
-  try {db.save();}
-  catch {db.auditLogs.splice(auditCount);return failure(res,503,'ثبت رویداد دسترسی به پاسخ‌ها ناموفق بود.');}
+  if(!persistManagement(req,res,'DEMAND_PRIVATE_ANSWERS_EXPORTED',survey.id,{},
+    'ثبت رویداد دسترسی به پاسخ‌ها ناموفق بود.',true))return;
   if(req.query.format==='json')return res.json({success:true,data:{csv}});
   res.setHeader('Content-Type','text/csv; charset=utf-8');
   res.setHeader('Content-Disposition','attachment; filename="darschin-demand-answers-'+survey.id+'.csv"');
@@ -536,13 +504,8 @@ demandRouter.get('/surveys/:id/participants', (req: AuthenticatedRequest, res) =
     tracks: new Map(db.tracks.filter(track => track.majorId === survey.majorId).map(track => [track.id, track.name])),
     courses: new Map(db.courses.map(course => [course.id, course])),
   }, { ...filter.data, page: filter.data.page ?? 1 });
-  const auditCount = db.auditLogs.length;
-  audit(req.user!.id, 'DEMAND_PERSONAL_REPORT_VIEWED', survey.id);
-  try { db.save(); }
-  catch {
-    db.auditLogs.splice(auditCount);
-    return failure(res, 503, 'ثبت رویداد مشاهدهٔ گزارش ممکن نیست.');
-  }
+  if(!persistManagement(req,res,'DEMAND_PERSONAL_REPORT_VIEWED',survey.id,{},
+    'ثبت رویداد مشاهدهٔ گزارش ممکن نیست.',true))return;
   return res.json({ success: true, data });
 });
 
@@ -568,9 +531,8 @@ function filteredParticipants(req:AuthenticatedRequest,res:any,download:boolean)
     courses:new Map(db.courses.map(c=>[c.id,c])),
   },filter.data,download);
   if(download&&data.total>DEMAND_PARTICIPANT_EXPORT_MAX)return failure(res,413,'برای دریافت فایل محدودهٔ گزارش را کوچک‌تر کنید.');
-  const auditCount=db.auditLogs.length;
-  audit(req.user!.id,download?'DEMAND_PERSONAL_FILTERED_REPORT_EXPORTED':'DEMAND_PERSONAL_REPORT_VIEWED',survey.id);
-  try{db.save();}catch{db.auditLogs.splice(auditCount);return failure(res,503,'ثبت رویداد دسترسی ممکن نیست.');}
+  if(!persistManagement(req,res,download?'DEMAND_PERSONAL_FILTERED_REPORT_EXPORTED':'DEMAND_PERSONAL_REPORT_VIEWED',survey.id,{},
+    'ثبت رویداد دسترسی ممکن نیست.',true))return;
   return res.json({success:true,data:{...data,surveyId:survey.id}});
 }
 demandRouter.post('/surveys/:id/participants',(req:AuthenticatedRequest,res)=>filteredParticipants(req,res,false));
@@ -594,9 +556,8 @@ function filteredGroupParticipants(req:AuthenticatedRequest,res:any,download:boo
   courses:new Map(db.courses.map(c=>[c.id,c])),
  },filter.data,download);
  if(download&&data.total>DEMAND_PARTICIPANT_EXPORT_MAX)return failure(res,413,'برای دریافت فایل محدودهٔ گزارش را کوچک‌تر کنید.');
- const auditCount=db.auditLogs.length;
- audit(req.user!.id,download?'DEMAND_PERSONAL_FILTERED_REPORT_EXPORTED':'DEMAND_PERSONAL_REPORT_VIEWED',req.params.id);
- try{db.save();}catch{db.auditLogs.splice(auditCount);return failure(res,503,'ثبت رویداد دسترسی ممکن نیست.');}
+ if(!persistManagement(req,res,download?'DEMAND_PERSONAL_FILTERED_REPORT_EXPORTED':'DEMAND_PERSONAL_REPORT_VIEWED',req.params.id,{},
+   'ثبت رویداد دسترسی ممکن نیست.',true))return;
  return res.json({success:true,data:{...data,groupId:req.params.id}});
 }
 demandRouter.post('/multi-cohort-groups/:id/participants',(req:AuthenticatedRequest,res)=>filteredGroupParticipants(req,res,false));
@@ -613,14 +574,8 @@ demandRouter.get('/surveys/:id/export.csv', (req: AuthenticatedRequest, res) => 
     new Map(db.tracks.map(t=>[t.id, t.name])),
     new Map(db.majors.map(m=>[m.id, m.name])),
   );
-  const auditCount = db.auditLogs.length;
-  audit(req.user!.id, 'DEMAND_PERSONAL_REPORT_EXPORTED', survey.id);
-  try {
-    db.save();
-  } catch {
-    db.auditLogs.splice(auditCount);
-    return failure(res, 503, 'ثبت رویداد دانلود گزارش ممکن نیست.');
-  }
+  if(!persistManagement(req,res,'DEMAND_PERSONAL_REPORT_EXPORTED',survey.id,{},
+    'ثبت رویداد دانلود گزارش ممکن نیست.',true))return;
   if (req.query.format === 'json') return res.json({ success: true, data: { csv: contents } });
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="darschin-demand-' + survey.id + '.csv"');
