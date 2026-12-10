@@ -2,6 +2,7 @@ import React from 'react';
 import { Calendar as CalendarIcon, AlertTriangle, Clock } from 'lucide-react';
 import { CourseEligibilityResult } from '../types';
 import { calendarExam } from '../utils/calendar';
+import { unverifiedSameDayExam } from '../domain/plan-conflicts';
 
 interface ExamCalendarProps {
   selectedItems: CourseEligibilityResult[];
@@ -54,6 +55,16 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
             const { day, items } = examGroups.get(key)!;
             items.sort((a, b) => (a.start ?? 1440) - (b.start ?? 1440));
             const isCluster = items.length > 1;
+            const needsTimeReview = new Set<string>();
+            for (let first = 0; first < items.length; first++) {
+              const left = items[first].item;
+              for (let second = first + 1; second < items.length; second++) {
+                const right = items[second].item;
+                if (left.courseId === right.courseId || !unverifiedSameDayExam(left.examDate, right.examDate)) continue;
+                needsTimeReview.add(left.offeringId);
+                needsTimeReview.add(right.offeringId);
+              }
+            }
             return (
               <div key={key} className={`relative p-4 rounded-2xl border transition-all ${isCluster ? 'border-amber-300 dark:border-amber-700/60 bg-amber-50/40 dark:bg-amber-950/20 shadow-sm' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40'}`}>
                 {isCluster && (
@@ -79,6 +90,17 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
                      );
                   })}
                 </div>
+                {needsTimeReview.size > 0 && (
+                  <p data-testid="exam-calendar-time-review" className="mt-3 break-words text-xs leading-6 text-amber-900 dark:text-amber-200">
+                    ساعت این امتحان‌ها را بررسی کن:{' '}
+                    {items.filter(({ item }) => needsTimeReview.has(item.offeringId)).map(({ item }, index) => (
+                      <React.Fragment key={item.offeringId}>
+                        {index > 0 && '، '}<bdi>{item.courseName}</bdi>
+                      </React.Fragment>
+                    ))}.
+                    {' '}هم‌روزی به‌تنهایی تداخل قطعی نیست.
+                  </p>
+                )}
               </div>
             )
           })}

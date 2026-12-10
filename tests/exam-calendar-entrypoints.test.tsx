@@ -31,6 +31,29 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(html).not.toContain('1405/01/211');
   });
 
+  it('names unverified same-day exams without calling them overlaps', () => {
+    const html = renderToStaticMarkup(<ExamCalendar selectedItems={[
+      event('No end', '2026-04-10T08:00'),
+      event('Published range', '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۰۰'),
+      event('Different day', '2026-04-11T08:00'),
+    ]} />);
+    const review = html.match(/<p[^>]*data-testid="exam-calendar-time-review"[^>]*>(.*?)<\/p>/)?.[1];
+    expect(review).toContain('<bdi>Synthetic No end</bdi>');
+    expect(review).toContain('<bdi>Synthetic Published range</bdi>');
+    expect(review).not.toContain('Synthetic Different day');
+    expect(review).toContain('تداخل قطعی نیست');
+  });
+
+  it('does not use the unverified exam warning for verified adjacency or a confirmed overlap', () => {
+    for (const second of ['2026-04-10 10:00 - 11:00', '2026-04-10 09:30 - 11:00']) {
+      const html = renderToStaticMarkup(<ExamCalendar selectedItems={[
+        event('First', '2026-04-10 09:00 - 10:00'), event('Second', second),
+      ]} />);
+      expect(html).toContain('فشرده (2 امتحان)');
+      expect(html).not.toContain('exam-calendar-time-review');
+    }
+  });
+
   it('exports equivalent dates and verified times without inventing unknown clocks or exam lengths', () => {
     const calendar = generateExamsICS([
       event('Persian', '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰'),

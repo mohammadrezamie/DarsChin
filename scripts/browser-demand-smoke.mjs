@@ -216,6 +216,7 @@ try{
       groupCode:'0'+(index+1),rawCourseCode:code,instructor:'Synthetic queue teacher',
       dayOfWeek,startTime:'11:00',endTime:'12:00',
       ...(id==='browser-queue-independent'?{examDate:'2026-04-10 09:00 - 10:00'}:{}),
+      ...(id==='browser-queue-target'?{examDate:'2026-04-10T08:00'}:{}),
       capacity:30,enrolledCount:0,source:'manual',active:true});
   }
   data.academicRules.push({id:'browser-queue-corequisite-rule',curriculumId:chart.id,
@@ -3224,11 +3225,17 @@ try{
     await queuePage.keyboard.press('Enter');
     await examReview.waitFor();
     const exams=examToggle.locator('..');
-    const exactExam=exams.getByText(independent.name,{exact:true}).locator('..');
+    const exactExam=exams.getByText(independent.name,{exact:true}).and(exams.locator('span')).locator('..');
     assert.match(await exactExam.innerText(),/۰۹:۰۰–۱۰:۰۰/);
     assert.equal(await exams.getByText(corequisite.name,{exact:true}).isVisible(),true);
     assert.equal(await exams.getByText('دروس بدون تاریخ امتحان مشخص:',{exact:true}).isVisible(),true);
     assert.equal(await exams.getByText(pending.name,{exact:true}).count(),0);
+    const examReviewNotice=exams.getByTestId('exam-calendar-time-review');
+    await examReviewNotice.waitFor();
+    assert.match(await examReviewNotice.innerText(),/تداخل قطعی نیست/);
+    assert.ok((await examReviewNotice.innerText()).includes(independent.name));
+    assert.ok((await examReviewNotice.innerText()).includes(dependent.name));
+    assert.ok(!(await examReviewNotice.innerText()).includes(corequisite.name));
     await queuePage.keyboard.press('Enter');
     assert.equal(await examReview.isVisible(),false);
     const savedWeek=await api(first.token,planPath);
