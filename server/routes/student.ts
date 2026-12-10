@@ -5,8 +5,9 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/database';
+import { JsonStudentPlanRepository } from '../db/student-plan-repository';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth';
-import { StudentAcademicProfile, StudentPassedCourse, StudentPlan } from '../../src/types';
+import { StudentAcademicProfile, StudentPassedCourse } from '../../src/types';
 import { evaluateStudentEligibility } from '../../src/domain/eligibility-engine';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { detectPlanConflicts } from '../../src/domain/plan-conflicts';
@@ -15,6 +16,7 @@ import { resolveActiveStudentTerm } from '../utils/student-term';
 import { updateProfileSchema, addPassedCourseSchema, batchPassedCoursesSchema, updatePlanSchema, planSelectSchema, updateWishlistSchema, updateJourneySchema } from '../schemas/student';
 
 export const studentRouter = Router();
+const studentPlans = new JsonStudentPlanRepository(db);
 
 // Get student academic profile
 studentRouter.get('/profile', authenticate, (req: AuthenticatedRequest, res) => {
@@ -334,45 +336,6 @@ function curriculumForStudent(userId: string) {
   // Never choose the first arbitrary version when two active charts conflict.
   return matches.length === 1 ? { profile, chart: matches[0] } : null;
 }
-function blankStudentPlan(userId: string, termId: string): StudentPlan {
-  return {
-    id: `plan-${userId}-${termId}`, userId, termId,
-    selectedOfferingIds: [], coursePriorities: {}, offeringPriorities: {},
-    updatedAt: new Date().toISOString(),
-  };
-}
-/**
- * Keep memory aligned with the visible snapshot. Before rename, roll back a
- * failed write; after rename, keep the replacement but do not acknowledge
- * durability when the containing-directory flush failed.
- */
-function saveStudentPlan(userId: string, termId: string, change: (plan: StudentPlan) => void): StudentPlan | null {
-  const old = db.studentPlans.find(row => row.userId === userId && row.termId === termId);
-  const before = old ? structuredClone(old) : null;
-  const plan = old ?? blankStudentPlan(userId, termId);
-  if (!old) db.studentPlans.push(plan);
-  let replaced = false;
-  try {
-    change(plan);
-    db.save(() => { replaced = true; });
-    return plan;
-  } catch {
-    // A failed directory fsync can happen after the file was replaced.
-    // Restoring old memory here would contradict disk and risk losing the
-    // visible write on the next unrelated save. Return no success receipt.
-    if (replaced) return null;
-    if (!old) db.data.studentPlans = db.studentPlans.filter(row => row !== plan);
-    else {
-      // Preserve the original object identity used in other in-process reads.
-      for (const key of Object.keys(plan) as Array<keyof StudentPlan>) {
-        if (!(key in before!)) delete (plan as unknown as Record<string, unknown>)[key];
-      }
-      Object.assign(plan, before!);
-    }
-    return null;
-  }
-}
-
 // Read and write must use the same nonbinding wishlist catalog. Track rows
 // must belong to an active track in the student's own major; an invalid
 // official track does not silently select a replacement.
@@ -417,11 +380,11 @@ studentRouter.put('/wishlist', authenticate, validate(updateWishlistSchema), (re
   }
   const termId = currentStudentTerm(req.user!.id);
   if (!termId) return res.status(409).json({ success: false, error: 'نیمسال پروندهٔ تحصیلی معتبر نیست.' });
-  const saved = saveStudentPlan(req.user!.id, termId, plan => {
+  const saved = studentPlans.write({ userId: req.user!.id, termId }, plan => {
     plan.wishlistCourseIds = [...courseIds];
     plan.updatedAt = new Date().toISOString();
   });
-  if (!saved) return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ سبد درس‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+  if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ سبد درس‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
   res.setHeader('Cache-Control', 'private, no-store');
   return res.json({ success: true, data: { wishlistCourseIds: [...courseIds] } });
 });
@@ -429,13 +392,13 @@ studentRouter.put('/wishlist', authenticate, validate(updateWishlistSchema), (re
 studentRouter.put('/journey', authenticate, validate(updateJourneySchema), (req: AuthenticatedRequest, res) => {
   const termId = currentStudentTerm(req.user!.id);
   if (!termId) return res.status(409).json({ success: false, error: 'نیمسال پروندهٔ تحصیلی معتبر نیست.' });
-  const saved = saveStudentPlan(req.user!.id, termId, plan => {
+  const saved = studentPlans.write({ userId: req.user!.id, termId }, plan => {
     plan.journeyStep = req.body.step;
     plan.updatedAt = new Date().toISOString();
   });
-  if (!saved) return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ مرحلهٔ راهنما ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+  if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ مرحلهٔ راهنما ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.json({ success: true, data: { step: saved.journeyStep } });
+  return res.json({ success: true, data: { step: saved.plan.journeyStep } });
 });
 
 // --- Student Course Planning & Authoritative Selection ---
@@ -449,8 +412,7 @@ studentRouter.get('/plan', authenticate, (req: AuthenticatedRequest, res) => {
     return res.status(409).json({ success: false, error: 'ابتدا پروندهٔ تحصیلی و نیمسال معتبر خود را تعیین کنید.' });
   }
   // GET is read-only; creating empty accounts/plans on a read is unnecessary.
-  const plan = db.studentPlans.find((p) => p.userId === userId && p.termId === currentTermId) ??
-    blankStudentPlan(userId, currentTermId);
+  const plan = studentPlans.read({ userId, termId: currentTermId });
   res.setHeader('Cache-Control', 'private, no-store');
   return res.json({ success: true, data: plan });
 });
@@ -559,15 +521,15 @@ studentRouter.put('/plan', authenticate, validate(updatePlanSchema), (req: Authe
     }
   }
 
-  const saved = saveStudentPlan(userId, termId, plan => {
+  const saved = studentPlans.write({ userId, termId }, plan => {
     if (Array.isArray(selectedOfferingIds)) plan.selectedOfferingIds = [...selectedOfferingIds];
     if (coursePriorities !== undefined) plan.coursePriorities = structuredClone(coursePriorities);
     if (offeringPriorities !== undefined) plan.offeringPriorities = structuredClone(offeringPriorities);
     plan.updatedAt = new Date().toISOString();
   });
-  if (!saved) return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ برنامه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+  if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ برنامه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.json({ success: true, data: saved });
+  return res.json({ success: true, data: saved.plan });
 });
 // Authoritative Add/Remove offering validation endpoint
 studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (req: AuthenticatedRequest, res) => {
@@ -588,8 +550,7 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
     return res.status(409).json({ success: false, error: 'نیمسال معتبر در پروندهٔ شما ثبت نشده است.' });
   }
   // Never create a phantom plan before academic validation has completed.
-  const plan = db.studentPlans.find(p => p.userId === userId && p.termId === currentTermId) ??
-    blankStudentPlan(userId, currentTermId);
+  const plan = studentPlans.read({ userId, termId: currentTermId });
 
   if (action === 'remove') {
     // Removing a group that was never selected is idempotent and read-only.
@@ -636,15 +597,15 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
         }
       }
     }
-    const saved = saveStudentPlan(userId, currentTermId, draft => {
+    const saved = studentPlans.write({ userId, termId: currentTermId }, draft => {
       draft.selectedOfferingIds = remainingIds;
       draft.updatedAt = new Date().toISOString();
     });
-    if (!saved) return res.status(503).json({ success: false, error: 'تأیید حذف گروه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+    if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید حذف گروه ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
     return res.json({
       success: true,
       action: 'removed',
-      selectedOfferingIds: saved.selectedOfferingIds,
+      selectedOfferingIds: saved.plan.selectedOfferingIds,
     });
   }
 
@@ -741,7 +702,7 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
   }
 
   // Group swaps and alternative priorities are one atomic student-owned write.
-  const saved = saveStudentPlan(userId, currentTermId, draft => {
+  const saved = studentPlans.write({ userId, termId: currentTermId }, draft => {
     draft.selectedOfferingIds = finalIds;
     if (!draft.offeringPriorities) draft.offeringPriorities = {};
     draft.offeringPriorities[targetOffering.courseId] = [
@@ -749,13 +710,13 @@ studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (re
     ];
     draft.updatedAt = new Date().toISOString();
   });
-  if (!saved) return res.status(503).json({ success: false, error: 'تأیید ثبت گروه یا جایگزین‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
+  if (saved.status !== 'committed') return res.status(503).json({ success: false, error: 'تأیید ثبت گروه یا جایگزین‌ها ممکن نشد؛ وضعیت برنامه را دوباره بررسی کنید.' });
 
   res.json({
     success: true,
     action: 'added',
-    selectedOfferingIds: saved.selectedOfferingIds,
-    plan: saved,
+    selectedOfferingIds: saved.plan.selectedOfferingIds,
+    plan: saved.plan,
   });
 });
 

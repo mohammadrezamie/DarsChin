@@ -1,0 +1,82 @@
+name: Isolated relational engine research
+
+on:
+  pull_request:
+    paths:
+      - scripts/benchmark-persistence.mjs
+      - scripts/persistence-atomicity-probe.mjs
+      - scripts/persistence-recovery-probe.mjs
+      - scripts/research/**
+      - server/db/durable-json.ts
+      - server/db/postgres-*.ts
+      - server/db/student-plan-repository.ts
+      - scripts/research-relational-compare.py
+      - scripts/research-relational-concurrency.py
+      - scripts/research-plan-receipts.py
+      - scripts/research-plan-migration.py
+      - scripts/research-plan-authorization.py
+      - scripts/research-plan-write-gateway.py
+      - .github/workflows/relational-engine-research.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: darschin_research
+          POSTGRES_USER: research
+          POSTGRES_PASSWORD: synthetic-research-only
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U research -d darschin_research"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify Node runtime for isolated persistence probes
+        run: |
+          node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 13)) throw Error("Node 22.13+ required"); console.log(process.version)'
+      - name: Verify exact-checkout durable JSON and SQLite baseline
+        run: node --experimental-strip-types scripts/benchmark-persistence.mjs
+      - name: Verify SQLite atomic writes and crash recovery
+        run: node --test scripts/persistence-atomicity-probe.mjs scripts/persistence-recovery-probe.mjs
+      - name: Install research-only driver
+        run: |
+          python3 -m venv "$RUNNER_TEMP/relational-research"
+          "$RUNNER_TEMP/relational-research/bin/python" -m pip install 'psycopg[binary]==3.2.9'
+      - name: Verify identical workloads and report latency
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-compare.py --postgres
+      - name: Verify durable plan receipts, replay, and atomic rollback
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-receipts.py --postgres
+      - name: Rehearse plan migration and verify rollback boundaries
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-migration.py --postgres
+      - name: Verify PostgreSQL row-level authorization using real restricted logins
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-authorization.py
+      - name: Verify restricted transactional writes and session revocation
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-write-gateway.py
+      - name: Install isolated Node PostgreSQL research driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/plan-node-driver" --no-save --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Verify actual TypeScript repository against PostgreSQL
+        env:
+          DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
+        run: node --experimental-strip-types scripts/research/postgres-plan-repository-probe.mjs
+      - name: Compare concurrent transactions and verify every audit record
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres
