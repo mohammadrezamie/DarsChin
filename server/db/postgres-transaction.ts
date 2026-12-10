@@ -4,6 +4,8 @@
  */
 export interface PostgresTransactionClient {
   query(statement: string, values?: readonly unknown[]): Promise<{
+    /** PostgreSQL command completion tag, e.g. COMMIT or ROLLBACK. */
+    command: string;
     rows: readonly Record<string, unknown>[];
     rowCount: number | null;
   }>;
@@ -56,17 +58,26 @@ export async function runPostgresTransaction<T>(
     }
 
     let value: T;
+    let queryFailed = false;
     try {
       value = await work({
-        query: (statement, values) => {
-          if (!open) return Promise.reject(new Error('Transaction is closed'));
-          return client.query(statement, values);
+        query: async (statement, values) => {
+          if (!open) throw new Error('Transaction is closed');
+          try {
+            return await client.query(statement, values);
+          } catch (error) {
+            queryFailed = true;
+            throw error;
+          }
         },
       });
+      // Even if trusted work catches a query error, never acknowledge it.
+      if (queryFailed) throw new Error('Transaction query failed');
     } catch {
       open = false;
       try {
-        await client.query('ROLLBACK');
+        const rollback = await client.query('ROLLBACK');
+        if (rollback.command !== 'ROLLBACK') return { status: 'uncertain' };
         discard = false;
         return { status: 'not-committed' };
       } catch {
@@ -77,7 +88,12 @@ export async function runPostgresTransaction<T>(
 
     open = false;
     try {
-      await client.query('COMMIT');
+      const completion = await client.query('COMMIT');
+      if (completion.command === 'ROLLBACK') {
+        discard = false;
+        return { status: 'not-committed' };
+      }
+      if (completion.command !== 'COMMIT') return { status: 'uncertain' };
       discard = false;
       return { status: 'committed', value };
     } catch {
