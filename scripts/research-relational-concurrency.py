@@ -62,7 +62,8 @@ def environment(engine, clients):
                 connection.execute(sql.SQL('SET search_path TO {}, pg_catalog').format(schema))
                 connection.execute("SET lock_timeout TO '15s'")
                 connection.execute("SET statement_timeout TO '20s'")
-                connection.execute('SET default_transaction_isolation TO read committed')
+                connection.execute("SET default_transaction_isolation TO 'read committed'")
+                require(connection.execute('SHOW transaction_isolation').fetchone()[0] == 'read committed', 'unexpected transaction isolation')
                 return connection
             def connect():
                 connection = raw()
