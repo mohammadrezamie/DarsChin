@@ -59,6 +59,10 @@ describe('compact manual Me’yar registration queue', () => {
     expect(html).not.toContain('gap-y-1.5');
     expect(html).toContain('h-11 w-11');
     expect(html).toContain('کپی سریع پس از بررسی فعال می‌شود');
+    expect(html).toMatch(/id="registration-queue-copy-state"[^>]*role="status"[^>]*>[^<]*در حال بررسی امکان کپی سریع/);
+    expect(html).toContain('aria-describedby="registration-queue-copy-state"');
+    expect(html).not.toContain('یک لمس برای کپی');
+
     // The first render has no hydrated rules/history yet: no risky early copy.
     expect(html).toMatch(/aria-label="کپی کد درس بعدی"[^>]*disabled=""/);
     expect(html).toMatch(/disabled=""[^>]*aria-label="کپی کد مدارهای الکتریکی"/);

@@ -24,6 +24,9 @@ describe('mobile student app launch and deep links', () => {
     const view = (search: string) => studentRegistrationViewFromSearch(new URLSearchParams(search));
     expect(view('?tab=registration&edit=courses')).toBe('courses');
     expect(view('?tab=registration&review=week&edit=courses')).toBe('week');
+    expect(view('?tab=registration&review=confirmed-week')).toBe('confirmed-week');
+    expect(view('?tab=registration&review=confirmed-week&edit=courses')).toBe('confirmed-week');
+    expect(view('?tab=schedule&review=confirmed-week')).toBeNull();
     expect(view('?tab=registration&edit=admin')).toBeNull();
     expect(view('?tab=schedule&edit=courses&review=week')).toBeNull();
     expect(view('?edit=courses')).toBeNull();
