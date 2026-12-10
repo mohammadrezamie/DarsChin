@@ -13,8 +13,11 @@ export function prepareDomainProjection(input:unknown,expectedDigest:string):Pro
   const verified=prepareSnapshot(input);
   if(verified.digest!==expectedDigest)throw Error('Source digest mismatch');
   const source=JSON.parse(canonicalSnapshot(input)) as Row;
-  const present=DOMAIN_TABLES.map(spec=>({name:spec.collection,present:Object.hasOwn(source,spec.collection),row_count:list(source[spec.collection]).length}));
-  const projected=new Map(DOMAIN_TABLES.map(spec=>[spec.table,list(source[spec.collection])]));
+  // Singleton objects have one row when present; missing is not an empty
+  // object. Arrays retain their original ordering and optional presence.
+  const projected=new Map(DOMAIN_TABLES.map(spec=>[spec.table,
+    spec.singleton?(Object.hasOwn(source,spec.collection)?[source[spec.collection]]:[]):list(source[spec.collection])]));
+  const present=DOMAIN_TABLES.map(spec=>({name:spec.collection,present:Object.hasOwn(source,spec.collection),row_count:projected.get(spec.table)!.length}));
   const links=new Map<string,unknown[][]>(LINK_TABLES.map(spec=>[spec.table,[]]));
   const append=(table:string,...values:unknown[])=>links.get(table)!.push(values);
   for(const plan of rows(source.studentPlans)){
@@ -89,4 +92,31 @@ export async function verifyDomainSnapshot(pool:PostgresTransactionPool,source:u
   let prepared:Projection;
   try{prepared=prepareDomainProjection(source,expectedDigest);}catch{return {status:'review-needed'} as const;}
   return runPostgresTransaction(pool,async tx=>{await lock(tx,'SHARE');return verify(tx,prepared);});
+}
+
+/** Reconstruct the entire unchanged baseline from the dedicated tables alone.
+ * The independently retained original digest and all link rows must agree.
+ * No operational update or post-cutover rollback is authorized.
+ */
+export async function exportDomainBaseline(pool:PostgresTransactionPool,expectedDigest:string){
+  if(!/^[a-f0-9]{64}$/.test(expectedDigest))return {status:'not-committed'} as const;
+  return runPostgresTransaction(pool,async tx=>{
+    await lock(tx,'SHARE');
+    const presence=(await tx.query('SELECT name,present,row_count FROM '+qualified('collection_presence'))).rows;
+    if(presence.length!==DOMAIN_TABLES.length)throw Error('Incomplete collection presence');
+    const byName=new Map(presence.map(row=>[row.name,row]));
+    const output:Row=Object.create(null);
+    for(const spec of DOMAIN_TABLES){
+      const meta=byName.get(spec.collection);
+      const data=(await tx.query('SELECT ordinal,payload FROM '+qualified(spec.table)+' ORDER BY ordinal')).rows;
+      if(!meta||typeof meta.present!=='boolean'||meta.row_count!==data.length||data.some((row,i)=>row.ordinal!==i))
+        throw Error('Collection parity mismatch');
+      if(!meta.present){if(data.length)throw Error('Absent collection has rows');continue;}
+      if(spec.singleton&&data.length!==1)throw Error('Singleton count mismatch');
+      output[spec.collection]=spec.singleton?data[0].payload:data.map(row=>row.payload);
+    }
+    const prepared=prepareDomainProjection(output,expectedDigest);
+    await verify(tx,prepared);
+    return output;
+  });
 }
