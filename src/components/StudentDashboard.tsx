@@ -1350,6 +1350,12 @@ export const StudentDashboard: React.FC = () => {
             {planStatus === 'error' && planError && (
               <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{planError}</p>
             )}
+            {loadError && (
+              <button type="button" className="mb-3 min-h-11 w-full rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-sm font-bold text-sky-900 focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100"
+                onClick={() => { setClearConfirmOpen(false); void fetchDashboardData(); }}>
+                دریافت دوباره اطلاعات
+              </button>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <button ref={clearCancelRef} type="button" disabled={planStatus === 'saving'}
                 onClick={() => setClearConfirmOpen(false)}
@@ -1391,6 +1397,12 @@ export const StudentDashboard: React.FC = () => {
             {planStatus === 'error' && planError && (
               <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{planError}</p>
             )}
+            {loadError && (
+              <button type="button" className="mb-3 min-h-11 w-full rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-sm font-bold text-sky-900 focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100"
+                onClick={() => { setConflictWarning(null); void fetchDashboardData(); }}>
+                دریافت دوباره اطلاعات
+              </button>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <button type="button" ref={conflictCancelRef} disabled={planStatus === 'saving'}
                 onClick={() => setConflictWarning(null)}
@@ -1398,7 +1410,7 @@ export const StudentDashboard: React.FC = () => {
               >
                 انصراف
               </button>
-              <button type="button" disabled={planStatus === 'saving'}
+              <button type="button" disabled={planWritesBlocked}
                 onClick={() => void confirmToggleScheduleOffering(conflictWarning.offeringId)}
                 className="min-h-11 min-w-0 rounded-xl bg-amber-600 px-3 py-2 text-xs font-extrabold leading-6 text-white shadow-lg shadow-amber-500/20 transition-colors hover:bg-amber-700 focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 sm:text-sm"
               >

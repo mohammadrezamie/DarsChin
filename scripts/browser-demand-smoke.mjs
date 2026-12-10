@@ -2598,6 +2598,7 @@ try{
     await journeyPage.waitForFunction(()=>document.querySelector('[aria-label="مرحلهٔ ۵: اولویت استاد و جایگزین‌ها"][aria-current="step"]')!==null);
     assert.equal(new URL(journeyPage.url()).searchParams.get('tab'),'schedule');
     assert.deepEqual(reads,['GET']);
+    await journeyPage.getByRole('status').filter({hasText:'رسید عملیات قبلی در داده‌های فعلی سرور مشاهده شد'}).waitFor();
     assert.equal(journeyWrites,1,'Recovery must never resubmit a guided step.');
   }finally{
     releaseJourney();
@@ -2639,6 +2640,7 @@ try{
     assert.equal(await advance.count(),0,'The workspace must match the committed teacher step after recovery');
     await journeyPage.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first().waitFor();
     assert.deepEqual(reads,['GET'],'Recover from exactly one authoritative plan read');
+    await journeyPage.getByRole('status').filter({hasText:'رسید عملیات قبلی در داده‌های فعلی سرور مشاهده شد'}).waitFor();
     assert.equal(lostReceiptWrites,1,'Recovery must not repeat a committed write');
     assert.equal((await api(second.token,'/api/student/plan')).journeyStep,peersJourney);
   }finally{
@@ -3034,9 +3036,17 @@ try{
   await resetPage.route(resetPlanRoute,resetWriteFailure);
   await resetPlan.click();
   await confirmReset.click();
-  await resetDialog.getByRole('alert').filter({hasText:'Synthetic unavailable plan reset'}).waitFor();
+  await resetDialog.getByRole('alert').waitFor();
+  assert.equal(await confirmReset.isDisabled(),true,'An uncertain reset must block blind replay.');
   assert.deepEqual(await api(first.token,planPath),beforeReset);
   await resetPage.unroute(resetPlanRoute,resetWriteFailure);
+  await resetDialog.getByRole('button',{name:'دریافت دوباره اطلاعات',exact:true}).click();
+  await resetDialog.waitFor({state:'hidden'});
+  await resetPage.getByRole('status').filter({hasText:'رسید عملیات قبلی پیدا نشد'}).waitFor();
+  assert.deepEqual(await api(first.token,planPath),beforeReset);
+  assert.deepEqual(relatedWrites,['PUT'],'Recovery is read-only, even for an unobserved operation.');
+  await resetPlan.click();
+  await confirmReset.waitFor();
   let releaseResetAnalysis=()=>{};
   const heldResetAnalysis=new Promise(resolve=>{releaseResetAnalysis=resolve;});
   let resetReads=0;
