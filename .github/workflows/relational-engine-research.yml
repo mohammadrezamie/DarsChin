@@ -7,6 +7,7 @@ on:
       - scripts/research-relational-concurrency.py
       - scripts/research-plan-receipts.py
       - scripts/research-plan-migration.py
+      - scripts/research-plan-authorization.py
       - .github/workflows/relational-engine-research.yml
   workflow_dispatch:
 
@@ -48,6 +49,9 @@ jobs:
       - name: Rehearse plan migration and verify rollback boundaries
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-migration.py --postgres
+      - name: Verify PostgreSQL row-level authorization using real restricted logins
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-authorization.py
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres
