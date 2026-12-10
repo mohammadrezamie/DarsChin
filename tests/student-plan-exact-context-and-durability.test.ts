@@ -61,7 +61,7 @@ beforeEach(()=>{
       offering(offeringId),offering(alternateId,campusId,'42'),
       offering(foreignId,'synthetic-foreign-campus','43'),
     ],
-    studentPlans:[],studentPassedCourses:[],auditLogs:[],
+    studentPlans:[],studentPlanReceipts:[],studentPassedCourses:[],auditLogs:[],
   };
   token='Bearer '+generateToken(me);
   otherToken='Bearer '+generateToken(other);
@@ -75,6 +75,105 @@ const failedSave=()=>vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error
 const noLeak=(res:{body:unknown})=>expect(JSON.stringify(res.body)).not.toContain(privateMarker);
 
 describe('real student term/chart-scoped planning and durable writes',()=>{
+  const op=(n:number)=>n.toString(16).padStart(32,'0');
+  const headers=(version:string,operationId:string)=>({'X-Student-Plan-Version':version,'X-Student-Plan-Operation':operationId});
+
+  it('records and observes every actual guarded mutation, without exposing request hashes',async()=>{
+    let version=(await get('/plan')).body.planVersion;
+    const actions=[
+      ()=>put('/wishlist').set(headers(version,op(1))).send({courseIds:[courseId]}),
+      ()=>put('/journey').set(headers(version,op(2))).send({step:4}),
+      ()=>put('/plan').set(headers(version,op(3))).send({coursePriorities:[courseId]}),
+      ()=>post('/plan/select').set(headers(version,op(4))).send({offeringId,action:'add'}),
+      ()=>post('/plan/select').set(headers(version,op(5))).send({offeringId,action:'remove'}),
+    ];
+    for(let i=0;i<actions.length;i++){
+      const saved=await actions[i]();
+      expect(saved.status).toBe(200);
+      version=saved.body.planVersion;
+      const lookup=await get('/plan/receipts/'+op(i+1));
+      expect(lookup.status).toBe(200);
+      expect(lookup.body.data).toEqual({status:'observed',operationId:op(i+1),termId,planVersion:version});
+      expect(lookup.headers['cache-control']).toContain('no-store');
+    }
+    const spy=vi.spyOn(db,'save');
+    const noop=await post('/plan/select').set(headers(version,op(6))).send({offeringId,action:'remove'});
+    expect(noop.status).toBe(200);
+    expect((await get('/plan/receipts/'+op(6))).body.data.status).toBe('missing');
+    expect(db.data.studentPlanReceipts).toHaveLength(5);
+    expect(spy).not.toHaveBeenCalled();
+    expect(JSON.stringify((await get('/plan')).body)).not.toContain('requestHash');
+  });
+
+  it('rejects repeated or mismatched operation IDs without a write, even after newer commits',async()=>{
+    const initial=(await get('/plan')).body.planVersion;
+    const original=await put('/journey').set(headers(initial,op(1))).send({step:4});
+    expect(original.status).toBe(200);
+    expect((await put('/journey').set(headers(original.body.planVersion,op(2))).send({step:5})).status).toBe(200);
+    const before=structuredClone(db.data.studentPlanReceipts);
+    const spy=vi.spyOn(db,'save');
+    const identical=await put('/journey').set(headers(initial,op(1))).send({step:4});
+    expect(identical.status).toBe(409);
+    expect(identical.body.code).toBe('PLAN_OPERATION_RECORDED');
+    const changed=await put('/journey').set(headers(initial,op(1))).send({step:6});
+    expect(changed.status).toBe(409);
+    expect(changed.body.code).toBe('PLAN_OPERATION_MISMATCH');
+    expect((await get('/plan')).body.data.journeyStep).toBe(5);
+    expect((await get('/plan/receipts/'+op(1))).body.data.planVersion).toBe(original.body.planVersion);
+    expect(db.data.studentPlanReceipts).toEqual(before);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('isolates observations by account and current term and rejects malformed IDs',async()=>{
+    const version=(await get('/plan')).body.planVersion;
+    expect((await put('/journey').set(headers(version,'invalid')).send({step:4})).status).toBe(400);
+    expect((await put('/journey').set('X-Student-Plan-Operation',op(1)).send({step:4})).status).toBe(400);
+    expect((await get('/plan/receipts/invalid')).status).toBe(400);
+    expect((await get('/plan/receipts/'+op(1),'')).status).toBe(401);
+    expect((await put('/journey').set(headers(version,op(1))).send({step:4})).status).toBe(200);
+    expect((await get('/plan/receipts/'+op(1),otherToken)).body.data.status).toBe('missing');
+    const term=db.academicTerms.find(t=>t.id===termId)!;
+    db.data.academicTerms=[...db.academicTerms,{...term,id:'synthetic-next-receipt',active:true}];
+    db.studentProfiles[0].currentTermId='synthetic-next-receipt';
+    expect((await get('/plan/receipts/'+op(1))).body.data).toEqual({status:'missing',termId:'synthetic-next-receipt',operationId:op(1)});
+  });
+
+  it.skipIf(process.platform === 'win32')('does not acknowledge late flush failure but observes the same plan and receipt on disk',async()=>{
+    const version=(await get('/plan')).body.planVersion;
+    const rename=vi.spyOn(fs,'renameSync');
+    const realSync=fs.fsyncSync;
+    const fail=vi.spyOn(fs,'fsyncSync').mockImplementation(fd=>{
+      if(fs.fstatSync(fd).isDirectory())throw Error(privateMarker);
+      return realSync(fd);
+    });
+    const result=await put('/journey').set(headers(version,op(1))).send({step:4});
+    fail.mockRestore();
+    expect(result.status).toBe(503);noLeak(result);
+    expect(result.body.planVersion).toBeUndefined();
+    expect(rename).toHaveBeenCalledTimes(1);
+    const disk=JSON.parse(fs.readFileSync(rename.mock.calls[0][1],'utf8'));
+    rename.mockRestore();
+    const fresh=await get('/plan');
+    const receipt=await get('/plan/receipts/'+op(1));
+    expect(receipt.body.data.status).toBe('observed');
+    expect(receipt.body.data.planVersion).toBe(fresh.body.planVersion);
+    expect(disk.studentPlanReceipts).toEqual(db.data.studentPlanReceipts);
+    expect(disk.studentPlans).toEqual(db.studentPlans);
+    expect(fresh.body.data.journeyStep).toBe(4);
+  });
+
+  it('does not create receipt or plan after pre-replacement failure',async()=>{
+    const version=(await get('/plan')).body.planVersion;
+    const fail=failedSave();
+    const result=await put('/journey').set(headers(version,op(1))).send({step:4});
+    fail.mockRestore();
+    expect(result.status).toBe(503);
+    expect((await get('/plan/receipts/'+op(1))).body.data.status).toBe('missing');
+    expect(db.data.studentPlanReceipts).toEqual([]);
+    expect(db.studentPlans).toEqual([]);
+    expect((await get('/plan')).body.planVersion).toBe(version);
+  });
+
   it('returns an empty plan on GET without writing a phantom record',async()=>{
     const spy=vi.spyOn(db,'save');
     const response=await get('/plan');

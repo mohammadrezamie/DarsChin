@@ -163,6 +163,20 @@ describe('same-origin API client security and resiliency', () => {
     expect(new Headers(fetchMock.mock.calls[0][1].headers).get('X-Student-Plan-Version')).toBe(headers['X-Student-Plan-Version']);
   });
 
+  it('passes the two guarded operation conflict codes but not arbitrary server codes', async () => {
+    const fetchMock=vi.fn()
+      .mockResolvedValueOnce(json({success:false,code:'PLAN_OPERATION_RECORDED'},409))
+      .mockResolvedValueOnce(json({success:false,code:'PLAN_OPERATION_MISMATCH'},409))
+      .mockResolvedValueOnce(json({success:false,code:'OTHER_PRIVATE_CODE'},409));
+    vi.stubGlobal('fetch',fetchMock);
+    vi.stubGlobal('localStorage',{getItem:()=>null});
+    const options={method:'PUT',body:'{}',headers:{'X-Student-Plan-Version':'a'.repeat(64),'X-Student-Plan-Operation':'b'.repeat(32)}};
+    expect((await apiRequest('/api/student/plan',options)).code).toBe('PLAN_OPERATION_RECORDED');
+    expect((await apiRequest('/api/student/plan',options)).code).toBe('PLAN_OPERATION_MISMATCH');
+    expect((await apiRequest('/api/student/plan',options)).code).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('reports uncertainty for guarded network and malformed response failures without retry', async () => {
     const fetchMock=vi.fn()
       .mockRejectedValueOnce(Error('SYNTHETIC_PRIVATE_CONNECTION'))
