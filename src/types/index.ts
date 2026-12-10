@@ -361,6 +361,8 @@ export interface StudentPlan {
   wishlistCourseIds?: string[];
   /** Saved place in the guided flow (0..6), scoped to the active academic term. */
   journeyStep?: number;
+  /** Server-owned JSON write nonce; absent on legacy snapshots. */
+  writeVersion?: string;
   updatedAt: string;
 }
 
@@ -556,6 +558,9 @@ export interface ApiResponse<T = any> {
   data?: T;
   error?: string;
   message?: string;
+  /** Opaque student-plan version, not an authorization credential. */
+  planVersion?: string;
+  code?: string;
 }
 
 

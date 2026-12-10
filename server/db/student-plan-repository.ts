@@ -1,4 +1,5 @@
 import type { StudentPlan } from '../../src/types';
+import { createHash, randomUUID } from 'node:crypto';
 
 export type StudentPlanScope = Readonly<{ userId: string; termId: string }>;
 export type StudentPlanWriteResult =
@@ -33,6 +34,13 @@ export class JsonStudentPlanRepository {
     return row ? structuredClone(row) : blankStudentPlan(scope.userId, scope.termId);
   }
 
+  /** Stable for absent and legacy rows; includes scope to prevent cross-term reuse. */
+  version(scope: StudentPlanScope): string {
+    const row = this.storage.data.studentPlans?.find(plan =>
+      plan.userId === scope.userId && plan.termId === scope.termId);
+    return createHash('sha256').update(JSON.stringify([scope.userId, scope.termId, row ?? null])).digest('hex');
+  }
+
   write(scope: StudentPlanScope, change: (plan: StudentPlan) => void): StudentPlanWriteResult {
     const previousRows = this.storage.data.studentPlans;
     const old = previousRows?.find(row => row.userId === scope.userId && row.termId === scope.termId);
@@ -50,6 +58,9 @@ export class JsonStudentPlanRepository {
       if (!old) {
         this.storage.data.studentPlans = [...(previousRows ?? []), plan];
       }
+      // Each actual write has a distinct server-owned nonce, even if a
+      // timestamp is shared or an earlier payload is restored (ABA).
+      plan.writeVersion = randomUUID();
       this.storage.save(() => { replaced = true; });
       return { status: 'committed', plan: structuredClone(plan) };
     } catch {

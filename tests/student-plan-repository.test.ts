@@ -12,6 +12,29 @@ function fixture() {
 }
 
 describe('JSON student plan persistence boundary', () => {
+  it('issues stable scoped legacy tokens and rotates even when a write restores the previous payload', () => {
+    const { storage, save, repository } = fixture();
+    const absent = repository.version(a);
+    expect(absent).toMatch(/^[a-f0-9]{64}$/);
+    expect(repository.version(a)).toBe(absent);
+    expect(repository.version(b)).not.toBe(absent);
+    expect(repository.version(next)).not.toBe(absent);
+    expect(save).not.toHaveBeenCalled();
+    repository.write(a, draft => { draft.journeyStep = 1; });
+    const first = repository.version(a);
+    repository.write(a, draft => { draft.journeyStep = 1; });
+    const second = repository.version(a);
+    expect(first).not.toBe(absent);
+    expect(second).not.toBe(first);
+    save.mockImplementationOnce(() => { throw Error('synthetic disk failure'); });
+    expect(repository.write(a, draft => { draft.journeyStep = 2; })).toEqual({ status: 'not-written' });
+    expect(repository.version(a)).toBe(second);
+    save.mockImplementationOnce(onReplaced => { onReplaced?.(); throw Error('synthetic late failure'); });
+    expect(repository.write(a, draft => { draft.journeyStep = 2; })).toEqual({ status: 'uncertain' });
+    expect(repository.version(a)).not.toBe(second);
+    expect(storage.data.studentPlans![0].journeyStep).toBe(2);
+  });
+
   it('reads an absent scope without changing the storage or writing a phantom plan', () => {
     const { storage, save, repository } = fixture();
     expect(repository.read(a)).toMatchObject({ ...a, selectedOfferingIds: [] });

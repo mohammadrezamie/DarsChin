@@ -85,6 +85,95 @@ describe('real student term/chart-scoped planning and durable writes',()=>{
     expect(response.headers['cache-control']).toContain('no-store');
   });
 
+  it('rejects stale versions across all four plan endpoints without modifying disk',async()=>{
+    const initial=await get('/plan');
+    const version=initial.body.planVersion;
+    expect(version).toMatch(/^[a-f0-9]{64}$/);
+    expect((await get('/plan')).body.planVersion).toBe(version);
+    const fresh=await put('/wishlist').set('X-Student-Plan-Version',version).send({courseIds:[courseId]});
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.planVersion).not.toBe(version);
+    expect((await get('/plan')).body.planVersion).toBe(fresh.body.planVersion);
+    const before=structuredClone(db.studentPlans);
+    const spy=vi.spyOn(db,'save');
+    const responses=await Promise.all([
+      put('/wishlist').set('X-Student-Plan-Version',version).send({courseIds:[]}),
+      put('/journey').set('X-Student-Plan-Version',version).send({step:4}),
+      put('/plan').set('X-Student-Plan-Version',version).send({coursePriorities:[courseId]}),
+      post('/plan/select').set('X-Student-Plan-Version',version).send({offeringId,action:'remove'}),
+    ]);
+    for(const result of responses){
+      expect(result.status).toBe(412);
+      expect(result.body.code).toBe('PLAN_VERSION_CONFLICT');
+      expect(result.headers['cache-control']).toContain('no-store');
+    }
+    expect(spy).not.toHaveBeenCalled();
+    expect(db.studentPlans).toEqual(before);
+  });
+
+  it('rotates versions for every committed mutation and keeps read-only selection stable',async()=>{
+    let version=(await get('/plan')).body.planVersion;
+    for(const action of [
+      ()=>put('/journey').set('X-Student-Plan-Version',version).send({step:4}),
+      ()=>put('/plan').set('X-Student-Plan-Version',version).send({coursePriorities:[courseId]}),
+      ()=>post('/plan/select').set('X-Student-Plan-Version',version).send({offeringId,action:'add'}),
+      ()=>post('/plan/select').set('X-Student-Plan-Version',version).send({offeringId,action:'remove'}),
+    ]){
+      const response=await action();
+      expect(response.status).toBe(200);
+      expect(response.body.planVersion).toMatch(/^[a-f0-9]{64}$/);
+      expect(response.body.planVersion).not.toBe(version);
+      version=response.body.planVersion;
+    }
+    const spy=vi.spyOn(db,'save');
+    const noop=await post('/plan/select').set('X-Student-Plan-Version',version).send({offeringId,action:'remove'});
+    expect(noop.status).toBe(200);
+    expect(noop.body.planVersion).toBe(version);
+    expect(noop.body.data.selectedOfferingIds).toEqual([]);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('binds tokens to account and active term and supports legacy unguarded writers',async()=>{
+    const version=(await get('/plan')).body.planVersion;
+    expect((await get('/plan',otherToken)).body.planVersion).not.toBe(version);
+    expect((await put('/journey',otherToken).set('X-Student-Plan-Version',version).send({step:3})).status).toBe(412);
+    expect((await put('/journey').set('X-Student-Plan-Version','invalid').send({step:3})).status).toBe(400);
+    expect(db.studentPlans).toHaveLength(0);
+    expect((await put('/journey').send({step:3})).status).toBe(200);
+    expect((await put('/journey').set('X-Student-Plan-Version',version).send({step:4})).status).toBe(412);
+    const own=(await get('/plan')).body.planVersion;
+    const term=db.academicTerms.find(t=>t.id===termId)!;
+    db.data.academicTerms=[...db.academicTerms,{...term,id:'synthetic-next-guarded',active:true}];
+    db.studentProfiles[0].currentTermId='synthetic-next-guarded';
+    expect((await put('/journey').set('X-Student-Plan-Version',own).send({step:5})).status).toBe(412);
+    expect(db.studentPlans).toHaveLength(1);
+  });
+
+  it('keeps the previous token on pre-rename failure and never issues a success receipt',async()=>{
+    const version=(await get('/plan')).body.planVersion;
+    const fail=failedSave();
+    const response=await put('/journey').set('X-Student-Plan-Version',version).send({step:4});
+    fail.mockRestore();
+    expect(response.status).toBe(503);
+    expect(response.body.code).toBe('PLAN_WRITE_UNCONFIRMED');
+    expect(response.body.planVersion).toBeUndefined();
+    expect((await get('/plan')).body.planVersion).toBe(version);
+    noLeak(response);
+  });
+
+  it('allows exactly one of two simultaneous guarded writes',async()=>{
+    const version=(await get('/plan')).body.planVersion;
+    const results=await Promise.all([
+      put('/journey').set('X-Student-Plan-Version',version).send({step:4}),
+      put('/journey').set('X-Student-Plan-Version',version).send({step:5}),
+    ]);
+    expect(results.map(x=>x.status).sort()).toEqual([200,412]);
+    const accepted=results.find(x=>x.status===200)!;
+    const stored=await get('/plan');
+    expect(stored.body.data.journeyStep).toBe(accepted.body.data.step);
+    expect(stored.body.planVersion).toBe(accepted.body.planVersion);
+  });
+
   it('does not alter a saved plan when its explicit term is inactive',async()=>{
     expect((await post('/plan/select').send({offeringId,action:'add'})).status).toBe(200);
     const stored=structuredClone(db.studentPlans);
