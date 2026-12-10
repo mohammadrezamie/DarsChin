@@ -8,6 +8,8 @@ on:
       - scripts/persistence-recovery-probe.mjs
       - scripts/research/**
       - server/db/durable-json.ts
+      - server/db/postgres-*.ts
+      - server/db/student-plan-repository.ts
       - scripts/research-relational-compare.py
       - scripts/research-relational-concurrency.py
       - scripts/research-plan-receipts.py
@@ -68,6 +70,13 @@ jobs:
       - name: Verify restricted transactional writes and session revocation
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-write-gateway.py
+      - name: Install isolated Node PostgreSQL research driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/plan-node-driver" --no-save --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Verify actual TypeScript repository against PostgreSQL
+        env:
+          DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
+        run: node --experimental-strip-types scripts/research/postgres-plan-repository-probe.mjs
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres

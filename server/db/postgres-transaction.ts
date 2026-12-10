@@ -51,7 +51,8 @@ export async function runPostgresTransaction<T>(
   let open = false;
   try {
     try {
-      await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+      const started = await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+      if (started.command !== 'BEGIN') return { status: 'not-committed' };
       open = true;
     } catch {
       return { status: 'not-committed' };

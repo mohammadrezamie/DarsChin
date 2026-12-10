@@ -2,6 +2,8 @@
 
 **Current GitHub authoring policy:** [Write new GitHub material in English](GITHUB_PUBLICATION_LANGUAGE.md). DarsChin remains Persian-first. The Persian index below preserves existing documents and historical links.
 
+**Persistence architecture:** [PostgreSQL integration milestone](POSTGRES_PERSISTENCE_MILESTONE.md) — #431 (isolated candidate, not production).
+
 **تصمیم مالک:** سورس پروژه با مجوز MIT متن‌باز است، اما داده‌ها و دسترسی سرور نصب‌کننده‌ها مستقل و خصوصی باقی می‌مانند. [راهنمای نصب و به‌روزرسانی مستقل](SELF_HOSTING_OPEN_SOURCE_FA.md).
 
 **وضعیت محصول: نسخهٔ نمایشی و توسعه‌ای.** داده‌های دروس و واحدهای آزمایشی الزاماً رسمی نیستند. معیار درگاه فعلی است؛ اتصال مستقیم هنوز تأیید نشده و پیکربندی درگاه باید قابل تعویض باشد. اسناد آموزشیار تاریخی‌اند و مرجع جاری محصول نیستند.
