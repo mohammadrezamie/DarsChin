@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../utils/api';
+import { planMutationOutcome, planVersionOptions, readPlanVersion } from '../utils/student-plan-version';
 import { CourseEligibilityResult, CourseRecommendation, StudentAcademicProfile, AcademicLimitInfo } from '../types';
 
 import { AcademicProfileModal } from './AcademicProfileModal';
@@ -110,6 +111,7 @@ export const StudentDashboard: React.FC = () => {
   const planSaving = journeyBusy || planStatus === 'saving';
   const planWritesBlocked = planSaving || loading || refreshingPlanAnalysis || Boolean(loadError);
   const planMutationRef = useRef(false);
+  const planVersionRef = useRef<string | null>(null);
   const registrationStageOwnerRef = useRef<string | null>(null);
   const evaluationVersionRef = useRef(0);
   const evaluationScopeRef = useRef<StudentEvaluationScope | null>(null);
@@ -295,15 +297,18 @@ export const StudentDashboard: React.FC = () => {
       retryPlanAnalysisRef.current = null;
       setLoadError('نتیجهٔ ثبت مرحله تأیید نشد. مرحلهٔ ذخیره‌شده را دوباره دریافت کنید؛ درخواست ثبت تکرار نمی‌شود.');
     };
+    const expectedPlanVersion = planVersionRef.current;
     setJourneyBusy(true);
     setPlanStatus('idle');
     setPlanError(null);
     try {
       const res = await apiRequest<{ step: number }>('/api/student/journey', {
-        method: 'PUT', body: JSON.stringify({ step: next }),
+        method: 'PUT', body: JSON.stringify({ step: next }), ...planVersionOptions(expectedPlanVersion),
       });
       if (version !== evaluationVersionRef.current) return;
       if (!res.success || res.data?.step !== next) { unconfirmed(); return; }
+      if (planMutationOutcome(res, expectedPlanVersion) !== 'accepted') { unconfirmed(); return; }
+      planVersionRef.current = readPlanVersion(res.planVersion);
       setJourneyStep(next);
       if (next >= 4) setRegistrationStage(destinationStage);
       // Commit the confirmed step, but do not override newer navigation.
@@ -334,7 +339,7 @@ export const StudentDashboard: React.FC = () => {
     // Both wishlist surfaces edit the same saved plan. A local child lock
     // disappears when navigating away, so serialize at the dashboard boundary.
     const saved = await runPlanMutation(() => apiRequest('/api/student/wishlist', {
-      method: 'PUT', body: JSON.stringify({ courseIds: ids }),
+      method: 'PUT', body: JSON.stringify({ courseIds: ids }), ...planVersionOptions(planVersionRef.current),
     }));
     if (saved) setWishlistCourseIds(ids);
     return saved;
@@ -350,6 +355,9 @@ export const StudentDashboard: React.FC = () => {
 
   const fetchDashboardData = async () => {
     const version = ++evaluationVersionRef.current;
+    planVersionRef.current = null;
+    setPlanError(null);
+    setPlanStatus('idle');
     pendingPlanAnalysisRef.current = null;
     retryPlanAnalysisRef.current = null;
     evaluationScopeRef.current = null;
@@ -422,6 +430,11 @@ export const StudentDashboard: React.FC = () => {
         setLoadError(!profileRes.success || !profileRes.data?.profile || profileRes.data.profile.userId !== user?.id
           ? profileRes.error || 'پرونده تحصیلی دریافت نشد؛ پیش‌نمایش موقتاً خالی است.'
           : planRes.error || 'برنامه ذخیره‌شده دریافت نشد؛ اطلاعات حساب حذف نشده‌اند. دوباره تلاش کنید.');
+        return;
+      }
+      planVersionRef.current = readPlanVersion(planRes.planVersion);
+      if (planRes.planVersion !== undefined && planVersionRef.current === null) {
+        setLoadError('نسخهٔ برنامه قابل تأیید نیست؛ اطلاعات را دوباره دریافت کنید.');
         return;
       }
       setProfile(profileRes.data.profile);
@@ -530,7 +543,7 @@ export const StudentDashboard: React.FC = () => {
   // and after the last open survey closes. The workspace owns access checks.
 
   // Serialize plan writes: simultaneous controls must never overwrite a newer plan.
-  const runPlanMutation = async (request: () => Promise<{ success: boolean; error?: string }>) => {
+  const runPlanMutation = async (request: () => Promise<{ success: boolean; error?: string; code?: string; planVersion?: string }>) => {
     if (pendingPlanAnalysisRef.current !== null) return false;
     if (loading || loadError) {
       setPlanError('برنامه هنوز به‌طور معتبر بارگذاری نشده است. ابتدا دریافت دوباره اطلاعات را انجام دهید.');
@@ -541,19 +554,34 @@ export const StudentDashboard: React.FC = () => {
       return false;
     }
     planMutationRef.current = true;
+    const expectedPlanVersion = planVersionRef.current;
+    const evaluationVersion = evaluationVersionRef.current;
+    const requireReload = () => {
+      retryPlanAnalysisRef.current = null;
+      const message = 'وضعیت نهایی برنامه قابل تأیید نیست یا در نشست دیگری تغییر کرده است؛ اطلاعات را دوباره دریافت کنید. درخواست به‌صورت خودکار تکرار نمی‌شود.';
+      setLoadError(message);
+      setPlanError(message);
+      setPlanStatus('error');
+    };
     setPlanStatus('saving');
     setPlanError(null);
     try {
       const response = await request();
+      if (evaluationVersion !== evaluationVersionRef.current) return false;
+      const outcome = planMutationOutcome(response, expectedPlanVersion);
+      if (outcome === 'reload') { requireReload(); return false; }
       if (!response.success) {
         setPlanStatus('error');
         setPlanError(response.error || 'تغییر برنامه ذخیره نشد. برنامه قبلی حفظ شده است.');
         return false;
       }
+      planVersionRef.current = readPlanVersion(response.planVersion);
       setPlanError(null);
       setPlanStatus('saved');
       return true;
     } catch {
+      if (evaluationVersion !== evaluationVersionRef.current) return false;
+      if (expectedPlanVersion !== null) { requireReload(); return false; }
       setPlanStatus('error');
       setPlanError('ارتباط هنگام ذخیره‌سازی برقرار نشد. برنامه قبلی حفظ شده است.');
       return false;
@@ -568,7 +596,7 @@ export const StudentDashboard: React.FC = () => {
     coursePriorities?: string[];
     offeringPriorities?: Record<string, string[]>;
   }) => runPlanMutation(() => apiRequest('/api/student/plan', {
-    method: 'PUT', body: JSON.stringify(changes),
+    method: 'PUT', body: JSON.stringify(changes), ...planVersionOptions(planVersionRef.current),
   }));
 
   // The visible queue omits courses without a primary; keep their priorities.
@@ -741,8 +769,12 @@ export const StudentDashboard: React.FC = () => {
       }>('/api/student/plan/select', {
         method: 'POST',
         body: JSON.stringify({ offeringId, action: isAdding ? 'add' : 'remove' }),
+        ...planVersionOptions(planVersionRef.current),
       });
       if (response.success) {
+        if (planVersionRef.current !== null && !Array.isArray(response.data?.selectedOfferingIds)) {
+          return { success: false, code: 'PLAN_WRITE_UNCONFIRMED' };
+        }
         if (Array.isArray(response.data?.selectedOfferingIds)) {
           acceptedSelectedIds = response.data.selectedOfferingIds;
         }
@@ -1080,7 +1112,7 @@ export const StudentDashboard: React.FC = () => {
             : <CheckCircle2 aria-hidden={true} className="h-4 w-4 text-slate-400" />}
           {planStatus === 'saving' ? 'در حال ذخیره تغییرات…'
             : planStatus === 'saved' ? 'تغییرات برنامه ثبت شد.'
-            : planStatus === 'error' ? 'برنامه ذخیره نشد.'
+            : planStatus === 'error' ? (loadError ? 'تأیید ذخیره ممکن نشد.' : 'برنامه ذخیره نشد.')
             : 'برای ثبت تغییرات از بخش برنامه‌ریز استفاده کنید.'}
         </span>}
         {refreshingPlanAnalysis && <span role="status">در حال به‌روزرسانی تحلیل برنامه…</span>}
