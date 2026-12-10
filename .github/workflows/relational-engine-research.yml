@@ -12,6 +12,9 @@ on:
       - server/db/catalog-restore.ts
       - server/db/postgres-*.ts
       - server/db/student-plan-repository.ts
+      - server/utils/student-wishlist.ts
+      - server/utils/student-term.ts
+      - src/domain/student-curriculum.ts
       - scripts/research-relational-compare.py
       - scripts/research-relational-concurrency.py
       - scripts/research-plan-receipts.py
@@ -89,6 +92,10 @@ jobs:
         env:
           DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
         run: node --experimental-strip-types --test scripts/research/domain-projection-probe.mjs
+      - name: Verify scoped SQL academic read model and measure unrelated catalogue load
+        env:
+          DARSCHIN_RESEARCH_DRIVER_ROOT: ${{ runner.temp }}/plan-node-driver
+        run: node --experimental-strip-types --test scripts/research/academic-read-probe.mjs
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres
