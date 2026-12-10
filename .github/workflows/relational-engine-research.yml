@@ -5,6 +5,7 @@ on:
     paths:
       - scripts/research-relational-compare.py
       - scripts/research-relational-concurrency.py
+      - scripts/research-plan-receipts.py
       - .github/workflows/relational-engine-research.yml
   workflow_dispatch:
 
@@ -40,6 +41,9 @@ jobs:
       - name: Verify identical workloads and report latency
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-compare.py --postgres
+      - name: Verify durable plan receipts, replay, and atomic rollback
+        run: |
+          "$RUNNER_TEMP/relational-research/bin/python" scripts/research-plan-receipts.py --postgres
       - name: Compare concurrent transactions and verify every audit record
         run: |
           "$RUNNER_TEMP/relational-research/bin/python" scripts/research-relational-concurrency.py --postgres
