@@ -52,3 +52,7 @@ The dashboard owns the active planner subview across an authoritative reload, ra
 ## Academic snapshot integrity
 
 See [academic reference integrity and private migration preflight](ACADEMIC_MIGRATION_PREFLIGHT.md) for additional restore protections and the read-only, count-only operator checkpoint. No production migration is authorized.
+
+## Whole-snapshot transfer rehearsal
+
+See [whole-snapshot transfer rehearsal](SNAPSHOT_TRANSFER_REHEARSAL.md). The isolated envelope verifies semantic round-trip integrity for all classified collections before a separate domain-schema conversion; it is not the runtime database.
