@@ -327,6 +327,8 @@ export interface DemandSurvey {
 
 export interface DemandResponse {
   id: string;
+  /** Optional server-owned write nonce; legacy rows remain readable. */
+  writeVersion?: string;
   surveyId: string;
   userId: string;
   studentNumber: string;

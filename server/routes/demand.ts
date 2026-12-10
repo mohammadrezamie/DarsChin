@@ -7,7 +7,9 @@ import { db } from '../db/database';
 import { authenticate, isRootOwner, type AuthenticatedRequest } from '../middleware/auth';
 import { exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, managerCanAccessDemand, validDemandWindow } from '../../src/domain/course-demand';
 import { buildDemandReport } from '../../src/domain/demand-report';
-import { parseDemandQuestions, validateDemandAnswers } from '../../src/domain/demand-form';
+import { parseDemandQuestions } from '../../src/domain/demand-form';
+import { checkDemandAudience, demandAcceptsResponse, prepareDemandResponse } from '../utils/demand-response-policy';
+import { commitDemandResponse } from '../db/demand-response-storage';
 import type { DemandResponse, DemandSurvey } from '../../src/types';
 import { demandChoicesMatchCohortCharts, previewDemandAudience, resolveDemandCohortCharts, demandSurveyMatchesStudent, demandResponseMatchesBinding } from '../../src/domain/demand-cohort-charts';
 import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
@@ -72,12 +74,8 @@ function mayManageDemand(
   return isRootOwner(req.user) || managerCanAccessDemand(req.user!, survey, exportPersonal);
 }
 const getSurvey = (id: string) => db.demandSurveys.find(s => s.id === id);
-function isOpen(survey: DemandSurvey) {
-  const now = Date.now();
-  return survey.status === 'OPEN' &&
-    (!survey.startsAt || Date.parse(survey.startsAt) <= now) &&
-    (!survey.endsAt || Date.parse(survey.endsAt) >= now);
-}
+const isOpen = demandAcceptsResponse;
+
 function audit(adminId: string, action: string, entityId: string) {
   db.auditLogs.push({
     id: 'audit-demand-' + randomUUID(), adminId, action,
@@ -436,53 +434,23 @@ demandRouter.get('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
 });
 
 demandRouter.put('/surveys/:id/response', (req: AuthenticatedRequest, res) => {
-  const survey = getSurvey(req.params.id);
-  if (!survey || !scopeStudent(req, survey)) return failure(res, 404, 'نیازسنجی متناسب با پروندهٔ شما یافت نشد.');
-  if (!isOpen(survey)) return failure(res, 409, 'زمان پاسخ‌دهی این نیازسنجی پایان یافته است.');
-  const parsed = responseSchema.safeParse(req.body);
-  if (!parsed.success) return failure(res, 400, 'شماره دانشجویی، وضعیت ترم آخر یا لیست دروس معتبر نیست.');
-  const x = parsed.data;
-  const parsedAnswers=validateDemandAnswers(survey.questions||[],x.answers);
-  if(!parsedAnswers.ok)return failure(res,400,parsedAnswers.error||'پاسخ پرسش‌ها معتبر نیست.');
-  if (new Set(x.courseIds).size !== x.courseIds.length || x.courseIds.some(id => !survey.courseIds.includes(id))) {
-    return failure(res, 400, 'فقط دروس تعریف‌شدهٔ همین نیازسنجی قابل درخواست‌اند.');
-  }
-  const profile = db.studentProfiles.find(p => p.userId === req.user!.id)!;
-  const studentNumber = x.studentNumber.replace(/[۰-۹]/g, d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-    .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  const previous=ownResponse(req,survey);
-  if(!demandResponseMatchesBinding(survey,profile,previous))
-    return failure(res,409,'پاسخ مربوط به ورودی یا چارت قبلی است و فقط قابل مشاهده است.');
-  const response: DemandResponse = {
-    id: previous?.id || 'demand-response-' + randomUUID(),
-    surveyId: survey.id, userId: req.user!.id,
-    studentNumber, anticipatedGraduation: x.anticipatedGraduation, courseIds: x.courseIds,
-    answers:parsedAnswers.answers,
-    snapshot: {
-      ...(survey.curriculumId?{curriculumId:survey.curriculumId}:{}),
-      studentName: req.user!.name, campusId: profile.campusId, majorId: profile.majorId,
-      entryYearId: profile.entryYearId, isTrackSelected: profile.isTrackSelected,
-      selectedTrackId: profile.selectedTrackId,
-    },
-    submittedAt: previous?.submittedAt || fresh(), updatedAt: fresh(),
-  };
-  const index = db.demandResponses.findIndex(r => r.surveyId === survey.id && r.userId === req.user!.id);
-  if (index === -1) db.demandResponses.push(response); else db.demandResponses[index] = response;
-  // Reuse the identifier on the next survey; students do not refill identical fields.
-  const originalStudentNumber = profile.studentNumber;
-  profile.studentNumber = studentNumber;
-  try {
-    db.save();
-  } catch {
-    if (index === -1) {
-      db.data.demandResponses = db.demandResponses.filter(row => row.id !== response.id);
-    } else {
-      db.demandResponses[index] = previous!;
-    }
-    profile.studentNumber = originalStudentNumber;
-    return failure(res, 503, 'پاسخ نیازسنجی ذخیره نشد؛ دوباره تلاش کنید.');
-  }
-  return res.json({ success: true, data: response, message: 'تقاضای شما ثبت شد؛ این ثبت‌نام درسی نیست.' });
+  const survey=getSurvey(req.params.id);
+  const profile=db.studentProfiles.find(p=>p.userId===req.user!.id);
+  const now=Date.now();
+  const audience=checkDemandAudience(survey,profile,db.curricula,db.entryYears,now);
+  if(audience)return failure(res,audience.httpStatus,audience.error);
+  const parsed=responseSchema.safeParse(req.body);
+  if(!parsed.success)return failure(res,400,'شماره دانشجویی، وضعیت ترم آخر یا لیست دروس معتبر نیست.');
+  const matches=db.demandResponses.filter(row=>row.surveyId===survey!.id&&row.userId===req.user!.id);
+  if(matches.length>1)return failure(res,409,'چند پاسخ برای این نیازسنجی وجود دارد؛ ابتدا پشتیبانی باید وضعیت را بررسی کند.');
+  const prepared=prepareDemandResponse(survey!,profile!,req.user!,parsed.data,matches[0],now);
+  if(prepared.status==='rejected')return failure(res,prepared.httpStatus,prepared.error);
+  const response=prepared.response;
+  const result=commitDemandResponse(db,response);
+  if(result.status==='ambiguous')return failure(res,409,'وضعیت پاسخ نیازسنجی نیازمند بررسی است.');
+  if(result.status==='uncertain')return failure(res,503,'نتیجهٔ ذخیره پاسخ قابل تأیید نیست؛ ابتدا پاسخ ثبت‌شده را دوباره دریافت کنید.');
+  if(result.status!=='committed')return failure(res,503,'پاسخ نیازسنجی ذخیره نشد؛ دوباره تلاش کنید.');
+  return res.json({success:true,data:response,message:'تقاضای شما ثبت شد؛ این ثبت‌نام درسی نیست.'});
 });
 
 demandRouter.get('/surveys/:id/report', (req: AuthenticatedRequest, res) => {
