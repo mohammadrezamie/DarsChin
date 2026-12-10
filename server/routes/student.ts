@@ -13,6 +13,7 @@ import { sameCurriculumScope, studentCurriculumCandidates } from '../../src/doma
 import { detectPlanConflicts } from '../../src/domain/plan-conflicts';
 import { validate } from '../middleware/validate';
 import { resolveActiveStudentTerm } from '../utils/student-term';
+import { buildWishlistCatalog, sortedWishlistCatalog } from '../utils/student-wishlist';
 import { updateProfileSchema, addPassedCourseSchema, batchPassedCoursesSchema, updatePlanSchema, planSelectSchema, updateWishlistSchema, updateJourneySchema } from '../schemas/student';
 
 export const studentRouter = Router();
@@ -381,32 +382,13 @@ function curriculumForStudent(userId: string) {
 // must belong to an active track in the student's own major; an invalid
 // official track does not silently select a replacement.
 function wishlistCatalogFor(scope: NonNullable<ReturnType<typeof curriculumForStudent>>) {
-  const { profile, chart } = scope;
-  const activeTrackIds = new Set(db.tracks.filter(track => track.active && track.majorId === profile.majorId)
-    .map(track => track.id));
-  const passed = new Set(db.studentPassedCourses.filter(item => item.userId === profile.userId &&
-    item.status !== 'FAILED' && item.status !== 'ABSENT' &&
-    (item.grade === undefined || item.grade >= 10)).map(item => item.courseId));
-  const courses = db.curriculumCourses.filter(cc =>
-    cc.curriculumId === chart.id && cc.active !== false &&
-    (!cc.trackId || (activeTrackIds.has(cc.trackId) &&
-      (!profile.isTrackSelected || cc.trackId === profile.selectedTrackId))))
-    .map(cc => {
-      const course = db.courses.find(c => c.id === cc.courseId && c.active);
-      return course && !passed.has(course.id)
-        ? { id: course.id, name: course.name, code: course.code, units: course.units,
-            category: course.category, suggestedSemester: cc.suggestedSemester } : null;
-    })
-    .filter((course): course is NonNullable<typeof course> => course !== null);
-  return new Map(courses.map(course => [course.id, course]));
+  return buildWishlistCatalog(scope.profile,scope.chart,db);
 }
 
 studentRouter.get('/wishlist/catalog', authenticate, (req: AuthenticatedRequest, res) => {
   const scope = curriculumForStudent(req.user!.id);
   if (!scope) return res.status(409).json({ success: false, error: 'برای مشاهدهٔ سبد، ابتدا پرونده و چارت تحصیلی معتبر خود را تکمیل کنید.' });
-  const catalog = [...wishlistCatalogFor(scope).values()];
-  catalog.sort((a, b) => Number(a.suggestedSemester || 0) - Number(b.suggestedSemester || 0) ||
-    a.name.localeCompare(b.name, 'fa'));
+  const catalog = sortedWishlistCatalog(wishlistCatalogFor(scope));
   res.setHeader('Cache-Control', 'private, no-store');
   res.json({ success: true, data: catalog });
 });
