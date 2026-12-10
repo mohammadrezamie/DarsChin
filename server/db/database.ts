@@ -11,6 +11,7 @@ import { assertExistingDatabasePresent, readPersistedJson, writeDurableJson } fr
 import { resolveBootstrapRoot } from './root-identity';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { prepareCatalogRestore } from './catalog-restore';
+import type { StudentPlanReceipt } from './student-plan-repository';
 import type { MultiCohortDraft } from '../../src/domain/demand-multi-cohort';
 import {
   User,
@@ -73,6 +74,7 @@ export interface DatabaseSchema {
   studentProfiles: StudentAcademicProfile[];
   studentPassedCourses: StudentPassedCourse[];
   studentPlans?: StudentPlan[];
+  studentPlanReceipts?: StudentPlanReceipt[];
   demandSurveys: DemandSurvey[];
   demandMultiCohortDrafts?: MultiCohortDraft[];
   demandResponses: DemandResponse[];
@@ -346,6 +348,8 @@ this.isInitialized = true;
     safeData.users = safeData.users.map(({ password, recoveryKey, ...user }) => user);
     safeData.otpChallenges = [];
     safeData.captchaChallenges = [];
+    // Operation receipts are internal recovery metadata, not catalogue data.
+    delete safeData.studentPlanReceipts;
     // Administrative backup downloads must never export SMS provider secrets.
     // SMS delivery history is personally identifying and is not required to
     // restore the academic catalogue.
