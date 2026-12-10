@@ -5,7 +5,7 @@ import {workspaceTone} from '../domain/workspace-tone';
 // DARSCHYN (درس‌چین) - Student Dashboard
 // ============================================================================
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { studentWorkspaceFromSearch, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
 import { detectPlanConflicts, normalizedExamDay, unverifiedSameDayExam } from '../domain/plan-conflicts';
@@ -68,6 +68,8 @@ const studentTabs = [
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
   const location = useLocation();
+  const latestLocationKey = useRef(location.key);
+  useLayoutEffect(() => { latestLocationKey.current = location.key; }, [location.key]);
   const [searchParams, setSearchParams] = useSearchParams();
   const isBrowserDemo = location.pathname.startsWith('/demo/');
   
@@ -248,6 +250,7 @@ export const StudentDashboard: React.FC = () => {
     // Guided progress is stored on the same plan as selected groups and priorities.
     planMutationRef.current = true;
     const version = evaluationVersionRef.current;
+    const initiatingLocationKey = latestLocationKey.current;
     const initiatingControl = restoreKeyboardFocus ? document.activeElement : null;
     const unconfirmed = () => {
       if (version !== evaluationVersionRef.current) return;
@@ -265,6 +268,8 @@ export const StudentDashboard: React.FC = () => {
       if (!res.success || res.data?.step !== next) { unconfirmed(); return; }
       setJourneyStep(next);
       if (next >= 4) setRegistrationStage(initialRegistrationStage(next, wishlistCourseIds.length));
+      // Commit the confirmed step, but do not override newer navigation.
+      if (latestLocationKey.current !== initiatingLocationKey) return;
       navigateWorkspace(stageDestination[next]);
       if (next === 6 || (restoreKeyboardFocus && next !== journeyStep)) {
         requestAnimationFrame(() => {

@@ -3309,6 +3309,47 @@ try{
   }
   pass('Editing courses from the manual queue returns to the confirmed teacher workspace without changing the saved plan');
 
+  stage='completing a saved step does not pull the student out of another workspace';
+  await reviewWeek.click();
+  await weekly.waitFor();
+  let releaseNavigationSave=()=>{};
+  const navigationSlot=new Promise(resolve=>{releaseNavigationSave=resolve;});
+  const holdNavigation=async route=>{await navigationSlot;await route.continue();};
+  await queuePage.route(stepPattern,holdNavigation);
+  try{
+    const pending=queuePage.waitForRequest(request=>new URL(request.url()).pathname===journeyPath&&request.method()==='PUT');
+    await continueQueue.click();
+    await pending;
+    const scheduleNav=mode==='mobile'
+      ? queuePage.getByRole('button',{name:'مشاهدهٔ برنامهٔ انتخابی',exact:true})
+      : queuePage.getByRole('button',{name:'برنامه من',exact:true});
+    await scheduleNav.click();
+    const standaloneWeek=queuePage.getByRole('heading',{name:'جدول پیوسته هفتگی',exact:true});
+    await standaloneWeek.waitFor();
+    assert.equal(new URL(queuePage.url()).searchParams.get('tab'),'schedule');
+    const confirmed=queuePage.waitForResponse(response=>new URL(response.url()).pathname===journeyPath&&response.request().method()==='PUT');
+    releaseNavigationSave();
+    assert.equal((await confirmed).status(),200);
+    await stepper.getByRole('button',{name:'مرحلهٔ قبل',exact:true}).waitFor();
+    // The enabled previous-step action signals the matching response has been handled.
+    await queuePage.waitForFunction(()=>[...document.querySelectorAll('.dc-stepper button')].some(
+      button=>button.textContent?.trim()==='مرحلهٔ قبل'&&!button.disabled));
+    assert.equal(new URL(queuePage.url()).searchParams.get('tab'),'schedule',
+      'A confirmed progress write must not override a newer chosen workspace.');
+    assert.equal(await standaloneWeek.isVisible(),true);
+    assert.equal(await queue.count(),0);
+    const confirmedPlan=await api(first.token,planPath);
+    assert.equal(confirmedPlan.journeyStep,6);
+    assert.deepEqual(planChoices(confirmedPlan),planChoices(beforeTeacherReturn));
+    await queuePage.goto(weeklyUrl);
+    await waitForGuidedQueue();
+    await ready();
+  }finally{
+    releaseNavigationSave();
+    await queuePage.unroute(stepPattern,holdNavigation);
+  }
+  pass('A confirmed journey write preserves explicit workspace navigation and resumes the final queue on request');
+
   stage='smart schedule previews a complete co-requisite pair before saving';
   await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
   await api(first.token,wishlistUrl,200,'PUT',{courseIds:coReqCourses.map(course=>course.id)});
