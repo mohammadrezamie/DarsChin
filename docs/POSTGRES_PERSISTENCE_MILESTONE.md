@@ -48,3 +48,7 @@ This milestone is single-process JSON behavior, not durable infinite idempotency
 ### Recovery view continuity
 
 The dashboard owns the active planner subview across an authoritative reload, rather than relying on a child component that unmounts while loading. The selected exam or timetable view survives recovery within the verified account and term; a new account/term resets to the timetable. The planner exposes its active view with aria-pressed and retains a local fallback for standalone usage. Browser coverage retains the uncertain reset and confirmed analysis-failure scenarios, adds a real competing same-account write with a stale 412 reset and read-only reconciliation, and checks the exact view, focus, persisted plan and peer account. Fixed stage names provide diagnostics without emitting payloads. The preceding #460 candidate passed 1,340 unit/API tests and four gates but failed the reset browser assertion on both viewports; this code review identifies subview loss as a concrete defect, not proof of the exact assertion that failed. Fresh exact-head CI remains mandatory.
+
+## Academic snapshot integrity
+
+See [academic reference integrity and private migration preflight](ACADEMIC_MIGRATION_PREFLIGHT.md) for additional restore protections and the read-only, count-only operator checkpoint. No production migration is authorized.

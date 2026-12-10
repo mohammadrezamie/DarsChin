@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { catalogReferenceRegressions } from './academic-reference-integrity';
 import { publishedCourseIds, courseAcademicIdentity } from '../../src/domain/published-course-identity';
 import type { DatabaseSchema } from './database';
 import { activeDemandTrackIds, demandChartCourseIds } from '../../src/domain/demand-catalog';
@@ -232,6 +233,13 @@ export function prepareCatalogRestore(current: DatabaseSchema, incoming: unknown
         throw new InvalidCatalogBackupError('بازیابی نباید درس قابل انتخاب را از نیازسنجی باز یا پیش‌نویس خارج کند.');
       }
     }
+  }
+
+  // Protect retained references and group meaning, including historical
+  // fallback choices and demand responses. Permit repairs of unchanged
+  // legacy defects; never publish private diagnostic identities to the API.
+  if(Object.keys(catalogReferenceRegressions(current,candidate)).length){
+    throw new InvalidCatalogBackupError('بازیابی نباید وابستگی‌های برنامه، سابقه یا دامنهٔ داده‌های آموزشی را نامعتبر کند.');
   }
 
   // All non-catalogue collections (users and session versions, plans,
