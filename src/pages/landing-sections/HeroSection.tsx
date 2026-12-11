@@ -1,10 +1,11 @@
 import { BrandMark } from '../../components/BrandMark';
+import { HeroWeekPreview } from './HeroWeekPreview';
 import { detectPlanConflicts } from '../../domain/plan-conflicts';
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { publicDemoEnabled } from '../../config/demo-availability';
-import { AlertTriangle, ArrowLeft, BookOpen, CalendarDays, Check, Clock3, GraduationCap, LayoutGrid, ShieldCheck, Sparkles, WandSparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BookOpen, CalendarDays, Check, GraduationCap, LayoutGrid, ShieldCheck, Sparkles, WandSparkles } from 'lucide-react';
 
 type DemoOffering = { id: string; name: string; code: string; units: number; day: string; time: string; start: string; end: string; tone: 'blue'|'violet'|'aqua'|'amber' };
 
@@ -56,14 +57,14 @@ export const HeroSection: React.FC = () => {
             <Link to={publicDemoEnabled ? '/demo/student' : '/register'} className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full dc-primary-action px-4 py-3 text-center text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/30 sm:flex-none sm:px-6 sm:text-base">
               {publicDemoEnabled ? 'تست رایگان پنل دانشجو' : 'شروع استفاده از درس‌چین'} <ArrowLeft className="h-4 w-4" />
             </Link>
-            <Link to="/register" className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full dc-secondary-action px-4 py-3 text-center text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/20 sm:flex-none sm:px-6 sm:text-base dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-teal-600">
+            {publicDemoEnabled && <Link to="/register" className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full dc-secondary-action px-4 py-3 text-center text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/20 sm:flex-none sm:px-6 sm:text-base dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-teal-600">
               ساخت حساب کاربری
-            </Link>
+            </Link>}
           </motion.div>
 
           <p className="mb-7 flex flex-wrap items-center gap-2 text-xs font-semibold leading-6 text-slate-500 dark:text-slate-400">
             <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            دمو بدون شماره و رمز · داده‌ها نمونه‌اند · هیچ ثبت خودکاری در سامانهٔ رسمی دانشگاه انجام نمی‌شود
+            {publicDemoEnabled ? 'دمو بدون شماره و رمز · داده‌ها نمونه‌اند · هیچ ثبت خودکاری در سامانهٔ رسمی دانشگاه انجام نمی‌شود' : 'پیش‌نمایش تعاملی با داده‌های نمونه · هیچ ثبت خودکاری در سامانهٔ رسمی دانشگاه انجام نمی‌شود'}
           </p>
           <div aria-label="مزیت‌های اصلی" className="grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
             {[
@@ -85,7 +86,7 @@ export const HeroSection: React.FC = () => {
           <div aria-hidden="true" className="dc-optical-layer dc-optical-layer-a" />
           <div aria-hidden="true" className="dc-optical-layer dc-optical-layer-b" />
           <div className="overflow-hidden rounded-[1.75rem] dc-hero-preview border border-slate-200/80 bg-white/90 shadow-[0_28px_90px_-32px_rgba(30,64,175,0.38)] backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/90">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-4 dark:border-slate-800 sm:px-6">
+            <div className="dc-hero-preview-top flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-4 dark:border-slate-800 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
                 <BrandMark className="h-10 w-10 shrink-0"/>
                 <div><div className="font-black text-slate-900 dark:text-white">میز برنامه‌ریزی</div><div className="text-xs text-slate-500 dark:text-slate-400">پیش‌نمایش تعاملی محصول</div></div>
@@ -93,7 +94,7 @@ export const HeroSection: React.FC = () => {
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300"><WandSparkles className="h-3.5 w-3.5" /> داده نمونه</span>
             </div>
 
-            <div className="grid min-w-0 gap-5 p-3 sm:p-6">
+            <div className="grid min-w-0 gap-4 p-3 sm:p-6">
               <div aria-label="خلاصهٔ برنامهٔ نمونه" className="grid min-w-0 grid-cols-3 gap-1.5 sm:gap-3">
                 <div className="min-w-0 rounded-2xl bg-slate-50 p-2.5 sm:p-3 dark:bg-slate-800/70"><div className="mb-2 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"><BookOpen className="h-3.5 w-3.5" /> درس انتخابی</div><div className="text-xl font-black tabular-nums text-slate-900 dark:text-white sm:text-2xl">{persianNumber(selectedOfferings.length)}</div></div>
                 <div className="min-w-0 rounded-2xl bg-teal-50/80 p-2.5 sm:p-3 dark:bg-teal-600/10"><div className="mb-2 flex items-center gap-1.5 text-xs text-teal-800 dark:text-teal-300"><GraduationCap className="h-3.5 w-3.5" /> مجموع واحد</div><div className="text-xl font-black tabular-nums text-teal-900 dark:text-teal-200 sm:text-2xl">{persianNumber(selectedUnits)}</div></div>
@@ -108,8 +109,8 @@ export const HeroSection: React.FC = () => {
                     return <button key={offering.id} type="button" aria-pressed={selected} onClick={() => toggleOffering(offering.id)}
                       data-tone={offering.tone} className="dc-preview-choice flex w-full min-w-0 items-center gap-2 rounded-2xl border p-3 text-right sm:gap-3 focus-visible:ring-4 focus-visible:ring-teal-600/20 sm:p-4">
                       <span className="dc-workspace-icon !h-10 !w-10 !rounded-xl">{selected ? <Check className="h-5 w-5" /> : <BookOpen className="h-5 w-5" />}</span>
-                      <span className="min-w-0 flex-1"><span className="block break-words text-sm font-extrabold leading-6 text-slate-900 [overflow-wrap:anywhere] dark:text-white">{offering.name}</span><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{offering.code} · {persianNumber(offering.units)} واحد</span></span>
-                      <span className="hidden shrink-0 items-center gap-1 text-xs text-slate-500 dark:text-slate-400 sm:inline-flex"><Clock3 className="h-3.5 w-3.5" />{offering.day}</span>
+                      <span className="min-w-0 flex-1"><span className="block break-words text-sm font-extrabold leading-6 text-slate-900 [overflow-wrap:anywhere] dark:text-white">{offering.name}</span><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{offering.code} · {persianNumber(offering.units)} واحد</span><span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">{offering.day} · {offering.time}</span></span>
+                       
                       <span className="dc-preview-choice-label shrink-0 rounded-full px-3 py-2 text-xs font-bold">{selected ? 'انتخاب شد' : 'افزودن'}</span>
                     </button>;
                   })}
@@ -119,10 +120,7 @@ export const HeroSection: React.FC = () => {
               <div role="status" aria-live="polite" className={`dc-preview-status rounded-2xl border p-3 text-xs leading-6 ${conflicts.length?'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200':'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'}`}>
                 {conflicts.length?<><strong className="flex items-center gap-2"><AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0"/> تداخل زمانی در برنامهٔ نمونه</strong><p>{selectedOfferings.filter(o=>conflictingIds.has(o.id)).map(o=>o.name).join(' و ')} · یکی از درس‌های متداخل را حذف کن.</p></>:<strong className="flex items-center gap-2"><Check aria-hidden="true" className="h-4 w-4 shrink-0"/>{selectedOfferings.length?'بدون تداخل کلاس در دادهٔ نمونه':'هنوز درسی انتخاب نشده است'}</strong>}
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-                <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 font-extrabold text-slate-900 dark:text-white"><CalendarDays className="h-4 w-4 text-teal-700 dark:text-teal-400" /> برنامه انتخابی نمونه</div><span className="text-xs text-slate-500 dark:text-slate-400">{persianNumber(selectedOfferings.length)} درس</span></div>
-                {selectedOfferings.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{selectedOfferings.map((offering) => <div key={offering.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900"><span className="min-w-0"><span className="block break-words text-sm font-bold leading-6 text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">{offering.name}</span><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{offering.day} · {offering.time}</span></span><span className="shrink-0 text-xs font-extrabold text-teal-800 dark:text-teal-300">{persianNumber(offering.units)} واحد</span></div>)}</div> : <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">هنوز درسی انتخاب نکرده‌ای؛ یک گزینه را اضافه کن تا این بخش به‌روزرسانی شود.</div>}
-              </div>
+              <HeroWeekPreview offerings={selectedOfferings} conflictingIds={conflictingIds} />
               <p className="text-right text-xs leading-6 text-slate-500 dark:text-slate-400">این پیش‌نمایش با موتور تشخیص تداخل کلاس و اطلاعات ساختگی کار می‌کند؛ بررسی شرایط آموزشی و ثبت رسمی را شبیه‌سازی نمی‌کند.</p>
             </div>
           </div>
