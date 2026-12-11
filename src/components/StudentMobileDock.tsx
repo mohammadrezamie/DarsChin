@@ -41,18 +41,6 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
     onSelect(destination);
   };
 
-  return () => {
-      document.body.style.overflow = oldOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus({ preventScroll: true });
-    };
-  }, [expanded]);
-
-  const navigate = (destination: StudentDestination) => {
-    setExpanded(false);
-    onSelect(destination);
-  };
-
   return (
     <>
       <nav aria-label="دسترسی سریع میز کار دانشجو" className="dc-student-dock fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 shadow-[0_-12px_35px_-24px_rgba(15,23,42,0.5)] backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 md:hidden print:hidden"
