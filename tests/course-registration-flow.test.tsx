@@ -104,3 +104,14 @@ describe('first actionable teacher choice', () => {
     expect(html.match(/<button[^>]*aria-expanded="true"[^>]*aria-controls="course-teachers-physics"/)).not.toBeNull();
   });
 });
+
+ it('renders the exam and a replacement conflict against a retained saved group without changing the existing choices',()=>{
+  const other={...section,courseId:'other',offeringId:'other-group',courseName:'درس دیگر',examDate:'1405/10/22 09:00'};
+  const candidate={...section,examDate:'1405/10/22 09:00'};
+  const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" evaluations={[candidate,other]} selectedOfferingIds={['other-group']}/>);
+  expect(html).toContain('آمادگی انتخاب استاد');
+  expect(html).toContain('تداخل کلاس با درس دیگر');
+  expect(html).toContain('تداخل قطعی امتحان با درس دیگر');
+  expect(html).toContain('1405/10/22 09:00');
+  expect(html).toContain('بررسی درس بعدی نیازمند استاد');
+ });

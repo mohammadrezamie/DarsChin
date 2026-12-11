@@ -12,7 +12,7 @@ import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/stud
 import { demandResponseMatchesBinding } from '../domain/demand-cohort-charts';
 import { readDependencySources } from '../domain/course-dependency-insights';
 import { demandDependencyReport } from '../domain/demand-dependency';
-import { summarizeDemand, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow } from '../domain/course-demand';
+import { summarizeDemand, exportDemandCsv, exportDemandSummaryCsv, exportDemandQuestionSummaryCsv, exportDemandAnswersCsv, validDemandWindow, demandWindowPhase } from '../domain/course-demand';
 import { parseDemandQuestions, validateDemandAnswers } from '../domain/demand-form';
 import { studentDemandSurvey } from '../domain/student-demand-survey';
 import type { DemandSurvey, DemandResponse } from '../types';
@@ -620,9 +620,9 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         window.location.pathname === '/demo/student' ||
         /^#\/demo\/student(?:\?|$)/.test(window.location.hash || '')
       ));
+    const at=Date.now();
     const rows=s.demandSurveys.map(survey=>({...survey,canRespond:demoSurveyApplies(s,survey)&&
-      survey.status==='OPEN'&&(!survey.startsAt||Date.parse(survey.startsAt)<=Date.now())&&
-      (!survey.endsAt||Date.parse(survey.endsAt)>=Date.now())}));
+      demandWindowPhase(survey,at)==='active'}));
     return good(studentView?rows.filter(survey=>survey.canRespond||
       s.demandResponses.some(response=>response.userId==='demo-student'&&response.surveyId===survey.id))
       .map(survey=>studentDemandSurvey(survey,survey.canRespond)):rows) as ApiResponse<T>;
@@ -736,9 +736,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       return good(s.demandResponses.find(x=>x.surveyId===survey.id&&x.userId==='demo-student')||null) as ApiResponse<T>;
     }
     if(operation==='response' && method==='PUT'){
-      if(survey.status!=='OPEN'||!demoSurveyApplies(s,survey)||
-        (survey.startsAt&&Date.parse(survey.startsAt)>Date.now())||
-        (survey.endsAt&&Date.parse(survey.endsAt)<Date.now()))
+      if(!demoSurveyApplies(s,survey)||demandWindowPhase(survey,Date.now())!=='active')
         return fail('نیازسنجی بسته، خارج از بازه یا نامنطبق است.');
       const checkedAnswers=validateDemandAnswers(survey.questions||[],data.answers);
       if(!checkedAnswers.ok)return fail(checkedAnswers.error||'پاسخ سؤال‌ها معتبر نیست.');

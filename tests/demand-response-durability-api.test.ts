@@ -74,6 +74,16 @@ describe('real demand response route and durable persistence',()=>{
     expect(after.demandResponses).toEqual(disk.demandResponses);
     expect(after.studentProfiles).toEqual(disk.studentProfiles);
   });
+  it('keeps an existing response readable when a stored response window is invalid',async()=>{
+    const first=await put().send(body);expect(first.status).toBe(200);
+    db.demandSurveys[0].startsAt='';
+    const original=structuredClone(db.demandResponses),save=vi.spyOn(db,'save');
+    expect((await put().send({...body,studentNumber:'654321'})).status).toBe(409);
+    expect(save).not.toHaveBeenCalled();
+    expect((await get()).body.data).toEqual(first.body.data);
+    expect(db.demandResponses).toEqual(original);
+    expect(db.studentProfiles[0].studentNumber).toBe('123456');
+  });
   it('refuses to edit ambiguous legacy responses without modifying either record',async()=>{
     const first=await put().send(body);expect(first.status).toBe(200);
     db.demandResponses.push({...db.demandResponses[0],id:'synthetic-duplicate'});

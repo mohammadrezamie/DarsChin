@@ -2,21 +2,21 @@ import {createHash,randomUUID} from 'node:crypto';
 import type {Curriculum,DemandResponse,DemandSurvey,EntryYear,StudentAcademicProfile,User} from '../../src/types';
 import {demandSurveyMatchesStudent,demandResponseMatchesBinding} from '../../src/domain/demand-cohort-charts';
 import {validateDemandAnswers} from '../../src/domain/demand-form';
+import {demandWindowPhase} from '../../src/domain/course-demand';
 
 export type DemandSubmission=Pick<DemandResponse,'studentNumber'|'anticipatedGraduation'|'courseIds'|'answers'>;
 type Rejected={status:'rejected';httpStatus:400|404|409;error:string};
 
 /** Preserve the current live endpoint's inclusive response-window boundary. */
 export function demandAcceptsResponse(survey:DemandSurvey,now=Date.now()){
-  return survey.status==='OPEN'&&(!survey.startsAt||Date.parse(survey.startsAt)<=now)&&
-    (!survey.endsAt||Date.parse(survey.endsAt)>=now);
+  return demandWindowPhase(survey,now)==='active';
 }
 export function checkDemandAudience(survey:DemandSurvey|undefined,profile:StudentAcademicProfile|undefined,
   charts:readonly Curriculum[],years:readonly EntryYear[],now=Date.now()):Rejected|null{
   if(!survey||!profile||!demandSurveyMatchesStudent(survey,profile,charts,years))
     return {status:'rejected',httpStatus:404,error:'نیازسنجی متناسب با پروندهٔ شما یافت نشد.'};
   if(!demandAcceptsResponse(survey,now))
-    return {status:'rejected',httpStatus:409,error:'زمان پاسخ‌دهی این نیازسنجی پایان یافته است.'};
+    return {status:'rejected',httpStatus:409,error:'در حال حاضر پاسخ‌دهی برای این نیازسنجی باز نیست.'};
   return null;
 }
 export function prepareDemandResponse(survey:DemandSurvey,profile:StudentAcademicProfile,

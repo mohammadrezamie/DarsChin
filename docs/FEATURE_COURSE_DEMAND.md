@@ -125,6 +125,8 @@ The draft editor displays dates at local minute precision. Saving other fields d
 
 Creation and draft editing reject a newly entered local minute that is skipped or occurs twice due to a clock change. Choose a nearby unambiguous minute before saving. Already saved instants are preserved if their displayed fields were not edited.
 
+The active label, student editor, response API, and browser demo use the same response-window decision. Both exact boundary instants are active for a valid window. A malformed stored bound or a window with no duration cannot accept changes; the student can still read their own previous answer. This does not change cohort eligibility.
+
 ## Unsaved student response navigation
 
 In the student survey workspace, refreshing or choosing another form requires confirmation when the current response has unsubmitted edits. Cancel keeps the current fields and does not send an answer. Confirm discards that local draft but does not delete or change a submitted response. Drafts are not stored across page reloads, account changes, or sessions.

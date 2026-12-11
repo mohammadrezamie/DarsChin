@@ -165,7 +165,7 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain("disabled={busy||!detailReady||!responseEditable}");
     expect(s).toContain("disabled={busy || !detailReady || !responseEditable}");
     expect(s).toContain("if(verifyOnly ? unconfirmedResponseKey !== currentDetailKey : !studentDemandEditable(survey)) return;");
-    expect(s).toContain("survey?.canRespond===true&&survey.status==='OPEN'");
+    expect(s).toContain("survey?.canRespond===true&&demandWindowPhase(survey,now)==='active'");
     expect(s).toContain("survey?.canRespond===true");
     expect(s).toContain("disabled={busy||listState!=='ready'||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||");
     expect(s).toContain("newCourseIds.some(id=>!availableDemandCourseIds.includes(id))");
