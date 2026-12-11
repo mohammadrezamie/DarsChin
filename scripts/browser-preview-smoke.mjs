@@ -295,6 +295,12 @@ try{
   await page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}).click();
   await page.waitForURL(/#\/demo\/student(?:\?|$)/);
   await visible(page.getByText('دموی پایلوت برق علوم و تحقیقات — دانشجوی آزمایشی',{exact:true}),'Synthetic student workspace');
+  const studentRoute=page.url();
+  await page.getByRole('link',{name:'رفتن به محتوای اصلی',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.activeElement?.id==='darschin-page-content');
+  assert.equal(page.url(),studentRoute,'Skip link must preserve the HashRouter demo route');
+  report.checks.push('Keyboard skip link retains static student route and focuses content');
   if(mobile){
     await visible(page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}),'Student mobile dock');
     await page.getByRole('button',{name:'بخش‌های بیشتر میز کار'}).click();
