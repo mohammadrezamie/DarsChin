@@ -77,3 +77,24 @@ describe('guided six-visible-step student workflow (seven persisted IDs)', () =>
     expect(records).toContain('<button type="button"');
   });
 });
+
+describe('visible journey orientation',()=>{
+  it('labels exactly six destinations and distinguishes current, previous and upcoming',()=>{
+    const html=wizard(4);
+    expect(html.match(/data-journey-state="current"/g)).toHaveLength(1);
+    expect(html.match(/data-journey-state="previous"/g)).toHaveLength(3);
+    expect(html.match(/data-journey-state="upcoming"/g)).toHaveLength(2);
+    expect(html).toContain('مرحلهٔ ۴ از ۶');
+    expect(html).toContain('min-h-11');
+    expect(html).not.toContain('100٪');
+  });
+  it.each([-1,7,NaN,2.5])('falls back to the first visible stage for malformed progress %s',step=>{
+    expect(wizard(step)).toContain('مرحلهٔ ۱ از ۶');
+  });
+  it('labels the final queue as a stage rather than claiming registration completion',()=>{
+    const html=wizard(6);
+    expect(html).toContain('مرحلهٔ ۶ از ۶');
+    expect(html).not.toContain('۱۰۰٪');
+    expect(html).toContain('برنامهٔ نهایی همچنان باید با قوانین و اطلاعات واقعی بررسی شود.');
+  });
+});

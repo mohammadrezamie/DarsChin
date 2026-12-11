@@ -1,6 +1,7 @@
 import {workspaceTone} from '../domain/workspace-tone';
 import {useResponsiveWorkspaceDialog} from '../utils/use-responsive-workspace-dialog';
 import {catalogSearchKey} from '../utils/catalog-search';
+import {shouldOpenWorkspaceSearch} from '../utils/workspace-shortcut';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Core Admin & Educational Management Dashboard
 // ============================================================================
@@ -89,14 +90,10 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     if(!isAdmin)return;
     const onNavigationShortcut = (event: KeyboardEvent) => {
-      const key=event.key.toLowerCase();
-      const editable=event.target instanceof HTMLElement &&
-        (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName));
-      if(event.defaultPrevented || event.isComposing || event.repeat)return;
-      if(!((key==='k'&&(event.metaKey||event.ctrlKey)&&!event.altKey)||
-        (event.key==='/'&&!editable&&!event.metaKey&&!event.ctrlKey&&!event.altKey)))return;
-      const activeModal=document.querySelector('dialog:modal, [role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]');
-      if(activeModal && activeModal!==menu.dialogRef.current)return;
+      const editable = event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || Boolean(event.target.closest('input,textarea,select,[role="textbox"]')));
+      const activeModal = document.querySelector('dialog:modal, [role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]');
+      if (!shouldOpenWorkspaceSearch(event, editable, Boolean(activeModal && activeModal !== menu.dialogRef.current))) return;
       event.preventDefault();
       if(window.matchMedia('(min-width: 1024px)').matches)desktopNavRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
       else menu.show(true);

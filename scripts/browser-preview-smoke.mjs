@@ -419,11 +419,15 @@ try{
     await menu.getByRole('button',{name:'بانک دروس',exact:true}).waitFor();
     assert.equal(await menu.getByRole('button',{name:'کاربران و دسترسی‌ها',exact:true}).count(),0);
     await search.fill('');
+    await search.press('/');
+    assert.equal(await search.inputValue(),'/');
+    await search.fill('');
     await page.keyboard.press('Escape');
     await menu.waitFor({state:'hidden'});
     assert.equal(await page.getByRole('button',{name:'بازکردن فهرست بخش‌های مدیریت'}).evaluate(el=>document.activeElement===el),true);
-    await page.getByRole('button',{name:'بازکردن فهرست بخش‌های مدیریت'}).click();
+    await page.keyboard.press('Control+k');
     await menu.waitFor();
+    assert.equal(await search.evaluate(el=>document.activeElement===el),true);
     await page.setViewportSize({width:1024,height:844});
     await menu.waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
