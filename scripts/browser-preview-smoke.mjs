@@ -446,6 +446,24 @@ try{
   await layout('Dark admin workspace');
   await screenshot('05a-admin-dark');
   await selectTheme('light');
+  await page.getByRole('button',{name:'بازکردن آزمایشگاه ارائه ترم آینده',exact:true}).click();
+  const departmentLab=page.getByRole('region',{name:'آزمایشگاه برنامه‌ریزی ارائه ترم آینده'});
+  await visible(departmentLab,'Synthetic department planning lab opens');
+  const secondSection=departmentLab.getByRole('article',{name:'گروه نمونه ۲'});
+  await visible(departmentLab.getByText('در داده‌های نمونه، مانع منابع یافت نشد؛ این نتیجه تأیید رسمی نیست.',{exact:true}),'Concurrent sections with different instructors are valid');
+  assert.equal(await departmentLab.getByRole('option',{name:'درس عمومی نمونه',exact:true}).count(),0);
+  await secondSection.getByLabel('استاد',{exact:true}).selectOption('a');
+  await visible(secondSection.getByText('هم‌پوشانی زمان تدریس استاد',{exact:true}),'Same instructor collision is detected');
+  await departmentLab.getByRole('button',{name:'بازنشانی نمونه',exact:true}).click();
+  await departmentLab.getByText('در داده‌های نمونه، مانع منابع یافت نشد؛ این نتیجه تأیید رسمی نیست.',{exact:true}).waitFor();
+  await departmentLab.getByRole('button',{name:'افزودن گروه نمونه',exact:true}).click();
+  await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).getByText('استاد نامشخص',{exact:true}).waitFor();
+  await departmentLab.getByRole('button',{name:'حذف گروه نمونه ۳',exact:true}).click();
+  await layout('Department offering lab');
+  await screenshot('05b-department-planner');
+  await page.getByRole('button',{name:'بستن آزمایشگاه ارائه ترم آینده',exact:true}).click();
+  await departmentLab.waitFor({state:'hidden'});
+  report.checks.push('Department draft is synthetic, editable, and checks teaching resources rather than student timetable collisions');
   // Open the two synthetic common surveys through the real admin UI.
   await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
   await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Admin demand workspace');

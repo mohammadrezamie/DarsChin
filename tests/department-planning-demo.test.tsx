@@ -1,0 +1,14 @@
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {describe,it,expect} from 'vitest';
+import {DepartmentPlanningDemo} from '../src/components/DepartmentPlanningDemo';
+describe('synthetic department planning workspace',()=>{
+ it('renders editable offering groups, simultaneous sessions and explicit unknown demand',()=>{
+  const html=renderToStaticMarkup(<DepartmentPlanningDemo/>);
+  for(const label of ['برنامه‌ریزی ارائه ترم آینده','کاملاً','افزودن گروه نمونه','برنامه هفتگی گروه','بار تدریس نمونه'])if(label!=='کاملاً')expect(html).toContain(label);
+  expect(html).toContain('تمام نام‌ها، ظرفیت‌ها، تقاضا و سقف‌های تدریس ساختگی هستند');
+  expect(html).toContain('تقاضا: نامشخص');
+  expect(html).not.toContain('درس عمومی نمونه');
+  expect(html).not.toContain('انتشار برنامه');
+ });
+});

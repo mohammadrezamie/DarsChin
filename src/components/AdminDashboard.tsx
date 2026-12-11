@@ -55,6 +55,7 @@ import { adminSectionHelp } from '../help/admin-sections';
 import { AdminImportCenter } from './AdminImportCenter';
 import { DemandWorkspace } from './DemandWorkspace';
 import { AdminSmsCenter } from './AdminSmsCenter';
+import { DepartmentPlanningDemo } from './DepartmentPlanningDemo';
 import { apiRequest } from '../utils/api';
 
 interface AdminStats {
@@ -75,6 +76,7 @@ export const AdminDashboard: React.FC = () => {
   const isBrowserDemo = useLocation().pathname.startsWith('/demo/');
   const [searchParams, setSearchParams] = useSearchParams();
   const [navigationSearch, setNavigationSearch] = useState('');
+  const [showPlanningDemo,setShowPlanningDemo]=useState(false);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
   const [statsError, setStatsError] = useState<string | null>(null);
@@ -373,6 +375,10 @@ export const AdminDashboard: React.FC = () => {
         {/* 1. OVERVIEW TAB */}
         {activeTab === 'overview' && (
           <div className="space-y-6 animate-in fade-in duration-200">
+            {isBrowserDemo && !demandOnly && <div className="space-y-3">
+              <button type="button" aria-expanded={showPlanningDemo} aria-controls="department-planning-demo" onClick={()=>setShowPlanningDemo(v=>!v)} className="dc-secondary-action min-h-11 rounded-xl px-4 text-sm font-bold">{showPlanningDemo?'بستن آزمایشگاه ارائه ترم آینده':'بازکردن آزمایشگاه ارائه ترم آینده'}</button>
+              <div id="department-planning-demo" hidden={!showPlanningDemo}>{showPlanningDemo&&<DepartmentPlanningDemo/>}</div>
+            </div>}
             {/* KPI Cards Grid */}
             <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
               <div className="bg-liquid-glass rounded-3xl p-5 shadow-xs flex items-center justify-between">
