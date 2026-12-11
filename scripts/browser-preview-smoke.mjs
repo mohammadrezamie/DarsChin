@@ -240,8 +240,12 @@ try{
   // Exercise explicit theme selection, storage persistence and reset.
   const selectTheme=async(mode)=>{
     if(mobile)await page.getByRole('combobox',{name:'انتخاب حالت نمایش'}).selectOption(mode);
-    else await page.getByRole('button',{name:mode==='dark'?'حالت شب':'حالت روز',exact:true}).click();
-    await page.waitForFunction(value=>document.documentElement.classList.contains('dark')===(value==='dark'),mode);
+    else await page.getByRole('button',{name:({dark:'حالت شب',light:'حالت روز',system:'حالت خودکار'})[mode],exact:true}).click();
+    await page.waitForFunction(value=>{
+      const expected=value==='dark'||(value==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+      return document.documentElement.classList.contains('dark')===expected&&
+        document.documentElement.style.colorScheme===(expected?'dark':'light');
+    },mode);
   };
   const checkPalette=async(mode)=>{
     const actual=await page.evaluate(()=>{
@@ -285,6 +289,28 @@ try{
   await selectTheme('light');
   await checkPalette('light');
   report.checks.push('Explicit light theme restored');
+  // Exercise actual browser storage events and live OS preference changes.
+  const secondThemePage=await page.context().newPage();
+  try {
+    await secondThemePage.goto(base+'#/');
+    await secondThemePage.getByRole('link',{name:'ورود دمو دانشجو',exact:true}).waitFor();
+    await secondThemePage.evaluate(()=>localStorage.setItem('darschyn_theme_mode','dark'));
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await secondThemePage.evaluate(()=>localStorage.setItem('darschyn_theme_mode','invalid-legacy-value'));
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await selectTheme('light');
+    await secondThemePage.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+    await page.emulateMedia({colorScheme:'light'});
+    await selectTheme('system');
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await page.emulateMedia({colorScheme:'light'});
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+    await selectTheme('light');
+    report.checks.push('Theme synchronizes across tabs, normalizes invalid storage and follows OS only in automatic mode');
+  } finally { await secondThemePage.close(); }
   if(mobile){
     await page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true}).click();
     await visible(page.getByRole('dialog',{name:'منوی اصلی صفحه'}),'Mobile landing navigation opens');

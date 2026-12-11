@@ -1,0 +1,7 @@
+# Theme integrity and first-paint quality milestone
+
+Related #423, #294 and #150. Owner quality-first direction remains binding. This is a separate presentation layer package, not the entire visual redesign. No changes to the current palette, academic data, account preferences, authorization, dependencies or production.
+
+Graphify main/index 19df20f4e1e7734cc04c028a01047f3fa9ec38d1: rank_files located ThemeContext, ThemeToggle, static build and visual identity test. ThemeContext file neighbors: App and ThemeToggle; tests_for returned one linked component test, weak names are not coverage. Direct review found invalid stored values resolve differently at bootstrap and hydration; tab changes are not synchronized; scheme was only applied by CSS. Keep all existing public theme mode APIs and chrome colors. Browser-side preference is not an account setting and must not require a backend.
+
+Candidate normalizes both bootstrap and React inputs, applies scheme before paint, listens to system changes and scoped local storage events, and does not echo synchronized changes back to storage. Preserve explicit theme choices while OS changes. Real bootstrap execution in a VM compares both stages for seven inputs and both OS modes; blocked storage and missing media queries covered. Extend existing synthetic browser suite with two tabs and actual media emulation. No tests run locally; exact-head CI and visual acceptance required. Graphify automated PR review quota exhausted, while graph retrieval remains available. Rollback by reverting the candidate.
