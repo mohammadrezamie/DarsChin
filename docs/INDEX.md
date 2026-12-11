@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Public authentication incident:** [CAPTCHA origin readiness and static-preview separation](PUBLIC_AUTH_ORIGIN_READINESS.md) — #484.
+
 **Next-generation product:** [University companion transformation charter](NEXT_GENERATION_UNIVERSITY_COMPANION.md) — #481 (proposal and integrated candidate; final brand and architecture not approved).
 
 **Current GitHub authoring policy:** [Write new GitHub material in English](GITHUB_PUBLICATION_LANGUAGE.md). The application remains Persian-first. This index preserves the document paths and historical references.
