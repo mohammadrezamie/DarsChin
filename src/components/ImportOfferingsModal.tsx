@@ -382,8 +382,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-              className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer transition-all ${
+              className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center transition-all ${
                 isDragging
                   ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 scale-[0.99]'
                   : 'border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 hover:border-blue-400 hover:bg-slate-100/50 dark:hover:bg-slate-800'
@@ -399,13 +398,13 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
                     ✓ فایل انتخاب‌شده: {selectedFileName}
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    برای تغییر فایل، مجدداً کلیک کنید یا فایل دیگری بکشید و رها کنید
+                    برای تغییر فایل، از دکمه انتخاب فایل استفاده کنید یا فایل دیگری بکشید و رها کنید
                   </span>
                 </div>
               ) : (
                 <div className="text-center">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 block">
-                    کلیک برای انتخاب فایل خروجی افزونه آموزشیار
+                    فایل دروس را انتخاب کنید
                   </span>
                   <span className="text-[11px] text-slate-500">
                     یا هر فایلی را مستقیماً به داخل این کادر بکشید و رها کنید
@@ -413,6 +412,10 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
                 </div>
               )}
 
+              <button type="button" onClick={()=>fileInputRef.current?.click()}
+                className="dc-secondary-action mt-3 inline-flex min-h-11 items-center justify-center px-4 text-sm font-bold focus-visible:ring-2">
+                انتخاب فایل دروس
+              </button>
               {/* No restrictive accept filter that causes empty folders */}
               <input
                 ref={fileInputRef}
@@ -427,7 +430,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
             {/* Paste JSON / Text Area & Direct Clipboard Button */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label htmlFor="textareaImportJson" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   یا جای‌گذاری متن خروجی افزونه:
                 </label>
                 <button
