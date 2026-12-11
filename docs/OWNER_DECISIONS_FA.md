@@ -898,3 +898,8 @@ The owner reaffirmed the absence of a calendar deadline and requested transforma
 ## OWN-NEXT-GENERATION-20261211: Quality-first university companion and rebrand discovery
 
 Owner reaffirmed no calendar deadline, quality as binding constraint and substantial transformation batches, across student, department head, delegated representatives and education staff. Owner is considering a new product name and advanced technology. Final brand and technology migration are open proposals, not approved identity changes. Preserve existing behavior, academic rules, permissions and data; no production authorization. [Transformation charter](NEXT_GENERATION_UNIVERSITY_COMPANION.md), #481 and #423. Status: issue recorded, integrated candidate under review; no final brand choice or implementation acceptance.
+
+
+## OWN-CAPTCHA-VISIBILITY-20261211: Missing guest challenge on public preview
+
+Owner reported missing CAPTCHA. Fresh public endpoint returned HTTP 404 on Vercel; existing two-step login delayed challenge creation. P0 issue #484. Candidate #482 exposes the real challenge from the first screen, makes static preview restrictions explicit, and adds retry and origin readiness diagnostics. No weakening of server validation or fake challenge. Live backend routing/configuration and operational acceptance are unresolved; no deployment authorization. See [public auth readiness](PUBLIC_AUTH_ORIGIN_READINESS.md).

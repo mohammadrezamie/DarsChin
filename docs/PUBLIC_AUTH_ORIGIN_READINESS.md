@@ -11,3 +11,7 @@ Graphify current main/index 4e2e5d8e92faf1c82723038cc4bccf16fa89bd14; rank_files
 ## Operational acceptance
 
 The new frontend does not make the missing live API available. Resolve the real Express deployment and same-origin routing before advertising sign-in, and rerun production authentication acceptance on the approved origin. Do not copy a secret or use a guessed backend URL. No deployment authorized. Historical CAPTCHA guide remains unchanged on this branch to preserve the English translation in #480.
+
+## GET-only readiness probe
+
+From the checkout run `node scripts/check-auth-origin.mjs https://YOUR-APPROVED-HOST`. The probe checks public configuration and, in explicitly selected local mode, requests one ordinary login image; it does not solve the image, submit credentials, change the deployment or print the response body. It rejects non-HTTPS origins, redirects, 404, non-JSON, missing no-store and malformed responses. Turnstile configuration reachability alone does not establish widget availability or server verification. Six mock response cases cover the diagnostic; the existing isolated and production acceptance gates remain required.

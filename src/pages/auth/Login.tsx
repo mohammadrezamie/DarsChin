@@ -96,7 +96,7 @@ export const Login: React.FC = () => {
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label htmlFor="login-mobile" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">شماره موبایل</label>
-                <input id="login-mobile" type="tel" autoComplete="username" inputMode="tel" dir="ltr"
+                <input id="login-mobile" type="tel" autoComplete="tel" inputMode="tel" dir="ltr"
                   value={mobile} disabled={isLoading} onChange={event=>setMobile(normalizeIranianMobileInput(event.target.value))}
                   className="darschin-field dc-auth-field" placeholder="09123456789" />
               </div>
