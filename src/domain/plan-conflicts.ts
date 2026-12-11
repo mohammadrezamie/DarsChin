@@ -101,12 +101,20 @@ function sameDayExamRelation(left: ExamWindow, right: ExamWindow): 'overlap' | '
   return Math.max(left.minute, right.minute) < earlierEnd ? 'overlap' : 'separate';
 }
 
-/** Return a display date only when two same-day exams still need a manual time check. */
-export function unverifiedSameDayExam(first?: string | null, second?: string | null): string | null {
+type AnnouncedExamRelation = ReturnType<typeof sameDayExamRelation>;
+
+export function compareAnnouncedExams(first?: string | null, second?: string | null):
+  { day: string; relation: AnnouncedExamRelation } | null {
   const date = normalizedExamDate(first);
   if (!date || date.gregorianDay !== normalizedExamDate(second)?.gregorianDay) return null;
   const left = normalizedExamWindow(first), right = normalizedExamWindow(second);
-  return !left || !right || sameDayExamRelation(left, right) === 'unverified' ? date.day : null;
+  return { day: date.day, relation: left && right ? sameDayExamRelation(left, right) : 'unverified' };
+}
+
+/** Return a display date only when two same-day exams still need a manual time check. */
+export function unverifiedSameDayExam(first?: string | null, second?: string | null): string | null {
+  const comparison = compareAnnouncedExams(first, second);
+  return comparison?.relation === 'unverified' ? comparison.day : null;
 }
 
 /** Parse one offering once before comparing it with many alternatives. */

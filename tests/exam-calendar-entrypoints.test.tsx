@@ -54,6 +54,27 @@ describe('student exam calendar and downloadable ICS', () => {
     }
   });
 
+  it('distinguishes confirmed conflict pairs, unknown windows, and adjacent or alternate groups in the day card', () => {
+    const html = renderToStaticMarkup(<ExamCalendar selectedItems={[
+      event('First', '1405/01/21 09:00 - 10:00'),
+      { ...event('Alternate', '2026-04-10 09:15 - 09:25'), courseId: 'First' },
+      event('Overlap', '2026-04-10 09:30 - 10:00'),
+      event('Adjacent', '2026-04-10 10:00 - 10:30'),
+      event('Needs check', '2026-04-10'),
+      event('Tomorrow', '2026-04-11 09:30 - 10:00'),
+    ]} />);
+    const confirmed = html.match(/<div[^>]*data-testid="exam-calendar-confirmed-conflicts"[^>]*>(.*?)<\/div>/)?.[1];
+    const review = html.match(/<p[^>]*data-testid="exam-calendar-time-review"[^>]*>(.*?)<\/p>/)?.[1];
+    expect(confirmed, 'confirmed overlap section is present').toBeDefined();
+    expect(confirmed).toContain('<bdi>Synthetic First</bdi>');
+    expect(confirmed).toContain('<bdi>Synthetic Overlap</bdi>');
+    for (const unrelated of ['Alternate', 'Adjacent', 'Needs check', 'Tomorrow']) {
+      expect(confirmed).not.toContain('Synthetic ' + unrelated);
+    }
+    expect(review).toContain('<bdi>Synthetic Needs check</bdi>');
+    expect(review).not.toContain('Synthetic Tomorrow');
+  });
+
   it('exports equivalent dates and verified times without inventing unknown clocks or exam lengths', () => {
     const calendar = generateExamsICS([
       event('Persian', '۱۴۰۵/۰۱/۲۱ - ۰۹:۰۰'),
