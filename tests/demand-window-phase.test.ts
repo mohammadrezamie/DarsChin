@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { demandWindowPhase } from '../src/domain/course-demand';
+import { studentDemandEditable } from '../src/components/DemandWorkspace';
+import { studentDemandSurvey } from '../src/domain/student-demand-survey';
+import { browserDemoRequest, DEMO_API_STORE_KEY, resetBrowserDemo } from '../src/demo/mock-api';
+import { demandAcceptsResponse } from '../server/utils/demand-response-policy';
+import type { DemandResponse, DemandSurvey } from '../src/types';
 
 describe('demand response window presentation', () => {
   const startsAt = '2026-12-05T15:00:00+03:30';
@@ -27,5 +32,59 @@ describe('demand response window presentation', () => {
   it('does not advertise a malformed or inverted window as active', () => {
     expect(demandWindowPhase({ ...open, startsAt:'not-a-date' }, start)).toBe('unavailable');
     expect(demandWindowPhase({ ...open, endsAt:startsAt }, start)).toBe('unavailable');
+  });
+});
+
+describe('response availability parity', () => {
+  const edge = '2027-01-02T03:04:05.000Z';
+  const instant = Date.parse(edge);
+  const rows = [
+    { status:'OPEN', startsAt:edge },
+    { status:'OPEN', endsAt:edge },
+    { status:'OPEN', startsAt:'', endsAt:undefined },
+    { status:'OPEN', startsAt:undefined, endsAt:'' },
+    { status:'OPEN', startsAt:edge, endsAt:edge },
+    { status:'OPEN', startsAt:'not-a-date' },
+    { status:'CLOSED', startsAt:undefined, endsAt:undefined },
+  ] satisfies Array<Pick<DemandSurvey, 'status' | 'startsAt' | 'endsAt'>>;
+
+  it.each(rows)('agrees across display, student controls and server for %j', (row) => {
+    const survey = row as DemandSurvey;
+    for (const ms of [instant - 1, instant, instant + 1]) {
+      const expected = demandWindowPhase(survey, ms) === 'active';
+      expect(studentDemandEditable(studentDemandSurvey(survey, true), ms)).toBe(expected);
+      expect(demandAcceptsResponse(survey, ms)).toBe(expected);
+      expect(studentDemandEditable(studentDemandSurvey(survey, false), ms)).toBe(false);
+    }
+  });
+
+  it('keeps a historical sample answer readable without accepting edits to a malformed window', async () => {
+    const storage = new Map<string,string>();
+    vi.stubGlobal('localStorage',{getItem:(key:string)=>storage.get(key)??null,
+      setItem:(key:string,value:string)=>storage.set(key,value),removeItem:(key:string)=>storage.delete(key)});
+    try {
+      resetBrowserDemo();
+      await browserDemoRequest('/api/student/profile',{method:'PUT',body:JSON.stringify({previousTermGpa:15})});
+      const fixture=JSON.parse(localStorage.getItem(DEMO_API_STORE_KEY)!);
+      const survey:DemandSurvey=fixture.demandSurveys.find((row:DemandSurvey)=>row.id==='demo-demand-fall');
+      const path='/api/demand/surveys/'+survey.id+'/response';
+      survey.status='OPEN';
+      survey.startsAt='not-a-date';
+      const original={id:'synthetic-previous-response',surveyId:survey.id,userId:'demo-student',courseIds:[],
+        studentNumber:'123456',anticipatedGraduation:'NO',answers:{},submittedAt:edge,updatedAt:edge,
+        snapshot:{studentName:'Synthetic local student',campusId:fixture.profile.campusId,majorId:fixture.profile.majorId,
+          entryYearId:fixture.profile.entryYearId,curriculumId:survey.curriculumId,isTrackSelected:false}};
+      fixture.demandResponses=[original];
+      localStorage.setItem(DEMO_API_STORE_KEY,JSON.stringify(fixture));
+      const response=await browserDemoRequest<DemandResponse>(path,{method:'PUT',body:JSON.stringify({
+        studentNumber:'654321',courseIds:[],anticipatedGraduation:'UNKNOWN',answers:{}
+      })});
+      expect(response.success).toBe(false);
+      expect((await browserDemoRequest<DemandResponse>(path)).data).toEqual(original);
+      expect(JSON.parse(localStorage.getItem(DEMO_API_STORE_KEY)!).demandResponses).toEqual([original]);
+    } finally {
+      resetBrowserDemo();
+      vi.unstubAllGlobals();
+    }
   });
 });

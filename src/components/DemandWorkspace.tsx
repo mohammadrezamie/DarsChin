@@ -57,9 +57,7 @@ const demandPhaseLabels: Record<ReturnType<typeof demandWindowPhase>, string> = 
 };
 
 export function studentDemandEditable(survey:ListedSurvey|undefined,now=Date.now()):boolean{
-  return survey?.canRespond===true&&survey.status==='OPEN'&&
-    (!survey.startsAt||Date.parse(survey.startsAt)<=now)&&
-    (!survey.endsAt||Date.parse(survey.endsAt)>=now);
+  return survey?.canRespond===true&&demandWindowPhase(survey,now)==='active';
 }
 
 type CourseAssigned = DemandAssignment & {course?:Course};
