@@ -92,7 +92,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPasswordChange }) => {
                   type="button"
                   aria-label="بازکردن منوی اصلی"
                   aria-expanded={mobileMenuOpen}
-                  aria-controls={mobileMenuOpen ? 'mobile-main-navigation' : undefined}
+                  aria-controls="mobile-main-navigation"
                   onClick={() => setMobileMenuOpen(true)}
                   className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 xl:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
@@ -145,7 +145,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPasswordChange }) => {
           </div>
         </div>
       </header>
-      {user && mobileMenuOpen && (
+      {user && (
         <dialog ref={mobileNavRef} id="mobile-main-navigation" aria-modal="true" aria-label="منوی اصلی موبایل"
           dir="rtl" className="dc-workspace-drawer-dialog"
           onCancel={event => { event.preventDefault(); dismissMenu(); }}

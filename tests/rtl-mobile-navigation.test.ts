@@ -24,9 +24,12 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(brandPosition).toBeGreaterThan(menuPosition);
     expect(navbar).toContain('absolute inset-y-0 right-0');
     expect(navbar).toContain('aria-controls="mobile-main-navigation"');
-    expect(navbar).toContain("event.key === 'Escape'");
+    // Native dialog cancel replaces the former global Escape listener.
+    expect(navbar).toContain('dialog.showModal()');
+    expect(navbar).toContain('onCancel={event => { event.preventDefault(); dismissMenu(); }}');
     expect(navbar).toContain('<ThemeToggle />');
-    expect(navbar).toContain('canManage &&');
+    expect(navbar).toContain('workspaceNavigation(canManage)');
+    expect(source('src/utils/workspace-navigation.ts')).toContain('canManage ? [student, admin, help] : [student, help]');
   });
 
   it('uses a right-side drawer for admin sections instead of mobile tab overflow', () => {

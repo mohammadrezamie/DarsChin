@@ -234,6 +234,7 @@
   overflow: hidden;
   color: inherit;
 }
+.dc-workspace-drawer-dialog:not([open]) { display: none; }
 .dc-workspace-drawer-dialog::backdrop { background: rgb(15 23 42 / 60%); }
 @media print { .dc-workspace-drawer-dialog { display: none; } }
 .darschin-drawer {

@@ -157,7 +157,12 @@ try{
   for(const width of [320,390,768,1024,1279]){
     await page.setViewportSize({width,height:844});
     await menu.waitFor({state:'visible'});
+    assert.equal(await menu.getAttribute('aria-controls'),'mobile-main-navigation');
+    assert.equal(await menu.getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('#mobile-main-navigation').count(),1,'ARIA target must exist before opening');
+    assert.equal(await page.locator('#mobile-main-navigation').isVisible(),false,'Closed drawer must not be visible');
     await menu.click();
+    assert.equal(await menu.getAttribute('aria-expanded'),'true');
     await drawer.waitFor({state:'visible'});
     assert.equal(await drawer.evaluate(el=>el.matches(':modal')),true,'Drawer must enter the native modal top layer');
     assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
