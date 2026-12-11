@@ -1,66 +1,65 @@
-# برنامه تبدیل Vercel درس‌چین به محیط آزمایش کامل
+# Historical plan for a full-stack DarsChin test environment on Vercel
 
-**وضعیت بررسی: ۲۰۲۶/۱۰/۲۵ — راهنمای اجرایی، نه اعلام آماده‌بودن سایت.**
+**Review date: October 25, 2026. This is a historical plan, not confirmation that the site is ready.** Use the [current deployment guide](DEPLOYMENT.md) and [project evidence checklist](PROJECT_STATUS.md#check-current-evidence) for current operation.
 
-## نتیجه بررسی محیط متصل
+## What the connected environment showed
 
-- پروژه Vercel: `dars-chin`؛ خروجی فعلی Vite و HTML است.
-- GitHub: شاخه `main` برای نسخه پایدار و `develop` برای Preview. اتصال خودکار Push آزمایش شده است.
-- هنگام این بررسی، برای پروژه **هیچ Environment Variable** تعریف نشده بود و اتصال دیتابیس/Storage در فهرست Integrationهای تیم دیده نشد.
-- در نتیجه مرورگر `/api/auth/*` و `/api/sync/*` را به Backend پایدار متصل نمی‌کند. دریافت HTML از مسیر API موفقیت سرویس نیست.
-- فایل `data/darschyn-db.json` و حساب‌های نمونهٔ `server/db/seed.ts` را نباید به‌عنوان دیتابیس عمومی استفاده کرد.
+- Vercel project: `dars-chin`, then serving Vite and HTML output.
+- GitHub branches used at the time: `main` for the stable track and `develop` for Preview. Automatic deployment on push was tested.
+- At the time of this review, the project had no environment variables configured and the team integrations list showed no attached database or storage.
+- The browser therefore did not reach a durable backend through `/api/auth/*` or `/api/sync/*`. An HTML response from an API route is not proof of API health.
+- Do not use `data/darschyn-db.json` or sample accounts from `server/db/seed.ts` as a public database.
 
-## دو معماری ممکن
+## Architecture options considered
 
-**گزینه A — Vercel برای UI + Express مجزا با Storage دائمی (کم‌ریسک‌ترین انتقال برای کد فعلی):**
-1. راه‌اندازی Express در یک سرویس Node جداگانه با HTTPS و نام دامنه API مخصوص دمو.
-2. اتصال مسیر `/api/*` سایت Vercel به آن سرویس از طریق Rewrite یا Proxy کنترل‌شده؛ حفظ Origin مرورگر و جلوگیری از CORS غیرضروری.
-3. استفاده از مسیر دادهٔ جدا، خارج از مخزن، به همراه پشتیبان‌گیری و تست بازگردانی.
-4. تست ورود/ثبت‌نام/بازیابی، نقش‌ها، دوره‌ها، برنامه‌ریز و همگام‌سازی روی دادهٔ **کاملاً ساختگی**.
-5. پایش خطاها، محدودسازی نرخ درخواست، TLS و راه بازگشت به نسخه قبلی.
+**Option A: Vercel UI plus separate Express with durable storage.** This was the lower-risk migration for the existing code.
 
-**گزینه B — API روی Vercel Functions + دیتابیس مدیریت‌شده:**
-1. جداکردن Export برنامه Express از `listen` و سازگارکردن درخواست‌ها با Functions.
-2. انتقال JSON محلی به Storage دارای سازگاری تراکنشی و کنترل هم‌زمانی.
-3. بازنویسی بخش‌های I/O ذخیره‌سازی به صورت async و آزمون دقیق Auth/Sync.
-4. مدیریت Secrets در Vercel و آزمون قطعی ذخیره و بازیابی بعد از Cold Start.
-5. تست بار و محدودیت زمان اجرای Function؛ دمو و Production جدا.
+1. Run Express in a separate Node.js service under HTTPS and a dedicated demo API hostname.
+2. Forward Vercel `/api/*` through a controlled rewrite or proxy; preserve the browser origin and avoid unnecessary CORS.
+3. Keep data separate from the repository, with backups and tested restoration.
+4. Test signup, sign-in, recovery, roles, terms, planning, and synchronization with wholly synthetic data.
+5. Provide error monitoring, rate limits, TLS, and rollback.
 
-**نکته:** فضای `/tmp` داخل Function موقتی است و دیتابیس کاربر محسوب نمی‌شود؛ یک فایل JSON در این مسیر تضمین ماندگاری یا سازگاری چند درخواست ندارد.
+**Option B: Vercel Functions plus a managed database.**
 
-## اولویت عملیاتی و معیار پایان کار
+1. Separate the Express app export from `listen` and adapt the request entry point to Functions.
+2. Replace local JSON with storage that supports transactions and concurrent requests.
+3. Use async storage I/O and thoroughly test auth and synchronization.
+4. Manage secrets in Vercel; verify persistence and recovery after a cold start.
+5. Test load and function duration limits; isolate demo from production.
 
-| مرحله | اقدام | معیار پذیرش |
+Transient function `/tmp` storage is not a user database. A JSON file there provides neither durability nor consistency across concurrent requests.
+
+## Acceptance sequence proposed at the time
+
+| Step | Work | Acceptance |
 | --- | --- | --- |
-| صفر | مستندات و وضعیت سرویس | قابلیت‌ها، قوانین در انتظار، و ریسک‌ها در Git مشخص باشند |
-| یک | اتصال امن API | `GET /api/health` روی لینک Preview **JSON** برگرداند؛ مسیر اشتباه API نیز JSON 404 باشد |
-| دو | ذخیره‌سازی پایدار مجزا برای دمو | داده آزمایشی بعد از Restart/Cold Start برقرار باشد، بکاپ/Restore موفق |
-| سه | ورود و نقش‌ها | ثبت‌نام، ورود، خروج، بازیابی و کنترل مجوز روی درخواست واقعی موفق؛ رازها فاش نشوند |
-| چهار | مسیر دانشجو | سوابق، ارائه‌ها، جستجو، سبد درس، اولویت‌بندی و برنامه هفتگی ذخیره شوند |
-| پنج | مدیریت و واردکردن داده | مدیر مجاز بتواند با داده آزمایشی تغییرات را ایجاد و بازبینی کند |
-| شش | همگام‌سازی آموزشیار | ورودی واقعیِ مجاز با نمونه‌های تأییدشده بررسی شود؛ خطا هیچ داده قبلی را خراب نکند |
-| هفت | آزمون امنیت/کاربری | RTL، موبایل، دسترسی‌پذیری، 401/403/404، نرخ درخواست، پشتیبان و Rollback |
-| هشت | آماده‌سازی انتشار واقعی | حذف حساب‌های ثابت دمو، سیاست حریم خصوصی، دامنه، TLS و تأیید نهایی مالک |
+| 0 | Document scope and service state | Capabilities, pending policies, and risks are recorded in Git. |
+| 1 | Secure API routing | Preview `GET /api/health` returns JSON; an invalid API route returns JSON 404. |
+| 2 | Isolated durable demo storage | Synthetic records survive restart or cold start; backup and restore work. |
+| 3 | Authentication and roles | Signup, sign-in, sign-out, recovery, and access controls work against the API without exposing secrets. |
+| 4 | Student journey | History, offerings, search, course basket, priorities, and weekly schedules are saved. |
+| 5 | Administration and import | An authorized administrator can make and review changes using synthetic records. |
+| 6 | Educationalyar synchronization | Verify separately authorized real input against approved examples; failures do not corrupt existing records. |
+| 7 | Security and usability | Check RTL, mobile, accessibility, 401/403/404, rate limits, backups, and rollback. |
+| 8 | Production readiness | Remove fixed demo accounts; confirm privacy policy, domain, TLS, and owner sign-off. |
 
-## قوانین ایمنی انتشار
+## Publication guardrails
 
-- تا قبل از انتخاب و اتصال Storage دائمی، **نمی‌توان گفت سامانه کامل عملیاتی است**.
-- ایجاد سرویس پولی، تغییر DNS، انتقال دیتابیس واقعی یا فعال‌کردن ورود عمومی نیازمند بررسی هزینه و تصمیم مشخص است.
-- تنها Demo/Preview تحت کنترل توسعه تغییر می‌کند؛ `main` و دامنه Production بی‌مجوز تغییر نکنند.
-- آزمون Green فرانت‌اند در Vercel جایگزین تست مستقل `bun run verify` و `bun run smoke:api` نیست.
-- فهرست اشکالات مشاهده‌شده توسط آزمایش‌کننده با URL، Commit، مرورگر، خطوات بازتولید، انتظار/واقعیت و تصویر بدون داده حساس ثبت شود.
+- Do not describe the system as fully operational before choosing and connecting durable storage.
+- Check cost and obtain a specific decision before creating a paid service, changing DNS, migrating real data, or enabling public sign-in.
+- Development changes were scoped to controlled demo or preview environments. The plan did not authorize changes to `main` or the production domain.
+- A green frontend build on Vercel does not replace independent `bun run verify` and `bun run smoke:api` runs.
+- Record observed bugs with URL, commit, browser, reproduction steps, expected and actual behavior, and a screenshot free of sensitive data.
 
-## قدم فنی جدید: Gateway درخواست‌ها در Preview
+## Gateway experiment on the development branch
 
-در شاخهٔ توسعه، `api/[...path].ts` برای برقراری ارتباط امن و هم‌مبدأ با API بیرونی اضافه شده است:
+The October plan recorded an experimental `api/[...path].ts` same-origin gateway to an external Express service. This path is not present on the main revision reviewed for this translation; the description below does not assert current API routing.
 
-- با تنظیم متغیر محیطی **`DARSCHIN_API_ORIGIN`** در Preview Vercel روی یک آدرس HTTPS معتبر، درخواست‌های `/api/*` به Express منتقل خواهند شد.
-- مقدار این متغیر باید «Origin» باشد (مثلاً `https://api-stage.example.org`، بدون مسیر و رمز عبور). برای استفاده عمومی نباید HTTP استفاده شود.
-- تا قبل از تنظیم آن، API صریحاً `503` و JSON `API_BACKEND_NOT_CONFIGURED` می‌دهد؛ این رفتار عمدی است تا خطای واقعی به‌جای HTML مخفی نماند.
-- فقط هدرهای لازم مثل Authorization منتقل می‌شوند، کوکی‌های لایه محافظت Vercel ارسال نمی‌شوند؛ Redirect خارجی دنبال نمی‌شود و پاسخ‌ها Cache نمی‌شوند.
-- این Gateway **دیتابیس نمی‌سازد**، Backend را راه‌اندازی نمی‌کند و مشکل ماندگاری اطلاعات را به‌تنهایی حل نمی‌کند.
-- متغیر محیطی و Backend آزمایشی باید از محیط Production جدا باشند و فقط پس از بررسی دسترسی/هزینه و امنیت فعال شوند.
+- Preview used `DARSCHIN_API_ORIGIN` to route `/api/*` to an HTTPS origin such as `https://api-stage.example.org`, without a path or credentials. Public routing must not use HTTP.
+- With no backend configured, the gateway intentionally returned JSON `503 API_BACKEND_NOT_CONFIGURED` rather than hiding the problem behind HTML.
+- It forwarded only required headers such as Authorization, omitted Vercel protection cookies, did not follow external redirects, and did not cache responses.
+- It did not create a database, start the backend, or solve persistence.
+- A preview backend and variables were to be isolated from production, after access, cost, and security review.
 
-## مانع فعلی که باید رفع شود
-
-برای عملیاتی‌شدن همه گردش‌ها یک Endpoint سرویس Backend با ذخیره‌سازی دائمی و ایزوله لازم است. اطلاعات فعلی Vercel هیچ سرویس دادهٔ متصل نشان نداد؛ بنابراین قدم بعدی توسعه باید **اتصال و تأیید عملی این زیرساخت** باشد، نه تولید صفحهٔ ظاهراً تکمیل‌شده.
+At that checkpoint, the blocker was an isolated backend endpoint with durable storage. The next step was to connect and verify the infrastructure rather than build more screens that only appeared complete.

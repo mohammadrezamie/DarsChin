@@ -1,20 +1,20 @@
-# راهنمای استقرار مستقل درس‌چین روی سرور لینوکسی
+# Independent DarsChin deployment on Linux
 
-> **وضعیت:** این فایل فقط یک دستورکار و نمونهٔ تنظیمات است؛ **هیچ عملیاتی روی VPS فعلی مالک انجام نشده و نباید بدون مجوز جداگانه انجام شود.** سرور فعلی و اتصال GitHub آن دست‌نخورده می‌ماند. برای VPS مشترک با تکین، [راهنمای دامنهٔ مستقل](../docs/VPS_SHARED_DOMAIN_FA.md)، [جداسازی Staging و Production](STAGING_AND_PRODUCTION_FA.md) و [چک‌لیست شخصی مالک](../docs/OWNER_SECURITY_ACTION_CHECKLIST_FA.md) مقدم‌اند.
+This runbook and its example files **do not authorize any operation on the owner's existing VPS**. Preserve the current server and GitHub connection. For a VPS shared with Tekin, first read the [separate domain guide](../docs/VPS_SHARED_DOMAIN_FA.md), [staging and production isolation](STAGING_AND_PRODUCTION_FA.md), and [owner security checklist](../docs/OWNER_SECURITY_ACTION_CHECKLIST_FA.md).
 
-## معماری و محدودیت‌ها
+## Architecture and limits
 
-درس‌چین باید با یک سرویس Node.js مستقل پشت **Nginx موجود** و یک پورت محلی جدا از تکین کار کند. اجرای Caddy دوم کنار Nginx حاضر بدون بررسی تعارض ممنوع است. سرویس درس‌چین نباید به دیتابیس، رمزها، مسیر کد یا فایل‌های محیطی تکین دسترسی بگیرد.
+Run DarsChin as a separate Node.js service behind the **existing Nginx**, on its own loopback port. Do not start a second Caddy alongside Nginx without checking conflicts. Do not give the DarsChin service access to Tekin's database, secrets, source, or environment files.
 
-- نمونهٔ اولیهٔ برنامه روی پورت **۳۰۰۰** تعریف شده بود؛ **این عدد لزوماً پورت آزاد یا مورد تأیید VPS فعلی نیست**. با تنظیمات `PORT` و `HOST` مستقل و بررسی وضعیت واقعی تصمیم بگیرید.
-- در محیط Production، `HOST=127.0.0.1` باشد؛ Node نباید بی‌اجازه روی `0.0.0.0` در دسترس اینترنت قرار گیرد.
-- دیتابیس JSON برنامه فقط برای **یک پردازش نویسنده** مناسب است. مسیر پایدار داده را از Release و Git جدا کنید؛ چند Replica بدون دیتابیس تراکنشی ممنوع است.
-- گزینه‌های `ReadWritePaths` سرویس systemd نباید کورکورانه حذف شوند؛ فقط مسیرهای واقعاً لازم قابل نوشتن باشند.
-- بکاپ رمزنگاری‌شده و آزمون بازگردانی پیش از ورود دادهٔ واقعی اجباری است.
+- Port **3000** is an old example, not proof of a free or authorized VPS port. Verify the actual host and set `PORT` and `HOST` independently.
+- Use `HOST=127.0.0.1` in production. Do not expose Node on `0.0.0.0` without authorization.
+- The JSON datastore supports one writer process. Keep persistent data outside releases and Git. Multiple replicas require a transactional datastore.
+- Do not remove systemd `ReadWritePaths` restrictions blindly. Allow writes only to required locations.
+- Require an encrypted backup and a verified restore before accepting real data.
 
-## مرحلهٔ ۱ ــ بررسی فقط‌خواندنی سرور
+## 1. Read-only server assessment
 
-**این دستورات صرفاً برای محیطی هستند که مالک اجازهٔ بررسی آن را داده باشد؛ در این نوبت اجرا نشوند.**
+These commands are only for an environment the owner has authorized you to inspect. Do not run them on the existing VPS without that authorization.
 
 ```bash
 free -h
@@ -25,9 +25,9 @@ node --version
 npm --version
 ```
 
-در گزارش پیشین VPS مشترک، ظرفیت حدود ۲ هستهٔ پردازشی و ۲ گیگابایت RAM ثبت شده بود. این عدد **اطلاعات تاریخی** است؛ فشار حافظه و فضای امروز باید دوباره بررسی شود. اگر منابع کافی نیست، ساخت و تست را در دستگاه جدا انجام دهید و بستهٔ تأییدشده را منتقل کنید؛ برای اجبار Build روی تولید، تکین را مختل نکنید.
+A past report recorded approximately two CPU cores and 2 GB of RAM on the shared VPS. Recheck current memory pressure and available storage. If capacity is insufficient, build and test on a separate machine and transfer the verified package. Do not disrupt Tekin by forcing a build on production.
 
-## مرحلهٔ ۲ ــ حساب و پوشهٔ مستقل، تنها بعد از تأیید مالک
+## 2. Create an isolated account and directories only with approval
 
 ```bash
 sudo adduser --system --group --home /opt/darschyn --no-create-home darschyn
@@ -38,17 +38,17 @@ sudo install -d -o root -g root -m 0750 /etc/darschyn
 sudo install -d -o root -g root -m 0750 /var/backups/darschyn
 ```
 
-برای هر Release از `/opt/darschyn/releases/<commit-sha>` استفاده و `/opt/darschyn/current` را فقط به نسخهٔ تأییدشده وصل کنید. لینک دادهٔ آن Release:
+Use `/opt/darschyn/releases/<commit-sha>` for each release. Point `/opt/darschyn/current` only at a verified version. Link that release's data directory:
 
 ```bash
 ln -s /var/lib/darschyn /opt/darschyn/releases/<commit-sha>/data
 ```
 
-این دستورها برای **نصب تازهٔ مستقل** هستند؛ اگر سرویس یا پوشهٔ فعلی با این مسیرها وجود دارد، قبل از هر تغییر وضعیت را با مالک هماهنگ کنید. دستور `demo:reset` یا جایگزینی دیتابیس واقعی با نمونه در Production ممنوع است.
+These examples assume a new, independent installation. If a service or directory already exists at these paths, coordinate before modifying it. Never run `demo:reset` or overwrite real data with samples in production.
 
-## مرحلهٔ ۳ ــ آزمون و ساخت نسخهٔ مشخص
+## 3. Test and build the exact release
 
-برخلاف بعضی دستورهای قدیمی مبتنی بر `npm ci`، قفل بستهٔ معتبر پروژه **`bun.lock`** است. در محیط تمیز، با SHA دقیق مورد توافق:
+`bun.lock` is the authoritative lockfile, not the older `npm ci` instructions. In a clean environment at the agreed exact SHA:
 
 ```bash
 bun install --frozen-lockfile
@@ -57,34 +57,34 @@ bun run smoke:api
 bun run build
 ```
 
-گیت‌های TypeScript، Vitest، ساخت افزونه/وب/سرور و آزمون دود API باید واقعاً موفق شوند. تست‌ها را روی دیتابیس موقت و حساب مصنوعی اجرا کنید، نه روی دادهٔ دانشجوی واقعی. وجود فایل ZIP افزونهٔ ساخته‌شده در ریشه به معنی اجازهٔ Commit آن نیست.
+The TypeScript, Vitest, extension/web/server build, and API smoke gates must pass. Use a disposable database and synthetic accounts, not live student records. A generated extension ZIP at the repository root is not permission to commit it.
 
-## مرحلهٔ ۴ ــ فایل محرمانهٔ تنظیمات
+## 4. Keep configuration out of Git
 
-فایل `/etc/darschyn/darschyn.env` در محیط **خصوصی و خارج Git** ایجاد شود. نام‌های مهم تنظیم، بدون ارائهٔ مقدار واقعی:
+Create `/etc/darschyn/darschyn.env` privately outside Git. These names are placeholders, not real values:
 
 ```dotenv
 ROOT_OWNER_MOBILE=
 ROOT_OWNER_PASSWORD=
 ROOT_OWNER_RECOVERY_KEY=
 JWT_SECRET=
-# مقدارهای پیامک و کپچا تنها در صورت نیاز عملیاتی:
+# SMS and CAPTCHA settings are only needed when the relevant integrations are enabled.
 NIAZPARDAZ_API_KEY=
 NIAZPARDAZ_SENDER_NUMBER=
 ```
 
-`JWT_SECRET` باید تصادفی و با آنتروپی کافی باشد؛ Root Password و Recovery مستقل و قوی باشند. از کپی‌کردن اعتبارنامهٔ قدیمیِ احتمالاً افشاشده خودداری کنید. فایل واقعی را در Repo، PR، چت عمومی یا خروجی تست قرار ندهید.
+Use a random high-entropy `JWT_SECRET`, a strong root password, and a separate strong recovery key. Do not reuse potentially exposed credentials. Keep the actual file out of Git, PRs, public chats, and test output.
 
 ```bash
 sudo chown root:darschyn /etc/darschyn/darschyn.env
 sudo chmod 0640 /etc/darschyn/darschyn.env
 ```
 
-**هشدار Root:** اگر دیتابیس از قبل وجود داشته باشد، تغییر ENV ممکن است حساب Root موجود را دوباره ایجاد یا رمز ذخیره‌شده را عوض نکند. برای تعویض رمز Root موجود، [روش آفلاین تأییدشده](../docs/SELF_HOSTING_OPEN_SOURCE_FA.md) را دنبال کنید؛ حذف دیتابیس برای اجبار Bootstrap ممنوع است.
+Changing environment settings may not recreate an existing root account or update its stored password. For an existing account use the [approved offline recovery procedure](../docs/SELF_HOSTING_OPEN_SOURCE_FA.md). Never delete a database to force bootstrap.
 
-## مرحلهٔ ۵ ــ سرویس systemd
+## 5. Configure the systemd service
 
-نمونهٔ `deploy/darschyn.service.example` باید **پیش از استفاده** از نظر کاربر، مسیر، `ExecStart` و آدرس Node بررسی شود. `command -v node` مسیر واقعی باینری را نشان می‌دهد. برای نصب جدید مجاز، نمونهٔ کنترل سرویس:
+Check the service user, paths, `ExecStart`, and Node binary in `deploy/darschyn.service.example` before using it. `command -v node` returns the actual binary location. For an authorized new installation:
 
 ```bash
 sudo systemctl daemon-reload
@@ -95,48 +95,48 @@ curl --fail --silent --show-error http://127.0.0.1:3000/api/health
 sudo ss -ltnp | grep ':3000 '
 ```
 
-**این دستورات نباید روی VPS موجود اجرا شوند تا مالک برنامهٔ استقرار جداگانه را تأیید کند.** آدرس و پورت مثال را با مقدار مورد تأیید جایگزین کنید. اگر سرویس یا دیتابیس خطا دارد، به مرحلهٔ DNS عمومی نروید.
+Do not run these commands on the existing VPS until the owner approves a separate plan. Substitute the approved address and port. If the service or database is unhealthy, do not move on to public DNS.
 
-## مرحلهٔ ۶ ــ Nginx، دامنه و HTTPS
+## 6. Nginx, DNS, and HTTPS
 
-1. دامنهٔ مستقل درس‌چین و رکوردهای DNS را تعیین کنید؛ DNS تکین تغییر نکند.
-2. از الگوی `deploy/nginx-darschyn.conf.example` برای یک Virtual Host مجزا استفاده کنید و نام دامنه و Loopback صحیح را تنظیم کنید.
-3. فایل پیکربندی باید با سایت‌های فعلی همزیستی داشته باشد؛ هیچ `catch-all` یا Certificate نامرتبطی به تکین تحمیل نکنید.
-4. فقط با اجازهٔ عملیاتی، بررسی و Reload انجام شود:
+1. Select the independent DarsChin hostname and DNS records. Leave Tekin's DNS unchanged.
+2. Use `deploy/nginx-darschyn.conf.example` as the starting point for a separate virtual host. Set the actual hostname and loopback upstream.
+3. Ensure coexistence with existing hosts. Do not change Tekin's catch-all behavior or certificates.
+4. Validate and reload only with operational authorization:
 
 ```bash
 sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-5. بعد از اتصال دامنه، HTTPS را با ابزار گواهی مورد تأیید سرور تنظیم و **هر دو دامنهٔ درس‌چین و تکین** را آزمون کنید.
+5. Configure HTTPS with the approved certificate tooling after connecting the hostname. Verify both the DarsChin and Tekin domains.
 
-## مرحلهٔ ۷ ــ بکاپ و بازیابی
+## 7. Backup and recovery
 
-دادهٔ `/var/lib/darschyn/darschyn-db.json` و فایل‌های واردشده باید خارج از Webroot و Git، با دسترسی محدود و دورهٔ نگهداری مشخص پشتیبان‌گیری شوند. بکاپ فقط وقتی معتبر است که Restore روی یک نسخهٔ ایزوله تست شده باشد.
+Back up `/var/lib/darschyn/darschyn-db.json` and imported files outside Git and the web root, with restricted access and a defined retention policy. A backup is not valid until an isolated restore has passed.
 
-### محافظ پایدار داده هنگام راه‌اندازی
+### Guard durable data at startup
 
-در نسخهٔ مورد بررسی، ذخیرهٔ JSON با فایل موقت دارای نام یکتا و مجوز محدود، نوشتن و تعویض اتمیک فایل طراحی شده است. **این جای بکاپ یا دیتابیس تراکنشی چندپردازشی را نمی‌گیرد.**
+The reviewed JSON implementation uses a uniquely named restricted temporary file and an atomic replacement. This does not replace a backup or a transactional datastore for multiple writers.
 
-- هنگام بوت نخستِ نصب تازه، تا وقتی دیتابیس واقعی روی Volume پایدار و بکاپ قابل Restore ثابت نشده است، `DARSCHYN_REQUIRE_EXISTING_DB=false` نگه داشته می‌شود.
-- پس از اطمینان از وجود صحیح `DARSCHYN_DATA_DIR/darschyn-db.json` و مجوزها، می‌توان برای همان نصبِ تأییدشده `DARSCHYN_REQUIRE_EXISTING_DB=true` تنظیم کرد.
-- پس از این مرحله، نبود Volume یا خرابی دیتابیس باید باعث توقفِ امن سرویس شود، نه ایجاد خاموش دیتابیس خالی/نمونهٔ جدید.
-- **هرگز** برای تعمیر، فایل واقعی را `rm`/ `mv`، خالی یا با Seed جایگزین نکنید؛ از بکاپ آزموده‌شده بازیابی کنید.
+- On the first boot of a fresh installation, keep `DARSCHYN_REQUIRE_EXISTING_DB=false` until the persistent volume, database, and a restorable backup are verified.
+- Once `DARSCHYN_DATA_DIR/darschyn-db.json` and permissions are confirmed, set `DARSCHYN_REQUIRE_EXISTING_DB=true` for that approved installation.
+- After that, a missing volume or damaged database must stop the service safely, not silently create an empty or sample database.
+- Never use `rm`, `mv`, truncation, or seeding to repair the real database. Restore from a tested backup.
 
-[جزئیات محافظ داده](../docs/DURABLE_DATABASE_GATE_FA.md).
+See [the durable-data guard](../docs/DURABLE_DATABASE_GATE_FA.md).
 
-## مرحلهٔ ۸ ــ معیار پذیرش استقرار تازه
+## 8. Acceptance for a new installation
 
-- [ ] دامنهٔ مستقل `https://<domain>/` فقط صفحهٔ درس‌چین را نمایش دهد.
-- [ ] `https://<domain>/api/health` پاسخ JSON صحیح بدهد، نه HTML.
-- [ ] حساب Root واقعی و محدودهٔ دسترسی مدیر/دانشجو با تست منفی تأیید شود.
-- [ ] تغییر برنامهٔ دانشجو بعد از Restart کنترل‌شده باقی بماند.
-- [ ] API نامعتبر JSON ۴۰۴ بدهد.
-- [ ] دانلود نسخهٔ مجاز افزونه و مسدودبودن فایل‌های اضافی بررسی شود.
-- [ ] Nginx دامنهٔ جدید را به پورت مجاز هدایت کند؛ سایت تکین دست‌نخورده کار کند.
-- [ ] تست مستقل بکاپ و Restore موفق باشد.
-- [ ] پیامک واقعی، CAPTCHA، محدودسازی درخواست و دسترسی از ایران در صورت فعال‌بودن بررسی شوند.
-- [ ] SHA دقیق Release، برنامهٔ بازگشت و مسئول عملیاتی ثبت شده باشند.
+- [ ] The standalone `https://<domain>/` hostname serves only DarsChin.
+- [ ] `https://<domain>/api/health` returns valid JSON, not HTML.
+- [ ] Verify authorized root/admin/student access and test denied actions.
+- [ ] A student's plan persists through a controlled restart.
+- [ ] Unknown API routes return JSON 404.
+- [ ] Verify authorized extension downloads and denial of extra files.
+- [ ] Nginx routes the new hostname to the approved port; Tekin still works unchanged.
+- [ ] Verify an independent backup and restore.
+- [ ] Check live SMS, CAPTCHA, rate limiting, and access from Iran where applicable.
+- [ ] Record the exact release SHA, rollback plan, and operational owner.
 
-**یادآوری:** این سند فقط راهنمای فارسیِ استقرار است. هیچ‌یک از مراحل عملیاتی بر مبنای تدوین این متن اجرا یا تأیید نشده‌اند. مجوز جداگانهٔ مالک، بکاپ و بررسی محیط واقعی قبل از هر عملیات ضروری است.
+None of these operational steps was performed or verified by preparing this runbook. Separate owner approval, backups, and target inspection are required before operating on an existing environment.

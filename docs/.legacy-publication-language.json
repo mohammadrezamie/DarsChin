@@ -2,13 +2,11 @@
   "baselineCommit": "0dd65ffce7cd70db60bdf99b6167747e78ca4a5f",
   "persianDocuments": [
     "AGENTS.md",
-    "deploy/README.md",
     "docs/CAPTCHA_PRODUCTION_ACCEPTANCE_FA.md",
     "docs/MASTER_PROMPT.md",
     "docs/OWNER_DECISIONS_FA.md",
     "docs/PERMANENT_SECURITY_POLICY_FA.md",
     "docs/SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md",
-    "docs/VERCEL_FULLSTACK_PLAN_FA.md",
     "docs/VPS_SHARED_DOMAIN_FA.md"
   ]
 }
