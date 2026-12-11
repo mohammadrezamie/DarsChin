@@ -84,7 +84,7 @@ describe('demand response identity and payload trust boundary', () => {
     expect(source).toContain('isDemandResponseForContext(r.data, user?.id, survey.id, survey.courseIds,survey.questions||[])');
     expect(source).toContain('activeDetailKeyRef.current === submittedKey');
     expect(source).toContain('saveRequestRef.current.isCurrent(submissionEpoch)');
-    expect(source).toContain("survey?.canRespond===true&&survey.status==='OPEN'");
+    expect(source).toContain("survey?.canRespond===true&&demandWindowPhase(survey,now)==='active'");
     expect(source).toContain('? await apiRequest<DemandResponse|null>(endpoint)');
     expect(source).toContain("await apiRequest<DemandResponse>(endpoint,{method:'PUT',body:JSON.stringify(submitted)})");
     expect(source).toContain('saveRequestRef.current.invalidate()');
