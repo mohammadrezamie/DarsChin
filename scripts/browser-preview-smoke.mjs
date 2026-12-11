@@ -226,9 +226,16 @@ try{
   const heroStatus=page.locator('#hero').getByRole('status');
   await heroStatus.getByText('تداخل زمانی در برنامهٔ نمونه',{exact:true}).waitFor();
   assert.match(await heroStatus.innerText(),/ریاضی عمومی ۲ و الکترونیک ۱/);
+  const weekPreview=page.getByRole('region',{name:'برنامه انتخابی نمونه',exact:true});
+  assert.equal(await weekPreview.locator('[data-conflict="true"]').count(),2);
+  assert.equal(await weekPreview.getByText('تداخل زمانی',{exact:true}).count(),2);
+  assert.equal(await weekPreview.locator('[data-preview-course]').count(),3);
   await screenshot('01e-interactive-conflict');
   await conflictExample.click();
   await heroStatus.getByText('بدون تداخل کلاس در دادهٔ نمونه',{exact:true}).waitFor();
+  assert.equal(await weekPreview.locator('[data-conflict="true"]').count(),0);
+  assert.equal(await weekPreview.locator('[data-preview-course]').count(),2);
+  report.checks.push('Landing week preview shares selected courses, actual time intervals and explicit conflict labels');
   await page.evaluate(()=>window.scrollTo(0,0));
   const demandIntro=page.getByRole('region',{name:'ابزار نیازسنجی ترم آینده'});
   await visible(demandIntro,'Demand overview on landing');
