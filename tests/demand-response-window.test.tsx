@@ -13,7 +13,7 @@ describe('student response window', () => {
 
   it('does not make up a deadline or render invalid time elements', () => {
     expect(renderToStaticMarkup(<DemandResponseWindow/>)).toContain('زمان پایان مشخصی ثبت نشده است.');
-    for (const props of [{endsAt:'invalid'}, {startsAt:'2026-12-06T00:00:00Z',endsAt:'2026-12-05T00:00:00Z'}]) {
+    for (const props of [{endsAt:'invalid'}, { startsAt:'2027-02-29T12:00:00Z' }, { endsAt:'2026-12-01T10:00' }, {startsAt:'2026-12-06T00:00:00Z',endsAt:'2026-12-05T00:00:00Z'}]) {
       const html = renderToStaticMarkup(<DemandResponseWindow {...props}/>);
       expect(html).toContain('زمان ثبت‌شده معتبر نیست.');
       expect(html).not.toContain('<time');
