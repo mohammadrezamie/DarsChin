@@ -24,7 +24,7 @@ export const EligibilitySection: React.FC = () => {
       <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col items-stretch gap-9 lg:flex-row lg:items-center lg:gap-16">
         <div className="min-w-0 flex-1 space-y-5 sm:space-y-7">
           <span className="inline-flex items-center rounded-full border border-teal-200 bg-white/80 px-3 py-1.5 text-xs font-extrabold text-teal-800 dark:border-teal-600/20 dark:bg-slate-900 dark:text-teal-300">شرایط درس‌ها، واضح و قابل پیگیری</span>
-          <h2 className="dc-display-title max-w-xl break-words text-[clamp(1.8rem,5vw,3rem)] font-black leading-[1.35] text-slate-950 dark:text-white">
+          <h2 tabIndex={-1} className="dc-display-title max-w-xl break-words text-[clamp(1.8rem,5vw,3rem)] font-black leading-[1.35] text-slate-950 dark:text-white">
             هر درس، <span className="dc-section-accent">با دلیل مشخص</span>
           </h2>
           <p className="text-base leading-8 text-slate-600 dark:text-slate-400 sm:text-xl">

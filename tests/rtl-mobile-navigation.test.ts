@@ -11,9 +11,11 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(landing).toContain('aria-label="بازکردن منوی اصلی"');
     expect(landing).toContain('aria-controls="landing-mobile-navigation"');
     expect(landing).toContain('absolute inset-y-0 right-0');
-    expect(landing).toContain('href={item.href} onClick={closeMenu}');
+    expect(landing.match(/landingSections\.map\(/g)).toHaveLength(2);
+    expect(landing).toContain('to={sectionDestination(item.id)}');
     expect(landing).toContain('<ThemeToggle />');
-    expect(landing).toContain("event.key === 'Escape'");
+    expect(landing).toContain('dialog.showModal()');
+    expect(landing).toContain('onCancel=');
   });
 
   it('puts the dashboard mobile trigger before the brand, with a right-side drawer', () => {

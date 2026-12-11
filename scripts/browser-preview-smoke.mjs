@@ -292,6 +292,40 @@ try{
     await page.getByRole('dialog',{name:'منوی اصلی صفحه'}).waitFor({state:'hidden'});
     report.checks.push('Mobile landing navigation closes');
   }
+  const landingMenu=page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true});
+  const landingDrawer=page.getByRole('dialog',{name:'منوی اصلی صفحه',exact:true});
+  const landingNav=page.getByRole('navigation',{name:'ناوبری صفحه',exact:true});
+  const landingViewport=page.viewportSize();
+  for(const width of [320,768,1279]){
+    await page.setViewportSize({width,height:844});
+    await landingMenu.click();
+    await landingDrawer.waitFor();
+    assert.equal(await landingDrawer.evaluate(el=>el.matches(':modal')),true);
+    await landingDrawer.getByRole('link',{name:'قوانین آموزشی',exact:true}).click();
+    await page.waitForURL(/#\/#eligibility$/);
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('#eligibility h2'));
+    await landingDrawer.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+    await layout('Landing section navigation '+width);
+    await page.goto(base+'#/');
+    await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Landing remains reachable');
+  }
+  await landingMenu.click();
+  await landingDrawer.waitFor();
+  await page.setViewportSize({width:1280,height:844});
+  await landingDrawer.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+  await landingNav.waitFor();
+  await layout('Wide landing navigation');
+  await landingNav.getByRole('link',{name:'نیازسنجی',exact:true}).click();
+  await page.waitForURL(/#\/#demand-showcase$/);
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#demand-showcase h2'));
+  assert.equal(await landingNav.getByRole('link',{name:'نیازسنجی',exact:true}).getAttribute('aria-current'),'location');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#demand-showcase h2'));
+  report.checks.push('Landing navigation works across native modal, desktop, hash deep links and reload');
+  await page.setViewportSize(landingViewport);
+  await page.goto(base+'#/');
   await page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}).click();
   await page.waitForURL(/#\/demo\/student(?:\?|$)/);
   await visible(page.getByText('دموی پایلوت برق علوم و تحقیقات — دانشجوی آزمایشی',{exact:true}),'Synthetic student workspace');
