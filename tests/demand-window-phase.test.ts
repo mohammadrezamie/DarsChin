@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { demandWindowPhase } from '../src/domain/course-demand';
+import { z } from 'zod';
+import { demandWindowPhase, validDemandWindow } from '../src/domain/course-demand';
 import { studentDemandEditable } from '../src/components/DemandWorkspace';
 import { studentDemandSurvey } from '../src/domain/student-demand-survey';
 import { browserDemoRequest, DEMO_API_STORE_KEY, resetBrowserDemo } from '../src/demo/mock-api';
@@ -42,6 +43,20 @@ describe('demand response window presentation', () => {
   ])('does not normalize an invalid or timezone-free bound %s', (value) => {
     expect(demandWindowPhase({ status:'OPEN', startsAt:value }, Date.UTC(2028,0,1))).toBe('unavailable');
     expect(demandWindowPhase({ status:'OPEN', endsAt:value }, Date.UTC(2026,0,1))).toBe('unavailable');
+  });
+
+  it('matches strict ISO calendar and clock rules without requiring app dependencies at runtime', () => {
+    const schema = z.iso.datetime({ offset: true });
+    const dates = ['0000-02-29', '1900-02-29', '2000-02-29', '2027-02-29', '2028-02-29',
+      '2026-01-00', '2026-01-31', '2026-04-30', '2026-04-31', '2026-13-01'];
+    const times = ['00:00', '23:59:59', '12:34:56.123456', '24:00', '01:60', '01:02:60', '1:02'];
+    const zones = ['Z', '+03:30', '-05:45', '+23:59', '+24:00', '+00:60', '+0330', 'z', ''];
+    for (const date of dates) for (const time of times) for (const zone of zones) {
+      const value = date + 'T' + time + zone;
+      expect(validDemandWindow(value, undefined), value).toBe(
+        schema.safeParse(value).success && Number.isFinite(Date.parse(value)));
+    }
+    expect(validDemandWindow('2026-04-30T12:34Z\n', undefined)).toBe(false);
   });
 
   it('preserves valid offset and leap-day instants at millisecond precision', () => {

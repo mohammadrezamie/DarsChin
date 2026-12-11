@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { reportableDemandResponses, type DemandReportResponse } from './demand-report-scope';
 import type {
   AcademicRule, DemandResponse, DemandSurvey, DemandManagerScope,
@@ -7,11 +6,18 @@ import type {
 import { extractSourceCourseIds } from '../utils/academic';
 import { summarizeFormAnswers } from './demand-form';
 
-const storedInstant = z.iso.datetime({ offset: true });
+// Keep the shared domain importable by the dependency-light persistence probes.
+const storedInstant = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+const daysByMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 function demandBoundMillis(value: unknown, fallback: number): number {
   if (value === undefined) return fallback;
-  const checked = storedInstant.safeParse(value);
-  return checked.success ? Date.parse(checked.data) : Number.NaN;
+  const match = typeof value === 'string' ? storedInstant.exec(value) : null;
+  if (!match || match[0] !== value) return Number.NaN;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const leapDay = month === 2 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  if (Number(match[3]) > daysByMonth[month - 1] + Number(leapDay)) return Number.NaN;
+  return Date.parse(match[0]);
 }
 
 /** Use absolute millisecond instants and never normalize an invalid calendar date. */
