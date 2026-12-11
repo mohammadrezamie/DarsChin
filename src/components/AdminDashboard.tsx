@@ -1,4 +1,6 @@
 import {workspaceTone} from '../domain/workspace-tone';
+import {useResponsiveWorkspaceDialog} from '../utils/use-responsive-workspace-dialog';
+import {catalogSearchKey} from '../utils/catalog-search';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Core Admin & Educational Management Dashboard
 // ============================================================================
@@ -75,71 +77,33 @@ export const AdminDashboard: React.FC = () => {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
   const [statsError, setStatsError] = useState<string | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const menuTriggerRef = useRef<HTMLButtonElement>(null);
-  const mobileDialogRef = useRef<HTMLDivElement>(null);
-  const mobileCloseRef = useRef<HTMLButtonElement>(null);
+  const { isSuperAdmin, demandOnly, isAdmin } = adminWorkspaceAccess(user);
+  const activeTab = demandOnly ? 'demand' : resolveAdminTab(searchParams.get('tab'), isSuperAdmin);
+  const menu=useResponsiveWorkspaceDialog(1024,'[aria-label="ناوبری دسکتاپ مدیریت"]',isAdmin);
+  const mobileMenuOpen=menu.open;
+  const menuTriggerRef=menu.triggerRef;
   const sectionHeadingRef = useRef<HTMLHeadingElement>(null);
   const desktopNavRef = useRef<HTMLElement>(null);
 
+  // Shortcuts must not steal focus from an unrelated modal or editable field.
   useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    mobileCloseRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setMobileMenuOpen(false);
-        menuTriggerRef.current?.focus();
-      }
-      if (event.key !== 'Tab') return;
-      const focusable = mobileDialogRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      if (!focusable?.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [mobileMenuOpen]);
-
-  // Cmd/Ctrl+K brings administrators straight to their destination. "/" works
-  // only outside editable controls, preserving normal typing in forms.
-  useEffect(() => {
+    if(!isAdmin)return;
     const onNavigationShortcut = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
-      const editable = event.target instanceof HTMLElement &&
-        (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName));
-      if (!((key === 'k' && (event.metaKey || event.ctrlKey)) ||
-          (event.key === '/' && !editable && !event.metaKey && !event.ctrlKey && !event.altKey))) return;
+      const key=event.key.toLowerCase();
+      const editable=event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName));
+      if(event.defaultPrevented || event.isComposing || event.repeat)return;
+      if(!((key==='k'&&(event.metaKey||event.ctrlKey)&&!event.altKey)||
+        (event.key==='/'&&!editable&&!event.metaKey&&!event.ctrlKey&&!event.altKey)))return;
+      const activeModal=document.querySelector('dialog:modal, [role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]');
+      if(activeModal && activeModal!==menu.dialogRef.current)return;
       event.preventDefault();
-      if (window.matchMedia('(min-width: 1024px)').matches) {
-        desktopNavRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
-      } else {
-        setMobileMenuOpen(true);
-        requestAnimationFrame(() =>
-          mobileDialogRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus());
-      }
+      if(window.matchMedia('(min-width: 1024px)').matches)desktopNavRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+      else menu.show(true);
     };
-    document.addEventListener('keydown', onNavigationShortcut);
-    return () => document.removeEventListener('keydown', onNavigationShortcut);
-  }, []);
-
-  // A department manager receives only the survey workspace, not global admin menus.
-  const { isSuperAdmin, demandOnly, isAdmin } = adminWorkspaceAccess(user);
-  const activeTab = demandOnly ? 'demand' : resolveAdminTab(searchParams.get('tab'), isSuperAdmin);
+    document.addEventListener('keydown',onNavigationShortcut);
+    return ()=>document.removeEventListener('keydown',onNavigationShortcut);
+  },[isAdmin,menu]);
 
   const fetchStats = async () => {
     setLoadingStats(true);
@@ -240,7 +204,7 @@ export const AdminDashboard: React.FC = () => {
     .map(group => ({
       ...group,
       items: group.items.filter(item =>
-        (group.title + ' ' + item.label).toLocaleLowerCase('fa').includes(navigationSearch.trim().toLocaleLowerCase('fa')),
+        catalogSearchKey(group.title + ' ' + item.label).includes(catalogSearchKey(navigationSearch)),
       ),
     }))
     .filter(group => group.items.length > 0);
@@ -252,7 +216,7 @@ export const AdminDashboard: React.FC = () => {
       else next.set('tab', id);
       return next;
     });
-    setMobileMenuOpen(false);
+    menu.close();
     setNavigationSearch('');
     requestAnimationFrame(() => sectionHeadingRef.current?.focus());
   };
@@ -351,7 +315,7 @@ export const AdminDashboard: React.FC = () => {
           aria-label="بازکردن فهرست بخش‌های مدیریت"
           aria-expanded={mobileMenuOpen}
           aria-controls="admin-mobile-navigation"
-          onClick={() => setMobileMenuOpen(true)}
+          onClick={() => menu.show()}
           className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-400">
           <Menu aria-hidden="true" className="h-5 w-5" />
           بخش‌ها
@@ -372,24 +336,16 @@ export const AdminDashboard: React.FC = () => {
           {navigation}
         </aside>
 
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-[90] bg-slate-950/65 lg:hidden" onClick={() => { setMobileMenuOpen(false); menuTriggerRef.current?.focus(); }} role="presentation">
-            <div
-              ref={mobileDialogRef}
-              id="admin-mobile-navigation"
-              role="dialog"
-              aria-modal="true"
-              aria-label="فهرست بخش‌های مدیریت"
-              onClick={event => event.stopPropagation()}
-              className="darschin-drawer absolute inset-y-0 right-0 flex w-[min(90vw,360px)] flex-col bg-white shadow-2xl dark:bg-slate-900"
-            >
+        <dialog ref={menu.dialogRef} id="admin-mobile-navigation" dir="rtl" aria-label="فهرست بخش‌های مدیریت"
+          className="dc-workspace-drawer-dialog" onCancel={menu.onCancel} onClick={menu.onClick} onKeyDown={menu.onKeyDown}>
+          {mobileMenuOpen && <div className="darschin-drawer absolute inset-y-0 right-0 flex w-[min(90vw,360px)] flex-col bg-white shadow-2xl dark:bg-slate-900">
               <div className="flex shrink-0 items-center justify-between border-b border-slate-200 p-4 dark:border-slate-700">
                 <span className="inline-flex items-center gap-2 text-base font-black"><Shield className="h-5 w-5 text-teal-700" aria-hidden="true" /> بخش‌های مدیریت</span>
                 <button
-                  ref={mobileCloseRef}
+                  ref={menu.closeRef}
                   type="button"
                   aria-label="بستن فهرست مدیریت"
-                  onClick={() => { setMobileMenuOpen(false); menuTriggerRef.current?.focus(); }}
+                  onClick={menu.dismiss}
                   className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:bg-slate-800"
                 ><X aria-hidden="true" className="h-5 w-5" /></button>
               </div>
@@ -397,9 +353,8 @@ export const AdminDashboard: React.FC = () => {
               <div className="border-t border-slate-200 p-4 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
                 {isBrowserDemo ? 'تغییرات فقط در همین مرورگر ذخیره می‌شوند.' : 'تغییرات داده‌ها ممکن است روی کاربران اثر بگذارند.'}
               </div>
-            </div>
-          </div>
-        )}
+            </div>}
+        </dialog>
 
         <section aria-label="محتوای مدیریت" className="min-w-0 space-y-4">
           <ContextualHelp key={activeTab} audience="admin" content={adminSectionHelp(activeTab)} />

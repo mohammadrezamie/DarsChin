@@ -29,9 +29,11 @@ describe('compact accessible mobile administration shell', () => {
     expect(s).toContain('ref={menuTriggerRef}');
     expect(s.match(/ref=\{menuTriggerRef\}/g)).toHaveLength(1);
     expect(s).toContain('darschin-drawer absolute inset-y-0 right-0');
-    expect(s).toContain('aria-modal="true"');
-    expect(s).toContain('menuTriggerRef.current?.focus()');
-    expect(s).toContain("event.key === 'Escape'");
+    expect(s).toContain('<dialog ref={menu.dialogRef}');
+    expect(s).toContain('onCancel={menu.onCancel}');
+    expect(s).toContain('onClick={menu.dismiss}');
+    expect(s).toContain('useResponsiveWorkspaceDialog(1024');
+    expect(s).toContain('catalogSearchKey(navigationSearch)');
     expect(s).toContain('z-30 flex min-w-0 items-center gap-3');
     expect(s).toContain("isBrowserDemo ? 'top-0' : 'top-[68px]'");
   });

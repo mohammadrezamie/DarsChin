@@ -39,8 +39,8 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(admin).toContain('aria-controls="admin-mobile-navigation"');
     expect(admin).toContain('absolute inset-y-0 right-0');
     expect(admin).toContain('darschin-admin-panel hidden');
-    expect(admin).toContain('setMobileMenuOpen(false)');
-    expect(admin).toContain("event.key === 'Escape'");
+    expect(admin).toContain('menu.close()');
+    expect(admin).toContain('onCancel={menu.onCancel}');
   });
 
   it('shows a usable day / automatic / night switch on mobile and desktop', () => {
