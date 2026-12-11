@@ -2,7 +2,7 @@ import React from 'react';
 import { Calendar as CalendarIcon, AlertTriangle, Clock } from 'lucide-react';
 import { CourseEligibilityResult } from '../types';
 import { calendarExam } from '../utils/calendar';
-import { unverifiedSameDayExam } from '../domain/plan-conflicts';
+import { compareAnnouncedExams } from '../domain/plan-conflicts';
 
 interface ExamCalendarProps {
   selectedItems: CourseEligibilityResult[];
@@ -56,13 +56,18 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
             items.sort((a, b) => (a.start ?? 1440) - (b.start ?? 1440));
             const isCluster = items.length > 1;
             const needsTimeReview = new Set<string>();
+            const overlaps: [CourseEligibilityResult, CourseEligibilityResult][] = [];
             for (let first = 0; first < items.length; first++) {
               const left = items[first].item;
               for (let second = first + 1; second < items.length; second++) {
                 const right = items[second].item;
-                if (left.courseId === right.courseId || !unverifiedSameDayExam(left.examDate, right.examDate)) continue;
-                needsTimeReview.add(left.offeringId);
-                needsTimeReview.add(right.offeringId);
+                if (left.courseId === right.courseId) continue;
+                const relation = compareAnnouncedExams(left.examDate, right.examDate)?.relation;
+                if (relation === 'overlap') overlaps.push([left, right]);
+                if (relation === 'unverified') {
+                  needsTimeReview.add(left.offeringId);
+                  needsTimeReview.add(right.offeringId);
+                }
               }
             }
             return (
@@ -76,6 +81,18 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
                 <div className="text-[13px] font-black text-slate-800 dark:text-slate-200 mb-3 border-b border-slate-200/80 dark:border-slate-700/80 pb-2">
                   {day}
                 </div>
+                {overlaps.length > 0 && (
+                  <div data-testid="exam-calendar-confirmed-conflicts" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-6 text-red-900 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200">
+                    <p className="font-bold">تداخل قطعی براساس ساعت‌های اعلام‌شده</p>
+                    <ul className="list-inside list-disc break-words">
+                      {overlaps.map(([left, right]) => (
+                        <li key={JSON.stringify([left.offeringId, right.offeringId])}>
+                          <bdi>{left.courseName}</bdi> و <bdi>{right.courseName}</bdi>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <div className="space-y-3">
                   {items.map(({ item, start, end }) => {
                      const timePart = start === null ? 'نامشخص' : formatClock(start);
