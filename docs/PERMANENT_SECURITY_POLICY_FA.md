@@ -1,104 +1,98 @@
-# منشور دائمی امنیت و توسعهٔ امن درس‌چین
+# Standing DarsChin security and secure development policy
 
-**وضعیت: الزام دائمی P0 برای همهٔ مشارکت‌کنندگان، نگه‌داران، فورک‌ها و اپراتورهای استقرار — نسخهٔ ۱، ۱ نوامبر ۲۰۲۶**
+**Standing P0 requirement for contributors, maintainers, forks and deployment operators — version 1, November 1, 2026.**
 
-> این سند قرارداد فنی برای تغییرات بعدی است، نه ادعای «امنیت کامل» یا گواهی ممیزی مستقل. وضعیت فعلی حادثهٔ عمومی‌شدن در [پروندهٔ پاسخ به حادثه](SECURITY_INCIDENT_RUNBOOK_20261101_FA.md) و [مسائل باز](https://github.com/mohammadrezamie/DarsChin/issues/4) ثبت می‌شود. سند باید پیش از هر PR خوانده شود و بدون بررسی پیامد امنیتی تضعیف نشود.
+This is a technical contract for future changes, not a guarantee of security or independent audit certification. See the [incident runbook](SECURITY_INCIDENT_RUNBOOK_20261101_FA.md) and [incident tracking issue](https://github.com/mohammadrezamie/DarsChin/issues/4) for current exposure status. Read this policy before every PR. Do not weaken it without reviewing the security consequences.
 
-## ۱. اصول و محدوده
+## 1. Principles and scope
 
-1. **سورس عمومی، داده خصوصی:** Public/MIT فقط به سورس مجوز می‌دهد؛ رمز، شماره و اطلاعات تحصیلی دانشجوی واقعی، دیتابیس، پیامک، خروجی اکسل، فایل لاگ، کلید API، JWT، Recovery Key، فایل ENV، اطلاعات VPS و زیرساخت مالک نباید در سورس، تست، Issue، PR، Artifact، Screenshot، Cache، Release یا مستندات انتشار یابند.
-2. **اصل کمترین اختیار و انکار پیش‌فرض:** کاربر، مدیر واگذارشده، Root و مهمان در سمت سرور احراز هویت و مجوز مستقل دارند. مخفی‌کردن دکمه در React مجوز نیست. **Owner-only** فقط API را محدود می‌کند و جایگزین قواعد Reverse Proxy برای صفحات استاتیک نیست.
-3. **جداسازی نصب‌ها:** Fork و self-hosting حق دسترسی به DB، دامنه، پیامک، فایل‌ها یا سرور نگه‌دارندهٔ اصلی را ندارند. هیچ deployment، backup، کلید، runner یا ENV تکین نباید از درس‌چین خوانده/تغییر داده شود. سرور فعلی بدون مجوز اپراتور دست‌نخورده می‌ماند.
-4. **امنیت قابل‌سنجش:** هر ادعای رفع باگ باید به تست اجرایی SHA مشخص و وضعیت محدودیت‌ها متصل باشد. عبور CI ≠ امن‌بودن قطعی، سلامت استقرار یا پاک‌شدن آثار تاریخچه.
+1. **Public source, private data.** The public MIT license covers source only. Never publish real student credentials, phone numbers, records, databases, messages, Excel exports, logs, API keys, JWTs, recovery keys, environment files, private VPS details, or other owner infrastructure details in source, tests, issues, PRs, artifacts, screenshots, caches, releases, or docs.
+2. **Least privilege and default denial.** Authenticate and authorize students, delegated administrators, Root and guests independently on the server. Hiding a React button is not authorization. Owner-only API restrictions do not replace reverse-proxy controls for static pages.
+3. **Isolate installations.** Forks and self-hosted instances do not get access to the maintainer's database, domains, messages, files, servers or infrastructure. DarsChin must not read or modify Tekin deployments, backups, keys, runners or environment files. Leave the current host untouched without operator authorization.
+4. **Use verifiable evidence.** Tie fixes to executed tests for a particular SHA and state the limitations. Green CI does not guarantee security, deployment health or removal from Git history.
 
-## ۲. قواعد اجباری توسعهٔ کد
+## 2. Code requirements
 
-### احراز هویت، مجوز و نشست
+### Authentication, authorization and sessions
 
-- هر endpoint مربوط به دانشجو/مدیر باید از `authenticate` و کنترل نقش/مجوز در **سرور** استفاده کند. برای دسترسی به رکوردها، صرف داشتن ID کافی نیست؛ مالکیت کاربر، محدودهٔ مجاز پردازش، ورودی، مقطع، رشته، واحد و نیمسال را بررسی کنید. آزمایش دسترسی متقابل دو دانشجو و Root/مدیر واگذارشده الزامی است.
-- نقش `super-admin` فقط به شناسهٔ رزروشدهٔ `usr-super` **و** شمارهٔ ROOT تنظیم‌شده **و** نقش ذخیره‌شده وابسته است؛ هرگز از payload، localStorage، import، عنوان نقش یا شمارهٔ تصادفی Root نسازید.
-- ورود/بازیابی رمز و OTP باید ضدّ enumeration، دارای سقف تلاش، CAPTCHA سمت سرور، انقضای معتبر و یک‌بارمصرف، هش رمز/Verifier و ابطال نشست بعد از تغییر credential باشد. هرگز به محیط production به دلیل نبود SMS یا کپچا مسیر fail-open ندهید.
-- `JWT_SECRET` یکتا و قوی باشد؛ به توکن‌های دیگر سامانه‌ها، JWT امضاشده با کلید عمومی یا ورودی کاربر اعتماد نکنید. رمز، توکن و کلید در لاگ نیایند.
+- All student and administrator endpoints must use `authenticate` and server-side role and permission checks. An ID is not authorization: verify ownership, authorized processing scope, intake, degree, major, campus and term. Test isolation between students and between Root and a delegated administrator.
+- Grant `super-admin` only when the reserved ID `usr-super`, the configured Root phone number and the stored role agree. Do not derive Root from request payload, localStorage, imports, labels, or an arbitrary phone number.
+- Login, recovery and OTP flows must resist account enumeration and have attempt limits, server-side CAPTCHA, valid expiry, one-time use, hashed passwords or verifiers, and session revocation after credential changes. Missing CAPTCHA or SMS must not cause production to fail open.
+- Use a unique, strong `JWT_SECRET`. Do not trust tokens from another service, JWTs signed with a public key used as a shared secret, or other untrusted client input. Do not log passwords, tokens or keys.
 
-### داده، ذخیره و ورودی
+### Data, persistence and input
 
-- هر ورودی JSON/CSV/Excel/ZIP، query و نام فایل را با schema، حجم و تعداد مشخص validate کنید؛ از prototype pollution، path traversal، SSRF، اجرای کد غیرمعتمد و zip bomb پیشگیری کنید. ورودی خارجی فقط پس از بررسی و تأیید وارد کاتالوگ رسمی شود.
-- ابتدا تغییرات حساس و audit را **یکپارچه** آماده کنید؛ سپس یک ذخیره‌سازی اتمیک. در شکست ذخیره، وضعیت حافظه باید به حالت قبلی بازگردد؛ پاسخ موفقیت یا دادهٔ ذخیره‌نشده ارسال نشود. هر restore با backup خصوصی تأییدشده، تست sandbox و rollback همراه باشد.
-- دادهٔ ساختگی نباید با دیتای واقعی ادغام شود؛ `NODE_ENV=production` هرگز حساب دمو با رمز شناخته‌شده یا OTP mock را فعال نکند. دسترسی production به فایل دیتابیس از مسیر خارج Git و با مجوز حداقلی انجام شود. JSON Store فقط برای اجرای یک‌پردازشی مناسب است.
-- پاسخ `500` نباید stack، مسیر سرور، `err.message` یا متن دادهٔ خصوصی را بازگرداند. اطلاعات حساب، پروفایل، کارنامه، تیکت، بکاپ، پیامک و هر پاسخ حساس `Cache-Control: no-store` داشته باشد. فایل‌ها و نماهای عمومی فقط اطلاعات انتشارپذیر را نشان دهند.
+- Validate schemas, sizes and counts for JSON, CSV, Excel, ZIP, queries and filenames. Defend against prototype pollution, path traversal, SSRF, unsafe code execution and ZIP bombs. Add external input to the official catalog only after review and approval.
+- Stage sensitive changes and their audit records together, then persist them atomically. Restore in-memory state when the save fails. Do not send a success response or uncommitted data. Restore operations require a verified private backup, sandbox test and rollback plan.
+- Do not mix synthetic and real data. `NODE_ENV=production` must not enable mock OTP or known-password demo accounts. Use least privilege for production database files outside Git. JSON storage is for single-process operation only.
+- HTTP `500` responses must not expose stack traces, server paths, `err.message` or private data. Use `Cache-Control: no-store` for account, profile, transcript, support, backup, SMS and all sensitive responses. Public views and files must contain only material approved for publication.
 
-### فرانت‌اند و افزونه
+### Frontend and extension
 
-- از `dangerouslySetInnerHTML`، `eval`، اسکریپت ثالثِ بدون بررسی، import URL ناشناس یا CSS/HTML ورودی کاربر استفاده نکنید. محتوای آموزشیار و پیام‌های کاربران را به‌صورت دادهٔ غیرقابل‌اجرا نمایش دهید.
-- محتوای افزونه، دسترسی‌های `manifest`، `postMessage`، `chrome.storage` و ارتباط با API باید کم‌دسترسی و محدود به Origin و دادهٔ موردنیاز باشد. هیچ رمز آموزشیار یا حساب واقعی را ذخیره/ارسال/ثبت نکنید مگر با طرح مصوب و رضایت مشخص.
-- PWA/Service Worker نباید پاسخ احراز هویت‌شده، JWT، API کاربر یا بکاپ را کش کند. از XSS، CSRF متناسب با مدل bearer/cookie، open redirect و injection محافظت کنید.
+- Do not use `dangerouslySetInnerHTML`, `eval`, unreviewed third-party scripts, unknown URL imports, or untrusted CSS/HTML. Render Amoozeshyar content and user messages as inert data.
+- Minimize extension permissions and limit `manifest`, `postMessage`, `chrome.storage` and API use to the expected origins and required data. Do not store, send or record real credentials without an approved plan and specific consent.
+- PWA and service-worker caches must exclude authenticated responses, JWTs, user APIs and backups. Prevent XSS, CSRF appropriate to the bearer/cookie model, open redirects and injection.
 
-## ۳. مخزن و زنجیرهٔ تأمین
+## 3. Repository and supply chain
 
-- **هر تغییر فقط روی شاخه‌ای مشتق از آخرین `main` تمیز** و با PR انجام شود؛ PR قدیمی و ref آلوده را بدون بررسی یا با history merge وارد `main` نکنید. ادغام squash نیز بدون بازبینی Tree و نتیجهٔ CI مجاز نیست.
-- رمز، دادهٔ واقعی، `.env` و بستهٔ ZIP حاصل از runtime به Git نرود. پیش از هر PR: `bun run repo:public-check`، اسکن secrets و مراجعت به `SECURITY.md`. این اسکن فقط HEAD/امضاهای شناخته‌شده را پوشش می‌دهد و **جایگزین اسکن تمام تاریخچه نیست**.
-- Dependencies جدید باید دلیل، سازنده/مجوز، زنجیرهٔ وابستگی و آسیب‌پذیری شناخته‌شده داشته باشند. `bun.lock` را حفظ کنید. GH Actions باید کم‌اختیار باشد (`permissions: contents: read` پیش‌فرض)، actionهای ثالث ترجیحاً به SHA ثابت pin شوند، و PR نامطمئن به secretهای production دسترسی نداشته باشد.
-- قواعد `main` در GitHub Settings: PR اجباری، تست ضروری، حفاظت در برابر force-push و حذف، بررسی تغییرات حساس توسط مالک، Secret Scanning و Push Protection و Private Vulnerability Reporting در صورت امکان؛ **وجود سند این تنظیمات را خودکار فعال نمی‌کند**.
-- branch protection/ruleset را تنها صاحب حساب فعال می‌کند. اگر در API ruleset خالی بود، آن را در گزارش *مانع باز* ثبت کنید؛ ادعا نکنید فعال شده است.
+- Make changes via a PR on a branch derived from clean, current `main`. Do not merge old or contaminated refs into `main` without review or use a history merge for them. Squash merges also require tree review and passing CI.
+- Do not commit credentials, real data, `.env` files or ZIPs produced from real runtime data. Before a PR, run `bun run repo:public-check`, scan for secrets and consult `SECURITY.md`. This checks current files and known patterns, not the entire history.
+- Justify new dependencies and review authorship, license, dependency chain and known vulnerabilities. Preserve `bun.lock`. Use least privilege for GitHub Actions (default `permissions: contents: read`), prefer pinned SHAs for third-party actions, and do not give untrusted PRs access to production secrets.
+- Expected GitHub settings for `main`: require PRs and checks, guard against forced pushes and deletion, require owner review of sensitive changes, and use Secret Scanning, Push Protection and Private Vulnerability Reporting where available. Documentation does not enable these settings.
+- Only the account owner enables branch protection or rulesets. Report an empty ruleset API result as an open blocker, not as evidence of protection.
 
-## ۴. آزمون و گیت الزام‌آور
+## 4. Required verification gates
 
-پیش از هر merge:
-- TypeScript، تست کل پروژه و build روی **SHA دقیق PR** پاس شوند: `bun run verify` (با دیتابیس مصنوعی ایزوله). در تغییر API و امنیت، تست HTTP منفیِ عدم دسترسی، مرز نقش/دانشجو، دادهٔ خصوصی، خطای ذخیره و پاسخ ۴xx/۵۰۰ اضافه شود.
-- `bun run smoke:api` و آزمون محیط staged برای تغییرات runtime/deploy در صورت امکان اجرا و نتیجه صریح ثبت شود. اگر دسترسی نیست «انجام نشده» بنویسید، نه «سبز».
-- پس از merge، نتیجهٔ گیت `main` روی SHA ادغامی بررسی شود؛ production فقط با دستور جداگانه، backup/rollback و تأیید اپراتور منتشر شود.
-- برای تغییر UI، رفتار موبایل، RTL، کیبورد، dark/light و مسیر onboarding بررسی شود. دستور تغییر ظاهر، نقش یا منوی جدید از مالک گرفته شود؛ قانون معارف بدون توضیح و تأیید او وارد موتور نشود.
+Before merging:
 
-## ۵. گزارش و پاسخ به حادثه
+- Run TypeScript, the full test suite and build with `bun run verify` on the **exact PR SHA** using an isolated synthetic database. API and security changes require negative HTTP authorization tests, role/student boundaries, private-data handling, storage errors, and 4xx/500 behavior.
+- For runtime or deployment changes, run `bun run smoke:api` and stage the candidate when possible. Clearly record results; report an inaccessible environment as untested, not passing.
+- After merge, check the `main` gate on the landed SHA. Production deployment requires separate authorization, backup/rollback and operator approval. This policy does not itself authorize deployment.
+- For UI changes, verify mobile, RTL, keyboard, light/dark mode and onboarding. Obtain owner direction for appearance changes, roles or new menus. Do not add binding Islamic Studies rules without the owner's explanation and approval.
 
-1. اطلاعات آسیب‌پذیری، secret و هویت قربانی را **فقط خصوصی** گزارش کنید؛ Issue عمومی فقط توصیف پاک و بدون exploit/دادهٔ حساس داشته باشد. [سیاست گزارش امن](../SECURITY.md) را بخوانید.
-2. هنگام احتمال افشای credential: ابتدا در محیط صاحب سرویس **revoke/rotate**، بازنشانی نشست‌ها و بررسی audit؛ سپس اسکن/بازنویسی تاریخچه فقط با برنامهٔ پشتیبان و هماهنگی GitHub Support. حذف از HEAD به‌تنهایی درمان نیست.
-3. اقدامات حادثه را با تاریخ، SHA، محدودهٔ بررسی، تأیید تست، میزان اثر، ریسک باقی‌مانده، وظیفهٔ اپراتور و وضعیت «باز/بسته» ثبت کنید؛ هیچ ادعای رفع کامل بدون شواهد مستقل ندهید.
-4. برای کتابخانهٔ آسیب‌پذیر از تغییر نسخهٔ آزمایشی، تست یکپارچگی، بازگشت‌پذیری و پاسخ مسئولانه استفاده شود. نصب/آپدیت خودکار سرور مجاز نیست.
+## 5. Reporting and incident response
 
-## ۶. قرارداد مشارکت‌کننده
+1. Report vulnerabilities, secrets and affected identities privately. Public issues may contain only a sanitized description without exploit details or sensitive data. See the [private reporting policy](../SECURITY.md).
+2. If a credential may have been exposed, the service owner first revokes or rotates it, resets sessions and reviews audit records. Any history scan or rewrite needs a backup plan and coordination with GitHub Support. Removing a secret from HEAD does not undo exposure.
+3. Record incident date, SHA, review scope, verified tests, impact, residual risk, required operator actions and open/closed state. Do not claim complete remediation without independent evidence.
+4. For a vulnerable dependency, evaluate the replacement in isolation, test integration, keep a rollback option and coordinate responsible disclosure. Do not install or update automatically on the server.
 
-هر PR لازم است به این پنج پرسش پاسخ دهد: چه داده‌ای می‌خواند/می‌نویسد؟ چه کسی مجاز است؟ ورودی خراب یا خطای دیسک چه می‌کند؟ چه چیزهایی می‌تواند افشا یا کش شود؟ تست و برنامهٔ بازگشت روی کدام SHA اجرا شده؟ اگر پاسخ معلوم نیست، PR هنوز آمادهٔ merge نیست.
+## 6. Contributor contract
 
-این سند باید در `AGENTS.md`، `CONTRIBUTING.md`، قالب PR و `docs/INDEX.md` پیوند شود. **تغییرات آینده باید امنیت را حفظ یا تقویت کنند**؛ هر استثنا با ارزیابی ریسک و تأیید صریح مالک، ثبت مکتوب و تست قابل بازبینی همراه باشد.
+Every PR must answer five questions: What does it read or write? Who is authorized? What happens on invalid input or disk failure? What can be exposed or cached? Which exact SHA qualified the tests and rollback plan? A PR without an answer is not ready to merge.
 
+Link this policy from `AGENTS.md`, `CONTRIBUTING.md`, the PR template and `docs/INDEX.md`. Future changes must preserve or improve security. Exceptions require a risk assessment, explicit owner approval, written evidence and reviewable tests.
 
-### الحاقیهٔ اجباری ۱ نوامبر ۲۰۲۶: قواعد سخت‌گیرانهٔ جدید
+### Mandatory safeguards added November 1, 2026
 
-- هیچ Login یا GET /me حق **اعطای خودکار نقش** ندارد؛ تغییر دسترسی فقط از جریان Root با audit و ذخیرهٔ کامل پذیرفته می‌شود.
-- Logout برای توکن‌های JWT بدون پایگاه نشست دستگاه‌محور باید ابطال سروری انجام دهد؛ نسخهٔ فعلی با افزایش `sessionVersion` تمام نشست‌های قبلی را می‌بندد، نه صرفاً LocalStorage مرورگر.
-- API عمومی چارت فقط نسخه‌های **active** را نمایش می‌دهد؛ دسترسی به draft/archived نیازمند مدیر دارای JWT معتبر و مجوز `curriculum.manage` است.
-- هر تغییر هویت مدیر، محدودهٔ دسترسی، نیازسنجی خصوصی، پیامک و گروه درسی همراه با audit باید در صورت شکست `db.save()` rollback شود و خطای داخلی بیرون ندهد.
-- در Production اجرای سرور با `JWT_SECRET` کوتاه و رمزهای Root/Recovery ضعیف یا یکسان، شمارهٔ روت غیرمعتبر یا `MOCK_OTP_CODE` ممنوع است؛ با خطای شروع سرویس متوقف می‌شود.
-- روی OTP Verify، Password Recovery و دانلود تولید ZIP محدودکنندهٔ مستقل نصب شود؛ rate limit حافظه‌ای جایگزین WAF/Shared Store در چند Worker نیست.
-- گزارش کامل و دستورکار قابل انجام توسط مالک: [ممیزی جامع امنیت](SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md).
+- Login and GET /me must never grant roles. Change access only through the Root workflow with audit and a complete save.
+- JWT logout must revoke the session server-side when there is no per-device session store. The documented implementation increments `sessionVersion` to invalidate existing sessions, rather than only clearing browser localStorage.
+- The public curriculum API exposes active versions only. Drafts and archives require an administrator with a valid JWT and `curriculum.manage`.
+- Changes to administrator identity, access scope, private surveys, SMS or course groups must roll back with their audit records when `db.save()` fails, without disclosing internal errors.
+- Fail production startup on a short `JWT_SECRET`, weak or duplicate Root/recovery credentials, an invalid Root number or `MOCK_OTP_CODE`.
+- Apply separate request limits to OTP verification, recovery and live ZIP downloads. In-memory limits do not replace a WAF or shared store for multiple workers.
+- See the [comprehensive audit and owner actions](SECURITY_COMPREHENSIVE_AUDIT_AND_OWNER_ACTIONS_20261101_FA.md).
 
+### Downloadable files and server errors
 
-### الحاقیهٔ فایل‌های قابل دانلود و گزارش خطای سرور
+Public endpoints and build tools must not package the entire extension directory. Use only `extension/public-files.json`; exclude extra files, symlinks, backups, credentials and environment fixtures. Before streaming a private Root export, including an Excel export or backup, successfully persist its audit record; deny the download if auditing fails. Do not record exception text, stacks, URLs, request bodies or secrets in Express errors or logs. Keep synthetic confidential-path tests for this contract.
 
-هیچ endpoint عمومی یا ابزار build حق ZIPکردن کل دایرکتوری افزونه را ندارد. فقط فهرست بررسی‌شدهٔ `extension/public-files.json` مجاز است؛ فایل اضافه، symlink، backup، credential و فایل ساختگیِ محیط نباید به دانلود عمومی برسد. هر export دارای دادهٔ خصوصی Root (از جمله بکاپ و Excel) نیازمند audit ذخیره‌شده **قبل از ارسال** است؛ شکست audit باید دانلود را fail-closed کند. پیام خطای Express و لاگ‌ها حق ثبت متن exception، stack، URL و body یا Secret ندارند. با تست‌های مصنوعیِ مسیر محرمانه این قرارداد را پیوسته بررسی کنید.
+### Amoozeshyar synchronization and atomic staging
 
+Extension data enters through the administrator approval queue; neither replay nor a failed save may automatically publish it as an official offering. Persist the job ID, chunk count and contents, `importBatches` and `importRecords` together, and restore the prior state on disk errors. Limit total job size, chunk counts and incomplete jobs per user. Changes to limits require abuse-resistance tests. See [atomic staging and tests](SYNC_ATOMIC_STAGING_SECURITY_20261101_FA.md).
 
-### الحاقیه: همگام‌سازی آموزشیار و ذخیرهٔ اتمیک
+### Academic catalog integrity and prerequisites
 
-داده‌های افزونه فقط از مسیر **صف تأیید مدیر** وارد می‌شوند؛ نباید حتی پس از بازپخش یا شکست ذخیره به ارائهٔ رسمی خودکار تبدیل شوند. شناسهٔ Job، شمار و محتوای Chunk، `importBatches` و `importRecords` باید در هر نوبت به شکل یک واحد ذخیره شوند و در خطای دیسک به حالت قبلی بازگردند. هر Job دارای سقف مجموع داده و تعداد Chunk و هر کاربر دارای سقف کار نیمه‌تمام است؛ تغییر سقف‌ها به تست مقاوم در برابر سوءاستفاده نیاز دارد. [جزئیات و تست‌ها](SYNC_ATOMIC_STAGING_SECURITY_20261101_FA.md).
+Administrators and migrations must not permanently delete referenced universities, campuses, tracks or courses. Check direct references and nested rule sources from curricula, student records, offerings and prerequisites. If deactivation is allowed, retain historical links. Validate data type, duplicate codes, applicable years/terms and finite credit values before saving, and roll back on `db.save()` failure. See [catalog integrity](ACADEMIC_CATALOG_INTEGRITY_20261101_FA.md).
 
+### No direct-API bypass of scheduling and eligibility
 
-### الحاقیه: یکپارچگی اطلاعات پایهٔ دانشگاه و پیش‌نیازها
+Use one server-side validator for all selected groups when creating or updating a student plan. Reject confirmed class-time and exam start conflicts without relying on UI warnings. Do not invent a final-term exception or eligibility using a hard-coded 24-credit limit or another course or curriculum. Administrator overrides require an explicit choice within current configuration. Debug logs must not contain student history or prerequisite status. See [planner conflicts and verified eligibility](PLANNER_CONFLICTS_AND_VERIFIED_ELIGIBILITY_20261101_FA.md).
 
-هیچ مدیر یا مهاجرتی حق حذف دائمی دانشگاه، واحد، گرایش یا درسی را که چارت، پروندهٔ دانشجو، ارائه یا رابطهٔ پیش‌نیاز به آن ارجاع می‌دهد ندارد. وابستگی‌های مستقیم و **منابع تودرتوی قوانین** بررسی شوند؛ در موارد قابل غیرفعال‌سازی، ارتباطات تاریخی دست‌نخورده بمانند. داده‌های کاتالوگ قبل از ذخیره باید از حیث نوع، کد تکراری، سال/نیمسال معتبر و واحدهای متناهی اعتبارسنجی و در شکست `db.save()` rollback شوند. جزئیات: [سند یکپارچگی کاتالوگ](ACADEMIC_CATALOG_INTEGRITY_20261101_FA.md).
+### P0: serve only reviewed public static files
 
+The extension ZIP allowlist is not enough. For both `/extension-files` and `/mock-portal-static`, check approved names and real paths before serving files with `express.static`. Never publish extra files, backups, keys, dotfiles or intermediary symlinks. Route and allowlist changes require positive and negative HTTP tests and verification that official downloads still work. See the [static file allowlist report and tests](PUBLIC_STATIC_ALLOWLIST_SECURITY_20261101_FA.md).
 
-### الحاقیه: عدم دورزدن پیش‌نیاز و تعارض زمانی برنامه با درخواست مستقیم API
+### Protect group priorities and incomplete prerequisite rules
 
-ثبت/ویرایش برنامهٔ دانشجو باید روی سرور با یک تابع واحد تمام گروه‌های منتخب را از نظر تداخل **محرز** زمان کلاس و شروع امتحان کنترل کند؛ تنها اتکا به هشدار UI کافی نیست. هیچ تابعی حق ندارد از عدد ثابت ۲۴ واحد یا اتصال درس/چارت دیگر، استثنای ترم آخر و مجوز اخذ اختراع کند. Override مدیریتی فقط در چهارچوب تنظیمات موجود و به‌طور صریح پذیرفته شود. گزارش‌های Debug نباید وضعیت پیش‌نیاز یا سوابق دانشجو را در لاگ سرور ثبت کنند. [آزمون‌ها و جزئیات](PLANNER_CONFLICTS_AND_VERIFIED_ELIGIBILITY_20261101_FA.md).
-
-
-### P0: فقط فایل‌های ثابتِ تأییدشده، بدون دسترسی مستقیم به بقیهٔ پوشه
-
-ساخت ZIP افزونه با Allowlist کافی نیست: هر دو مسیر مستقیم `/extension-files` و `/mock-portal-static` باید پیش از `express.static` فقط فایل‌های مشخص را بر اساس نام و Realpath مجاز کنند. فایل اضافی، نسخهٔ پشتیبان، کلید، dotfile و symlink واسط هرگز عمومی نشود. تغییر مسیر/فهرست فایل‌ها فقط با تست HTTP منفی/مثبت و پیوستگی دانلود رسمی مجاز است. [گزارش و تست](PUBLIC_STATIC_ALLOWLIST_SECURITY_20261101_FA.md).
-
-
-### کنترل دائمی اولویت گروه‌ها و پیش‌نیازهای ناقص
-
-گروه‌های جایگزین و اولویت درس‌ها حتی بدون انتخاب گروه اصلی باید فقط به درس فعالِ چارت دانشجو، نیمسال و واحد همان حساب تعلق داشته باشند. شناسه‌های تکراری و داده‌های نامحدود رد شوند. در موتور پیش‌نیاز، ارجاع به درس غیرفعال/ناموجود، عبارت GROUP خالی و عملگر نامعتبر به‌صورت پیش‌فرض مجوز نمی‌دهد. نتیجهٔ OR که واقعاً از مسیر سالم احراز شده، معتبر باقی می‌ماند. گزارش و آزمون‌ها: [PRIORITY_FALLBACK_COHORT_AND_FAIL_CLOSED_RULES_20261101_FA.md](PRIORITY_FALLBACK_COHORT_AND_FAIL_CLOSED_RULES_20261101_FA.md).
+Alternative groups and course priorities, even if a primary group is absent, must belong to an active course in the student's curriculum, the correct term and the same account's campus. Reject duplicate identifiers and unbounded data. A reference to an inactive or missing course, an empty GROUP or an invalid operator does not grant eligibility. A genuinely valid OR branch still qualifies. See [priority, cohort and fail-closed rules](PRIORITY_FALLBACK_COHORT_AND_FAIL_CLOSED_RULES_20261101_FA.md).

@@ -1,66 +1,65 @@
-# ممیزی امنیتی گسترده و دستورکار عملی مالک — ۱ نوامبر ۲۰۲۶
+# Historical security audit and owner actions — November 1, 2026
 
-> **مهم:** این گزارش جایگزین تست نفوذ مستقل نیست و به‌معنای امن‌بودن کامل نیست. وضعیت «اصلاح کد» فقط پس از CI سبز روی SHA دقیق و ادغام ثبت می‌شود. بررسی Credentialهای واقعی و حذف نسخه‌های حساس از تاریخچهٔ قدیمی GitHub بدون اقدام مالک و GitHub Support انجام‌شدنی نیست. هیچ مقدار محرمانه‌ای را در GitHub عمومی وارد نکنید.
+This report does not replace independent security testing and does not establish that the project is fully secure. Record a code fix as complete only after CI passes on the exact SHA and the fix is merged. Reviewing real credentials and removing sensitive material from old GitHub history require the owner and GitHub Support. Never put confidential values in public GitHub content.
 
-## گسترهٔ ممیزی و اصلاحات این بسته
+## Audit scope and changes in this batch
 
-| حوزه | رفتار خطرناک / ریسک | تغییر / گیت |
+| Area | Historical finding | Change or gate |
 | --- | --- | --- |
-| ورود | ورود موفق، پیش از ذخیرهٔ مطمئن audit می‌توانست در حافظه متفاوت شود؛ Root در ورود یا خواندن /me به‌طور خودکار نقش دریافت می‌کرد | ذخیرهٔ لاگ ورود در یک write با rollback، حذف هرگونه اعطای نقش در GET/LOGIN |
-| نشست‌ها | درخواست Logout صرفاً پیام موفقیت می‌داد و توکن قبلی در API همچنان قابل استفاده بود | افزایش پایدار sessionVersion، ابطال **همه** توکن‌های قبلی و audit اتمیک؛ شکست ذخیره یعنی 503 نه خروج نمایشی |
-| انتشار چارت | API عمومی حتی draft/archived را برمی‌گرداند | نمایش صرفاً `active` برای مهمان و دانشجو؛ ویرایشگر مدیر پس از اعتبارسنجی واقعی JWT+مجوز curriculum.manage پیش‌نویس‌ها را می‌بیند |
-| نیازسنجی | ایجاد/ویرایش وضعیت و پاسخ خصوصی دانشجو پیش از ذخیره و audit می‌توانست در RAM باقی بماند | rollback کامل Survey/Response/StudentNumber/status/audit، خطای عمومی بدون نشتی |
-| خروجی شخصی نیازسنجی | گزارش خصوصی بدون audit ذخیره‌شده قابل دریافت بود | ثبت پایدار audit پیش از بازگرداندن فایل CSV/JSON؛ شکست audit = عدم ارائهٔ خروجی |
-| ارائهٔ دروس | ایجاد/ویرایش/حذف گروه با شکست دیسک وضعیت غلط به برنامه‌ریز می‌داد | rollback ساخت، ویرایش و حذف با حفظ ترتیب |
-| مرکز پیامک | تنظیمات ارسال و audit ممکن بود در حافظه تغییر کند بدون ثبت واقعی | بازگردانی تنظیمات و audit در شکست ذخیره |
-| مدیریت کاربران | ساخت مدیر یا تغییر نقش، رمز، sessionVersion، وضعیت فعال‌بودن یا حوزهٔ اطلاعات شخصی در شکست ذخیره ممکن بود ماندگارِ موقت شود | برگشت یکپارچهٔ user و audit، پیام 503 عمومی؛ تست برای ایجاد/ویرایش/غیرفعال‌سازی/scope |
-| راه‌اندازی Production | رمز کوتاه، نمونه، مشترک یا mock OTP می‌توانست به راه‌اندازی ناامن منتهی شود | بررسی پیش از `db.init`: JWT حداقل ۳۲ بایت، رمز و Recovery روت متمایز و حداقل ۱۶ نویسه، شمارهٔ روت استاندارد، ممنوعیت MOCK_OTP_CODE |
-| Abuse/DoS | OTP verify، بازنشانی رمز و تولید ZIP افزونه محدودکنندهٔ مستقل نداشتند | Rate limit جداگانه برای هر مسیر، همراه با گیت HTTP؛ محدودسازی در یک فرآیند کافی نیست و به WAF/Redis در استقرار چند Node نیاز است |
+| Login | Login state could change before a durable audit write, and login or /me could grant Root automatically. | Save login audit with rollback and remove role grants from login and GET. |
+| Sessions | The old logout reported success without server-side token revocation. | Durably increment `sessionVersion`, revoke all previous tokens and persist audit atomically. Save failure returns 503, not apparent success. |
+| Curriculum publication | The public API returned drafts or archived records. | Show only `active` versions to guests and students. Administrator drafts require a valid JWT and `curriculum.manage`. |
+| Demand surveys | Private survey and response changes could remain in memory after a failed save. | Roll back the survey, response, student number, status and audit together; return a generic error. |
+| Identifiable survey exports | Audit was not persisted before export. | Record audit durably before returning CSV/JSON; deny export on audit failure. |
+| Course offerings | Storage failure could leave incorrect create, edit or removal state in the planner. | Roll back creation, edits and removals, preserving order. |
+| SMS settings | Changes and their audit could appear in memory without committing. | Restore settings and audit on storage failure. |
+| User management | A failed save could leave interim changes to administrator creation, role, password, session version, activation or private-data scope. | Roll back the user and audit together, return a generic 503, and test creation, edits, deactivation and scope. |
+| Production startup | Weak, example or reused credentials and mock OTP could let insecure configurations run. | Before `db.init`, require a JWT secret of at least 32 bytes, distinct Root and recovery credentials of at least 16 characters, a valid Root phone number, and no `MOCK_OTP_CODE`. |
+| Abuse protection | OTP verification, password recovery and ZIP generation lacked separate request limits. | Apply independent route limits and HTTP gates. Process-local limits are not enough for multi-node deployments; use a WAF or shared rate-limit store such as Redis. |
 
-**تغییر دامنهٔ محصول:** Logout جدید برای امنیت، همهٔ دستگاه‌های کاربر را خارج می‌کند؛ تا زمان پیاده‌سازی Session Store دستگاه‌محور این مصالحه آگاهانه است. در نسخهٔ پیشین Logout سرور توکن را باطل نمی‌کرد.
+The revised logout ends all of the user's sessions until a per-device session store exists. The previous behavior did not revoke the server token.
 
-### مواردی که در کد قبلاً رفع شده و دوباره بررسی شدند
+### Previously corrected areas reviewed again
 
-- حذف دیتابیس runtime و اسکریپت‌های منسوخ از tree فعلی و گیت `repo:public-check`، حفاظت از فایل اجرایی server.cjs و sourcemap در سرویس استاتیک، تست ضدّ account enumeration در login و OTP؛
-- احراز هویت و مالکیت رکوردهای دانشجو، Root مخصوص شناسهٔ رزرو شده، عدم اعتماد به نقش‌های JWT و frontend، OTP یک‌بارمصرف و revoke توکن بعد از تغییر رمز؛
-- ذخیرهٔ اتمیک JSON برای یک فرآیند، rollback بخش پشتیبانی/ثبت‌نام/سوابق درس؛
-- تست‌های مصنوعی/ایزوله و سیاست دائمی [امنیت مشارکت‌کنندگان](PERMANENT_SECURITY_POLICY_FA.md).
+- The current tree excludes runtime databases and obsolete scripts, and includes the `repo:public-check` gate. Static file controls protect the server executable and source map. Login and OTP have anti-enumeration tests.
+- Student authentication and record ownership checks, a reserved Root identifier, server-side role resolution rather than trusting frontend or JWT role claims, single-use OTP and password-change revocation.
+- Single-process atomic JSON persistence and rollback for support, registration and academic records.
+- Isolated synthetic tests and the [standing contributor security policy](PERMANENT_SECURITY_POLICY_FA.md).
 
-**توجه:** بررسی فایل‌های کد و سبزشدن تست، به معنای اثبات نبود هر آسیب‌پذیری دیگر نیست. بخش‌هایی مثل واردسازی، مهاجرت دیتابیس، هم‌زمانی چندپردازشی، امنیت reverse proxy، افزونهٔ مرورگر و وابستگی‌ها باید مستقل در تست نفوذ و audit بعدی بررسی شوند.
+Source review and passing tests do not rule out other vulnerabilities. Future independent testing should cover import flows, database migration, multi-process concurrency, reverse-proxy controls, the browser extension and dependencies.
 
-## اقدام‌های مالک در GitHub — بدون نیاز به دستکاری VPS فعلی
+## Owner actions in GitHub — no change to the current VPS
 
-### P0-A — پاک‌سازی تاریخچهٔ افشاشده (فقط با هماهنگی GitHub Support)
+### P0-A — Coordinate historical cleanup with GitHub Support
 
-1. وارد https://support.github.com/ شوید، با حساب مالک GitHub درخواست «**Remove sensitive data from repository history / cached PR views**» برای `mohammadrezamie/DarsChin` ثبت کنید.
-2. توضیح دهید repository قبلاً Private بوده و سپس Public شده و در تاریخچهٔ قدیم احتمال وجود دادهٔ runtime و اسکریپت‌های دارای رمز بوده است؛ `main` بازسازی شده، اما metadata/commits بعضی PRهای بسته هنوز قابل دسترسی‌اند. شناسه‌های قدیمی قابل پیگیری: #27، #28، #29، #37، #42، #56، #71. **خود رمزها، فایل حساس، هش‌ها یا نمونهٔ دیتابیس را در تیکت عمومی/Issue نگذارید.**
-3. از پشتیبانی بپرسید کدام `refs/pull/*`، cached diffها و فایل‌های قابل‌دانلود تحت پروسهٔ پاک‌سازی قرار می‌گیرند، آیا first changed commit / `git-filter-repo` لازم است و چه پیامدهایی برای PRها دارد.
-4. حذف از HEAD، Merge Squash و پاک‌کردن branch به‌تنهایی refهای قبلی، cloneها و forkهای دیگران را حذف نمی‌کند؛ اسناد GitHub را بخوانید:
-   https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
-5. **هیچ Force Push/Rebase روی main فعلی یا اتصال سرور موجود بدون برنامهٔ هماهنگ بکاپ و تأیید مالک انجام نشود.**
+1. The repository owner should contact https://support.github.com/ privately about removing sensitive repository history and cached PR views for `mohammadrezamie/DarsChin`.
+2. Explain that the repository changed from private to public; old history may have contained runtime data or scripts with credentials. The new `main` tree does not itself settle access to historical PR refs or cached views. Preserve the relevant historical references in the private support record, not by sharing credentials, sensitive files, hashes, or database samples in a public ticket or issue.
+3. Ask Support which refs, cached diffs and downloadable files can be cleaned up, what commit metadata it needs, and how the work would affect historical PRs.
+4. Removing data from HEAD, squashing, and deleting branches do not remove copies in prior refs, clones or forks. Consult https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository.
+5. Do not force-push or rebase current `main`, or reconnect the current server, without a coordinated backup plan and owner approval.
 
-### P0-B — تعویض اطلاعات اعتباریِ احتمالاً افشاشده در محیط واقعی
+### P0-B — Rotate credentials that may have been exposed
 
-1. **فقط در محیط محرمانهٔ خودت** فهرست Secrets قدیمی را از نسخه‌های مصرف‌شده تهیه کن؛ هر چیزی که واقعاً در Git بوده و هنوز معتبر است افشاشده فرض شود (رمز Root، Recovery، JWT، API پیامک، CAPTCHA، token دسترسی/استقرار، deploy keys). مقدار هیچ‌کدام را در چت یا Issue عمومی منتشر نکن.
-2. برای هر سرویس، کلید را از **پنل رسمی ارائه‌دهنده** باطل و کلید تازه بساز؛ دربارهٔ JWT، تعویض `JWT_SECRET` همهٔ نشست‌های امضاشدهٔ قبلی را باطل می‌کند. اگر رمز مشترک استفاده شده، آن را در سرویس‌های دیگر هم تغییر بده.
-3. دیتابیس، اطلاعات دانشجو و Backup را به‌طور خودکار حذف نکن؛ قبل از نصب تازه یک بکاپ رمزنگاری‌شده و تست بازگردانی لازم است. طبق تصمیم مالک، اتصال قدیمی VPS به Repo دست‌نخورده می‌ماند تا استقرار تازه جداگانه طراحی شود.
-4. اگر از حساب واقعی دانشجویان در فایل‌های قدیمی نمونه‌ای بیرون رفته، ارزیابی رویداد نقض داده و تکالیف اطلاع‌رسانی/حقوقی را متناسب با مقررات محل اجرا انجام بده.
+1. Privately inventory old credentials. Treat any still-valid Root or recovery credential, JWT secret, SMS/CAPTCHA key, deployment token or deploy key found in Git as exposed. Never publish the values in chat or a public issue.
+2. Use the provider's official controls to revoke and replace affected credentials. Rotating `JWT_SECRET` invalidates sessions signed with the old secret. Rotate reused passwords wherever they were used.
+3. Do not automatically delete databases, student data or backups. Before a fresh installation, make an encrypted backup and test restoration. Leave the old VPS-to-repository link alone until the new deployment is designed separately.
+4. If old files actually exposed student information, assess the breach and applicable notification or legal obligations privately.
 
-### P0-C — تنظیمات محافظت GitHub (حساب مالک)
+### P0-C — Verify GitHub repository protections as owner
 
-1. روی موبایل یا دسکتاپ به `github.com/mohammadrezamie/DarsChin` → **Settings** → **Rules** → **Rulesets** برو. یک **New branch ruleset** فعال با target `main` بساز: **Require a pull request before merging**، **Require status checks to pass** (چک `Typecheck / Tests / Build`)، Block force pushes، Restrict deletions. برای پروژهٔ تک‌نگه‌دارنده approvals اجباری را بر اساس سیاست review خودت تعیین کن تا merge قفل نشود.
-2. از **Settings → Advanced Security**، Secret Scanning، Push Protection و **Private vulnerability reporting** را در صورت وجود برای مخزن فعال کن. از بخش Security یا Settings، Dependabot alerts و security updates را بررسی کن. پشتیبانی این گزینه‌ها بسته به حساب/مخزن متفاوت است؛ بدون دیدن صفحه، روشن‌بودن را ادعا نمی‌کنیم.
-3. یک PR آزمایشی غیرحساس باز کن و بررسی کن Push مستقیم روی `main` و Merge بدون چک سبز واقعاً مسدود است. اگر نیازمند review codeowners هستی، قوانین CODEOWNERS را با توجه به تک‌نگه‌دارنده بودن تنظیم کن.
-4. وضعیت فعلی اتصال: `GET /rulesets` **هیچ ruleset نشان نداد**، اما `GET /branches/main/protection` پاسخ **403 Resource not accessible by integration** داشت؛ دربارهٔ سایر انواع branch protection نمی‌توانیم ادعای قطعی کنیم.
+1. In GitHub repository settings, open **Rules → Rulesets** and verify that `main` requires pull requests and the appropriate checks (historically `Typecheck / Tests / Build`), blocks force-pushes and restricts deletions. Choose review requirements that work for a single maintainer.
+2. Check Secret Scanning, Push Protection, Private vulnerability reporting, and Dependabot alerts and security updates where available. Do not claim that a setting is enabled without inspecting it.
+3. Use a nonsensitive test PR to verify that direct push to `main` and merging without green checks are blocked. Adapt CODEOWNERS review to the actual maintainer setup if used.
+4. At this audit checkpoint, `GET /rulesets` returned no ruleset, and the branch-protection endpoint returned 403 for the integration. That did not establish the absence of all protections; recheck current owner-visible settings before making a present-tense claim.
 
-### P0-D — قبل از نصب VPS تازه
+### P0-D — Before a fresh VPS installation
 
-- محیط تازه را با `NODE_ENV=production`، JWT/Root/Recovery مستقل و قوی، SMS واقعی تأییدشده، HTTPS/TLS، محدودیت IP/Rate Limit/WAF، proxy مورداعتماد، DB خارج Git، backups و rollback تنظیم کن.
-- `DARSCHYN_REQUIRE_EXISTING_DB=true` را **فقط بعد از اولین استقرار و تست پشتیبان** فعال کن تا گم‌شدن mount موجب آغاز دیتابیس نمونه نشود.
-- JSON DB فعلی برای چند replica/worker مناسب نیست؛ قبل از مقیاس‌پذیری به دیتابیس تراکنشی اشتراکی و rate limiter مشترک مهاجرت کن.
-- بعد از استقرار، `bun run verify`، `bun run smoke:api`، بررسی restart/persistence/restore، تست موبایل واقعی، API بدون توکن، localhost/proxy، و تست احراز هویت/OTP را جداگانه انجام بده. فقط موفقیت Vercel frontend نشان‌دهندهٔ سلامت backend نیست.
-- تا وقتی این موارد انجام نشده‌اند، محیط را برای دادهٔ واقعیِ عمومی آماده اعلام نکن.
+- Use `NODE_ENV=production`, independent strong JWT/Root/recovery credentials, verified production SMS, HTTPS/TLS, IP and rate controls, a trusted proxy, data outside Git, backups and a rollback plan.
+- Set `DARSCHYN_REQUIRE_EXISTING_DB=true` only after initial deployment and backup testing so a lost mount does not initialize sample data.
+- JSON storage does not support multiple workers or replicas. Before scaling, move to a shared transactional database and shared rate limiter.
+- Separately run `bun run verify`, `bun run smoke:api`, restart/persistence/restore checks, real mobile checks, unauthenticated API behavior, localhost/proxy tests, and authentication/OTP checks. A successful Vercel frontend does not verify the backend.
+- Until these checks are complete, do not claim the environment is ready for public use with actual student data.
 
-## گیت و مدارک پذیرش
+## Acceptance evidence
 
-موفقیت CI روی PR و `main`، اجرای مستقل تست‌های خطای ذخیره‌سازی و محدودکننده‌ها و رسیدگی به موارد P0-A/B/C باید **سه مدرک جدا** داشته باشند. مسئلهٔ عمومی [#4](https://github.com/mohammadrezamie/DarsChin/issues/4) را تا تأیید مالک و پشتیبانی باز نگه دارید. متن اطلاعات حساس را به آن منتقل نکنید.
+Record CI on the PR and `main`, independent storage-failure and rate-limit tests, and P0-A/B/C remediation as separate evidence. Leave [public issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4) open pending owner and Support confirmation. Do not copy confidential details into it.
