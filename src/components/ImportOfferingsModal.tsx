@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ExtensionExportPayload, ImportBatch, ImportRecord } from '../types';
 import { apiRequest } from '../utils/api';
+import { ExtensionDownload } from './ExtensionDownload';
 
 interface ImportOfferingsModalProps {
   isOpen: boolean;
@@ -176,27 +177,6 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
     handleProcessImport(demoPayload);
   };
 
-  const handleDownloadExtension = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    try {
-      const response = await fetch('/api/extension/download');
-      if (!response.ok) throw new Error('Network response was not ok');
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = 'darschyn-chrome-extension-v3.zip';
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    } catch (err) {
-      console.error('Download failed:', err);
-      setError('خطا در دریافت فایل افزونه. لطفاً مجدداً تلاش کنید.');
-    }
-  };
-
   return (
     <div className="dc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
       <div
@@ -225,7 +205,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
               دریافت و تطبیق دروس ارائه‌شده نیمسال
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              خروجی افزونه آموزشیار را اینجا وارد کنید یا بکشید و رها کنید.
+              فایل دروس ارائه‌شده را اینجا وارد کنید یا بکشید و رها کنید.
             </p>
           </div>
         </div>
@@ -367,20 +347,16 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                    افزونه مرورگر درس‌چین (استخراج مستقیم از آموزشیار)
+                    افزونهٔ قدیمی درس‌چین برای آموزشیار
                   </h4>
                   <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5 leading-relaxed">
                     با نصب افزونه در کروم، در صفحه انتخاب واحد آموزشیار دکمه «استخراج دروس» را بزنید و فایل JSON را در این کادر قرار دهید.
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleDownloadExtension}
-                className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs text-center shrink-0 active:scale-95 flex items-center justify-center gap-1.5"
-              >
-                <span>دانلود افزونه کروم</span>
-              </button>
+              <ExtensionDownload
+                className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all text-center shrink-0 flex items-center justify-center gap-1.5"
+              />
             </div>
 
             {/* Quick Demo Button */}

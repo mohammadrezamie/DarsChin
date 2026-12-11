@@ -1,68 +1,70 @@
-# دامنهٔ مستقل درس‌چین روی VPS مشترک با تکین (بدون دستکاری تکین)
+# A separate DarsChin domain on a shared VPS without changing Tekin
 
-**پاسخ کوتاه: بله.** یک VPS می‌تواند چند دامنه با برنامه‌های جدا داشته باشد. مالکیت دامنه‌ها، دیتابیس‌ها، محیط‌ها، پورت‌های داخلی، سرویس‌ها و گواهی‌ها مستقل‌اند. خرید دامنه به معنی خرید سرور تازه نیست.
+A VPS can host multiple domains and separate applications. Keep domain ownership, databases, environments, internal ports, services, and certificates separate. Buying a domain does not require buying a new server.
 
-## ۱. معماری پیشنهادی برای VPS فعلی
+This is a proposed pilot topology, not a record of what is deployed or authorization to change the server. Follow the [deployment and rollback guide](DEPLOYMENT.md) and the [shared-host operations boundary](SHARED_VPS_GITHUB_OPERATIONS_2026-10-26_FA.md) before any separately authorized server work.
+
+## 1. Proposed topology
 
 ```text
-                     اینترنت ایران و جهان
-                            |
-                     IP عمومی VPS مشترک
-                            |
-                   Nginx فعلی :80/:443
+                     Internet
+                        |
+                   Shared VPS IP
+                        |
+               Existing Nginx :80/:443
                     /                   \
          takin.example.ir          darschyn.example.ir
          Takin: PHP/Laravel        DarsChin: Node/Express
-         upstream فعلی             127.0.0.1:3001
+         existing upstream        127.0.0.1:3001
                     \                   /
-                  محیط‌ها/فایل‌ها/دیتابیس مستقل
+               Separate environments, files, and databases
 ```
 
-- DNS `A` برای دامنه درس‌چین به همان IPv4 سرور؛ اگر IPv6 واقعاً فعال است `AAAA` هم تنظیم شود. رکوردهای تکین را تغییر نده.
-- **Nginx موجود** را به‌عنوان تنها ورودی عمومی ۸۰/۴۴۳ حفظ کن؛ فایل virtual host درس‌چین جدا تعریف شود (نمونه `deploy/nginx-darschyn.conf.example`). اگر تکین قبلاً از Nginx استفاده می‌کند، با دستور `docker compose ... up` **کل استک Caddy را اجرا نکن**؛ چون دو سرویس نمی‌توانند همان پورت‌ها را بگیرند.
-- درس‌چین را پشت یک پورت فقط-محلی مانند `127.0.0.1:3001` قرار بده؛ چنانچه ۳۰۰۱ هم اشغال است، از یک پورت آزاد استفاده کن. پورت داخلی کانتینر همچنان ۳۰۰۰ است.
-- فایل‌ها، env خصوصی، بکاپ، volume و کاربر سیستم از تکین مستقل باشند. **هیچ دستور نصب/حذف در پوشهٔ تکین اجرا نمی‌شود.**
-- Nginx باید `Host` واقعی را به Express پاس دهد. بعد از DNS، گواه TLS دامنهٔ جدید را با همان ابزار صدور گواه فعلی سرور فعال کن. وضعیت HTTPS و سایت تکین را **قبل و بعد** بررسی کن.
+- Point the DarsChin `A` record at the same server IPv4 address. Add `AAAA` only if IPv6 actually works. Do not change Tekin's records.
+- Keep existing Nginx as the only public listener on ports 80 and 443. Use a separate DarsChin virtual host (example: `deploy/nginx-darschyn.conf.example`). Do not start the full Caddy stack with `docker compose ... up` if Tekin's Nginx already owns those ports.
+- Bind DarsChin to a loopback-only host port such as `127.0.0.1:3001`. If 3001 is occupied, choose a free port; the internal container port stays 3000.
+- Use separate files, private environment variables, backups, volumes, and system accounts. Do not run installation or removal commands in the Tekin directory.
+- Nginx must forward the original `Host` to Express. Once DNS is in place, use the existing certificate tooling to enable TLS for the new domain. Check HTTPS and Tekin availability before and after the change.
 
-## ۲. راه‌اندازی مرحله‌ای، اول امن و داخلی
+## 2. Bring up the local service first
 
-روی سرور (تنها در checkout مربوط به درس‌چین و بعد از آماده‌کردن فایل خصوصی `deploy/.env.vps`):
+For authorized server work only, in the DarsChin checkout, after preparing the private `deploy/.env.vps` file:
 
 ```bash
 sudo ss -lntp | grep -E ':(80|443|3000|3001)\\b' || true
-# در deploy/.env.vps مقدار DARSCHYN_LOCAL_PORT=3001 و اسرار اختصاصی را قرار بده
+# Set DARSCHYN_LOCAL_PORT=3001 and dedicated secrets in deploy/.env.vps.
 docker compose -f compose.yaml -f compose.pilot-ssh.yaml --env-file deploy/.env.vps config -q
 docker compose -f compose.yaml -f compose.pilot-ssh.yaml --env-file deploy/.env.vps up -d --build darschin
 curl -fsS http://127.0.0.1:3001/api/health
 ```
 
-در این حالت **فقط سرویس `darschin` بالا می‌آید**، نه proxy/Caddy. بعد می‌توانی از لپ‌تاپ با تونل SSH آزمایش کنی:
+Start only the `darschin` service, not the Caddy proxy. To test from an authorized laptop, use an SSH tunnel:
 
 ```bash
 ssh -L 3001:127.0.0.1:3001 USER@VPS_IP
 ```
 
-و `http://localhost:3001/demo/student` را باز کنی. تا وقتی TLS عمومی آماده نیست، فرم حساب واقعی را از اینترنت عمومی تست نکن.
+Open `http://localhost:3001/demo/student`. Do not test real account forms over the public internet until TLS is working.
 
-## ۳. فعال‌کردن دامنهٔ مستقل در Nginx
+## 3. Enable the separate Nginx domain
 
-1. دامنه جدا بخر (پسوند به انتخاب خودت؛ مثلاً .ir یا .com). آزادبودن یا قیمت نام مشخص قبل از خرید باید از ثبت‌کننده بررسی شود.
-2. DNS آن را به همان VPS اشاره بده؛ گواه و فعال‌شدن DNS چند دقیقه تا چند ساعت بسته به TTL طول می‌کشد؛ زمان دقیق تضمین نمی‌شود.
-3. نمونهٔ virtual host موجود را **در فایل جدید** مخصوص درس‌چین کپی کن و آدرس upstream را از 3000 به `3001` و `server_name` را به دامنهٔ خریداری‌شده تغییر بده.
-4. قبل از فعال‌کردن یا بارگذاری مجدد، `sudo nginx -t` اجرا کن و از تنظیم فعلی پشتیبان بگیر. اگر خطا دارد reload نکن.
-5. گواه HTTPS جدید را با روش رایج همین Nginx ایجاد کن؛ سپس `curl -I https://YOUR_DARSCHYN_DOMAIN/` و `curl -I https://TAKIN_EXISTING_DOMAIN/` هر دو باید سالم باشند.
-6. نام دامنهٔ جدید را در `TURNSTILE_ALLOWED_HOSTNAMES` هم قرار بده و کلید کپچا را فقط برای همان hostname بساز.
+1. Choose a separate domain (for example, under .ir or .com). Check availability and the current price with the registrar before buying.
+2. Point DNS to the shared VPS. DNS propagation and certificate setup can take minutes to hours depending on TTL; do not promise an exact duration.
+3. Copy the example virtual host into a **new file** for DarsChin. Change the example upstream from 3000 to `3001` and set `server_name` to the new domain.
+4. Back up the current configuration and run `sudo nginx -t` before enabling or reloading it. Do not reload if validation fails.
+5. Issue the new HTTPS certificate using the existing Nginx procedure. Verify both `curl -I https://YOUR_DARSCHYN_DOMAIN/` and `curl -I https://TAKIN_EXISTING_DOMAIN/`.
+6. Add the new domain to `TURNSTILE_ALLOWED_HOSTNAMES` and scope its CAPTCHA key to that hostname.
 
-**مهم:** VPS مشترک امنیت و پایداری را به هم وابسته می‌کند (خرابی دیسک، کمبود RAM/CPU، قطعی شبکه). برای استفادهٔ سراسری دانشگاه، بعداً منابع و جداسازی فیزیکی باید دوباره ارزیابی شوند. در پایلوت فقط فرآیند تک‌فرایندی مجاز است؛ دیتابیس JSON برای چند replica مناسب نیست.
+Sharing a VPS couples the applications' availability and security to the same storage, CPU, memory, and network. Reassess resources and physical isolation before university-wide operation. The pilot allows a single process only; JSON persistence is not suitable for multiple replicas.
 
-## ۴. از کدام دستورها اجتناب شود؟
+## 4. Operations to avoid
 
-- `docker compose up -d` با سرویس Caddy در زمانی که Nginx تکین مالک 80/443 است.
-- اجرای دو سرویس روی پورت میزبان یکسان یا bind کردن Node به `0.0.0.0:3001`.
-- اجرای `rm -rf`، `git clean` یا `reset` در مسیر تولید تکین یا درس‌چین.
-- استفادهٔ مشترک از `.env`، JWT، کلید نیازپرداز، بکاپ یا پایگاه‌دادهٔ هر دو محصول.
-- تبلیغ نسخه به‌عنوان آمادهٔ دریافت اطلاعات واقعی دانشجو قبل از تست SMTP/SMS، ثبت‌نام، مجوزها، پشتیبان و بازیابی.
+- Do not use `docker compose up -d` to start Caddy while Tekin's Nginx owns ports 80 and 443.
+- Do not assign the same host port to both services or expose Node at `0.0.0.0:3001`.
+- Do not use `rm -rf`, `git clean`, or `reset` in the Tekin or DarsChin production checkout.
+- Do not share an `.env` file, JWT secret, NiazPardaz credential, backup, or database between the products.
+- Do not present the installation as ready for real student data until SMTP/SMS, registration, permissions, backup, and restoration have been tested.
 
-## ۵. روش مستقل در آینده
+## 5. Future dedicated deployment
 
-اگر VPS خالی و تنها برای درس‌چین باشد، `compose.yaml` به‌همراه Caddy می‌تواند خودش HTTPS را مدیریت کند؛ اگر **روی همان VPS تکین** میزبانی می‌کنی، Nginx فعلی + فقط سرویس درس‌چین مناسب‌تر و کم‌ریسک‌تر است.
+On an empty VPS dedicated to DarsChin, `compose.yaml` and Caddy can handle HTTPS. On the shared Tekin VPS, keep the existing Nginx and run only the DarsChin application service.

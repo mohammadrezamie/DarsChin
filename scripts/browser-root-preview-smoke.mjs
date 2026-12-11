@@ -53,6 +53,14 @@ try{
   await page.getByText('دانشجوی آزمایشی',{exact:true}).first().waitFor();
   await page.reload({waitUntil:'domcontentloaded'});
   await page.getByText('دانشجوی آزمایشی',{exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'دریافت دروس',exact:true}).filter({visible:true}).click();
+  const importer=page.getByRole('dialog',{name:'ورود دروس ارائه‌شده'});
+  await importer.waitFor({state:'visible'});
+  await importer.getByText('دانلود افزونه در این نسخه در دسترس نیست.',{exact:false}).waitFor();
+  assert.equal(await importer.getByRole('button',{name:'دانلود افزونه (ZIP)',exact:true}).count(),0);
+  assert.equal(await importer.locator('textarea').count(),1);
+  await importer.getByRole('button',{name:'بستن پنجره واردکردن فایل'}).click();
+  await importer.waitFor({state:'hidden'});
   assert.equal(await page.evaluate(()=>localStorage.getItem('darschyn_auth_token')?.endsWith('.fixture')),true);
   assert.deepEqual(apiAttempts,[]);
   assert.deepEqual(pageErrors,[]);
