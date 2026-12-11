@@ -1,4 +1,4 @@
-import { clockMinutes, normalizedExamDay } from './plan-conflicts';
+import { CLASS_WEEKDAYS, clockMinutes, normalizedClassDay, normalizedExamDate } from './plan-conflicts';
 
 export type PatternSession = { day: string; start: string; end: string; mode: 'physical' | 'online' };
 export type PatternExam = { date: string; start: string; end?: string } | 'not-required' | 'unknown';
@@ -25,8 +25,7 @@ export interface PatternResult {
   examinedNodes: number;
   issues: string[];
 }
-const DAYS = ['شنبه','یکشنبه','دوشنبه','سهشنبه','چهارشنبه','پنجشنبه','جمعه'];
-const dayKey = (value: string) => value.replace(/\u200c/g,'').replace(/\s+/g,'').replace(/ي/g,'ی');
+const examDateOnly = /^[0-9۰-۹٠-٩]{4}[/-][0-9۰-۹٠-٩]{1,2}[/-][0-9۰-۹٠-٩]{1,2}$/;
 type Session = { day: string; start: number; end: number; mode: PatternSession['mode'] };
 type Exam = { date: string; start: number; end: number | null };
 type Candidate = { courseId: string; groupId: string; sessions: Session[]; exam: Exam | null; examComplete: boolean };
@@ -42,8 +41,8 @@ function candidate(courseId: string, group: PatternGroup): Candidate | null {
   if (!group.id || group.sessions.length < 1 || group.sessions.length > 14) return null;
   const sessions: Session[] = [];
   for (const s of group.sessions) {
-    const day = dayKey(s.day), start = clockMinutes(s.start), end = clockMinutes(s.end);
-    if (!DAYS.includes(day) || start === null || end === null || end <= start ||
+    const day = normalizedClassDay(s.day), start = clockMinutes(s.start), end = clockMinutes(s.end);
+    if (!day || start === null || end === null || end <= start ||
         (s.mode !== 'physical' && s.mode !== 'online')) return null;
     const next = {day,start,end,mode:s.mode};
     if (sessions.some(old => overlap(old,next))) return null;
@@ -52,7 +51,9 @@ function candidate(courseId: string, group: PatternGroup): Candidate | null {
   let exam: Exam | null = null;
   let examComplete = group.exam === 'not-required';
   if (group.exam !== 'not-required' && group.exam !== 'unknown') {
-    const date = normalizedExamDay(group.exam.date);
+    // The structured date cannot also supply a competing clock or status.
+    const rawDate = group.exam.date.trim();
+    const date = examDateOnly.test(rawDate) ? normalizedExamDate(rawDate)?.gregorianDay : undefined;
     const start = clockMinutes(group.exam.start);
     const end = group.exam.end === undefined ? null : clockMinutes(group.exam.end);
     if (!date || start === null || (group.exam.end !== undefined && (end === null || end <= start))) return null;
@@ -66,7 +67,7 @@ function measure(selected: Candidate[]): PatternOption {
   const physicalDays = new Set(sessions.filter(s=>s.mode==='physical').map(s=>s.day)).size;
   const teachingDays = new Set(sessions.map(s=>s.day)).size;
   let gapMinutes = 0;
-  for (const day of DAYS) {
+  for (const day of CLASS_WEEKDAYS) {
     const sorted = sessions.filter(s=>s.day===day).sort((a,b)=>a.start-b.start);
     for(let i=1;i<sorted.length;i++) gapMinutes += Math.max(0,sorted[i].start-sorted[i-1].end);
   }
