@@ -16,7 +16,8 @@ describe('UI-first student conversion: real features on small RTL screens',()=>{
     expect(landing).toContain('<Link to="/login" className="inline-flex min-h-11');
     expect(landing).toContain('min-[380px]:px-3');
     expect(landing).toContain('aria-modal="true"');
-    expect(landing).toContain("event.key === 'Escape'");
+    expect(landing).toContain('dialog.showModal()');
+    expect(landing).toContain('onCancel=');
     expect(theme).toContain('relative flex h-11 w-11 shrink-0');
     expect(theme).toContain('className="absolute inset-0 h-full w-full cursor-pointer');
     expect(theme).toContain('aria-label="انتخاب حالت نمایش"');
