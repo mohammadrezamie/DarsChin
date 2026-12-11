@@ -1,60 +1,57 @@
-# بازطراحی لندینگ و مسیر روشن دانشجو — ۶ آذر ۱۴۰۵
+# Landing redesign and a clearer student journey — November 27, 2026
 
-**OWN-LANDING-024 · اولویت P0 · وضعیت: طراحی و معیار پذیرش؛ منتظر بازبینی بصری مالک.** پیگیری: [Issue #142](https://github.com/mohammadrezamie/DarsChin/issues/142).
+**OWN-LANDING-024 · P0 · Design and acceptance criteria; awaiting owner visual review.** Tracking: [Issue #142](https://github.com/mohammadrezamie/DarsChin/issues/142).
 
-## مسئله‌ای که مالک اعلام کرده
+## Problem reported by the owner
 
-لندینگ فعلی از نظر فضای دانشجویی گنگ است و در یک نگاه توضیح نمی‌دهد دانشجو دقیقاً چه کاری با درس‌چین انجام می‌دهد. ظاهر باید حرفه‌ای، مدرن، فناوری‌محور اما مینیمال و آرام باشد. پالت یشمی/زعفرانی و گرادیان‌های رنگی سنگین رد شده‌اند؛ مبنای فعلی سفید/خاکستری با آبی دانشگاهی محدود و سرمه‌ای در تم تاریک است. رنگ‌های تأییدشدهٔ فعلی: `#2455A6`، `#FFFFFF`، `#F5F7FA` و `#17253C`. آموزشیار مسیر قدیمی است؛ معیار درگاه فعلی دانشگاه است، اما درس‌چین نباید به نام/URL/API یک درگاه خاص قفل شود.
+The landing page did not make its student context clear or explain at a glance what students could do with DarsChin. The design should feel professional, modern, technology-focused, minimal, and calm. At this checkpoint, heavy multicolor gradients and the jade/saffron palette were rejected in favor of white and gray with restrained university blue, plus navy for the dark theme. The approved colors at that time were `#2455A6`, `#FFFFFF`, `#F5F7FA`, and `#17253C`. Educationalyar is the legacy path; Me'yar is the current university portal. DarsChin must not be tied to the name, URL, or API of any one portal.
 
-## پیام اصلی
+## Primary message
 
-پیشنهاد محتوایی برای بازبینی مالک:
+Proposed copy for owner review: **“Know your plan before course registration.”**
 
-**«قبل از انتخاب واحد، مسیر ترمت را روشن کن.»**
+DarsChin helps students find the curriculum for their program and entry cohort, understand course status and prerequisites, submit course demand, check scheduling conflicts, and build a personal plan. DarsChin does not complete official enrollment on behalf of the university. A future integration would need separate evidence of official authorization and functionality.
 
-درس‌چین به دانشجو کمک می‌کند چارت مرتبط با رشته و ورودی خود را ببیند، وضعیت دروس و پیش‌نیازها را بفهمد، درخواست درس ثبت کند، گزینه‌ها را از نظر تداخل بررسی کند و برنامهٔ شخصی بسازد. درس‌چین به‌جای سامانهٔ رسمی دانشگاه انتخاب واحد قطعی انجام نمی‌دهد، مگر آنکه در آینده اتصال رسمی و مجاز به‌طور مستقل اثبات شود.
+## Three questions the page should answer in ten seconds
 
-## صفحه باید در ۱۰ ثانیه سه پرسش را پاسخ دهد
+1. Who is it for? Students, department heads, and academic administrators.
+2. What problem does it solve? Uncertainty about curriculum, eligible courses, course demand, and schedule conflicts.
+3. Where do I start? Clear student sign-in and account creation, separate department-head sign-in, and any demo explicitly labeled as sample data.
 
-1. این محصول برای چه کسی است؟ دانشجو و مدیر گروه/مدیر آموزشی.
-2. چه مسئله‌ای را حل می‌کند؟ سردرگمی در چارت، درس‌های قابل اخذ، تقاضای درس و تداخل برنامه.
-3. از کجا شروع کنم؟ CTA روشن «ورود دانشجو»/«ساخت حساب دانشجو» و مسیر مستقل «ورود مدیر گروه»؛ دمو فقط با برچسب «دادهٔ آزمایشی».
+## Proposed landing structure
 
-## ساختار پیشنهادی لندینگ
+1. **Simple header:** Brand, student and department-head sections, guide, theme, sign-in, and the primary action.
+2. **Hero:** One factual promise, two lines of explanation, primary and secondary actions, and a real product-flow image rather than unrelated decorative art. Label demos and sample data clearly.
+3. **Student journey, five steps:** Select university, campus, degree, program, and intake; see the verified curriculum and track; check course status and prerequisites and submit course demand; build and compare conflict-free schedules; produce a personal registration queue and finish in the official university portal.
+4. **Department journey:** Define or import approved curricula with versioning, add track branches, optionally publish a recommended term, survey multiple cohorts, work with real class groups, and generate patterns that minimize attendance days.
+5. **Product views:** Show understandable student and department screenshots using synthetic data, with an explicit demo label. Visually distinguish recommended sample terms from approved curricula.
+6. **Trust and transparency:** Show the curriculum source, edition or cohort year, last review, origin of group data, portal connection status, known limitations, and privacy.
+7. **Short FAQ:** DarsChin does not replace Me'yar or complete official enrollment without a verified integration. The curriculum and other functions still work without a recommended term. Real groups are guaranteed only when authoritative data is available for that term.
+8. **Footer:** About, guide, privacy, contact, service status, and configurable official links.
 
-1. **هدر خلوت:** برند، «برای دانشجو»، «برای مدیر گروه»، «راهنما»، تم؛ ورود و CTA اصلی.
-2. **Hero:** یک وعدهٔ واقعی، یک توضیح دوخطی، CTA اصلی و ثانویه؛ کنار آن یک تصویر واقعی از جریان محصول (نه mock تزئینی نامرتبط). برچسب روشن نمونه/دمو.
-3. **مسیر دانشجو — ۵ گام:** (۱) انتخاب دانشگاه/واحد/مقطع/رشته/ورودی، (۲) نمایش چارت معتبر و گرایش، (۳) بررسی وضعیت دروس/پیش‌نیازها و ثبت تقاضای نیازسنجی، (۴) ساخت/مقایسهٔ برنامه‌های بدون تداخل، (۵) خروجی صف شخصی و مراجعه به درگاه رسمی دانشگاه برای اقدام نهایی.
-4. **مسیر مدیر گروه:** تعریف/ورود چارت مصوب و نسخه‌بندی، افزودن شاخهٔ گرایش، برنامهٔ پیشنهادی اختیاری، نیازسنجی چندورودی، گروه‌های واقعی و الگوچینی کمترین روز.
-5. **نمای واقعی محصول:** تصویرهای قابل فهم از پنل دانشجو و مدیر، با دادهٔ مصنوعی و اشارهٔ صریح به حالت دمو؛ نمونهٔ ترم پیشنهادی را از برنامهٔ مصوب بصری جدا کن.
-6. **اعتماد و شفافیت:** منبع چارت، نسخه/سال ورودی، زمان آخرین بازبینی، منشأ دادهٔ گروه‌ها، وضعیت اتصال درگاه، محدودیت‌ها و حریم خصوصی.
-7. **پرسش‌های متداول کوتاه:** آیا درس‌چین جایگزین معیار است؟ خیر. آیا انتخاب واحد رسمی انجام می‌دهد؟ خیر، مگر اتصال رسمی تأیید شود. اگر برنامهٔ پیشنهادی نداریم چه؟ چارت و بقیهٔ قابلیت‌ها همچنان کار می‌کنند. آیا گروه واقعی تضمین می‌شود؟ فقط در صورت دادهٔ معتبر همان نیمسال.
-8. **Footer:** درباره، راهنما، حریم خصوصی، تماس، وضعیت سرویس و لینک‌های رسمی قابل پیکربندی.
+## Configurable university portal
 
-## مدل تنظیم‌پذیر درگاه دانشگاه
+The current portal is Me'yar. Use one provider configuration rather than hardcoding its name across components: display name, official URL, status (`manual`, `unverified`, `verified`, `disabled`), authorized input methods (`manual`, `file`, `connector`), student guidance, and last verification date. Configuration governs copy and permitted navigation; it does not imply an API or automatic integration. A future portal change should not require rewriting the curriculum or scheduling engines.
 
-درگاه فعلی معیار است؛ اما UI نباید نام «معیار» را در متن‌های ثابت و چندین کامپوننت تکرار کند. یک پیکربندی مرکزی برای provider لازم است: نام نمایشی، URL رسمی، وضعیت (manual/unverified/verified/disabled)، روش‌های ورودی مجاز (manual/file/connector)، راهنمای دانشجو و تاریخ آخرین تأیید. این پیکربندی فقط متن و مسیر مجاز را کنترل می‌کند؛ از آن API یا اتصال خودکار استنتاج نمی‌شود. جایگزینی درگاه آینده باید بدون بازنویسی موتور چارت و برنامه‌ریزی انجام شود.
+## Design and wording
 
-## اصول طراحی و لحن
+- The recorded palette used university blue `#2455A6` for the main action, white `#FFFFFF` and light gray `#F5F7FA` for backgrounds, and navy `#17253C` in dark mode. Avoid multicolor gradients and stacks of saturated cards. Calculated ratios: blue/white 7.18:1, blue/gray 6.69:1, navy/white 15.37:1. These combinations do not establish contrast for the entire interface.
+- Use one hero, one dominant action, short headings, and enough space. Tell the student journey in order instead of showing the entire feature set together.
+- Write in student terms such as “My curriculum,” “Which courses can I take?” and “Which classes conflict?” rather than using engine terminology. Product copy stays Persian.
+- Department heads should have a separate, professional path; administrative features should not confuse students.
+- Design for mobile first, correct RTL, local fonts, 200% zoom, WCAG 2.2 AA contrast, and reduced motion.
+- Do not claim user or university counts, intelligence, or a live integration without evidence.
 
-- آبی دانشگاهی `#2455A6` برای اقدام اصلی؛ زمینهٔ سفید `#FFFFFF` و خاکستری روشن `#F5F7FA`؛ سرمه‌ای `#17253C` برای تم شب. بدون گرادیان چندرنگ و کارت‌های رنگی انباشته. نسبت کنتراست محاسبه‌شده برای آبی/سفید ۷٫۱۸:۱، آبی/خاکستری ۶٫۶۹:۱ و سرمه‌ای/سفید ۱۵٫۳۷:۱ است؛ این فقط زوج‌های رنگی مذکور را پوشش می‌دهد و جای آزمون کل اجزای UI را نمی‌گیرد.
-- یک Hero، یک CTA غالب، تیترهای کوتاه و فاصلهٔ کافی. به‌جای نمایش هم‌زمان تمام امکانات، مسیر دانشجو را مرحله‌ای روایت کن.
-- متن از زبان دانشجو: «چارت من»، «چه درس‌هایی را می‌توانم بردارم؟»، «کدام درس‌ها تداخل دارند؟» نه اصطلاحات داخلی موتور.
-- مدیر گروه مسیر جداگانه و حرفه‌ای ببیند؛ قابلیت‌های مدیر نباید دانشجو را سردرگم کند.
-- موبایل اول، RTL صحیح، فونت محلی، زوم ۲۰۰٪، کنتراست WCAG 2.2 AA و کاهش حرکت.
-- از اعداد، آمار، تعداد دانشگاه/کاربر و ادعای هوشمندی/اتصال زنده بدون دادهٔ قابل اثبات استفاده نشود.
+## Acceptance
 
-## آزمون پذیرش
+- In a five-second test, a student unfamiliar with DarsChin can explain what it does and where to start.
+- Students can follow the five steps on mobile and distinguish verified, recommended, and sample material.
+- Department heads can find curriculum management and pattern generation from the landing page without exposing unnecessary detail to students.
+- Every call to action reaches a legitimate and authorized destination; demos and synthetic data are clearly labeled.
+- Current copy does not refer to Educationalyar. The Me'yar name and URL come from provider configuration only.
+- Review the exact-SHA preview at 320, 390, 768, and 1440 px, in both themes, in a mobile browser, and with reduced motion. Obtain owner visual approval before claiming completion.
 
-- تست ۵ ثانیه‌ای با دانشجوی ناآشنا: بتواند بگوید درس‌چین چه کاری می‌کند و کجا باید شروع کند.
-- دانشجو بتواند در موبایل مسیر ۵ گام را دنبال کند و بداند چه چیز رسمی/چه چیز پیشنهادی/چه چیز آزمایشی است.
-- مدیر گروه از همان صفحه مسیر مدیریت چارت و الگوچینی را پیدا کند، بدون اینکه دانشجو مجبور به دیدن جزئیات مدیریتی باشد.
-- تمام CTAها به مقصد واقعی و مجاز برسند؛ دمو و دادهٔ آزمایشی برچسب واضح داشته باشند.
-- اشاره به آموزشیار در محتوای جاری وجود نداشته باشد؛ نام و URL معیار فقط از پیکربندی provider بیاید.
-- preview روی SHA دقیق، ۳۲۰/۳۹۰/۷۶۸/۱۴۴۰، روز/شب، مرورگر موبایل و کاهش حرکت؛ تأیید بصری مالک پیش از ادعای تکمیل.
-
-**مرز فعلی:** این سند نیازمندی و طراحی محتواست؛ هنوز لندینگ در این PR تغییر نکرده و نمونه‌های فایل مالک دریافت نشده‌اند.
-
+**Boundary at this checkpoint:** This was a requirements and content-design record. The original PR had not changed the landing page or received the owner's reference files.
 
 ## December 6, 2026 — visual comfort correction
 
