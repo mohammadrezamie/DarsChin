@@ -1,126 +1,126 @@
-# قرارداد اصلی توسعهٔ درس‌چین برای برنامه‌نویسان و عامل‌های هوش مصنوعی
+# DarsChin development contract for contributors and AI agents
 
-> **مرجع فارسی و دائمی عملیات توسعه.** قبل از برنامه‌ریزی یا تغییر کد این سند، [دستورالعمل عامل‌ها](../AGENTS.md)، [تصمیم‌های مالک](OWNER_DECISIONS_FA.md)، [استاندارد زبان فارسی](PERSIAN_DOCUMENTATION_STANDARD_FA.md) و [منشور امنیت](PERMANENT_SECURITY_POLICY_FA.md) را مطالعه کنید. تصمیم صریح تازهٔ مالک بر دستورهای تاریخی مقدم است و باید در GitHub ثبت شود.
+> Before planning or changing code, read this contract, the [agent instructions](../AGENTS.md), the [owner decision log](OWNER_DECISIONS_FA.md), the [historical Persian documentation standard](PERSIAN_DOCUMENTATION_STANDARD_FA.md), and the [standing security policy](PERMANENT_SECURITY_POLICY_FA.md). The latest explicit owner decision takes precedence over historical instructions and must be recorded in GitHub.
 
-## صفر. ثبت همیشگی تمام درخواست‌های مالک
+## 0. Keep a permanent record of owner decisions
 
-این الزام از ۲۵ اکتبر ۲۰۲۶ برقرار است: **هر دستور، گزارش ایراد، ایده، برنامهٔ توسعه، تغییر اولویت، محدودیت، پرسش باز و تصمیم جایگزین مالک باید در ریپو ثبت شود**؛ حتی اگر هنوز پیاده نشده باشد.
+Since October 25, 2026, every development instruction, bug report, idea, plan, priority change, constraint, open question, or replacement decision must be recorded in the repository, even if it has not been implemented.
 
-1. در `OWNER_DECISIONS_FA.md` یادداشت تاریخ‌دار با شناسهٔ پایدار، دامنه، اولویت، وضعیت اجرایی و آزمون و مرجع PR/Issue اضافه کنید.
-2. سند تخصصی محصول/معماری/امنیت/آزمون را نیز به‌روز کنید؛ سند تازه در `INDEX.md` فهرست شود. تصمیم منسوخ را حذف نکنید، بلکه با تصمیم جایگزین مرتبط کنید.
-3. تفاوت «روی شاخه نوشته شد»، «PR ایجاد شد»، «در main ادغام شد»، «تست شد» و «استقرار یافت» را دقیق گزارش کنید.
-4. اطلاعات دانشجوی واقعی، شماره/رمز شخصی، خروجی خصوصی یا Secret را برای مستندسازی وارد Git نکنید.
-5. هیچ عامل حق ندارد از حافظهٔ چت یا شاخهٔ ادغام‌نشده به‌جای فایل‌های مرجع و وضعیت واقعی GitHub نتیجه‌گیری قطعی کند.
+1. Add a dated entry to `OWNER_DECISIONS_FA.md` with a stable ID, scope, priority, implementation and test status, and related PRs or issues.
+2. Update the relevant product, architecture, security, or testing document. List new documents in `INDEX.md`. Link superseded decisions to their replacements rather than deleting them.
+3. Distinguish work on a branch, a PR, a merge to `main`, completed tests, and deployment.
+4. Never commit real student information, private phone numbers or credentials, private outputs, or secrets for documentation purposes.
+5. Do not treat chat memory or an unmerged branch as proof of what the governing files and current GitHub state say.
 
-**درخواست تازهٔ ۱ نوامبر ۲۰۲۶:** تمام متن‌های مستندات رسمی و توضیحات قابل خواندنِ ریپو باید فارسی باشند؛ پروژه هویت ایرانی و پیش‌فرض RTL خود را حفظ کند. دستورهای فنی و متن حقوقی `LICENSE` استثنا هستند و تغییر نمی‌کنند.
+**Language decision:** The November 1, 2026 instruction to write official repository materials in Persian (except technical commands and the legal text of `LICENSE`) was superseded on December 2 by the [English GitHub publication policy](GITHUB_PUBLICATION_LANGUAGE.md). The product stays Persian-first and RTL; the license text is unchanged.
 
-**اولویت تاریخی ثبت‌شده در ۲۵ اکتبر:** نیازسنجی واقعی و آزموده‌شدهٔ گروه برق علوم و تحقیقات، با پوشش چند ورودی، گزارش فردی محرمانه و تفکیک خوداظهاری فارغ‌التحصیلی. بازهٔ ۲ تا ۳ هفتهٔ اعلام‌شده در آن تاریخ یک **هدف برنامه‌ریزی** بود، نه وعدهٔ نصب و تأیید کیفیت.
+**Historical priority, October 25:** A verified demand survey for the Science and Research Branch electrical engineering department, covering multiple intake cohorts, confidential individual reports, and separately identified self-reported graduation status. The two-to-three-week estimate was a planning target, not a promise of deployment or acceptance.
 
-## یک. مأموریت و مرز محصول
+## 1. Product mission and boundaries
 
-درس‌چین سامانه‌ای امن، قابل نگهداری و کاربرپسند برای دانشجویان دانشگاه آزاد است تا صلاحیت اخذ درس را بفهمند، برنامه بسازند، گروه‌ها را مقایسه و اولویت‌بندی کنند، تداخل را بررسی و برای ثبت رسمی در سامانهٔ دانشگاه آماده شوند. مدیر مجاز دادهٔ چارت، شرایط دروس و تقاضای واقعی دانشجویان را اداره می‌کند.
+DarsChin helps Islamic Azad University students understand course eligibility, build a timetable, compare and prioritize sections, find conflicts, and prepare for official registration. Authorized administrators manage curricula, course conditions, and actual student demand.
 
-**محصول، اپلیکیشن وب است؛ افزونهٔ کروم فقط یکی از درگاه‌های جمع‌آوری دادهٔ آموزشیار است.** نیازسنجی ثبت‌نام رسمی نیست و پاسخ مثبت موتور برنامه‌ریز مجوز رسمی دانشگاه یا تضمین ارائهٔ درس محسوب نمی‌شود.
+The web app is the product. The Chrome extension is one path for importing data from the university system; the historical extension contract below concerns Amoozeshyar. A demand response is not official registration. A positive planner result is neither university authorization nor a promise that a course will run.
 
-پیش‌فرض تجربهٔ کاربر ایرانی باید **فارسی معیار، راست‌به‌چپ، موبایل‌محور، ساده و شفاف** باشد. پشتیبانی زبان دیگری اگر قبلاً تأیید شده است حذف نشود؛ ناوبری انگلیسی متناسب با چیدمان چپ‌به‌راست بماند.
+The default experience must be clear, simple, mobile-first, and RTL in standard Persian. Keep any previously approved additional languages and use LTR layout for English navigation.
 
-## دو. استقلال توسعه و مرز تأیید
+## 2. Development authority and approval boundaries
 
-مالک برای بررسی ایده و اصلاح **فنی، امنیت، دسترس‌پذیری، UX، آزمون و معماری** اختیار توسعهٔ منسجم داده است؛ بااین‌حال تغییر بدون مجوز در **مقررات آموزشی، معنای پیش‌نیاز/هم‌نیاز، استثنای مردودی، ترم آخر، حداقل واحد، آستانهٔ معدل، انتخاب گرایش یا هر معافیت خاص درس** ممنوع است.
+The owner authorizes coherent technical, security, accessibility, UX, testing, and architecture work. Do not change academic regulations, prerequisite or corequisite semantics, failure exceptions, final-term rules, minimum credits, GPA thresholds, track selection, or special course exemptions without approval.
 
-در برخورد با قانون آموزشی مبهم، رفتار معتبر موجود را بدون گسترش حفظ و ابهام را با شناسهٔ چارت، اثر و مستند رسمی ثبت کنید؛ برای تغییر معنا از مالک تأیید صریح بگیرید و کارهای مستقل دیگر را ادامه دهید. اصلاح امنیتِ دورزدن قانون یا رد دادهٔ نامعتبر، مجوز **اختراع قانون تازه** نیست.
+For an ambiguous academic rule, preserve the current valid behavior without expanding it. Record the curriculum identifier, impact, and official source. Obtain the owner's explicit approval before changing the meaning and continue independent work in the meantime. Preventing a bypass or rejecting invalid data does not authorize inventing a rule.
 
-### شرایط درس وابسته به چارت
+### Curriculum-specific course conditions
 
-طبق تصمیم‌های [OWN-022 و OWN-023](OWNER_DECISIONS_FA.md)، حداقل واحد گذرانده برای پروژه/کارآموزی و هر شرط ویژه باید به‌صورت دادهٔ **قابل ویرایش مدیر و مختص دانشگاه، واحد، مقطع، رشته، ورودی و نسخهٔ چارت** باشد؛ نه عدد ثابت یا حکم همگانی. هر درس ممکن است صفر، یک یا چند پیش‌نیاز/هم‌نیاز، شرط حداقل واحد و ترکیب AND/OR داشته باشد. بدون اطلاعات مصوب، هیچ مقدار واقعی را به‌صورت خودکار در چارت ننویسید.
+Under [OWN-022 and OWN-023](OWNER_DECISIONS_FA.md), minimum completed credits for projects or internships and any special condition must be administrator-editable and scoped to the university, campus, degree, major, intake cohort, and curriculum version. Do not hard-code universal values. A course may have zero or more prerequisites and corequisites, a minimum-credit requirement, and AND/OR combinations. Do not populate actual curricula automatically without approved data.
 
-قبل از پرسش دربارهٔ تفسیر آیین‌نامه، [پژوهش منابع مقررات](ACADEMIC_REGULATION_RESEARCH_FA.md) را با مرجع رسمی، تاریخ، نسخه و محدودهٔ ورودی بررسی کنید. هرجا سند قابل اعتبارسنجی نبود، نتیجه را «نیازمند تأیید» نشان دهید.
+Before asking how to interpret a regulation, check the [academic regulation research](ACADEMIC_REGULATION_RESEARCH_FA.md) for the official source, date, version, and applicable cohorts. Mark claims as requiring confirmation if the source cannot be validated.
 
-**تذکر قطعی معارف:** تا زمانی که مالک «چارت معارف دانشگاه آزاد برای کارشناسی پیوستهٔ غیرپزشکی»، استثناها و شیوهٔ چیدمان آن را توضیح و تأیید نکرده، هیچ قانون قطعی معارف به موتور افزوده نشود.
+Do not add binding Islamic Studies rules until the owner explains and approves the Islamic Azad University curriculum for continuous non-medical bachelor's degrees, its exceptions, and how to structure it.
 
-## سه. نیازمندی‌های علمی که باید از تصمیم‌های معتبر خوانده شوند
+## 3. Academic behavior must come from valid decisions
 
-- پیش‌نیاز در حالت عادی باید قبلاً گذرانده شده باشد؛ نمونهٔ «ریاضی ۲ پس از ریاضی ۱» نشان‌دهندهٔ رابطهٔ پیش‌نیازی است، نه هم‌نیازی.
-- هم‌نیاز واقعی می‌تواند با درس مقصد در یک نیمسال انتخاب شود یا قبلاً گذرانده شده باشد.
-- استثنای مردودی فقط در دامنهٔ قانون **مصوب و قابل اعمال** مجاز است؛ در صورت نیاز به اخذ هم‌زمان، هر دو درس باید در مجموعهٔ یک نیمسال دانشجو باشند.
-- اگر درس لازم نه گذرانده شده و نه در مجموعهٔ مجاز همان نیمسال آمده، درس وابسته باید با دلیل روشن مسدود شود.
-- صلاحیت به چارت فعال و یکتا، دانشگاه، واحد، مقطع، رشته، ورودی، گرایش واقعاً انتخاب‌شده و سوابق شخص بستگی دارد.
-- درس قبلاً گذرانده معمولاً دوباره قابل انتخاب نیست مگر استثنای صریح مصوب.
-- در دادهٔ تاریخی مقررات، ترم عادی ۱۲ تا ۲۰ واحد، احتمال سقف ۲۴ با معدل **ترم قبلی** بالای ۱۷ و ترم آخر ۲ تا ۲۴ مطرح شده‌اند؛ این اعداد تنها در چهارچوب تنظیمات مصوب و دامنهٔ معتبر قابل استفاده‌اند. معدل کل جایگزین معدل ترم قبل نیست.
-- درس خارج از سقف واحد تنها با ویژگی صریح `isExtraUnit` و تصمیم مصوب مدیر معتبر است؛ **از نام فارسی درس استثنا حدس نزنید**.
-- منطق تحصیلی در موتور واحد دامنه باقی بماند؛ فرانت‌اند، نیازسنجی و افزونه نباید نسخه‌های ناسازگار بسازند.
+- A prerequisite normally must already be passed. Mathematics 2 after Mathematics 1 illustrates a prerequisite, not a corequisite.
+- A true corequisite may be taken in the same term as the target course or may already have been passed.
+- A failure exception applies only within an approved, applicable rule. If concurrent enrollment is required, both courses must be in the student's same-term set.
+- If the required course has not been passed and is not in the permitted same-term set, block the dependent course and explain why.
+- Eligibility depends on the single active curriculum, university, campus, degree, major, intake cohort, actual selected track, and individual record.
+- A passed course is normally ineligible for selection again unless an explicit approved exception applies.
+- Historical regulations mention 12 to 20 credits in a regular term, a possible upper limit of 24 with a **prior-term** GPA above 17, and 2 to 24 credits in the final term. Use these figures only in approved configurations and applicable scopes. Cumulative GPA is not a substitute for prior-term GPA.
+- Excluding a course from the credit cap requires the explicit `isExtraUnit` flag and an approved administrator decision. Do not infer an exception from a Persian course name.
+- Keep academic rules in one domain engine rather than maintaining inconsistent versions in the frontend, surveys, and extension.
 
-اگر کد موجود با الزام قطعیِ مستند مغایر است، ابتدا تست رگرسیون یا گزارش مستند بنویسید؛ اصلاح را بدون افزودن تفسیر تازه انجام دهید.
+If the implementation contradicts a documented binding rule, first add a regression test or document the discrepancy. Fix it without adding a new interpretation.
 
-## چهار. بخش‌های اصلی محصول
+## 4. Product areas
 
-### محیط دانشجو
+### Student workspace
 
-پرونده و تاریخچهٔ درسی؛ ارائه‌های قابل انتخاب یا مسدود با توضیح؛ صف فشردهٔ اولویت‌ها و کپی **فقط کد همان درس**؛ گروه اصلی و جایگزین‌ها؛ جدول پیوستهٔ هفتگی؛ تشخیص دقیقه‌ای تداخل کلاس و امتحان؛ محاسبهٔ مجدد پس از تغییر سابقه یا گروه‌ها؛ راهنمای مرحله‌به‌مرحله و UX مناسب موبایل.
+Maintain profiles and academic history; explain which sections are available or blocked; provide a compact priority queue that copies only the code for the intended course; distinguish primary and fallback sections; show a continuous weekly timetable; detect class and exam conflicts to the minute; recalculate after academic history or section changes; and offer a guided, mobile-friendly experience.
 
-### نیازسنجی
+### Demand surveys
 
-مدیر دارای حوزهٔ مجاز برای نیمسال و یک، چند یا همهٔ ورودی‌های مجاز فرم می‌سازد؛ دانشجوی هر ورودی فقط محتوای سازگار با چارت خودش را می‌بیند. درخواست کامل با قواعد موجود در سرور بررسی می‌شود و پیش‌نیازهای نیازمند انتخاب هم‌زمان در **کل مجموعه** اعتبارسنجی می‌شوند. هر فرد یک پاسخ فعلی در هر فرم دارد و ویرایش آن نسخهٔ قبلی را جایگزین می‌کند. تاریخچه، گزارش تجمیعی و در صورت مجوز صریح، گزارش فردی قابل مشاهده است؛ دادهٔ شخصی نباید برای مدیر نامرتبط افشا شود.
+An authorized administrator can publish a term's form to one, multiple, or all permitted intake cohorts. Each student sees only content applicable to their own curriculum. Validate the entire submission on the server under existing rules, including concurrent prerequisites across the full selected set. Each person has one current response per form; editing replaces the previous current response. Preserve history and aggregate reporting; permit identifiable reports only with explicit authorization and do not expose personal data to an out-of-scope administrator.
 
-**نیازسنجی مساوی ثبت رسمی درس یا تعهد ارائه نیست.**
+Demand responses are neither official registration nor a commitment to offer courses.
 
-### مدیریت
+### Administration
 
-مدیریت دروس، چارت‌ها، ورودی‌ها و گرایش‌ها، پیش‌نیاز، گروه‌های ارائه، کاربران، نقش و پیکربندی مجاز؛ اعتبارسنجی سمت سرور، حداقل دسترسی، ممیزی و جلوگیری از نمایش امکانات مدیر برای دانشجو.
+Manage courses, curricula, cohorts, tracks, prerequisites, sections, users, roles, and permitted configuration. Validate on the server, apply least privilege and auditing, and do not show administrator tools to students.
 
-### ورود و همگام‌سازی
+### Import and synchronization
 
-درگاه‌های ورودی مستقل با بررسی منبع، مالک، نیمسال، ساختار داده و ترتیب بخش‌ها؛ نرمال‌سازی، حذف تکرار، بازپخش امن، حفظ سوابق و عدم غیرفعال‌سازی اطلاعات فعال در شکست. دادهٔ افزونه فقط وارد صف بررسی مدیر شود. تا وقتی نمونهٔ DOM واقعی آموزشیار موجود نیست، توسعه‌دهنده حق ندارد آن را حدس بزند یا تغییرات بدون آزمون زنده را معتبر اعلام کند.
+Keep input gateways independent and validate source, owner, term, structure, and section order. Normalize, deduplicate, replay safely, preserve history, and do not deactivate active records after a failed import. Route extension imports only to the administrator review queue. Do not guess the live Amoozeshyar DOM, or describe integration changes as verified without live testing, while an authentic DOM sample is unavailable.
 
-## پنج. معماری پیشنهادی
+## 5. Architecture
 
-React/Vite برای UI، Express برای API و مجوز، موتور مستقل برای صلاحیت/تداخل/پیشنهاد، درگاه منبع، اعتبارسنجی/تطبیق و ذخیره‌سازی سوابق کاربر/داده/ممیزی. قوانین دامنه در UI یا افزونه تکرار نشوند. قابلیت موجود بدون تصمیم مستند و تست حذف نشود. [معماری](ARCHITECTURE.md).
+Use React/Vite for UI, Express for API and authorization, and an independent eligibility, conflict and recommendation engine, with separate input gateways, validation/reconciliation, and storage of user, data and audit records. Do not duplicate domain rules in the UI or extension. Do not remove capabilities without a documented decision and tests. See [architecture](ARCHITECTURE.md).
 
-## شش. الزامات امنیت و حریم خصوصی
+## 6. Security and privacy requirements
 
-- هیچ رمز، توکن، هش، کلید بازیابی، اطلاعات دانشجو یا فایل تولید حاوی Secret در Git، صفحات عمومی، پاسخ API یا لاگ منتشر نشود.
-- مجوز و مالکیت رکورد برای **هر مسیر محافظت‌شده** سمت سرور بررسی شود؛ دسترسی افقی (IDOR) و ارتقای نقش از دادهٔ کلاینت ممنوع است.
-- شناسه، حجم/تعداد درخواست، فایل واردشده و Snapshot محدود و اعتبارسنجی شوند.
-- خطای ذخیره، ممیزی و احراز هویت باید امن و قابل بازگشت باشد؛ جزئیات داخلی در پاسخ عمومی لو نروند.
-- حساب نمایشی و Seed واقعی از هم جدا باشند؛ تنظیمات Production ناقص باید امن و بسته شکست بخورند.
-- مخزن عمومی دسترسی به سرور شخصی مالک یا دادهٔ واقعی ایجاد نمی‌کند.
-- [چک‌لیست امنیتی شخصی مالک](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) تا تأیید واقعی مراحل باز می‌ماند.
+- Do not expose credentials, tokens, hashes, recovery keys, student information, or production secrets in Git, public pages, API responses, or logs.
+- Check authorization and record ownership on the server for every protected route. Client-supplied data must not grant horizontal access or elevate privileges.
+- Bound and validate identifiers, request size/count, imported files, and snapshots.
+- Storage, audit, and authentication failures must fail safely and remain recoverable. Do not leak internal details in public responses.
+- Keep demo accounts and production seeds separate; incomplete production configuration must fail closed.
+- The public repository does not grant access to the owner's server or real data.
+- The [owner security checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) stays open until actual verification.
 
 ## Mandatory batch cadence (December 10, 2026)
 
 Follow OWN-BATCH-DEVELOPMENT-20261210 in the [owner decision log](OWNER_DECISIONS_FA.md#own-batch-development-20261210-cohesive-development-batches) and the [development guide](DEVELOPMENT.md#cohesive-development-batches). For every normal continuation, select a substantial coherent milestone and complete related implementation, integration, regression tests and documentation before publishing the candidate for the comprehensive quality cycle. Avoid micro-PRs and full CI after each trivial edit; use necessary targeted checks during implementation, then run the relevant full gates in parallel. Group related corrections before retesting. Record justified exceptions for urgent security, data integrity, release-blocking defects or CI repair. Do not inflate scope artificially or compromise reviewability, security, academic approvals, exact-head tests or deployment boundaries.
 
-The historical workflow below applies per coherent batch, not per minor edit. Its Persian PR-authoring instruction is superseded by the December 2 English publication policy. All existing quality and authorization requirements remain binding.
+## 7. Required change workflow
 
-## هفت. گردش کار لازم برای هر تغییر
+Apply this workflow to a coherent batch, not each minor edit.
 
-1. SHA `main`، PRهای باز، وضعیت مسئله، کد، آزمون‌ها و اسناد مربوطه را بررسی کنید.
-2. دادهٔ مشاهده‌شده و حدس/گزارش قدیمی را از هم جدا کنید.
-3. یک تغییر منسجم و قابل سنجش طراحی کنید و مرز تأیید مقررات را مشخص کنید.
-4. شاخهٔ مستقل کوتاه‌عمر بسازید؛ مستقیم روی `main` کار نکنید.
-5. آزمون هدفمند، سپس `bun run verify` و برای تغییرات مناسب `smoke:api` اجرا کنید.
-6. Diff را از حیث دادهٔ خصوصی، رگرسیون، فایل اتفاقی، رفتار حذف‌شده و عملکرد موبایل/دسکتاپ مرور کنید.
-7. PR و توضیحات آن را **به فارسی** ثبت کنید؛ نتیجهٔ واقعی با SHA دقیق، محدودیت‌ها و فایل‌ها را اعلام کنید.
-8. پس از گیت سبز و مجوز مالک، ادغام کنید و `main` را دوباره با CI/آزمون معتبر تأیید کنید. هیچ‌وقت موفقیت یا استقرار ندیده را ادعا نکنید.
+1. Check the current `main` SHA, open PRs, issue state, code, tests, and related documents.
+2. Distinguish observations from assumptions and historical reports.
+3. Design a coherent, measurable change and identify where academic approval is required.
+4. Use a short-lived independent branch; do not work directly on `main`.
+5. Run targeted tests, then `bun run verify`, and `smoke:api` for relevant changes.
+6. Review the diff for private data, regressions, accidental files, removed behavior, and mobile/desktop behavior.
+7. Write PRs and their descriptions in English. Report actual results for the tested SHA, limitations, and changed files.
+8. Merge after green gates and owner authorization; verify `main` again with CI or appropriate tests. Do not claim unobserved success or deployment.
 
-## هشت. آزمون‌های ضروری
+## 8. Required testing
 
-احراز هویت، نقش و نشست، منع دسترسی کاربر دیگر، قواعد مثبت/منفی پیش‌نیاز و هم‌نیاز و استثناهای تصویب‌شده، ارزیابی کل مجموعهٔ دروس، محدودهٔ چارت/گرایش/ورودی، محدودیت سقف، تداخل کلاس/امتحان و شناسهٔ گروه، هویت کار واردسازی، ترتیب و تکرار Snapshot، آزمون شکست دیسک و Restart، محرمانگی گزارش نیازسنجی، ساخت و افزونه.
+Cover authentication, roles and sessions, cross-user access denials, positive/negative prerequisites and corequisites, approved exceptions, whole-course-set evaluation, curriculum/track/intake scope, credit caps, minute-level class and exam conflicts, group identifiers, import identity, snapshot ordering and duplicates, disk failures and restarts, demand-report confidentiality, builds, and the extension.
 
-**دادهٔ نمونه ثابت نمی‌کند آموزشیار زنده هم سازگار است.** تست‌ها باید از دیتابیس و اعتبارنامهٔ ساختگی مجزا استفاده کنند.
+Sample data does not prove that live Amoozeshyar is compatible. Isolate synthetic credentials and databases from real ones.
 
-## نه. انضباط نگهداری مخزن و انتشار
+## 9. Repository and release discipline
 
-`main` مرجع پایدار است. وابستگی بدون نیاز موجه، بررسی سازگاری و آزمون ارتقا نیابد. فایل‌های مشابه، داده، مهاجرت و خروجی ZIP بدون ردیابی مبنا حذف نشوند. وضعیت «پیاده شده»، «تست شده»، «روی محیط آزمایشی» و «در تولید» همیشه جدا ثبت شود. رنگ سبز گیت یا HTTP ۲۰۰ دلیل قطعی سلامت تمام سامانه نیست. فارسی‌نویسی و قابلیت دسترسی داخل ایران الزامی هستند.
+`main` is the accepted source. Do not upgrade dependencies without a justified need, compatibility review, and testing. Do not remove similar-looking files, data, migrations, or ZIP outputs without tracing their origin. Report implementation, testing, preview, and production separately. Green checks or HTTP 200 do not establish end-to-end health. Preserve Persian product usability and accessibility in Iran while using English for GitHub publication.
 
-## ده. اولویت‌های تاریخی و نیازهای فعلی
+## 10. Historical priorities and current work
 
-در گزارش قدیمی: رفع ورود نقش‌محور، پایدارسازی تاریخچهٔ Sync، سخت‌سازی OTP، توسعهٔ نیازسنجی، بررسی افزونه و UI، سپس استقرار و امنیت مطرح بودند. بخش‌هایی از آن‌ها در PRهای بعدی تکمیل شده‌اند؛ **وضعیت تاریخیِ «تست‌نشده» را به امروز تعمیم ندهید**. قبل از برنامه‌ریزی جدید آخرین PR/CI و اسناد تصمیم مالک را بررسی کنید.
+Earlier reports prioritized fixing role-based login, stabilizing synchronization history, hardening OTP, developing demand surveys, reviewing the extension and UI, then addressing deployment and security. Later PRs completed portions of that list. Check the latest PRs, CI, and owner decisions before assuming historical untested status is still current.
 
-اولویت‌گذاری همواره بر پایهٔ ریسک امنیتی فعال، درستی انتخاب واحد، مسیر تا فارغ‌التحصیلی، نیازسنجیِ قابل استفاده، UX موبایل ایرانی، پایداری داده و آزمون واقعی انجام شود.
+Prioritize active security risk, correct course selection, the path to graduation, a usable demand survey, the Iranian mobile experience, data reliability, and real tests.
 
-## یازده. معیار پایان کار
+## 11. Definition of done
 
-در پایان هر نوبت باید محدودهٔ تغییر، تأیید یا عدم تغییر مقررات، مجوز سمت سرور، تست‌های مثبت و منفی، مرور امنیت/حریم خصوصی، نتیجهٔ واقعی اجرای تست، سند فارسی، لینک PR/کامیت، خطرات باز و وضعیت استقرار مشخص باشند.
+Record the change scope, whether academic rules changed and were approved, server authorization, positive and negative tests, security/privacy review, actual test results, English documentation, PR/commit references, remaining risks, and deployment status.
 
-**دستور ادامه:** کار فنی مؤثر را بر حسب اولویت ادامه دهید؛ صرفاً برنامه‌ریزی یا مستندسازی را جای توسعهٔ قابل مشاهده نگذارید. هرجا تصمیم دانشگاهی نیاز به تأیید دارد، آن بخش را جدا و کار مستقل امن را پیش ببرید.
+Continue technical work by priority; do not substitute planning or documentation for visible progress. When an academic decision requires approval, separate that question and continue independent safe work.
