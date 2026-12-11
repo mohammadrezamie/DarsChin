@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { createRequestEpoch } from '../utils/request-epoch';
 import { demandSurveyIdFromSearch, demandSurveyPath } from '../utils/demand-survey-link';
 import { matchesDemandDraftFields, matchesNewStandaloneDraft, type StandaloneDemandDraft } from '../domain/demand-draft-receipt';
-import { demandDraftWindowPatch, demandLocalMinute } from '../utils/demand-draft-window';
+import { demandCreateWindow, demandDraftWindowPatch, demandLocalMinute } from '../utils/demand-draft-window';
 import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-context';
 import { demandResponseReceiptMatches, hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
 import { parseDemandQuestions, validateDemandAnswers, visibleDemandQuestions } from '../domain/demand-form';
@@ -648,11 +648,9 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     }
     const parsedQuestions=parseDemandQuestions(newQuestions);
     if(!parsedQuestions.ok){setError(parsedQuestions.error||'سؤال‌های فرم نامعتبرند.');return;}
-    const start=newStartsAt?new Date(newStartsAt):null;
-    const end=newEndsAt?new Date(newEndsAt):null;
-    if((start&&!Number.isFinite(start.getTime()))||(end&&!Number.isFinite(end.getTime()))||
-      (start&&end&&end<=start)){
-      setError('زمان شروع و پایان پاسخ‌دهی معتبر نیست؛ پایان باید پس از شروع باشد.');return;
+    const responseWindow=demandCreateWindow({startsAt:newStartsAt,endsAt:newEndsAt});
+    if(!responseWindow){
+      setError('زمان شروع یا پایان معتبر نیست. اگر ساعت تکرار شده یا وجود ندارد، دقیقهٔ دیگری انتخاب کن. پایان باید پس از شروع باشد.');return;
     }
     let minimums:Record<string,number>;
     try {minimums=demandCourseThresholds(newCourseIds,thresholdByCourse,threshold);}
@@ -664,7 +662,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
       curriculumId:curriculum.id,entryYearIds:[curriculum.entryYearId],
       trackIds:newTrack?[newTrack]:[],courseIds:[...newCourseIds],
       recommendedMinimumByCourse:minimums,questions:parsedQuestions.questions,
-      startsAt:start?.toISOString(),endsAt:end?.toISOString(),
+      ...responseWindow,
     };
     const knownIds=new Set(surveys.map(item=>item.id));
     const unconfirmed=()=>{
@@ -747,7 +745,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     const checked=parseDemandQuestions(editQuestions);
     if(!checked.ok){setError(checked.error||'سؤال‌ها معتبر نیستند.');return;}
     const windowPatch=demandDraftWindowPatch(survey,initialEditWindow.current,{startsAt:editStartsAt,endsAt:editEndsAt});
-    if(!windowPatch){setError('زمان‌بندی فرم معتبر نیست.');return;}
+    if(!windowPatch){setError('زمان‌بندی فرم معتبر نیست. اگر ساعت تکرار شده یا وجود ندارد، دقیقهٔ دیگری انتخاب کن.');return;}
     const draftId=survey.id;
     const patch={
       title:editTitle.trim(),description:editDescription.trim(),targetTermId:editTerm,

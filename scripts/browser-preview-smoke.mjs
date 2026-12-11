@@ -836,6 +836,11 @@ try{
   const startingPlan=await readDemoPlan()??{wishlist:[],selected:['off-math2','off-physics']};
   assert(Array.isArray(startingPlan.selected));
   assert.equal(await removeCircuits.count(),0,'The new demo choice must start unsaved');
+  const discoveryFilters=wishlist.getByRole('group',{name:'فیلتر وضعیت درس‌ها'});
+  await discoveryFilters.getByRole('button',{name:/^بدون ارائه در داده‌ها/}).click();
+  assert.equal(await discoveryFilters.getByRole('button',{name:/^بدون ارائه در داده‌ها/}).getAttribute('aria-pressed'),'true');
+  await discoveryFilters.getByRole('button',{name:/^همه/}).click();
+  assert.deepEqual(await readDemoPlan()??startingPlan,startingPlan,'Filtering is read-only');
   await wishlistSearch.fill('  مدارهاي  الكتريكي  ١  ');
   assert.equal(await addCircuits.count(),1,'Wishlist must match the equivalent Persian spelling');
   await wishlistSearch.fill('demo-۱۰۲');

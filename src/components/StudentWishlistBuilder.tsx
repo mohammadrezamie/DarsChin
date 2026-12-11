@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
-import { catalogSearchKey } from '../utils/catalog-search';
+import { discoverCourses, matchesDiscoveryFilter, candidateCreditSummary, type CourseDiscoveryFilter } from '../domain/student-course-discovery';
 import type { CourseEligibilityResult, CourseRecommendation } from '../types';
-import { canPrioritizeOffering } from '../domain/student-flow-stage';
 
 interface BasketCourse {
   id: string;
@@ -53,11 +52,14 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const [saveError, setSaveError] = useState('');
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
+  const [filter,setFilter] = useState<CourseDiscoveryFilter>('all');
+  const pendingSave = useRef(false);
   useEffect(() => {
     let active = true;
     setCatalogResult(null);
     if (!curriculumId) return;
-    void apiRequest<unknown>('/api/student/wishlist/catalog')
+    const controller = new AbortController();
+    void apiRequest<unknown>('/api/student/wishlist/catalog',{signal:controller.signal})
       .then(response => {
         if (!active) return;
         if (response.success) {
@@ -72,7 +74,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
       .catch(() => {
         if (active) setCatalogResult({ chartId: curriculumId, error: 'اتصال برای دریافت درس‌های چارت برقرار نشد.' });
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [curriculumId, catalogAttempt]);
 
   const retryCatalog = () => {
@@ -86,25 +88,24 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const error = !curriculumId ? 'ابتدا پرونده و چارت تحصیلی خود را تکمیل کن.' : currentCatalog?.error;
 
   const byId = useMemo(() => new Map(catalog.map(c => [c.id, c])), [catalog]);
-  const offered = useMemo(() => new Set(evaluations.map(e => e.courseId)), [evaluations]);
-  const evaluationsByCourse=useMemo(()=>{const map=new Map<string,CourseEligibilityResult[]>();for(const row of evaluations){const list=map.get(row.courseId)||[];list.push(row);map.set(row.courseId,list);}return map;},[evaluations]);
-  const recByCourse = useMemo(() => new Map(recommendations.map(r => [r.courseId, r])), [recommendations]);
   const selected = wishlistCourseIds.map(id => byId.get(id)).filter((c): c is BasketCourse => !!c);
   const outdatedIds = currentCatalog?.courses ? wishlistCourseIds.filter(id => !byId.has(id)) : [];
   const editsDisabled = locked || saving || !currentCatalog?.courses || outdatedIds.length > 0;
-  const totalUnits = selected.reduce((n, c) => n + c.units, 0);
-  const searchKeys = useMemo(() => new Map(catalog.map(course => [
-    course.id, [catalogSearchKey(course.name), catalogSearchKey(course.code)],
-  ])), [catalog]);
-  const normalized = catalogSearchKey(search);
-  const available = catalog.filter(c => !wishlistCourseIds.includes(c.id) &&
-    (!normalized || searchKeys.get(c.id)?.some(key => key.includes(normalized))))
-    .sort((a, b) => (recByCourse.get(b.id)?.score ?? 0) - (recByCourse.get(a.id)?.score ?? 0) ||
-      Number(a.suggestedSemester || 99) - Number(b.suggestedSemester || 99) ||
-      a.name.localeCompare(b.name, 'fa'));
+  const credit = candidateCreditSummary(currentCatalog?.courses ?? null,wishlistCourseIds,academicMaxUnits);
+  const discovered = useMemo(()=>discoverCourses(catalog,wishlistCourseIds,evaluations,recommendations,search),
+    [catalog,wishlistCourseIds,evaluations,recommendations,search]);
+  const filters: {id:CourseDiscoveryFilter;label:string}[] = [
+    {id:'all',label:'همه'},
+    {id:'recommended',label:'دارای پیشنهاد'},
+    {id:'selectable',label:'گروه قابل انتخاب'},
+    {id:'unconfirmed',label:'بدون گروه تأییدشده'},
+    {id:'not-offered',label:'بدون ارائه در داده‌ها'},
+  ];
+  const available = discovered.filter(row=>matchesDiscoveryFilter(row,filter));
 
   const mutate = async (ids: string[]) => {
-    if (locked || saving || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
+    if (locked || saving || pendingSave.current || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
+    pendingSave.current = true;
     setSaveError('');
     setSaving(true);
     onSavingChange?.(true);
@@ -114,6 +115,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
     } catch {
       setSaveError('ارتباط هنگام ذخیرهٔ درس‌ها برقرار نشد؛ دوباره تلاش کن.');
     } finally {
+      pendingSave.current = false;
       setSaving(false);
       onSavingChange?.(false);
     }
@@ -135,13 +137,16 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
           {currentCatalog?.courses ? <>
             <span>{selected.length.toLocaleString('fa-IR')} {courseFirst ? 'درس انتخاب‌شده' : 'درس علاقه‌مندی'}</span>
             <span aria-hidden="true">·</span>
-            <span>{totalUnits.toLocaleString('fa-IR')} واحد پیشنهادی، غیرالزام‌آور</span>
-            {courseFirst&&<span>سقف این ترم: {typeof academicMaxUnits==='number'?academicMaxUnits.toLocaleString('fa-IR')+' واحد':'هنوز مشخص نیست'}</span>}
+            <span>{credit.units===null?'جمع واحدها نامشخص است':credit.units.toLocaleString('fa-IR')+' واحد پیشنهادی، غیرالزام‌آور'}</span>
+            {courseFirst&&<span>سقف این ترم: {credit.limit===null?'هنوز مشخص نیست':credit.limit.toLocaleString('fa-IR')+' واحد'}</span>}
           </> : <>
             <span>{wishlistCourseIds.length.toLocaleString('fa-IR')} درس ذخیره‌شده</span>
             <span>جزئیات واحدها پس از دریافت چارت مشخص می‌شود.</span>
           </>}
         </div>
+        {courseFirst && credit.delta!==null && <p role="status" className={`mt-3 rounded-xl border p-3 text-xs leading-6 ${credit.delta<0?'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200':'border-emerald-200 bg-white/70 text-emerald-950 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-100'}`}>
+          {credit.delta<0?Math.abs(credit.delta).toLocaleString('fa-IR')+' واحد بیشتر از سقف فعلی در فهرست بررسی داری.':credit.delta.toLocaleString('fa-IR')+' واحد فاصله تا سقف فعلی در فهرست بررسی.'} این مقایسه فقط برای درس‌های پیشنهادی است؛ مجوز اخذ یا برنامه ثبت‌شده نیست.
+        </p>}
       </header>
 
       {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs dark:border-rose-900 dark:bg-rose-950/30">{saveError}</p>}
@@ -174,28 +179,35 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
             <input value={search} onChange={e => setSearch(e.target.value)} aria-label="جست‌وجوی درس برای سبد"
               placeholder="جست‌وجوی نام یا کد درس" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
           </label>
-          <div className="max-h-[28rem] space-y-2 overflow-y-auto">
-            {available.map(c => {
-              const rec = recByCourse.get(c.id);
-              const groups=evaluationsByCourse.get(c.id)||[];
-              const selectable=groups.some(canPrioritizeOffering);
+          {currentCatalog?.courses && <>
+            <div role="group" aria-label="فیلتر وضعیت درس‌ها" className="mb-2 flex flex-wrap gap-1.5">
+              {filters.map(item=><button key={item.id} type="button" aria-pressed={filter===item.id} onClick={()=>setFilter(item.id)}
+                className={`min-h-11 rounded-xl border px-2.5 text-xs font-bold focus-visible:ring-2 ${filter===item.id?'border-teal-700 bg-teal-700 text-white dark:bg-teal-400 dark:text-slate-950':'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
+                {item.label} ({discovered.filter(row=>matchesDiscoveryFilter(row,item.id)).length.toLocaleString('fa-IR')})
+              </button>)}
+            </div>
+            <p role="status" className="mb-2 text-xs text-slate-600 dark:text-slate-300">{available.length.toLocaleString('fa-IR')} درس در نتیجه جست‌وجو و فیلتر</p>
+          </>}
+          <div className="space-y-2 lg:max-h-[32rem] lg:overflow-y-auto">
+            {available.map(({course:c,recommendation:rec,groups,availability}) => {
+              const selectable=availability==='selectable';
               const reason=groups.find(g=>g.primaryReason)?.primaryReason;
               return <div key={c.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-100 p-2.5 dark:border-slate-800">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-bold" title={c.name}>{c.name}</div>
+                  <div className="break-words text-sm font-bold" title={c.name}>{c.name}</div>
                   <div className="text-[11px] leading-6 text-slate-500 dark:text-slate-400">
                     {c.units.toLocaleString('fa-IR')} واحد · {c.code}
                     {rec ? ' · اهمیت پیشنهادی: ' + ({ HIGH: 'زیاد', MEDIUM: 'متوسط', LOW: 'کم' }[rec.priority] || 'نامشخص') : ''}
-                    {!offered.has(c.id) ? ' · گروه ارائه‌شده یافت نشد' : ''}
+                    {availability==='not-offered' ? ' · گروه ارائه‌شده یافت نشد' : ''}
                   </div>
-                  {courseFirst&&<div className="text-[11px] leading-5"><p className={selectable?'text-emerald-700 dark:text-emerald-300':'text-amber-800 dark:text-amber-200'}>{selectable?'گروه قابل انتخاب دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده'+(reason?'؛ '+reason:''):'وضعیت اخذ نامشخص؛ گروه ارائه‌شده یافت نشد'}</p>{rec?.reasons?.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}</div>}
+                  {<div className="text-xs leading-6"><p className={selectable?'text-emerald-700 dark:text-emerald-300':'text-amber-800 dark:text-amber-200'}>{selectable?'گروه قابل انتخاب دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده'+(reason?'؛ '+reason:''):'وضعیت اخذ نامشخص؛ گروه ارائه‌شده یافت نشد'}</p>{rec && rec.reasons.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}</div>}
                 </div>
                 <button type="button" disabled={editsDisabled} onClick={() => void mutate([...wishlistCourseIds, c.id])}
                   aria-label={'افزودن ' + c.name + ' به سبد'}
                   className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"><Plus className="h-5 w-5" aria-hidden="true" /></button>
               </div>;
             })}
-            {currentCatalog?.courses && !available.length && <p className="p-4 text-xs text-slate-500">درسی با این نام پیدا نشد یا همه به سبد افزوده شده‌اند.</p>}
+            {currentCatalog?.courses && !available.length && <p className="p-4 text-xs text-slate-500">درسی با جست‌وجو و فیلتر فعلی پیدا نشد یا همه به سبد افزوده شده‌اند.</p>}
           </div>
         </div>
         <div className="min-w-0 rounded-2xl border border-emerald-200 bg-white p-3 dark:border-emerald-950 dark:bg-slate-900">
@@ -222,7 +234,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
                   className="grid min-h-11 min-w-9 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950/40"><Trash2 size={17} /></button>
               </div>
             ))}
-            {currentCatalog?.courses && !selected.length && <p className="p-4 text-xs leading-7 text-slate-500">هنوز درسی اضافه نکرده‌ای. از فهرست کناری شروع کن؛ این کار هیچ درسی را در آموزشیار ثبت نمی‌کند.</p>}
+            {currentCatalog?.courses && !selected.length && <p className="p-4 text-xs leading-7 text-slate-500">هنوز درسی اضافه نکرده‌ای. از فهرست درس‌ها شروع کن؛ این کار هیچ درسی را در سامانه معیار ثبت نمی‌کند.</p>}
           </div>
         </div>
       </div>
