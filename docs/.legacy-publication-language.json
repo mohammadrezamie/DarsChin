@@ -3,9 +3,7 @@
   "persianDocuments": [
     "AGENTS.md",
     "deploy/README.md",
-    "deploy/STAGING_AND_PRODUCTION_FA.md",
     "docs/CAPTCHA_PRODUCTION_ACCEPTANCE_FA.md",
-    "docs/DURABLE_DATABASE_GATE_FA.md",
     "docs/INDEX.md",
     "docs/MASTER_PROMPT.md",
     "docs/OWNER_DECISIONS_FA.md",

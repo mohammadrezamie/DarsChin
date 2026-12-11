@@ -1,51 +1,50 @@
-# دو محیط مستقل برای درس‌چین — آزمایشی / اصلی
+# Independent DarsChin staging and production environments
 
-**طرح ۲۰۲۶/۱۰/۲۶** · وضعیت: کد و نمونهٔ محیط‌ها در مخزن، **بدون نصب روی VPS یا انتشار production**.
+**Design record: October 26, 2026.** Code and sample environment files were present in the repository; this record did not install anything on the VPS or publish a production release.
 
-این طرح پس از مطالعهٔ **فقط‌خواندنی** `mohammadrezamie/tnacompany` و روش‌های `inplace-deploy.sh`، `release-deploy.sh`، `smoke-check.sh` و `DEPLOY_CONTRACT.md` آن ساخته شد. از Dry-run پیش‌فرض، SHA مشخص، بکاپ، جداسازی دادهٔ پایدار، تست سلامت و مفهوم rollback استفاده می‌کنیم؛ اسکریپت‌های Laravel/PHP/MariaDB را مستقیماً به Node/Express و JSON کپی نمی‌کنیم. **هیچ فایلی در مخزن تکین نوشته نشده است.**
+The design followed a **read-only** review of `mohammadrezamie/tnacompany` and its `inplace-deploy.sh`, `release-deploy.sh`, `smoke-check.sh`, and `DEPLOY_CONTRACT.md`. It adapts the dry-run default, exact commit SHA, backups, persistent-data isolation, health checks, and rollback principles. It does not copy Laravel/PHP/MariaDB scripts directly into a Node/Express and JSON installation. **No TakinTech repository files were written.**
 
-## محیط‌ها
+## Environments
 
-| مورد | staging (آزمایشی) | production (اصلی) |
+| Setting | Staging | Production |
 | --- | --- | --- |
-| داده‌ها | فقط ساختگی و پاک‌شدنی | فقط بعد از تأیید رسمی راه‌اندازی |
-| سرویس | `darschyn-staging.service` | `darschyn.service` |
-| گوش‌دادن | `127.0.0.1:3002` | `127.0.0.1:3001` |
-| Release | `/opt/darschyn-staging/releases` | `/opt/darschyn/releases` |
+| Data | Disposable synthetic data only | Real data only after launch approval |
+| Service | `darschyn-staging.service` | `darschyn.service` |
+| Listen address | `127.0.0.1:3002` | `127.0.0.1:3001` |
+| Releases | `/opt/darschyn-staging/releases` | `/opt/darschyn/releases` |
 | Symlink | `/opt/darschyn-staging/current` | `/opt/darschyn/current` |
-| دیتا | `/var/lib/darschyn-staging` | `/var/lib/darschyn` |
-| Env مستقل | `/etc/darschyn/staging.env` | `/etc/darschyn/darschyn.env` |
+| Data directory | `/var/lib/darschyn-staging` | `/var/lib/darschyn` |
+| Environment file | `/etc/darschyn/staging.env` | `/etc/darschyn/darschyn.env` |
 
-فایل پیکربندی مرجع `deploy/targets.json`، نمونهٔ systemd در `deploy/darschyn-staging.service.example` و قالب متغیرها در `deploy/.env.staging.example` هستند. کاربر لینوکس staging باید جدا از production باشد. در staging مقدار `NODE_ENV=production` عمداً فعال است تا محافظ‌های production آزموده شوند، **ولی دیتا و همهٔ credentialها جدا باشند**. پیش از راه‌اندازی روی VPS اشتراکی کم‌حافظه، اندازهٔ منابع و پورت‌ها باید جداگانه توسط اپراتور تأیید شوند. سرویس Node مستقیم به اینترنت باز نمی‌شود.
+The reference configuration is `deploy/targets.json`. The sample staging unit and environment are `deploy/darschyn-staging.service.example` and `deploy/.env.staging.example`. Use a separate Linux account for staging. Staging deliberately uses `NODE_ENV=production` to test production safeguards, **while keeping data and all credentials separate**. Before setup on a shared VPS with limited memory, an operator must verify resource limits and ports. Do not expose the Node service directly to the internet.
 
-## فرمان‌ها، مستقل از GitHub Actions
+## Commands independent of GitHub Actions
 
 ```bash
 bun run qa:full
 FULL_SHA=$(git rev-parse HEAD)
-# صرفاً طرح / Dry-run، بدون اجرای درخواست شبکه و بدون تغییر سرور
+# Dry run only: no network request and no server changes.
 bun run deploy:gate --target staging --sha "$FULL_SHA"
-# فقط پس از نصب دستی و مجازِ staging، GETهای read-only روی همان ماشین
+# Read-only GETs on the same host, only after an authorized manual staging install.
 bun run deploy:gate --target staging --sha "$FULL_SHA" --check
-# بعد از استقرار دستیِ production، پیش از اعلام موفقیت همان SHA را
-# نخست روی staging و سپس روی production کنترل می‌کند
+# After manual production deployment, verify the same SHA on staging and then production.
 bun run deploy:gate --target production --sha "$FULL_SHA" --check
 ```
 
-`deploy:gate` **ابزار دیپلوی نیست**. بدون `--check` فقط مسیرها، SHA و حالت Dry-run را گزارش می‌کند و گزینهٔ `--apply` ندارد. با `--check` تنها درخواست GET به `127.0.0.1` می‌زند و در چند نوبت همزمانی نسخه، JSON health و JSON 404 برای مسیر ناشناختهٔ API را بررسی می‌کند. اگر staging قطع باشد، SHA متفاوت بدهد، HTML به‌جای JSON تحویل دهد یا هر پورت مشترک باشد، gate با کد خطای غیرصفر متوقف می‌شود. اجرای `--check` باید روی **ماشینی باشد که سرویس‌ها در loopback آن نصب شده‌اند**؛ اجرای آن در Sandbox جدا فقط با شبیه‌سازی در همان Sandbox می‌تواند همان محیط ساختگی را بررسی کند.
+`deploy:gate` **does not deploy**. Without `--check` it only reports paths, SHA, and dry-run mode; there is no `--apply`. With `--check` it sends GET requests only to `127.0.0.1`, checking version agreement, JSON health and a JSON 404 for an unknown API route over multiple rounds. It exits nonzero if staging is down, a SHA is different, HTML replaces JSON, or ports overlap. Run `--check` **on the host where the services listen on loopback**. An isolated sandbox can verify only a simulation set up inside that sandbox.
 
-## روند پیشنهادی عملیاتی
+## Proposed operating sequence
 
-1. در Sandbox یا کامپیوتر توسعه، SHA دقیق را بررسی و `bun run qa:full` (TypeScript، Vitest، Build، API smoke) را اجرا کن. **تست‌ها هرگز روی فایل دیتابیس واقعی اجرا نشوند**.
-2. release را با نام SHA کامل، مستقل از دیتای پایدار بساز. سه عامل مهم: نصب قفل‌شده، خروجی build معتبر، و credential اختصاصی همان محیط. داده‌های کپی‌شده از production را به staging انتقال نده.
-3. قبل از تغییر production، از **داده‌های خود درس‌چین** بکاپ محدود تهیه و restore آن را روی کپی موقت آزمون کن؛ ثبت SHA جاری و بازگشت به نسخهٔ سالم الزامی است. تغییر لینک release تنها بعد از build و تست، با rollback مستند و تأیید مالک باشد؛ دیتابیسِ احتمالا جدید را هرگز با rollback کد خودکار حذف/برگردان نکن.
-4. ابتدا staging را با SHA آزمایش‌شده منتشر و gate staging را پاس کن؛ سپس در صورت تأیید مالک production را با **همان SHA** ارتقا بده و gate production را پاس کن.
-5. صرفاً check HTTP نشانهٔ ثبات سیستم نیست. برای مشکل واقعی crash-loop و check systemd از P0 [PR #42](https://github.com/mohammadrezamie/DarsChin/pull/42) پس از بازبینی، تست و ادغام مستقل استفاده شود.
+1. Verify the exact SHA in a development environment or sandbox, then run `bun run qa:full` for TypeScript, Vitest, build, and API smoke. **Never test against a real database file.**
+2. Build the release under its full SHA, separate from persistent data. Use locked dependencies, a verified build, and environment-specific credentials. Do not copy production data into staging.
+3. Before changing production, take a scoped backup of **DarsChin data only** and test restore on a temporary copy. Record the current SHA and how to return to a healthy release. Switch the release symlink only after build and verification, with a documented rollback and owner approval. Rolling back code must never automatically erase or roll back a possibly newer database.
+4. Publish the tested SHA to staging and pass its gate. With owner approval, promote **the same SHA** to production and pass the production gate.
+5. An HTTP response alone is not evidence of system stability. The record refers to the distinct P0 work in [PR #42](https://github.com/mohammadrezamie/DarsChin/pull/42) for diagnosing actual restart loops and checking systemd after review, testing, and integration.
 
-## محدودیت‌ها و مرزبندی
+## Limits and boundaries
 
-- **بدون دسترسی به VPS، هیچ ادعایی دربارهٔ نصب/رفع crash-loop/فعال‌بودن staging یا production واقعی مطرح نیست.** این PR فقط ابزار کنترل و فایل‌های نمونه اضافه می‌کند. ایجاد systemd، Nginx، DNS، TLS و استقرار production به تصویب جداگانهٔ مالک نیاز دارند.
-- سرویس staging روی پورت ۳۰۰۲ فقط پیشنهاد پیکربندی است؛ پورت production مورد انتظار ۳۰۰۱ مطابق طراحی P0 است. نمونهٔ قدیمی `deploy/darschyn.service.example` روی `main` هنوز ۳۰۰۰ دارد و PR #42 آن را به‌روزرسانی می‌کند. **قبل از هر استقرار باید با پورت واقعی و تنظیمات موجود تطبیق داده شود.**
-- Vercel Preview در معماری فعلی فقط Vite/frontend است؛ جای محیط staging کامل Express را نمی‌گیرد.
-- تا زمانی که ذخیره‌سازی JSON تک‌پردازه‌ای است، هیچ‌کدام از این دو محیط نباید با چند Node روی **یک مسیر دیتا** کار کنند؛ secretها هم هرگز نباید مشترک باشند.
-- اسکریپت `deploy:gate` نه کد/DB/ENV/Nginx تکین را تغییر می‌دهد و نه حتی مسیرهای آن را برای نوشتن باز می‌کند. این محدودیت با تست رگرسیون بررسی می‌شود.
+- **Without VPS access, make no claim that the installation works, the restart loop is fixed, or either real environment is active.** The original change introduced gate tooling and examples only. Creating systemd, Nginx, DNS, or TLS configuration or deploying production requires separate owner approval.
+- Port `3002` was the proposed staging setting and `3001` the expected production setting. At the time of this record the older `deploy/darschyn.service.example` on `main` still used `3000`, and PR #42 proposed an update. **Reconcile the example against actual ports and existing configuration before deploying.**
+- In the architecture recorded here, Vercel Preview covered Vite and the frontend only. It was not a replacement for a complete Express staging environment.
+- While JSON storage is single-process, do not run multiple Node processes over **one data directory**. Never share credentials between the two environments.
+- `deploy:gate` does not change TakinTech code, database, environment files, or Nginx, and does not open TakinTech paths for writing. Regression tests cover this boundary.

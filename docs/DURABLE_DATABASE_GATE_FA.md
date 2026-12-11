@@ -1,39 +1,39 @@
-# P0 — دوام دیتابیس دانشجو و گیت جلوگیری از راه‌اندازی با دیتابیس اشتباه
+# P0: Student database durability and fail-closed startup
 
-تاریخ: ۲۰۲۶/۱۰/۲۶  
-**مرز دسترسی: تنها ریپوی DarsChin.** این سند/PR هیچ تغییری در VPS، MariaDB، Nginx، تکین و سایر مخازن ایجاد نمی‌کند.
+Date: October 26, 2026
+**Scope: the DarsChin repository only.** This change did not modify the VPS, MariaDB, Nginx, TakinTech, or any other repository.
 
-## مشکل‌های واقعی که در کد پیدا شد
+## Problems found in the code
 
-1. فایل `darschyn-db.json` سابقاً با `writeFileSync` روی `.tmp` ثابت و rename جایگزین می‌شد. این شیوه برای یک process معمولاً جابه‌جایی اتمیک دارد اما نام موقت در crash باقی می‌ماند و flush داده/دایرکتوری را تضمین نمی‌کرد.
-2. اگر JSON موجود خراب بود، خارج از `NODE_ENV=production` بلاک خطا فقط هشدار می‌داد و وارد مسیر seed می‌شد؛ محیط staging/development هم ممکن است دادهٔ واقعی داشته باشد و **حذف/بازنویسی خودکار خطرناک است**.
-3. اگر پوشهٔ دیتابیس اشتباه یا volume جدا شده باشد و فایل موجود پیدا نشود، برنامه در اولین بوت می‌تواند دیتابیس جدید بسازد. در عملیات عادی این رفتار نباید «سرویس سالم با صفر دانشجو» نشان دهد.
+1. The previous database writer used `writeFileSync` with a fixed temporary path before renaming it over `darschyn-db.json`. This normally made replacement atomic for a single process, but a crash could leave the temporary file, and neither file data nor directory metadata was guaranteed to be flushed.
+2. Outside `NODE_ENV=production`, an invalid existing JSON file could produce a warning and fall back to seed data. Staging and development may also contain real data; automatically replacing it is unsafe.
+3. When the data directory is wrong or its volume is disconnected, startup could create a new database. During normal operation this must not appear as a healthy service with zero students.
 
-## تغییرات
+## Changes
 
-- تابع `writeDurableJson` در `server/db/durable-json.ts`: JSON ابتدا در حافظه سریال می‌شود؛ فایل موقت یکتا با `wx` و دسترسی `0600` در همان پوشه باز می‌شود؛ نوشتن و `fsync`، بستن، `rename` اتمیک و `fsync` پوشه در POSIX اجرا می‌شود. خطای **قبل از rename** فایل اصلی را دست‌نخورده می‌گذارد و فایل موقت را پاک می‌کند.
-- بارگذاری `readPersistedJson`: فایل JSON معیوب یا ریشه/فهرست کاربران نامعتبر یا **شناسهٔ دانشجویی تکراری** در تمام محیط‌ها خطا می‌دهد؛ هیچ جایگزینی با دادهٔ seed و هیچ حذف بی‌سروصدای حساب‌های تکراری صورت نمی‌گیرد.
-- `DARSCHYN_REQUIRE_EXISTING_DB=true`: بعد از نصب اولیهٔ بررسی‌شده، در هر راه‌اندازی جدید نبود دیتابیس **خطا با خروج غیرصفر** خواهد بود. برای **اولین provisioning** باید `false` باشد تا دیتابیس اولیهٔ مصنوعی و ریشهٔ مدیریت فقط در مسیر درست ایجاد شود. پس از پشتیبان‌گیری آزمایشی و بازگردانی موفق، و تأیید mount/ownership، می‌توان با تغییر کنترل‌شدهٔ env آن را `true` کرد.
-- این گزینه یک **گیت استقرار** است؛ هیچ داده‌ای را به‌صورت خودکار مهاجرت نمی‌دهد. مسیر `DARSCHYN_DATA_DIR` باید بیرون از release و مستقل از تکین باشد.
+- `writeDurableJson` in `server/db/durable-json.ts` serializes JSON in memory, opens a uniquely named temporary file in the same directory with `wx` and mode `0600`, writes and syncs it, closes it, atomically renames it, and syncs the directory on POSIX. An error **before rename** leaves the original intact and removes the temporary file.
+- `readPersistedJson` rejects malformed JSON, invalid root or user collections, and duplicate student IDs in every environment. It does not substitute seed data or silently remove duplicate accounts.
+- After verified first-time provisioning, `DARSCHYN_REQUIRE_EXISTING_DB=true` makes every later start fail with a nonzero exit if the database is absent. For **first-time provisioning**, it must be `false` so the initial synthetic data and root administration account can be created only at the intended path. After a successful backup and restore rehearsal and verification of the mount and ownership, change it to `true` in a controlled environment update.
+- This setting is a **deployment gate**, not an automatic migration. Keep `DARSCHYN_DATA_DIR` outside release directories and separate from TakinTech.
 
-## شواهد QA مصنوعی / شرایط رد انتشار
+## Synthetic QA evidence and release rejection criteria
 
-- تست `tests/durable-database.test.ts`: ثبت و به‌روزرسانی، محدودبودن دسترسی فایل به ۶۰۰، باقی‌نماندن tmp، شکست serialize، شکست rename، حفظ نسخهٔ قبلی، جلوگیری از خواندن JSON معیوب و fail closed فایل گم‌شده.
-- `scripts/smoke-api.cjs`: Express واقعی با `NODE_ENV=production` و پوشهٔ موقت، ورود با CAPTCHA، ذخیرهٔ history پس از restart، خطای PORT، و **دو استارت ناموفق مستقل** با `DARSCHYN_REQUIRE_EXISTING_DB=true`: (۱) پوشهٔ فاقد دیتابیس؛ (۲) فایل عمداً خراب. هر دو باید `exit=1` داشته باشند. پس از شکست، فایل خراب باید دقیقاً همان bytes قبلی را حفظ کند و دیتابیس جدید ساخته نشود.
-- همهٔ این تست‌ها باید همراه `bun run qa:full` در محیط دادهٔ جداگانه، با `bun.lock` نسخهٔ همان کامیت اجرا شوند. فرایند انتشار واقعی تا آزمون backup/restore واقعی و journal/service/health پایدار **مجاز به اعلام آماده‌بودن نیست**.
+- `tests/durable-database.test.ts` covers creation and updates, mode `0600`, temporary-file cleanup, serialization and rename failures, retaining the previous version, rejecting invalid JSON, and failing closed when the database is absent.
+- `scripts/smoke-api.cjs` uses real Express with `NODE_ENV=production` and a temporary directory. It exercises CAPTCHA login, persisted history after restart, a port error, and **two independent startup failures** with `DARSCHYN_REQUIRE_EXISTING_DB=true`: a directory with no database and a deliberately damaged file. Both must exit with status 1. The damaged file must retain its exact bytes and no new database may be created.
+- Run the full suite with `bun run qa:full`, isolated data, and the same commit's `bun.lock`. Do not declare a real release ready until actual backup and restore have been tested and journal, service, and health checks are stable.
 
-## مراحل اپراتور برای سرور آماده‌شده (اجرا نشده)
+## Operator steps for a provisioned server (not performed in this record)
 
-1. **هیچ فرمان پاک‌سازی** روی دیتای جاری اجرا نکنید. علت `darschyn.service` crash-loop قبلی با status، journal پاک‌سازی‌شده از رمز، uid/gid و مسیر فایل بررسی شود؛ TNA و ایمیل ری‌استارت نشوند.
-2. در release ایزوله و پوشهٔ دادهٔ خصوصی، نصب اولیه را فقط در شرایطی انجام دهید که هیچ دادهٔ قبلی نباشد. **وجود نداشتن فایل، به‌تنهایی، اثبات اولین نصب نیست.**
-3. پس از تأیید مسیر واقعی، حساب ادمین، دادهٔ پایدار پس از restart، تست بازگردانی فایل از backup و SHA، مقدار `DARSCHYN_REQUIRE_EXISTING_DB=true` را فقط در env خود درس‌چین با تغییر ثبت‌شده تنظیم کنید.
-4. هر ۵۰۰/۴۰۴/۵۰۳ یا شکست بوت را fail closed کنید، از تعویض اجباری دیتابیس/seed بپرهیزید؛ بازیابی فقط از backup معتبر و با اطمینان از حفظ تغییرات دانشجو انجام شود.
+1. **Do not run cleanup commands** against current data. Investigate the prior `darschyn.service` restart loop using status, a journal with secrets redacted, UID/GID, and the actual file path. Do not restart TakinTech or mail services.
+2. Provision an isolated release with a private data directory only when there truly is no earlier data. **A missing file alone does not establish that this is a first install.**
+3. Verify the actual path and administrator account, persistence after restart, restoration from backup, and the commit SHA. Then set `DARSCHYN_REQUIRE_EXISTING_DB=true` only in DarsChin's environment and record the change.
+4. Fail closed on unexpected 500, 404, or 503 responses or startup failure. Do not force replacement or reseeding. Restore only from a verified backup and account for student changes before recovering.
 
-## مرز فنی مهم: این هنوز دیتابیس مناسب مقیاس بالا نیست
+## Technical limits: this is not high-scale storage
 
-- اتمیک‌بودن جایگزینی فایل با `fsync`، **تراکنش چنددرخواستی یا چند-Node نمی‌سازد**. ذخیره‌ها فعلاً sync و کل JSON هستند؛ افزایش کاربران و درخواست‌های CAPTCHA هزینهٔ IO و latency را زیاد می‌کند.
-- هیچ مکانیزم تضمین‌شده‌ای برای چند instance، optimistic lock، consistency بین فرایندها، failover دیتابیس و backup آنلاین وجود ندارد. برای مقیاس چند سرور باید به دیتابیس تراکنشی + صف/کش مشترک و مهاجرت با snapshot/rollback طراحی‌شده منتقل شویم.
-- `0600` روی فایل‌های *جدید* تضمین شده است؛ دسترسی **پوشه و نسخه‌های قدیمی** باید پیش از انتشار روی VPS جداگانه بررسی شود. بررسی permission واقعی و دیسک، quota/space و restore هنوز انجام نشده.
-- وضعیت `DARSCHYN_REQUIRE_EXISTING_DB=false` پس از مرحلهٔ نصب اولیه **نباید** برای سرویس عمومی باقی بماند. این تصمیم operational است و ابزار در این PR آن را روی VPS فعال نمی‌کند.
+- Atomic file replacement with `fsync` does not provide multi-request or multi-Node transactions. Writes are synchronous and replace the entire JSON document. Higher user counts and CAPTCHA traffic increase I/O cost and latency.
+- This design does not guarantee multi-instance operation, optimistic locking, cross-process consistency, database failover, or online backups. Multi-server use requires transactional storage, shared queue or cache where appropriate, and a migration with a planned snapshot and rollback.
+- Mode `0600` is enforced on **new files**. Inspect the VPS directory, older copies, disk space and quotas, and real restore behavior separately before release; those checks had not been performed.
+- Do not leave `DARSCHYN_REQUIRE_EXISTING_DB=false` on a public service after provisioning. This is an operator decision; this change does not enable it on the VPS.
 
-**هیچ ریپوی دیگری یا سرور اصلی دست‌کاری نشده است.**
+**No other repository or production server was changed.**
