@@ -102,7 +102,7 @@ describe('الگوچین مستقل مدیر گروه',()=>{
     expect(solveCohortPattern([{id:'a',groups:[]}]).status).toBe('impossible');
   });
   it('توقف قبل از یافتن جواب با ناممکن بودن تفاوت دارد',()=>{
-    const courses=[{id:'a',groups:[group('a1',session('شنبه','08:00','10:00')),group('a2',session('دوشنبه','08:00','10:00'))]}];
+    const courses=[{id:'a',groups:[group('a1',session('شنبه','08:00','10:00'),session('یکشنبه','08:00','10:00')),group('a2',session('دوشنبه','08:00','10:00'))]}];
     expect(solveCohortPattern(courses,1).status).toBe('undetermined');
     const r=solveCohortPattern(courses,2);
     expect(r.status).toBe('approximate');

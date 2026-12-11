@@ -57,3 +57,7 @@ The cohort planner flags an exam whose start falls inside another exam's confirm
 ## Calendar parity for cohort timetable research
 
 The pure solver validates the structured exam date separately from its clock fields. It compares recognized Jalali and Gregorian dates on the same calendar day, including Persian and Arabic-Indic digits. Invalid dates, unsupported years and appended clock or status text are rejected rather than counted as verified. Exact overlap, adjacent time slots, and unknown ends retain the existing policy. Physical and online sessions use the shared accepted weekday spellings. This is a solver-only qualification; no manager screen, API, official timetable publication or student-plan change is included.
+
+## Bounded exact cohort search
+
+The cohort solver tracks used physical and teaching days without re-sorting partial timetables. For each remaining course it includes only the days shared by all allowed groups in the optimistic bound. A branch that cannot improve the best complete result is skipped; partial gaps are never used as a bound because later sessions can fill them. Reaching the exploration budget is reported as a cutoff only if an unexamined branch could still matter. The existing stable group tie-break, conflict policy and exam-completeness warning remain. The tests compare the answer with an independent exhaustive reference and check both a provable one-day layout and a genuinely undecided cutoff. No panel, API or official schedule is changed.
