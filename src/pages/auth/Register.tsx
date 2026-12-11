@@ -1,5 +1,6 @@
 import { productIdentity } from '../../config/product-identity';
 import { AuthPageFrame } from '../../components/AuthPageFrame';
+import { AuthPreviewNotice, staticAuthPreview } from '../../components/AuthPreviewNotice';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { BrandMark } from '../../components/BrandMark';
 import React, { useEffect, useState } from 'react';
@@ -20,6 +21,7 @@ export const Register: React.FC = () => {
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [otpRequired, setOtpRequired] = useState<boolean | null>(null);
+  const [configRetry, setConfigRetry] = useState(0);
   const [otpChallengeId, setOtpChallengeId] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [verifiedMobile, setVerifiedMobile] = useState('');
@@ -29,6 +31,7 @@ export const Register: React.FC = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
+    if (staticAuthPreview) return;
     let active = true;
     void apiRequest<{ registrationOtpRequired: boolean }>('/api/security/challenge').then(result => {
       if (!active) return;
@@ -41,7 +44,7 @@ export const Register: React.FC = () => {
       if (active) setError('دریافت تنظیمات امنیتی ناموفق بود؛ دوباره تلاش کنید.');
     });
     return () => { active = false; };
-  }, []);
+  }, [configRetry]);
 
   const handleMobileChange = (value: string) => {
     const normalized = normalizeIranianMobileInput(value);
@@ -57,6 +60,7 @@ export const Register: React.FC = () => {
   const requestRegistrationOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (staticAuthPreview) return;
     if (!isValidIranianMobileInput(mobile)) return setError('شماره موبایل معتبر وارد کنید.');
     if (!otpCaptchaToken) return setError('کد امنیتی را وارد کنید.');
     setIsLoading(true);
@@ -85,6 +89,8 @@ export const Register: React.FC = () => {
     e.preventDefault();
     setError('');
 
+    if (staticAuthPreview) return;
+    if (!captchaToken) return setError('ابتدا تأیید امنیتی را تکمیل کنید.');
     if (otpRequired === null) return setError('دریافت تنظیمات امنیتی هنوز تکمیل نشده است.');
     if (otpRequired && (!otpChallengeId || verifiedMobile !== mobile || !/^\d{6}$/.test(otpCode))) {
       return setError('ابتدا کد پیامکی تأیید شماره موبایل را دریافت و وارد کنید.');
@@ -141,6 +147,8 @@ export const Register: React.FC = () => {
             </div>
           )}
 
+          {staticAuthPreview ? <AuthPreviewNotice /> : <>
+          {otpRequired === null && <button type="button" className="dc-auth-link mb-3 min-h-11 text-sm font-bold" onClick={()=>{setError('');setConfigRetry(n=>n+1);}}>دریافت دوباره تنظیمات ثبت‌نام</button>}
           <motion.form 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -218,7 +226,7 @@ export const Register: React.FC = () => {
             >
               {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : otpRequired && !otpChallengeId ? 'دریافت کد تأیید شماره' : 'ثبت‌نام'}
             </button>
-          </motion.form>
+          </motion.form></>}
         </div>
       </div>
     </AuthPageFrame>

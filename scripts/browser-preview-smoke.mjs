@@ -741,12 +741,22 @@ try{
   await page.goto(base+'#/admin',{waitUntil:'domcontentloaded'});
   await page.waitForURL(/#\/login(?:\?|$)/);
   await visible(page.getByRole('heading',{name:'فقط می‌خواهی سایت را امتحان کنی؟'}),'Anonymous real admin route redirects to login');
+  await visible(page.getByRole('region',{name:'محدودیت ورود در پیش‌نمایش'}),'Static login explicitly explains unavailable authentication');
+  assert.equal(await page.locator('input[type="password"],input[type="tel"]').count(),0);
+  assert.equal(await page.getByRole('img',{name:/تصویر کد امنیتی/}).count(),0);
   await layout('Login');
   await screenshot('06-login');
   await selectTheme('dark');
   await layout('Dark login');
   await screenshot('06b-login-dark');
   await selectTheme('light');
+  for(const route of ['/register','/forgot-password']){
+    await page.goto(base+'#'+route,{waitUntil:'domcontentloaded'});
+    await visible(page.getByRole('region',{name:'محدودیت ورود در پیش‌نمایش'}),'Static '+route+' explicitly disables real authentication');
+    assert.equal(await page.locator('input[type="password"],input[type="tel"]').count(),0);
+    assert.equal(await page.getByRole('img',{name:/تصویر کد امنیتی/}).count(),0);
+  }
+  report.checks.push('Static authentication routes never collect account credentials or fake CAPTCHA');
   await page.goto(base+'#/demo/student?tab=passed',{waitUntil:'domcontentloaded'});
   const recordsSearch=page.getByRole('textbox',{name:'جست‌وجو در سوابق تحصیلی'});
   const addMath=page.getByRole('button',{name:'ثبت قبولی ریاضی عمومی ۲',exact:true});
