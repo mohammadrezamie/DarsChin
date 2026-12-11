@@ -6,6 +6,8 @@
 
 The workflow deploys only the Vite frontend output from verified `main`. With `VITE_STATIC_PREVIEW=true`, the app uses hash routing, disables the real API, and serves synthetic demo responses in the browser. Do not include real student data, a database, environment files, JWT credentials, SMS integration, or the Express server. The demo admin panel uses a fictional identity and grants no actual server access.
 
+The static preview does not offer a browser-extension ZIP. Its synthetic manual import remains available; this is not a live Me’yar integration.
+
 - Home: `https://mohammadrezamie.github.io/DarsChin/`
 - Student demo: `https://mohammadrezamie.github.io/DarsChin/#/demo/student`
 - Simulated admin demo: `https://mohammadrezamie.github.io/DarsChin/#/demo/admin`

@@ -112,6 +112,12 @@ async function startServer() {
 app.use('/api/admin-management', adminManagementRouter);
   app.use('/api/support', supportRouter);
 
+  // Frontend-only previews have no such endpoint and must not offer a broken download.
+  app.get('/api/extension/availability', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ available: true });
+  });
+
   // Extension ZIP Download Endpoint
   app.get('/api/extension/download', async (req, res) => {
     try {

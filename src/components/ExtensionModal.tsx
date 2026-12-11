@@ -5,7 +5,6 @@
 import React from 'react';
 import {
   X,
-  DownloadCloud,
   Chrome,
   ShieldCheck,
   CheckCircle2,
@@ -13,6 +12,7 @@ import {
   ExternalLink,
   Layers,
 } from 'lucide-react';
+import { ExtensionDownload } from './ExtensionDownload';
 
 interface ExtensionModalProps {
   isOpen: boolean;
@@ -25,27 +25,6 @@ export const ExtensionModal: React.FC<ExtensionModalProps> = ({
   onClose,
   onOpenMockPortal,
 }) => {
-  const handleDownload = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    try {
-      const response = await fetch('/api/extension/download');
-      if (!response.ok) throw new Error('Network response was not ok');
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = 'darschyn-chrome-extension-v3.3.4.zip';
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    } catch (err) {
-      console.error('Download failed:', err);
-      alert('خطا در دریافت فایل افزونه. لطفاً مجدداً تلاش کنید.');
-    }
-  };
-
   if (!isOpen) return null;
 
   return (
@@ -76,7 +55,7 @@ export const ExtensionModal: React.FC<ExtensionModalProps> = ({
               افزونه مرورگر درس‌چین (Chrome Extension Manifest V3)
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              استخراج خودکار، مطمئن و استاندارد دروس ارائه‌شده نیمسال بدون دخالت دستی
+              افزونهٔ قدیمی آموزشیار برای تهیهٔ فایل JSON دروس ارائه‌شده؛ سازگاری با سامانهٔ معیار تأیید نشده است.
             </p>
           </div>
         </div>
@@ -94,7 +73,7 @@ export const ExtensionModal: React.FC<ExtensionModalProps> = ({
             </div>
             <div className="p-3 bg-white/80 dark:bg-slate-900/80 rounded-xl border border-slate-200/80 dark:border-slate-700/80 flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span>کاملاً امن: بدون دسترسی به رمز عبور یا تغییر در سامانه آموزشیار</span>
+              <span>برای تهیهٔ خروجی طراحی شده و انتخاب واحد را در آموزشیار انجام نمی‌دهد.</span>
             </div>
             <div className="p-3 bg-white/80 dark:bg-slate-900/80 rounded-xl border border-slate-200/80 dark:border-slate-700/80 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -136,15 +115,10 @@ export const ExtensionModal: React.FC<ExtensionModalProps> = ({
                 حاوی فایل‌های کدهای محلی جهت بارگذاری در مرورگر
               </span>
             </div>
-            <button
+            <ExtensionDownload
               id="btnDownloadExtensionZip"
-              type="button"
-              onClick={handleDownload}
               className="w-full sm:w-auto px-5 py-2.5 dc-primary-action font-bold text-sm flex items-center justify-center gap-2 shrink-0"
-            >
-              <DownloadCloud className="w-4 h-4" />
-              دانلود افزونه (ZIP)
-            </button>
+            />
           </div>
 
           {/* Direct Mock Test Button */}
