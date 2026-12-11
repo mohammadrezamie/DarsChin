@@ -143,6 +143,48 @@ try{
   await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
   assert.equal(await tokenPresent(),true);
   pass('Authenticated workspace survives reload');
+  stage='adaptive workspace shell and native modal isolation';
+  const initialViewport=page.viewportSize();
+  const initialRoute=page.url();
+  const skip=page.getByRole('link',{name:'رفتن به محتوای اصلی',exact:true});
+  await skip.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.activeElement?.matches('[data-workspace-main]'));
+  assert.equal(page.url(),initialRoute,'Skip action must not change the route');
+  const menu=page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true});
+  const drawer=page.getByRole('dialog',{name:'منوی اصلی موبایل',exact:true});
+  const desktopNav=page.getByRole('navigation',{name:'ناوبری اصلی دسکتاپ',exact:true});
+  for(const width of [320,390,768,1024,1279]){
+    await page.setViewportSize({width,height:844});
+    await menu.waitFor({state:'visible'});
+    await menu.click();
+    await drawer.waitFor({state:'visible'});
+    assert.equal(await drawer.evaluate(el=>el.matches(':modal')),true,'Drawer must enter the native modal top layer');
+    assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
+    assert.equal(await drawer.getByRole('link',{name:'پنل مدیریت',exact:true}).getAttribute('aria-current'),'page');
+    assert.equal(await drawer.getByRole('link',{name:'میز کار دانشجو',exact:true}).getAttribute('aria-current'),null);
+    const close=drawer.getByRole('button',{name:'بستن منوی اصلی',exact:true});
+    await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='بستن منوی اصلی');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await drawer.getByRole('button',{name:'خروج از حساب',exact:true}).evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press('Tab');
+    assert.equal(await close.evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press('Escape');
+    await drawer.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+    assert.equal(await menu.evaluate(el=>document.activeElement===el),true);
+  }
+  await menu.click();
+  await drawer.waitFor({state:'visible'});
+  await page.setViewportSize({width:1280,height:844});
+  await drawer.waitFor({state:'hidden'});
+  await desktopNav.waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+  assert.equal(await desktopNav.getByRole('link',{name:'پنل مدیریت',exact:true}).evaluate(el=>document.activeElement===el),true);
+  assert.equal(await desktopNav.getByRole('link',{name:'پنل مدیریت',exact:true}).getAttribute('aria-current'),'page');
+  await page.setViewportSize(initialViewport);
+  assert.equal(page.url(),initialRoute);
+  pass('Authenticated adaptive shell preserves route, active role and native drawer focus across five compact widths and desktop resize');
   stage='draft chart rule respects common and track assignments';
   const adminToken=await page.evaluate(()=>localStorage.getItem('darschyn_auth_token'));
   const api=async(endpoint,body)=>{

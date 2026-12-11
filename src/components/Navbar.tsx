@@ -22,56 +22,62 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPasswordChange }) => {
   const [isExtModalOpen, setExtModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const mobileNavRef = useRef<HTMLDivElement>(null);
+  const mobileNavRef = useRef<HTMLDialogElement>(null);
   const desktopNavRef = useRef<HTMLElement>(null);
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen || !user) return;
+    const dialog = mobileNavRef.current;
+    if (!dialog) return;
     const oldOverflow = document.body.style.overflow;
+    // Native modal top layer makes all content outside the drawer inert.
+    dialog.showModal();
     document.body.style.overflow = 'hidden';
     mobileCloseRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setMobileMenuOpen(false);
-        triggerRef.current?.focus();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const candidates = mobileNavRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      if (!candidates?.length) return;
-      const first = candidates[0], last = candidates[candidates.length - 1];
-      if (!mobileNavRef.current?.contains(document.activeElement)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      } else if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault(); last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault(); first.focus();
-      }
-    };
-    // Match the xl breakpoint used by both navigation presentations.
     const desktop = window.matchMedia('(min-width: 1280px)');
     const onDesktop = () => {
       if (!desktop.matches) return;
+      if (dialog.open) dialog.close();
       setMobileMenuOpen(false);
-      const target = desktopNavRef.current?.querySelector<HTMLElement>('[aria-current="page"], a[href]');
+      const navigation = desktopNavRef.current;
+      const target = navigation?.querySelector<HTMLElement>('[aria-current="page"]')
+        ?? navigation?.querySelector<HTMLElement>('a[href]');
       target?.focus();
     };
     desktop.addEventListener('change', onDesktop);
-    window.addEventListener('keydown', onKeyDown);
     onDesktop();
     return () => {
       desktop.removeEventListener('change', onDesktop);
+      if (dialog.open) dialog.close();
       document.body.style.overflow = oldOverflow;
-      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [mobileMenuOpen]);
+  }, [mobileMenuOpen, Boolean(user)]);
   useEffect(() => { setMobileMenuOpen(false); }, [location.pathname]);
-  const closeMenu = () => setMobileMenuOpen(false);
+  const closeMenu = () => {
+    // Close synchronously before opening a different dialog or navigating.
+    if (mobileNavRef.current?.open) mobileNavRef.current.close();
+    setMobileMenuOpen(false);
+  };
+  const dismissMenu = () => {
+    closeMenu();
+    triggerRef.current?.focus();
+  };
+  const trapDrawerTab = (event: React.KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key !== 'Tab') return;
+    const elements = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(element => element.getClientRects().length > 0 && element.tabIndex >= 0);
+    if (!elements.length) return;
+    const first = elements[0], last = elements[elements.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   return (
     <>
@@ -140,14 +146,21 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPasswordChange }) => {
         </div>
       </header>
       {user && mobileMenuOpen && (
-        <div className="fixed inset-0 z-[80] xl:hidden print:hidden" dir="rtl">
-          <div role="presentation" className="absolute inset-0 bg-slate-950/60"
-            onClick={() => { closeMenu(); triggerRef.current?.focus(); }} />
-          <div ref={mobileNavRef} id="mobile-main-navigation" role="dialog" aria-modal="true" aria-label="منوی اصلی موبایل"
-            className="darschin-drawer absolute inset-y-0 right-0 flex w-[min(90vw,360px)] flex-col overflow-y-auto border-l border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+        <dialog ref={mobileNavRef} id="mobile-main-navigation" aria-modal="true" aria-label="منوی اصلی موبایل"
+          dir="rtl" className="dc-workspace-drawer-dialog"
+          onCancel={event => { event.preventDefault(); dismissMenu(); }}
+          onKeyDown={trapDrawerTab}
+          onClick={event => { if (event.target === event.currentTarget) dismissMenu(); }}>
+          <div className="darschin-drawer absolute inset-y-0 right-0 flex w-[min(90vw,360px)] flex-col overflow-y-auto border-l border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-700">
-              <strong className="text-lg font-black text-slate-900 dark:text-white">منوی درس‌چین</strong>
-              <button ref={mobileCloseRef} type="button" aria-label="بستن منوی اصلی" onClick={() => { closeMenu(); triggerRef.current?.focus(); }}
+              <div className="flex min-w-0 items-center gap-3">
+                <BrandMark className="h-10 w-10 shrink-0" />
+                <div className="min-w-0">
+                  <strong className="block text-lg font-black text-slate-900 dark:text-white">منوی درس‌چین</strong>
+                  <span className="block truncate text-xs text-slate-600 dark:text-slate-300">{user.name}</span>
+                </div>
+              </div>
+              <button ref={mobileCloseRef} type="button" aria-label="بستن منوی اصلی" onClick={dismissMenu}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 focus-visible:ring-2 focus-visible:ring-teal-600 dark:bg-slate-800">
                 <X aria-hidden="true" className="h-5 w-5" />
               </button>
@@ -166,12 +179,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPasswordChange }) => {
             </nav>
             <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 text-sm font-bold dark:border-slate-700">
               {onOpenPasswordChange && <button type="button" onClick={() => { closeMenu(); onOpenPasswordChange(); }}
-                className="flex min-h-12 w-full items-center rounded-xl px-4 text-right text-slate-800 hover:bg-teal-50 dark:text-white dark:hover:bg-slate-800">تغییر رمز عبور</button>}
+                className="flex min-h-12 w-full items-center gap-3 rounded-xl px-4 text-right text-slate-800 hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-white dark:hover:bg-slate-800"><KeyRound aria-hidden="true" className="h-5 w-5 shrink-0" />تغییر رمز عبور</button>}
               <button type="button" onClick={() => { closeMenu(); logout(); }}
-                title="خروج و ابطال نشست‌های قبلی حساب" className="flex min-h-12 w-full items-center rounded-xl px-4 text-right text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30">خروج از حساب</button>
+                title="خروج و ابطال نشست‌های قبلی حساب" className="flex min-h-12 w-full items-center gap-3 rounded-xl px-4 text-right text-rose-700 hover:bg-rose-50 focus-visible:ring-2 focus-visible:ring-rose-600 dark:text-rose-300 dark:hover:bg-rose-950/30"><LogOut aria-hidden="true" className="h-5 w-5 shrink-0" />خروج از حساب</button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
       <ExtensionModal
         isOpen={isExtModalOpen}

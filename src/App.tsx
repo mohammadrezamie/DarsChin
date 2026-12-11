@@ -67,7 +67,7 @@ const DashboardLayout: React.FC = () => {
       <Navbar
         onOpenPasswordChange={() => setPasswordChangeOpen(true)}
       />
-      <main className="max-w-7xl mx-auto px-3 py-3 sm:px-6 sm:py-6 lg:px-8">
+      <main data-workspace-main tabIndex={-1} className="max-w-7xl mx-auto px-3 py-3 sm:px-6 sm:py-6 lg:px-8">
         <Outlet />
       </main>
 
@@ -93,8 +93,9 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         // Move focus without changing the route, browser history, or query.
         if (!contentRef.current) return;
         event.preventDefault();
-        contentRef.current.focus({ preventScroll: true });
-        contentRef.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+        const target = contentRef.current.querySelector<HTMLElement>('[data-workspace-main]') ?? contentRef.current;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start', behavior: 'instant' });
       }}>رفتن به محتوای اصلی</a>
       <div ref={contentRef} id="darschin-page-content" tabIndex={-1} className="min-w-0 flex-1">
         <AppErrorBoundary resetKey={location.pathname}>

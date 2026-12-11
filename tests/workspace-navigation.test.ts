@@ -22,12 +22,17 @@ describe('shared workspace navigation contract', () => {
     expect(nav).toContain("matchMedia('(min-width: 1280px)')");
     expect(nav).toContain("desktop.removeEventListener('change', onDesktop)");
     expect(nav).toContain('document.body.style.overflow = oldOverflow');
+    expect(nav).toContain('dialog.showModal()');
+    expect(nav).toContain('onCancel=');
+    expect(nav).toContain('onKeyDown={trapDrawerTab}');
+    expect(nav).toContain('event.target === event.currentTarget');
   });
   it('keeps the skip-link focus action local to both routers and one extension modal owner', () => {
     const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
     expect(app).toContain('href="#darschin-page-content"');
     expect(app).toContain('event.preventDefault()');
-    expect(app).toContain('contentRef.current.focus(');
+    expect(app).toContain('target.focus(');
+    expect(app).toContain('[data-workspace-main]');
     expect(app).not.toContain('<ExtensionModal');
   });
 });
