@@ -79,7 +79,7 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
     expect(agenda).toContain('دوشنبه');
     expect(agenda).toContain(a.title);
     expect(agenda).toContain(monday.title);
-    expect(agenda).toContain('08:05–09:00');
+    expect(agenda).toContain('<time dateTime="08:05">08:05</time>–<time dateTime="09:00">09:00</time>');
     expect(agenda).not.toContain('<button');
     expect(agenda).not.toContain(unknown.title);
     expect(html).toContain('aria-label="کلاس‌های بدون زمان یا خارج از محدوده"');
@@ -140,9 +140,9 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
     expect(html).toContain('خارج از بازه');
     expect(html.match(/خارج از ساعت نمایش جدول/g)).toHaveLength(2);
     expect(html).toContain('بازهٔ ساعت معتبر نیست');
-    expect(html).not.toContain('12:00–10:00');
-    expect(html).toContain('06:30–08:30');
-    expect(html).toContain('19:30–20:30');
+    expect(html).not.toContain('<time dateTime="12:00">12:00</time>–<time dateTime="10:00">10:00</time>');
+    expect(html).toContain('<time dateTime="06:30">06:30</time>–<time dateTime="08:30">08:30</time>');
+    expect(html).toContain('<time dateTime="19:30">19:30</time>–<time dateTime="20:30">20:30</time>');
   });
   it.each([' يك شنبه ', ' يک شنبه '])('plots an imported weekday spelling %s in both timetable layouts', day => {
     const imported = { ...a, day, start: '٠٨:٠٥', end: '۰۹:۱۵' };
@@ -159,4 +159,33 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
     expect(placeTimedClasses([imported, native]).map(row => row.lanes)).toEqual([2, 2]);
   });
 
+});
+
+it('uses valid time elements for compact, printable, and off-grid localized class times', () => {
+  const html = renderToStaticMarkup(<FluidWeekTimetable entries={[
+    { ...a, start: '۷:۳۰', end: '٠٧:٤٥' },
+    { ...b, day: 'هفتهٔ بعد', start: '۰۶:۰۰', end: '۰۶:۳۰' },
+  ]} onRemove={() => {}} />);
+  expect(html.match(/<time dateTime="07:30">۷:۳۰<\/time>/g)?.length).toBeGreaterThanOrEqual(3);
+  expect(html).toContain('<time dateTime="07:45">٠٧:٤٥</time>');
+  expect(html).toContain('<time dateTime="06:00">۰۶:۰۰</time>');
+  expect(html).toContain('روز کلاس تأیید نشده');
+  expect(html).toContain('sr-only');
+});
+
+it('keeps adjacent minute-long classes separate and exposes tiny classes in read-only details', () => {
+  const first = { ...a, start: '08:00', end: '08:01' };
+  const second = { ...b, start: '08:01', end: '08:02' };
+  const html = renderToStaticMarkup(<FluidWeekTimetable entries={[first, second]} />);
+  const styles = [...html.matchAll(/data-timetable-block="[^"]+"[^>]*style="top:([.0-9]+)px;height:([.0-9]+)px/g)]
+    .map(match => [Number(match[1]), Number(match[2])]);
+  expect(styles).toHaveLength(2);
+  expect(styles[0][0] + styles[0][1]).toBeLessThanOrEqual(styles[1][0] + 1e-8);
+  expect(styles[0][1]).toBeLessThan(1);
+  const details = html.match(/<details class="hidden[^"]*">[\s\S]*?<\/details>/)?.[0] ?? '';
+  expect(details).toContain('جزئیات کلاس‌های کوتاه');
+  expect(details).toContain('<time dateTime="08:00">08:00</time>');
+  expect(details).toContain(first.title);
+  expect(details).toContain(second.title);
+  expect(details).not.toContain('حذف');
 });

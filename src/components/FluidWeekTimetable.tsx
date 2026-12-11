@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { CompactMobileTimetable } from './CompactMobileTimetable';
+import { publishedClassSlot, TimetableClockRange } from './TimetableClockRange';
+import { CLASS_BLOCK_LABEL_HEIGHT, timetableBlock } from './timetable-block';
 import { Clock3, AlertTriangle } from 'lucide-react';
 import { CLASS_WEEKDAYS, clockMinutes, normalizedClassDay } from '../domain/plan-conflicts';
 
@@ -33,14 +35,8 @@ export function parseClassMinutes(value?: string | null): number | null {
 }
 
 function offGridClassDetails(item: TimedClass) {
-  const day = normalizeClassDay(item.day);
-  const start = parseClassMinutes(item.start);
-  const end = parseClassMinutes(item.end);
-  const hasInterval = start !== null && end !== null && start < end;
-  const hasBothFields = Boolean(item.start?.trim() && item.end?.trim());
-  const reason = !hasInterval
-    ? hasBothFields ? 'بازهٔ ساعت معتبر نیست' : 'ساعت کلاس کامل نیست'
-    : !day ? 'روز کلاس تأیید نشده' : 'خارج از ساعت نمایش جدول';
+  const { knownDay: day, hasInterval, timeIssue } = publishedClassSlot(item.day, item.start, item.end);
+  const reason = timeIssue ?? (!day ? 'روز کلاس تأیید نشده' : 'خارج از ساعت نمایش جدول');
   return { day, hasInterval, reason };
 }
 
@@ -127,7 +123,7 @@ export const FluidWeekTimetable: React.FC<{
   };
 
   const placed = useMemo(() => placeTimedClasses(entries), [entries]);
-  const compactBlocks = placed.filter(item => item.height <= MIN_INLINE_REMOVE_HEIGHT);
+  const compactBlocks = placed.filter(item => item.height <= (onRemove ? MIN_INLINE_REMOVE_HEIGHT : CLASS_BLOCK_LABEL_HEIGHT));
   const unscheduled = entries.filter(item => !isClassPlottable(item));
   const agendaDays = CLASS_DAYS.map(day => ({
     day,
@@ -145,21 +141,21 @@ export const FluidWeekTimetable: React.FC<{
         <CompactMobileTimetable days={agendaDays} canvasHeight={canvasHeight} hourHeight={HOUR_HEIGHT} onRemove={onRemove ? removeOffering : undefined} removeDisabled={removeDisabled} />
       </div>
 
-      {onRemove && compactBlocks.length > 0 && (
+      {compactBlocks.length > 0 && (
         <details className="hidden rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 md:block print:hidden">
           <summary className="cursor-pointer rounded text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-            حذف کلاس‌های کوتاه از برنامه
+            {onRemove ? 'حذف کلاس‌های کوتاه از برنامه' : 'جزئیات کلاس‌های کوتاه'}
           </summary>
           <ul className="mt-2 grid gap-2 lg:grid-cols-2">
             {compactBlocks.map(item => (
               <li key={item.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs dark:bg-slate-800">
                 <div className="min-w-0">
                   <strong className="block">{item.title}</strong>
-                  <span>{normalizeClassDay(item.day)} · <bdi dir="ltr">{item.start}–{item.end}</bdi>{item.subtitle && ` · ${item.subtitle}`}</span>
+                  <span>{normalizeClassDay(item.day)} · <TimetableClockRange start={item.start} end={item.end} />{item.subtitle && ` · ${item.subtitle}`}</span>
                 </div>
-                <button type="button" disabled={removeDisabled} onClick={() => removeOffering(item.id)}
+                {onRemove && <button type="button" disabled={removeDisabled} onClick={() => removeOffering(item.id)}
                   className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300"
-                  aria-label={`حذف ${item.title} از برنامه`}>حذف</button>
+                  aria-label={`حذف ${item.title} از برنامه`}>حذف</button>}
               </li>
             ))}
           </ul>
@@ -185,26 +181,29 @@ export const FluidWeekTimetable: React.FC<{
             <section key={day} aria-label={day} className="min-w-0 flex-1 rounded-xl bg-slate-50/35 dark:bg-slate-800/10">
               <div className="flex h-12 items-center justify-start bg-slate-50/70 pr-2 text-xs font-black dark:bg-slate-800/25">{day}</div>
               <div className="relative" style={{ height: canvasHeight }}>
-                {placed.filter(item => normalizeClassDay(item.day) === day).map(item => (
-                  <div key={item.id}
-                    title={`${item.title} — ${item.start} تا ${item.end}`}
-                    className={`absolute overflow-hidden rounded-lg border p-1.5 text-right text-[11px] shadow-sm ${item.conflict
-                      ? 'border-rose-400 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-100'
-                      : 'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100'}`}
-                    style={{
-                      top: item.top + 1,
-                      height: Math.max(8, item.height - 2),
-                      right: `calc(${item.lane / item.lanes * 100}% + 2px)`,
-                      width: `calc(${100 / item.lanes}% - 4px)`,
-                    }}>
-                    <div className="truncate font-extrabold">{item.title}</div>
-                    {item.height > 35 && <div dir="ltr" className="mt-0.5 text-right font-mono text-[10px]">{item.start}–{item.end}</div>}
-                    {item.height > 60 && item.subtitle && <div className="mt-0.5 truncate text-[10px] opacity-80">{item.subtitle}</div>}
-                    {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" disabled={removeDisabled} onClick={() => removeOffering(item.id)}
-                      className="mt-1 rounded bg-white/70 px-2 py-0.5 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-800"
-                      aria-label={`حذف ${item.title} از برنامه`}>حذف</button>}
-                  </div>
-                ))}
+                {placed.filter(item => normalizeClassDay(item.day) === day).map(item => {
+                  const block = timetableBlock(item);
+                  return (
+                    <div key={item.id} data-timetable-block={item.id}
+                      title={`${item.title} — ${item.start} تا ${item.end}`}
+                      className={`absolute box-border overflow-hidden rounded-lg text-right text-[11px] ${block.className} ${item.conflict
+                        ? 'border-rose-400 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-100'
+                        : 'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100'}`}
+                      style={{
+                        top: block.top,
+                        height: block.height,
+                        right: `calc(${item.lane / item.lanes * 100}% + 2px)`,
+                        width: `calc(${100 / item.lanes}% - 4px)`,
+                      }}>
+                      <div className="truncate font-extrabold">{item.title}</div>
+                      <TimetableClockRange start={item.start} end={item.end} className={item.height > CLASS_BLOCK_LABEL_HEIGHT ? "mt-0.5 block text-right font-mono text-[10px]" : "sr-only"} />
+                      {item.height > 60 && item.subtitle && <div className="mt-0.5 truncate text-[10px] opacity-80">{item.subtitle}</div>}
+                      {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" disabled={removeDisabled} onClick={() => removeOffering(item.id)}
+                        className="mt-1 rounded bg-white/70 px-2 py-0.5 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-800"
+                        aria-label={`حذف ${item.title} از برنامه`}>حذف</button>}
+                    </div>
+                  );
+                })}
               </div>
             </section>
           ))}
@@ -218,7 +217,7 @@ export const FluidWeekTimetable: React.FC<{
               <ul className="divide-y divide-slate-300 text-xs">
                 {entries.map(item => (
                   <li key={item.id} className="flex flex-wrap gap-x-3 gap-y-1 py-1.5">
-                    <bdi dir="ltr" className="font-mono">{item.start}–{item.end}</bdi>
+                    <TimetableClockRange start={item.start} end={item.end} className="font-mono" />
                     <strong>{item.title}</strong>
                     {item.subtitle && <span>{item.subtitle}</span>}
                     {item.conflict && <span>دارای تداخل کلاسی</span>}
@@ -243,7 +242,7 @@ export const FluidWeekTimetable: React.FC<{
                   <div className="min-w-0">
                     <strong className="block truncate text-slate-900 dark:text-white">{item.title}</strong>
                     <span id={`${offGridId}-class-${index}`} className="text-slate-600 dark:text-slate-300">
-                      {day || 'روز نامشخص'}{hasInterval && <> · <bdi dir="ltr">{item.start}–{item.end}</bdi></>}
+                      {day || 'روز نامشخص'}{hasInterval && <> · <TimetableClockRange start={item.start} end={item.end} /></>}
                       {item.subtitle && ` · ${item.subtitle}`} · {reason}
                     </span>
                     {item.conflict && (

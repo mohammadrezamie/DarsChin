@@ -1,6 +1,8 @@
 import React, { useId, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp, Clock3 } from 'lucide-react';
 import type { PlacedClass } from './FluidWeekTimetable';
+import { TimetableClockRange } from './TimetableClockRange';
+import { CLASS_BLOCK_LABEL_HEIGHT, timetableBlock } from './timetable-block';
 
 type DayAgenda = { day: string; entries: PlacedClass[] };
 
@@ -88,11 +90,8 @@ export const CompactMobileTimetable: React.FC<{
           <ol className="divide-y divide-slate-100 dark:divide-slate-800">
             {selectedDay.entries.map(item => (
               <li key={item.id} className="flex min-w-0 items-center gap-2.5 px-3 py-2.5">
-                <div dir="ltr" className="flex w-[4.25rem] shrink-0 flex-col items-center rounded-lg bg-slate-100 px-1 py-1.5 font-mono text-[11px] font-semibold leading-5 tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                  <time dateTime={item.start || undefined}>{item.start}</time>
-                  <span className="h-px w-6 bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
-                  <time dateTime={item.end || undefined}>{item.end}</time>
-                </div>
+                <TimetableClockRange start={item.start} end={item.end} stacked
+                  className="flex w-[4.25rem] shrink-0 flex-col items-center rounded-lg bg-slate-100 px-1 py-1.5 font-mono text-[11px] font-semibold leading-5 tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-200" />
                 <div className="min-w-0 flex-1">
                   <strong className="block break-words text-[13px] font-bold leading-6 text-slate-900 dark:text-slate-100">{item.title}</strong>
                   {item.subtitle && <p className="break-words text-xs leading-5 text-slate-600 dark:text-slate-300">{item.subtitle}</p>}
@@ -136,21 +135,24 @@ export const CompactMobileTimetable: React.FC<{
                   </div>
                 </div>
                 <div className="relative min-w-0 flex-1" style={{ height: canvasHeight }}>
-                  {selectedDay.entries.map(item => (
-                    <div key={item.id} title={`${item.title} · ${item.start} تا ${item.end}`}
-                      className={`absolute overflow-hidden rounded-lg border p-1.5 text-right text-[11px] ${item.conflict
-                        ? 'border-rose-400 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-100'
-                        : 'border-teal-300 bg-teal-100 text-teal-950 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100'}`}
-                      style={{
-                        top: item.top + 1,
-                        height: Math.max(8, item.height - 2),
-                        right: `calc(${item.lane / item.lanes * 100}% + 2px)`,
-                        width: `calc(${100 / item.lanes}% - 4px)`,
-                      }}>
-                      <strong className="block truncate">{item.title}</strong>
-                      {item.height > 35 && <span dir="ltr" className="block text-right font-mono text-[10px]">{item.start}–{item.end}</span>}
-                    </div>
-                  ))}
+                  {selectedDay.entries.map(item => {
+                    const block = timetableBlock(item);
+                    return (
+                      <div key={item.id} data-timetable-block={item.id} title={`${item.title} · ${item.start} تا ${item.end}`}
+                        className={`absolute box-border overflow-hidden rounded-lg text-right text-[11px] ${block.className} ${item.conflict
+                          ? 'border-rose-400 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-100'
+                          : 'border-teal-300 bg-teal-100 text-teal-950 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100'}`}
+                        style={{
+                          top: block.top,
+                          height: block.height,
+                          right: `calc(${item.lane / item.lanes * 100}% + 2px)`,
+                          width: `calc(${100 / item.lanes}% - 4px)`,
+                        }}>
+                        <strong className="block truncate">{item.title}</strong>
+                        <TimetableClockRange start={item.start} end={item.end} className={item.height > CLASS_BLOCK_LABEL_HEIGHT ? "block text-right font-mono text-[10px]" : "sr-only"} />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
