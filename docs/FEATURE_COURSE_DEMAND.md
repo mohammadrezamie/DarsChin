@@ -232,6 +232,10 @@ The paginated private roster accepts `includeAnswers: true` only for an explicit
 
 Private participant rows resolve the major and degree labels from the authorized form's academic scope, never from a student's current profile. Missing catalog labels are displayed as unknown. CSV and XLSX include these labels. Private workbook metadata distinguishes response rows from unique accounts, with a unique count supplied by the group report rather than inferred from names or student numbers.
 
+### Private roster response contract
+
+The browser validates the selected report identity and kind, page, counts, grouped totals and row shape before presenting private records or generating a workbook. Unexpected answer fields in default/export responses are rejected. A foreign or incomplete response clears roster options, withholds rows and disables export until a fresh valid read succeeds. This is a presentation safety guard, not a substitute for server-side authorization or audit persistence.
+
 ### Verified eligible roster and coverage boundary
 
 The current application has no verified, complete university enrollment roster for the exact form scope and term. Student accounts, mobile verification, self-entered student numbers and academic profiles are not proof of enrollment or roster completeness. The participation panel therefore presents submitted responses separately and explicitly marks eligible-student count, nonrespondent count and overall participation rate as unavailable. A submitted response with zero courses remains a response.

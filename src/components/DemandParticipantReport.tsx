@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { apiRequest } from '../utils/api';
+import { validPrivateParticipantReport } from '../domain/demand-participant-contract';
 import { participantCsv, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter, type DemandParticipantPage } from '../domain/demand-participants';
 
 import {buildParticipantWorkbook,demandWorkbookMime} from '../domain/demand-workbook';
@@ -28,7 +29,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   const [result,setResult]=useState<{key:string; data?:DemandParticipantPage&{uniqueStudentCount?:number}; error?:string}>();
   const reportId=groupId||surveyId;
   const reportBase=groupId?'/api/demand/multi-cohort-groups/'+encodeURIComponent(groupId):'/api/demand/surveys/'+encodeURIComponent(surveyId);
-  const requestKey=JSON.stringify([reportId,cohort,track,query,course,graduation,responseState,includeAnswers,page,rev]);
+  const requestKey=JSON.stringify([groupId?'group':'survey',reportId,cohort,track,query,course,graduation,responseState,includeAnswers,page,rev]);
   const active=useRef<string|null>(null);
   active.current=open?requestKey:null;
   const trigger=useRef<HTMLButtonElement>(null);
@@ -48,6 +49,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
           '/participants',{method:'POST',body:JSON.stringify({...makeFilter(),includeAnswers:includeAnswers||undefined}),signal:controller.signal});
         if(!stillCurrent())return;
         if(!r.success||!r.data){setResult({key:requestKey,error:r.error||'گزارش دانشجویان دریافت نشد.'});return;}
+        if(!validPrivateParticipantReport(r.data,{surveyId,groupId,page,includeAnswers})){setOptions(undefined);setResult({key:requestKey,error:'گزارش خصوصی دریافتی با فرم انتخاب‌شده مطابقت ندارد یا کامل نیست.'});return;}
         const {cohortIds,declaredTracks,hasUndeclared}=r.data;
         setOptions({cohortIds,declaredTracks,hasUndeclared});
         setResult({key:requestKey,data:r.data});
@@ -70,7 +72,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
     try{
       const r=await apiRequest<DemandParticipantPage&{surveyId?:string;groupId?:string;uniqueStudentCount?:number}>(reportBase+'/participants/export',{method:'POST',body:JSON.stringify(makeFilter()),signal:controller.signal});
       if(!current())return;
-      if(!r.success||(groupId?r.data?.groupId!==groupId:r.data?.surveyId!==surveyId)||r.data.rows.length!==r.data.total||r.data.total>DEMAND_PARTICIPANT_EXPORT_MAX){setExportError(r.error||'فایل گزارش دریافت نشد.');return;}
+      if(!r.success||!validPrivateParticipantReport(r.data,{surveyId,groupId,page,exporting:true})){setExportError(r.error||'فایل گزارش دریافت نشد.');return;}
       const blob=format==='xlsx'?new Blob([buildParticipantWorkbook(reportId,r.data.rows,course||undefined,groupId?r.data.uniqueStudentCount:undefined)],{type:demandWorkbookMime}):new Blob([participantCsv(r.data.rows,course||undefined)],{type:'text/csv;charset=utf-8'});
       const url=URL.createObjectURL(blob);
       try{const a=document.createElement('a');a.href=url;a.download='darschin-participants.'+format;document.body.appendChild(a);a.click();a.remove();}finally{window.setTimeout(()=>URL.revokeObjectURL(url),2000);}
