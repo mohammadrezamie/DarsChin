@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { reportableDemandResponses, type DemandReportResponse } from './demand-report-scope';
 import type {
   AcademicRule, DemandResponse, DemandSurvey, DemandManagerScope,
@@ -6,12 +7,20 @@ import type {
 import { extractSourceCourseIds } from '../utils/academic';
 import { summarizeFormAnswers } from './demand-form';
 
-/** The live response window uses JavaScript millisecond instants, not ISO string order. */
+const storedInstant = z.iso.datetime({ offset: true });
+function demandBoundMillis(value: unknown, fallback: number): number {
+  if (value === undefined) return fallback;
+  const checked = storedInstant.safeParse(value);
+  return checked.success ? Date.parse(checked.data) : Number.NaN;
+}
+
+/** Use absolute millisecond instants and never normalize an invalid calendar date. */
+function demandWindowBounds(startsAt: unknown, endsAt: unknown): [number, number] {
+  return [demandBoundMillis(startsAt, -Infinity), demandBoundMillis(endsAt, Infinity)];
+}
+
 export function validDemandWindow(startsAt: unknown, endsAt: unknown): boolean {
-  const millis = (value: unknown) =>
-    typeof value === 'string' ? Date.parse(value) : Number.NaN;
-  const start = startsAt === undefined ? -Infinity : millis(startsAt);
-  const end = endsAt === undefined ? Infinity : millis(endsAt);
+  const [start, end] = demandWindowBounds(startsAt, endsAt);
   return start < end;
 }
 
@@ -21,9 +30,11 @@ export function demandWindowPhase(
   if (survey.status === 'DRAFT') return 'draft';
   if (survey.status === 'CLOSED') return 'closed';
   if (survey.status === 'ARCHIVED') return 'archived';
-  if (survey.status !== 'OPEN' || !validDemandWindow(survey.startsAt, survey.endsAt)) return 'unavailable';
-  if (survey.startsAt && now < Date.parse(survey.startsAt)) return 'upcoming';
-  if (survey.endsAt && now > Date.parse(survey.endsAt)) return 'expired';
+  if (survey.status !== 'OPEN' || !Number.isFinite(now)) return 'unavailable';
+  const [start, end] = demandWindowBounds(survey.startsAt, survey.endsAt);
+  if (!(start < end)) return 'unavailable';
+  if (now < start) return 'upcoming';
+  if (now > end) return 'expired';
   return 'active';
 }
 

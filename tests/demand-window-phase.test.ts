@@ -33,6 +33,23 @@ describe('demand response window presentation', () => {
     expect(demandWindowPhase({ ...open, startsAt:'not-a-date' }, start)).toBe('unavailable');
     expect(demandWindowPhase({ ...open, endsAt:startsAt }, start)).toBe('unavailable');
   });
+  it.each([
+    '2027-02-29T12:00:00Z',
+    '2026-04-31T12:00:00+03:30',
+    '2026-12-01',
+    '2026-12-01T10:00',
+    '2026-12-01T24:00:00Z',
+  ])('does not normalize an invalid or timezone-free bound %s', (value) => {
+    expect(demandWindowPhase({ status:'OPEN', startsAt:value }, Date.UTC(2028,0,1))).toBe('unavailable');
+    expect(demandWindowPhase({ status:'OPEN', endsAt:value }, Date.UTC(2026,0,1))).toBe('unavailable');
+  });
+
+  it('preserves valid offset and leap-day instants at millisecond precision', () => {
+    const bound={status:'OPEN',startsAt:'2028-02-29T12:00:10.123456+03:30'} as const;
+    expect(demandWindowPhase(bound,Date.UTC(2028,1,29,8,30,10,122))).toBe('upcoming');
+    expect(demandWindowPhase(bound,Date.UTC(2028,1,29,8,30,10,123))).toBe('active');
+  });
+
 });
 
 describe('response availability parity', () => {

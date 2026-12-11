@@ -127,6 +127,8 @@ Creation and draft editing reject a newly entered local minute that is skipped o
 
 The active label, student editor, response API, and browser demo use the same response-window decision. Both exact boundary instants are active for a valid window. A malformed stored bound or a window with no duration cannot accept changes; the student can still read their own previous answer. This does not change cohort eligibility.
 
+Stored dates must be valid calendar timestamps with an explicit UTC marker or offset. A date-only value, an impossible calendar day, or a time without its zone is not guessed or normalized.
+
 ## Unsaved student response navigation
 
 In the student survey workspace, refreshing or choosing another form requires confirmation when the current response has unsubmitted edits. Cancel keeps the current fields and does not send an answer. Confirm discards that local draft but does not delete or change a submitted response. Drafts are not stored across page reloads, account changes, or sessions.
