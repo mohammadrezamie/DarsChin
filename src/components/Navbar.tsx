@@ -1,3 +1,4 @@
+import { productIdentity } from '../config/product-identity';
 import { BrandMark } from './BrandMark';
 import { BrandWordmark } from './BrandWordmark';
 import React, { useEffect, useRef, useState } from 'react';
@@ -156,7 +157,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPasswordChange }) => {
               <div className="flex min-w-0 items-center gap-3">
                 <BrandMark className="h-10 w-10 shrink-0" />
                 <div className="min-w-0">
-                  <strong className="block text-lg font-black text-slate-900 dark:text-white">منوی درس‌چین</strong>
+                  <strong className="block text-lg font-black text-slate-900 dark:text-white">منوی {productIdentity.nameFa}</strong>
                   <span className="block truncate text-xs text-slate-600 dark:text-slate-300">{user.name}</span>
                 </div>
               </div>

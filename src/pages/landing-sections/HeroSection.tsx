@@ -1,3 +1,4 @@
+import { productIdentity } from '../../config/product-identity';
 import { BrandMark } from '../../components/BrandMark';
 import { HeroWeekPreview } from './HeroWeekPreview';
 import { detectPlanConflicts } from '../../domain/plan-conflicts';
@@ -55,7 +56,7 @@ export const HeroSection: React.FC = () => {
 
           <motion.div initial={heroAnimation(12)} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.18 }} className="mb-4 flex flex-col gap-2.5 min-[380px]:flex-row min-[380px]:flex-wrap">
             <Link to={publicDemoEnabled ? '/demo/student' : '/register'} className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full dc-primary-action px-4 py-3 text-center text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/30 sm:flex-none sm:px-6 sm:text-base">
-              {publicDemoEnabled ? 'تست رایگان پنل دانشجو' : 'شروع استفاده از درس‌چین'} <ArrowLeft className="h-4 w-4" />
+              {publicDemoEnabled ? 'تست رایگان پنل دانشجو' : `شروع استفاده از ${productIdentity.nameFa}`} <ArrowLeft className="h-4 w-4" />
             </Link>
             {publicDemoEnabled && <Link to="/register" className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full dc-secondary-action px-4 py-3 text-center text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600/20 sm:flex-none sm:px-6 sm:text-base dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-teal-600">
               ساخت حساب کاربری

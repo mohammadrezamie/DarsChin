@@ -1,3 +1,4 @@
+import { productIdentity } from '../../config/product-identity';
 import { BrandMark } from '../../components/BrandMark';
 import { AuthPageFrame } from '../../components/AuthPageFrame';
 import { BrandWordmark } from '../../components/BrandWordmark';
@@ -124,7 +125,7 @@ export const ForgotPassword: React.FC = () => {
   return (
     <AuthPageFrame>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <Link to="/" aria-label="صفحهٔ اصلی درس‌چین" className="mb-5 inline-flex items-center gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
+        <Link to="/" aria-label={`صفحهٔ اصلی ${productIdentity.nameFa}`} className="mb-5 inline-flex items-center gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
           <BrandMark className="h-14 w-14" /><BrandWordmark className="text-xl" />
         </Link>
         <h2 className="mb-2 text-right text-2xl font-black leading-snug text-slate-900 dark:text-white sm:text-3xl">

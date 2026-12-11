@@ -1,3 +1,4 @@
+import { productIdentity } from '../config/product-identity';
 import { BrandMark } from '../components/BrandMark';
 import { BrandWordmark } from '../components/BrandWordmark';
 import React, { useEffect, useRef, useState } from 'react';
@@ -93,7 +94,7 @@ const Landing: React.FC = () => {
             >
               <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
-          <Link to="/" aria-label="صفحه اصلی درس‌چین" className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <Link to="/" aria-label={`صفحه اصلی ${productIdentity.nameFa}`} className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
             <BrandMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10"/>
             <span><span className="block text-lg font-black leading-tight dc-brand-name"><BrandWordmark/></span><span className="hidden text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:block">دستیار برنامه‌ریزی تحصیلی</span></span>
           </Link>
@@ -123,7 +124,7 @@ const Landing: React.FC = () => {
         onClick={event=>{if(event.target===event.currentTarget)dismissMenu();}}>
           <div className="darschin-drawer absolute inset-y-0 right-0 flex w-[min(90vw,360px)] max-w-full flex-col overflow-y-auto border-l border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-700">
-              <strong className="text-lg font-black text-slate-950 dark:text-white">منوی درس‌چین</strong>
+              <strong className="text-lg font-black text-slate-950 dark:text-white">منوی {productIdentity.nameFa}</strong>
               <button ref={closeRef} type="button" aria-label="بستن منوی اصلی" onClick={dismissMenu}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 focus-visible:ring-2 focus-visible:ring-teal-600 dark:bg-slate-800">
                 <X aria-hidden="true" className="h-5 w-5" />

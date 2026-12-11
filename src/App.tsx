@@ -1,3 +1,4 @@
+import { productIdentity } from './config/product-identity';
 import React, { lazy, Suspense, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -108,7 +109,7 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <div className="darschin-loading-pulse h-40 rounded-3xl bg-slate-200 dark:bg-slate-800" />
                 <div className="darschin-loading-pulse hidden h-40 rounded-3xl bg-slate-200 dark:bg-slate-800 lg:block" />
               </div>
-              <span className="text-sm font-bold text-slate-600 dark:text-slate-300">در حال آماده‌سازی فضای درس‌چین…</span>
+              <span className="text-sm font-bold text-slate-600 dark:text-slate-300">در حال آماده‌سازی فضای {productIdentity.nameFa}…</span>
             </div>
           }>
             {children}
