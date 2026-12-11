@@ -47,8 +47,11 @@ export const HeroWeekPreview: React.FC<{
         <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{number.format(grouped.length)} روز حضور</span>
       </div>
       {grouped.length ? <>
-        <div aria-hidden="true" dir="ltr" className="mb-2 flex justify-between border-b border-slate-200 pb-2 text-[10px] font-bold tabular-nums text-slate-600 dark:border-slate-700 dark:text-slate-300">
-          <span>۰۸:۰۰</span><span>۱۰:۰۰</span><span>۱۲:۰۰</span><span>۱۵:۰۰</span>
+        <div aria-hidden="true" dir="ltr" className="relative mx-2.5 mb-2 h-6 border-b border-slate-200 text-[10px] font-bold tabular-nums text-slate-600 dark:border-slate-700 dark:text-slate-300">
+          <span className="absolute left-0">۰۸:۰۰</span>
+          <span className="absolute -translate-x-1/2" style={{left:200/7+'%'}}>۱۰:۰۰</span>
+          <span className="absolute -translate-x-1/2" style={{left:400/7+'%'}}>۱۲:۰۰</span>
+          <span className="absolute right-0">۱۵:۰۰</span>
         </div>
         <div className="space-y-3">
           {grouped.map(({day,classes}) => <section key={day} aria-label={day} className="min-w-0 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
