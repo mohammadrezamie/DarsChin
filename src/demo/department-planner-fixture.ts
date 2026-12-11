@@ -16,3 +16,6 @@ export const demoSections:DraftSection[]=[
  {id:'s1',courseId:'circuits',instructorId:'a',capacity:30,sessions:[{day:'شنبه',start:'08:00',end:'10:00'}]},
  {id:'s2',courseId:'signals',instructorId:'b',capacity:35,sessions:[{day:'شنبه',start:'08:00',end:'10:00'}]},
 ];
+
+// Explicit synthetic section templates; credits never determine teaching minutes.
+export const demoSectionTemplates=[{courseId:'circuits',capacity:30,sessionMinutes:120},{courseId:'signals',capacity:35,sessionMinutes:120}];

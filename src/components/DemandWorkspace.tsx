@@ -1482,11 +1482,10 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
               </button>
             </div>
           </section>}
-          {survey.startsAt||survey.endsAt?<p className="rounded-xl bg-slate-50 p-3 text-xs leading-6 dark:bg-slate-800">
-            بازه پاسخ‌دهی: {survey.startsAt?new Date(survey.startsAt).toLocaleString('fa-IR'):'بدون تاریخ شروع'}
-            {' تا '}{survey.endsAt?new Date(survey.endsAt).toLocaleString('fa-IR'):'بدون تاریخ پایان'}
-            · انتشار فرم به معنای نادیده‌گرفتن بازهٔ زمانی نیست.
-          </p>:null}
+          {(survey.startsAt!==undefined||survey.endsAt!==undefined)&&<div>
+            <DemandResponseWindow startsAt={survey.startsAt} endsAt={survey.endsAt}/>
+            <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">انتشار فرم به معنای نادیده‌گرفتن بازهٔ زمانی نیست.</p>
+          </div>}
           <div className="rounded-xl bg-teal-50 p-4 dark:bg-teal-950/40"><p className="text-xs font-semibold text-teal-900 dark:text-teal-200">تعداد دانشجویان پاسخ‌دهنده</p><strong className="text-3xl font-black">{visibleReport?.participantCount ?? '—'}</strong></div>
           {visibleReport?.participation&&<DemandParticipationReport stats={visibleReport.participation}/>}
 

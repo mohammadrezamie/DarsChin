@@ -459,6 +459,13 @@ try{
   await departmentLab.getByRole('button',{name:'افزودن گروه نمونه',exact:true}).click();
   await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).getByText('استاد نامشخص',{exact:true}).waitFor();
   await departmentLab.getByRole('button',{name:'حذف گروه نمونه ۳',exact:true}).click();
+  await departmentLab.getByRole('button',{name:'محاسبه پیشنهاد نمونه',exact:true}).click();
+  const proposed=departmentLab.getByRole('region',{name:'نتیجه پیشنهاد گروه‌ها'});
+  await visible(proposed.getByText('آزمایشگاه مدار: تقاضا نامشخص',{exact:true}),'Unknown demand is not automatically scheduled');
+  assert.equal(await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).count(),0,'Proposal does not mutate the existing draft');
+  await proposed.getByRole('button',{name:'افزودن پیشنهاد به پیش‌نویس نمونه'}).click();
+  await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).waitFor();
+  await departmentLab.getByText('در داده‌های نمونه، مانع منابع یافت نشد؛ این نتیجه تأیید رسمی نیست.',{exact:true}).waitFor();
   await layout('Department offering lab');
   await screenshot('05b-department-planner');
   await page.getByRole('button',{name:'بستن آزمایشگاه ارائه ترم آینده',exact:true}).click();
