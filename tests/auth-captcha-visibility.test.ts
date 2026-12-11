@@ -17,7 +17,10 @@ describe('auth challenge visibility and static preview separation',()=>{
       expect(code).toContain('staticAuthPreview ? <AuthPreviewNotice />');
     }
     const notice=read('src/components/AuthPreviewNotice.tsx');
-    expect(notice).toContain("VITE_STATIC_PREVIEW === 'true'");
+    expect(notice).toContain('isOfflinePreview()');
+    const boundary=read('src/config/preview-boundary.ts');
+    expect(boundary).toContain("VITE_STATIC_PREVIEW === 'true'");
+    expect(boundary).toContain("VITE_FRONTEND_ONLY_PREVIEW === 'true'");
     expect(notice).not.toMatch(/<input\b|<form\b|<img\b/);
   });
   it('preserves fail-closed challenge loading and bounded provider retry',()=>{

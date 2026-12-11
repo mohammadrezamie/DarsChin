@@ -7,6 +7,7 @@ import { PasswordChangeModal } from './components/PasswordChangeModal';
 
 import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { publicDemoEnabled } from './config/demo-availability';
+import { isOfflinePreview, isFrontendOnlyPreview } from './config/preview-boundary';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { SiteFooter } from './components/SiteFooter';
 import { adminWorkspaceAccess } from './utils/admin-navigation';
@@ -29,6 +30,7 @@ const ProtectedRoute = ({ allowedRoles }: { allowedRoles?: string[] }) => {
   const { user, isLoading } = useAuth();
   const location = useLocation();
 
+  if (isOfflinePreview()) return <Navigate to="/login" replace />;
   if (isLoading) return <div className="min-h-screen flex items-center justify-center">درحال بارگذاری...</div>;
 
   if (!user) {
@@ -54,6 +56,8 @@ const AdminDemoGate: React.FC = () => {
   const { user, isLoading } = useAuth();
   // Only the synthetic admin workspace is accessible on the static Pages preview.
   if (import.meta.env.VITE_STATIC_PREVIEW === 'true') return <AdminDemoWorkspace />;
+  // Preserve the hosted admin authorization boundary; the root preview has no real session.
+  if (isFrontendOnlyPreview()) return <Navigate to="/login" replace />;
   if (isLoading) return <div role="status" className="flex min-h-[65dvh] items-center justify-center p-6">در حال بررسی دسترسی…</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (!adminWorkspaceAccess(user).isAdmin) return <Navigate to="/dashboard" replace />;

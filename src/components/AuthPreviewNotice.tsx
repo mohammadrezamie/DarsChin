@@ -2,9 +2,10 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { publicDemoEnabled } from '../config/demo-availability';
+import { isOfflinePreview } from '../config/preview-boundary';
 
 /** Static previews never collect account credentials or simulate a real CAPTCHA. */
-export const staticAuthPreview = import.meta.env.VITE_STATIC_PREVIEW === 'true';
+export const staticAuthPreview = isOfflinePreview();
 export function AuthPreviewNotice() {
   return <section aria-label="محدودیت ورود در پیش‌نمایش" className="dc-auth-challenge space-y-3 rounded-2xl border p-4">
     <div className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">

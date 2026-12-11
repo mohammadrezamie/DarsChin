@@ -3,6 +3,7 @@ import { AuthPageFrame } from '../../components/AuthPageFrame';
 import { AuthPreviewNotice, staticAuthPreview } from '../../components/AuthPreviewNotice';
 import { isValidIranianMobileInput, normalizeIranianMobileInput } from '../../utils/iranian-mobile';
 import { publicDemoEnabled } from '../../config/demo-availability';
+import { isFrontendOnlyPreview } from '../../config/preview-boundary';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { BrandMark } from '../../components/BrandMark';
 import React, { useRef, useState } from 'react';
@@ -122,9 +123,9 @@ export const Login: React.FC = () => {
         <div className="dc-auth-demo rounded-2xl border p-4">
           <h3 className="text-base font-black text-teal-950 dark:text-teal-100">فقط می‌خواهی سایت را امتحان کنی؟</h3>
           <p className="mt-1 text-xs leading-6 text-teal-900 dark:text-teal-200">بدون شماره موبایل یا رمز وارد محیط آزمایشی شو. این حساب واقعی نیست و به سرور اطلاعات ارسال نمی‌کند.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className={`mt-3 grid gap-2 ${isFrontendOnlyPreview() ? 'grid-cols-1' : 'grid-cols-2'}`}>
             <Link to="/demo/student" className="flex min-h-12 items-center justify-center rounded-xl dc-primary-action px-2 text-center text-sm font-bold text-white">ورود دمو دانشجو</Link>
-            <Link to="/demo/admin" className="flex min-h-12 items-center justify-center rounded-xl dc-secondary-action px-2 text-center text-sm font-bold">ورود دمو مدیر</Link>
+            {!isFrontendOnlyPreview() && <Link to="/demo/admin" className="flex min-h-12 items-center justify-center rounded-xl dc-secondary-action px-2 text-center text-sm font-bold">ورود دمو مدیر</Link>}
           </div>
         </div>
       </div>
