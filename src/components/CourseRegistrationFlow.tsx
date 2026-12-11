@@ -247,7 +247,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
       </div>}
       <RegistrationLaunchpad evaluations={evaluations} selectedOfferingIds={selectedOfferingIds}
         offeringPriorities={offeringPriorities} coursePriorities={coursePriorities} profile={profile}
-        chosenCourseIds={wishlistCourseIds} planBusy={busy}
+        chosenCourseIds={wishlistCourseIds} courseNames={courseNames} planBusy={busy}
         onSelectPrimaryOffering={onPrimary}
         curriculumId={curriculumId} onEditPriorities={() => onStage('courses')}
         onReorderCourses={onReorderCourses} />
