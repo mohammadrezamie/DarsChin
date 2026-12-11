@@ -220,6 +220,23 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.dc-workspace-drawer-dialog {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  overflow: hidden;
+  color: inherit;
+}
+.dc-workspace-drawer-dialog:not([open]) { display: none; }
+.dc-workspace-drawer-dialog::backdrop { background: rgb(15 23 42 / 60%); }
+@media print { .dc-workspace-drawer-dialog { display: none; } }
 .darschin-drawer {
   animation: darschin-drawer-enter .22s cubic-bezier(.2,.72,.2,1) both;
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
@@ -384,6 +401,7 @@
 }
 .darschin-skip-link:focus-visible { transform: translateY(0); }
 #darschin-page-content:focus { outline: none; }
+[data-workspace-main] { scroll-margin-block-start: 5rem; }
 
 .darschin-loading-pulse { animation: darschin-soft-pulse 1.4s ease-in-out infinite alternate; }
 @keyframes darschin-soft-pulse {

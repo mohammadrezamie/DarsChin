@@ -226,9 +226,16 @@ try{
   const heroStatus=page.locator('#hero').getByRole('status');
   await heroStatus.getByText('تداخل زمانی در برنامهٔ نمونه',{exact:true}).waitFor();
   assert.match(await heroStatus.innerText(),/ریاضی عمومی ۲ و الکترونیک ۱/);
+  const weekPreview=page.getByRole('region',{name:'برنامه انتخابی نمونه',exact:true});
+  assert.equal(await weekPreview.locator('[data-conflict="true"]').count(),2);
+  assert.equal(await weekPreview.getByText('تداخل زمانی',{exact:true}).count(),2);
+  assert.equal(await weekPreview.locator('[data-preview-course]').count(),3);
   await screenshot('01e-interactive-conflict');
   await conflictExample.click();
   await heroStatus.getByText('بدون تداخل کلاس در دادهٔ نمونه',{exact:true}).waitFor();
+  assert.equal(await weekPreview.locator('[data-conflict="true"]').count(),0);
+  assert.equal(await weekPreview.locator('[data-preview-course]').count(),2);
+  report.checks.push('Landing week preview shares selected courses, actual time intervals and explicit conflict labels');
   await page.evaluate(()=>window.scrollTo(0,0));
   const demandIntro=page.getByRole('region',{name:'ابزار نیازسنجی ترم آینده'});
   await visible(demandIntro,'Demand overview on landing');
@@ -240,8 +247,12 @@ try{
   // Exercise explicit theme selection, storage persistence and reset.
   const selectTheme=async(mode)=>{
     if(mobile)await page.getByRole('combobox',{name:'انتخاب حالت نمایش'}).selectOption(mode);
-    else await page.getByRole('button',{name:mode==='dark'?'حالت شب':'حالت روز',exact:true}).click();
-    await page.waitForFunction(value=>document.documentElement.classList.contains('dark')===(value==='dark'),mode);
+    else await page.getByRole('button',{name:({dark:'حالت شب',light:'حالت روز',system:'حالت خودکار'})[mode],exact:true}).click();
+    await page.waitForFunction(value=>{
+      const expected=value==='dark'||(value==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+      return document.documentElement.classList.contains('dark')===expected&&
+        document.documentElement.style.colorScheme===(expected?'dark':'light');
+    },mode);
   };
   const checkPalette=async(mode)=>{
     const actual=await page.evaluate(()=>{
@@ -285,6 +296,28 @@ try{
   await selectTheme('light');
   await checkPalette('light');
   report.checks.push('Explicit light theme restored');
+  // Exercise actual browser storage events and live OS preference changes.
+  const secondThemePage=await page.context().newPage();
+  try {
+    await secondThemePage.goto(base+'#/');
+    await secondThemePage.getByRole('link',{name:'ورود دمو دانشجو',exact:true}).waitFor();
+    await secondThemePage.evaluate(()=>localStorage.setItem('darschyn_theme_mode','dark'));
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await secondThemePage.evaluate(()=>localStorage.setItem('darschyn_theme_mode','invalid-legacy-value'));
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await selectTheme('light');
+    await secondThemePage.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+    await page.emulateMedia({colorScheme:'light'});
+    await selectTheme('system');
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await page.emulateMedia({colorScheme:'light'});
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+    await selectTheme('light');
+    report.checks.push('Theme synchronizes across tabs, normalizes invalid storage and follows OS only in automatic mode');
+  } finally { await secondThemePage.close(); }
   if(mobile){
     await page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true}).click();
     await visible(page.getByRole('dialog',{name:'منوی اصلی صفحه'}),'Mobile landing navigation opens');
@@ -292,9 +325,49 @@ try{
     await page.getByRole('dialog',{name:'منوی اصلی صفحه'}).waitFor({state:'hidden'});
     report.checks.push('Mobile landing navigation closes');
   }
+  const landingMenu=page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true});
+  const landingDrawer=page.getByRole('dialog',{name:'منوی اصلی صفحه',exact:true});
+  const landingNav=page.getByRole('navigation',{name:'ناوبری صفحه',exact:true});
+  const landingViewport=page.viewportSize();
+  for(const width of [320,768,1279]){
+    await page.setViewportSize({width,height:844});
+    await landingMenu.click();
+    await landingDrawer.waitFor();
+    assert.equal(await landingDrawer.evaluate(el=>el.matches(':modal')),true);
+    await landingDrawer.getByRole('link',{name:'قوانین آموزشی',exact:true}).click();
+    await page.waitForURL(/#\/#eligibility$/);
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('#eligibility h2'));
+    await landingDrawer.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+    await layout('Landing section navigation '+width);
+    await page.goto(base+'#/');
+    await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Landing remains reachable');
+  }
+  await landingMenu.click();
+  await landingDrawer.waitFor();
+  await page.setViewportSize({width:1280,height:844});
+  await landingDrawer.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+  await landingNav.waitFor();
+  await layout('Wide landing navigation');
+  await landingNav.getByRole('link',{name:'نیازسنجی',exact:true}).click();
+  await page.waitForURL(/#\/#demand-showcase$/);
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#demand-showcase h2'));
+  assert.equal(await landingNav.getByRole('link',{name:'نیازسنجی',exact:true}).getAttribute('aria-current'),'location');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#demand-showcase h2'));
+  report.checks.push('Landing navigation works across native modal, desktop, hash deep links and reload');
+  await page.setViewportSize(landingViewport);
+  await page.goto(base+'#/');
   await page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}).click();
   await page.waitForURL(/#\/demo\/student(?:\?|$)/);
   await visible(page.getByText('دموی پایلوت برق علوم و تحقیقات — دانشجوی آزمایشی',{exact:true}),'Synthetic student workspace');
+  const studentRoute=page.url();
+  await page.getByRole('link',{name:'رفتن به محتوای اصلی',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.activeElement?.id==='darschin-page-content');
+  assert.equal(page.url(),studentRoute,'Skip link must preserve the HashRouter demo route');
+  report.checks.push('Keyboard skip link retains static student route and focuses content');
   if(mobile){
     await visible(page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}),'Student mobile dock');
     await page.getByRole('button',{name:'بخش‌های بیشتر میز کار'}).click();

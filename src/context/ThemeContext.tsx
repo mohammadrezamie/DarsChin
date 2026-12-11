@@ -2,9 +2,10 @@
 // DARSCHYN (درس‌چین) - Theme Context (Light / Dark / System)
 // ============================================================================
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
+import { normalizeThemeMode, readThemePreference, resolveTheme, THEME_MEDIA_QUERY, THEME_STORAGE_KEY, type ThemeMode } from '../utils/theme-preference';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type { ThemeMode } from '../utils/theme-preference';
 
 interface ThemeContextType {
   theme: ThemeMode;
@@ -13,8 +14,6 @@ interface ThemeContextType {
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
 }
-
-const THEME_STORAGE_KEY = 'darschyn_theme_mode';
 
 const ThemeContext = createContext<ThemeContextType>({
   theme: 'system',
@@ -26,45 +25,50 @@ const ThemeContext = createContext<ThemeContextType>({
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
-    try {
-      const saved = window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode;
-      return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
-    } catch {
-      return 'system';
-    }
+    try { return readThemePreference(window.localStorage); }
+    catch { return 'system'; }
   });
-
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
-    typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+  const [prefersDark, setPrefersDark] = useState(() =>
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.(THEME_MEDIA_QUERY).matches),
   );
+  const resolvedTheme = resolveTheme(theme, prefersDark);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const mediaQuery = window.matchMedia?.(THEME_MEDIA_QUERY);
+    if (!mediaQuery) return;
+    const syncSystem = () => setPrefersDark(mediaQuery.matches);
+    syncSystem();
+    mediaQuery.addEventListener('change', syncSystem);
+    return () => mediaQuery.removeEventListener('change', syncSystem);
+  }, []);
 
-    const updateResolvedTheme = () => {
-      let isDark = false;
-      if (theme === 'system') {
-        isDark = mediaQuery.matches;
-      } else {
-        isDark = theme === 'dark';
-      }
-
-      setResolvedTheme(isDark ? 'dark' : 'light');
-      const root = document.documentElement;
-      root.classList.toggle('dark', isDark);
-      document.querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', isDark ? '#171c24' : '#f5f7fa');
+  useEffect(() => {
+    const syncPreference = (event: StorageEvent) => {
+      if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
+      try {
+        if (event.storageArea !== window.localStorage) return;
+        // Read the latest value, not a possibly delayed event payload.
+        setThemeState(readThemePreference(window.localStorage));
+      } catch { /* Local preference continues to work without storage. */ }
     };
+    window.addEventListener('storage', syncPreference);
+    return () => window.removeEventListener('storage', syncPreference);
+  }, []);
 
-    updateResolvedTheme();
-    mediaQuery.addEventListener('change', updateResolvedTheme);
-
-    return () => mediaQuery.removeEventListener('change', updateResolvedTheme);
-  }, [theme]);
+  // Apply the resolved mode before paint, including native form and scrollbar colors.
+  useLayoutEffect(() => {
+    const isDark = resolvedTheme === 'dark';
+    const root = document.documentElement;
+    root.classList.toggle('dark', isDark);
+    root.style.colorScheme = resolvedTheme;
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', isDark ? '#171c24' : '#f5f7fa');
+  }, [resolvedTheme]);
 
   const setTheme = (newTheme: ThemeMode) => {
-    setThemeState(newTheme);
-    try { window.localStorage.setItem(THEME_STORAGE_KEY, newTheme); }
+    const mode = normalizeThemeMode(newTheme);
+    setThemeState(mode);
+    try { window.localStorage.setItem(THEME_STORAGE_KEY, mode); }
     catch { /* Browser storage blocked; theme still changes for this session. */ }
   };
 

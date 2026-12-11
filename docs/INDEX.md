@@ -1,8 +1,12 @@
 # DarsChin documentation index
 
+**Next-generation product:** [University companion transformation charter](NEXT_GENERATION_UNIVERSITY_COMPANION.md) — #481 (proposal and integrated candidate; final brand and architecture not approved).
+
 **Current GitHub authoring policy:** [Write new GitHub material in English](GITHUB_PUBLICATION_LANGUAGE.md). The application remains Persian-first. This index preserves the document paths and historical references.
 
 **Persistence architecture:** [PostgreSQL integration milestone](POSTGRES_PERSISTENCE_MILESTONE.md) — #431 (isolated candidate, not production). [Academic integrity and private migration preflight](ACADEMIC_MIGRATION_PREFLIGHT.md). [Whole-snapshot PostgreSQL transfer rehearsal](SNAPSHOT_TRANSFER_REHEARSAL.md). [Domain-specific PostgreSQL projection](DOMAIN_RELATIONAL_PROJECTION.md). [Shared academic read model](ACADEMIC_READ_MODEL.md). [Shared demand reporting and SQL parity](DEMAND_READ_MODEL.md). [Transactional demand responses](DEMAND_RESPONSE_TRANSACTIONS.md). [Atomic demand management and access audit](DEMAND_MANAGEMENT_ATOMICITY.md).
+
+**Quality-first application shell:** [Shared navigation, responsive focus and routing acceptance](QUALITY_FIRST_SHARED_SHELL.md) — #423.
 
 **Owner decision:** The source is open under the MIT license. Operators' data and server access remain separate and private. See the [independent installation and update guide](SELF_HOSTING_OPEN_SOURCE_FA.md).
 

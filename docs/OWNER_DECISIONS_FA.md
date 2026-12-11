@@ -888,3 +888,13 @@ On PR #310, the previous head ebd3949 passed quality, authentication and preview
 ## OWN-MULTI-COHORT-ROSTER-20261206: Group-wide participant report
 
 After PR #310 atomically materializes one standard form per cohort and preserves existing student response isolation, add one private group-level roster endpoint and UI. Combine responses across child forms while retaining each response's historical entry-year, official track, and cohort-specific allowed courses. Provide filters by entry year, track, course, graduation self-report, and student identity. Personal data remains gated by explicit `demand.export` plus manager scope. XLSX/CSV exports honor the same filters and 2,000-row cap. Exact-head tests pending.
+
+
+## OWN-QUALITY-FIRST-20261211: Reaffirm uncompromising product quality
+
+The owner reaffirmed the absence of a calendar deadline and requested transformative, cohesive packages with the highest achievable end-to-end quality. IRC is a caliber benchmark only, not a source to copy. Reaffirm #423 and #150; retain verified security, academic semantics and data. The first scoped shell candidate is documented in [quality-first shared application shell](QUALITY_FIRST_SHARED_SHELL.md). Status: candidate, not tested or merged. No production authorization. New targets must be measured, not presented as achieved scores.
+
+
+## OWN-NEXT-GENERATION-20261211: Quality-first university companion and rebrand discovery
+
+Owner reaffirmed no calendar deadline, quality as binding constraint and substantial transformation batches, across student, department head, delegated representatives and education staff. Owner is considering a new product name and advanced technology. Final brand and technology migration are open proposals, not approved identity changes. Preserve existing behavior, academic rules, permissions and data; no production authorization. [Transformation charter](NEXT_GENERATION_UNIVERSITY_COMPANION.md), #481 and #423. Status: issue recorded, integrated candidate under review; no final brand choice or implementation acceptance.

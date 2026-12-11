@@ -1,9 +1,8 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
 import { PasswordChangeModal } from './components/PasswordChangeModal';
-import { ExtensionModal } from './components/ExtensionModal';
 
 import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { publicDemoEnabled } from './config/demo-availability';
@@ -61,20 +60,14 @@ const AdminDemoGate: React.FC = () => {
 };
 
 const DashboardLayout: React.FC = () => {
-  const { user } = useAuth();
   const [isPasswordChangeOpen, setPasswordChangeOpen] = useState(false);
-  const [isExtModalOpen, setExtModalOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-transparent font-sans text-slate-900 dark:text-slate-100 transition-colors">
       <Navbar
-        activeTab={window.location.pathname.includes('/admin') ? 'admin' : 'student'}
-        setActiveTab={() => {}}
-        onOpenAuth={() => {}}
-        onOpenProfile={() => {}}
         onOpenPasswordChange={() => setPasswordChangeOpen(true)}
       />
-      <main className="max-w-7xl mx-auto px-3 py-3 sm:px-6 sm:py-6 lg:px-8">
+      <main data-workspace-main tabIndex={-1} className="max-w-7xl mx-auto px-3 py-3 sm:px-6 sm:py-6 lg:px-8">
         <Outlet />
       </main>
 
@@ -82,25 +75,29 @@ const DashboardLayout: React.FC = () => {
         isOpen={isPasswordChangeOpen}
         onClose={() => setPasswordChangeOpen(false)}
       />
-      <ExtensionModal
-        isOpen={isExtModalOpen}
-        onClose={() => setExtModalOpen(false)}
-        onOpenMockPortal={() => {}}
-      />
     </div>
   );
 };
 
 const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
+  const contentRef = useRef<HTMLDivElement>(null);
   // These public pages always extend below the fold. Reserve their first
   // viewport while the lazy route loads instead of painting a moving footer.
   const fullViewportPlaceholder = ['/', '/demo', '/demo/student', '/demo/admin'].includes(location.pathname);
 
   return (
     <div dir="rtl" className="darschin-app-shell flex min-h-dvh flex-col">
-      <a href="#darschin-page-content" className="darschin-skip-link">رفتن به محتوای اصلی</a>
-      <div id="darschin-page-content" tabIndex={-1} className="min-w-0 flex-1">
+      <a href="#darschin-page-content" className="darschin-skip-link" onClick={event => {
+        // HashRouter owns the URL fragment in the standalone static preview.
+        // Move focus without changing the route, browser history, or query.
+        if (!contentRef.current) return;
+        event.preventDefault();
+        const target = contentRef.current.querySelector<HTMLElement>('[data-workspace-main]') ?? contentRef.current;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }}>رفتن به محتوای اصلی</a>
+      <div ref={contentRef} id="darschin-page-content" tabIndex={-1} className="min-w-0 flex-1">
         <AppErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={
             <div dir="rtl" role="status" aria-live="polite" className={`mx-auto flex max-w-6xl flex-col justify-center gap-5 px-4 py-16 sm:px-6 ${fullViewportPlaceholder ? 'min-h-dvh' : 'min-h-[65dvh]'}`}>
