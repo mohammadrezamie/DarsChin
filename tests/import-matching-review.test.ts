@@ -62,6 +62,45 @@ describe('Educationalyar import: strict matching and human review', () => {
     });
   });
 
+  it.each([',', ';', '\t'])('retains the first positional row when its title resembles a header (%j)', separator => {
+    const title = 'برنامه‌نویسی پیشرفته';
+    const rows = [
+      ['M-102', title, '01', 'مدرس نمونه', 'شنبه', '۰۸:۰۰ - ۱۰:۰۰', '۳۵', '۱۲'],
+      ['M-102', title, '02', 'مدرس نمونه', 'یکشنبه', '۰۹:۰۰ - ۱۱:۰۰', '۲۵', '۹'],
+    ];
+    const payload = '\uFEFF\t\r\n' + rows.map(row => row.join(separator)).join('\r\n');
+    expect(parseRawInput(payload).map(row => [row.courseCode, row.courseName, row.group])).toEqual([
+      ['M-102', title, '01'], ['M-102', title, '02'],
+    ]);
+    const result = processImportPayload(payload, 'batch-fixture', 'term-1', 'campus-1', [{ ...course, name: title }]);
+    expect(result.totalRecords).toBe(2);
+    expect(result.matchedCount).toBe(2);
+    expect(result.preparedOfferings.map(row => [row.groupCode, row.capacity, row.enrolledCount]))
+      .toEqual([['01', 35, 23], ['02', 25, 16]]);
+  });
+
+  it('retains an empty first TSV column instead of shifting the row', () => {
+    const payload = '\uFEFF\tبرنامه‌نویسی پیشرفته\t07\tمدرس نمونه\tشنبه\t۰۸:۰۰ - ۱۰:۰۰\t۳۰';
+    expect(parseRawInput(payload)).toEqual([expect.objectContaining({
+      courseCode: '', courseName: 'برنامه‌نویسی پیشرفته', group: '07', instructor: 'مدرس نمونه',
+      day: 'شنبه', startTime: '۰۸:۰۰', endTime: '۱۰:۰۰', capacity: 30,
+    })]);
+  });
+
+  it('maps explicit reordered aliases and does not mistake unknown headings for identity columns', () => {
+    const payload = 'کد دانشکده;Course_Name;Course Code;GROUP;Meeting Day;Start_Time;End_Time;Capacity\n' +
+      'WRONG;برنامه‌نویسی پیشرفته;M-102;03;شنبه;08:00;09:00;31';
+    expect(parseRawInput(payload)).toEqual([expect.objectContaining({
+      courseCode: 'M-102', courseName: 'برنامه‌نویسی پیشرفته', group: '03',
+      day: 'شنبه', startTime: '08:00', endTime: '09:00', capacity: 31,
+    })]);
+  });
+
+  it.each(['code,Course Code,name', 'code,name,نام درس', 'code,name,group,Group Code'])
+    ('does not select one of two explicit columns for the same field (%s)', header => {
+      expect(parseRawInput(header + '\nM-102,WRONG,برنامه‌نویسی پیشرفته,01')).toEqual([]);
+    });
+
   it('does not silently map unknown, ambiguous, or absent codes to the first similar title', () => {
     const unknown = process([row({ courseCode: 'NOT-EXISTING' })]);
     expect(unknown.preparedOfferings).toHaveLength(0);
