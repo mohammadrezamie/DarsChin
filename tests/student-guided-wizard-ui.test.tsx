@@ -98,3 +98,7 @@ describe('visible journey orientation',()=>{
     expect(html).toContain('برنامهٔ نهایی همچنان باید با قوانین و اطلاعات واقعی بررسی شود.');
   });
 });
+
+ it('provides a responsive journey grid with one stage count rather than a duplicate badge',()=>{
+  const html=wizard(4);expect(html).toContain('dc-journey-grid');expect(html).toContain('dc-journey-tile');expect(html).not.toContain('۴ / ۶');
+ });

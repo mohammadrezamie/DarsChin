@@ -29,6 +29,8 @@ interface Props {
   academicMaxUnits?: number | null;
   planBusy?: boolean;
   planSaving?: boolean;
+  analysisRefreshing?: boolean;
+  onRefreshAnalysis?: () => void;
   showStandaloneStages?: boolean;
   preferenceView?: 'combined' | 'teachers' | 'queue';
 }
@@ -47,7 +49,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
   stage, onStage, curriculumId, profile, evaluations, recommendations, wishlistCourseIds,
   selectedOfferingIds, coursePriorities, offeringPriorities, onSaveWishlist, onPrimary,
   onAddFallback, onRemoveFallback, onReorderAlternatives, onReorderCourses, onPreviewSuggestedSchedule, onApplySuggestedSchedule, academicMaxUnits, planBusy = false, planSaving = false,
-  showStandaloneStages = true, preferenceView = 'combined',
+  analysisRefreshing, onRefreshAnalysis, showStandaloneStages = true, preferenceView = 'combined',
 }) => {
   const [savingSelection, setSavingSelection] = useState(false);
   const [expandedCourseId, setExpandedCourseId] = useState<string | null>(null);
@@ -248,6 +250,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
       <RegistrationLaunchpad evaluations={evaluations} selectedOfferingIds={selectedOfferingIds}
         offeringPriorities={offeringPriorities} coursePriorities={coursePriorities} profile={profile}
         chosenCourseIds={wishlistCourseIds} courseNames={courseNames} planBusy={busy}
+        analysisRefreshing={analysisRefreshing} onRefreshAnalysis={onRefreshAnalysis}
         onSelectPrimaryOffering={onPrimary}
         curriculumId={curriculumId} onEditPriorities={() => onStage('courses')}
         onReorderCourses={onReorderCourses} />

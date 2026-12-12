@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
+import { StudentCourseCreditOverview } from './StudentCourseCreditOverview';
 import { discoverCourses, matchesDiscoveryFilter, candidateCreditSummary, type CourseDiscoveryFilter } from '../domain/student-course-discovery';
 import type { CourseEligibilityResult, CourseRecommendation } from '../types';
 
@@ -54,6 +55,9 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const [saving, setSaving] = useState(false);
   const [filter,setFilter] = useState<CourseDiscoveryFilter>('all');
   const pendingSave = useRef(false);
+  const selectedHeading=useRef<HTMLHeadingElement>(null);
+  const catalogHeading=useRef<HTMLHeadingElement>(null);
+  const focusHeading=(target:React.RefObject<HTMLHeadingElement|null>)=>{target.current?.focus({preventScroll:true});target.current?.scrollIntoView({block:'start',behavior:'auto'});};
   useEffect(() => {
     let active = true;
     setCatalogResult(null);
@@ -122,18 +126,18 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   };
 
   return (
-    <section dir="rtl" aria-labelledby="wishlist-heading" className="space-y-4">
-      <header className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-950 dark:bg-emerald-950/30">
-        <h3 id="wishlist-heading" className="flex items-center gap-2 text-base font-extrabold text-emerald-950 dark:text-emerald-100">
+    <section dir="rtl" aria-labelledby="wishlist-heading" className="dc-course-workbench space-y-4">
+      <header className="dc-course-intro rounded-2xl border p-4 sm:p-5">
+        <h3 id="wishlist-heading" className="dc-display-title flex items-center gap-2 text-lg font-extrabold text-slate-950 dark:text-white">
           <BookOpenCheck className="h-5 w-5" aria-hidden="true" /> {courseFirst ? 'انتخاب درس و پیشنهاد هوشمند' : 'سبد علاقه‌مندی به درس‌ها'}
         </h3>
-        <p className="mt-1 text-xs leading-7 text-emerald-950 dark:text-emerald-200">
+        <p className="mt-1 text-xs leading-7 text-slate-600 dark:text-slate-300">
           {courseFirst
             ? 'پیشنهادها، دلیل اولویت و وضعیت گروه‌ها را همین‌جا ببین و درس‌ها را یک بار انتخاب کن. استاد و ساعت را در مرحله بعد تعیین می‌کنی.'
             : <>این فقط فهرست درس‌هایی است که دوست داری بررسی کنی؛ حتی ۴۰ واحد یا بیشتر هم می‌توانی در آن نگه داری.
               این‌ها <strong>انتخاب واحد نهایی نیستند</strong>؛ پیش‌نیاز، ظرفیت، استاد، تداخل و سقف واحد هنگام ساخت برنامهٔ نهایی جداگانه بررسی می‌شوند.</>}
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-bold text-emerald-950 dark:text-emerald-200">
+        {courseFirst?<StudentCourseCreditOverview count={wishlistCourseIds.length} units={credit.units} limit={credit.limit} delta={credit.delta} canReview={Boolean(currentCatalog?.courses)} onReview={()=>focusHeading(selectedHeading)}/>:<>        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-bold text-emerald-950 dark:text-emerald-200">
           {currentCatalog?.courses ? <>
             <span>{selected.length.toLocaleString('fa-IR')} {courseFirst ? 'درس انتخاب‌شده' : 'درس علاقه‌مندی'}</span>
             <span aria-hidden="true">·</span>
@@ -144,9 +148,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
             <span>جزئیات واحدها پس از دریافت چارت مشخص می‌شود.</span>
           </>}
         </div>
-        {courseFirst && credit.delta!==null && <p role="status" className={`mt-3 rounded-xl border p-3 text-xs leading-6 ${credit.delta<0?'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200':'border-emerald-200 bg-white/70 text-emerald-950 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-100'}`}>
-          {credit.delta<0?Math.abs(credit.delta).toLocaleString('fa-IR')+' واحد بیشتر از سقف فعلی در فهرست بررسی داری.':credit.delta.toLocaleString('fa-IR')+' واحد فاصله تا سقف فعلی در فهرست بررسی.'} این مقایسه فقط برای درس‌های پیشنهادی است؛ مجوز اخذ یا برنامه ثبت‌شده نیست.
-        </p>}
+        </>}
       </header>
 
       {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs dark:border-rose-900 dark:bg-rose-950/30">{saveError}</p>}
@@ -171,10 +173,10 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
       )}
       {loading && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">در حال دریافت درس‌های چارت…</p>}
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-          <h4 className="mb-3 text-sm font-bold">درس‌های قابل افزودن به سبد</h4>
-          <label className="mb-3 flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 dark:border-slate-700">
+      <div className="dc-course-columns grid min-w-0 items-start gap-4">
+        <div className="dc-course-panel min-w-0 rounded-2xl border p-3 sm:p-4">
+          <h4 ref={catalogHeading} tabIndex={-1} className="dc-course-anchor mb-3 text-base font-bold">درس‌های قابل افزودن به سبد</h4>
+          <label className="dc-course-search mb-3 flex min-h-11 items-center gap-2 rounded-xl border px-3">
             <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
             <input value={search} onChange={e => setSearch(e.target.value)} aria-label="جست‌وجوی درس برای سبد"
               placeholder="جست‌وجوی نام یا کد درس" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
@@ -188,55 +190,59 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
             </div>
             <p role="status" className="mb-2 text-xs text-slate-600 dark:text-slate-300">{available.length.toLocaleString('fa-IR')} درس در نتیجه جست‌وجو و فیلتر</p>
           </>}
-          <div className="space-y-2 lg:max-h-[32rem] lg:overflow-y-auto">
+          <div className="space-y-2.5">
             {available.map(({course:c,recommendation:rec,groups,availability}) => {
               const selectable=availability==='selectable';
               const reason=groups.find(g=>g.primaryReason)?.primaryReason;
-              return <div key={c.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-100 p-2.5 dark:border-slate-800">
+              return <article key={c.id} className="dc-course-card grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-2xl border p-3" data-availability={availability}>
                 <div className="min-w-0 flex-1">
-                  <div className="break-words text-sm font-bold" title={c.name}>{c.name}</div>
+                  <div className="break-words text-sm font-extrabold leading-7 [overflow-wrap:anywhere]" title={c.name}>{c.name}</div>
                   <div className="text-[11px] leading-6 text-slate-500 dark:text-slate-400">
-                    {c.units.toLocaleString('fa-IR')} واحد · {c.code}
+                    {c.units.toLocaleString('fa-IR')} واحد · <bdi>{c.code}</bdi>
                     {rec ? ' · اهمیت پیشنهادی: ' + ({ HIGH: 'زیاد', MEDIUM: 'متوسط', LOW: 'کم' }[rec.priority] || 'نامشخص') : ''}
-                    {availability==='not-offered' ? ' · گروه ارائه‌شده یافت نشد' : ''}
+                    
                   </div>
-                  {<div className="text-xs leading-6"><p className={selectable?'text-emerald-700 dark:text-emerald-300':'text-amber-800 dark:text-amber-200'}>{selectable?'گروه قابل انتخاب دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده'+(reason?'؛ '+reason:''):'وضعیت اخذ نامشخص؛ گروه ارائه‌شده یافت نشد'}</p>{rec && rec.reasons.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}
-                  {rec&&((rec.trackPaths?.length??0)>0||rec.unlockedCourseNames.length>0)&&<details className="mt-1 rounded-lg bg-slate-50 p-2 dark:bg-slate-800"><summary className="min-h-11 cursor-pointer font-bold text-teal-900 dark:text-teal-200">چرا این درس اولویت دارد؟</summary>
-                    <p className="text-xs leading-6">وابستگی‌های پیش‌نیازی بر اساس چارت ثبت‌شده‌اند؛ به معنی مجوز اخذ یا تضمین ارائه درس در ترم آینده نیستند.</p>
-                    {rec.trackPaths?.length?rec.trackPaths.map(path=><div key={path.trackId??'common'} className="mt-2 border-t border-slate-200 pt-2 dark:border-slate-700"><strong>{path.trackName} · {path.downstreamCount.toLocaleString('fa-IR')} درس در مسیر آینده</strong>{path.downstreamNames.length>0&&<p className="break-words">{path.downstreamNames.join('، ')}</p>}</div>):<p className="break-words">{rec.unlockedCourseNames.join('، ')}</p>}
-                    {rec.reasons.slice(2).map((reason,index)=><p key={index}>{reason}</p>)}
-                  </details>}</div>}
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs leading-6"><span className="dc-course-state rounded-lg px-2 py-0.5">{selectable?'گروه قابل انتخاب دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده':'گروه ارائه‌شده یافت نشد'}</span>{rec&&<span className="dc-course-path rounded-lg px-2 py-0.5">{rec.unlockedFutureCoursesCount.toLocaleString('fa-IR')} درس در مسیر آینده</span>}</div>
+                  {!selectable&&reason&&<p className="mt-1 break-words text-xs leading-6 text-amber-900 dark:text-amber-200">{reason}</p>}
                 </div>
                 <button type="button" disabled={editsDisabled} onClick={() => void mutate([...wishlistCourseIds, c.id])}
                   aria-label={'افزودن ' + c.name + ' به سبد'}
-                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"><Plus className="h-5 w-5" aria-hidden="true" /></button>
-              </div>;
+                  className="dc-primary-action flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"><Plus className="h-5 w-5" aria-hidden="true" /></button>
+                  <div className="col-span-2 text-xs leading-6">
+                  {rec&&((rec.trackPaths?.length??0)>0||rec.unlockedCourseNames.length>0)&&<details className="mt-1 rounded-lg bg-slate-50 p-2 dark:bg-slate-800"><summary className="min-h-11 cursor-pointer font-bold text-teal-900 dark:text-teal-200">چرا این درس اولویت دارد؟</summary>
+                    <p className="text-xs leading-6">وابستگی‌های پیش‌نیازی بر اساس چارت ثبت‌شده‌اند؛ به معنی مجوز اخذ یا تضمین ارائه درس در ترم آینده نیستند.</p>
+                    {rec.trackPaths?.length?rec.trackPaths.map(path=><div key={path.trackId??'common'} className="mt-2 border-t border-slate-200 pt-2 dark:border-slate-700"><strong>{path.trackName} · {path.downstreamCount.toLocaleString('fa-IR')} درس در مسیر آینده</strong>{path.downstreamNames.length>0&&<p className="break-words">{path.downstreamNames.join('، ')}</p>}</div>):<p className="break-words">{rec.unlockedCourseNames.join('، ')}</p>}
+                    {rec.reasons.map((reason,index)=><p key={index}>{reason}</p>)}
+                  </details>}
+                  {rec&&!(rec.trackPaths?.length||rec.unlockedCourseNames.length)&&rec.reasons.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}
+                  </div>
+              </article>;
             })}
             {currentCatalog?.courses && !available.length && <p className="p-4 text-xs text-slate-500">درسی با جست‌وجو و فیلتر فعلی پیدا نشد یا همه به سبد افزوده شده‌اند.</p>}
           </div>
         </div>
-        <div className="min-w-0 rounded-2xl border border-emerald-200 bg-white p-3 dark:border-emerald-950 dark:bg-slate-900">
-          <h4 className="mb-3 text-sm font-bold">{courseFirst ? 'درس‌های انتخاب‌شده' : 'ترتیب علاقه‌مندی‌ها'}</h4>
+        <div className="dc-course-panel dc-course-selected min-w-0 rounded-2xl border p-3 sm:p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h4 ref={selectedHeading} tabIndex={-1} className="dc-course-anchor text-base font-bold">{courseFirst ? 'درس‌های انتخاب‌شده' : 'ترتیب علاقه‌مندی‌ها'}</h4>{courseFirst&&<button type="button" onClick={()=>focusHeading(catalogHeading)} className="dc-secondary-action min-h-11 rounded-xl px-3 text-xs font-bold">بازگشت به فهرست دروس</button>}</div>
           {courseFirst && <p className="mb-3 text-[11px] leading-6 text-slate-600 dark:text-slate-300">ترتیب نهایی را در صف مرحلهٔ بعد می‌چینی؛ اینجا فقط درس‌ها را اضافه یا حذف کن.</p>}
-          <div className="max-h-[28rem] space-y-2 overflow-y-auto">
+          <div className="space-y-2">
             {selected.map((c, index) => (
               <div key={c.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-emerald-50/70 p-2.5 dark:bg-emerald-950/30">
                 <span className="w-5 shrink-0 text-xs font-bold text-emerald-800 dark:text-emerald-300">{(index + 1).toLocaleString('fa-IR')}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-bold" title={c.name}>{c.name}</div>
+                  <div className="break-words text-sm font-bold [overflow-wrap:anywhere]" title={c.name}>{c.name}</div>
                   <div className="text-xs text-slate-600 dark:text-slate-400">{c.units.toLocaleString('fa-IR')} واحد</div>
                 </div>
                 {!courseFirst && <>
                 <button type="button" disabled={editsDisabled || index === 0} aria-label={'بالابردن اولویت ' + c.name}
                   onClick={() => { const ids = [...wishlistCourseIds]; [ids[index-1], ids[index]] = [ids[index], ids[index-1]]; void mutate(ids); }}
-                  className="grid min-h-11 min-w-9 place-items-center rounded-lg hover:bg-white disabled:opacity-30 dark:hover:bg-slate-800"><ArrowUp size={17} /></button>
+                  className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-white disabled:opacity-30 dark:hover:bg-slate-800"><ArrowUp size={17} /></button>
                 <button type="button" disabled={editsDisabled || index === selected.length - 1} aria-label={'پایین‌بردن اولویت ' + c.name}
                   onClick={() => { const ids = [...wishlistCourseIds]; [ids[index], ids[index+1]] = [ids[index+1], ids[index]]; void mutate(ids); }}
-                  className="grid min-h-11 min-w-9 place-items-center rounded-lg hover:bg-white disabled:opacity-30 dark:hover:bg-slate-800"><ArrowDown size={17} /></button>
+                  className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-white disabled:opacity-30 dark:hover:bg-slate-800"><ArrowDown size={17} /></button>
                 </>}
                 <button type="button" disabled={editsDisabled} aria-label={'حذف ' + c.name + ' از سبد'}
                   onClick={() => void mutate(wishlistCourseIds.filter(id => id !== c.id))}
-                  className="grid min-h-11 min-w-9 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950/40"><Trash2 size={17} /></button>
+                  className="grid min-h-11 min-w-11 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950/40"><Trash2 size={17} /></button>
               </div>
             ))}
             {currentCatalog?.courses && !selected.length && <p className="p-4 text-xs leading-7 text-slate-500">هنوز درسی اضافه نکرده‌ای. از فهرست درس‌ها شروع کن؛ این کار هیچ درسی را در سامانه معیار ثبت نمی‌کند.</p>}

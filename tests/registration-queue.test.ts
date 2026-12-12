@@ -188,6 +188,15 @@ describe('manual queue quick-copy status', () => {
     expect(registrationQueueCopyState({ ...available, next: { codeFromOffering: false } })).toBe('verify-catalog');
     expect(registrationQueueCopyState({ ...available, next: undefined })).toBe('unavailable');
   });
+  it('distinguishes missing saved group coverage from an empty or completed queue', () => {
+    const partial = { ...available, unverifiedCount: 1 };
+    expect(registrationQueueCopyState({ ...partial, total: 0, marked: 0, next: undefined })).toBe('partial');
+    expect(registrationQueueCopyState({ ...partial, marked: 3, next: undefined })).toBe('partial');
+    expect(registrationQueueCopyState({ ...partial, next: undefined })).toBe('partial');
+    expect(registrationQueueCopyState(partial)).toBe('ready');
+    expect(registrationQueueCopyState({ ...partial, checking: true })).toBe('checking');
+    expect(registrationQueueCopyState({ ...partial, saving: true })).toBe('saving');
+  });
   it('distinguishes loading, failed verification, empty, sorting, saving and manual marks', () => {
     expect(registrationQueueCopyState({ ...available, total: 0, marked: 0 })).toBe('empty');
     expect(registrationQueueCopyState({ ...available, saving: true, sorting: true })).toBe('saving');

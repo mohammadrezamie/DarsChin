@@ -174,6 +174,16 @@ try{
         await nextTeacher.waitFor({state:'visible'});
         assert.equal(await stages.count(),0,'The guided course picker must not render a second progress strip');
         assert.equal(await journey.getByRole('button',{name:'مرحلهٔ ۴: انتخاب درس‌ها',exact:true}).getAttribute('aria-current'),'step');
+        const overview=flow.getByRole('region',{name:'خلاصه انتخاب درس',exact:true});
+        const reviewSelected=overview.getByRole('button',{name:'مشاهده درس‌های منتخب',exact:true});
+        await reviewSelected.waitFor({state:'visible'});
+        const beforeReview=await view.evaluate(()=>JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')).plan);
+        await reviewSelected.focus();await view.keyboard.press('Enter');
+        await view.waitForFunction(()=>document.activeElement?.textContent==='درس‌های انتخاب‌شده');
+        await flow.getByRole('button',{name:'بازگشت به فهرست دروس',exact:true}).click();
+        await view.waitForFunction(()=>document.activeElement?.textContent==='درس‌های قابل افزودن به سبد');
+        assert.deepEqual(await view.evaluate(()=>JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')).plan),beforeReview,'Moving between course panels cannot change the saved plan');
+        assert.equal(await flow.locator('.dc-course-card').count()>0,true);
         await nextTeacher.focus();
         await view.keyboard.press('Enter');
         await view.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&

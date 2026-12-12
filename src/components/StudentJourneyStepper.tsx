@@ -54,16 +54,14 @@ export const StudentJourneyStepper: React.FC<Props> = ({
           <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
             راهنمای انتخاب واحد · مرحلهٔ {(position + 1).toLocaleString('fa-IR')} از ۶
           </p>
-          <h2 ref={headingRef} tabIndex={-1} className="mt-1 flex items-center gap-1.5 text-base font-extrabold text-slate-950 dark:text-white sm:text-lg">
+          <h2 ref={headingRef} tabIndex={-1} className="dc-display-title mt-1 flex items-center gap-2 text-lg font-extrabold text-slate-950 dark:text-white sm:text-xl">
             <GraduationCap aria-hidden="true" className="h-5 w-5 shrink-0 text-teal-800 dark:text-teal-200" /> {current.title}
           </h2>
           <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">{current.description}</p>
         </div>
-        <span aria-hidden="true" className="shrink-0 rounded-xl bg-emerald-50 px-2.5 py-2 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-          {(position+1).toLocaleString('fa-IR')} / ۶
-        </span>
+
       </div>
-      <ol className="mt-3 grid grid-cols-6 gap-1 sm:gap-2" aria-label="پیشرفت مراحل">
+      <ol className="dc-journey-grid mt-3 grid gap-1.5 sm:gap-2" aria-label="پیشرفت مراحل">
         {visibleSteps.map((index, ordinal) => {
           const item=STUDENT_JOURNEY_STEPS[index];
           const state=index===step?'current':index<step?'previous':'upcoming';
@@ -72,7 +70,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
               onClick={event => reviewingWeek && index === step ? onReviewWeek?.(false, event.detail === 0) : onStep(index, event.detail === 0)} title={item.title}
               aria-label={'مرحلهٔ ' + (ordinal + 1).toLocaleString('fa-IR') + ': ' + item.title}
               aria-current={index === step ? 'step' : undefined} data-journey-state={state}
-              className={'flex min-h-11 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-0.5 py-1 text-[10px] font-bold leading-4 focus-visible:ring-2 focus-visible:ring-emerald-600 '+(
+              className={'dc-journey-tile flex min-h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2 text-[11px] font-bold leading-5 focus-visible:ring-2 focus-visible:ring-emerald-600 sm:flex-col '+(
                 state==='current'?'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-400 dark:text-slate-950':
                 state==='previous'?'border-teal-200 bg-teal-50 text-teal-900 dark:border-teal-900 dark:bg-teal-950/50 dark:text-teal-200':
                 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300')}>
