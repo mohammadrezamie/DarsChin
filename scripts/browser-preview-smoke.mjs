@@ -788,12 +788,21 @@ try{
     await page.evaluate(prior => {
       const fixture = JSON.parse(prior);
       const offerings = fixture.collections['/api/offerings'];
-      offerings.find(row => row.id === 'off-math2').examDate = '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۰۰';
-      offerings.find(row => row.id === 'off-physics').examDate = '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ یا ۱۴۰۵/۰۱/۲۲، ۱۰:۰۰';
+      Object.assign(offerings.find(row => row.id === 'off-math2'), {
+        examDate: '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۰۰', dayOfWeek: 'شنبه', startTime: '09:00', endTime: '10:00',
+      });
+      Object.assign(offerings.find(row => row.id === 'off-physics'), {
+        examDate: '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ یا ۱۴۰۵/۰۱/۲۲، ۱۰:۰۰', dayOfWeek: '', startTime: '', endTime: '',
+      });
       Object.assign(fixture.plan, { wishlistCourseIds: ['physics', 'math2'], journeyStep: 6, selectedOfferingIds: ['off-math2', 'off-physics'] });
       localStorage.setItem('darschin_browser_mock_pilot_v4', JSON.stringify(fixture));
     }, priorDemo);
     await page.goto(base+'?examDateReview=1#/demo/student?tab=schedule', {waitUntil:'domcontentloaded'});
+    const conflictCoverage = page.getByTestId('saved-plan-conflict-coverage');
+    await conflictCoverage.getByText('بررسی تداخل کامل نیست', {exact:true}).waitFor();
+    assert.match(await conflictCoverage.innerText(),/کلاس با روز یا ساعت نامشخص/);
+    assert.match(await conflictCoverage.innerText(),/امتحان بدون تاریخ قابل تأیید/);
+    assert.doesNotMatch(await conflictCoverage.innerText(),/بدون تداخل/);
     await page.locator('#tabPlannerExams').click();
     const dateReview=page.getByTestId('exam-calendar-date-review');
     await visible(dateReview,'The exam calendar flags multiple source dates rather than grouping the first one');

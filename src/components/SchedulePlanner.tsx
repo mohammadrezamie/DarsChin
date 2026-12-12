@@ -35,7 +35,7 @@ import { ExamCalendar } from './ExamCalendar';
 import { FluidWeekTimetable } from './FluidWeekTimetable';
 import { generateExamsICS, downloadICSFile } from '../utils/calendar';
 import { copyTextWithFallback } from '../utils/clipboard';
-import { clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamDate, normalizedExamDay, unverifiedSameDayExam } from '../domain/plan-conflicts';
+import { clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamDate, normalizedExamDay, preparePlanOffering, unverifiedSameDayExam } from '../domain/plan-conflicts';
 
 const formatClock = (minutes: number) =>
   [Math.floor(minutes / 60), minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
@@ -172,8 +172,8 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   ].filter(Boolean).join(' ') || undefined;
 
   // UI and API use exactly the same confirmed clash engine. Unknown class
-  // times are not conflicts; only unverified same-day exams are advisory.
-  const { lectureConflicts, examConflicts, examTimeReview, conflictMap, examTimeReviewMap } = useMemo(() => {
+  // times are not conflicts, but must be reflected in the coverage summary.
+  const { lectureConflicts, examConflicts, examTimeReview, conflictMap, examTimeReviewMap, unverifiedClassCount } = useMemo(() => {
     const lConflicts: { offering1: string; offering2: string; day: string; time: string }[] = [];
     type ExamPair = { offering1: string; offering2: string; date: string };
     const eConflicts: ExamPair[] = [];
@@ -227,7 +227,11 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
         note(right.offeringId, `همزمانی روز امتحان با درس «${left.courseName}» (تاریخ ${date}؛ ساعت‌ها را بررسی کنید)`, eReviewMap);
       }
     }
-    return { lectureConflicts: lConflicts, examConflicts: eConflicts, examTimeReview: eReview, conflictMap: cMap, examTimeReviewMap: eReviewMap };
+    return {
+      lectureConflicts: lConflicts, examConflicts: eConflicts, examTimeReview: eReview,
+      conflictMap: cMap, examTimeReviewMap: eReviewMap,
+      unverifiedClassCount: source.filter(offering => !preparePlanOffering(offering).session).length,
+    };
   }, [selectedOfferings]);
 
   // Construct structured planned course cards
@@ -390,6 +394,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   };
 
   const totalConflictsCount = lectureConflicts.length + examConflicts.length;
+  const hasIncompleteConflictCoverage = hasPartialCoverage || unverifiedClassCount > 0 || omittedExamCount > 0;
   const printableCount = activePlannerTab === 'priorities' ? plannedCourses.length : selectedOfferings.length;
   const printViewLabel = activePlannerTab === 'exams' ? 'تقویم امتحانات'
     : activePlannerTab === 'timetable' ? 'جدول هفتگی' : 'اولویت دروس';
@@ -536,23 +541,34 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             </div>
           </div>
 
-          <div className="p-3 bg-slate-50/80 dark:bg-slate-850/60 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+          <div data-testid="saved-plan-conflict-coverage" className="p-3 bg-slate-50/80 dark:bg-slate-850/60 rounded-2xl border border-slate-200/80 dark:border-slate-800">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-0.5">وضعیت تداخل‌ها</span>
             <div className="flex items-center gap-1.5 text-xs font-bold">
-              {totalConflictsCount === 0 && hasPartialCoverage ? (
-                <span className="text-amber-900 dark:text-amber-200">بررسی تداخل کامل نیست</span>
-              ) : totalConflictsCount === 0 ? (
-                <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-4 h-4" />
-                  {examTimeReview.length ? 'تداخل قطعی پیدا نشد' : 'بدون تداخل'}
-                </span>
-              ) : (
+              {totalConflictsCount > 0 ? (
                 <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1">
-                  <AlertTriangle className="w-4 h-4" />
+                  <AlertTriangle aria-hidden="true" className="w-4 h-4" />
                   {totalConflictsCount} مورد تداخل
+                </span>
+              ) : hasIncompleteConflictCoverage ? null : selectedOfferings.length < 2 ? (
+                <span className="text-slate-600 dark:text-slate-300">گروه کافی برای مقایسه نیست</span>
+              ) : examTimeReview.length > 0 ? (
+                <span className="text-amber-900 dark:text-amber-200">تداخل قطعی پیدا نشد</span>
+              ) : (
+                <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <CheckCircle2 aria-hidden="true" className="w-4 h-4" />
+                  بدون تداخل
                 </span>
               )}
             </div>
+            {hasIncompleteConflictCoverage && <p className="mt-1 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+              بررسی تداخل کامل نیست
+            </p>}
+            {unverifiedClassCount > 0 && <p className="mt-1 text-[11px] text-amber-900 dark:text-amber-200">
+              {unverifiedClassCount.toLocaleString('fa-IR')} کلاس با روز یا ساعت نامشخص
+            </p>}
+            {omittedExamCount > 0 && <p className="mt-1 text-[11px] text-amber-900 dark:text-amber-200">
+              {omittedExamCount.toLocaleString('fa-IR')} امتحان بدون تاریخ قابل تأیید
+            </p>}
             {examTimeReview.length > 0 && <p className="mt-1 text-[11px] font-bold text-amber-900 dark:text-amber-200">
               {examTimeReview.length.toLocaleString('fa-IR')} مورد نیازمند بررسی ساعت امتحان
             </p>}

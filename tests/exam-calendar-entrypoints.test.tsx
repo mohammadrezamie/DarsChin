@@ -250,3 +250,41 @@ describe('exam dates that need source review', () => {
     expect(calendar).toContain('DTEND:20260412T053000Z');
   });
 });
+
+describe('saved-plan conflict coverage summary', () => {
+  const valid = event('verified', '2026-04-10 09:00 - 10:00');
+  const uncertain = {
+    ...event('needs review', '۱۴۰۵/۰۱/۲۱ یا ۱۴۰۵/۰۱/۲۲'),
+    dayOfWeek: 'unknown', startTime: '09:00', endTime: '08:00',
+  };
+
+  it('does not show a clean conflict verdict for incomplete selected class and exam records', () => {
+    const html = planner([valid, uncertain]);
+    expect(html).toContain('بررسی تداخل کامل نیست');
+    expect(html).toContain('کلاس با روز یا ساعت نامشخص');
+    expect(html).toContain('امتحان بدون تاریخ قابل تأیید');
+    expect(html).not.toContain('بدون تداخل');
+  });
+
+  it('preserves confirmed conflicts alongside incomplete coverage', () => {
+    const html = planner([valid, { ...event('clash', '2026-04-11'), startTime: '09:30', endTime: '10:30' }, uncertain]);
+    expect(html).toContain('بررسی تداخل کامل نیست');
+    expect(html).toContain('مورد تداخل');
+    expect(html).toContain('تداخل ساعت کلاسی');
+  });
+
+  it('checks a valid off-grid class and keeps distinct dates and adjacent classes clean', () => {
+    const early = { ...valid, startTime: '06:00', endTime: '07:00' };
+    const next = { ...event('adjacent', '2026-04-11'), startTime: '07:00', endTime: '08:00' };
+    const html = planner([early, next]);
+    expect(html).toContain('بدون تداخل');
+    expect(html).not.toContain('بررسی تداخل کامل نیست');
+    expect(html).not.toContain('کلاس با روز یا ساعت نامشخص');
+  });
+
+  it('does not offer a conflict verdict when there is no saved class to compare', () => {
+    const html = planner([]);
+    expect(html).not.toContain('بدون تداخل');
+    expect(html).not.toContain('بررسی تداخل کامل نیست');
+  });
+});
