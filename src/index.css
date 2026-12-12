@@ -627,6 +627,12 @@ html, body, .dark body {
   }
   :is(#root:has(#schedule-planner-container), #root :has(#schedule-planner-container))
     > :not(#schedule-planner-container, :has(#schedule-planner-container)) { display: none !important; }
+  /* A print capture can start in the first frame after the media change. */
+  #schedule-planner-container,
+  #schedule-planner-container :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
   #schedule-planner-container .dc-schedule-print-warning {
     background: white;
     border-color: #777;

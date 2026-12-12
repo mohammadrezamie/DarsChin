@@ -868,7 +868,11 @@ try{
         assert(await confirmedPrint.isVisible(), 'Confirmed collision details cannot disappear from the printout');
         assert(await planner.getByText('تداخل کلاسی:',{exact:true}).isVisible());
         assert(await planner.getByText('تداخل دقیق آزمون:',{exact:true}).isVisible());
-        assert.equal(await confirmedPrint.evaluate(el => getComputedStyle(el).color), 'rgb(17, 17, 17)');
+        assert.deepEqual(await confirmedPrint.evaluate(el => {
+          const style = getComputedStyle(el);
+          return [style.color, style.transitionProperty, style.animationName];
+        }), ['rgb(17, 17, 17)', 'none', 'none'],
+        'Printed text uses the specified ink without waiting for a screen transition');
         assert(await sameDayPrint.isVisible(), 'Uncertain same-day exams must remain distinguishable on paper');
         assert.match(await sameDayPrint.innerText(), /۱۴۰۵|1405/);
         assert(await planner.getByText('بررسی تداخل کامل نیست',{exact:true}).isVisible());
