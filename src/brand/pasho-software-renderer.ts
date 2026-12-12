@@ -14,7 +14,7 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     const w=Math.min(440,Math.max(1,Math.round(canvas.clientWidth))),h=Math.min(440,Math.max(1,Math.round(canvas.clientHeight)));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
     ctx!.clearRect(0,0,w,h);
-    const aspect=w/h,cy=Math.cos(yaw),sy=Math.sin(yaw),travel=arrivalTravel(time,reduced||mood==='idle');
+    const aspect=w/h,cy=Math.cos(yaw),sy=Math.sin(yaw),travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate');
     const tris:Triangle[]=[];
     for(const p of pashoPose(mood,time,reduced,gaze)){
       const v=meshes[p.mesh],pts:Vertex[]=[],roughness=surfaceRoughness[surfaceFor(p.name)];

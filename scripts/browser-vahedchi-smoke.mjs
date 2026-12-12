@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import { execFileSync,spawn } from 'node:child_process';
+import { mkdir,mkdtemp,rm,writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import os from 'node:os';
+
+const engine=process.env.BROWSER_ENGINE||'chromium',mobile=process.env.BROWSER_VIEWPORT==='mobile';
+assert(['chromium','firefox','webkit'].includes(engine));
+assert(process.env.BROWSER_QA_ROOT,'Set BROWSER_QA_ROOT to an isolated Playwright installation.');
+const playwright=createRequire(path.join(path.resolve(process.env.BROWSER_QA_ROOT),'package.json'))('playwright');
+const viewport=mobile?{width:390,height:844}:{width:1440,height:900};
+const origin='http://127.0.0.1:4174',home=origin+'/#/';
+const output=await mkdtemp(path.join(os.tmpdir(),'vahedchi-browser-'));
+const artifacts=path.resolve('browser-artifacts');
+await mkdir(artifacts,{recursive:true});
+const report={engine,viewport,checks:[],pageErrors:[],unexpectedApiRequests:[],blockedExternalRequests:[],renderers:[]};
+let server,browser,context,page,softwareContext;
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const record=name=>{report.checks.push(name);console.log('VAHEDCHI PASS: '+name);};
+const env={...Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('VITE_'))),NODE_ENV:'production',VITE_STATIC_PREVIEW:'true',VITE_VAHEDCHI_LANDING_PREVIEW:'true',VITE_PASHO_COMPANION_PREVIEW:'true'};
+const key='darschin_demo_planner_v1';
+async function newContext(){
+  const c=await browser.newContext({viewport,deviceScaleFactor:1,hasTouch:mobile,locale:'fa-IR',reducedMotion:'reduce',serviceWorkers:'block',colorScheme:'light'});
+  await c.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin){report.blockedExternalRequests.push(url.origin);return route.abort();}
+    if(/^\/api(?:\/|$)/.test(url.pathname)){report.unexpectedApiRequests.push(url.pathname);return route.abort();}
+    return route.continue();
+  });
+  c.on('page',p=>p.on('pageerror',e=>report.pageErrors.push(e.message)));
+  return c;
+}
+async function fit(p,label){
+  const size=await p.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,dir:getComputedStyle(document.querySelector('.darschin-app-shell')||document.documentElement).direction}));
+  assert(size.scroll<=size.w+2,label+' page overflow '+JSON.stringify(size));
+  assert.equal(size.dir,'rtl');record(label+' RTL and viewport fit');
+}
+async function waitHero(p){
+  await p.locator('.vc-welcome').waitFor({state:'visible',timeout:30000});
+  await p.locator('.vc-character .pasho-model[data-renderer="webgl"], .vc-character .pasho-model[data-renderer="software"]').waitFor({state:'visible',timeout:20000});
+}
+try{
+  // Build into an isolated temporary directory; never replace the legacy suite's dist or publish anything.
+  execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build','--base=/','--outDir',output,'--emptyOutDir'],{env,stdio:'inherit'});
+  server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4174','--strictPort','--base=/','--outDir',output],{env,stdio:'inherit'});
+  let ready=false;
+  for(let i=0;i<60;i++){
+    if(server.exitCode!==null)throw Error('Brand preview exited early.');
+    try{if((await fetch(origin,{signal:AbortSignal.timeout(1000)})).ok){ready=true;break;}}catch{}
+    await wait(500);
+  }
+  assert(ready,'Brand preview did not start.');
+  browser=await playwright[engine].launch({headless:true});
+  context=await newContext();
+  await context.addInitScript(k=>{try{if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(['lab']));}catch{}},key);
+  page=await context.newPage();
+  await page.goto(home,{waitUntil:'domcontentloaded'});
+  await waitHero(page);
+  assert.equal(await page.locator('html').getAttribute('data-brand-preview'),'vahedchi');
+  assert.match(await page.locator('link[rel="icon"]').getAttribute('href'),/vahedchi-icon\.svg$/);
+  assert.equal(await page.locator('link[rel="manifest"]').count(),0);
+  assert.equal(await page.locator('.vc-character').count(),1);
+  report.renderers.push(await page.locator('.vc-character .pasho-model').getAttribute('data-renderer'));
+  await fit(page,'brand landing');
+  const studio=page.locator('#vc-studio'),choices=studio.locator('[data-demo-course]');
+  assert.equal(await choices.count(),8);
+  await page.getByRole('link',{name:'آزمایشگاه ترم',exact:true}).click();
+  assert.equal(new URL(page.url()).hash,'#/');
+  assert.equal(await studio.evaluate(el=>document.activeElement===el),true);
+  record('section link retains hash route and keyboard focus');
+  await studio.locator('[data-demo-course="circuits"]').click();
+  assert.equal(await studio.locator('.vc-quick-status').getAttribute('data-conflict'),'true');
+  assert.equal(await studio.locator('.vc-studio-vachi').getAttribute('data-reaction'),'conflict');
+  assert.match(await page.locator('.vc-speech').textContent(),/تداخل ساعت/);
+  record('sample conflict drives planner and mascot feedback');
+  await studio.getByRole('button',{name:'ساخت گزینه‌های نمونه',exact:true}).click();
+  assert.equal(await studio.locator('.vc-option').count(),3);
+  await studio.getByRole('button',{name:'اعمال این نمونه',exact:true}).first().click();
+  assert.equal(await studio.locator('.vc-quick-status').getAttribute('data-conflict'),'false');
+  assert.equal(await studio.locator('.vc-studio-vachi').getAttribute('data-reaction'),'applied');
+  assert.match(await page.locator('.vc-speech').textContent(),/برنامه نمونه اعمال شد/);
+  await fit(page,'studio comparison');
+  await studio.getByRole('link',{name:'انتقال به برنامه‌ریز کامل',exact:true}).click();
+  const handoff=page.getByRole('region',{name:'تأیید انتقال برنامه نمونه'});
+  await handoff.waitFor({state:'visible',timeout:20000});
+  const stored=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+  assert.deepEqual(await stored(),['lab']);
+  await handoff.getByRole('button',{name:'حفظ برنامه فعلی',exact:true}).click();
+  await handoff.waitFor({state:'hidden'});
+  assert.deepEqual(await stored(),['lab']);
+  record('declining handoff preserves existing local plan');
+  await page.goto(home,{waitUntil:'domcontentloaded'});
+  await waitHero(page);
+  await studio.getByRole('button',{name:'حذف همه',exact:true}).click();
+  await studio.locator('[data-demo-course="physics"]').click();
+  await studio.getByRole('link',{name:'انتقال به برنامه‌ریز کامل',exact:true}).click();
+  await handoff.waitFor({state:'visible',timeout:20000});
+  assert.deepEqual(await stored(),['lab']);
+  await handoff.getByRole('button',{name:'تأیید و جایگزینی برنامه',exact:true}).click();
+  await handoff.waitFor({state:'hidden'});
+  await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.join(',')==='physics',key);
+  await fit(page,'full planner');
+  record('explicit acceptance writes only validated synthetic IDs');
+  await page.goto(home,{waitUntil:'domcontentloaded'});
+  await waitHero(page);
+  const character=page.locator('.vc-character');
+  const header=page.locator('.dc-landing-header').first();
+  const picker=header.locator('select[aria-label="انتخاب حالت نمایش"]:visible');
+  if(await picker.count())await picker.first().selectOption('dark');
+  else await header.getByRole('button',{name:'حالت شب',exact:true}).click();
+  await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+  await fit(page,'brand dark theme');
+  await character.getByRole('button',{name:'سلام',exact:true}).click();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await wait(350);
+  await character.getByRole('button',{name:'توقف حرکت',exact:true}).click();
+  assert.equal(await character.getByRole('button',{name:'ادامه حرکت',exact:true}).getAttribute('aria-pressed'),'true');
+  const canvas=character.locator('canvas:visible').first();
+  await canvas.scrollIntoViewIfNeeded();
+  await wait(200);
+  const still=await canvas.screenshot({animations:'disabled'});
+  await wait(250);
+  assert(still.equals(await canvas.screenshot({animations:'disabled'})),'Paused 3D canvas changed.');
+  await character.getByRole('button',{name:'چرخاندن مدل واچی به راست',exact:true}).click();
+  await wait(150);
+  const rotated=await canvas.screenshot({animations:'disabled'});
+  assert(!still.equals(rotated),'Orbit did not change the rendered view.');
+  if(!mobile){
+    const box=await canvas.boundingBox();
+    assert(box,'Canvas is missing.');
+    await page.mouse.move(box.x+box.width*.40,box.y+box.height*.45);
+    await page.mouse.down();await page.mouse.move(box.x+box.width*.65,box.y+box.height*.45,{steps:5});await page.mouse.up();
+    assert(!rotated.equals(await canvas.screenshot({animations:'disabled'})),'Desktop drag did not orbit.');
+  }
+  record('pause freezes actual canvas; orbit controls render another view');
+  await character.getByRole('button',{name:'پنهان کردن شخصیت',exact:true}).click();
+  assert.equal(await character.locator('canvas').count(),0);
+  await character.getByRole('button',{name:'نمایش شخصیت',exact:true}).click();
+  await waitHero(page);
+  await page.screenshot({path:path.join(artifacts,'vahedchi-landing-dark.png'),animations:'disabled'});
+  record('hide and restore companion');
+  if(engine==='chromium'&&!mobile){
+    softwareContext=await newContext();
+    await softwareContext.addInitScript(()=>{
+      const original=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        if(type==='webgl'||type==='webgl2'||type==='experimental-webgl')return null;
+        return Reflect.apply(original,this,[type,...args]);
+      };
+    });
+    const cpu=await softwareContext.newPage();
+    await cpu.goto(home,{waitUntil:'domcontentloaded'});
+    await cpu.locator('.vc-character .pasho-model[data-renderer="software"]').waitFor({state:'visible',timeout:20000});
+    report.renderers.push('forced-software');
+    await cpu.locator('.vc-character .pasho-model').screenshot({path:path.join(artifacts,'vahedchi-software.png'),animations:'disabled'});
+    record('forced WebGL unavailability uses actual CPU renderer');
+  }
+  assert.deepEqual(report.pageErrors,[],'Uncaught brand browser errors');
+  assert.deepEqual(report.unexpectedApiRequests,[],'Brand preview attempted live API');
+}catch(error){
+  report.failure=error instanceof Error?error.message:String(error);
+  if(page)await page.screenshot({path:path.join(artifacts,'vahedchi-failure.png'),timeout:10000}).catch(()=>{});
+  throw error;
+}finally{
+  await writeFile(path.join(artifacts,'vahedchi-report.json'),JSON.stringify(report,null,2)+'\n');
+  await softwareContext?.close().catch(()=>{});
+  await context?.close().catch(()=>{});
+  await browser?.close().catch(()=>{});
+  server?.kill('SIGTERM');
+  await rm(output,{recursive:true,force:true});
+}

@@ -1,6 +1,6 @@
 import type { PashoMood } from './pasho-state';
 
-export type PashoActivity = 'arrival' | 'wave' | 'study' | 'coffee' | 'laptop' | 'rest' | 'idle' | 'point' | 'inspect';
+export type PashoActivity = 'arrival' | 'wave' | 'study' | 'coffee' | 'laptop' | 'rest' | 'idle' | 'point' | 'inspect' | 'celebrate';
 export type Gaze = readonly [number, number];
 export const centeredGaze: Gaze = [0,0];
 export function clampGaze(x:number,y:number): Gaze {
@@ -10,6 +10,7 @@ export function clampGaze(x:number,y:number): Gaze {
 /** Decorative local-time life cycle; never changes the actual academic cue. */
 export function pashoActivity(mood:PashoMood,time:number,reduced=false):PashoActivity {
   if(mood==='idle')return 'idle'; // Quiet manager mode.
+  if(mood==='celebrate'&&(reduced||!Number.isFinite(time)||time<3.2))return 'celebrate';
   if(reduced)return mood==='guide'?'point':mood==='review'?'inspect':mood==='thinking'?'study':'wave';
   const t=Number.isFinite(time)?Math.max(0,time):0;
   if(t<0.85)return 'arrival';

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn,execFileSync } from 'node:child_process';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -1033,3 +1033,6 @@ try{
   await browser?.close().catch(()=>{});
   server?.kill('SIGTERM');
 }
+
+// Preserve every legacy check above; additionally build and exercise the real opt-in brand.
+execFileSync(process.execPath,['scripts/browser-vahedchi-smoke.mjs'],{stdio:'inherit'});

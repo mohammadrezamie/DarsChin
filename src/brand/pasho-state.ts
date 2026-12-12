@@ -2,7 +2,7 @@ import { companionName } from './companion-name';
 
 export const pashoRoutes = ['/', '/help', '/demo', '/demo/student', '/demo/admin'] as const;
 export type PashoRoute = typeof pashoRoutes[number];
-export type PashoMood = 'welcome' | 'thinking' | 'idle' | 'guide' | 'review';
+export type PashoMood = 'welcome' | 'thinking' | 'idle' | 'guide' | 'review' | 'celebrate';
 export type PashoHelpTopic = 'offerings' | 'schedule' | 'registration' | 'recommendations' | 'passed' | 'demand' | 'support';
 export type PashoCue = { mood: PashoMood; message: string };
 

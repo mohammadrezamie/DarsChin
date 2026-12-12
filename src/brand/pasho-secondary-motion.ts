@@ -7,14 +7,14 @@ export function secondaryMotion(time:number,activity:PashoActivity,reduced=false
   if(reduced||activity==='idle')return {hair:0,ear:0,tail:0,cord:0,brow:0,cheek:0};
   const t=Number.isFinite(time)?Math.max(0,time):0;
   const arrival=activity==='arrival'?Math.sin(Math.PI*Math.min(1,t/.85)):0;
-  const energy=activity==='rest'?.32:activity==='wave'?1.18:1;
+  const energy=activity==='rest'?.32:activity==='wave'||activity==='celebrate'?1.18:1;
   const pulse=(frequency:number,phase:number)=>Math.sin(t*frequency+phase);
   return {
     hair:energy*(.065*pulse(2.5,0)+.025*pulse(5.1,.45))+.16*arrival*pulse(17,-.6),
     ear:energy*.045*pulse(1.6,.7)+.09*arrival*pulse(17,-.9),
     tail:energy*.12*pulse(1.8,-.4)+.09*arrival*pulse(12,-.9),
     cord:energy*.045*pulse(2.7,-.9)+.11*arrival*pulse(17,-1.2),
-    brow:(activity==='inspect'?.09:activity==='wave'?.045:0)+.02*energy*pulse(2.1,0),
+    brow:(activity==='inspect'?.09:activity==='wave'||activity==='celebrate'?.045:0)+.02*energy*pulse(2.1,0),
     cheek:energy*.008*pulse(2.3,.5),
   };
 }

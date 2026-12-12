@@ -44,10 +44,11 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   const walk=gait.stride;
   const breath = reduced ? 0 : Math.sin(t*2.7)*0.025;
   const wave = activity === 'wave' ? (reduced ? 0.35 : 0.35+Math.sin(t*7)*0.20) : 0;
+  const cheer=activity==='celebrate'?(reduced?0:Math.pow(Math.sin(Math.PI*Math.min(1,t/3.2)),2)*.10):0;
   const blink=blinkOpenness(t,activity==='rest',reduced);
   const secondary=secondaryMotion(t,activity,reduced);
   const parts: Part[]=[];
-  const add=(name:string,center:Vec3,scale:Vec3,color:Vec3,roll=0,mesh:MeshKind='sphere',pitch=0)=>parts.push({name,mesh,center:[center[0],center[1]+breath+gait.bob,center[2]],scale,roll,pitch,color});
+  const add=(name:string,center:Vec3,scale:Vec3,color:Vec3,roll=0,mesh:MeshKind='sphere',pitch=0)=>parts.push({name,mesh,center:[center[0],center[1]+breath+gait.bob+cheer,center[2]],scale,roll,pitch,color});
   const attached=(name:string,center:Vec3,scale:Vec3,color:Vec3,baseRoll:number,anchor:Vec3,angle:number,mesh:MeshKind='sphere',pitch=0)=>add(name,rotateAroundSpatialAnchor(center,anchor,pitch,angle),scale,color,baseRoll+angle,mesh,pitch);
   const limb=(name:string,a:Vec3,b:Vec3,r:number,color:Vec3)=>{
     const p=segmentPose(a,b);
@@ -81,8 +82,8 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   for(const s of [-1,1]){
     add('strap'+s,[s*0.31,-0.21,0.29],[0.055,0.38,0.075],forest,-s*0.13);
   }
-  const left:Vec3=activity==='inspect'?[-0.19,0.38,0.50]:activity==='study'?[-0.29,0.24,0.36]:activity==='laptop'?[-0.29,-0.46,0.61]:[-0.65,-0.65,0.13];
-  const right:Vec3=activity==='point'?[0.93,0.12+Math.sin(t*2)*0.035,0.19]:activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
+  const left:Vec3=activity==='celebrate'?[-.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='inspect'?[-0.19,0.38,0.50]:activity==='study'?[-0.29,0.24,0.36]:activity==='laptop'?[-0.29,-0.46,0.61]:[-0.65,-0.65,0.13];
+  const right:Vec3=activity==='celebrate'?[.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='point'?[0.93,0.12+Math.sin(t*2)*0.035,0.19]:activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
   for(const [side,end] of [[-1,left],[1,right]] as const){
     const shoulder:Vec3=[side*0.43,-0.10,0.01];
     const hand:Vec3=walking?[end[0],end[1],end[2]-side*walk]:end;
@@ -138,6 +139,7 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   add('band0',[0,.65,-.035],[.64,.54,.75],forest,0,'arch');
   add('muzzle',[0,0.43,0.52],[0.24,0.17,0.21],cream);
   add('nose',[0,0.48,0.705],[0.108,0.07,0.065],ink);
+  if(activity==='celebrate')add('cheer-smile',[0,.335,.674],[.12,.055,.022],ink);
   for(let i=0;i<7;i++){
     const x=(i-3)*0.032;
     add('smile'+i,[x,0.342+Math.abs(x)*0.25,0.675-Math.abs(x)*0.2],[0.022,0.023,0.022],ink);

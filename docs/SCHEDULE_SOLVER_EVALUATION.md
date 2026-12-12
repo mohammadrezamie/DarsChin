@@ -7,3 +7,19 @@ This test-only slice adds an independent exhaustive Cartesian-product oracle wit
 Scope: synthetic eligible single-session classes with known times only; no verified exam windows, retained offerings, credits or ambiguous data. Existing tests for those remain in place. The oracle is not a full replacement solver. No new runtime dependency or behavior change; execution against current checkout is required before claiming passing parity. A local Git clone is unavailable in this environment (DNS resolution failed); do not claim local Vitest execution.
 
 Next: broaden oracle fixtures to exact exam and retained-group semantics, define a portable constraint contract, then compare TypeScript exact/branch-and-bound and Python OR-Tools CP-SAT with identical fixtures and measured objective quality, latency, memory and timeout handling. A pruned empty result is not proof of infeasibility. No migration or deployment until evidence supports an ADR.
+
+## Bounded frontier retention without changing the solver
+
+The current beam still uses the existing objectives, candidate order and
+width. It no longer retains an entire intermediate layer just to discard
+everything outside the best configured width. A bounded heap keeps the
+same prefix a stable full sort would choose, including insertion order
+when all rank fields compare equal. A layer that never exceeds the limit
+is sorted directly. A layer that discards any valid candidate still marks
+the result approximate.
+
+This changes memory and ranking work, not the set of constraints or the
+promise of optimality. Selected groups, retained groups, warnings, credit
+checks, and the final server validation are unchanged. The frontier test
+compares its output with ordinary stable sort across weighted and
+lexicographic ranks, complete ties, and capacities from zero to 400.

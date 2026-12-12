@@ -2,7 +2,8 @@ import { brandIdentity } from '../brand/brand-identity';
 import { BrandMark } from '../components/BrandMark';
 import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link,useLocation,useNavigate } from 'react-router-dom';
+import {readDemoPlanHandoff} from '../demo/vahedchi-plan-studio';
 import { DemoFeedback } from '../components/DemoFeedback';
 import { FluidWeekTimetable } from '../components/FluidWeekTimetable';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -23,6 +24,8 @@ import {
 const fa = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 
 export const PlannerDemo: React.FC = () => {
+  const location=useLocation(),navigate=useNavigate();
+  const handoff=vahedchiLandingPreview?readDemoPlanHandoff(location.state):null;
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
     try {
       return readDemoSelection(typeof window === 'undefined' ? undefined : window.localStorage);
@@ -69,6 +72,12 @@ export const PlannerDemo: React.FC = () => {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-6 sm:py-12">
+        {handoff!==null&&<section aria-label="تأیید انتقال برنامه نمونه" className="rounded-3xl border-2 border-teal-500 bg-white p-5 dark:bg-slate-900">
+          <h2 className="text-xl font-black">برنامه پیشنهادی از لندینگ</h2>
+          <p className="mt-2 text-sm leading-7">{fa(handoff.length)} درس · {fa(getDemoTotalUnits(handoff))} واحد · {fa(getDemoTimeConflicts(handoff).length)} تداخل ساعت. برنامه فعلی تا زمانی که تأیید نکنی تغییر نمی‌کند.</p>
+          <p className="mt-2 text-sm leading-7">{getSelectedCourses(handoff).map(c=>c.name).join('، ')||'برنامه خالی'}</p>
+          <div className="mt-4 flex flex-wrap gap-2"><button type="button" className="min-h-11 rounded-xl bg-teal-800 px-4 font-bold text-white" onClick={()=>{setSelectedIds(handoff);navigate('/demo',{replace:true,state:null});}}>تأیید و جایگزینی برنامه</button><button type="button" className="min-h-11 rounded-xl border border-slate-400 px-4 font-bold" onClick={()=>navigate('/demo',{replace:true,state:null})}>حفظ برنامه فعلی</button></div>
+        </section>}
         <div className="rounded-2xl border border-teal-200 bg-white p-4 shadow-sm dark:border-teal-950 dark:bg-slate-900">
           <h2 className="font-black text-slate-950 dark:text-white">می‌خواهی پنل‌های اصلی {brandIdentity.name} را تست کنی؟</h2>
           <p className="mt-1 text-sm leading-7 text-slate-600 dark:text-slate-300">نسخهٔ ساختگیِ همان رابط کاربری دانشجو و مدیر برای بررسی تب‌ها، فرم‌ها و ذخیرهٔ محلی آماده است. به سرور وصل نمی‌شود.</p>

@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Interactive campus studio:** [VAHEDCHI campus studio](VAHEDCHI_CAMPUS_STUDIO.md) — real synthetic comparisons, explicit handoff and mascot reactions.
+
 **VACHI sculpted geometry:** [mesh and interaction milestone](VACHI_SCULPTED_GEOMETRY.md).
 
 **Latest brand preview delivery:** [VAHEDCHI landing preview](VAHEDCHI_LANDING_DELIVERY.md) — isolated Vercel branch build and interactive sample planner.

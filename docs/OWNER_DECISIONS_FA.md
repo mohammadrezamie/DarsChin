@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-CAMPUS-STUDIO-20261213: Cohesive transformation milestone
+
+Owner reiterated the mandatory large, substantial transformation cadence and asked for sustained development. The current [campus studio milestone](VAHEDCHI_CAMPUS_STUDIO.md) connects actual sample planning, explicit handoff, responsive product entry and VACHI reactions; preserve independent main academic work and free/local technologies. This is a draft implementation, not permission to deploy production or claim unattended ongoing work.
+
 ## OWN-VAHEDCHI-LIVE-PREVIEW-20261213: Latest landing review
 
 Owner requests the newest landing preview URL and continued development. Isolate the branch preview from production and preserve protection; add the real synthetic quick planner and verify the exact deployed SHA. See [landing preview delivery](VAHEDCHI_LANDING_DELIVERY.md). No production deployment approval.

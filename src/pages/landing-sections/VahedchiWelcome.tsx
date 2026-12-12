@@ -1,3 +1,6 @@
+import { vachiPlanReactions } from '../../brand/vachi-plan-reaction';
+import { VahedchiJourneyMap } from './VahedchiJourneyMap';
+import type { DemoPlanReaction } from '../../demo/vahedchi-plan-studio';
 import { VahedchiQuickPlan } from './VahedchiQuickPlan';
 import { scrollPreviewSection } from '../../brand/preview-section-navigation';
 import { companionName } from '../../brand/companion-name';
@@ -23,9 +26,13 @@ const scenes:Record<'welcome'|'thinking'|'guide', {label:string;message:string}>
 };
 export function VahedchiWelcome(){
   const [pose,setPose]=useState<keyof typeof scenes>('welcome');
+  const [reaction,setReaction]=useState<DemoPlanReaction|null>(null);
+  const [revision,setRevision]=useState(0);
   const [paused,setPaused]=useState(false);
   const [hidden,setHidden]=useState(false);
-  const mood:PashoMood=pose;
+  const active=reaction?vachiPlanReactions[reaction]:{mood:pose,message:scenes[pose].message};
+  const mood:PashoMood=active.mood;
+  const reactToPlan=(next:DemoPlanReaction)=>{setReaction(next);setRevision(n=>n+1);};
   return <section className="vc-welcome" aria-labelledby="vc-heading" dir="rtl">
     <div className="vc-orbit-art" aria-hidden="true"/>
     <div className="vc-hero-grid">
@@ -36,27 +43,30 @@ export function VahedchiWelcome(){
         <p className="vc-lead">از انتخاب درس تا ساخت برنامه هفتگی، واحدچی کنارته.</p>
         <div className="vc-cta-row">
           <Link className="vc-primary" to={publicDemoEnabled?'/demo/student':'/register'}>شروع با واحدچی <ArrowLeft aria-hidden="true" size={20}/></Link>
-          <a className="vc-secondary" href="#hero" onClick={scrollPreviewSection}>امتحان برنامه‌ریز</a>
+          <a className="vc-secondary" href="#vc-studio" onClick={scrollPreviewSection}>آزمایشگاه ترم</a>
+          <a className="vc-secondary vc-explore-link" href="#hero" onClick={scrollPreviewSection}>امکانات بیشتر</a>
         </div>
         <p className="vc-trust"><ShieldCheck aria-hidden="true" size={16}/> دادهٔ نمونه · بدون ثبت رسمی دانشگاه</p>
         <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} onClick={scrollPreviewSection} className="vc-glass vc-feature" data-tone={tone}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong></a>)}</div>
-        <VahedchiQuickPlan/>
+
       </div>
       <div className="vc-character" data-paused={paused}>
         <div className="vc-scene-title"><span><GraduationCap size={17} aria-hidden="true"/> {companionName.fa} · رفیق دانشجویی تو</span><button type="button" className="vc-small" onClick={()=>setHidden(v=>!v)} aria-pressed={hidden}>{hidden?'نمایش شخصیت':'پنهان کردن شخصیت'}</button></div>
         {!hidden&&<>
           <div className="vc-platform" aria-hidden="true"/>
           <div className="vc-character-model">
-            <Pasho3D interactive mood={mood} paused={paused} visit={0} cueKey={pose} fallback={<div className="vc-no-render"><VahedchiMark/><p>نمای سه‌بعدی در دسترس نیست.</p></div>}/>
+            <Pasho3D interactive mood={mood} paused={paused} cueKey={reaction??pose} visit={revision} fallback={<div className="vc-no-render"><VahedchiMark/><p>نمای سه‌بعدی در دسترس نیست.</p></div>}/>
           </div>
           <p className="vc-orbit-hint">برای چرخاندن واچی، روی مدل بکش یا از دکمه‌ها استفاده کن.</p>
-          <p className="vc-speech vc-glass" role="status">{scenes[pose].message}</p>
+          <p className="vc-speech vc-glass" role={reaction?undefined:"status"}>{active.message}</p>
           <div className="vc-character-actions" aria-label="کنترل شخصیت سه‌بعدی">
-            {(Object.keys(scenes) as (keyof typeof scenes)[]).map(key=><button type="button" key={key} aria-pressed={pose===key} onClick={()=>setPose(key)}>{scenes[key].label}</button>)}
+            {(Object.keys(scenes) as (keyof typeof scenes)[]).map(key=><button type="button" key={key} aria-pressed={!reaction&&pose===key} onClick={()=>{setReaction(null);setPose(key);setRevision(n=>n+1);}}>{scenes[key].label}</button>)}
             <button type="button" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?'ادامه حرکت':'توقف حرکت'}</button>
           </div>
         </>}
       </div>
     </div>
+    <VahedchiQuickPlan onReaction={reactToPlan}/>
+    <VahedchiJourneyMap/>
   </section>;
 }

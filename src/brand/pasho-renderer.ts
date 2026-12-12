@@ -67,7 +67,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);
-      gl!.uniform1f(uniforms.uTravel,arrivalTravel(time,reduced||mood==='idle'));
+      gl!.uniform1f(uniforms.uTravel,arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'));
       let active:MeshKind|undefined;
       for(const part of pashoPose(mood,time,reduced,gaze)){
         if(active!==part.mesh){
