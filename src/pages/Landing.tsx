@@ -1,3 +1,4 @@
+import { scrollPreviewSection } from '../brand/preview-section-navigation';
 import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import { VahedchiLockup } from '../brand/VahedchiMark';
 import { VahedchiWelcome } from './landing-sections/VahedchiWelcome';
@@ -75,11 +76,11 @@ const Landing: React.FC = () => {
 
           <nav aria-label="ناوبری صفحه" className="hidden items-center gap-1 xl:flex">
             <Link to="/help" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">راهنمای استفاده</Link>
-            <a href="#eligibility" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">قوانین آموزشی</a>
-            <a href="#recommendations" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">پیشنهاد درس</a>
-            <a href="#schedule" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">برنامه هفتگی</a>
-            <a href="#data-flow" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">ورود داده</a>
-            <a href="#workspaces" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">امکانات سامانه</a>
+            <a href="#eligibility" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">قوانین آموزشی</a>
+            <a href="#recommendations" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">پیشنهاد درس</a>
+            <a href="#schedule" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">برنامه هفتگی</a>
+            <a href="#data-flow" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">ورود داده</a>
+            <a href="#workspaces" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">امکانات سامانه</a>
           </nav>
 
           <div className="flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-2">
@@ -120,7 +121,7 @@ const Landing: React.FC = () => {
                 { href: '#workspaces', label: 'امکانات سامانه' },
                 { href: '#demand-showcase', label: 'ابزار نیازسنجی' },
               ].map(item => (
-                <a key={item.href} href={item.href} onClick={closeMenu}
+                <a key={item.href} href={item.href} onClick={event=>{scrollPreviewSection(event);closeMenu();}}
                   className="flex min-h-12 items-center rounded-xl px-4 text-slate-800 hover:bg-teal-50 dark:text-slate-100 dark:hover:bg-slate-800">
                   {item.label}
                 </a>

@@ -1,3 +1,4 @@
+import { scrollPreviewSection } from '../../brand/preview-section-navigation';
 import { companionName } from '../../brand/companion-name';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -34,10 +35,10 @@ export function VahedchiWelcome(){
         <p className="vc-lead">از انتخاب درس تا ساخت برنامه هفتگی، واحدچی کنارته.</p>
         <div className="vc-cta-row">
           <Link className="vc-primary" to={publicDemoEnabled?'/demo/student':'/register'}>شروع با واحدچی <ArrowLeft aria-hidden="true" size={20}/></Link>
-          <a className="vc-secondary" href="#hero">امتحان برنامه‌ریز</a>
+          <a className="vc-secondary" href="#hero" onClick={scrollPreviewSection}>امتحان برنامه‌ریز</a>
         </div>
         <p className="vc-trust"><ShieldCheck aria-hidden="true" size={16}/> دادهٔ نمونه · بدون ثبت رسمی دانشگاه</p>
-        <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} className="vc-glass vc-feature" data-tone={tone}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong></a>)}</div>
+        <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} onClick={scrollPreviewSection} className="vc-glass vc-feature" data-tone={tone}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong></a>)}</div>
       </div>
       <div className="vc-character" data-paused={paused}>
         <div className="vc-scene-title"><span><GraduationCap size={17} aria-hidden="true"/> {companionName.fa} · رفیق دانشجویی تو</span><button type="button" className="vc-small" onClick={()=>setHidden(v=>!v)} aria-pressed={hidden}>{hidden?'نمایش شخصیت':'پنهان کردن شخصیت'}</button></div>

@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Shared preview rebrand and release map:** [VAHEDCHI shared surfaces](VAHEDCHI_SHARED_REBRAND.md) — coordinated presentation migration, old production identity retained until cutover.
+
 **Proposed licensing and repository transition:** [VAHEDCHI license migration](VAHEDCHI_LICENSE_MIGRATION.md) — AGPL-3.0-only candidate, existing MIT remains effective pending review.
 
 **Approved creative identity:** [VAHEDCHI brand identity](VAHEDCHI_BRAND_IDENTITY.md) — owner-approved product name, logo concept and Pasho 3D mascot direction. Integrated landing preview is gated by VITE_STATIC_PREVIEW and VITE_VAHEDCHI_LANDING_PREVIEW. Production activation and external clearance remain pending.

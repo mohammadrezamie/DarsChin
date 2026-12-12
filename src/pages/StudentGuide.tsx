@@ -1,3 +1,6 @@
+import { brandIdentity, brandCopy } from '../brand/brand-identity';
+import { BrandMark } from '../components/BrandMark';
+import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpenText, HelpCircle, Search, ShieldCheck } from 'lucide-react';
@@ -5,7 +8,7 @@ import { studentSectionHelp } from '../help/student-sections';
 import { usePashoHelp } from '../brand/PashoPreviewFrame';
 
 const questions = [
-  { q: 'درس‌چین خودش برای من انتخاب واحد می‌کند؟', a: 'خیر. درس‌چین ابزار برنامه‌ریزی، تداخل‌سنجی و آماده‌سازی صف ثبت است؛ ثبت نهایی باید در سامانهٔ رسمی دانشگاه انجام شود.' },
+  { q: brandCopy('درس‌چین خودش برای من انتخاب واحد می‌کند؟'), a: brandCopy('خیر. درس‌چین ابزار برنامه‌ریزی، تداخل‌سنجی و آماده‌سازی صف ثبت است؛ ثبت نهایی باید در سامانهٔ رسمی دانشگاه انجام شود.') },
   { q: 'می‌توانم بدون ساخت حساب قابلیت‌ها را امتحان کنم؟', a: 'بله. دمو دانشجو با داده‌های کاملاً نمونه و بدون شمارهٔ موبایل و رمز عبور قابل آزمایش است.' },
   { q: 'چرا یک درس را غیرمجاز یا مشروط می‌بینم؟', a: 'پیش‌نیاز، هم‌نیاز، واحدهای گذرانده، قوانین دوره و شرایط ارائه ممکن است اثر داشته باشند. اطلاعات پروفایل را بررسی کن و برای تصمیم قطعی به مقررات رسمی رجوع کن.' },
   { q: 'کد درس را کجا سریع کپی کنم؟', a: 'در میز کار دانشجو، قسمت «صف ثبت» را باز کن. اولویت‌ها را مرتب کن و در حالت فشرده کد گروه مناسب را کپی کن.' },
@@ -35,7 +38,7 @@ export const StudentGuide: React.FC = () => {
   return <div dir="rtl" className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
     <header className="border-b border-slate-200 bg-white/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/90">
       <nav aria-label="ناوبری راهنمای دانشجو" className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-        <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-base font-black text-teal-800 dark:text-teal-300"><BookOpenText className="h-5 w-5" /> درس‌چین</Link>
+        <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-base font-black text-teal-800 dark:text-teal-300">{vahedchiLandingPreview?<BrandMark className="h-8 w-8"/>:<BookOpenText className="h-5 w-5" />} {brandIdentity.name}</Link>
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold sm:text-sm">
           <Link to="/demo/student" className="rounded-xl border border-teal-200 px-3 py-2 text-teal-800 dark:border-teal-900 dark:text-teal-300">دموی دانشجو</Link>
           <Link to="/dashboard" className="inline-flex min-h-11 items-center rounded-xl bg-teal-800 px-4 text-white">میز کار من <ArrowLeft className="mr-2 h-4 w-4" /></Link>

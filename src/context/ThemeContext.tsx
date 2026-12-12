@@ -2,6 +2,7 @@
 // DARSCHYN (درس‌چین) - Theme Context (Light / Dark / System)
 // ============================================================================
 
+import { brandIdentity } from '../brand/brand-identity';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -53,7 +54,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const root = document.documentElement;
       root.classList.toggle('dark', isDark);
       document.querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', isDark ? '#171c24' : '#f5f7fa');
+        ?.setAttribute('content', isDark ? brandIdentity.dark : brandIdentity.light);
     };
 
     updateResolvedTheme();

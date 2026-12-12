@@ -1,3 +1,5 @@
+import { brandCopy } from './brand/brand-identity';
+import { scrollPreviewSection } from './brand/preview-section-navigation';
 import { vahedchiLandingPreview } from './brand/vahedchi-preview';
 import React, { lazy, Suspense, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -112,7 +114,7 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <div className="darschin-loading-pulse h-40 rounded-3xl bg-slate-200 dark:bg-slate-800" />
                 <div className="darschin-loading-pulse hidden h-40 rounded-3xl bg-slate-200 dark:bg-slate-800 lg:block" />
               </div>
-              <span className="text-sm font-bold text-slate-600 dark:text-slate-300">در حال آماده‌سازی فضای درس‌چین…</span>
+              <span className="text-sm font-bold text-slate-600 dark:text-slate-300">{brandCopy('در حال آماده‌سازی فضای درس‌چین…')}</span>
             </div>
           }>
             {children}
@@ -122,8 +124,8 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   );
   const pathname = location.pathname;
   return (
-    <div dir="rtl" className="darschin-app-shell flex min-h-dvh flex-col">
-      <a href="#darschin-page-content" className="darschin-skip-link">رفتن به محتوای اصلی</a>
+    <div dir="rtl" className={"darschin-app-shell flex min-h-dvh flex-col"+(vahedchiLandingPreview?" vc-app-shell":"")}>
+      <a href="#darschin-page-content" onClick={scrollPreviewSection} className="darschin-skip-link">رفتن به محتوای اصلی</a>
       {!(pathname==='/'&&vahedchiLandingPreview)&&isPashoPreviewEnabled(import.meta.env.VITE_STATIC_PREVIEW, import.meta.env.VITE_PASHO_COMPANION_PREVIEW ?? import.meta.env.VITE_TERMPA_COMPANION_PREVIEW, pathname)
         ? <PashoPreviewFrame pathname={pathname}>{routeContent}</PashoPreviewFrame>
         : routeContent}
