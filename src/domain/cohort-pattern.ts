@@ -104,6 +104,16 @@ function better(a: PatternOption,b: PatternOption) {
  * Optimality is relative to valid input and known conflicts, not official approval.
  */
 export function solveCohortPattern(courses: readonly PatternCourse[], nodeLimit = 50000): PatternResult {
+  return solvePattern(courses, nodeLimit, false);
+}
+
+/** Restrict proposals to catalog entries with complete exam data or a declared
+ * no-exam requirement. Does not verify catalog provenance, quotas, or authority. */
+export function solveExamCompleteCohortPattern(courses: readonly PatternCourse[], nodeLimit = 50000): PatternResult {
+  return solvePattern(courses, nodeLimit, true);
+}
+
+function solvePattern(courses: readonly PatternCourse[], nodeLimit: number, examCompleteOnly: boolean): PatternResult {
   const result: PatternResult = {status:'invalid',option:null,examinedNodes:0,issues:[]};
   if (!Number.isSafeInteger(nodeLimit) || nodeLimit < 1 || nodeLimit > 100000 ||
     !Array.isArray(courses) || courses.length < 1 || courses.length > 40) {
@@ -113,6 +123,7 @@ export function solveCohortPattern(courses: readonly PatternCourse[], nodeLimit 
   const rows: Candidate[][] = [];
   const courseIds = new Set<string>();
   const emptyCourses: string[] = [];
+  const incompleteExamCourses: string[] = [];
   for (const c of courses as readonly unknown[]) {
     if (!isRecord(c) || !hasId(c.id) || courseIds.has(c.id)) {
       result.issues.push('شناسهٔ درس نامعتبر یا تکراری است.');
@@ -138,6 +149,7 @@ export function solveCohortPattern(courses: readonly PatternCourse[], nodeLimit 
       return result;
     }
     const choices: Candidate[] = [];
+    let excludedForExam = false;
     for (const [groupId, g] of groups) {
       if (lock !== undefined && groupId !== lock) continue;
       const parsed = candidate(courseId,groupId,g);
@@ -145,14 +157,16 @@ export function solveCohortPattern(courses: readonly PatternCourse[], nodeLimit 
         result.issues.push('اطلاعات جلسه یا امتحان نامعتبر: '+courseId+' / '+groupId);
         return result;
       }
-      choices.push(parsed);
+      if (examCompleteOnly && !parsed.examComplete) excludedForExam = true;
+      else choices.push(parsed);
     }
-    if (!choices.length) emptyCourses.push(courseId);
+    if (!choices.length) (excludedForExam ? incompleteExamCourses : emptyCourses).push(courseId);
     rows.push(choices.sort((a,b)=>a.groupId.localeCompare(b.groupId)));
   }
   // An empty course proves infeasibility only after all allowed input is valid.
-  if (emptyCourses.length) {
+  if (emptyCourses.length || incompleteExamCourses.length) {
     result.issues.push(...emptyCourses.map(id=>'درس بدون گزینه: '+id));
+    result.issues.push(...incompleteExamCourses.map(id=>'درس بدون گزینه با اطلاعات کامل امتحان: '+id));
     result.status = 'impossible';
     return result;
   }
