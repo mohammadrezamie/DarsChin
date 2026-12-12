@@ -20,3 +20,7 @@ The same-day time-check advisory is shown only when the announced clocks cannot 
 ## Timetable recovery after a confirmed edit
 
 The timetable keeps its last confirmed rows and print action during the follow-up analysis request. Removing another group or clearing the plan is disabled until current analysis is available. If the read fails, the dashboard clears stale analysis and offers a read-only retry; it never repeats the successful plan edit. This does not change server validation or turn a plan into an enrollment.
+
+## Printed weekly timetable and exam calendar
+
+The printout contains the active planner rather than dashboard navigation and onboarding. It is titled for the active view and identified as a planning aid, not a registration receipt. Public demo printouts explicitly identify synthetic data. Confirmed collision details, unresolved same-day exam pairs and incomplete report coverage remain visible without relying on ink color. If a student prints retained rows during an analysis refresh, the printout labels that interim view. This does not change the stored plan, server validation, or the ICS download.

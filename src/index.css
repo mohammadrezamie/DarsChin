@@ -616,6 +616,31 @@ html, body, .dark body {
 @media print {
   .dc-landing, .dc-student-workspace, .dc-admin-workspace { background: #fff !important; color: #111 !important; }
   .dc-hero::before { display: none; }
+  /* Print only the active planner, without the dashboard or demo shell. */
+  #root:has(#schedule-planner-container),
+  #root :has(#schedule-planner-container) {
+    display: block !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+  :is(#root:has(#schedule-planner-container), #root :has(#schedule-planner-container))
+    > :not(#schedule-planner-container, :has(#schedule-planner-container)) { display: none !important; }
+  /* A print capture can start in the first frame after the media change. */
+  #schedule-planner-container,
+  #schedule-planner-container :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+  #schedule-planner-container .dc-schedule-print-warning {
+    background: white;
+    border-color: #777;
+    box-shadow: none;
+  }
+  #schedule-planner-container .dc-schedule-print-warning,
+  #schedule-planner-container .dc-schedule-print-warning * { color: #111; }
+  #schedule-planner-container .dc-schedule-print-warning li { break-inside: avoid; }
 }
 
 /* Optical glass is progressive enhancement, not a mandatory filter on every

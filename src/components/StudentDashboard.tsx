@@ -1275,6 +1275,8 @@ export const StudentDashboard: React.FC = () => {
                 onReorderCourses={handleReorderCourses}
                 onClearSchedule={handleClearSchedule}
                 planBusy={planWritesBlocked}
+                analysisRefreshing={refreshingPlanAnalysis}
+                isDemo={isBrowserDemo}
                 hidePriorityTab={true}
                 plannerView={plannerView}
                 onPlannerViewChange={setPlannerView}
