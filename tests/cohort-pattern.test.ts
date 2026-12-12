@@ -63,6 +63,32 @@ describe('الگوچین مستقل مدیر گروه',()=>{
     expect(result.status).toBe('optimal');
     expect(result.option?.examInformationComplete).toBe(false);
   });
+  it.each([
+    ['۱۴۰۵/۱۰/۱۲', '2027-01-02'],
+    ['١٤٠٥/١٠/١٢', '۲۰۲۷/۰۱/۰۲'],
+  ])('only accepts real date equivalents for %s and %s', (firstDate, secondDate) => {
+    const held={id:'a',groups:[{...group('a',session('شنبه','08:00','10:00')),
+      exam:{date:firstDate,start:'08:00',end:'10:00'}}]};
+    const earlier={id:'b',groups:[{...group('b',session('یکشنبه','10:00','12:00')),
+      exam:{date:secondDate,start:'09:00'}}]};
+    const adjacent={...earlier,groups:[{...earlier.groups[0],exam:{date:secondDate,start:'10:00',end:'11:00'}}]};
+    for (const courses of [[held,earlier],[earlier,held]]) {
+      expect(solveCohortPattern(courses).status).toBe('impossible');
+    }
+    const result=solveCohortPattern([held,adjacent]);
+    expect(result.status).toBe('optimal');
+    expect(result.option?.examInformationComplete).toBe(true);
+  });
+
+  it.each(['2027-02-29','1404/12/30','2026-04-31','2027-01-02 TBA','2027-01-02 09:00','1800-01-01','１４０５/１０/１２'])(
+    'does not treat invalid or non-date-only exam field %s as a verified constraint', date => {
+      const result=solveCohortPattern([{id:'a',groups:[{...group('a',session('شنبه','08:00','10:00')),
+        exam:{date,start:'09:00',end:'11:00'}}]}]);
+      expect(result.status).toBe('invalid');
+      expect(result.option).toBeNull();
+    },
+  );
+
   it('نبود اطلاعات امتحان را پنهان نمی‌کند و روز مجازی حضور نیست',()=>{
     const r=solveCohortPattern([{id:'a',groups:[{...group('a',session('شنبه','08:00','10:00','online')),exam:'unknown'}]}]);
     expect(r.option?.physicalDays).toBe(0);
@@ -76,7 +102,7 @@ describe('الگوچین مستقل مدیر گروه',()=>{
     expect(solveCohortPattern([{id:'a',groups:[]}]).status).toBe('impossible');
   });
   it('توقف قبل از یافتن جواب با ناممکن بودن تفاوت دارد',()=>{
-    const courses=[{id:'a',groups:[group('a1',session('شنبه','08:00','10:00')),group('a2',session('دوشنبه','08:00','10:00'))]}];
+    const courses=[{id:'a',groups:[group('a1',session('شنبه','08:00','10:00'),session('یکشنبه','08:00','10:00')),group('a2',session('دوشنبه','08:00','10:00'))]}];
     expect(solveCohortPattern(courses,1).status).toBe('undetermined');
     const r=solveCohortPattern(courses,2);
     expect(r.status).toBe('approximate');

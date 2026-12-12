@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockMinutes, detectPlanConflicts, normalizedExamDay } from '../src/domain/plan-conflicts';
+import { compareAnnouncedExams, clockMinutes, detectPlanConflicts, normalizedExamDay } from '../src/domain/plan-conflicts';
 import type { CourseOffering } from '../src/types';
 
 const row = (id: string, courseId: string, overrides: Partial<CourseOffering> = {}): CourseOffering => ({
@@ -146,5 +146,17 @@ describe('decorated local exam announcements', () => {
       row('a', 'course-a', { dayOfWeek: 'شنبه', examDate }),
       row('b', 'course-b', { dayOfWeek: 'یکشنبه', examDate: '2026-04-10T08:15' }),
     ])).toMatchObject([{ kind: 'EXAM', offeringIds: ['a', 'b'] }]);
+  });
+});
+
+describe('announced exam date evidence', () => {
+  it.each([
+    '2026-04-10 09:00 - 10:00; 2026-04-11 09:00 - 10:00',
+    '١٤٠٥/٠١/٢١، ٠٩:٠٠ یا ١٤٠٥/٠١/٢٢',
+    '1405/01/21 – 1405/13/01',
+    '2026/04-10 09:00',
+  ])('does not choose a dated comparison from %s', (value) => {
+    expect(normalizedExamDay(value)).toBeNull();
+    expect(compareAnnouncedExams(value, '2026-04-10 09:30 - 10:30')).toBeNull();
   });
 });

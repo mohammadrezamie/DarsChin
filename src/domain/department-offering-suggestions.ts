@@ -1,22 +1,24 @@
-import {departmentCourses,reviewDepartmentDraft,parseTeachingWindow,type DepartmentScope,type DepartmentCourse,type TeachingResource,type DraftSection} from './department-offering-planner';
+import {departmentCourses,reviewDepartmentDraft,parseTeachingWindow,type DepartmentScope,type DepartmentCourse,type TeachingResource,type DraftSection,type TeachingWindow} from './department-offering-planner';
 import {CLASS_WEEKDAYS} from './plan-conflicts';
 
-export type SectionTemplate = {courseId:string;capacity:number;sessionMinutes:number};
+export type SectionTemplate = {courseId:string;capacity:number} & ({sessionMinutes:number;sessionDurations?:never;distinctDays?:never}|{sessionDurations:readonly number[];distinctDays:boolean;sessionMinutes?:never});
+export type DepartmentSuggestionStrategy = 'earliest'|'latest';
+const durations=(t:SectionTemplate):readonly number[]=>t.sessionDurations??[t.sessionMinutes];
 export type SuggestionReason = 'unknown-demand'|'unknown-capacity'|'missing-template'|'no-slot-found'|'search-limit'|'draft-invalid';
 const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 
 /** Bounded, deterministic, additive heuristic, not an optimal solver.
- * One-session templates only; no inferred credit/contact conversion or room capacity.
+ * Explicit single or multiple session templates; no inferred credit/contact conversion or room capacity.
  * Never mutate or replace existing sections. The scope loader remains a server responsibility. */
 export function suggestDepartmentSections(input:{
  scope:DepartmentScope;courses:readonly DepartmentCourse[];resources:readonly TeachingResource[];
- sections:readonly DraftSection[];templates:readonly SectionTemplate[];maxAdded?:number;
+ sections:readonly DraftSection[];templates:readonly SectionTemplate[];maxAdded?:number;strategy?:DepartmentSuggestionStrategy;
 }){
  const {scope,courses,resources,sections,templates}=input;
  const initial=reviewDepartmentDraft(scope,courses,resources,sections);
  const additions:DraftSection[]=[];
  const reasons:{courseId:string;reason:SuggestionReason}[]=[];
- const validTemplate=(t:SectionTemplate)=>Number.isSafeInteger(t.capacity)&&t.capacity>0&&Number.isSafeInteger(t.sessionMinutes)&&t.sessionMinutes>=1&&t.sessionMinutes<=720;
+ const validTemplate=(t:SectionTemplate)=>Number.isSafeInteger(t.capacity)&&t.capacity>0&&durations(t).length>=1&&durations(t).length<=5&&durations(t).every(n=>Number.isSafeInteger(n)&&n>=1&&n<=720)&&(!t.sessionDurations||typeof t.distinctDays==='boolean');
  const maxAdded=typeof input.maxAdded==='number'&&Number.isSafeInteger(input.maxAdded)?Math.max(0,Math.min(20,input.maxAdded)):8;
  const maxTrials=1000;
  let trials=0,limited=false;
@@ -43,19 +45,36 @@ export function suggestDepartmentSections(input:{
    const workload=new Map(review.workloads.map(w=>[w.resourceId,w.total??Number.MAX_SAFE_INTEGER]));
    const eligible=resources.filter(r=>r.mayLead&&r.eligibleCourseIds.includes(target.courseId))
      .sort((a,b)=>(workload.get(a.id)??0)-(workload.get(b.id)??0)||a.id.localeCompare(b.id));
-   search:for(const teacher of eligible){
+   const sessionDurations=durations(template);
+   const id=nextId();
+   // Check partial sessions against the entire draft, not merely one another.
+   // No partial section can enter the returned proposal.
+   for(const teacher of eligible){
     const windows=teacher.availability.map(parseTeachingWindow).filter((w):w is NonNullable<typeof w>=>w!==null)
       .sort((a,b)=>CLASS_WEEKDAYS.indexOf(a.day)-CLASS_WEEKDAYS.indexOf(b.day)||a.start-b.start);
-    for(const window of windows){
-     // Use actual window start, then 30-minute increments; bounded search is not proof of infeasibility.
-     for(let start=window.start;start+template.sessionMinutes<=window.end;start+=30){
-      if(trials>=maxTrials)break search;
-      trials++;
-      const candidate:DraftSection={id:nextId(),courseId:target.courseId,instructorId:teacher.id,capacity:template.capacity,
-        sessions:[{day:window.day,start:clock(start),end:clock(start+template.sessionMinutes)}]};
-      if(reviewDepartmentDraft(scope,courses,resources,[...working,candidate]).valid){chosen=candidate;break search;}
+    if(input.strategy==='latest')windows.reverse();
+    function place(sessions:TeachingWindow[]):DraftSection|undefined{
+     if(sessions.length===sessionDurations.length)return {id,courseId:target.courseId,instructorId:teacher.id,capacity:template.capacity,sessions};
+     const duration=sessionDurations[sessions.length];
+     for(const window of windows){
+      if(template.distinctDays&&sessions.some(s=>s.day===window.day))continue;
+      const starts:number[]=[];
+      for(let start=window.start;start+duration<=window.end;start+=30)starts.push(start);
+      if(input.strategy==='latest')starts.reverse();
+      for(const start of starts){
+       if(trials>=maxTrials)return undefined;
+       trials++;
+       const next=[...sessions,{day:window.day,start:clock(start),end:clock(start+duration)}];
+       const candidate:DraftSection={id,courseId:target.courseId,instructorId:teacher.id,capacity:template.capacity,sessions:next};
+       if(!reviewDepartmentDraft(scope,courses,resources,[...working,candidate]).valid)continue;
+       const complete=place(next);
+       if(complete)return complete;
+      }
      }
+     return undefined;
     }
+    chosen=place([]);
+    if(chosen||trials>=maxTrials)break;
    }
    if(!chosen){
     if(trials>=maxTrials)limited=true;
@@ -65,4 +84,9 @@ export function suggestDepartmentSections(input:{
   }
  }
  return {additions,reasons,limited,review:reviewDepartmentDraft(scope,courses,resources,working),trials};
+}
+
+/** Two deterministic search orders, each independently validated and bounded. */
+export function compareDepartmentProposals(input:Parameters<typeof suggestDepartmentSections>[0]){
+ return (['earliest','latest'] as const).map(strategy=>({strategy,result:suggestDepartmentSections({...input,strategy})}));
 }

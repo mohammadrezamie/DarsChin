@@ -170,6 +170,20 @@ try{
   }
   data.academicRules.push({id:'browser-coreq-link',curriculumId:chart.id,targetCourseId:coReqCourses[0].id,
     relationshipType:'COREQUISITE',expression:{type:'COURSE',courseId:coReqCourses[1].id}});
+  const retakeCourses=[
+    {id:'browser-retake-dependent', name:'Synthetic retake dependent', start:'11:00', end:'12:00'},
+    {id:'browser-retake-prerequisite', name:'Synthetic retake prerequisite', start:'12:00', end:'13:00'},
+  ];
+  for (const {id,name,start,end} of retakeCourses) {
+    data.courses.push({...template,id,name,code:id,units:1});
+    data.curriculumCourses.push({id:'assigned-'+id,curriculumId:chart.id,courseId:id,
+      classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+    data.courseOfferings.push({id:'off-'+id,termId,campusId:chart.campusId,courseId:id,
+      groupCode:id,instructor:'Synthetic retake teacher',dayOfWeek:'سه‌شنبه',startTime:start,endTime:end,
+      capacity:30,enrolledCount:0,source:'manual',active:true});
+  }
+  data.academicRules.push({id:'browser-retake-link',curriculumId:chart.id,targetCourseId:retakeCourses[0].id,
+    relationshipType:'PREREQUISITE',expression:{type:'COURSE',courseId:retakeCourses[1].id}});
   const offGridCourses=[
     {id:'browser-offgrid-early',name:'Synthetic early class',day:'شنبه',start:'06:45',end:'09:00'},
     {id:'browser-offgrid-invalid',name:'Synthetic invalid class interval',day:'جمعه',start:'12:00',end:'10:00'},
@@ -2892,6 +2906,12 @@ try{
     assert.equal(await removeRemaining.isDisabled(),true,'Retained groups cannot be removed while their confirmed analysis is pending.');
     assert.equal(await clearTimetable.isDisabled(),true,'The reset dialog cannot open while the confirmed plan is refreshing.');
     assert.equal(await printTimetable.isEnabled(),true,'Printing retained groups remains available.');
+    await timetablePage.emulateMedia({media:'print'});
+    try {
+      const printNotice=timetablePage.locator('#schedule-planner-container').getByText(/تحلیل برنامه در حال به‌روزرسانی است؛ این برگه/);
+      assert(await printNotice.isVisible(),'A printout made during refresh identifies the incomplete readback.');
+      assert.equal(await timetablePage.getByText('داده‌های این نسخه نمونه‌اند و به ثبت‌نام واقعی مربوط نیستند.',{exact:true}).count(),0);
+    } finally {await timetablePage.emulateMedia({media:'screen'});}
     assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,remainingPlan);
   } finally {releaseTimetableAnalysis();}
   await timetableFailure.waitFor();
@@ -3183,6 +3203,45 @@ try{
     queuePage.off('request',onCopyPlanWrite);
   }
   pass('Registration queue preserves its latest copied code and status without changing the saved plan');
+  stage='registration keeps a mark on a saved group temporarily missing from a partial report';
+  const independentItem=list.getByRole('listitem').filter({hasText:independent.name});
+  const independentMark=independentItem.getByRole('button',{name:new RegExp('^علامت ثبت '+independent.name+' گروه')});
+  const independentUnmark=independentItem.getByRole('button',{name:new RegExp('^لغو علامت ثبت '+independent.name+' گروه')});
+  await independentMark.click();
+  await independentUnmark.waitFor();
+  const readChecklist=()=>queuePage.evaluate(()=>{
+    const key=Object.keys(sessionStorage).find(key=>key.startsWith('darschin-reg-progress-'));
+    return key?JSON.parse(sessionStorage.getItem(key)):null;
+  });
+  const marked=await readChecklist();
+  assert.equal(marked.length,1);
+  const omitSavedGroup=async route=>{
+    const verified=await route.fetch();
+    const payload=await verified.json();
+    assert.equal(payload.success,true);
+    payload.data.report.results=payload.data.report.results.filter(row=>row.offeringId!=='off-'+independent.id);
+    await route.fulfill({response:verified,json:payload});
+  };
+  queuePage.on('request',onCopyPlanWrite);
+  await queuePage.route(analysisPath,omitSavedGroup);
+  try {
+    await queuePage.reload();
+    await waitForGuidedQueue();
+    await ready();
+    assert.equal(await independentItem.count(),0,'The missing group is not fabricated in the queue');
+    assert.deepEqual(await readChecklist(),marked,'A partial report must not erase the existing mark');
+  } finally {await queuePage.unroute(analysisPath,omitSavedGroup);}
+  await queuePage.reload();
+  await waitForGuidedQueue();
+  await ready();
+  await independentUnmark.waitFor();
+  assert.deepEqual(await readChecklist(),marked);
+  assert.deepEqual(await api(first.token,planPath),afterCopyPlan);
+  assert.deepEqual(queueCopyWrites,[]);
+  await independentUnmark.click();
+  await independentMark.waitFor();
+  queuePage.off('request',onCopyPlanWrite);
+  pass('A truly partial registration report omits the row without erasing its mark or writing the plan');
   stage='registration priorities preserve the saved order across a guided reload';
   const dependentCopy=queue.getByRole('button',{name:'کپی کد '+dependent.name,exact:true});
   assert.equal(await dependentCopy.isDisabled(),true,'An unmarked corequisite must still lock its dependent.');
@@ -3541,7 +3600,7 @@ try{
   const simulateUnavailablePreview=route=>route.fulfill({status:503,json:{success:false,error:'Synthetic unavailable co-requisite preview'}});
   await plannerPage.route('**/api/eligibility/evaluate',simulateUnavailablePreview);
   await generate.click();
-  await smart.getByRole('alert').filter({hasText:'بررسی هم‌نیازها انجام نشد'}).waitFor({timeout:6000});
+  await smart.getByRole('alert').filter({hasText:'بررسی شرایط آموزشی انجام نشد'}).waitFor({timeout:6000});
   assert.equal(await proposal.count(),0);
   assert.equal(relatedWrites.length,writesBefore);
   await plannerPage.unroute('**/api/eligibility/evaluate',simulateUnavailablePreview);
@@ -3559,6 +3618,47 @@ try{
   plannerPage.off('request',onPlannerWrite);
   plannerPage.off('request',onCandidateRead);
   pass('Co-requisite pair is previewed from the current academic rules and saved only by an explicit atomic apply');
+
+  stage='smart schedule rechecks retake eligibility without assuming same-term prerequisites';
+  const retakeIds=retakeCourses.map(course=>course.id);
+  const retakeGroups=retakeIds.map(id=>'off-'+id);
+  await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
+  await api(first.token,wishlistUrl,200,'PUT',{courseIds:retakeIds});
+  const openRetakePlanner=async()=>{
+    await plannerPage.goto(origin+'/dashboard?tab=registration');
+    await smart.or(stepToPreferences).waitFor();
+    if(await stepToPreferences.isVisible())await stepToPreferences.click();
+    await generate.waitFor();
+  };
+  await openRetakePlanner();
+  await generate.click();
+  await smart.getByRole('button',{name:'بررسی گروه‌ها: '+retakeCourses[0].name,exact:true}).waitFor({timeout:6000});
+  assert.equal(await proposal.count(),0,'An ordinary unpassed prerequisite may not be planned concurrently.');
+  assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,[]);
+
+  const retakeRecord=await api(first.token,'/api/student/passed-courses',200,'POST',{
+    courseId:retakeIds[1],status:'FAILED',grade:7,
+  });
+  const retakeWritesStart=relatedWrites.length;
+  plannerPage.on('request',onPlannerWrite);
+  try{
+    await openRetakePlanner();
+    await generate.click();
+    await proposal.waitFor({timeout:6000});
+    assert.equal(relatedWrites.length,retakeWritesStart);
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,[]);
+    const receipt=plannerPage.waitForResponse(response=>new URL(response.url()).pathname===planPath&&response.request().method()==='PUT');
+    await proposal.click();
+    assert.equal((await receipt).status(),200);
+    assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds.sort(),retakeGroups.sort());
+    assert.deepEqual(relatedWrites.slice(retakeWritesStart),['PUT']);
+  }finally{
+    plannerPage.off('request',onPlannerWrite);
+    await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});
+    await api(first.token,wishlistUrl,200,'PUT',{courseIds:coReqIds});
+    await api(first.token,'/api/student/passed-courses/'+retakeRecord.id,200,'DELETE');
+  }
+  pass('A server-confirmed concurrent retake becomes a proposal; an ordinary prerequisite stays blocked');
 
   stage='a pending schedule preview does not lock or open a changed saved plan';
   await api(first.token,planPath,200,'PUT',{selectedOfferingIds:[]});

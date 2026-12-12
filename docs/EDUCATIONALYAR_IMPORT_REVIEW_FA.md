@@ -39,6 +39,26 @@
 - The checkpoint listed tests in `tests/sync-review-staging.test.ts`, `tests/import-staging-security.test.ts`, `tests/sync-reconciliation.test.ts` and `tests/legacy-review-migration.test.ts`. The presence of tests was not proof they had passed.
 - Incomplete syncs that never receive their final chunk lacked timed automatic cleanup. Multi-instance deployment required a separate transactional database.
 
+## Current sync timetable boundary
+
+The current sync reconciliation can represent exactly one weekly meeting per
+offering. A nonempty original schedule cell must identify one complete weekday
+and one valid forward time range; it takes precedence over extension-generated
+weekday and time hints. More than one weekday or time range, and malformed or
+incomplete original text, fail the entire finalization without staging a partial
+offering. If the original cell is absent, exact structured weekday, start, and
+end fields may be used. This does not certify the source as official, add
+multi-session support, alter existing offerings, or change authorization.
+
+## Exam date evidence in the student planner
+
+Preserve the original source exam field. The student calendar and conflict checks
+must not choose the first of several date-shaped values or treat inconsistent
+date separators as a verified date. The calendar lists multi-date records for
+review and leaves them out of the calendar download. A single valid date with
+unverified clocks still produces a transparent date-only reminder, not a timed
+event. No staged input or published course offering is rewritten.
+
 ## Historical implementation status
 
 | Flow | Evidence at this checkpoint |

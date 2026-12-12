@@ -65,3 +65,13 @@ Copying the next code must not advance a dependent item until it is ready and th
 - **Security boundary:** No Educationalyar password, login access or session is required. Automatic submission and bypassing registration controls are not part of this feature.
 
 **Historical release gate:** `bun run lint && bun run test && bun run build` and the browser scenarios on the exact latest SHA. A committed file or `READY` deployment is not proof of a successful test.
+
+### Checklist recovery when a group is missing from analysis
+
+A verified but incomplete report cannot clear the exact checklist mark for a
+group that is still in the saved plan and current course selection. Its row
+and mark are not shown until the group appears with the same code. A known
+replacement, code change, deselected course or removed group invalidates the
+old mark. Plan saves and failed or pending analysis do not rewrite checklist
+progress. Marks remain local to the current account, term, chart and tab;
+this does not save to the plan or confirm enrollment in Me'yar.

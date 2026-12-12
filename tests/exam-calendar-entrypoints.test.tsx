@@ -213,3 +213,78 @@ describe('student planner exam calendar download', () => {
     expect(html).not.toContain('درس بدون تاریخ معتبر');
   });
 });
+
+describe('exam dates that need source review', () => {
+  const ambiguous = [
+    '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ یا ۱۴۰۵/۰۱/۲۲، ۱۰:۰۰',
+    '2026-04-10 23:30 – 2026-04-11 00:30',
+    '1405/01/21 09:00\n2026-04-10 10:00',
+    '1405/01/21 – 1405/13/01',
+  ];
+
+  it.each(ambiguous)('does not group or export the first date from %s', (examDate) => {
+    const row = event('Check source', examDate);
+    const html = renderToStaticMarkup(<ExamCalendar selectedItems={[row, event('Confirmed', '2026-04-10')]} />);
+    expect(html).not.toContain('فشرده (2 امتحان)');
+    expect(generateExamsICS([row])).not.toContain('BEGIN:VEVENT');
+    expect(exportButton(planner([row]))).toContain('disabled');
+    const review = html.match(/<div[^>]*data-testid="exam-calendar-date-review"[^>]*>(.*?)<\/div>/)?.[1];
+    expect(review).toContain('Synthetic Check source');
+    expect(review).not.toContain('Synthetic Confirmed');
+  });
+
+  it('keeps only confirmed days in a mixed export and keeps the original unverified time policy', () => {
+    const rows = [
+      event('Mixed separators', '2026-04/10 09:00'),
+      event('Check source', ambiguous[0]),
+      event('Original promise', '2026-04-11 08:15:30 – 09:00'),
+      event('Confirmed interval', '2026-04-12 08:15 – 09:00'),
+    ];
+    const calendar = generateExamsICS(rows);
+    expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(calendar).not.toContain('Synthetic Mixed separators');
+    expect(calendar).not.toContain('Synthetic Check source');
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20260411');
+    expect(calendar).toContain('TRANSP:TRANSPARENT');
+    expect(calendar).toContain('DTSTART:20260412T044500Z');
+    expect(calendar).toContain('DTEND:20260412T053000Z');
+  });
+});
+
+describe('saved-plan conflict coverage summary', () => {
+  const valid = event('verified', '2026-04-10 09:00 - 10:00');
+  const uncertain = {
+    ...event('needs review', '۱۴۰۵/۰۱/۲۱ یا ۱۴۰۵/۰۱/۲۲'),
+    dayOfWeek: 'unknown', startTime: '09:00', endTime: '08:00',
+  };
+
+  it('does not show a clean conflict verdict for incomplete selected class and exam records', () => {
+    const html = planner([valid, uncertain]);
+    expect(html).toContain('بررسی تداخل کامل نیست');
+    expect(html).toContain('کلاس با روز یا ساعت نامشخص');
+    expect(html).toContain('امتحان بدون تاریخ قابل تأیید');
+    expect(html).not.toContain('بدون تداخل');
+  });
+
+  it('preserves confirmed conflicts alongside incomplete coverage', () => {
+    const html = planner([valid, { ...event('clash', '2026-04-11'), startTime: '09:30', endTime: '10:30' }, uncertain]);
+    expect(html).toContain('بررسی تداخل کامل نیست');
+    expect(html).toContain('مورد تداخل');
+    expect(html).toContain('تداخل ساعت کلاسی');
+  });
+
+  it('checks a valid off-grid class and keeps distinct dates and adjacent classes clean', () => {
+    const early = { ...valid, startTime: '06:00', endTime: '07:00' };
+    const next = { ...event('adjacent', '2026-04-11'), startTime: '07:00', endTime: '08:00' };
+    const html = planner([early, next]);
+    expect(html).toContain('بدون تداخل');
+    expect(html).not.toContain('بررسی تداخل کامل نیست');
+    expect(html).not.toContain('کلاس با روز یا ساعت نامشخص');
+  });
+
+  it('does not offer a conflict verdict when there is no saved class to compare', () => {
+    const html = planner([]);
+    expect(html).not.toContain('بدون تداخل');
+    expect(html).not.toContain('بررسی تداخل کامل نیست');
+  });
+});

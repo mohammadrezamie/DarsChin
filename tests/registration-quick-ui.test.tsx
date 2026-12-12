@@ -146,10 +146,10 @@ describe('compact manual Me’yar registration queue', () => {
     expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy}');
     expect(component).toContain('!Array.isArray(history.data.passedCourses)');
     expect(component).toContain('parseStoredRegistrationTokens(window.sessionStorage.getItem(progressKey))');
-    expect(component).toContain('const current=pruneRegistrationTokens(queue.steps,previous);');
+    expect(component).toContain('if(!rulesReady||!progressReady||planBusy)return;');
+    expect(component).toContain('const current=reconcileRegistrationTokens(queue.steps,previous,unverifiedOfferingIds,chosenSet);');
     expect(component).toContain('if(queue.steps.length>0)hasObservedLoadedQueue.current=true;');
     expect(component).toContain('if(!hasObservedLoadedQueue.current)return;');
-    expect(component).toContain('if(!rulesReady||!progressReady)return;');
     expect(component).toContain('!Array.isArray(chart.data.prerequisites)');
     // Both student workspaces use the same clipboard fallback and cleanup.
     expect(component).toContain("import { copyTextWithFallback } from '../utils/clipboard'");

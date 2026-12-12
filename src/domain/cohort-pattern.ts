@@ -1,4 +1,4 @@
-import { clockMinutes, normalizedExamDay } from './plan-conflicts';
+import { CLASS_WEEKDAYS, clockMinutes, normalizedClassDay, normalizedExamDate } from './plan-conflicts';
 
 export type PatternSession = { day: string; start: string; end: string; mode: 'physical' | 'online' };
 export type PatternExam = { date: string; start: string; end?: string } | 'not-required' | 'unknown';
@@ -25,11 +25,17 @@ export interface PatternResult {
   examinedNodes: number;
   issues: string[];
 }
-const DAYS = ['شنبه','یکشنبه','دوشنبه','سهشنبه','چهارشنبه','پنجشنبه','جمعه'];
-const dayKey = (value: string) => value.replace(/\u200c/g,'').replace(/\s+/g,'').replace(/ي/g,'ی');
+const examDateOnly = /^[0-9۰-۹٠-٩]{4}[/-][0-9۰-۹٠-٩]{1,2}[/-][0-9۰-۹٠-٩]{1,2}$/;
 type Session = { day: string; start: number; end: number; mode: PatternSession['mode'] };
 type Exam = { date: string; start: number; end: number | null };
-type Candidate = { courseId: string; groupId: string; sessions: Session[]; exam: Exam | null; examComplete: boolean };
+type Candidate = { courseId: string; groupId: string; sessions: Session[]; exam: Exam | null; examComplete: boolean;
+  physicalMask: number; teachingMask: number };
+const DAY_MASK = (1 << CLASS_WEEKDAYS.length) - 1;
+const dayCounts = Array.from({length:DAY_MASK+1},(_,mask)=>{
+  let count=0;
+  for(let bits=mask;bits;bits &= bits-1)count++;
+  return count;
+});
 const overlap = (a: Session, b: Session) => a.day === b.day && a.start < b.end && b.start < a.end;
 function examOverlap(a: Exam, b: Exam): boolean {
   if (a.date !== b.date) return false;
@@ -41,32 +47,36 @@ function examOverlap(a: Exam, b: Exam): boolean {
 function candidate(courseId: string, group: PatternGroup): Candidate | null {
   if (!group.id || group.sessions.length < 1 || group.sessions.length > 14) return null;
   const sessions: Session[] = [];
+  let physicalMask=0,teachingMask=0;
   for (const s of group.sessions) {
-    const day = dayKey(s.day), start = clockMinutes(s.start), end = clockMinutes(s.end);
-    if (!DAYS.includes(day) || start === null || end === null || end <= start ||
+    const day = normalizedClassDay(s.day), start = clockMinutes(s.start), end = clockMinutes(s.end);
+    if (!day || start === null || end === null || end <= start ||
         (s.mode !== 'physical' && s.mode !== 'online')) return null;
     const next = {day,start,end,mode:s.mode};
     if (sessions.some(old => overlap(old,next))) return null;
     sessions.push(next);
+    const bit=1 << CLASS_WEEKDAYS.indexOf(day);
+    teachingMask|=bit;
+    if(s.mode==='physical')physicalMask|=bit;
   }
   let exam: Exam | null = null;
   let examComplete = group.exam === 'not-required';
   if (group.exam !== 'not-required' && group.exam !== 'unknown') {
-    const date = normalizedExamDay(group.exam.date);
+    // The structured date cannot also supply a competing clock or status.
+    const rawDate = group.exam.date.trim();
+    const date = examDateOnly.test(rawDate) ? normalizedExamDate(rawDate)?.gregorianDay : undefined;
     const start = clockMinutes(group.exam.start);
     const end = group.exam.end === undefined ? null : clockMinutes(group.exam.end);
     if (!date || start === null || (group.exam.end !== undefined && (end === null || end <= start))) return null;
     exam = {date,start,end};
     examComplete = end !== null;
   }
-  return {courseId,groupId:group.id,sessions,exam,examComplete};
+  return {courseId,groupId:group.id,sessions,exam,examComplete,physicalMask,teachingMask};
 }
-function measure(selected: Candidate[]): PatternOption {
+function measure(selected: Candidate[], physicalDays:number, teachingDays:number): PatternOption {
   const sessions = selected.flatMap(c => c.sessions);
-  const physicalDays = new Set(sessions.filter(s=>s.mode==='physical').map(s=>s.day)).size;
-  const teachingDays = new Set(sessions.map(s=>s.day)).size;
   let gapMinutes = 0;
-  for (const day of DAYS) {
+  for (const day of CLASS_WEEKDAYS) {
     const sorted = sessions.filter(s=>s.day===day).sort((a,b)=>a.start-b.start);
     for(let i=1;i<sorted.length;i++) gapMinutes += Math.max(0,sorted[i].start-sorted[i-1].end);
   }
@@ -113,28 +123,46 @@ export function solveCohortPattern(courses: readonly PatternCourse[], nodeLimit 
     rows.push(choices.sort((a,b)=>a.groupId.localeCompare(b.groupId)));
   }
   rows.sort((a,b)=>a.length-b.length);
+  // The intersection of a course's possible masks is unavoidable. Include
+  // those days from every remaining course in the optimistic lower bound.
+  const mandatory=Array.from({length:rows.length+1},()=>({physical:0,teaching:0}));
+  for(let i=rows.length-1;i>=0;i--){
+    const physical=rows[i].reduce((mask,c)=>mask & c.physicalMask,DAY_MASK);
+    const teaching=rows[i].reduce((mask,c)=>mask & c.teachingMask,DAY_MASK);
+    mandatory[i]={physical:mandatory[i+1].physical|physical,teaching:mandatory[i+1].teaching|teaching};
+  }
   let truncated = false;
   const selected: Candidate[] = [];
-  function visit(index: number) {
+  function visit(index:number, physical:number, teaching:number) {
     if (truncated) return;
+    if (result.option) {
+      const p=dayCounts[physical|mandatory[index].physical];
+      const t=dayCounts[teaching|mandatory[index].teaching];
+      const best=result.option;
+      // Adding sessions cannot remove days, but it can fill existing gaps.
+      // Zero is the only gap lower bound used here. Equal ranks keep the
+      // earlier complete option, so branches unable to improve need no node.
+      if(p>best.physicalDays||(p===best.physicalDays&&
+        (t>best.teachingDays||(t===best.teachingDays&&best.gapMinutes===0))))return;
+    }
     if (result.examinedNodes >= nodeLimit) {truncated=true;return;}
     result.examinedNodes++;
     if (index === rows.length) {
-      const option = measure(selected);
+      const option = measure(selected,dayCounts[physical],dayCounts[teaching]);
       if (!result.option || better(option,result.option)) result.option=option;
       return;
     }
-    // تعداد روزها فقط می‌تواند افزایش یابد؛ فاصله‌ها برای هرس امن نیستند.
-    if (result.option && measure(selected).physicalDays > result.option.physicalDays) return;
     for (const next of rows[index]) {
-      if (result.examinedNodes >= nodeLimit) {truncated=true;return;}
+      // A conflicting candidate has no subtree and can't consume the budget.
       if (selected.some(old=>old.sessions.some(a=>next.sessions.some(b=>overlap(a,b))) ||
         (old.exam !== null && next.exam !== null && examOverlap(old.exam,next.exam)))) continue;
-      selected.push(next);visit(index+1);selected.pop();
+      selected.push(next);
+      visit(index+1,physical|next.physicalMask,teaching|next.teachingMask);
+      selected.pop();
       if(truncated)return;
     }
   }
-  visit(0);
+  visit(0,0,0);
   result.status = truncated ? (result.option?'approximate':'undetermined') : (result.option?'optimal':'impossible');
   if (result.option && !result.option.examInformationComplete) result.issues.push('اطلاعات امتحان کامل نیست؛ نبود تداخل امتحان تأیید نشده است.');
   return result;

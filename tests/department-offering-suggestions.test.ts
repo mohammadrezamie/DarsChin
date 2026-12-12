@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {suggestDepartmentSections} from '../src/domain/department-offering-suggestions';
+import {suggestDepartmentSections,compareDepartmentProposals} from '../src/domain/department-offering-suggestions';
 import {demoScope as scope,demoDepartmentCourses as courses,demoTeachingResources as resources,demoSections as sections,demoSectionTemplates as templates} from '../src/demo/department-planner-fixture';
 const input={scope,courses,resources,sections,templates};
 describe('additive resource-aware offering proposals',()=>{
@@ -32,3 +32,28 @@ describe('additive resource-aware offering proposals',()=>{
   expect(suggestDepartmentSections({...input,sections:existing}).additions[0].id).toBe('proposal-2');
  });
 });
+
+ describe('explicit multi-session templates and alternatives',()=>{
+ it('assigns every declared duration on distinct days and counts seats only once',()=>{
+  const result=suggestDepartmentSections(input);const proposal=result.additions[0];
+  expect(proposal.sessions).toHaveLength(2);expect(new Set(proposal.sessions.map(s=>s.day)).size).toBe(2);
+  expect(result.review.coverage.find(row=>row.courseId==='circuits')?.capacity).toBe(60);
+  expect(result.review.workloads.find(w=>w.resourceId==='a')?.planned).toBe(240);
+ });
+ it('never applies a partial section when a distinct second day is unavailable',()=>{
+  const faculty=resources.map(r=>r.id==='a'?{...r,availability:r.availability.slice(0,1)}:r);
+  const result=suggestDepartmentSections({...input,resources:faculty});
+  expect(result.additions).toEqual([]);expect(result.reasons).toContainEqual({courseId:'circuits',reason:'no-slot-found'});
+ });
+ it('compares independent valid early and late proposals without changing the draft',()=>{
+  const before=JSON.stringify(sections),options=compareDepartmentProposals(input);
+  expect(options.map(o=>o.strategy)).toEqual(['earliest','latest']);
+  expect(options.every(o=>o.result.review.valid)).toBe(true);
+  expect(options[0].result.additions[0].sessions).not.toEqual(options[1].result.additions[0].sessions);
+  expect(JSON.stringify(sections)).toBe(before);
+ });
+ it('rejects empty or malformed session templates',()=>{
+  const result=suggestDepartmentSections({...input,templates:[{courseId:'circuits',capacity:30,sessionDurations:[],distinctDays:true}]});
+  expect(result.additions).toEqual([]);expect(result.reasons).toContainEqual({courseId:'circuits',reason:'missing-template'});
+ });
+ });

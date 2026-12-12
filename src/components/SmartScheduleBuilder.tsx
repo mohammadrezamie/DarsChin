@@ -60,8 +60,14 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     const byId=new Map(evaluations.map(row=>[row.offeringId,row]));
     if(selectedOfferingIds.some(id=>!byId.has(id)))return null; // An incomplete saved plan is not safe to preview.
     const selectable=new Set(evaluations.filter(row=>row.overallStatus==='AVAILABLE'&&row.canSelect&&row.isEligible).map(row=>row.courseId));
-    if(!evaluations.some(row=>chosen.has(row.courseId)&&!selectable.has(row.courseId)&&row.overallStatus==='BLOCKED_COREQUISITE'
-      &&row.missingCorequisites?.some(dependency=>chosen.has(dependency.id)&&dependency.id!==row.courseId)))return null;
+    if(!evaluations.some(row=>{
+      if(!chosen.has(row.courseId)||selectable.has(row.courseId))return false;
+      // The server can permit a reported prerequisite concurrently with a
+      // confirmed failed attempt. Never infer that exception from client text.
+      const dependencies=row.overallStatus==='BLOCKED_COREQUISITE' ? row.missingCorequisites
+        : row.overallStatus==='BLOCKED_PREREQUISITE' ? row.missingPrerequisites : [];
+      return dependencies?.some(dependency=>chosen.has(dependency.id)&&dependency.id!==row.courseId);
+    }))return null;
     // The suggestion replaces chosen courses and retains known saved groups outside the wishlist.
     return [...new Set([...chosenCourseIds,...selectedOfferingIds.filter(id=>!chosen.has(byId.get(id)!.courseId))])];
   },[onPreview,chosenCourseIds,selectedOfferingIds,evaluations]);
@@ -78,6 +84,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
   const savedReview = useMemo(() => savedScheduleReview(selectedOfferingIds, evaluations, chosenCourseIds),
     [selectedOfferingIds, evaluations, chosenCourseIds]);
   const retainedReviewId = `${attendanceScopeId}-kept-plan-groups`;
+  const retainedTimeReviewId = `${attendanceScopeId}-kept-time-review`;
   const formatGroup = (row: CourseEligibilityResult) =>
     [row.groupCode && `گروه ${row.groupCode}`, row.instructor].filter(Boolean).join('، ') || 'نام گروه ثبت نشده';
   const orderedCourses = orderedChosenCourses(chosenCourseIds, coursePriorities);
@@ -164,8 +171,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
       className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full dc-primary-action px-4 text-xs font-bold disabled:opacity-50">
       <CalendarDays className="h-4 w-4"/> پیشنهاد برنامه‌ها
     </button>
-    {checking&&<p role="status" className="mt-2 text-xs">در حال بررسی هم‌نیازهای همین ترکیب؛ برنامهٔ ذخیره‌شده تغییر نمی‌کند.</p>}
-    {currentGeneration?.kind==='failed'&&<p role="alert" className="mt-2 text-xs text-amber-900 dark:text-amber-200">بررسی هم‌نیازها انجام نشد. دوباره پیشنهاد برنامه‌ها را بزن؛ هیچ گروهی ذخیره نشده است.</p>}
+    {checking&&<p role="status" className="mt-2 text-xs">در حال بررسی شرایط آموزشی این ترکیب؛ برنامهٔ ذخیره‌شده تغییر نمی‌کند.</p>}
+    {currentGeneration?.kind==='failed'&&<p role="alert" className="mt-2 text-xs text-amber-900 dark:text-amber-200">بررسی شرایط آموزشی انجام نشد. دوباره پیشنهاد برنامه‌ها را بزن؛ هیچ گروهی ذخیره نشده است.</p>}
     {results&&<div className="mt-3 space-y-2" aria-live="polite">
       {previewRows&&results.options.length>0&&<p className="text-xs leading-5 text-slate-700 dark:text-slate-200">هم‌نیازها برای همین فهرست بررسی شده‌اند. فقط تأیید ترکیب، گروه‌ها را با بررسی سرور ذخیره می‌کند.</p>}
       {(results.missingCourseIds.length > 0 || results.unverifiedTimeCourseIds.length > 0) && (
@@ -211,7 +218,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           <ul className="list-disc ps-4">
             {results.retainedConflicts.map(({ kind, offeringIds: [first, second] }) => (
               <li key={JSON.stringify([kind, first, second])}>
-                {kind === 'CLASS' ? 'تداخل کلاس' : 'شروع هم‌زمان امتحان'}: {evaluations.find(item => item.offeringId === first)?.courseName || first}
+                {kind === 'CLASS' ? 'تداخل کلاس' : 'تداخل ساعت امتحان'}: {evaluations.find(item => item.offeringId === first)?.courseName || first}
                 {' و '}{evaluations.find(item => item.offeringId === second)?.courseName || second}
               </li>
             ))}
@@ -240,7 +247,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         </p>}
       {results.approximate&&results.options.length>0&&<p className="text-[11px] text-amber-800 dark:text-amber-200">برای سرعت موبایل، جستجو محدود شده؛ ممکن است گزینه‌های دیگری هم وجود داشته باشند.</p>}
       {results.options.length > 0 && results.retainedTimingsToVerify.length > 0 && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+        <div id={retainedTimeReviewId} className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           <p>گروه‌های زیر در برنامه می‌مانند، اما زمانشان برای بررسی کامل تداخل کافی نیست.</p>
           <ul className="list-disc ps-4">
             {results.retainedTimingsToVerify.map(item => (
@@ -269,8 +276,12 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         const changeId = `${attendanceScopeId}-saved-plan-changes-${index}`;
         const wholePlanId = savedReview.complete && savedReview.retained.length
           ? `${attendanceScopeId}-whole-plan-days-${index}` : undefined;
+        const examTimeReviewId = option.unverifiedExamOfferingIds.length
+          ? `${attendanceScopeId}-exam-time-review-${index}` : undefined;
         const describedBy = [
           wholePlanId,
+          results.retainedTimingsToVerify.length ? retainedTimeReviewId : '',
+          examTimeReviewId,
           savedReview.complete && savedReview.retained.length ? retainedReviewId : '',
           replacements.length ? changeId : '',
           option.unverifiedExamPairs.length ? `${attendanceScopeId}-exam-review-${index}` : '',
@@ -302,8 +313,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
             ))}
           </ul>
         </div>}
-        {option.unverifiedExamOfferingIds.length > 0 && (
-          <p className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+        {examTimeReviewId && (
+          <p id={examTimeReviewId} className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
             نبود تداخل امتحان‌های مشخص‌شده تأیید نشده است؛ زمان رسمی آن‌ها را جداگانه بررسی کن.
           </p>
         )}

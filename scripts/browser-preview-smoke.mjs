@@ -929,6 +929,119 @@ try{
     }
     await layout('Manual group warnings agree with the shared conflict rules');
     console.log('PASS: Date-only, cross-calendar and localized class warnings never rewrite the plan on cancellation');
+    await page.evaluate(prior => {
+      const fixture = JSON.parse(prior);
+      const offerings = fixture.collections['/api/offerings'];
+      Object.assign(offerings.find(row => row.id === 'off-math2'), {
+        examDate: '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۰۰', dayOfWeek: 'شنبه', startTime: '09:00', endTime: '10:00',
+      });
+      Object.assign(offerings.find(row => row.id === 'off-physics'), {
+        examDate: '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ یا ۱۴۰۵/۰۱/۲۲، ۱۰:۰۰', dayOfWeek: '', startTime: '', endTime: '',
+      });
+      Object.assign(fixture.plan, { wishlistCourseIds: ['physics', 'math2'], journeyStep: 6, selectedOfferingIds: ['off-math2', 'off-physics'] });
+      localStorage.setItem('darschin_browser_mock_pilot_v4', JSON.stringify(fixture));
+    }, priorDemo);
+    await page.goto(base+'?examDateReview=1#/demo/student?tab=schedule', {waitUntil:'domcontentloaded'});
+    const conflictCoverage = page.getByTestId('saved-plan-conflict-coverage');
+    await conflictCoverage.getByText('بررسی تداخل کامل نیست', {exact:true}).waitFor();
+    assert.match(await conflictCoverage.innerText(),/کلاس با روز یا ساعت نامشخص/);
+    assert.match(await conflictCoverage.innerText(),/امتحان بدون تاریخ قابل تأیید/);
+    assert.doesNotMatch(await conflictCoverage.innerText(),/بدون تداخل/);
+    await page.locator('#tabPlannerExams').click();
+    const dateReview=page.getByTestId('exam-calendar-date-review');
+    await visible(dateReview,'The exam calendar flags multiple source dates rather than grouping the first one');
+    assert.match(await dateReview.innerText(),/فیزیک/);
+    assert.doesNotMatch(await dateReview.innerText(),/ریاضی/);
+    assert.equal(await page.getByText('فشرده (2 امتحان)',{exact:true}).count(),0);
+    const download=page.waitForEvent('download');
+    await page.locator('#btnExportICS').click();
+    const contents=await readFile(await (await download).path(),'utf8');
+    assert.equal(contents.match(/BEGIN:VEVENT/g)?.length,1);
+    assert.match(contents,/DTSTART:20260410T053000Z/);
+    assert.match(contents,/DTEND:20260410T063000Z/);
+    assert.doesNotMatch(contents,/off-physics/);
+    assert.deepEqual((await readDemoPlan()).selected,['off-math2','off-physics']);
+    await layout('Ambiguous exam dates and the verified calendar download');
+
+    await page.evaluate(prior => {
+      const fixture = JSON.parse(prior);
+      const offerings = fixture.collections['/api/offerings'];
+      Object.assign(offerings.find(row => row.id === 'off-math2'), {
+        examDate: '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰', dayOfWeek: 'شنبه', startTime: '۰۹:۰۰', endTime: '۱۰:۰۰',
+      });
+      Object.assign(offerings.find(row => row.id === 'off-physics'), {
+        examDate: '2026-04-10 09:30 - 10:30', dayOfWeek: 'شنبه', startTime: '09:30', endTime: '10:30',
+      });
+      Object.assign(offerings.find(row => row.id === 'off-english'), {
+        examDate: '۱۴۰۵/۰۱/۲۱ یا ۱۴۰۵/۰۱/۲۲', dayOfWeek: '', startTime: '', endTime: '',
+      });
+      Object.assign(offerings.find(row => row.id === 'off-logic'), {
+        examDate: '2026-04-10 09:30 - 10:00', dayOfWeek: 'یکشنبه', startTime: '10:00', endTime: '11:00',
+      });
+      const ids = ['off-math2', 'off-physics', 'off-english', 'off-logic'];
+      Object.assign(fixture.plan, { wishlistCourseIds: ['math2', 'physics', 'english', 'logic'], journeyStep: 6,
+        selectedOfferingIds: ids });
+      localStorage.setItem('darschin_browser_mock_pilot_v4', JSON.stringify(fixture));
+    }, priorDemo);
+    await page.goto(base+'?plannerPrint=1#/demo/student?tab=schedule', {waitUntil:'domcontentloaded'});
+    const planner = page.locator('#schedule-planner-container');
+    const printedHeader = planner.locator('header > h2');
+    const confirmedPrint = planner.getByText('هشدار تداخلات آموزشی در برنامه انتخابی:', {exact:true});
+    const sameDayPrint = planner.getByRole('region', {name:'بررسی زمان امتحان', exact:true});
+    const printButton = planner.getByRole('button', {name:'چاپ جدول هفتگی', exact:true});
+    await confirmedPrint.waitFor();
+    await sameDayPrint.waitFor();
+    await page.evaluate(() => { window.print = () => { document.documentElement.dataset.printRequested = 'yes'; }; });
+    await printButton.click();
+    assert.equal(await page.locator('html').getAttribute('data-print-requested'),'yes');
+    for (const [tab, title] of [
+      ['#tabPlannerTimetable', 'جدول هفتگی'],
+      ['#tabPlannerExams', 'تقویم امتحانات'],
+    ]) {
+      await page.locator(tab).click();
+      const wasDark = await page.evaluate(() => {
+        const dark = document.documentElement.classList.contains('dark');
+        document.documentElement.classList.add('dark');
+        return dark;
+      });
+      await page.emulateMedia({media:'print'});
+      try {
+        assert(await printedHeader.isVisible(), 'The current view must title the printed document');
+        assert.equal(await printedHeader.innerText(), title);
+        assert(await planner.getByText('داده‌های این نسخه نمونه‌اند و به ثبت‌نام واقعی مربوط نیستند.',{exact:true}).isVisible());
+        assert(await confirmedPrint.isVisible(), 'Confirmed collision details cannot disappear from the printout');
+        assert(await planner.getByText('تداخل کلاسی:',{exact:true}).isVisible());
+        assert(await planner.getByText('تداخل دقیق آزمون:',{exact:true}).isVisible());
+        assert.deepEqual(await confirmedPrint.evaluate(el => {
+          const style = getComputedStyle(el);
+          return [style.color, style.transitionProperty, style.animationName];
+        }), ['rgb(17, 17, 17)', 'none', 'none'],
+        'Printed text uses the specified ink without waiting for a screen transition');
+        assert(await sameDayPrint.isVisible(), 'Uncertain same-day exams must remain distinguishable on paper');
+        assert.match(await sameDayPrint.innerText(), /۱۴۰۵|1405/);
+        assert(await planner.getByText('بررسی تداخل کامل نیست',{exact:true}).isVisible());
+        assert(await conflictCoverage.getByText(/کلاس با روز یا ساعت نامشخص/).isVisible());
+        assert(await conflictCoverage.getByText(/امتحان بدون تاریخ قابل تأیید/).isVisible());
+        assert.equal(await page.locator('#btnPrintSchedule').isVisible(),false);
+        assert.equal(await page.getByText('این بخش چه کاری می‌کند؟',{exact:true}).isVisible(),false);
+        assert.equal(await page.locator('.dc-stepper').isVisible(),false,'The dashboard wizard is not part of the printed plan');
+        if (title === 'جدول هفتگی') {
+          assert(await planner.getByRole('region',{name:'برنامهٔ هفتگی چاپی',exact:true}).isVisible());
+          assert.equal(await planner.getByTestId('exam-calendar-date-review').count(),0);
+        } else {
+          assert(await planner.getByTestId('exam-calendar-date-review').isVisible());
+          assert.equal(await planner.getByRole('region',{name:'برنامهٔ هفتگی چاپی',exact:true}).count(),0);
+        }
+        if (engine === 'chromium' && process.env.SCHEDULE_PRINT_QA === '1') {
+          await page.pdf({path:path.join(artifacts,tab.slice(1)+'-'+viewportName+'.pdf'),format:'A4',margin:{top:'12mm',bottom:'12mm',left:'12mm',right:'12mm'}});
+        }
+      } finally {
+        await page.emulateMedia({media:'screen'});
+        await page.evaluate(dark => document.documentElement.classList.toggle('dark',dark), wasDark);
+      }
+    }
+    assert.deepEqual((await readDemoPlan()).selected,['off-math2','off-physics','off-english','off-logic']);
+    report.checks.push('Weekly and exam print views keep truthful sample provenance, schedule warnings and saved selections');
   } finally {
     await page.evaluate(priorDemo => localStorage.setItem('darschin_browser_mock_pilot_v4', priorDemo), priorDemo);
   }

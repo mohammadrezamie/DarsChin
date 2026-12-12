@@ -5,7 +5,7 @@ import { apiRequest } from '../utils/api';
 import { buildRegistrationQueue, registrationQueueCopyState } from '../domain/registration-queue';
 import { activeRegistrationOfferingIds, canPrioritizeOffering } from '../domain/student-flow-stage';
 import type { RegistrationStep } from '../domain/registration-queue';
-import { completedRegistrationCourseIds, parseStoredRegistrationTokens, pruneRegistrationTokens, registrationProgressToken } from '../domain/registration-progress';
+import { completedRegistrationCourseIds, parseStoredRegistrationTokens, reconcileRegistrationTokens, registrationProgressToken } from '../domain/registration-progress';
 import { copyTextWithFallback } from '../utils/clipboard';
 import { registrationReadiness } from '../domain/registration-readiness';
 
@@ -135,17 +135,22 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   // are pending or failed. Raw codes remain visible for manual verification.
   const rulesReady=Boolean(curriculumId)&&Boolean(profile?.userId)&&
     verifiedContextKey===academicContextKey&&!loading&&!error;
+  const unverifiedOfferingIds=useMemo(()=>{
+    const reported=new Set(evaluations.map(row=>row.offeringId));
+    return new Set(selectedOfferingIds.filter(id=>!reported.has(id)));
+  },[evaluations,selectedOfferingIds]);
+  const chosenSet=useMemo(()=>chosenCourseIds?new Set(chosenCourseIds):undefined,[chosenCourseIds]);
   // Once the actual academic context is loaded, discard progress for replaced
   // offerings. Otherwise switching A → B → A could resurrect A's old mark.
   useEffect(()=>{
-    if(!rulesReady||!progressReady)return;
+    if(!rulesReady||!progressReady||planBusy)return;
     if(queue.steps.length>0)hasObservedLoadedQueue.current=true;
     if(!hasObservedLoadedQueue.current)return;
     setDoneTokens(previous=>{
-      const current=pruneRegistrationTokens(queue.steps,previous);
+      const current=reconcileRegistrationTokens(queue.steps,previous,unverifiedOfferingIds,chosenSet);
       return current.length===previous.length?previous:current;
     });
-  },[rulesReady,progressReady,queue.steps]);
+  },[rulesReady,progressReady,planBusy,queue.steps,unverifiedOfferingIds,chosenSet]);
   // The working queue may advance a corequisite. That effective order is
   // guidance, not a preference the student chose to save.
   const displayedSteps=sortMode?[...queue.steps].sort((a,b)=>a.requestedRank-b.requestedRank):queue.steps;

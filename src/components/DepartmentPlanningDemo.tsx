@@ -1,6 +1,6 @@
 import React,{useMemo,useState} from 'react';
 import {CalendarDays,Users,Plus,Trash2,RotateCcw,Sparkles} from 'lucide-react';
-import {suggestDepartmentSections,type SuggestionReason} from '../domain/department-offering-suggestions';
+import {compareDepartmentProposals,type SuggestionReason} from '../domain/department-offering-suggestions';
 import {CLASS_WEEKDAYS} from '../domain/plan-conflicts';
 import {departmentCourses,reviewDepartmentDraft,type DraftSection,type TeachingWindow,type PlanIssueCode} from '../domain/department-offering-planner';
 import {demoScope,demoDepartmentCourses,demoTeachingResources,demoSections,demoSectionTemplates} from '../demo/department-planner-fixture';
@@ -14,8 +14,10 @@ const courseList=departmentCourses(demoScope,demoDepartmentCourses);
 export function DepartmentPlanningDemo(){
  const [sections,setSections]=useState<DraftSection[]>(()=>demoSections.map(s=>({...s,sessions:s.sessions.map(x=>({...x}))})));
  const [serial,setSerial]=useState(3);
- const [proposal,setProposal]=useState<{base:DraftSection[];result:ReturnType<typeof suggestDepartmentSections>}|null>(null);
- const currentProposal=proposal?.base===sections?proposal.result:null;
+ const [proposal,setProposal]=useState<{base:DraftSection[];options:ReturnType<typeof compareDepartmentProposals>}|null>(null);
+ const [optionIndex,setOptionIndex]=useState(0);
+ const options=proposal?.base===sections?proposal.options:null;
+ const currentProposal=options?.[optionIndex]?.result??null;
  const review=useMemo(()=>reviewDepartmentDraft(demoScope,demoDepartmentCourses,demoTeachingResources,sections),[sections]);
  const update=(id:string,patch:Partial<DraftSection>)=>setSections(old=>old.map(s=>s.id===id?{...s,...patch}:s));
  const changeSession=(id:string,index:number,patch:Partial<TeachingWindow>)=>setSections(old=>old.map(s=>s.id===id?{...s,sessions:s.sessions.map((session,i)=>i===index?{...session,...patch}:session)}:s));
@@ -39,9 +41,10 @@ export function DepartmentPlanningDemo(){
   </div>
   <section aria-label="پیشنهاد گروه‌های جدید" className="space-y-3 rounded-2xl border border-teal-200 p-3 dark:border-teal-800">
    <h4 className="flex items-center gap-2 font-bold"><Sparkles aria-hidden="true" size={18}/> پیشنهاد گروه برای کسری ظرفیت</h4>
-   <p className="text-xs leading-7">با الگوهای یک‌جلسه‌ایِ نمونه، زمان حضور و بار تدریس استادان بررسی می‌شود. هیچ گروه قبلی تغییر نمی‌کند؛ جست‌وجو محدود است و بهترین پاسخ قطعی را تضمین نمی‌کند.</p>
-   <button type="button" className="dc-primary-action min-h-11 rounded-xl px-3 text-xs font-bold" disabled={sections.length>=20} onClick={()=>setProposal({base:sections,result:suggestDepartmentSections({scope:demoScope,courses:demoDepartmentCourses,resources:demoTeachingResources,sections,templates:demoSectionTemplates,maxAdded:20-sections.length})})}>محاسبه پیشنهاد نمونه</button>
+   <p className="text-xs leading-7">با الگوهای یک یا چندجلسه‌ای نمونه، زمان حضور و بار تدریس استادان بررسی می‌شود. هیچ گروه قبلی تغییر نمی‌کند؛ جست‌وجو محدود است و بهترین پاسخ قطعی را تضمین نمی‌کند.</p>
+   <button type="button" className="dc-primary-action min-h-11 rounded-xl px-3 text-xs font-bold" disabled={sections.length>=20} onClick={()=>{setOptionIndex(0);setProposal({base:sections,options:compareDepartmentProposals({scope:demoScope,courses:demoDepartmentCourses,resources:demoTeachingResources,sections,templates:demoSectionTemplates,maxAdded:20-sections.length})});}}>محاسبه پیشنهاد نمونه</button>
    {currentProposal&&<div className="space-y-2" role="region" aria-label="نتیجه پیشنهاد گروه‌ها">
+    <div role="group" aria-label="مقایسه گزینه‌های پیشنهادی" className="grid grid-cols-2 gap-2">{options?.map((option,index)=><button type="button" key={option.strategy} aria-pressed={optionIndex===index} onClick={()=>setOptionIndex(index)} className={'min-h-11 rounded-xl border p-3 text-start text-xs leading-6 '+(optionIndex===index?'border-teal-700 bg-teal-50 dark:bg-teal-950':'border-slate-200 dark:border-slate-700')}><strong className="block">{option.strategy==='earliest'?'اولویت زمان‌های زودتر':'اولویت زمان‌های دیرتر'}</strong>{fa(option.result.additions.length)} گروه · {fa(option.result.review.coverage.reduce((n,row)=>n+(row.unmet??0),0))} کسری ظرفیت معلوم</button>)}</div>
     <p className="text-xs font-bold">{fa(currentProposal.additions.length)} گروه پیشنهادی · {fa(currentProposal.trials)} بررسی زمان</p>
     {currentProposal.additions.map(section=><article key={section.id} className="rounded-xl bg-teal-50 p-3 text-xs leading-7 dark:bg-teal-950"><strong>{name(section.courseId)}</strong> · {teacher(section.instructorId)} · ظرفیت {fa(section.capacity!)}<p>{section.sessions.map(s=>s.day+' '+s.start+'–'+s.end).join('، ')}</p></article>)}
     {currentProposal.reasons.map((item,i)=><p key={i} className="text-xs leading-6 text-amber-900 dark:text-amber-200">{name(item.courseId)}: {reasons[item.reason]}</p>)}

@@ -53,3 +53,11 @@ Synthetic cases: prefer a feasible one-day schedule to two days, reject physical
 ## Confirmed exam overlap with a partial timetable
 
 The cohort planner flags an exam whose start falls inside another exam's confirmed interval on the same day. The later exam's end time is not needed to prove that conflict. A start exactly at the earlier exam's end does not overlap. If the earlier exam's end is unknown, the planner does not guess whether it overlaps; it still marks the exam information incomplete. Identical starts on the same day remain a confirmed conflict. This change is limited to the department's cohort planner; the student planner and academic rules are unchanged.
+
+## Calendar parity for cohort timetable research
+
+The pure solver validates the structured exam date separately from its clock fields. It compares recognized Jalali and Gregorian dates on the same calendar day, including Persian and Arabic-Indic digits. Invalid dates, unsupported years and appended clock or status text are rejected rather than counted as verified. Exact overlap, adjacent time slots, and unknown ends retain the existing policy. Physical and online sessions use the shared accepted weekday spellings. This is a solver-only qualification; no manager screen, API, official timetable publication or student-plan change is included.
+
+## Bounded exact cohort search
+
+The cohort solver tracks used physical and teaching days without re-sorting partial timetables. For each remaining course it includes only the days shared by all allowed groups in the optimistic bound. A branch that cannot improve the best complete result is skipped; partial gaps are never used as a bound because later sessions can fill them. Reaching the exploration budget is reported as a cutoff only if an unexamined branch could still matter. The existing stable group tie-break, conflict policy and exam-completeness warning remain. The tests compare the answer with an independent exhaustive reference and check both a provable one-day layout and a genuinely undecided cutoff. No panel, API or official schedule is changed.

@@ -42,12 +42,22 @@ function scheduledSession(offering: ScheduleOffering) {
     ? { day, start, end } : null;
 }
 
-/** Normalize the announced date text while retaining its source calendar for display. */
+function containsMultipleDateTokens(text: string): boolean {
+  const tokens = text.matchAll(/(?<!\d)\d{4}[/-]\d{1,2}[/-]\d{1,2}(?!\d)/g);
+  return !tokens.next().done && !tokens.next().done;
+}
+
+/** Multiple dates in one source cell require human review, even if a candidate is malformed. */
+export function hasMultipleAnnouncedExamDates(raw?: string | null): boolean {
+  return containsMultipleDateTokens(toLatin(raw ?? ''));
+}
+
+/** Normalize one announced date while retaining its source calendar for display. */
 export function normalizedExamDay(raw?: string | null): string | null {
   const text = toLatin((raw || '').trim());
-  const match = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?=$|[\s–،,]|-(?=\s|\d{1,2}:|$)|T\d)/.exec(text);
-  if (!match) return null;
-  const [, year, month, day] = match;
+  const match = /^(\d{4})([/-])(\d{1,2})\2(\d{1,2})(?=$|[\s–،,]|-(?=\s|\d{1,2}:|$)|T\d)/.exec(text);
+  if (!match || containsMultipleDateTokens(text)) return null;
+  const [, year, , month, day] = match;
   if (Number(year) === 0 || Number(month) < 1 || Number(month) > 12 ||
       Number(day) < 1 || Number(day) > 31) return null;
   return year + '/' + month.padStart(2, '0') + '/' + day.padStart(2, '0');
