@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-LIVE-PREVIEW-20261213: Latest landing review
+
+Owner requests the newest landing preview URL and continued development. Isolate the branch preview from production and preserve protection; add the real synthetic quick planner and verify the exact deployed SHA. See [landing preview delivery](VAHEDCHI_LANDING_DELIVERY.md). No production deployment approval.
+
 ## OWN-VAHEDCHI-VACHI-FINAL-20261213: Final mascot name and free 3D technology
 
 Owner approved VACHI as the final mascot name, authorized extensive creative and technology choices, and requires free tools and dependencies. Keep VAHEDCHI product identity and approved calendar/fox direction. Use local, accessible 3D where it improves the experience, not as a requirement for essential academic controls. Free/open-source candidates include Blender for original rigged asset authoring, glTF/GLB for transport, Three.js for future runtime integration; do not claim these are installed until actually integrated and tested. Existing procedural renderer now adds depth-aware arm segments, pitch rotations, material roughness, smooth blinking and a measured CPU frame budget. No new paid service or dependency. Fresh official IRNIC WHOIS returned no entries for vahedchi.ir; owner plans to register it. Do not purchase or activate domain. Preserve historic MIT and stable internal IDs. See [visual quality and migration plan](VAHEDCHI_3D_QUALITY.md).
