@@ -785,6 +785,30 @@ try{
     }
     await layout('Manual group warnings agree with the shared conflict rules');
     console.log('PASS: Date-only, cross-calendar and localized class warnings never rewrite the plan on cancellation');
+    await page.evaluate(prior => {
+      const fixture = JSON.parse(prior);
+      const offerings = fixture.collections['/api/offerings'];
+      offerings.find(row => row.id === 'off-math2').examDate = '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۰۰';
+      offerings.find(row => row.id === 'off-physics').examDate = '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ یا ۱۴۰۵/۰۱/۲۲، ۱۰:۰۰';
+      Object.assign(fixture.plan, { wishlistCourseIds: ['physics', 'math2'], journeyStep: 6, selectedOfferingIds: ['off-math2', 'off-physics'] });
+      localStorage.setItem('darschin_browser_mock_pilot_v4', JSON.stringify(fixture));
+    }, priorDemo);
+    await page.goto(base+'?examDateReview=1#/demo/student?tab=schedule', {waitUntil:'domcontentloaded'});
+    await page.locator('#tabPlannerExams').click();
+    const dateReview=page.getByTestId('exam-calendar-date-review');
+    await visible(dateReview,'The exam calendar flags multiple source dates rather than grouping the first one');
+    assert.match(await dateReview.innerText(),/فیزیک/);
+    assert.doesNotMatch(await dateReview.innerText(),/ریاضی/);
+    assert.equal(await page.getByText('فشرده (2 امتحان)',{exact:true}).count(),0);
+    const download=page.waitForEvent('download');
+    await page.locator('#btnExportICS').click();
+    const contents=await readFile(await (await download).path(),'utf8');
+    assert.equal(contents.match(/BEGIN:VEVENT/g)?.length,1);
+    assert.match(contents,/DTSTART:20260410T053000Z/);
+    assert.match(contents,/DTEND:20260410T063000Z/);
+    assert.doesNotMatch(contents,/off-physics/);
+    assert.deepEqual((await readDemoPlan()).selected,['off-math2','off-physics']);
+    await layout('Ambiguous exam dates and the verified calendar download');
   } finally {
     await page.evaluate(priorDemo => localStorage.setItem('darschin_browser_mock_pilot_v4', priorDemo), priorDemo);
   }

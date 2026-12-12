@@ -2,7 +2,7 @@ import React from 'react';
 import { Calendar as CalendarIcon, AlertTriangle, Clock } from 'lucide-react';
 import { CourseEligibilityResult } from '../types';
 import { calendarExam } from '../utils/calendar';
-import { compareAnnouncedExams } from '../domain/plan-conflicts';
+import { compareAnnouncedExams, hasMultipleAnnouncedExamDates } from '../domain/plan-conflicts';
 
 interface ExamCalendarProps {
   selectedItems: CourseEligibilityResult[];
@@ -11,11 +11,12 @@ interface ExamCalendarProps {
 export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => {
   const examGroups = new Map<string, { day: string; items: { item: CourseEligibilityResult; start: number | null; end: number | null }[] }>();
   const noExam: CourseEligibilityResult[] = [];
+  const needsDateReview: CourseEligibilityResult[] = [];
 
   for (const item of selectedItems) {
     const exam = calendarExam(item.examDate);
     if (!exam) {
-      noExam.push(item);
+      (hasMultipleAnnouncedExamDates(item.examDate) ? needsDateReview : noExam).push(item);
       continue;
     }
     const group = examGroups.get(exam.gregorianDay) ?? { day: exam.day, items: [] };
@@ -124,6 +125,15 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
         </div>
       )}
       
+      {needsDateReview.length > 0 && (
+        <div data-testid="exam-calendar-date-review" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">
+          <p>برای این درس‌ها بیش از یک تاریخ نوشته شده؛ تاریخ را از منبع بررسی کن. تا آن زمان در فایل تقویم نمی‌آیند.</p>
+          <ul className="list-inside list-disc break-words">
+            {needsDateReview.map(item => <li key={item.offeringId}><bdi>{item.courseName}</bdi></li>)}
+          </ul>
+        </div>
+      )}
+
       {noExam.length > 0 && (
         <div className="mt-2 pt-4 border-t border-slate-100 dark:border-slate-800/60">
            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2 block">دروس بدون تاریخ امتحان مشخص:</span>
