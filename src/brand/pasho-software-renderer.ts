@@ -1,4 +1,4 @@
-import { buildMesh,pashoPose,type MeshKind } from './pasho-model';
+import { buildMesh,pashoPose,meshKinds,type MeshKind } from './pasho-model';
 import { centeredGaze,type Gaze } from './pasho-life';
 import type { PashoMood } from './pasho-state';
 import { arrivalTravel } from './pasho-motion';
@@ -9,7 +9,7 @@ type Triangle={a:Vertex;b:Vertex;c:Vertex;z:number;fill:string};
 /** Low-resolution true triangle projection fallback for devices without WebGL. */
 export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
   const ctx=canvas.getContext('2d');if(!ctx)return null;
-  const meshes:Record<MeshKind,Float32Array>={sphere:buildMesh('sphere','low'),cone:buildMesh('cone','low')};
+  const meshes=Object.fromEntries(meshKinds.map(kind=>[kind,buildMesh(kind,'low')])) as Record<MeshKind,Float32Array>;
   function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze){
     const w=Math.min(440,Math.max(1,Math.round(canvas.clientWidth))),h=Math.min(440,Math.max(1,Math.round(canvas.clientHeight)));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}

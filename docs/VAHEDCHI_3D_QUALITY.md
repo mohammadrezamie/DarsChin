@@ -15,3 +15,5 @@ Blender (original meshes, skeleton, shape keys and animation clips), glTF/GLB (a
 Graphify index d6e34d3fdde79d3d81d838c43605e8f4bc86c3e4 differs from main ea1364abcbe8d79d6ca2c87a3d75e7791765e261; Landing impact checked and exact candidate files inspected; Pasho3D not indexed. Previous head f5ff5cb had five failing assertions in four test files (literal legacy logo/text/theme/anchor source checks), 1521 passed. Tests now assert both old and new rendered identity, preserve old manifest/theme and require new preview anchors to keep focus. Other checks retained. New tests cover spatial alignment, finite poses, reduced motion and material differentiation. New-head CI, opt-in browser validation, native GPU visual fidelity and device benchmarks are pending. No license switch, repository rename, merge or deployment.
 
 Verification update: all four CI gates for 78e9363663aeedc142597053ab32560fd8cebcbf completed successfully. Explicit opt-in visual/browser review remains open.
+
+Next milestone: [VACHI sculpted geometry and interaction](VACHI_SCULPTED_GEOMETRY.md).

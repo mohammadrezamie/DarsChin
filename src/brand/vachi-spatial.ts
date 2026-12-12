@@ -5,6 +5,11 @@ export function rotateModelPoint(p:XYZ,pitch:number,roll:number):XYZ{
   const cr=Math.cos(roll),sr=Math.sin(roll);
   return [p[0]*cr-y*sr,p[0]*sr+y*cr,z];
 }
+/** Rotate both the attachment position and its orientation in the same frame. */
+export function rotateAroundSpatialAnchor(point:XYZ,anchor:XYZ,pitch:number,roll:number):XYZ{
+  const p=rotateModelPoint([point[0]-anchor[0],point[1]-anchor[1],point[2]-anchor[2]],pitch,roll);
+  return [p[0]+anchor[0],p[1]+anchor[1],p[2]+anchor[2]];
+}
 /** Orient a long local Y axis exactly along a three-dimensional segment. */
 export function segmentPose(a:XYZ,b:XYZ){
   const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],planar=Math.hypot(x,y);
@@ -24,7 +29,7 @@ export function surfaceFor(name:string):SurfaceKind{
   if(/^(eye|nose)/.test(name))return 'eye';
   if(/^(headphone|band|laptop|backpack-zip|coffee-lid)/.test(name))return 'plastic';
   if(/^(shoe|shoe-panel)/.test(name))return 'rubber';
-  if(/^(hood|pocket|strap|sleeve|leg|cargo|drawstring|backpack)/.test(name))return 'cloth';
+  if(/^(hood|pocket|strap|sleeve|forearm|elbow|wrist|leg|cargo|drawstring|backpack)/.test(name))return 'cloth';
   if(/^(notebook|review|coffee-cup)/.test(name))return 'paper';
   return 'fur';
 }

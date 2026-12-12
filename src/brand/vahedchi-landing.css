@@ -29,3 +29,9 @@
 .vc-course-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin-top:.7rem}.vc-course-choices button{min-width:0;min-height:54px;padding:.45rem .6rem;border-radius:12px;text-align:right;border:1px solid var(--vc-border);background:var(--vc-surface);color:var(--vc-ink);cursor:pointer}.vc-course-choices button[aria-pressed=true]{background:#e0f6f3;border-color:#007d78;color:#064c48}.dark .vc-course-choices button[aria-pressed=true]{background:#193a49;border-color:#a7e9e1;color:#d0f9f4}.vc-course-choices strong,.vc-course-choices small{display:block;overflow-wrap:anywhere;font-size:.72rem}.vc-course-choices small{font-weight:500;opacity:.85;font-size:.65rem;margin-top:.15rem}
 .vc-quick-status{display:flex;align-items:center;gap:.4rem;font-size:.75rem;color:#006359;margin-top:.75rem}.vc-quick-status svg{flex-shrink:0}.vc-quick-status[data-conflict=true]{color:#a03916}.dark .vc-quick-status{color:#a7e9e1}.dark .vc-quick-status[data-conflict=true]{color:#ffbf91}.vc-quick-note{font-size:.65rem;line-height:1.75;color:var(--vc-muted);margin:.35rem 0}.vc-quick-link{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;font-size:.77rem;font-weight:850;color:var(--vc-teal)}
 @media(max-width:850px){.vc-quick-plan{padding:.75rem}.vc-hero-grid{align-items:start}}
+
+/* Native vertical touch scrolling is retained while horizontal drag orbits the hero. */
+.vc-character .pasho-model[data-interactive=true] .pasho-canvas{touch-action:pan-y;cursor:grab}
+.vc-character .pasho-model[data-interactive=true] .pasho-canvas:active{cursor:grabbing}
+.vc-orbit-hint{margin:.2rem 0;color:var(--vc-muted);text-align:center;font-size:.68rem;line-height:1.75}
+@media print{.vc-character{display:none!important}.vc-hero-grid{display:block}}

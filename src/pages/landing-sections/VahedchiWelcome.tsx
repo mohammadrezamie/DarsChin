@@ -47,8 +47,9 @@ export function VahedchiWelcome(){
         {!hidden&&<>
           <div className="vc-platform" aria-hidden="true"/>
           <div className="vc-character-model">
-            <Pasho3D mood={mood} paused={paused} visit={0} cueKey={pose} fallback={<div className="vc-no-render"><VahedchiMark/><p>نمای سه‌بعدی در دسترس نیست.</p></div>}/>
+            <Pasho3D interactive mood={mood} paused={paused} visit={0} cueKey={pose} fallback={<div className="vc-no-render"><VahedchiMark/><p>نمای سه‌بعدی در دسترس نیست.</p></div>}/>
           </div>
+          <p className="vc-orbit-hint">برای چرخاندن واچی، روی مدل بکش یا از دکمه‌ها استفاده کن.</p>
           <p className="vc-speech vc-glass" role="status">{scenes[pose].message}</p>
           <div className="vc-character-actions" aria-label="کنترل شخصیت سه‌بعدی">
             {(Object.keys(scenes) as (keyof typeof scenes)[]).map(key=><button type="button" key={key} aria-pressed={pose===key} onClick={()=>setPose(key)}>{scenes[key].label}</button>)}

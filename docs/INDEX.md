@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**VACHI sculpted geometry:** [mesh and interaction milestone](VACHI_SCULPTED_GEOMETRY.md).
+
 **Latest brand preview delivery:** [VAHEDCHI landing preview](VAHEDCHI_LANDING_DELIVERY.md) — isolated Vercel branch build and interactive sample planner.
 
 **Shared preview rebrand and release map:** [VAHEDCHI shared surfaces](VAHEDCHI_SHARED_REBRAND.md) — coordinated presentation migration, old production identity retained until cutover.
