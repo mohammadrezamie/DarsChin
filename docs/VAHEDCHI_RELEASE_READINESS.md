@@ -42,3 +42,5 @@ Populate each status only after independent evidence review, using canonical UTC
 6. #158 pilot load and monitoring, #156 real-device visual review, #505/#506 brand and legal/repository migration, domain registration and HTTPS; #160 explicit RC/pilot acceptance and tag. Vercel quota previously blocked the current preview; it is not the backend.
 
 No main merge, server action, domain purchase, automatic deployment, license change, or release tag.
+
+Verification update: exact workspace candidate 8f0b1da9984e01026a9682d951b3e25dbeb0c3a9 passed quality, authentication and multi-user gates. Browser preview run 49040671702 passed Firefox desktop and WebKit mobile; Chromium desktop and mobile failed an immediate assertion of admin demand shortcut aria-pressed after the hash changed (jobs 150846045199 and 150846045046). Likely async render timing, not yet proven. The urgent gate correction retains the hash and pressed assertions, waits for committed selected controls, and adds a real admin demand heading check. The new exact head must pass; no failure waived or production readiness inferred.

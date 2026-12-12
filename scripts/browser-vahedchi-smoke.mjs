@@ -189,9 +189,11 @@ try{
   await fit(page,'brand student cockpit');
   await student.locator('[data-cockpit-action="schedule"]').click();
   await page.waitForFunction(()=>location.hash.includes('tab=schedule'));
+  await student.locator('[data-cockpit-action="schedule"][aria-pressed="true"]').waitFor({state:'visible',timeout:15000});
   assert.equal(await student.locator('[data-cockpit-action="schedule"]').getAttribute('aria-pressed'),'true');
   await student.locator('[data-cockpit-action="passed"]').click();
   await page.waitForFunction(()=>location.hash.includes('tab=passed'));
+  await student.locator('[data-cockpit-action="passed"][aria-pressed="true"]').waitFor({state:'visible',timeout:15000});
   await page.screenshot({path:path.join(artifacts,'vahedchi-student-cockpit.png'),animations:'disabled'});
   record('student cockpit uses existing workspace navigation');
   await page.goto(origin+'/#/demo/admin',{waitUntil:'domcontentloaded'});
@@ -200,6 +202,9 @@ try{
   await fit(page,'brand admin cockpit');
   await admin.locator('[data-cockpit-action="demand"]').click();
   await page.waitForFunction(()=>location.hash.includes('tab=demand'));
+  // Hash navigation can complete before React commits the new active tab.
+  await admin.locator('[data-cockpit-action="demand"][aria-pressed="true"]').waitFor({state:'visible',timeout:15000});
+  await page.locator('.dc-workspace-section h2').filter({hasText:/^نیازسنجی و گزارش مدیر گروه$/}).waitFor({state:'visible',timeout:15000});
   assert.equal(await admin.locator('[data-cockpit-action="demand"]').getAttribute('aria-pressed'),'true');
   await page.screenshot({path:path.join(artifacts,'vahedchi-admin-cockpit.png'),animations:'disabled'});
   record('admin cockpit uses existing authorized navigation');
