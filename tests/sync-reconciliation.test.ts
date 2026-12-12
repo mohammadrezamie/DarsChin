@@ -71,6 +71,53 @@ describe('safe sync reconciliation', () => {
     expect(result.errors.some((error) => error.includes('زمان‌بندی'))).toBe(true);
   });
 
+  const scheduled = (schedule: string, extra: Record<string, unknown> = {}) => record({
+    courseClass: { ...record().courseClass, schedule, ...extra },
+  });
+  const reconcile = (...records: ReturnType<typeof record>[]) => reconcileSyncRecords({
+    records, termId: 'term-test', campusId: 'campus-test', courses: [course],
+  });
+
+  it.each([
+    'شنبه 08:00 - 10:00، دوشنبه 08:00 - 10:00',
+    'شنبه 08:00 - 10:00، 11:00 - 12:00',
+    'شنبه و دوشنبه 08:00 - 10:00',
+    'شنبه 108:00 - 10:00',
+    'نامشخصشنبه 08:00 - 10:00',
+  ])('does not silently reduce an ambiguous or malformed original schedule: %s', (raw) => {
+    const suspect = scheduled(raw, {
+      courseClassRef: 'SYNTHETIC-AMBIGUOUS', parsedScheduleDay: 'شنبه',
+      parsedScheduleStart: '08:00', parsedScheduleEnd: '10:00',
+    });
+    const result = reconcile(record(), suspect);
+    expect(result.ok).toBe(false);
+    expect(result.offerings).toEqual([]);
+    expect(result.acceptedRecords).toBe(0);
+    expect(result.errors[0]).toContain('رکورد 2');
+    expect(result.errors[0]).toContain('زمان‌بندی');
+  });
+
+  it('prefers the complete original day and time to stale generated hints', () => {
+    const original = 'یکشنبه، ساعت ۰۸:۰۰ تا ۱۰:۰۰';
+    const result = reconcile(scheduled(original, {
+      parsedScheduleDay: 'شنبه', parsedScheduleStart: '09:00', parsedScheduleEnd: '11:00',
+    }));
+    expect(result.ok).toBe(true);
+    expect(result.offerings[0]).toMatchObject({
+      dayOfWeek: 'یکشنبه', startTime: '08:00', endTime: '10:00',
+    });
+  });
+
+  it('preserves the historic composite identity for a single valid Tuesday session', () => {
+    const extras = { courseClassRef: '', offeringCode: '' };
+    const raw = reconcile(scheduled('سه‌شنبه، ٨:٠٠ – ١٠:٠٠', extras));
+    const structured = reconcile(scheduled('', {
+      ...extras, parsedScheduleDay: 'سه شنبه', parsedScheduleStart: '08:00', parsedScheduleEnd: '10:00',
+    }));
+    expect(raw.offerings[0].sourceIdentity).toContain(':سه شنبه:08:00:10:00');
+    expect(raw.offerings[0]).toEqual(structured.offerings[0]);
+  });
+
   it('deduplicates identical source records and creates stable identities', () => {
     const first = reconcileSyncRecords({
       records: [record(), record()],
