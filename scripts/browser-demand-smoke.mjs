@@ -3216,14 +3216,21 @@ try{
   });
   const marked=await readChecklist();
   assert.equal(marked.length,1);
+  let coverage='one missing';
+  const queueReads=[];
+  const onQueueRead=request=>{
+    if(new URL(request.url()).pathname==='/api/eligibility/evaluate'&&request.method()==='POST')queueReads.push(request.postDataJSON());
+  };
   const omitSavedGroup=async route=>{
     const verified=await route.fetch();
     const payload=await verified.json();
     assert.equal(payload.success,true);
-    payload.data.report.results=payload.data.report.results.filter(row=>row.offeringId!=='off-'+independent.id);
+    if(coverage==='one missing')payload.data.report.results=payload.data.report.results.filter(row=>row.offeringId!=='off-'+independent.id);
+    if(coverage==='all missing')payload.data.report.results=[];
     await route.fulfill({response:verified,json:payload});
   };
   queuePage.on('request',onCopyPlanWrite);
+  queuePage.on('request',onQueueRead);
   await queuePage.route(analysisPath,omitSavedGroup);
   try {
     await queuePage.reload();
@@ -3231,18 +3238,34 @@ try{
     await ready();
     assert.equal(await independentItem.count(),0,'The missing group is not fabricated in the queue');
     assert.deepEqual(await readChecklist(),marked,'A partial report must not erase the existing mark');
-  } finally {await queuePage.unroute(analysisPath,omitSavedGroup);}
-  await queuePage.reload();
-  await waitForGuidedQueue();
-  await ready();
-  await independentUnmark.waitFor();
+    const incomplete=queue.locator('#registration-queue-coverage');
+    const reevaluate=queue.getByRole('button',{name:'دریافت دوباره تحلیل گروه‌ها',exact:true});
+    await incomplete.waitFor();
+    assert.match(await incomplete.innerText(),/اطلاعات بعضی گروه‌های ذخیره‌شده/);
+    const beforeRetry=queueReads.length;
+    coverage='all missing';
+    await reevaluate.click();
+    await queue.locator('[data-copy-state="partial"]').waitFor();
+    assert.equal(await list.getByRole('listitem').count(),0);
+    assert.equal(await next.isDisabled(),true);
+    assert.equal(await queue.getByText('درس‌ها را انتخاب کرده‌ای؛ حالا برای تشکیل صف ثبت، در مرحلهٔ استاد و ساعت، استاد و گروه اول هر درس را مشخص کن.',{exact:true}).count(),0);
+    assert.deepEqual(await readChecklist(),marked);
+    assert.equal(queueReads.length,beforeRetry+1);
+    coverage='complete';
+    await reevaluate.click();
+    await ready();
+    await independentUnmark.waitFor();
+    await incomplete.waitFor({state:'hidden'});
+    assert.equal(queueReads.length,beforeRetry+2);
+    for(const read of queueReads.slice(beforeRetry))assert.deepEqual(read.plannedCourseIds,afterCopyPlan.selectedOfferingIds);
+  } finally {await queuePage.unroute(analysisPath,omitSavedGroup); queuePage.off('request',onQueueRead);}
   assert.deepEqual(await readChecklist(),marked);
   assert.deepEqual(await api(first.token,planPath),afterCopyPlan);
   assert.deepEqual(queueCopyWrites,[]);
   await independentUnmark.click();
   await independentMark.waitFor();
   queuePage.off('request',onCopyPlanWrite);
-  pass('A truly partial registration report omits the row without erasing its mark or writing the plan');
+  pass('Registration discloses partial and all-missing group coverage, retries read-only, and preserves the exact mark and plan');
   stage='registration priorities preserve the saved order across a guided reload';
   const dependentCopy=queue.getByRole('button',{name:'کپی کد '+dependent.name,exact:true});
   assert.equal(await dependentCopy.isDisabled(),true,'An unmarked corequisite must still lock its dependent.');

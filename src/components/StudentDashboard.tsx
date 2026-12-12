@@ -855,7 +855,13 @@ export const StudentDashboard: React.FC = () => {
     await refreshConfirmedPlanAnalysis(acceptedSelectedIds);
   };
 
-  async function refreshConfirmedPlanAnalysis(acceptedSelectedIds: string[]) {
+  function retryRegistrationCoverage() {
+    if (planWritesBlocked || planMutationRef.current || pendingPlanAnalysisRef.current !== null ||
+        !evaluationScopeRef.current || !selectedOfferingIds.length) return;
+    void refreshConfirmedPlanAnalysis(selectedOfferingIds, 'تحلیل گروه‌ها در دسترس نیست؛ انتخاب‌های ذخیره‌شده تغییر نکردند.');
+  }
+
+  async function refreshConfirmedPlanAnalysis(acceptedSelectedIds: string[], fallbackError?: string) {
     // Keep the confirmed plan, but never let a second mutation use analysis
     // calculated before this save. Keep the current workspace and controls mounted.
     const expectedScope = evaluationScopeRef.current;
@@ -868,7 +874,7 @@ export const StudentDashboard: React.FC = () => {
       setRecommendations([]);
       setAcademicLimits(null);
       setCurrentTerm(null);
-      setLoadError(message || 'تغییر برنامه ثبت شد؛ تحلیل جدید در دسترس نیست. اطلاعات را دوباره دریافت کنید.');
+      setLoadError(message || fallbackError || 'تغییر برنامه ثبت شد؛ تحلیل جدید در دسترس نیست. اطلاعات را دوباره دریافت کنید.');
     };
     try {
       const evalRes = await apiRequest<StudentEvaluationResponse>('/api/eligibility/evaluate', {
@@ -1343,6 +1349,7 @@ export const StudentDashboard: React.FC = () => {
                 academicMaxUnits={academicLimits?.effectiveMaxUnits}
                 planBusy={planWritesBlocked}
                 planSaving={planSaving}
+                analysisRefreshing={refreshingPlanAnalysis} onRefreshAnalysis={retryRegistrationCoverage}
                 showStandaloneStages={!journeyReady || journeyStep < 4}
                 preferenceView={!journeyReady || journeyStep < 5 ? 'combined' : journeyStep === 5 ? 'teachers' : 'queue'}
               />

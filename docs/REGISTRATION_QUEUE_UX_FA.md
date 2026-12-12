@@ -32,3 +32,8 @@ The planner counts only confirmed class and exam overlaps as conflicts. Same-day
 ### Partial timetable coverage
 
 If a successful analysis omits a saved offering, the timetable and its print view disclose the incomplete coverage, including alongside the calendar download button. Known groups and conflicts remain visible, but an incomplete result does not certify conflict-free scheduling or remaining credit capacity. No saved selection is removed or rewritten by this warning.
+
+
+### Retry incomplete registration coverage
+
+If a successful eligibility analysis omits one or more saved groups, the registration queue says its coverage is incomplete, including when it cannot show any rows. It does not instruct a student to reselect a group they already saved or claim the displayed rows complete the plan. Known eligible rows remain available under the same copy checks. The retry requests a fresh eligibility analysis for the existing saved selections without issuing a plan, priority, or registration write. An omitted group stays hidden until its current result is verified, and its exact tab-local mark is not lost during the retry. This is not official registration or a change to any eligibility rule.

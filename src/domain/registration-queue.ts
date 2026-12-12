@@ -37,16 +37,21 @@ export interface RegistrationQueue {
 export function registrationQueueCopyState(input: {
   total: number;
   marked: number;
+  unverifiedCount?: number;
+  refreshing?: boolean;
   saving: boolean;
   sorting: boolean;
   checking: boolean;
   rulesReady: boolean;
   next: Pick<RegistrationStep, 'codeFromOffering'> | undefined;
 }) {
+  const partial = (input.unverifiedCount ?? 0) > 0;
+  if (input.refreshing) return 'checking';
   if (input.saving) return 'saving';
-  if (!input.total) return 'empty';
+  if (!input.total && !partial) return 'empty';
   if (input.sorting) return 'sorting';
   if (input.checking) return 'checking';
+  if (partial && !input.next) return 'partial';
   if (input.marked === input.total) return 'marked';
   if (!input.rulesReady) return 'manual';
   if (!input.next) return 'unavailable';
