@@ -3204,6 +3204,45 @@ try{
     queuePage.off('request',onCopyPlanWrite);
   }
   pass('Registration queue preserves its latest copied code and status without changing the saved plan');
+  stage='registration keeps a mark on a saved group temporarily missing from a partial report';
+  const independentItem=list.getByRole('listitem').filter({hasText:independent.name});
+  const independentMark=independentItem.getByRole('button',{name:new RegExp('^علامت ثبت '+independent.name+' گروه')});
+  const independentUnmark=independentItem.getByRole('button',{name:new RegExp('^لغو علامت ثبت '+independent.name+' گروه')});
+  await independentMark.click();
+  await independentUnmark.waitFor();
+  const readChecklist=()=>queuePage.evaluate(()=>{
+    const key=Object.keys(sessionStorage).find(key=>key.startsWith('darschin-reg-progress-'));
+    return key?JSON.parse(sessionStorage.getItem(key)):null;
+  });
+  const marked=await readChecklist();
+  assert.equal(marked.length,1);
+  const omitSavedGroup=async route=>{
+    const verified=await route.fetch();
+    const payload=await verified.json();
+    assert.equal(payload.success,true);
+    payload.data.report.results=payload.data.report.results.filter(row=>row.offeringId!=='off-'+independent.id);
+    await route.fulfill({response:verified,json:payload});
+  };
+  queuePage.on('request',onCopyPlanWrite);
+  await queuePage.route(analysisPath,omitSavedGroup);
+  try {
+    await queuePage.reload();
+    await waitForGuidedQueue();
+    await ready();
+    assert.equal(await independentItem.count(),0,'The missing group is not fabricated in the queue');
+    assert.deepEqual(await readChecklist(),marked,'A partial report must not erase the existing mark');
+  } finally {await queuePage.unroute(analysisPath,omitSavedGroup);}
+  await queuePage.reload();
+  await waitForGuidedQueue();
+  await ready();
+  await independentUnmark.waitFor();
+  assert.deepEqual(await readChecklist(),marked);
+  assert.deepEqual(await api(first.token,planPath),afterCopyPlan);
+  assert.deepEqual(queueCopyWrites,[]);
+  await independentUnmark.click();
+  await independentMark.waitFor();
+  queuePage.off('request',onCopyPlanWrite);
+  pass('A truly partial registration report omits the row without erasing its mark or writing the plan');
   stage='registration priorities preserve the saved order across a guided reload';
   const dependentCopy=queue.getByRole('button',{name:'کپی کد '+dependent.name,exact:true});
   assert.equal(await dependentCopy.isDisabled(),true,'An unmarked corequisite must still lock its dependent.');

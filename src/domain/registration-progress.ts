@@ -33,6 +33,27 @@ export function pruneRegistrationTokens(
   return storedTokens.filter(token => current.has(token));
 }
 
+/** Preserve exact saved marks when their offering has no current evaluation. */
+export function reconcileRegistrationTokens(
+  steps: readonly RegistrationStep[],
+  storedTokens: readonly string[],
+  unverifiedOfferingIds: ReadonlySet<string>,
+  chosenCourseIds?: ReadonlySet<string>,
+): string[] {
+  const current = pruneRegistrationTokens(steps, storedTokens);
+  if (!unverifiedOfferingIds.size) return current;
+  const retained = new Set(current);
+  return storedTokens.filter(token => {
+    if (retained.has(token)) return true;
+    try {
+      const row: unknown = JSON.parse(token);
+      return Array.isArray(row) && row.length === 5 && row[0] === 'v2' &&
+        typeof row[1] === 'string' && typeof row[2] === 'string' &&
+        unverifiedOfferingIds.has(row[2]) && (!chosenCourseIds || chosenCourseIds.has(row[1]));
+    } catch { return false; }
+  });
+}
+
 /** Discard legacy, malformed and oversized values from tab storage. */
 export function parseStoredRegistrationTokens(raw: string | null): string[] {
   if (!raw || raw.length > 64_000) return [];
