@@ -917,6 +917,56 @@ try{
   await weekday.selectOption('دوشنبه');
   assert.equal(await signals.count(),1);
   report.checks.push('Consistent localized search in academic history and public planner');
+  const importContext=await newOfflinePreviewContext();
+  try{
+    const importPage=await importContext.newPage();
+    importPage.on('pageerror',error=>report.pageErrors.push(error.message));
+    await importPage.goto(base+'#/demo/student',{waitUntil:'domcontentloaded'});
+    await importPage.getByRole('button',{name:'دریافت دروس',exact:true}).click();
+    const importDialog=importPage.getByRole('dialog',{name:'ورود دروس ارائه‌شده'});
+    const readImportBaseline=()=>importPage.evaluate(()=>{
+      const fixture=JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4'));
+      const offerings=fixture?.collections?.['/api/offerings'];
+      if(fixture?.profile?.userId!=='demo-student'||!Array.isArray(offerings)){
+        throw Error('Expected only the isolated student import fixture');
+      }
+      return {plan:fixture.plan,offerings};
+    });
+    const importSubmit=importDialog.getByRole('button',{name:'شروع اعتبارسنجی و تطبیق دروس',exact:true});
+    const resultLabel=importDialog.getByText('کل رکوردهای شناسایی‌شده',{exact:true});
+    const importedRows=importDialog.locator('tbody tr');
+    const pasted=importDialog.locator('textarea');
+    await pasted.fill(' \t\n');
+    assert(await importSubmit.isDisabled(),'Whitespace-only import remains disabled');
+    await pasted.fill('\uFEFF '+JSON.stringify([{courseCode:'QA-93',courseName:'داده آزمایشی',group:'03'}]));
+    await importSubmit.click();
+    await resultLabel.waitFor();
+    assert.deepEqual((await importedRows.first().getByRole('cell').allTextContents()).slice(0,3),
+      ['QA-93','داده آزمایشی','03']);
+    report.checks.push('Student import still rejects blank input and accepts BOM-prefixed JSON');
+
+    // The browser demo persists its fixture only after the first staged import.
+    const baseline=await readImportBaseline();
+    await importDialog.getByRole('button',{name:'بارگذاری فایل دیگر',exact:true}).click();
+    const sampleTitle='برنامه‌نویسی پیشرفته آزمایشی';
+    await importDialog.locator('input[type=file]').setInputFiles({
+      name:'headerless-example.tsv',mimeType:'text/tab-separated-values',
+      buffer:Buffer.from('\t'+sampleTitle+'\t01\r\nQA-92\tشبکه آزمایشی\t02'),
+    });
+    await importSubmit.click();
+    await resultLabel.waitFor();
+    assert.equal(await importedRows.count(),2);
+    assert.deepEqual((await importedRows.first().getByRole('cell').allTextContents()).slice(0,3),
+      ['---',sampleTitle,'01'],'A blank first TSV column must not shift the course title or group');
+    assert.deepEqual((await importedRows.last().getByRole('cell').allTextContents()).slice(0,3),
+      ['QA-92','شبکه آزمایشی','02']);
+    report.checks.push('Student file upload preserves both headerless TSV rows and a blank first code');
+    await importDialog.getByRole('button',{name:'مشاهده نتایج در میز کار',exact:true}).click();
+    await importDialog.waitFor({state:'hidden'});
+    assert.deepEqual(await readImportBaseline(),baseline,'Review staging may not write the student plan or canonical offerings');
+  }finally{
+    await importContext.close();
+  }
   assert.deepEqual(report.pageErrors,[],'Uncaught browser errors');
   assert.deepEqual(report.unexpectedApiRequests,[],'Static preview attempted a live API request');
   console.log('PASS: '+report.checks.length+' browser checks; '+engine+' '+viewportName+'; isolated static preview.');
