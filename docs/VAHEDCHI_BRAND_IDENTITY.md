@@ -17,6 +17,8 @@ Owner update (December 13, 2026): generated visual assets are permitted when use
 
 The approved board is a visual concept, not a finished SVG or 3D asset. Recreate the icon as coded vector paths, develop the Persian wordmark carefully, and construct an actual animated 3D fox with original coded geometry or rigged assets. Existing procedural preview is a starting point, not evidence that the final reference appearance has been achieved. Build a reviewable standalone comparison before activation. Retain accessible motion controls, reduced motion, non-obstruction, privacy and verified context-driven actions. Do not silently substitute generated raster art for the runtime vector logo or 3D model.
 
+Owner update: VACHI is the provisional preview display name under review; internal Pasho IDs and historical prototype names stay stable. Hair, ears, tail and clothing should use anchored overlapping motion, with reduced-motion and quiet modes. The higher-fidelity cinematic rig remains a target, not a completed asset.
+
 ## Release boundary
 
 Latest successful same-day IRNIC query for vahedchi.ir returned no entries; later rechecks and official trademark search were unavailable. Domain registration, trademark clearance, repository/public rename, production deployment and redirects are not complete. Do not claim legal exclusivity. Owner approval closes creative naming and concept exploration, not those external checks or release gates. Preserve historical DarsChin code and URLs until migration is reviewed. Continue on isolated draft PR #506, with exact-head quality and browser tests and separate production authorization.

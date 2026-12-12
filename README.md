@@ -1,4 +1,6 @@
-# DarsChin
+# DarsChin — transitioning to VAHEDCHI
+
+**Brand and license transition (draft):** VAHEDCHI is the approved future product identity. A proposed move from MIT to AGPL-3.0-only and repository rename are [under review](docs/VAHEDCHI_LICENSE_MIGRATION.md). The existing MIT license and repository name remain effective until verified migration.
 
 DarsChin is a Persian-first Iranian course-planning app, released under the [MIT License](LICENSE). The source is public; accounts, student data, credentials, backups, and every installation's server remain private. See the [self-hosting guide](docs/SELF_HOSTING_OPEN_SOURCE_FA.md).
 

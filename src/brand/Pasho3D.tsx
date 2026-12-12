@@ -1,3 +1,4 @@
+import { companionName } from './companion-name';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPashoSoftwareRenderer } from './pasho-software-renderer';
 import { createPashoRenderer } from './pasho-renderer';
@@ -48,12 +49,12 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback}: {mood:PashoMoo
   },[engine,mode,mood,paused,visit,cueKey,dock,yaw]);
   return <div className="pasho-model" data-renderer={mode}>
     <canvas ref={canvas} onPointerMove={event=>{const rect=event.currentTarget.getBoundingClientRect();gaze.current=clampGaze((event.clientX-rect.left)/Math.max(1,rect.width)*2-1,1-(event.clientY-rect.top)/Math.max(1,rect.height)*2);}} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:mode==='webgl'?'visible':'hidden'}}/>
-    <canvas ref={softwareCanvas} className="pasho-canvas" aria-hidden="true" style={{visibility:mode==='software'?'visible':'hidden'}}/>
+    <canvas ref={softwareCanvas} onPointerMove={event=>{const rect=event.currentTarget.getBoundingClientRect();gaze.current=clampGaze((event.clientX-rect.left)/Math.max(1,rect.width)*2-1,1-(event.clientY-rect.top)/Math.max(1,rect.height)*2);}} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:mode==='software'?'visible':'hidden'}}/>
     {!ready&&<div className="pasho-model-fallback">{fallback}</div>}
     {ready&&<div className="pasho-orbit">
-      <button type="button" onClick={()=>setYaw(y=>y-Math.PI/4)} aria-label="چرخاندن مدل پاشو به چپ">↶</button>
-      <button type="button" onClick={()=>setYaw(0.20)} aria-label="نمای روبه‌روی پاشو">•</button>
-      <button type="button" onClick={()=>setYaw(y=>y+Math.PI/4)} aria-label="چرخاندن مدل پاشو به راست">↷</button>
+      <button type="button" onClick={()=>setYaw(y=>y-Math.PI/4)} aria-label={"چرخاندن مدل "+companionName.fa+" به چپ"}>↶</button>
+      <button type="button" onClick={()=>setYaw(0.20)} aria-label={"نمای روبه‌روی "+companionName.fa}>•</button>
+      <button type="button" onClick={()=>setYaw(y=>y+Math.PI/4)} aria-label={"چرخاندن مدل "+companionName.fa+" به راست"}>↷</button>
     </div>}
   </div>;
 }

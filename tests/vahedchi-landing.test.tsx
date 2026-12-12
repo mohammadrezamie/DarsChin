@@ -14,7 +14,7 @@ describe('VAHEDCHI integrated landing',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiWelcome/></MemoryRouter>);
     expect(html).toContain('واحدچی');expect(html).toContain('VAHEDCHI');expect(html).toContain('بدون ثبت رسمی دانشگاه');
     expect(html).toContain('href="#schedule"');expect(html).toContain('href="#hero"');expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('پنهان کردن شخصیت');expect(html).toContain('توقف حرکت');
+    expect(html).toContain('واچی');expect(html).toContain('پنهان کردن شخصیت');expect(html).toContain('توقف حرکت');
   });
   it('keeps bounded low detail meshes and brand accessories',()=>{
     expect(buildMesh('sphere','low').length).toBeLessThan(buildMesh('sphere').length);

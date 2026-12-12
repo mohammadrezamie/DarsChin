@@ -26,7 +26,7 @@ describe('opt-in Pasho synthetic preview', () => {
     expect(html).toContain('Preview content');
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-live="polite"');
-    expect(html).toContain('پنهان کردن پاشو');
+    expect(html).toContain('پنهان کردن واچی');
     expect(html).toContain('توقف حرکت');
   });
 });

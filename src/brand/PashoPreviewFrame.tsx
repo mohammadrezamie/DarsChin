@@ -1,3 +1,4 @@
+import { companionName } from './companion-name';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { getPashoCue, getPashoJourneyCue, type PashoJourneyStage, type PashoHelpTopic, type PashoRoute } from './pasho-state';
 import './pasho-preview.css';
@@ -30,12 +31,12 @@ export function PashoPreviewFrame({ pathname, children }: { pathname: PashoRoute
   return <HelpContext.Provider value={onHelp}><PashoJourneyContext.Provider value={onJourney}>
     <div className={hidden ? 'pasho-preview pasho-preview--hidden' : 'pasho-preview'}>
       <div className="pasho-content">{children}</div>
-      <aside className="pasho-companion" data-dock={dock} data-paused={paused} aria-label="پاشو، همراه آزمایشی دانشجو">
+      <aside className="pasho-companion" data-dock={dock} data-paused={paused} aria-label={companionName.fa+"، همراه آزمایشی دانشجو"}>
         <div className="pasho-controls">
-          <strong>پاشو · نمونه آزمایشی</strong>
-          <button type="button" onClick={() => setHidden(v => !v)} aria-pressed={hidden}>{hidden ? 'نمایش پاشو' : 'پنهان کردن پاشو'}</button>
+          <strong>{companionName.fa} · نمونه آزمایشی</strong>
+          <button type="button" onClick={() => setHidden(v => !v)} aria-pressed={hidden}>{hidden ? 'نمایش '+companionName.fa : 'پنهان کردن '+companionName.fa}</button>
           {!hidden && <button type="button" onClick={() => setPaused(v => !v)} aria-pressed={paused}>{paused ? 'فعال‌کردن حرکت' : 'توقف حرکت'}</button>}
-          {!hidden && <label className="pasho-placement">جای پاشو<select value={placement} onChange={event=>{const value=event.currentTarget.value;if(value==='follow'||value==='start'||value==='end')setPlacement(value);}}><option value="follow">همراه من</option><option value="start">بالای صفحه</option><option value="end">پایین صفحه</option></select></label>}
+          {!hidden && <label className="pasho-placement">جای {companionName.fa}<select value={placement} onChange={event=>{const value=event.currentTarget.value;if(value==='follow'||value==='start'||value==='end')setPlacement(value);}}><option value="follow">همراه من</option><option value="start">بالای صفحه</option><option value="end">پایین صفحه</option></select></label>}
         </div>
         {!hidden && <>
           <div className="pasho-stage" data-mood={cue.mood} >

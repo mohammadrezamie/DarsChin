@@ -1,6 +1,7 @@
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, clampGaze, pashoActivity, type Gaze } from './pasho-life';
 import { walkCycle } from './pasho-motion';
+import { secondaryMotion, rotateAroundAnchor } from './pasho-secondary-motion';
 
 export type Vec3 = [number, number, number];
 export type MeshKind = 'sphere' | 'cone';
@@ -40,15 +41,17 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   const breath = reduced ? 0 : Math.sin(t*2.7)*0.025;
   const wave = activity === 'wave' ? (reduced ? 0.35 : 0.35+Math.sin(t*7)*0.20) : 0;
   const blink = activity==='rest' || (!reduced && t%5.3>5.05) ? 0.13 : 1;
-  const tailSwing = reduced ? 0 : Math.sin(t*2.1)*0.07;
+  const secondary=secondaryMotion(t,activity,reduced);
   const parts: Part[]=[];
   const add=(name:string,center:Vec3,scale:Vec3,color:Vec3,roll=0,mesh:MeshKind='sphere')=>parts.push({name,mesh,center:[center[0],center[1]+breath+gait.bob,center[2]],scale,roll,color});
+  const attached=(name:string,center:Vec3,scale:Vec3,color:Vec3,baseRoll:number,anchor:Vec3,angle:number,mesh:MeshKind='sphere')=>add(name,rotateAroundAnchor(center,anchor,angle),scale,color,baseRoll+angle,mesh);
   const limb=(name:string,a:Vec3,b:Vec3,r:number,color:Vec3)=>{
     const dx=b[0]-a[0],dy=b[1]-a[1];
     add(name,[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],[r,Math.hypot(dx,dy)/2+r,r],color,Math.atan2(-dx,dy));
   };
-  add('tail',[-0.74,-0.45,-0.37],[0.73,0.29,0.29],orange,0.65+tailSwing);
-  add('tail-tip',[-1.23,-0.81,-0.39],[0.30,0.24,0.24],cream,0.65+tailSwing);
+  const tailRoot:Vec3=[-0.18,-0.14,-0.37];
+  attached('tail',[-0.74,-0.45,-0.37],[0.73,0.29,0.29],orange,0.65,tailRoot,secondary.tail);
+  attached('tail-tip',[-1.23,-0.81,-0.39],[0.30,0.24,0.24],cream,0.65,tailRoot,secondary.tail);
   add('backpack',[0,-0.31,-0.42],[0.46,0.55,0.29],forest);
   add('backpack-pocket',[0,-0.47,-0.65],[0.33,0.23,0.15],forest);
   add('backpack-zip',[0,-0.27,-0.78],[0.25,0.025,0.018],orange);
@@ -65,7 +68,11 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   add('hoodie-cuff-right',[0.37,-0.74,0.12],[0.12,0.06,0.12],forest);
   add('hood',[0,0.09,-0.14],[0.51,0.28,0.34],lime);
   add('hoodie-badge',[0,-0.28,0.365],[0.11,0.10,0.03],ivory);
-  for(const s of [-1,1])add('drawstring'+s,[s*0.105,-0.14,0.355],[0.018,0.15,0.018],ivory,s*0.16);
+  for(const s of [-1,1]){
+    const anchor:Vec3=[s*.105,.01,.355],angle=secondary.cord+s*secondary.hair*.25;
+    attached('drawstring'+s,[s*.105,-.14,.355],[.018,.15,.018],ivory,s*.16,anchor,angle);
+    attached('drawstring-tip'+s,[s*.105,-.285,.355],[.025,.045,.025],orange,0,anchor,angle);
+  }
   add('pocket',[0,-0.54,0.33],[0.26,0.14,0.07],forest);
   for(const s of [-1,1]){
     add('strap'+s,[s*0.31,-0.21,0.29],[0.055,0.38,0.075],forest,-s*0.13);
@@ -99,18 +106,24 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
     add('laptop-badge',[0,-0.35,0.84],[0.055,0.055,0.015],lime);
   }
   add('head',[0,0.59,0.04],[0.69,0.57,0.48],orange);
-  for(let i=0;i<5;i++)add('forelock'+i,[-0.25+i*0.105,1.10+Math.sin(i*.65)*0.08,0.29],[0.13,0.22,0.12],orange,-0.46+i*0.11);
+  for(let i=0;i<5;i++){
+    const x=-.25+i*.105, y=1.10+Math.sin(i*.65)*.08, angle=secondary.hair*(.8+i*.1);
+    const anchor:Vec3=[x,y-.16,.29];
+    attached('forelock'+i,[x,y,.29],[.13,.22,.12],orange,-.46+i*.11,anchor,angle);
+    attached('hair-highlight'+i,[x+.025,y+.065,.377],[.047,.118,.028],[1,.55,.16],-.46+i*.11,anchor,angle);
+  }
   for(const s of [-1,1]){
-    add('ear'+s,[s*0.48,1.08,-0.01],[0.28,0.53,0.20],orange,-s*0.32,'cone');
-    add('inner-ear'+s,[s*0.49,1.10,0.12],[0.15,0.36,0.08],cream,-s*0.32,'cone');
+    const earAnchor:Vec3=[s*.43,.78,0], earAngle=s*secondary.ear;
+    attached('ear'+s,[s*.48,1.08,-.01],[.28,.53,.20],orange,-s*.32,earAnchor,earAngle,'cone');
+    attached('inner-ear'+s,[s*.49,1.10,.12],[.15,.36,.08],cream,-s*.32,earAnchor,earAngle,'cone');
     add('cheek'+s,[s*0.27,0.43,0.37],[0.38,0.28,0.23],cream,s*0.14);
     add('eye-white'+s,[s*0.24,0.66,0.452],[0.115,0.145*blink,0.075],ivory);
     add('eye'+s,[s*0.24+gx*0.022,0.66+gy*0.018,0.515],[0.074,0.11*blink,0.039],ink);
-    add('brow'+s,[s*0.24,0.84,0.42],[0.12,0.025,0.035],ink,s*0.13);
+    add('brow'+s,[s*0.24,0.84+secondary.brow*.15,0.42],[0.12,0.025,0.035],ink,s*(0.13+secondary.brow));
     add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.70+gy*0.018,0.55],[0.024,0.027*blink,0.015],ivory);
     add('headphone'+s,[s*0.67,0.62,0],[0.115,0.24,0.21],forest);
     add('headphone-cap'+s,[s*0.75,0.62,0],[0.065,0.16,0.15],lime);
-    add('blush'+s,[s*0.39,0.45,0.54],[0.07,0.035,0.016],[0.9,0.44,0.31]);
+    add('blush'+s,[s*0.39,0.45+secondary.cheek,0.54],[0.07,0.035,0.016],[0.9,0.44,0.31]);
   }
   // An actual segmented 3D headband, not a painted line.
   for(let i=0;i<=12;i++){

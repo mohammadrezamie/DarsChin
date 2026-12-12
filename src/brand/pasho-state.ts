@@ -1,3 +1,5 @@
+import { companionName } from './companion-name';
+
 export const pashoRoutes = ['/', '/help', '/demo', '/demo/student', '/demo/admin'] as const;
 export type PashoRoute = typeof pashoRoutes[number];
 export type PashoMood = 'welcome' | 'thinking' | 'idle' | 'guide' | 'review';
@@ -8,7 +10,7 @@ export function isPashoPreviewEnabled(staticPreview: unknown, enabled: unknown, 
   return staticPreview === 'true' && enabled === 'true' && (pashoRoutes as readonly string[]).includes(pathname);
 }
 const cues: Record<PashoRoute, PashoCue> = {
-  '/': { mood: 'welcome', message: 'سلام! من پاشوام. بیا ابزارهای برنامه‌ریزی دانشجویی رو با هم کشف کنیم.' },
+  '/': { mood: 'welcome', message: 'سلام! من '+companionName.fa+' هستم. بیا ابزارهای برنامه‌ریزی دانشجویی رو با هم کشف کنیم.' },
   '/help': { mood: 'thinking', message: 'یکی از بخش‌های راهنما رو باز کن تا کنارت باشم.' },
   '/demo': { mood: 'thinking', message: 'اینجا می‌تونیم برنامه‌ریزی رو با داده‌های نمونه تمرین کنیم.' },
   '/demo/student': { mood: 'thinking', message: 'بیا مسیر درس‌ها و برنامه رو در محیط آزمایشی مرور کنیم. این ثبت‌نام رسمی نیست.' },

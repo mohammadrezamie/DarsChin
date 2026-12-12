@@ -1,3 +1,4 @@
+import { companionName } from '../../brand/companion-name';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CalendarDays, GraduationCap, Layers, ShieldCheck, Sparkles } from 'lucide-react';
@@ -14,7 +15,7 @@ const actions = [
   { icon:Layers, label:'مدیریت کلاس‌ها', href:'#workspaces', tone:'navy' },
 ] as const;
 const scenes:Record<'welcome'|'thinking'|'guide', {label:string;message:string}>={
-  welcome:{label:'سلام',message:'بیا این ترم رو با هم بچینیم!'},
+  welcome:{label:'سلام',message:'سلام! من '+companionName.fa+' هستم. بیا این ترم رو با هم بچینیم!'},
   thinking:{label:'مطالعه',message:'درس‌ها و شرایطشون رو با هم بررسی کنیم.'},
   guide:{label:'راهنمایی',message:'برنامه هفتگی و پیشنهاد درس همین‌جاست.'},
 };
@@ -39,7 +40,7 @@ export function VahedchiWelcome(){
         <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} className="vc-glass vc-feature" data-tone={tone}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong></a>)}</div>
       </div>
       <div className="vc-character" data-paused={paused}>
-        <div className="vc-scene-title"><span><GraduationCap size={17} aria-hidden="true"/> رفیق دانشجویی تو</span><button type="button" className="vc-small" onClick={()=>setHidden(v=>!v)} aria-pressed={hidden}>{hidden?'نمایش شخصیت':'پنهان کردن شخصیت'}</button></div>
+        <div className="vc-scene-title"><span><GraduationCap size={17} aria-hidden="true"/> {companionName.fa} · رفیق دانشجویی تو</span><button type="button" className="vc-small" onClick={()=>setHidden(v=>!v)} aria-pressed={hidden}>{hidden?'نمایش شخصیت':'پنهان کردن شخصیت'}</button></div>
         {!hidden&&<>
           <div className="vc-platform" aria-hidden="true"/>
           <div className="vc-character-model">
