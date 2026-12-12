@@ -1,5 +1,6 @@
 import type { PashoMood } from './pasho-state';
-import { centeredGaze, clampGaze, pashoActivity, type Gaze } from './pasho-life';
+import { centeredGaze, clampGaze, type Gaze, type PashoActivity } from './pasho-life';
+import {activityTransition,blendVachiParts} from './vachi-performance';
 import { walkCycle } from './pasho-motion';
 import { vachiHeadRoll,articulateVachiHead } from './vachi-expression';
 import { secondaryMotion } from './pasho-secondary-motion';
@@ -36,9 +37,7 @@ export function buildMesh(kind: MeshKind, quality:'full'|'low'='full'): Float32A
   }
   return new Float32Array(values);
 }
-export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: Gaze = centeredGaze): Part[] {
-  const t = reduced || !Number.isFinite(time) ? 0 : Math.max(0, time);
-  const activity=pashoActivity(mood,t,reduced);
+function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze):Part[]{
   const [gx,gy]=reduced?centeredGaze:clampGaze(...gaze);
   const walking = activity==='arrival';
   const gait=walkCycle(t,reduced||!walking);
@@ -158,4 +157,13 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   }
   articulateVachiHead(parts,headStart,[0,.21+breath+gait.bob+cheer,.04],vachiHeadRoll(t,activity,[gx,gy],reduced));
   return parts;
+}
+
+/** Both renderers use the same deterministic, smoothly choreographed performance. */
+export function pashoPose(mood:PashoMood,time:number,reduced=false,gaze:Gaze=centeredGaze):Part[]{
+  const t=reduced||!Number.isFinite(time)?0:Math.max(0,time);
+  const transition=activityTransition(mood,t,reduced);
+  const current=rawPashoPose(transition.to,t,reduced,gaze);
+  if(transition.from===transition.to||transition.weight>=1)return current;
+  return blendVachiParts(rawPashoPose(transition.from,t,reduced,gaze),current,transition.weight);
 }

@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**VACHI choreographed performance:** [activity transitions and gaze](VACHI_CHOREOGRAPHED_PERFORMANCE.md).
+
 **VACHI smooth rendering:** [depth buffer and lighting milestone](VACHI_SMOOTH_RENDERING.md).
 
 **Signature visual finish:** [VAHEDCHI visual quality milestone](VAHEDCHI_SIGNATURE_FINISH.md) — current rebrand-first focus.

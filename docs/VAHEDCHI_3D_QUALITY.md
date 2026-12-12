@@ -27,3 +27,5 @@ Next: [constrained studio and expressive VACHI](VAHEDCHI_CONSTRAINED_STUDIO.md) 
 Next: [signature visual finish](VAHEDCHI_SIGNATURE_FINISH.md) refines hair silhouette, ear and headphone details, and integrates stage lighting into the landing visual language.
 
 Next: [smooth software rendering](VACHI_SMOOTH_RENDERING.md) replaces centroid ordering with per-pixel depth and smooth interpolated lighting.
+
+Next: [choreographed performance](VACHI_CHOREOGRAPHED_PERFORMANCE.md) adds eased activity transitions and local gaze filtering. The smooth-rendering baseline passed all four gates.

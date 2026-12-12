@@ -1,3 +1,4 @@
+import { smoothVachiGaze } from './vachi-performance';
 import { normalizeOrbit,orbitFromDrag } from './vachi-orbit';
 import { companionName } from './companion-name';
 import React, { useEffect, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
   const canvas=useRef<HTMLCanvasElement>(null);
   const softwareCanvas=useRef<HTMLCanvasElement>(null);
   const gaze=useRef<Gaze>(centeredGaze);
+  const renderedGaze=useRef<Gaze>(centeredGaze);
   const [mode,setMode]=useState<'webgl'|'software'|'fallback'>('fallback');
   const ready=mode!=='fallback';
   const yaw=useRef(.20);
@@ -40,12 +42,17 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     let frame=0, start=performance.now(), last=-Infinity, visible=true, running=false, cost=0;
     const phase=()=>playhead.current.elapsed+(running?Math.max(0,(performance.now()-start)/1000):0);
     const stop=()=>{if(running)playhead.current.elapsed=phase();running=false;cancelAnimationFrame(frame);frame=0;};
-    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',gaze.current,interactive);
+    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,interactive);
     const tick=(now:number)=>{
       frame=0;
       if(paused||preference.matches||!visible||document.hidden||mood==='idle'){stop();return;}
       const interval=Math.max(1000/(mode==='software'?12:30),cost*2.5);
-      if(now-last>=interval){const before=performance.now();engine.draw(mood,phase(),yaw.current,false,gaze.current,interactive);cost=.8*cost+.2*Math.min(500,performance.now()-before);last=now;}
+      if(now-last>=interval){
+        const dt=Number.isFinite(last)?Math.max(0,(now-last)/1000):1/30;
+        renderedGaze.current=smoothVachiGaze(renderedGaze.current,gaze.current,dt);
+        const before=performance.now();engine.draw(mood,phase(),yaw.current,false,renderedGaze.current,interactive);
+        cost=.8*cost+.2*Math.min(500,performance.now()-before);last=now;
+      }
       frame=requestAnimationFrame(tick);
     };
     const sync=()=>{stop();if(!visible||document.hidden)return;still();if(!paused&&!preference.matches&&mood!=='idle'){start=performance.now();last=-Infinity;running=true;frame=requestAnimationFrame(tick);}};
