@@ -4,7 +4,7 @@
 
 ## Attendance-day compactness (0–100)
 
-For the **same selected courses**, examine all groups with valid time data and `AVAILABLE/canSelect/isEligible` status. Select one primary group per course. Only combinations without overlapping class times or exactly matching exam times are accepted by the search. Obtain the fewest and most attendance days, `minDays` and `maxDays`, from the valid combinations.
+For the **same selected courses**, examine all groups with valid time data and `AVAILABLE/canSelect/isEligible` status. Select one primary group per course. The search excludes combinations with confirmed class or exam overlaps; an unverified exam time is not proof of separation. Obtain the fewest and most attendance days, `minDays` and `maxDays`, from the valid combinations.
 
 If `maxDays > minDays`:
 
@@ -40,9 +40,13 @@ Cover 0/50/100 against valid combination ranges; overlaps and missing times; few
 
 An exam date is not a valid comparison key if it has a three-digit day, is joined to another field, or has a month or day outside the basic range. For example, the planner does not truncate day 211 to 21 and reject a schedule on that basis. A malformed date does not mean there is no conflict; confirm the date against an authoritative source. This checks format and basic ranges, not calendar type or leap years. Valid exams on the same day still produce a warning, and a confirmed identical start time still blocks the schedule. Regression coverage exercises both the shared conflict engine and the real plan-save endpoint in a local test.
 
-## Local timestamp exam starts
+## Confirmed local exam windows
 
-The planner and plan-save API compare a clearly recorded same-day exam start across the standard timetable string and a local date/time joined by `T` (for example, `1405-10-21T09:00:00`). The time is a local clock value, not a calendar conversion. Zoned timestamps, nonzero seconds, invalid times, or extra qualifiers are not inferred to be an exact minute-level match. Same-day warnings remain available where the day itself is valid. The smart planner excludes confirmed clashes, and the server also rejects them before saving. A reversed or zero-length start/end range without a separate end date has no verified start; retain the valid day as a calendar reminder without creating a hard time conflict. The student calendar displays a valid announced same-day range. Its download includes the end only when both local clocks resolve to unique, chronological Tehran instants; it never invents a duration. This does not change the same-start rule for saving plans. The manual add-group dialog uses the same class and exam conflict checks: identical date-only entries warn about a shared day, not a confirmed clash, and equivalent Persian and Gregorian dates can match when both clocks are known.
+The planner and plan-save API compare verified exam windows on the same calendar day, including equivalent Jalali and Gregorian dates. The same start is a confirmed conflict. Different starts also conflict when the later start falls before the earlier announced end; a start at that end is adjacent, not overlapping. If the earlier end is missing, two different starts cannot confirm separation. Date-only entries and invalid or reversed intervals remain eligible for a same-day review, never a hard conflict by inference.
+
+The clock is local. For example, `1405-10-21T09:00:00` expresses a local start, while zoned timestamps, nonzero seconds, and extra qualifiers are not inferred to be verified minute-level times. A valid announced same-day range is displayed in the student calendar. A calendar download includes its end only when both clocks resolve to unique, chronological Tehran instants; it never invents a duration. The manual add-group dialog uses the same class and exam conflict checks.
+
+The proposed schedule's confirmation control describes unresolved timing in both proposed sections and retained groups, including any same-day exam review. A retained overlap is labeled as an exam-time conflict rather than asserting both exams start at the same time. Confirmation remains explicit, server-validated, and separate from official registration.
 
 ## Validating the group report
 
