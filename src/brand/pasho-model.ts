@@ -1,4 +1,5 @@
 import type { PashoMood } from './pasho-state';
+import { centeredGaze, clampGaze, pashoActivity, type Gaze } from './pasho-life';
 
 export type Vec3 = [number, number, number];
 export type MeshKind = 'sphere' | 'cone';
@@ -27,21 +28,24 @@ export function buildMesh(kind: MeshKind): Float32Array {
   }
   return new Float32Array(values);
 }
-export function pashoPose(mood: PashoMood, time: number, reduced = false): Part[] {
-  const t = reduced ? 0 : Math.max(0, time);
-  const walking = !reduced && t < 0.85;
+export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: Gaze = centeredGaze): Part[] {
+  const t = reduced || !Number.isFinite(time) ? 0 : Math.max(0, time);
+  const activity=pashoActivity(mood,t,reduced);
+  const [gx,gy]=reduced?centeredGaze:clampGaze(...gaze);
+  const walking = activity==='arrival';
   const walk = walking ? Math.sin(t*17)*0.12 : 0;
   const breath = reduced ? 0 : Math.sin(t*2.7)*0.025;
-  const wave = mood === 'welcome' ? (reduced ? 0.35 : 0.35+Math.sin(t*7)*0.20) : 0;
-  const blink = !reduced && t%5.3>5.05 ? 0.13 : 1;
+  const wave = activity === 'wave' ? (reduced ? 0.35 : 0.35+Math.sin(t*7)*0.20) : 0;
+  const blink = activity==='rest' || (!reduced && t%5.3>5.05) ? 0.13 : 1;
+  const tailSwing = reduced ? 0 : Math.sin(t*2.1)*0.07;
   const parts: Part[]=[];
   const add=(name:string,center:Vec3,scale:Vec3,color:Vec3,roll=0,mesh:MeshKind='sphere')=>parts.push({name,mesh,center:[center[0],center[1]+breath,center[2]],scale,roll,color});
   const limb=(name:string,a:Vec3,b:Vec3,r:number,color:Vec3)=>{
     const dx=b[0]-a[0],dy=b[1]-a[1];
     add(name,[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],[r,Math.hypot(dx,dy)/2+r,r],color,Math.atan2(-dx,dy));
   };
-  add('tail',[-0.60,-0.43,-0.38],[0.65,0.20,0.23],orange,0.53);
-  add('tail-tip',[-1.02,-0.65,-0.39],[0.23,0.17,0.19],cream,0.53);
+  add('tail',[-0.60,-0.43,-0.38],[0.65,0.20,0.23],orange,0.53+tailSwing);
+  add('tail-tip',[-1.02,-0.65,-0.39],[0.23,0.17,0.19],cream,0.53+tailSwing);
   add('backpack',[0,-0.31,-0.42],[0.45,0.53,0.25],orange);
   add('backpack-pocket',[0,-0.47,-0.59],[0.33,0.23,0.15],cream);
   for(const s of [-1,1]){
@@ -54,24 +58,33 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false): Part[
   for(const s of [-1,1]){
     add('strap'+s,[s*0.31,-0.21,0.29],[0.055,0.38,0.075],forest,-s*0.13);
   }
-  const left:Vec3=mood==='thinking'?[-0.29,0.24,0.36]:[-0.65,-0.65,0.13];
-  const right:Vec3=mood==='welcome'?[0.88,0.18+wave,0.10]:mood==='thinking'?[0.36,-0.43,0.46]:[0.63,-0.66,0.13];
+  const left:Vec3=activity==='study'?[-0.29,0.24,0.36]:activity==='laptop'?[-0.29,-0.46,0.61]:[-0.65,-0.65,0.13];
+  const right:Vec3=activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
   for(const [side,end] of [[-1,left],[1,right]] as const){
     const shoulder:Vec3=[side*0.43,-0.10,0.01];
     limb('sleeve'+side,shoulder,end,0.145,lime);
     add('paw'+side,end,[0.15,0.16,0.15],cream);
   }
-  if(mood==='thinking'){
+  if(activity==='study'){
     add('notebook',[0.18,-0.43,0.48],[0.29,0.20,0.065],ivory,0.12);
     add('notebook-spine',[-0.08,-0.43,0.50],[0.035,0.20,0.065],orange,0.12);
+  }
+  if(activity==='coffee'){
+    add('coffee-cup',[right[0],right[1]+0.12,right[2]+0.06],[0.12,0.17,0.12],ivory);
+    add('coffee-lid',[right[0],right[1]+0.25,right[2]+0.06],[0.13,0.035,0.13],forest);
+  }
+  if(activity==='laptop'){
+    add('laptop-base',[0,-0.57,0.63],[0.39,0.055,0.28],forest);
+    add('laptop-screen',[0,-0.35,0.79],[0.39,0.23,0.045],forest);
+    add('laptop-badge',[0,-0.35,0.84],[0.055,0.055,0.015],lime);
   }
   add('head',[0,0.59,0.04],[0.69,0.57,0.48],orange);
   for(const s of [-1,1]){
     add('ear'+s,[s*0.48,1.08,-0.01],[0.28,0.53,0.20],orange,-s*0.32,'cone');
     add('inner-ear'+s,[s*0.49,1.10,0.12],[0.15,0.36,0.08],cream,-s*0.32,'cone');
     add('cheek'+s,[s*0.27,0.43,0.37],[0.38,0.28,0.23],cream,s*0.14);
-    add('eye'+s,[s*0.24,0.66,0.475],[0.083,0.115*blink,0.047],ink);
-    add('eye-glint'+s,[s*0.24-0.022,0.70,0.515],[0.024,0.027*blink,0.015],ivory);
+    add('eye'+s,[s*0.24+gx*0.022,0.66+gy*0.018,0.475],[0.083,0.115*blink,0.047],ink);
+    add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.70+gy*0.018,0.515],[0.024,0.027*blink,0.015],ivory);
     add('headphone'+s,[s*0.67,0.62,0],[0.115,0.24,0.21],forest);
     add('headphone-cap'+s,[s*0.75,0.62,0],[0.065,0.16,0.15],lime);
     add('blush'+s,[s*0.39,0.45,0.54],[0.07,0.035,0.016],[0.9,0.44,0.31]);

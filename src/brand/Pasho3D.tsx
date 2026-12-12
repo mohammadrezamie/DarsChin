@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPashoRenderer } from './pasho-renderer';
 import type { PashoMood } from './pasho-state';
+import { centeredGaze, clampGaze, type Gaze } from './pasho-life';
 
 export function Pasho3D({mood,paused,visit,fallback}: {mood:PashoMood;paused:boolean;visit:number;fallback:React.ReactNode}) {
   const canvas=useRef<HTMLCanvasElement>(null);
+  const gaze=useRef<Gaze>(centeredGaze);
   const [ready,setReady]=useState(false);
   const [yaw,setYaw]=useState(0.20);
   const [generation,setGeneration]=useState(0);
@@ -27,7 +29,7 @@ export function Pasho3D({mood,paused,visit,fallback}: {mood:PashoMood;paused:boo
     const tick=(now:number)=>{
       frame=0;
       if(paused||preference.matches||!visible||document.hidden)return;
-      if(now-last>=1000/30){engine.draw(mood,(now-start)/1000,yaw,false);last=now;}
+      if(now-last>=1000/30){engine.draw(mood,(now-start)/1000,yaw,false,gaze.current);last=now;}
       frame=requestAnimationFrame(tick);
     };
     const sync=()=>{stop();if(!visible||document.hidden)return;still();if(!paused&&!preference.matches){start=performance.now();last=-Infinity;frame=requestAnimationFrame(tick);}};
@@ -39,7 +41,7 @@ export function Pasho3D({mood,paused,visit,fallback}: {mood:PashoMood;paused:boo
     return()=>{stop();observer?.disconnect();resize?.disconnect();preference.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
   },[engine,mood,paused,visit,yaw]);
   return <div className="pasho-model" data-renderer={ready?'webgl':'fallback'}>
-    <canvas ref={canvas} className="pasho-canvas" aria-hidden="true" style={{visibility:ready?'visible':'hidden'}}/>
+    <canvas ref={canvas} onPointerMove={event=>{const rect=event.currentTarget.getBoundingClientRect();gaze.current=clampGaze((event.clientX-rect.left)/Math.max(1,rect.width)*2-1,1-(event.clientY-rect.top)/Math.max(1,rect.height)*2);}} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:ready?'visible':'hidden'}}/>
     {!ready&&<div className="pasho-model-fallback">{fallback}</div>}
     {ready&&<div className="pasho-orbit">
       <button type="button" onClick={()=>setYaw(y=>y-Math.PI/4)} aria-label="چرخاندن مدل پاشو به چپ">↶</button>

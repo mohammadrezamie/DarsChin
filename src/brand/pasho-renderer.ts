@@ -1,5 +1,6 @@
 import { buildMesh, pashoPose, type MeshKind } from './pasho-model';
 import type { PashoMood } from './pasho-state';
+import { centeredGaze, type Gaze } from './pasho-life';
 
 const vertexSource = `
 attribute vec3 aPosition; attribute vec3 aNormal;
@@ -52,7 +53,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);meshes[kind]={buffer,count:data.length/6};
     }
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
-    function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean){
+    function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze){
       const w=Math.min(480,Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,2))));
       const h=Math.min(480,Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio||1,2))));
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -60,7 +61,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);
       gl!.uniform1f(uniforms.uTravel,reduced?0:Math.min(0, time-0.65)*0.25);
       let active:MeshKind|undefined;
-      for(const part of pashoPose(mood,time,reduced)){
+      for(const part of pashoPose(mood,time,reduced,gaze)){
         if(active!==part.mesh){
           active=part.mesh;gl!.bindBuffer(gl!.ARRAY_BUFFER,meshes[active].buffer);
           gl!.enableVertexAttribArray(pos);gl!.vertexAttribPointer(pos,3,gl!.FLOAT,false,24,0);

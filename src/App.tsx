@@ -123,7 +123,7 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   return (
     <div dir="rtl" className="darschin-app-shell flex min-h-dvh flex-col">
       <a href="#darschin-page-content" className="darschin-skip-link">رفتن به محتوای اصلی</a>
-      {isPashoPreviewEnabled(import.meta.env.VITE_STATIC_PREVIEW, import.meta.env.VITE_TERMPA_COMPANION_PREVIEW, pathname)
+      {isPashoPreviewEnabled(import.meta.env.VITE_STATIC_PREVIEW, import.meta.env.VITE_PASHO_COMPANION_PREVIEW ?? import.meta.env.VITE_TERMPA_COMPANION_PREVIEW, pathname)
         ? <PashoPreviewFrame pathname={pathname}>{routeContent}</PashoPreviewFrame>
         : routeContent}
       <SiteFooter withMobileDock={location.pathname === '/dashboard' || location.pathname === '/demo/student'} />
