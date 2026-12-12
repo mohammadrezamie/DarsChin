@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completedRegistrationCourseIds, parseStoredRegistrationTokens, pruneRegistrationTokens, registrationProgressToken } from '../src/domain/registration-progress';
+import { completedRegistrationCourseIds, parseStoredRegistrationTokens, pruneRegistrationTokens, reconcileRegistrationTokens, registrationProgressToken } from '../src/domain/registration-progress';
 import type { RegistrationStep } from '../src/domain/registration-queue';
 
 function step(courseId: string, offeringId: string, groupCode = '01', copyCode = '400100'): RegistrationStep {
@@ -45,6 +45,30 @@ describe('exact-offering manual registration progress', () => {
     expect(completedRegistrationCourseIds([original], afterSwitch).size).toBe(0);
     // A removed course is pruned too after loading the authoritative chart.
     expect(pruneRegistrationTokens([], first)).toEqual([]);
+  });
+
+  it('keeps unresolved selected marks out of the visible count until the exact row returns', () => {
+    const unresolved = step('signals', 'off-signals', '08', '420001');
+    const known = step('math', 'off-math');
+    const tokens = [unresolved, known].map(registrationProgressToken);
+    const chosen = new Set(['signals', 'math']);
+    const retained = reconcileRegistrationTokens([known], tokens, new Set(['off-signals']), chosen);
+    expect(retained).toEqual(tokens);
+    expect([...completedRegistrationCourseIds([known], retained)]).toEqual(['math']);
+    expect([...completedRegistrationCourseIds([known, unresolved], retained)]).toEqual(['math', 'signals']);
+  });
+
+  it('does not use an unrelated report gap to preserve removed courses, replacements or changed codes', () => {
+    const unresolved = step('signals', 'off-signals');
+    const removed = step('math', 'off-math');
+    const formerCode = step('lab', 'off-lab', '09', 'old');
+    const tokens = [unresolved, removed, formerCode].map(registrationProgressToken);
+    const verified = [{ ...formerCode, copyCode: 'new' }];
+    const result = reconcileRegistrationTokens(verified, tokens, new Set(['off-signals']), new Set(['signals', 'lab']));
+    expect(result).toEqual([registrationProgressToken(unresolved)]);
+    expect(completedRegistrationCourseIds([removed, formerCode], result).size).toBe(0);
+    expect(reconcileRegistrationTokens(verified, result, new Set(['off-signals']), new Set(['lab']))).toEqual([]);
+    expect(reconcileRegistrationTokens(verified, result, new Set(), new Set(['signals', 'lab']))).toEqual([]);
   });
 
   it('preserves valid marks when only priority order changes, not group identity', () => {
