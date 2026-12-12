@@ -60,8 +60,14 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     const byId=new Map(evaluations.map(row=>[row.offeringId,row]));
     if(selectedOfferingIds.some(id=>!byId.has(id)))return null; // An incomplete saved plan is not safe to preview.
     const selectable=new Set(evaluations.filter(row=>row.overallStatus==='AVAILABLE'&&row.canSelect&&row.isEligible).map(row=>row.courseId));
-    if(!evaluations.some(row=>chosen.has(row.courseId)&&!selectable.has(row.courseId)&&row.overallStatus==='BLOCKED_COREQUISITE'
-      &&row.missingCorequisites?.some(dependency=>chosen.has(dependency.id)&&dependency.id!==row.courseId)))return null;
+    if(!evaluations.some(row=>{
+      if(!chosen.has(row.courseId)||selectable.has(row.courseId))return false;
+      // The server can permit a reported prerequisite concurrently with a
+      // confirmed failed attempt. Never infer that exception from client text.
+      const dependencies=row.overallStatus==='BLOCKED_COREQUISITE' ? row.missingCorequisites
+        : row.overallStatus==='BLOCKED_PREREQUISITE' ? row.missingPrerequisites : [];
+      return dependencies?.some(dependency=>chosen.has(dependency.id)&&dependency.id!==row.courseId);
+    }))return null;
     // The suggestion replaces chosen courses and retains known saved groups outside the wishlist.
     return [...new Set([...chosenCourseIds,...selectedOfferingIds.filter(id=>!chosen.has(byId.get(id)!.courseId))])];
   },[onPreview,chosenCourseIds,selectedOfferingIds,evaluations]);
@@ -165,8 +171,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
       className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full dc-primary-action px-4 text-xs font-bold disabled:opacity-50">
       <CalendarDays className="h-4 w-4"/> پیشنهاد برنامه‌ها
     </button>
-    {checking&&<p role="status" className="mt-2 text-xs">در حال بررسی هم‌نیازهای همین ترکیب؛ برنامهٔ ذخیره‌شده تغییر نمی‌کند.</p>}
-    {currentGeneration?.kind==='failed'&&<p role="alert" className="mt-2 text-xs text-amber-900 dark:text-amber-200">بررسی هم‌نیازها انجام نشد. دوباره پیشنهاد برنامه‌ها را بزن؛ هیچ گروهی ذخیره نشده است.</p>}
+    {checking&&<p role="status" className="mt-2 text-xs">در حال بررسی شرایط آموزشی این ترکیب؛ برنامهٔ ذخیره‌شده تغییر نمی‌کند.</p>}
+    {currentGeneration?.kind==='failed'&&<p role="alert" className="mt-2 text-xs text-amber-900 dark:text-amber-200">بررسی شرایط آموزشی انجام نشد. دوباره پیشنهاد برنامه‌ها را بزن؛ هیچ گروهی ذخیره نشده است.</p>}
     {results&&<div className="mt-3 space-y-2" aria-live="polite">
       {previewRows&&results.options.length>0&&<p className="text-xs leading-5 text-slate-700 dark:text-slate-200">هم‌نیازها برای همین فهرست بررسی شده‌اند. فقط تأیید ترکیب، گروه‌ها را با بررسی سرور ذخیره می‌کند.</p>}
       {(results.missingCourseIds.length > 0 || results.unverifiedTimeCourseIds.length > 0) && (
