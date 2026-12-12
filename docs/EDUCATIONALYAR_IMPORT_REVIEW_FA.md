@@ -39,6 +39,17 @@
 - The checkpoint listed tests in `tests/sync-review-staging.test.ts`, `tests/import-staging-security.test.ts`, `tests/sync-reconciliation.test.ts` and `tests/legacy-review-migration.test.ts`. The presence of tests was not proof they had passed.
 - Incomplete syncs that never receive their final chunk lacked timed automatic cleanup. Multi-instance deployment required a separate transactional database.
 
+## Current sync timetable boundary
+
+The current sync reconciliation can represent exactly one weekly meeting per
+offering. A nonempty original schedule cell must identify one complete weekday
+and one valid forward time range; it takes precedence over extension-generated
+weekday and time hints. More than one weekday or time range, and malformed or
+incomplete original text, fail the entire finalization without staging a partial
+offering. If the original cell is absent, exact structured weekday, start, and
+end fields may be used. This does not certify the source as official, add
+multi-session support, alter existing offerings, or change authorization.
+
 ## Historical implementation status
 
 | Flow | Evidence at this checkpoint |

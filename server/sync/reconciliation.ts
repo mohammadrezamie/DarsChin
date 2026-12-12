@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type { Course, CourseOffering } from '../../src/types';
 import { normalizeCode, normalizePersianText } from '../../src/domain/import-validator';
+import { clockMinutes, normalizedClassDay } from '../../src/domain/plan-conflicts';
 
 export interface SyncReconciliationResult {
   ok: boolean;
@@ -11,16 +12,6 @@ export interface SyncReconciliationResult {
 }
 
 type UnknownRecord = Record<string, unknown>;
-
-const WEEKDAYS = [
-  'چهارشنبه',
-  'پنجشنبه',
-  'یکشنبه',
-  'دوشنبه',
-  'سه شنبه',
-  'جمعه',
-  'شنبه',
-];
 
 function objectValue(value: unknown): UnknownRecord | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -38,45 +29,42 @@ function latinDigits(value: string): string {
     .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
 }
 
-function normalizeDay(value: string): string {
-  const normalized = normalizePersianText(value).replace(/[‌\u200c]/g, '').replace(/\s+/g, '');
-  return WEEKDAYS.find((day) => normalized.includes(normalizePersianText(day).replace(/[‌\u200c]/g, '').replace(/\s+/g, ''))) ?? '';
-}
-
-function validTime(value: string): boolean {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
-  if (!match) return false;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
-}
-
-function timeMinutes(value: string): number {
-  const [hours, minutes] = value.split(':').map(Number);
-  return hours * 60 + minutes;
-}
+const clockToken = String.raw`(?<!\d)\d{1,2}:\d{2}(?!\d)`;
+const clockRange = new RegExp(`(${clockToken})\\s*(?:[-–—]|تا)\\s*(${clockToken})`);
+const weekdayTokens = /(?<![\p{L}\p{M}])(?:چهار\s*شنبه|پنج\s*شنبه|یک\s*شنبه|دو\s*شنبه|سه\s*شنبه|جمعه|شنبه)(?![\p{L}\p{M}])/gu;
 
 function parseSchedule(record: UnknownRecord, courseClass: UnknownRecord): {
   day: string;
   startTime: string;
   endTime: string;
-} {
-  const schedule = textValue(courseClass.schedule ?? record.schedule);
-  const daySource = textValue(courseClass.parsedScheduleDay ?? record.parsedScheduleDay) || schedule;
-  const day = normalizeDay(daySource);
-  const startCandidate = textValue(courseClass.parsedScheduleStart ?? record.parsedScheduleStart);
-  const endCandidate = textValue(courseClass.parsedScheduleEnd ?? record.parsedScheduleEnd);
-  const normalizedSchedule = latinDigits(schedule);
-  const range = /(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/.exec(normalizedSchedule);
-  const startTime = latinDigits(startCandidate) || range?.[1] || '';
-  const endTime = latinDigits(endCandidate) || range?.[2] || '';
+} | null {
+  const schedule = normalizePersianText(textValue(courseClass.schedule ?? record.schedule));
+  let day: ReturnType<typeof normalizedClassDay>;
+  let startTime: string;
+  let endTime: string;
 
-  if (!day || !validTime(startTime) || !validTime(endTime) || timeMinutes(startTime) >= timeMinutes(endTime)) {
-    return { day: '', startTime: '', endTime: '' };
+  if (schedule) {
+    // Older extensions can emit the first weekday as a hint even when the
+    // raw cell has multiple meetings. Never let a hint hide original data.
+    const days = [...schedule.matchAll(weekdayTokens)];
+    const original = latinDigits(schedule);
+    const clocks = [...original.matchAll(new RegExp(clockToken, 'g'))];
+    const range = clockRange.exec(original);
+    if (days.length !== 1 || clocks.length !== 2 || !range) return null;
+    day = normalizedClassDay(days[0][0]);
+    [, startTime, endTime] = range;
+  } else {
+    day = normalizedClassDay(normalizePersianText(textValue(courseClass.parsedScheduleDay ?? record.parsedScheduleDay)));
+    startTime = latinDigits(textValue(courseClass.parsedScheduleStart ?? record.parsedScheduleStart));
+    endTime = latinDigits(textValue(courseClass.parsedScheduleEnd ?? record.parsedScheduleEnd));
   }
 
+  const start = clockMinutes(startTime);
+  const end = clockMinutes(endTime);
+  if (!day || start === null || end === null || start >= end) return null;
   return {
-    day,
+    // Preserve the serialized Tuesday spelling used by existing composite IDs.
+    day: day === 'سه‌شنبه' ? 'سه شنبه' : day,
     startTime: startTime.padStart(5, '0'),
     endTime: endTime.padStart(5, '0'),
   };
@@ -138,8 +126,8 @@ function normalizedRecord(
   if (!courseCode && !courseName) return { error: 'کد و نام درس هر دو خالی‌اند.' };
   if (!groupCode) return { error: `گروه درس «${courseName || courseCode}» مشخص نیست.` };
   if (!instructor) return { error: `استاد درس «${courseName || courseCode}» مشخص نیست.` };
-  if (!schedule.day || !schedule.startTime || !schedule.endTime) {
-    return { error: `زمان‌بندی درس «${courseName || courseCode}» قابل تشخیص نیست؛ رکورد بدون زمان معتبر وارد نشد.` };
+  if (!schedule) {
+    return { error: `زمان‌بندی درس «${courseName || courseCode}» باید یک جلسه با روز و بازهٔ معتبر باشد؛ رکورد وارد نشد.` };
   }
   if (capacity === undefined || capacity <= 0) {
     return { error: `ظرفیت معتبر برای درس «${courseName || courseCode}» موجود نیست.` };

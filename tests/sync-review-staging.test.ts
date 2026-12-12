@@ -146,13 +146,19 @@ describe('student extension sync has a no-autopublish boundary', () => {
     expect(state.body.data.lastSyncStatus).toBe('AWAITING_REVIEW');
   });
 
-  it('rejects malformed source records without publishing anything', async () => {
+  it.each([
+    'NOT-A-REAL-CLASS-TIME',
+    'شنبه 08:00 - 10:00 و دوشنبه 08:00 - 10:00',
+  ])('rejects malformed or multi-session source records without publishing anything: %s', async (schedule) => {
     const jobId = await startJob();
     const beforeIds = db.courseOfferings.map(item => item.id);
-    const completed = await finalChunk(jobId, [{
-      ...validRecord(),
-      courseClass: { ...validRecord().courseClass, schedule: 'NOT-A-REAL-CLASS-TIME' },
-    }]);
+    const original = validRecord();
+    const source = {
+      ...original,
+      courseClass: { ...original.courseClass, schedule,
+        parsedScheduleDay: 'شنبه', parsedScheduleStart: '08:00', parsedScheduleEnd: '10:00' },
+    };
+    const completed = await finalChunk(jobId, [source]);
     expect(completed.status).toBe(422);
     expect(completed.body.data.jobStatus).toBe('FAILED');
     expect(db.courseOfferings.map(item => item.id)).toEqual(beforeIds);
