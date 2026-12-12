@@ -77,6 +77,8 @@ interface SchedulePlannerProps {
   onClearSchedule: () => void;
   hidePriorityTab?: boolean;
   planBusy?: boolean;
+  analysisRefreshing?: boolean;
+  isDemo?: boolean;
 }
 
 export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
@@ -93,6 +95,8 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   academicLimits,
   hidePriorityTab = false,
   planBusy = false,
+  analysisRefreshing = false,
+  isDemo = false,
   plannerView,
   onPlannerViewChange,
 }) => {
@@ -401,11 +405,15 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
   return (
     <div className="space-y-5" id="schedule-planner-container">
-      {/* Print Only Header */}
-      <div className="hidden print:block mb-6 text-center border-b pb-4">
-        <h1 className="text-2xl font-black text-slate-900 mb-1">سامانه تصمیم‌یار انتخاب واحد درس‌چین</h1>
-        <h2 className="text-sm font-bold text-slate-700">برنامه کلاسی، اولویت‌بندی دروس و تقویم امتحانات</h2>
-      </div>
+      <header className="mb-6 hidden border-b pb-4 text-center text-black print:block">
+        <h1 className="mb-1 text-2xl font-black">سامانه تصمیم‌یار انتخاب واحد درس‌چین</h1>
+        <h2 className="text-base font-bold">{printViewLabel}</h2>
+        <p className="mt-1 text-xs">این برگه برای برنامه‌ریزی است؛ رسید ثبت‌نام در سامانهٔ معیار نیست.</p>
+        {isDemo && <p className="mt-1 text-xs font-bold">داده‌های این نسخه نمونه‌اند و به ثبت‌نام واقعی مربوط نیستند.</p>}
+        {analysisRefreshing && <p className="mt-1 text-xs font-bold">
+          تحلیل برنامه در حال به‌روزرسانی است؛ این برگه اطلاعات فعلاً قابل مشاهده را نشان می‌دهد.
+        </p>}
+      </header>
 
       {/* Top Academic Status & Capacity Hub */}
       <div className="p-5 sm:p-6 bg-liquid-glass rounded-3xl shadow-xs space-y-4">
@@ -605,7 +613,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
       {/* Global Conflicts Warning Banner */}
       {totalConflictsCount > 0 && (
-        <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl text-rose-900 dark:text-rose-200 space-y-2 shadow-xs print:hidden animate-in fade-in">
+        <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl text-rose-900 dark:text-rose-200 space-y-2 shadow-xs dc-schedule-print-warning animate-in fade-in">
           <div className="flex items-center gap-2 font-bold text-xs">
             <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
             <span>هشدار تداخلات آموزشی در برنامه انتخابی:</span>
@@ -626,7 +634,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
       )}
 
       {examTimeReview.length > 0 && (
-        <section aria-label="بررسی زمان امتحان" className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 print:hidden">
+        <section aria-label="بررسی زمان امتحان" className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 dc-schedule-print-warning">
           <h3 className="text-xs font-bold">ساعت امتحان‌های هم‌روز رو بررسی کن</h3>
           <ul className="list-disc space-y-1 pr-6 text-xs">
             {examTimeReview.map((exam, index) => <li key={index}>
@@ -993,7 +1001,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
         <div ref={timetableView} className="space-y-4" onBlurCapture={event => {
           if (event.relatedTarget) focusedLastRemoval.current = null;
         }}>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 print:hidden">
             <h3 className="text-lg font-black text-slate-900 dark:text-white">جدول پیوسته هفتگی</h3>
             <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
               ساعت کلاس‌ها دقیقه‌ای و آزاد است. در موبایل روز موردنظر را انتخاب کن؛ در نمایشگر بزرگ همهٔ روزهای هفته را یک‌جا می‌بینی.

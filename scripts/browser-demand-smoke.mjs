@@ -2907,6 +2907,12 @@ try{
     assert.equal(await removeRemaining.isDisabled(),true,'Retained groups cannot be removed while their confirmed analysis is pending.');
     assert.equal(await clearTimetable.isDisabled(),true,'The reset dialog cannot open while the confirmed plan is refreshing.');
     assert.equal(await printTimetable.isEnabled(),true,'Printing retained groups remains available.');
+    await timetablePage.emulateMedia({media:'print'});
+    try {
+      const printNotice=timetablePage.locator('#schedule-planner-container').getByText(/تحلیل برنامه در حال به‌روزرسانی است؛ این برگه/);
+      assert(await printNotice.isVisible(),'A printout made during refresh identifies the incomplete readback.');
+      assert.equal(await timetablePage.getByText('داده‌های این نسخه نمونه‌اند و به ثبت‌نام واقعی مربوط نیستند.',{exact:true}).count(),0);
+    } finally {await timetablePage.emulateMedia({media:'screen'});}
     assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,remainingPlan);
   } finally {releaseTimetableAnalysis();}
   await timetableFailure.waitFor();
