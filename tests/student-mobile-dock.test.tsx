@@ -36,16 +36,16 @@ describe('real student mobile workspace dock', () => {
 
   it('keeps the secondary sheet accessible with scroll lock, Escape and keyboard focus wrapping', () => {
     const s = source('src/components/StudentMobileDock.tsx');
-    expect(s).toContain('role="dialog"');
-    expect(s).toContain('aria-modal="true"');
-    expect(s).toContain("document.body.style.overflow = 'hidden'");
-    expect(s).toContain("event.key === 'Escape'");
-    expect(s).toContain("event.key !== 'Tab'");
-    expect(s).toContain('event.shiftKey');
-    expect(s).toContain('event.preventDefault()');
+    const modal=source('src/utils/use-responsive-workspace-dialog.ts');
+    expect(s).toContain('<dialog ref={menu.dialogRef}');
+    expect(s).toContain('aria-controls="student-mobile-navigation"');
+    expect(modal).toContain('dialog.showModal()');
+    expect(modal).toContain("document.body.style.overflow = 'hidden'");
+    expect(modal).toContain('onCancel');
+    expect(modal).toContain('event.shiftKey');
+    expect(modal).toContain('triggerRef.current?.focus');
     expect(s).toContain('disabled={disabled}');
     expect(s).toContain("item.id === 'demand' && !demandAvailable");
-    expect(s).toContain('previousFocusRef.current.focus({ preventScroll: true })');
   });
 
   it('does not scroll the entire document when moving the selected tab', () => {

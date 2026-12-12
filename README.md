@@ -14,7 +14,7 @@ The frontend uses React, TypeScript, and Vite. The API uses Node.js and Express;
 
 ## Frontend demo
 
-The [frontend demo](https://dars-chin.vercel.app) depends on preview availability. The initial prototype uses synthetic examples for undergraduate Electrical Engineering at Islamic Azad University's Science and Research Branch. Demo records, accounts, instructors, seat counts, and eligibility results are not official.
+The [frontend demo](https://dars-chin.vercel.app) depends on preview availability. It is not a real authentication origin; use synthetic student data only. The dedicated frontend-only build is described in [public authentication readiness](docs/PUBLIC_AUTH_ORIGIN_READINESS.md). The initial prototype uses synthetic examples for undergraduate Electrical Engineering at Islamic Azad University's Science and Research Branch. Demo records, accounts, instructors, seat counts, and eligibility results are not official.
 
 - [Sample planner](https://dars-chin.vercel.app/demo): try an interactive course plan.
 - [Student workspace](https://dars-chin.vercel.app/demo/student): work with synthetic data.

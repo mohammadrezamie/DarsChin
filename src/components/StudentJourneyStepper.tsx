@@ -35,9 +35,11 @@ export const StudentJourneyStepper: React.FC<Props> = ({
   headingRef, onOpenProfile, onStep, reviewingWeek = false, canReviewConfirmedWeek = false, onReviewWeek,
 }) => {
   // Persisted step 3 is a legacy alias of course selection (step 4).
-  step=step===3?4:step;
   const visibleSteps=[0,1,2,4,5,6];
+  // Render safely even when a stale or malformed client value is supplied.
+  step=step===3?4:visibleSteps.includes(step)?step:0;
   const position=visibleSteps.indexOf(step);
+  const compactLabels=['پرونده','سوابق','شرایط','درس‌ها','استاد','صف ثبت'];
   const current = reviewingWeek ? {
     title: 'مرور جدول هفتگی',
     description: step === 6 ? 'ساعت کلاس‌ها و امتحان‌ها را بدون تغییر صف ثبت بررسی کن.'
@@ -47,33 +49,37 @@ export const StudentJourneyStepper: React.FC<Props> = ({
   return (
     <section aria-label="مسیر گام‌به‌گام آماده‌سازی انتخاب واحد" dir="rtl"
       className="dc-stepper dc-workspace-hero overflow-hidden rounded-[1.35rem] border border-emerald-200 bg-white p-3.5 shadow-sm dark:border-emerald-950 dark:bg-slate-900 sm:p-5">
-      <div className="flex min-w-0 items-center justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
             راهنمای انتخاب واحد · مرحلهٔ {(position + 1).toLocaleString('fa-IR')} از ۶
           </p>
-          <h2 ref={headingRef} tabIndex={-1} className="mt-1 flex items-center gap-1.5 text-base font-extrabold text-slate-950 dark:text-white sm:text-lg">
+          <h2 ref={headingRef} tabIndex={-1} className="dc-display-title mt-1 flex items-center gap-2 text-lg font-extrabold text-slate-950 dark:text-white sm:text-xl">
             <GraduationCap aria-hidden="true" className="h-5 w-5 shrink-0 text-teal-800 dark:text-teal-200" /> {current.title}
           </h2>
           <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">{current.description}</p>
         </div>
-        <span className="shrink-0 rounded-xl bg-emerald-50 px-2.5 py-2 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-          {Math.round((position / 5) * 100).toLocaleString('fa-IR')}٪
-        </span>
+
       </div>
-      <div className="mt-3 grid grid-cols-6 gap-1.5" aria-label="پیشرفت مراحل">
-        {visibleSteps.map((index, ordinal) => {const item=STUDENT_JOURNEY_STEPS[index];return (
-          <button key={item.title} type="button" disabled={blocked || index > step}
-            onClick={event => reviewingWeek && index === step ? onReviewWeek?.(false, event.detail === 0) : onStep(index, event.detail === 0)} title={item.title}
-            aria-label={'مرحلهٔ ' + (ordinal + 1).toLocaleString('fa-IR') + ': ' + item.title}
-            aria-current={index === step ? 'step' : undefined}
-            className="flex min-h-7 min-w-0 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-emerald-600">
-            <span aria-hidden="true" className={'h-4 w-full rounded-lg transition-colors motion-reduce:transition-none ' +
-              (index <= step ? 'bg-emerald-700 dark:bg-emerald-400' : 'bg-slate-200 opacity-70 dark:bg-slate-700')}/>
-            <span className="sr-only">{item.title}</span>
-          </button>
-        );})}
-      </div>
+      <ol className="dc-journey-grid mt-3 grid gap-1.5 sm:gap-2" aria-label="پیشرفت مراحل">
+        {visibleSteps.map((index, ordinal) => {
+          const item=STUDENT_JOURNEY_STEPS[index];
+          const state=index===step?'current':index<step?'previous':'upcoming';
+          return <li key={index} className="min-w-0">
+            <button type="button" disabled={blocked || index > step}
+              onClick={event => reviewingWeek && index === step ? onReviewWeek?.(false, event.detail === 0) : onStep(index, event.detail === 0)} title={item.title}
+              aria-label={'مرحلهٔ ' + (ordinal + 1).toLocaleString('fa-IR') + ': ' + item.title}
+              aria-current={index === step ? 'step' : undefined} data-journey-state={state}
+              className={'dc-journey-tile flex min-h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2 text-[11px] font-bold leading-5 focus-visible:ring-2 focus-visible:ring-emerald-600 sm:flex-col '+(
+                state==='current'?'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-400 dark:text-slate-950':
+                state==='previous'?'border-teal-200 bg-teal-50 text-teal-900 dark:border-teal-900 dark:bg-teal-950/50 dark:text-teal-200':
+                'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300')}>
+              <span aria-hidden="true" className="text-xs tabular-nums">{(ordinal+1).toLocaleString('fa-IR')}</span>
+              <span aria-hidden="true" className="break-words text-center">{compactLabels[ordinal]}</span>
+            </button>
+          </li>;
+        })}
+      </ol>
       {step === 0 && <p className="mt-3 rounded-xl bg-sky-50 p-3 text-xs leading-7 text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
         اطلاعات نمونهٔ سامانه به‌معنای تأیید پروندهٔ تو نیست. ابتدا دانشگاه، مقطع، رشته، ورودی و نیمسال را بررسی و ذخیره کن.
       </p>}
