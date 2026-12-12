@@ -463,6 +463,17 @@ try{
   const proposed=departmentLab.getByRole('region',{name:'نتیجه پیشنهاد گروه‌ها'});
   await visible(proposed.getByText('آزمایشگاه مدار: تقاضا نامشخص',{exact:true}),'Unknown demand is not automatically scheduled');
   assert.equal(await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).count(),0,'Proposal does not mutate the existing draft');
+  await departmentLab.getByRole('button',{name:'بازکردن مدیریت منابع تدریس',exact:true}).click();
+  const resourceEditor=departmentLab.getByRole('region',{name:'مدیریت منابع تدریس نمونه'});
+  await resourceEditor.getByText('استاد نمونه الف · عضو هیئت علمی · ۱ گروه',{exact:true}).click();
+  const firstResource=resourceEditor.getByRole('article',{name:'منبع تدریس ۱'});
+  assert.equal(await firstResource.getByRole('button',{name:'حذف منبع تدریس ۱'}).isDisabled(),true);
+  await firstResource.getByRole('spinbutton',{name:'سقف دقیقه هفتگی'}).fill('60');
+  await proposed.waitFor({state:'hidden'});
+  await departmentLab.getByRole('article',{name:'گروه نمونه ۱'}).getByText('بیش از سقف تدریس',{exact:true}).waitFor();
+  await firstResource.getByRole('spinbutton',{name:'سقف دقیقه هفتگی'}).fill('360');
+  await departmentLab.getByRole('button',{name:'بستن مدیریت منابع تدریس',exact:true}).click();
+  await departmentLab.getByRole('button',{name:'محاسبه پیشنهاد نمونه',exact:true}).click();
   await proposed.getByRole('button',{name:'افزودن پیشنهاد به پیش‌نویس نمونه'}).click();
   await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).waitFor();
   await departmentLab.getByText('در داده‌های نمونه، مانع منابع یافت نشد؛ این نتیجه تأیید رسمی نیست.',{exact:true}).waitFor();

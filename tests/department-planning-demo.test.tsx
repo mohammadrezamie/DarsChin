@@ -12,6 +12,7 @@ describe('synthetic department planning workspace',()=>{
   expect(html).not.toContain('انتشار برنامه');
   expect(html).toContain('aria-label="استاد"');
   expect(html).toContain('محاسبه پیشنهاد نمونه');
+  expect(html).toContain('بازکردن مدیریت منابع تدریس');
   expect(html).not.toContain('افزودن پیشنهاد به پیش‌نویس نمونه');
  });
 });

@@ -1,8 +1,10 @@
 import React,{useMemo,useState} from 'react';
 import {CalendarDays,Users,Plus,Trash2,RotateCcw,Sparkles} from 'lucide-react';
+import {TeachingResourcesEditor} from './TeachingResourcesEditor';
+import {cloneTeachingResources,updateTeachingResource,removeTeachingResource,newTeachingResource} from '../domain/teaching-resource-editor';
 import {compareDepartmentProposals,type SuggestionReason} from '../domain/department-offering-suggestions';
 import {CLASS_WEEKDAYS} from '../domain/plan-conflicts';
-import {departmentCourses,reviewDepartmentDraft,type DraftSection,type TeachingWindow,type PlanIssueCode} from '../domain/department-offering-planner';
+import {departmentCourses,reviewDepartmentDraft,type DraftSection,type TeachingWindow,type PlanIssueCode,type TeachingResource} from '../domain/department-offering-planner';
 import {demoScope,demoDepartmentCourses,demoTeachingResources,demoSections,demoSectionTemplates} from '../demo/department-planner-fixture';
 
 const labels:Record<PlanIssueCode,string>={'duplicate-section':'شناسه گروه تکراری','course-outside-scope':'درس خارج از مالکیت گروه','unknown-instructor':'استاد نامشخص','instructor-not-authorized':'مجوز تدریس این درس یا نقش تأیید نشده','capacity-invalid':'ظرفیت نامعتبر','missing-session':'جلسه تعریف نشده','invalid-time':'زمان جلسه نامعتبر','outside-availability':'خارج از زمان حضور استاد','instructor-overlap':'هم‌پوشانی زمان تدریس استاد','workload-unknown':'سقف یا تعهد تدریس نامشخص','workload-exceeded':'بیش از سقف تدریس','resource-data-invalid':'اطلاعات حضور یا تعهد ناقص'};
@@ -14,15 +16,18 @@ const courseList=departmentCourses(demoScope,demoDepartmentCourses);
 export function DepartmentPlanningDemo(){
  const [sections,setSections]=useState<DraftSection[]>(()=>demoSections.map(s=>({...s,sessions:s.sessions.map(x=>({...x}))})));
  const [serial,setSerial]=useState(3);
- const [proposal,setProposal]=useState<{base:DraftSection[];options:ReturnType<typeof compareDepartmentProposals>}|null>(null);
+ const [resources,setResources]=useState(()=>cloneTeachingResources(demoTeachingResources));
+ const [resourceSerial,setResourceSerial]=useState(1);
+ const [showResources,setShowResources]=useState(false);
+ const [proposal,setProposal]=useState<{base:DraftSection[];resources:TeachingResource[];options:ReturnType<typeof compareDepartmentProposals>}|null>(null);
  const [optionIndex,setOptionIndex]=useState(0);
- const options=proposal?.base===sections?proposal.options:null;
+ const options=proposal?.base===sections&&proposal.resources===resources?proposal.options:null;
  const currentProposal=options?.[optionIndex]?.result??null;
- const review=useMemo(()=>reviewDepartmentDraft(demoScope,demoDepartmentCourses,demoTeachingResources,sections),[sections]);
+ const review=useMemo(()=>reviewDepartmentDraft(demoScope,demoDepartmentCourses,resources,sections),[sections,resources]);
  const update=(id:string,patch:Partial<DraftSection>)=>setSections(old=>old.map(s=>s.id===id?{...s,...patch}:s));
  const changeSession=(id:string,index:number,patch:Partial<TeachingWindow>)=>setSections(old=>old.map(s=>s.id===id?{...s,sessions:s.sessions.map((session,i)=>i===index?{...session,...patch}:session)}:s));
  const name=(id:string)=>courseList.find(c=>c.id===id)?.name??'درس نامشخص';
- const teacher=(id:string)=>demoTeachingResources.find(r=>r.id===id)?.name??'استاد تعیین نشده';
+ const teacher=(id:string)=>resources.find(r=>r.id===id)?.name??'استاد تعیین نشده';
  return <section aria-label="آزمایشگاه برنامه‌ریزی ارائه ترم آینده" className="space-y-4 rounded-3xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 sm:p-5" dir="rtl">
   <header className="dc-workspace-hero rounded-2xl border p-4" data-tone="violet">
    <h3 className="flex items-center gap-2 text-lg font-black"><CalendarDays aria-hidden="true" size={22}/> برنامه‌ریزی ارائه ترم آینده</h3>
@@ -39,27 +44,30 @@ export function DepartmentPlanningDemo(){
     <p className="mt-1 text-xs leading-6">تقاضا: {row.demand===null?'نامشخص':fa(row.demand)} · ظرفیت پیش‌نویس: {row.capacity===null?'نیازمند بررسی':fa(row.capacity)} · کسری: {row.unmet===null?'نامشخص':fa(row.unmet)}</p>
    </article>)}
   </div>
+  <div><button type="button" aria-expanded={showResources} aria-controls="teaching-resources-editor" onClick={()=>setShowResources(v=>!v)} className="dc-secondary-action min-h-11 rounded-xl px-3 text-sm font-bold">{showResources?'بستن مدیریت منابع تدریس':'بازکردن مدیریت منابع تدریس'}</button>
+   <div id="teaching-resources-editor" hidden={!showResources} className="mt-2">{showResources&&<TeachingResourcesEditor resources={resources} courses={courseList} sections={sections} onUpdate={(id,patch)=>{setResources(old=>updateTeachingResource(old,id,patch));setProposal(null);}} onAdd={()=>{setResources(old=>[...old,newTeachingResource('resource-'+resourceSerial)]);setResourceSerial(n=>n+1);setProposal(null);}} onRemove={id=>{setResources(old=>removeTeachingResource(old,sections,id));setProposal(null);}}/>}</div>
+  </div>
   <section aria-label="پیشنهاد گروه‌های جدید" className="space-y-3 rounded-2xl border border-teal-200 p-3 dark:border-teal-800">
    <h4 className="flex items-center gap-2 font-bold"><Sparkles aria-hidden="true" size={18}/> پیشنهاد گروه برای کسری ظرفیت</h4>
    <p className="text-xs leading-7">با الگوهای یک یا چندجلسه‌ای نمونه، زمان حضور و بار تدریس استادان بررسی می‌شود. هیچ گروه قبلی تغییر نمی‌کند؛ جست‌وجو محدود است و بهترین پاسخ قطعی را تضمین نمی‌کند.</p>
-   <button type="button" className="dc-primary-action min-h-11 rounded-xl px-3 text-xs font-bold" disabled={sections.length>=20} onClick={()=>{setOptionIndex(0);setProposal({base:sections,options:compareDepartmentProposals({scope:demoScope,courses:demoDepartmentCourses,resources:demoTeachingResources,sections,templates:demoSectionTemplates,maxAdded:20-sections.length})});}}>محاسبه پیشنهاد نمونه</button>
+   <button type="button" className="dc-primary-action min-h-11 rounded-xl px-3 text-xs font-bold" disabled={sections.length>=20} onClick={()=>{setOptionIndex(0);setProposal({base:sections,resources,options:compareDepartmentProposals({scope:demoScope,courses:demoDepartmentCourses,resources,sections,templates:demoSectionTemplates,maxAdded:20-sections.length})});}}>محاسبه پیشنهاد نمونه</button>
    {currentProposal&&<div className="space-y-2" role="region" aria-label="نتیجه پیشنهاد گروه‌ها">
     <div role="group" aria-label="مقایسه گزینه‌های پیشنهادی" className="grid grid-cols-2 gap-2">{options?.map((option,index)=><button type="button" key={option.strategy} aria-pressed={optionIndex===index} onClick={()=>setOptionIndex(index)} className={'min-h-11 rounded-xl border p-3 text-start text-xs leading-6 '+(optionIndex===index?'border-teal-700 bg-teal-50 dark:bg-teal-950':'border-slate-200 dark:border-slate-700')}><strong className="block">{option.strategy==='earliest'?'اولویت زمان‌های زودتر':'اولویت زمان‌های دیرتر'}</strong>{fa(option.result.additions.length)} گروه · {fa(option.result.review.coverage.reduce((n,row)=>n+(row.unmet??0),0))} کسری ظرفیت معلوم</button>)}</div>
     <p className="text-xs font-bold">{fa(currentProposal.additions.length)} گروه پیشنهادی · {fa(currentProposal.trials)} بررسی زمان</p>
     {currentProposal.additions.map(section=><article key={section.id} className="rounded-xl bg-teal-50 p-3 text-xs leading-7 dark:bg-teal-950"><strong>{name(section.courseId)}</strong> · {teacher(section.instructorId)} · ظرفیت {fa(section.capacity!)}<p>{section.sessions.map(s=>s.day+' '+s.start+'–'+s.end).join('، ')}</p></article>)}
     {currentProposal.reasons.map((item,i)=><p key={i} className="text-xs leading-6 text-amber-900 dark:text-amber-200">{name(item.courseId)}: {reasons[item.reason]}</p>)}
-    {currentProposal.additions.length>0&&<div className="flex flex-wrap gap-2"><button type="button" className="dc-primary-action min-h-11 rounded-xl px-3 text-xs" onClick={()=>{setSections(old=>old===proposal?.base?[...old,...currentProposal.additions]:old);setProposal(null);}}>افزودن پیشنهاد به پیش‌نویس نمونه</button><button type="button" className="dc-secondary-action min-h-11 px-3 text-xs" onClick={()=>setProposal(null)}>انصراف از پیشنهاد</button></div>}
+    {currentProposal.additions.length>0&&<div className="flex flex-wrap gap-2"><button type="button" className="dc-primary-action min-h-11 rounded-xl px-3 text-xs" onClick={()=>{setSections(old=>old===proposal?.base&&resources===proposal.resources?[...old,...currentProposal.additions]:old);setProposal(null);}}>افزودن پیشنهاد به پیش‌نویس نمونه</button><button type="button" className="dc-secondary-action min-h-11 px-3 text-xs" onClick={()=>setProposal(null)}>انصراف از پیشنهاد</button></div>}
    </div>}
   </section>
   <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">ویرایش گروه‌ها</h4><div className="flex gap-2">
    <button type="button" className="dc-primary-action inline-flex min-h-11 items-center gap-1 px-3 text-xs" disabled={sections.length>=20} onClick={()=>{setSections(old=>[...old,{id:'s'+serial,courseId:courseList[0].id,instructorId:'',capacity:null,sessions:[{day:'شنبه',start:'08:00',end:'10:00'}]}]);setSerial(n=>n+1);}}><Plus size={16}/> افزودن گروه نمونه</button>
-   <button type="button" className="dc-secondary-action inline-flex min-h-11 items-center gap-1 px-3 text-xs" onClick={()=>{setSections(demoSections.map(s=>({...s,sessions:s.sessions.map(x=>({...x}))})));setSerial(3);}}><RotateCcw size={16}/> بازنشانی نمونه</button>
+   <button type="button" className="dc-secondary-action inline-flex min-h-11 items-center gap-1 px-3 text-xs" onClick={()=>{setSections(demoSections.map(s=>({...s,sessions:s.sessions.map(x=>({...x}))})));setSerial(3);setResources(cloneTeachingResources(demoTeachingResources));setResourceSerial(1);setProposal(null);}}><RotateCcw size={16}/> بازنشانی نمونه</button>
   </div></div>
   {sections.map((s,index)=><article key={s.id} aria-label={'گروه نمونه '+fa(index+1)} className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
    <div className="flex items-center justify-between"><strong>گروه {fa(index+1)}</strong><button type="button" aria-label={'حذف گروه نمونه '+fa(index+1)} className="min-h-11 min-w-11 text-rose-700 dark:text-rose-300" onClick={()=>setSections(old=>old.filter(x=>x.id!==s.id))}><Trash2 aria-hidden="true" size={18}/></button></div>
    <div className="grid gap-2 sm:grid-cols-3">
     <label className="text-xs font-bold">درس<select aria-label="درس" className={field} value={s.courseId} onChange={e=>update(s.id,{courseId:e.target.value})}>{courseList.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-    <label className="text-xs font-bold">استاد<select aria-label="استاد" className={field} value={s.instructorId} onChange={e=>update(s.id,{instructorId:e.target.value})}><option value="">تعیین نشده</option>{demoTeachingResources.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+    <label className="text-xs font-bold">استاد<select aria-label="استاد" className={field} value={s.instructorId} onChange={e=>update(s.id,{instructorId:e.target.value})}><option value="">تعیین نشده</option>{resources.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
     <label className="text-xs font-bold">ظرفیت<input className={field} type="number" min={1} value={s.capacity??''} onChange={e=>update(s.id,{capacity:e.target.value===''?null:Number(e.target.value)})}/></label>
    </div>
    {s.sessions.map((session,i)=><div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
