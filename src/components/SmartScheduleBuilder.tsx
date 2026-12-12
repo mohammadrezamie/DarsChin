@@ -78,6 +78,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
   const savedReview = useMemo(() => savedScheduleReview(selectedOfferingIds, evaluations, chosenCourseIds),
     [selectedOfferingIds, evaluations, chosenCourseIds]);
   const retainedReviewId = `${attendanceScopeId}-kept-plan-groups`;
+  const retainedTimeReviewId = `${attendanceScopeId}-kept-time-review`;
   const formatGroup = (row: CourseEligibilityResult) =>
     [row.groupCode && `گروه ${row.groupCode}`, row.instructor].filter(Boolean).join('، ') || 'نام گروه ثبت نشده';
   const orderedCourses = orderedChosenCourses(chosenCourseIds, coursePriorities);
@@ -211,7 +212,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           <ul className="list-disc ps-4">
             {results.retainedConflicts.map(({ kind, offeringIds: [first, second] }) => (
               <li key={JSON.stringify([kind, first, second])}>
-                {kind === 'CLASS' ? 'تداخل کلاس' : 'شروع هم‌زمان امتحان'}: {evaluations.find(item => item.offeringId === first)?.courseName || first}
+                {kind === 'CLASS' ? 'تداخل کلاس' : 'تداخل ساعت امتحان'}: {evaluations.find(item => item.offeringId === first)?.courseName || first}
                 {' و '}{evaluations.find(item => item.offeringId === second)?.courseName || second}
               </li>
             ))}
@@ -240,7 +241,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         </p>}
       {results.approximate&&results.options.length>0&&<p className="text-[11px] text-amber-800 dark:text-amber-200">برای سرعت موبایل، جستجو محدود شده؛ ممکن است گزینه‌های دیگری هم وجود داشته باشند.</p>}
       {results.options.length > 0 && results.retainedTimingsToVerify.length > 0 && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+        <div id={retainedTimeReviewId} className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
           <p>گروه‌های زیر در برنامه می‌مانند، اما زمانشان برای بررسی کامل تداخل کافی نیست.</p>
           <ul className="list-disc ps-4">
             {results.retainedTimingsToVerify.map(item => (
@@ -269,8 +270,12 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         const changeId = `${attendanceScopeId}-saved-plan-changes-${index}`;
         const wholePlanId = savedReview.complete && savedReview.retained.length
           ? `${attendanceScopeId}-whole-plan-days-${index}` : undefined;
+        const examTimeReviewId = option.unverifiedExamOfferingIds.length
+          ? `${attendanceScopeId}-exam-time-review-${index}` : undefined;
         const describedBy = [
           wholePlanId,
+          results.retainedTimingsToVerify.length ? retainedTimeReviewId : '',
+          examTimeReviewId,
           savedReview.complete && savedReview.retained.length ? retainedReviewId : '',
           replacements.length ? changeId : '',
           option.unverifiedExamPairs.length ? `${attendanceScopeId}-exam-review-${index}` : '',
@@ -302,8 +307,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
             ))}
           </ul>
         </div>}
-        {option.unverifiedExamOfferingIds.length > 0 && (
-          <p className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+        {examTimeReviewId && (
+          <p id={examTimeReviewId} className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
             نبود تداخل امتحان‌های مشخص‌شده تأیید نشده است؛ زمان رسمی آن‌ها را جداگانه بررسی کن.
           </p>
         )}
