@@ -37,8 +37,11 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isReadingSource, setIsReadingSource] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sourceGeneration = useRef(0);
+  const pendingSource = useRef<number | null>(null);
 
   const [importResult, setImportResult] = useState<{
     batch: ImportBatch;
@@ -49,29 +52,58 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
 
   if (!isOpen) return null;
 
-  const processFile = (file: File) => {
-    setSelectedFileName(file.name);
+  const beginSourceRead = () => {
+    const generation = ++sourceGeneration.current;
+    pendingSource.current = generation;
+    setIsReadingSource(true);
     setError(null);
+    return generation;
+  };
+
+  const finishSourceRead = (generation: number) => {
+    if (pendingSource.current !== generation) return false;
+    pendingSource.current = null;
+    setIsReadingSource(false);
+    return true;
+  };
+
+  const cancelSourceRead = () => {
+    pendingSource.current = null;
+    setIsReadingSource(false);
+  };
+
+  const handleClose = () => {
+    cancelSourceRead();
+    onClose();
+  };
+
+  const processFile = (file: File) => {
+    const generation = beginSourceRead();
+    setSelectedFileName(file.name);
+    setJsonText('');
 
     const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const content = event.target?.result as string;
-        setJsonText(content);
-      } catch (err) {
-        setError('خطا در خواندن محتوای فایل انتخاب‌شده.');
-      }
+    reader.onload = () => {
+      if (!finishSourceRead(generation)) return;
+      if (typeof reader.result === 'string') setJsonText(reader.result);
+      else setError('خطا در خواندن محتوای فایل انتخاب‌شده.');
     };
-    reader.onerror = () => {
-      setError('خطا در بارگذاری فایل از حافظه دستگاه.');
+    const handleReadError = () => {
+      if (finishSourceRead(generation)) setError('خطا در بارگذاری فایل از حافظه دستگاه.');
     };
-    reader.readAsText(file);
+    reader.onerror = handleReadError;
+    try {
+      reader.readAsText(file);
+    } catch {
+      handleReadError();
+    }
   };
 
   // Handle file input change
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      e.currentTarget.value = '';
       processFile(file);
     }
   };
@@ -101,24 +133,24 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
 
   // Clipboard Paste handler
   const handlePasteFromClipboard = async () => {
+    const generation = beginSourceRead();
     try {
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        const text = await navigator.clipboard.readText();
-        if (text && text.trim()) {
-          setJsonText(text);
-          setSelectedFileName('متن کپی‌شده از حافظه موقت (Clipboard)');
-          setError(null);
-          return;
-        }
+      const text = await navigator.clipboard?.readText?.();
+      if (!finishSourceRead(generation)) return;
+      if (text?.trim()) {
+        setJsonText(text);
+        setSelectedFileName('متن کپی‌شده از حافظه موقت (Clipboard)');
+        return;
       }
       setError('دسترسی به حافظه کلیپ‌بورد یا متنی یافت نشد. لطفاً مستقیماً متن را در کادر پیست کنید.');
-    } catch (err) {
-      setError('مرورگر اجازه دسترسی مستقیم به کلیپ‌بورد را نداد. لطفاً متن را دستی پیست کنید.');
+    } catch {
+      if (finishSourceRead(generation)) setError('مرورگر اجازه دسترسی مستقیم به کلیپ‌بورد را نداد. لطفاً متن را دستی پیست کنید.');
     }
   };
 
   // Submit and process payload
   const handleProcessImport = async (payloadToProcess?: any) => {
+    if (pendingSource.current !== null || isProcessing) return;
     setIsProcessing(true);
     setError(null);
 
@@ -191,7 +223,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
           id="btnCloseImportModal"
           type="button"
           aria-label="بستن پنجره واردکردن فایل"
-          onClick={onClose}
+          onClick={handleClose}
           className="dc-dialog-close absolute top-4 left-4"
         >
           <X className="w-5 h-5" />
@@ -330,7 +362,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
               <button
                 id="btnDoneImportReport"
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="px-5 py-2 bg-blue-600 shadow-lg shadow-blue-500/20 active:scale-95 transition-all hover:bg-blue-700 text-white text-xs font-bold rounded-xl"
               >
                 مشاهده نتایج در میز کار
@@ -372,6 +404,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
                 id="btnLoadDemoExtractionData"
                 type="button"
                 onClick={handleTestDemoData}
+                disabled={isReadingSource || isProcessing}
                 className="w-full sm:w-auto px-4 py-2 bg-blue-600 shadow-lg shadow-blue-500/20 active:scale-95 transition-all hover:bg-blue-700 text-white text-xs font-bold rounded-xl shrink-0"
               >
                 ⚡ بارگذاری سریع داده‌های دمو
@@ -445,6 +478,8 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
                 rows={5}
                 value={jsonText}
                 onChange={(e) => {
+                  cancelSourceRead();
+                  setError(null);
                   setJsonText(e.target.value);
                   setSelectedFileName(null);
                 }}
@@ -456,7 +491,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
               >
                 انصراف
@@ -464,11 +499,11 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
               <button
                 id="btnProcessImportJson"
                 type="button"
-                disabled={isProcessing || !jsonText.trim()}
+                disabled={isReadingSource || isProcessing || !jsonText.trim()}
                 onClick={() => handleProcessImport()}
                 className="px-5 py-2.5 dc-primary-action disabled:opacity-50 text-sm font-bold"
               >
-                {isProcessing ? 'در حال تطبیق با چارت...' : 'شروع اعتبارسنجی و تطبیق دروس'}
+                {isProcessing ? 'در حال تطبیق با چارت...' : isReadingSource ? 'در حال خواندن داده‌ها...' : 'شروع اعتبارسنجی و تطبیق دروس'}
               </button>
             </div>
           </div>

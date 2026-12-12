@@ -921,6 +921,30 @@ try{
   try{
     const importPage=await importContext.newPage();
     importPage.on('pageerror',error=>report.pageErrors.push(error.message));
+    await importPage.addInitScript(()=>{
+      const readAsText=FileReader.prototype.readAsText;
+      const deferred=new Map();
+      window.releaseSyntheticImportRead=(name)=>{
+        const start=deferred.get(name);
+        if(!start) throw Error('Expected deferred file read: '+name);
+        deferred.delete(name);
+        return start();
+      };
+      FileReader.prototype.readAsText=function(file,...args){
+        if(!file.name.startsWith('deferred-')) return Reflect.apply(readAsText,this,[file,...args]);
+        const reader=this;
+        deferred.set(file.name,()=>{
+          if(file.name==='deferred-error.tsv') {
+            reader.dispatchEvent(new ProgressEvent('error'));
+            return;
+          }
+          return new Promise(resolve=>{
+            reader.addEventListener('loadend',resolve,{once:true});
+            Reflect.apply(readAsText,reader,[file,...args]);
+          }).then(()=>undefined);
+        });
+      };
+    });
     await importPage.goto(base+'#/demo/student',{waitUntil:'domcontentloaded'});
     await importPage.getByRole('button',{name:'دریافت دروس',exact:true}).click();
     const importDialog=importPage.getByRole('dialog',{name:'ورود دروس ارائه‌شده'});
@@ -961,6 +985,35 @@ try{
     assert.deepEqual((await importedRows.last().getByRole('cell').allTextContents()).slice(0,3),
       ['QA-92','شبکه آزمایشی','02']);
     report.checks.push('Student file upload preserves both headerless TSV rows and a blank first code');
+    await importDialog.getByRole('button',{name:'بارگذاری فایل دیگر',exact:true}).click();
+    const chooseFile=(name,text)=>importDialog.locator('input[type=file]').setInputFiles({
+      name,mimeType:'text/tab-separated-values',buffer:Buffer.from(text),
+    });
+    const releaseFile=name=>importPage.evaluate(name=>window.releaseSyntheticImportRead(name),name);
+    const submitControl=importDialog.locator('#btnProcessImportJson');
+    await pasted.fill('PREVIOUS-100,Previous course,01');
+    await chooseFile('deferred-older.tsv','OLDER-101\tOlder course\t02');
+    assert(await submitControl.isDisabled(),'A pending replacement may not submit the previous text');
+    await chooseFile('deferred-error.tsv','ERROR-102\tUnreadable course\t03');
+    await releaseFile('deferred-error.tsv');
+    await importDialog.getByText('خطا در بارگذاری فایل از حافظه دستگاه.',{exact:true}).waitFor();
+    assert.equal(await pasted.inputValue(),'','A failed replacement cannot leave stale content available');
+    assert(await submitControl.isDisabled());
+    await releaseFile('deferred-older.tsv');
+    assert.equal(await pasted.inputValue(),'','An older read cannot overwrite the failed replacement');
+    assert(await submitControl.isDisabled());
+    await chooseFile('deferred-manual.tsv','IGNORED-104\tSuperseded course\t02');
+    await pasted.fill('MANUAL-105,Manually replaced course,03');
+    await releaseFile('deferred-manual.tsv');
+    assert.equal(await pasted.inputValue(),'MANUAL-105,Manually replaced course,03');
+    await chooseFile('deferred-newer.tsv','NEW-103\tNew course\t04');
+    assert(await submitControl.isDisabled());
+    await releaseFile('deferred-newer.tsv');
+    await importSubmit.click();
+    await resultLabel.waitFor();
+    assert.deepEqual((await importedRows.first().getByRole('cell').allTextContents()).slice(0,3),
+      ['NEW-103','New course','04']);
+    report.checks.push('Student import submits only the latest successfully read file after replacement races');
     await importDialog.getByRole('button',{name:'مشاهده نتایج در میز کار',exact:true}).click();
     await importDialog.waitFor({state:'hidden'});
     assert.deepEqual(await readImportBaseline(),baseline,'Review staging may not write the student plan or canonical offerings');
