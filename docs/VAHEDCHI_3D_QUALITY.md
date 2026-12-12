@@ -19,3 +19,5 @@ Verification update: all four CI gates for 78e9363663aeedc142597053ab32560fd8ceb
 Next milestone: [VACHI sculpted geometry and interaction](VACHI_SCULPTED_GEOMETRY.md).
 
 Next milestone: [interactive campus studio](VAHEDCHI_CAMPUS_STUDIO.md) connects VACHI's animation to real synthetic planner events and improves drag rendering without restarting the frame loop.
+
+Visual qualification: [grounded scene and articulated legs](VACHI_STAGE_VISUAL_QA.md).

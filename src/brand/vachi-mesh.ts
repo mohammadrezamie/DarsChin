@@ -1,11 +1,11 @@
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
 const unit=(v:V):V=>{const d=Math.hypot(...v)||1;return [v[0]/d,v[1]/d,v[2]/d]};
 const signedPow=(x:number,e:number)=>Math.sign(x)*Math.pow(Math.abs(x),e);
-function sculpt(kind:Exclude<CustomMeshKind,'arch'>,theta:number,phi:number):Vertex{
+function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:number):Vertex{
   const x=Math.sin(theta)*Math.cos(phi),y=Math.cos(theta),z=Math.sin(theta)*Math.sin(phi);
   if(kind==='box'){
     const p:V=[signedPow(x,.46),signedPow(y,.46),signedPow(z,.46)];
@@ -25,7 +25,28 @@ function arch(theta:number,phi:number):Vertex{
   const a=Math.cos(theta),b=Math.sin(theta),c=Math.cos(phi),d=Math.sin(phi);
   return {p:[a*(1+.12*c),b*(1+.12*c),.12*d],n:[a*c,b*c,d]};
 }
+/** Closed bevelled cylinder, with flat caps and explicit unit normals. */
+function buildDisc(quality:'full'|'low'):Float32Array{
+  const count=quality==='full'?48:16,out:number[]=[];
+  const h=Math.SQRT1_2;
+  const profile=[
+    [0,1,0,1],[.84,1,0,1],[.95,.72,h,h],[1,.32,1,0],
+    [1,-.32,1,0],[.95,-.72,h,-h],[.84,-1,0,-1],[0,-1,0,-1],
+  ];
+  const point=(i:number,j:number):Vertex=>{
+    const [r,y,nr,ny]=profile[i],a=2*Math.PI*j/count,c=Math.cos(a),s=Math.sin(a);
+    return {p:[r*c,y,r*s],n:[nr*c,ny,nr*s]};
+  };
+  const emit=(a:Vertex,b:Vertex,c:Vertex)=>out.push(...a.p,...a.n,...b.p,...b.n,...c.p,...c.n);
+  for(let i=0;i<profile.length-1;i++)for(let j=0;j<count;j++){
+    const a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
+    if(i!==profile.length-2)emit(a,b,c);
+    if(i!==0)emit(a,c,d);
+  }
+  return new Float32Array(out);
+}
 export function buildCustomMesh(kind:CustomMeshKind,quality:'full'|'low'='full'):Float32Array{
+  if(kind==='disc')return buildDisc(quality);
   const rings=quality==='full'?24:9,segments=quality==='full'?32:12;
   const out:number[]=[];
   const point=(i:number,j:number)=>kind==='arch'?arch(Math.PI*i/rings,Math.PI*2*j/segments):sculpt(kind,Math.PI*i/rings,Math.PI*2*j/segments);

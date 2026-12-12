@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**VACHI grounded stage visual QA:** [visual qualification and corrections](VACHI_STAGE_VISUAL_QA.md).
+
 **Interactive campus studio:** [VAHEDCHI campus studio](VAHEDCHI_CAMPUS_STUDIO.md) — real synthetic comparisons, explicit handoff and mascot reactions.
 
 **VACHI sculpted geometry:** [mesh and interaction milestone](VACHI_SCULPTED_GEOMETRY.md).

@@ -63,6 +63,9 @@ try{
   assert.equal(await page.locator('.vc-character').count(),1);
   report.renderers.push(await page.locator('.vc-character .pasho-model').getAttribute('data-renderer'));
   await fit(page,'brand landing');
+  assert.equal(await page.locator('.vc-character .pasho-model').getAttribute('data-stage'),'true');
+  assert.equal(await page.locator('.vc-platform').count(),0,'Do not cover scene controls with a CSS platform.');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-landing-light.png'),animations:'disabled'});
   const studio=page.locator('#vc-studio'),choices=studio.locator('[data-demo-course]');
   assert.equal(await choices.count(),8);
   await page.getByRole('link',{name:'آزمایشگاه ترم',exact:true}).click();
@@ -81,6 +84,7 @@ try{
   assert.equal(await studio.locator('.vc-studio-vachi').getAttribute('data-reaction'),'applied');
   assert.match(await page.locator('.vc-speech').textContent(),/برنامه نمونه اعمال شد/);
   await fit(page,'studio comparison');
+  await studio.screenshot({path:path.join(artifacts,'vahedchi-campus-studio.png'),animations:'disabled'});
   await studio.getByRole('link',{name:'انتقال به برنامه‌ریز کامل',exact:true}).click();
   const handoff=page.getByRole('region',{name:'تأیید انتقال برنامه نمونه'});
   await handoff.waitFor({state:'visible',timeout:20000});
@@ -138,6 +142,7 @@ try{
   assert.equal(await character.locator('canvas').count(),0);
   await character.getByRole('button',{name:'نمایش شخصیت',exact:true}).click();
   await waitHero(page);
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.screenshot({path:path.join(artifacts,'vahedchi-landing-dark.png'),animations:'disabled'});
   record('hide and restore companion');
   if(engine==='chromium'&&!mobile){
@@ -153,6 +158,7 @@ try{
     await cpu.goto(home,{waitUntil:'domcontentloaded'});
     await cpu.locator('.vc-character .pasho-model[data-renderer="software"]').waitFor({state:'visible',timeout:20000});
     report.renderers.push('forced-software');
+    assert.equal(await cpu.locator('.vc-character .pasho-model').getAttribute('data-stage'),'true');
     await cpu.locator('.vc-character .pasho-model').screenshot({path:path.join(artifacts,'vahedchi-software.png'),animations:'disabled'});
     record('forced WebGL unavailability uses actual CPU renderer');
   }

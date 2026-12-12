@@ -48,7 +48,7 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   const blink=blinkOpenness(t,activity==='rest',reduced);
   const secondary=secondaryMotion(t,activity,reduced);
   const parts: Part[]=[];
-  const add=(name:string,center:Vec3,scale:Vec3,color:Vec3,roll=0,mesh:MeshKind='sphere',pitch=0)=>parts.push({name,mesh,center:[center[0],center[1]+breath+gait.bob+cheer,center[2]],scale,roll,pitch,color});
+  const add=(name:string,center:Vec3,scale:Vec3,color:Vec3,roll=0,mesh:MeshKind='sphere',pitch=0)=>parts.push({name,mesh,center:[center[0],center[1]+(/^(leg|shin|knee|shoe|cargo-pocket)/.test(name)?0:breath+gait.bob)+cheer,center[2]],scale,roll,pitch,color});
   const attached=(name:string,center:Vec3,scale:Vec3,color:Vec3,baseRoll:number,anchor:Vec3,angle:number,mesh:MeshKind='sphere',pitch=0)=>add(name,rotateAroundSpatialAnchor(center,anchor,pitch,angle),scale,color,baseRoll+angle,mesh,pitch);
   const limb=(name:string,a:Vec3,b:Vec3,r:number,color:Vec3)=>{
     const p=segmentPose(a,b);
@@ -61,14 +61,19 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   add('backpack-pocket',[0,-0.47,-0.65],[0.29,0.19,0.10],forest,0,'box');
   add('backpack-zip',[0,-0.27,-0.78],[0.25,0.025,0.018],orange);
   for(const s of [-1,1]){
-    add('leg'+s,[s*0.23,-0.95+Math.max(0,s*gait.lift),s*walk],[0.14,0.35,0.14],forest,s*walk*0.7);
-    const footY=-1.23+Math.max(0,s*gait.lift), footZ=0.12+s*walk;
-    add('cargo-pocket'+s,[s*0.30,-0.95+Math.max(0,s*gait.lift),s*walk+0.07],[0.12,0.15,0.09],forest);
+    const lift=Math.max(0,s*gait.lift),footY=-1.23+lift,footZ=.12+s*walk;
+    const hip:Vec3=[s*.23,-.73,0],knee:Vec3=[s*.23,-.97+lift*.35,footZ*.55-.025],ankle:Vec3=[s*.24,footY+.13,footZ-.055];
+    limb('leg'+s,hip,knee,.152,forest);
+    add('knee'+s,knee,[.145,.145,.145],forest);
+    limb('shin'+s,knee,ankle,.132,forest);
+    add('cargo-pocket'+s,[s*.31,-.85+lift*.12,knee[2]*.5+.09],[.10,.12,.065],forest,0,'box');
     add('shoe'+s,[s*0.24,footY,footZ],[0.20,0.11,0.27],ivory,0,'box');
+    add('shoe-sole'+s,[s*.24,footY-.09,footZ],[.21,.03,.28],forest,0,'box');
     add('shoe-panel'+s,[s*0.24,footY+0.07,footZ],[0.18,0.10,0.22],lime);
-    add('shoe-lace'+s,[s*0.24,footY+0.15,footZ+0.08],[0.13,0.025,0.075],ivory);
+    add('shoe-lace'+s,[s*0.24,footY+0.15,footZ+0.08],[0.12,0.022,0.065],ivory);
+    for(let i=0;i<3;i++)add('shoe-stitch'+s+'-'+i,[s*.24,footY+.112,footZ+.02+i*.045],[.10,.012,.013],ivory,0,'box');
   }
-  add('hoodie',[0,-0.36,0],[0.52,0.61,0.37],lime);
+  add('hoodie',[0,-0.30,0],[0.51,0.54,0.37],lime);
   add('hood',[0,0.09,-0.14],[0.51,0.28,0.34],lime);
   add('hoodie-badge',[0,-0.28,0.365],[0.11,0.10,0.03],ivory,0,'box');
   add('hoodie-badge-top',[0,-0.225,.395],[.082,.022,.012],forest,0,'box');
@@ -78,7 +83,7 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
     attached('drawstring'+s,[s*.105,-.14,.355],[.018,.15,.018],ivory,s*.16,anchor,angle);
     attached('drawstring-tip'+s,[s*.105,-.285,.355],[.025,.045,.025],orange,0,anchor,angle);
   }
-  add('pocket',[0,-0.54,0.33],[0.26,0.14,0.07],forest);
+  add('pocket',[0,-0.51,0.33],[0.25,0.115,0.065],forest,0,'box');
   for(const s of [-1,1]){
     add('strap'+s,[s*0.31,-0.21,0.29],[0.055,0.38,0.075],forest,-s*0.13);
   }
@@ -126,11 +131,12 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
     const earAnchor:Vec3=[s*.43,.78,0], earAngle=s*secondary.ear;
     attached('ear'+s,[s*.48,1.08,-.01],[.28,.53,.20],orange,-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
     attached('inner-ear'+s,[s*.49,1.10,.12],[.15,.36,.08],cream,-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
-    add('cheek'+s,[s*0.27,0.43,0.37],[0.38,0.28,0.23],cream,s*0.14);
-    add('eye-white'+s,[s*0.24,0.66,0.452],[0.115,0.145*blink,0.075],ivory);
-    add('eye'+s,[s*0.24+gx*0.022,0.66+gy*0.018,0.515],[0.074,0.11*blink,0.039],ink);
+    add('cheek'+s,[s*0.27,0.42,0.39],[0.33,0.24,0.19],cream,s*0.18);
+    add('eye-white'+s,[s*0.24,0.66,0.452],[0.132,0.155*blink,0.077],ivory);
+    add('eye-iris'+s,[s*.24+gx*.022,.66+gy*.018,.519],[.087,.119*blink,.038],[.48,.24,.085]);
+    add('eye'+s,[s*.24+gx*.022,.66+gy*.018,.548],[.052,.088*blink,.025],ink);
     add('brow'+s,[s*0.24,0.84+secondary.brow*.15,0.42],[0.12,0.025,0.035],ink,s*(0.13+secondary.brow));
-    add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.70+gy*0.018,0.55],[0.024,0.027*blink,0.015],ivory);
+    add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.70+gy*0.018,0.572],[0.021,0.024*blink,0.012],ivory);
     add('headphone'+s,[s*0.67,0.62,0],[0.115,0.24,0.21],forest);
     add('headphone-cap'+s,[s*0.75,0.62,0],[0.065,0.16,0.15],lime);
     add('blush'+s,[s*0.39,0.45+secondary.cheek,0.54],[0.07,0.035,0.016],[0.9,0.44,0.31]);

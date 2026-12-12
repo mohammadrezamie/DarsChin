@@ -1,6 +1,7 @@
 import { buildMesh, pashoPose, meshKinds, type MeshKind } from './pasho-model';
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, type Gaze } from './pasho-life';
+import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
 import { arrivalTravel } from './pasho-motion';
 import { surfaceFor,surfaceRoughness } from './vachi-spatial';
 
@@ -31,7 +32,8 @@ void main(){
  float weave=sin(vLocal.x*76.0)*sin(vLocal.y*78.0);
  float grain=sin(vLocal.x*43.0+vLocal.y*13.0)*sin(vLocal.z*46.0);
  float pattern=uTexture==1.0?weave:grain;
- vec3 c=uColor*(0.44+0.40*d+0.13*fill)*(1.0+step(0.5,uTexture)*pattern*0.025)+vec3(0.65,0.88,1.0)*rim+vec3(spec);
+ float textureStrength=uTexture==1.0?0.022:0.012;
+ vec3 c=uColor*(0.44+0.40*d+0.13*fill)*(1.0+step(0.5,uTexture)*pattern*textureStrength)+vec3(0.65,0.88,1.0)*rim+vec3(spec);
  c=clamp(c,0.0,1.0);
  gl_FragColor=vec4(c,1.0);
 }`;
@@ -61,15 +63,17 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);meshes[kind]={buffer,count:data.length/6};
     }
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
-    function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze){
+    function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false){
       const w=Math.min(480,Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,2))));
       const h=Math.min(480,Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio||1,2))));
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);
-      gl!.uniform1f(uniforms.uTravel,arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'));
-      let active:MeshKind|undefined;
-      for(const part of pashoPose(mood,time,reduced,gaze)){
+      const travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate');
+      let active:MeshKind|undefined,previousTravel:number|undefined;
+      for(const part of withVachiStage(pashoPose(mood,time,reduced,gaze),stage)){
+        const offset=isFixedVachiStagePart(part.name)?0:travel;
+        if(offset!==previousTravel){gl!.uniform1f(uniforms.uTravel,offset);previousTravel=offset;}
         if(active!==part.mesh){
           active=part.mesh;gl!.bindBuffer(gl!.ARRAY_BUFFER,meshes[active].buffer);
           gl!.enableVertexAttribArray(pos);gl!.vertexAttribPointer(pos,3,gl!.FLOAT,false,24,0);

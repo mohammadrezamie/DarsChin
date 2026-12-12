@@ -53,7 +53,6 @@ export function VahedchiWelcome(){
       <div className="vc-character" data-paused={paused}>
         <div className="vc-scene-title"><span><GraduationCap size={17} aria-hidden="true"/> {companionName.fa} · رفیق دانشجویی تو</span><button type="button" className="vc-small" onClick={()=>setHidden(v=>!v)} aria-pressed={hidden}>{hidden?'نمایش شخصیت':'پنهان کردن شخصیت'}</button></div>
         {!hidden&&<>
-          <div className="vc-platform" aria-hidden="true"/>
           <div className="vc-character-model">
             <Pasho3D interactive mood={mood} paused={paused} cueKey={reaction??pose} visit={revision} fallback={<div className="vc-no-render"><VahedchiMark/><p>نمای سه‌بعدی در دسترس نیست.</p></div>}/>
           </div>

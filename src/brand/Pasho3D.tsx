@@ -40,12 +40,12 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     let frame=0, start=performance.now(), last=-Infinity, visible=true, running=false, cost=0;
     const phase=()=>playhead.current.elapsed+(running?Math.max(0,(performance.now()-start)/1000):0);
     const stop=()=>{if(running)playhead.current.elapsed=phase();running=false;cancelAnimationFrame(frame);frame=0;};
-    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',gaze.current);
+    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',gaze.current,interactive);
     const tick=(now:number)=>{
       frame=0;
       if(paused||preference.matches||!visible||document.hidden||mood==='idle'){stop();return;}
       const interval=Math.max(1000/(mode==='software'?12:30),cost*2.5);
-      if(now-last>=interval){const before=performance.now();engine.draw(mood,phase(),yaw.current,false,gaze.current);cost=.8*cost+.2*Math.min(500,performance.now()-before);last=now;}
+      if(now-last>=interval){const before=performance.now();engine.draw(mood,phase(),yaw.current,false,gaze.current,interactive);cost=.8*cost+.2*Math.min(500,performance.now()-before);last=now;}
       frame=requestAnimationFrame(tick);
     };
     const sync=()=>{stop();if(!visible||document.hidden)return;still();if(!paused&&!preference.matches&&mood!=='idle'){start=performance.now();last=-Infinity;running=true;frame=requestAnimationFrame(tick);}};
@@ -56,11 +56,11 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     redraw.current=()=>{if(!running&&visible&&!document.hidden)still();};
     preference.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);sync();
     return()=>{redraw.current=null;stop();observer?.disconnect();resize?.disconnect();preference.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
-  },[engine,mode,mood,paused,visit,cueKey,dock]);
+  },[engine,mode,mood,paused,visit,cueKey,dock,interactive]);
   const pointerDown=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(!interactive||event.button!==0||!event.isPrimary)return;drag.current={id:event.pointerId,x:event.clientX,yaw:yaw.current};event.currentTarget.setPointerCapture?.(event.pointerId);};
   const pointerMove=(event:React.PointerEvent<HTMLCanvasElement>)=>{const rect=event.currentTarget.getBoundingClientRect();gaze.current=clampGaze((event.clientX-rect.left)/Math.max(1,rect.width)*2-1,1-(event.clientY-rect.top)/Math.max(1,rect.height)*2);const active=drag.current;if(interactive&&active?.id===event.pointerId)setYaw(orbitFromDrag(active.yaw,event.clientX-active.x,rect.width));};
   const pointerEnd=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(drag.current?.id===event.pointerId)drag.current=null;};
-  return <div className="pasho-model" data-renderer={mode} data-interactive={interactive?'true':undefined}>
+  return <div className="pasho-model" data-renderer={mode} data-interactive={interactive?'true':undefined} data-stage={interactive?'true':undefined}>
     <canvas ref={canvas} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:mode==='webgl'?'visible':'hidden'}}/>
     <canvas ref={softwareCanvas} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:mode==='software'?'visible':'hidden'}}/>
     {!ready&&<div className="pasho-model-fallback">{fallback}</div>}
