@@ -115,3 +115,8 @@ describe('first actionable teacher choice', () => {
   expect(html).toContain('1405/10/22 09:00');
   expect(html).toContain('بررسی درس بعدی نیازمند استاد');
  });
+
+ it('renders searchable teacher groups and readable selected choice state',()=>{
+  const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" selectedOfferingIds={['offer-m1']}/>);
+  expect(html).toContain('جست‌وجوی استاد یا شماره گروه');expect(html).toContain('فیلتر گروه‌های استاد');expect(html).toContain('data-choice-state="primary"');expect(html).toContain('اولویت‌های ذخیره‌شده همیشه نمایش داده می‌شوند');
+ });

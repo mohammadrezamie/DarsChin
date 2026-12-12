@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import {teacherChoiceReview} from '../domain/teacher-choice-review';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, ChevronDown, Sparkles, Zap } from 'lucide-react';
+import {createTeacherChoiceReviewer,filterTeacherChoices,type TeacherChoiceFilter} from '../domain/teacher-choice-review';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, ChevronDown, Search, CalendarDays, Clock, Sparkles, Zap } from 'lucide-react';
 import type { CourseEligibilityResult, CourseRecommendation, StudentAcademicProfile } from '../types';
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
 import { RegistrationLaunchpad } from './RegistrationLaunchpad';
@@ -53,6 +53,8 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
 }) => {
   const [savingSelection, setSavingSelection] = useState(false);
   const [expandedCourseId, setExpandedCourseId] = useState<string | null>(null);
+  const [searchState,setSearchState]=useState<{courseId:string;query:string;filter:TeacherChoiceFilter}|null>(null);
+  const reviewTeacher=useMemo(()=>createTeacherChoiceReviewer(selectedOfferingIds,evaluations),[selectedOfferingIds,evaluations]);
   const saving = savingSelection || planSaving;
   // Verification failures still lock actions but are not an active save.
   const busy = saving || planBusy;
@@ -138,9 +140,9 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
           <ArrowRight size={16}/> ویرایش درس‌ها
         </button>
       </div>
-      <section aria-label="آمادگی انتخاب استاد" className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+      <section aria-label="آمادگی انتخاب استاد" className="dc-course-panel rounded-2xl border p-3 sm:p-4">
         <div className="grid grid-cols-3 gap-2 text-center text-xs">
-          {[{label:'استاد اول مجاز',count:coverage.ready},{label:'نیازمند تعیین استاد',count:coverage.pending},{label:'بدون گروه مجاز فعلی',count:noSelectable}].map(item=><div key={item.label} className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800"><strong className="block text-lg tabular-nums">{item.count.toLocaleString('fa-IR')}</strong><span>{item.label}</span></div>)}
+          {[{label:'استاد اول مجاز',count:coverage.ready,tone:'aqua'},{label:'نیازمند تعیین استاد',count:coverage.pending,tone:'blue'},{label:'بدون گروه مجاز فعلی',count:noSelectable,tone:'amber'}].map(item=><div key={item.label} data-tone={item.tone} className="dc-course-metric rounded-xl p-2.5"><strong className="block text-lg tabular-nums">{item.count.toLocaleString('fa-IR')}</strong><span>{item.label}</span></div>)}
         </div>
         <p className="mt-2 text-xs leading-6 text-slate-600 dark:text-slate-300">آمادگی استاد اول به معنی تأیید نهایی برنامه یا ثبت در معیار نیست. درس‌های بدون گروه مجاز ممکن است در شمار درس‌های نیازمند تعیین استاد هم باشند.</p>
         {nextActionable && <button type="button" onClick={()=>reviewCourse(nextActionable.courseId)} className="dc-secondary-action mt-2 min-h-11 rounded-xl px-3 text-xs font-bold">بررسی درس بعدی نیازمند استاد</button>}
@@ -158,6 +160,10 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
             ...offerings.filter(item => item.offeringId !== primary?.offeringId && !alternativeIds.includes(item.offeringId)),
           ];
           const expanded = openCourseId === courseId;
+          const query=searchState?.courseId===courseId?searchState.query:'';
+          const filter=searchState?.courseId===courseId?searchState.filter:'all';
+          const choices=expanded?ordered.map(item=>({item,review:reviewTeacher(item)})):[];
+          const visibleChoices=filterTeacherChoices(choices,[...(primary?[primary.offeringId]:[]),...alternativeIds],query,filter);
           return <article key={courseId} className="dc-flow-course overflow-hidden rounded-[1.3rem]">
             <button type="button" aria-expanded={expanded} aria-controls={'course-teachers-' + courseId}
               ref={node => { if (node) courseHeaders.current.set(courseId, node); else courseHeaders.current.delete(courseId); }}
@@ -178,28 +184,32 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
                 <ChevronDown aria-hidden="true" className={'h-4 w-4 text-slate-500 transition-transform ' + (expanded ? 'rotate-180' : '')}/>
               </span>
             </button>
-            <div id={'course-teachers-' + courseId} hidden={!expanded} className="space-y-2 border-t border-slate-100 p-3 dark:border-slate-700 sm:p-4">
-              {expanded && ordered.map(item => {
+            <div id={'course-teachers-' + courseId} hidden={!expanded} className="space-y-3 border-t border-slate-100 p-3 dark:border-slate-700 sm:p-4">
+              {expanded&&offerings.length>0&&<div className="space-y-2">
+                <label className="dc-course-search flex min-h-11 items-center gap-2 rounded-xl border px-3"><Search size={16} aria-hidden="true"/><input aria-label="جست‌وجوی استاد یا شماره گروه" placeholder="نام استاد، گروه یا روز کلاس" value={query} onChange={event=>setSearchState({courseId,query:event.target.value,filter})} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></label>
+                <div role="group" aria-label="فیلتر گروه‌های استاد" className="flex flex-wrap gap-2">{([{id:'all',label:'همه گروه‌ها'},{id:'eligible',label:'گروه‌های مجاز'},{id:'review',label:'نیازمند بررسی'}] as const).map(option=><button type="button" key={option.id} aria-pressed={filter===option.id} onClick={()=>setSearchState({courseId,query,filter:option.id})} className="dc-teacher-filter min-h-11 rounded-xl border px-3 text-xs font-bold">{option.label}</button>)}</div>
+                <p role="status" className="text-xs leading-6 text-slate-600 dark:text-slate-300">{visibleChoices.length.toLocaleString('fa-IR')} از {offerings.length.toLocaleString('fa-IR')} گروه · اولویت‌های ذخیره‌شده همیشه نمایش داده می‌شوند.</p>
+              </div>}
+              {expanded && visibleChoices.map(({item,review}) => {
                 const isPrimary = item.offeringId === primary?.offeringId;
                 const altRank = alternativeIds.indexOf(item.offeringId);
                 const isAlt = altRank >= 0;
                 const rank = isPrimary ? 1 : isAlt ? altRank + 2 : null;
-                const review = teacherChoiceReview(item,selectedOfferingIds,evaluations);
                 return <div key={item.offeringId}
-                  className={'dc-flow-choice flex flex-wrap items-center justify-between gap-2 rounded-xl p-2.5 ' +
+                  data-choice-state={isPrimary?'primary':isAlt?'alternative':'candidate'} className={'dc-flow-choice dc-teacher-card grid min-w-0 gap-3 rounded-2xl p-3 sm:p-4 ' +
                     (isPrimary ? 'dc-flow-primary' : isAlt ? 'dc-flow-alternative' : '')}>
                   <div className="flex min-w-0 flex-1 items-start gap-2">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-[11px] font-black text-indigo-700 dark:bg-slate-800 dark:text-indigo-200">
                       {rank ? rank.toLocaleString('fa-IR') : '–'}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-black text-slate-900 dark:text-white">
-                        {item.instructor || 'استاد نامشخص'} · گروه {item.groupCode || '؟'}
+                      <p className="break-words text-sm font-extrabold leading-7 text-slate-900 dark:text-white">
+                        {item.instructor || 'استاد نامشخص'} · گروه <bdi>{item.groupCode || '؟'}</bdi>
                       </p>
-                      <p className="text-[11px] leading-6 text-slate-600 dark:text-slate-300">
-                        {item.dayOfWeek || 'روز نامشخص'} · {item.startTime || '--'} تا {item.endTime || '--'}
-                      </p>
-                      <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">امتحان: <bdi>{item.examDate || 'اعلام نشده'}</bdi></p>
+                      <div className="mt-1 flex flex-wrap gap-1.5 text-xs leading-6">
+                       <span className="dc-teacher-fact inline-flex flex-wrap items-center gap-1.5 rounded-lg px-2 py-1"><Clock size={15} aria-hidden="true"/> {item.dayOfWeek || 'روز نامشخص'} · <bdi dir="ltr">{item.startTime || '--'}–{item.endTime || '--'}</bdi></span>
+                       <span className="dc-teacher-fact inline-flex flex-wrap items-center gap-1.5 rounded-lg px-2 py-1"><CalendarDays size={15} aria-hidden="true"/> امتحان: <bdi>{item.examDate || 'اعلام نشده'}</bdi></span>
+                      </div>
                       {review.warnings.length>0 && <ul aria-label="هشدارهای زمانی این گروه" className="mt-1 space-y-1 text-xs leading-6 text-amber-900 dark:text-amber-200">
                         {review.warnings.map(warning=><li key={warning.offeringId+':'+warning.kind}>{warning.kind==='CLASS'?'تداخل کلاس':warning.kind==='EXAM'?'تداخل قطعی امتحان':'امتحان هم‌روز، نیازمند بررسی زمان'} با {warning.courseName || 'درس دیگر برنامه'}</li>)}
                       </ul>}
@@ -209,9 +219,9 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
                       </p>}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {!isPrimary && canPrioritizeOffering(item) && <button type="button" disabled={busy} onClick={() => onPrimary(courseId, item.offeringId)}
-                      className="min-h-11 rounded-lg bg-fuchsia-600 px-2.5 text-[11px] font-black text-white">استاد اول</button>}
+                      className="dc-primary-action min-h-11 rounded-xl px-3 text-xs font-bold">استاد اول</button>}
                     {!isPrimary && !isAlt && primary && canPrioritizeOffering(item) &&
                       <button type="button" disabled={busy} onClick={() => onAddFallback(courseId, item.offeringId)}
                         className="min-h-11 rounded-lg border border-amber-400 bg-amber-50 px-2 text-[11px] font-black text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">+ جایگزین</button>}
@@ -231,6 +241,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
                   </div>
                 </div>;
               })}
+              {expanded&&offerings.length>0&&!visibleChoices.length&&<p className="rounded-xl border p-3 text-xs leading-6">گروهی مطابق جست‌وجو و فیلتر فعلی پیدا نشد. <button type="button" onClick={()=>setSearchState({courseId,query:'',filter:'all'})} className="min-h-11 px-2 font-bold underline">پاک‌کردن فیلتر</button></p>}
               {expanded && !offerings.length && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                 برای این درس گروه ارائه‌شده پیدا نشد. خود درس از فهرست حذف نشده است.
               </p>}

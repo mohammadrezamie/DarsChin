@@ -191,6 +191,15 @@ try{
         const demoPlan = () => view.evaluate(()=>JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')).plan);
         const saved = await demoPlan();
         assert.equal(saved.journeyStep,5);
+        const teacherSearch=flow.getByRole('textbox',{name:'جست‌وجوی استاد یا شماره گروه',exact:true});
+        await teacherSearch.waitFor();
+        await teacherSearch.fill('no-synthetic-match-941');
+        await flow.getByText('گروهی مطابق جست‌وجو و فیلتر فعلی پیدا نشد.',{exact:false}).waitFor();
+        await flow.getByRole('button',{name:'پاک‌کردن فیلتر',exact:true}).click();
+        assert.equal(await teacherSearch.inputValue(),'');
+        await flow.getByRole('button',{name:'گروه‌های مجاز',exact:true}).click();
+        assert.equal(await flow.getByRole('button',{name:'گروه‌های مجاز',exact:true}).getAttribute('aria-pressed'),'true');
+        assert.deepEqual(await demoPlan(),saved,'Teacher search and filtering do not mutate the plan');
         assert.deepEqual(saved.wishlistCourseIds,['math2']);
         await view.reload({waitUntil:'domcontentloaded'});
         await editCourses.waitFor();

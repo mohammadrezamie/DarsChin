@@ -1213,3 +1213,18 @@ html, body, .dark body {
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){.dc-course-intro {background:var(--darschin-surface);box-shadow:none;}}
 @media (forced-colors:active){.dc-course-intro,.dc-course-metric,.dc-course-panel,.dc-course-card,.dc-course-state,.dc-course-path {background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none;}.dc-journey-tile[data-journey-state="current"]{background:Highlight;color:HighlightText;}}
 @media print{.dc-course-selected {position:static;max-block-size:none;overflow:visible;}}
+
+/* Academic companion: shared surfaces for teacher comparison and timetable review. */
+.dc-teacher-filter{border-color:var(--darschin-stroke);background:var(--darschin-surface);color:var(--darschin-muted);}
+.dc-teacher-filter[aria-pressed="true"]{border-color:var(--dc-blue-ink);background:var(--dc-blue-soft);color:var(--dc-blue-ink);}
+.dc-teacher-card{border-color:var(--darschin-stroke);background:var(--darschin-surface);}
+.dc-teacher-card[data-choice-state="primary"]{border-inline-start:4px solid var(--dc-aqua-ink);background:var(--dc-aqua-soft);}
+.dc-teacher-card[data-choice-state="alternative"]{border-inline-start:4px solid var(--dc-violet-ink);}
+.dc-teacher-fact{background:var(--darschin-subtle);color:var(--darschin-muted);}
+.dc-exam-day{background:var(--darschin-subtle);border-color:var(--darschin-stroke);}
+.dc-exam-day[data-exam-density="multiple"]{border-inline-start:4px solid var(--dc-amber-ink);}
+.dc-exam-entry{background:var(--darschin-surface);border-color:var(--darschin-stroke);}
+.dc-week-ruler{background-image:linear-gradient(to bottom,var(--darschin-stroke) 1px,transparent 1px);}
+@media(min-width:640px){.dc-teacher-card{grid-template-columns:minmax(0,1fr) auto;align-items:start;}}
+@media(forced-colors:active){.dc-teacher-filter[aria-pressed="true"]{background:Highlight;color:HighlightText;}.dc-teacher-card,.dc-exam-day,.dc-exam-entry{border-color:CanvasText;}.dc-teacher-card[data-choice-state="primary"]{border-inline-start-color:Highlight;}}
+@media print{.dc-exam-day,.dc-exam-entry{background:white;color:black;break-inside:avoid;}}

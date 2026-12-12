@@ -25,11 +25,14 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
   }
 
   const sortedDates = [...examGroups.keys()].sort();
+  const scheduled=sortedDates.reduce((n,key)=>n+examGroups.get(key)!.items.length,0);
+  const denseDays=sortedDates.filter(key=>examGroups.get(key)!.items.length>1).length;
+  const incompleteDates=noExam.length+needsDateReview.length;
   const formatClockPart = new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format;
   const formatClock = (minute: number) => formatClockPart(Math.floor(minute / 60)) + ':' + formatClockPart(minute % 60);
 
   return (
-    <div className="bg-liquid-glass rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
+    <section aria-label="مرور تقویم امتحانات" className="dc-course-panel rounded-2xl border p-3 sm:p-5 flex flex-col gap-4">
       <div className="flex items-center gap-3">
          <div className="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
             <CalendarIcon className="w-6 h-6" />
@@ -50,8 +53,9 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
         </p>
       )}
 
+      {selectedItems.length>0&&<div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="خلاصه تقویم امتحانات">{[{label:'امتحان با تاریخ',n:scheduled,tone:'blue'},{label:'روز امتحانی',n:sortedDates.length,tone:'violet'},{label:'روز چندامتحانی',n:denseDays,tone:'aqua'},{label:'تاریخ نیازمند بررسی',n:incompleteDates,tone:'amber'}].map(item=><div key={item.label} data-tone={item.tone} className="dc-course-metric rounded-xl p-3"><strong className="block text-xl tabular-nums">{item.n.toLocaleString('fa-IR')}</strong><span className="text-xs leading-5">{item.label}</span></div>)}</div>}
       {sortedDates.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
           {sortedDates.map(key => {
             const { day, items } = examGroups.get(key)!;
             items.sort((a, b) => (a.start ?? 1440) - (b.start ?? 1440));
@@ -72,9 +76,9 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
               }
             }
             return (
-              <div key={key} className={`relative p-4 rounded-2xl border transition-all ${isCluster ? 'border-amber-300 dark:border-amber-700/60 bg-amber-50/40 dark:bg-amber-950/20 shadow-sm' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40'}`}>
+              <article key={key} data-exam-density={isCluster?'multiple':'single'} className="dc-exam-day min-w-0 rounded-2xl border p-3 sm:p-4">
                 {isCluster && (
-                  <div className="absolute top-0 right-4 -translate-y-1/2 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                  <div className="mb-2 inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-bold text-amber-950 dark:bg-amber-950 dark:text-amber-100">
                     <AlertTriangle className="w-3 h-3" />
                     فشرده ({items.length} امتحان)
                   </div>
@@ -98,8 +102,8 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
                   {items.map(({ item, start, end }) => {
                      const timePart = start === null ? 'نامشخص' : formatClock(start);
                      return (
-                       <div key={item.offeringId} className="flex flex-col gap-1.5 bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/50 shadow-xs">
-                         <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">{item.courseName}</span>
+                       <div key={item.offeringId} className="dc-exam-entry flex min-w-0 flex-col gap-1.5 rounded-xl border p-3">
+                         <span className="break-words text-sm font-bold leading-6 text-slate-900 dark:text-white [overflow-wrap:anywhere]">{item.courseName}</span>
                          <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 font-medium">
                            <Clock className="w-3.5 h-3.5" />
                            ساعت {end === null ? timePart : <bdi dir="ltr">{timePart}–{formatClock(end)}</bdi>}
@@ -119,7 +123,7 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
                     {' '}هم‌روزی به‌تنهایی تداخل قطعی نیست.
                   </p>
                 )}
-              </div>
+              </article>
             )
           })}
         </div>
@@ -146,6 +150,6 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
            </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

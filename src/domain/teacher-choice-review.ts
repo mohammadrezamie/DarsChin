@@ -1,5 +1,7 @@
 import type { CourseEligibilityResult } from '../types';
 import { detectPlanConflicts, preparePlanOffering, unverifiedSameDayExam } from './plan-conflicts';
+import { catalogSearchKey } from '../utils/catalog-search';
+import { canPrioritizeOffering } from './student-flow-stage';
 
 const toOffering = (row: CourseEligibilityResult) => ({
   id:row.offeringId,courseId:row.courseId,dayOfWeek:row.dayOfWeek,
@@ -7,20 +9,23 @@ const toOffering = (row: CourseEligibilityResult) => ({
 });
 
 /** Read-only preview of replacing a course's primary, including saved groups outside the wishlist. */
-export function teacherChoiceReview(candidate: CourseEligibilityResult, selectedIds: readonly string[], rows: readonly CourseEligibilityResult[]) {
+export function createTeacherChoiceReviewer(selectedIds: readonly string[], rows: readonly CourseEligibilityResult[]) {
   const byId = new Map<string,CourseEligibilityResult[]>();
   for (const row of rows) {
     const matches=byId.get(row.offeringId) ?? [];
     matches.push(row);
     byId.set(row.offeringId,matches);
   }
-  const peers: CourseEligibilityResult[] = [];
-  let incomplete = byId.get(candidate.offeringId)?.length !== 1;
+  const saved: CourseEligibilityResult[] = [];
+  let missingSaved = false;
   for (const id of new Set(selectedIds)) {
     const matches=byId.get(id);
-    if (!matches || matches.length!==1) {incomplete=true;continue;}
-    if(matches[0].courseId!==candidate.courseId) peers.push(matches[0]);
+    if (!matches || matches.length!==1) {missingSaved=true;continue;}
+    saved.push(matches[0]);
   }
+  return (candidate:CourseEligibilityResult)=>{
+  const peers=saved.filter(row=>row.courseId!==candidate.courseId);
+  let incomplete=missingSaved||byId.get(candidate.offeringId)?.length!==1;
   const prepared=preparePlanOffering(toOffering(candidate));
   const warnings: {offeringId:string;courseName:string;kind:'CLASS'|'EXAM'|'EXAM_REVIEW'}[]=[];
   for(const peer of peers){
@@ -34,4 +39,16 @@ export function teacherChoiceReview(candidate: CourseEligibilityResult, selected
     }
   }
   return {warnings,incomplete:incomplete||!prepared.session||!prepared.exam};
+  };
+}
+
+export function teacherChoiceReview(candidate:CourseEligibilityResult,selectedIds:readonly string[],rows:readonly CourseEligibilityResult[]){
+ return createTeacherChoiceReviewer(selectedIds,rows)(candidate);
+}
+export type TeacherChoiceFilter='all'|'eligible'|'review';
+/** Search and filtering are display-only; saved primary and alternatives remain in view. */
+export function filterTeacherChoices<T extends {item:CourseEligibilityResult;review:ReturnType<typeof teacherChoiceReview>}>(choices:readonly T[],savedIds:readonly string[],query:string,filter:TeacherChoiceFilter):T[]{
+ const key=catalogSearchKey(query),saved=new Set(savedIds);
+ return choices.filter(({item,review})=>saved.has(item.offeringId)||((!key||[item.instructor??'',item.groupCode??'',item.dayOfWeek??''].some(value=>catalogSearchKey(value).includes(key)))&&
+  (filter==='all'||(filter==='eligible'?canPrioritizeOffering(item):!canPrioritizeOffering(item)||review.incomplete||review.warnings.length>0))));
 }
