@@ -1,3 +1,6 @@
+import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
+import { brandCopy } from '../brand/brand-identity';
+import { VahedchiAdminCockpit } from '../brand/VahedchiWorkspaceCockpit';
 import {workspaceTone} from '../domain/workspace-tone';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Core Admin & Educational Management Dashboard
@@ -315,7 +318,7 @@ export const AdminDashboard: React.FC = () => {
               </span>
               سامانهٔ مدیریت آموزشی
             </div>
-            <h1 className="text-xl font-extrabold leading-relaxed tracking-tight sm:text-2xl">مرکز مدیریت درس‌چین</h1>
+            <h1 className="text-xl font-extrabold leading-relaxed tracking-tight sm:text-2xl">{brandCopy('مرکز مدیریت درس‌چین')}</h1>
             <p className="mt-2 hidden max-w-xl text-sm leading-7 text-slate-600 dark:text-slate-300 sm:block">
               {demandOnly
                 ? 'برنامه‌ریزی تقاضای دروس و گزارش‌های حوزهٔ تعیین‌شده توسط مدیر ارشد.'
@@ -340,6 +343,8 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       </header>
+
+      {vahedchiLandingPreview&&isBrowserDemo&&<VahedchiAdminCockpit allowed={navGroups.flatMap(group=>group.items)} active={activeTab} demandOnly={demandOnly} stats={loadingStats||statsError?null:stats} onSelect={selectTab}/>}
 
       {/* On a long admin table, the old header-only drawer trigger scrolled away.
           Keep workspace switching reachable, with the actual section labelled. */}

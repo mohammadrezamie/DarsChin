@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Role-aware workspace cockpit:** [VAHEDCHI student and admin preview](VAHEDCHI_WORKSPACE_COCKPIT.md).
+
 **Constrained semester studio and expressive VACHI:** [milestone](VAHEDCHI_CONSTRAINED_STUDIO.md).
 
 **VACHI grounded stage visual QA:** [visual qualification and corrections](VACHI_STAGE_VISUAL_QA.md).

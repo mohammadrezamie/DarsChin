@@ -1,3 +1,5 @@
+import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
+import { VahedchiStudentCockpit } from '../brand/VahedchiWorkspaceCockpit';
 import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
 import { matchesStudentEvaluationScope, readStudentEvaluationRows, readStudentPlanTerm, type StudentEvaluationScope } from '../domain/student-evaluation-context';
 import {workspaceTone} from '../domain/workspace-tone';
@@ -1092,6 +1094,8 @@ export const StudentDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {vahedchiLandingPreview&&isBrowserDemo&&<VahedchiStudentCockpit ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} unitLimit={academicLimits?.effectiveMaxUnits} active={activeTab} demandAccessible={Boolean(demandHistoryAccessible)} onSelect={selectMobileWorkspace}/>}
 
       {journeyReady && (
         <StudentJourneyStepper step={journeyStep} busy={journeyBusy} blocked={planWritesBlocked} hasProfile={!!profile}

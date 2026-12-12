@@ -183,6 +183,26 @@ try{
     await cpu.locator('.vc-character .pasho-model').screenshot({path:path.join(artifacts,'vahedchi-software.png'),animations:'disabled'});
     record('forced WebGL unavailability uses actual CPU renderer');
   }
+  await page.goto(origin+'/#/demo/student',{waitUntil:'domcontentloaded'});
+  const student=page.locator('.vc-cockpit[data-workspace="student"]');
+  await student.waitFor({state:'visible',timeout:30000});
+  await fit(page,'brand student cockpit');
+  await student.locator('[data-cockpit-action="schedule"]').click();
+  await page.waitForFunction(()=>location.hash.includes('tab=schedule'));
+  assert.equal(await student.locator('[data-cockpit-action="schedule"]').getAttribute('aria-pressed'),'true');
+  await student.locator('[data-cockpit-action="passed"]').click();
+  await page.waitForFunction(()=>location.hash.includes('tab=passed'));
+  await page.screenshot({path:path.join(artifacts,'vahedchi-student-cockpit.png'),animations:'disabled'});
+  record('student cockpit uses existing workspace navigation');
+  await page.goto(origin+'/#/demo/admin',{waitUntil:'domcontentloaded'});
+  const admin=page.locator('.vc-cockpit[data-workspace="admin"]');
+  await admin.waitFor({state:'visible',timeout:30000});
+  await fit(page,'brand admin cockpit');
+  await admin.locator('[data-cockpit-action="demand"]').click();
+  await page.waitForFunction(()=>location.hash.includes('tab=demand'));
+  assert.equal(await admin.locator('[data-cockpit-action="demand"]').getAttribute('aria-pressed'),'true');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-admin-cockpit.png'),animations:'disabled'});
+  record('admin cockpit uses existing authorized navigation');
   assert.deepEqual(report.pageErrors,[],'Uncaught brand browser errors');
   assert.deepEqual(report.unexpectedApiRequests,[],'Brand preview attempted live API');
 }catch(error){
