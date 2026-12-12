@@ -56,6 +56,7 @@ import { AdminImportCenter } from './AdminImportCenter';
 import { DemandWorkspace } from './DemandWorkspace';
 import { AdminSmsCenter } from './AdminSmsCenter';
 import { DepartmentPlanningDemo } from './DepartmentPlanningDemo';
+import { CohortAllocationDemo } from './CohortAllocationDemo';
 import { apiRequest } from '../utils/api';
 
 interface AdminStats {
@@ -77,6 +78,7 @@ export const AdminDashboard: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [navigationSearch, setNavigationSearch] = useState('');
   const [showPlanningDemo,setShowPlanningDemo]=useState(false);
+  const [showCohortDemo,setShowCohortDemo]=useState(false);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
   const [statsError, setStatsError] = useState<string | null>(null);
@@ -378,6 +380,8 @@ export const AdminDashboard: React.FC = () => {
             {isBrowserDemo && !demandOnly && <div className="space-y-3">
               <button type="button" aria-expanded={showPlanningDemo} aria-controls="department-planning-demo" onClick={()=>setShowPlanningDemo(v=>!v)} className="dc-secondary-action min-h-11 rounded-xl px-4 text-sm font-bold">{showPlanningDemo?'بستن آزمایشگاه ارائه ترم آینده':'بازکردن آزمایشگاه ارائه ترم آینده'}</button>
               <div id="department-planning-demo" hidden={!showPlanningDemo}>{showPlanningDemo&&<DepartmentPlanningDemo/>}</div>
+              <button type="button" aria-expanded={showCohortDemo} aria-controls="cohort-allocation-demo" onClick={()=>setShowCohortDemo(v=>!v)} className="dc-secondary-action min-h-11 rounded-xl px-4 text-sm font-bold">{showCohortDemo?'بستن الگوچین ورودی جدید':'بازکردن الگوچین ورودی جدید'}</button>
+              <div id="cohort-allocation-demo" hidden={!showCohortDemo}>{showCohortDemo&&<CohortAllocationDemo/>}</div>
             </div>}
             {/* KPI Cards Grid */}
             <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">

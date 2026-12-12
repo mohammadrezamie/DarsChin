@@ -492,6 +492,16 @@ try{
   await screenshot('05b-department-planner');
   await page.getByRole('button',{name:'بستن آزمایشگاه ارائه ترم آینده',exact:true}).click();
   await departmentLab.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'بازکردن الگوچین ورودی جدید',exact:true}).click();
+  const cohortLab=page.getByRole('region',{name:'الگوچین ورودی جدید نمونه'});
+  await visible(cohortLab,'New intake pattern allocation lab');
+  for(let i=0;i<8;i++)await cohortLab.getByRole('button',{name:'پیشنهاد الگوی بعدی',exact:true}).click();
+  const handoff=cohortLab.getByRole('region',{name:'پیش‌نمایش تحویل الگوها به آموزش'});
+  await visible(handoff.getByText('۴۰۰ نفر در بسته نمونه؛ ۰ نفر هنوز بدون الگو. این فهرست صرفاً برای بررسی آموزش است.',{exact:true}),'Eight fifty-seat patterns cover 400 synthetic students');
+  await cohortLab.getByRole('article',{name:'الگوی ورودی ۱',exact:true}).getByRole('spinbutton',{name:'سهمیه الگو',exact:true}).fill('51');
+  await visible(handoff.getByText('برای تهیه بسته، الگوها و ظرفیت‌های مشترک باید بدون هشدار باشند.',{exact:true}),'Over-allocation suppresses handoff');
+  await page.getByRole('button',{name:'بستن الگوچین ورودی جدید',exact:true}).click();
+  await cohortLab.waitFor({state:'hidden'});
   report.checks.push('Department draft is synthetic, editable, and checks teaching resources rather than student timetable collisions');
   // Open the two synthetic common surveys through the real admin UI.
   await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
