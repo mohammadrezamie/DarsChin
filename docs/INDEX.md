@@ -1,5 +1,9 @@
 # DarsChin documentation index
 
+**Approved creative identity:** [VAHEDCHI brand identity](VAHEDCHI_BRAND_IDENTITY.md) — owner-approved product name, logo concept and Pasho 3D mascot direction. Implementation and external clearance remain pending.
+
+**Brand exploration (historical rejected name):** [TERMPA companion lab v2](prototypes/termpa-companion-lab.html) — [#505](https://github.com/mohammadrezamie/DarsChin/issues/505). Optional synthetic build preview requires both `VITE_STATIC_PREVIEW=true` and `VITE_PASHO_COMPANION_PREVIEW=true` (legacy alias supported); default and production remain unchanged. Historical prototypes only; superseded by the approved VAHEDCHI direction. The opt-in companion now uses a procedural 3D WebGL mesh with an SVG fallback. Explicit synthetic student journey stage events drive pointing and review poses; the active stage alone is transmitted through local React context.
+
 **Current GitHub authoring policy:** [Write new GitHub material in English](GITHUB_PUBLICATION_LANGUAGE.md). The application remains Persian-first. This index preserves the document paths and historical references.
 
 **Persistence architecture:** [PostgreSQL integration milestone](POSTGRES_PERSISTENCE_MILESTONE.md) — #431 (isolated candidate, not production). [Academic integrity and private migration preflight](ACADEMIC_MIGRATION_PREFLIGHT.md). [Whole-snapshot PostgreSQL transfer rehearsal](SNAPSHOT_TRANSFER_REHEARSAL.md). [Domain-specific PostgreSQL projection](DOMAIN_RELATIONAL_PROJECTION.md). [Shared academic read model](ACADEMIC_READ_MODEL.md). [Shared demand reporting and SQL parity](DEMAND_READ_MODEL.md). [Transactional demand responses](DEMAND_RESPONSE_TRANSACTIONS.md). [Atomic demand management and access audit](DEMAND_MANAGEMENT_ATOMICITY.md).

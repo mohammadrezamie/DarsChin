@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { usePashoJourney } from '../brand/pasho-journey-context';
+import { getPashoJourneyStage } from '../brand/pasho-state';
 import { ArrowLeft, BookOpen, CheckCircle2, GraduationCap } from 'lucide-react';
 import type { AcademicLimitInfo, StudentAcademicProfile } from '../types';
 
@@ -36,6 +38,12 @@ export const StudentJourneyStepper: React.FC<Props> = ({
 }) => {
   // Persisted step 3 is a legacy alias of course selection (step 4).
   step=step===3?4:step;
+  const reportPashoStage=usePashoJourney();
+  const pashoStage=getPashoJourneyStage(step,reviewingWeek);
+  useEffect(()=>{
+    reportPashoStage(pashoStage);
+    return ()=>reportPashoStage(undefined);
+  },[reportPashoStage,pashoStage]);
   const visibleSteps=[0,1,2,4,5,6];
   const position=visibleSteps.indexOf(step);
   const current = reviewingWeek ? {

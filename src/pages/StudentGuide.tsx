@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpenText, HelpCircle, Search, ShieldCheck } from 'lucide-react';
 import { studentSectionHelp } from '../help/student-sections';
+import { usePashoHelp } from '../brand/PashoPreviewFrame';
 
 const questions = [
   { q: 'درس‌چین خودش برای من انتخاب واحد می‌کند؟', a: 'خیر. درس‌چین ابزار برنامه‌ریزی، تداخل‌سنجی و آماده‌سازی صف ثبت است؛ ثبت نهایی باید در سامانهٔ رسمی دانشگاه انجام شود.' },
@@ -22,6 +23,7 @@ const categories = [
 
 export const StudentGuide: React.FC = () => {
   const [query, setQuery] = useState('');
+  const pashoHelp = usePashoHelp();
   const normalized = query.trim().toLocaleLowerCase('fa-IR');
   const filteredCategories = useMemo(() => categories.filter(([id, label]) => {
     const item = studentSectionHelp[id];
@@ -62,7 +64,7 @@ export const StudentGuide: React.FC = () => {
               <span className="text-xs font-black text-teal-800 dark:text-teal-300">{label}</span>
               <h3 className="mt-1 text-lg font-black">{item.title}</h3>
               <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{item.purpose}</p>
-              <details className="mt-3 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
+              <details onToggle={event => { if (event.currentTarget.open) pashoHelp(id); }} className="mt-3 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
                 <summary className="min-h-11 cursor-pointer py-2 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">چطور از این بخش استفاده کنم؟</summary>
                 <ol className="space-y-2 pb-2 pt-2 text-sm leading-7 text-slate-700 dark:text-slate-200">
                   {item.steps.map(step => <li key={step}>• {step}</li>)}
