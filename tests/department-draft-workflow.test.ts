@@ -8,7 +8,7 @@ const reviewer:PlannerActor={id:'education',grants:[grant(['return','approve'])]
 const start=()=>createDepartmentDraft(scope,snapshot);
 const cmd=(state:DepartmentDraftState,actor:PlannerActor,command:DraftCommand)=>applyDepartmentDraftCommand(state,actor,command,courses,100);
 const next=(state:DepartmentDraftState,actor:PlannerActor,action:DraftAction,extra:Partial<DraftCommand>={})=>{
- const result=cmd(state,actor,{action,expectedRevision:currentDraftVersion(state).revision,...extra});if(!result.ok)throw Error(result.reason);return result.state;
+ const result=cmd(state,actor,{action,expectedRevision:currentDraftVersion(state).revision,...extra});if(result.ok===false)throw Error(result.reason);return result.state;
 };
 const submitted=()=>next(next(start(),manager,'save',{snapshot}),manager,'submit');
 describe('department draft revision and access contract',()=>{

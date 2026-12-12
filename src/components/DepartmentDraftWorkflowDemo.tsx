@@ -20,7 +20,7 @@ export function DepartmentDraftWorkflowDemo({snapshot}:{snapshot:DraftSnapshot})
  const execute=(action:DraftAction)=>{
   const actor=action==='save'||action==='submit'?manager:education;
   const result=applyDepartmentDraftCommand(state,actor,{action,expectedRevision:current.revision,...(action==='save'?{snapshot}:{}),...(action==='return'?{note}:{})},demoDepartmentCourses,now);
-  if(!result.ok){setMessage(errors[result.reason]);return;}
+  if(result.ok===false){setMessage(errors[result.reason]);return;}
   setState(result.state);setMessage('نسخه '+fa(current.revision+1)+' در حافظه آزمایشگاه ثبت شد.');setNote('');
  };
  return <section aria-label="نسخه‌بندی و تأیید نمونه" className="space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
