@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-LAUNCH-INFRA-20261213: Initial release infrastructure priority
+
+Owner requests continued product development with increased infrastructure focus and an initial-launch progress estimate. See [release readiness and evidence gate](VAHEDCHI_RELEASE_READINESS.md): subjective weighted pilot estimate 70 percent; actual operational P0 gates still open. New offline inventory and stricter read-only health gate do not authorize deployment. Preserve exact-SHA evidence, independent staging, private data, approved academic scope and separate owner/operator approval. Related #150, #151, #157, #158, #160, #505 and PR #506.
+
 ## OWN-VAHEDCHI-CAMPUS-STUDIO-20261213: Cohesive transformation milestone
 
 Owner reiterated the mandatory large, substantial transformation cadence and asked for sustained development. The current [campus studio milestone](VAHEDCHI_CAMPUS_STUDIO.md) connects actual sample planning, explicit handoff, responsive product entry and VACHI reactions; preserve independent main academic work and free/local technologies. This is a draft implementation, not permission to deploy production or claim unattended ongoing work.

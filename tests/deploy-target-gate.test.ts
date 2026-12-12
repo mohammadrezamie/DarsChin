@@ -40,6 +40,13 @@ describe('isolated staging and production deployment gate', () => {
     expect(()=>gate.validateTargets(nestedRelease)).toThrow(/outside release/);
   });
 
+  it('rejects reverse nesting and aliases inside the same target',()=>{
+    for(const [field,value] of [['dataDir','/opt/darschyn-staging'],['envFile','/var/lib/darschyn-staging/config'],['currentLink','/var/lib/darschyn-staging']]){
+      const settings=cloned();settings.staging[field]=value;
+      expect(()=>gate.validateTargets(settings)).toThrow(/overlapping local deployment paths/);
+    }
+  });
+
   it('rejects paths owned by TakinTech or the shared database',()=>{
     for(const p of ['/var/www/tna','/var/www/tna/data','/var/backups/tna/db','/var/lib/mysql','/etc/tna/production.env']){
       const settings=cloned();settings.staging.dataDir=p;
@@ -112,6 +119,23 @@ describe('isolated staging and production deployment gate', () => {
       }),
       sleep:async()=>{},
     })).rejects.toThrow(/valid JSON/);
+  });
+
+  it('never follows HTTP redirects or accepts spoofed JSON content types',async()=>{
+    const options:RequestInit[]=[];
+    await gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{
+      fetchImpl:async(url:string,init:RequestInit)=>{options.push(init);return url.endsWith('/api/health')?ok():missing();},
+      sleep:async()=>{},
+    });
+    expect(options.every(o=>o.redirect==='error')).toBe(true);
+    await expect(gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{
+      fetchImpl:async()=>new Response('{}',{status:200,headers:{'content-type':'text/application/json-spoof'}}),
+      sleep:async()=>{},
+    })).rejects.toThrow(/HTTP 200 JSON/);
+    await expect(gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{
+      fetchImpl:async()=>new Response(JSON.stringify({status:'ok',product:'درس‌چین',releaseSha:123}),{status:200,headers:{'content-type':'application/json'}}),
+      sleep:async()=>{},
+    })).rejects.toThrow(/release SHA/);
   });
 
   it('fails closed when the staging service is unreachable',async()=>{

@@ -17,6 +17,7 @@
     "smoke:api": "node scripts/smoke-api.cjs",
     "qa:full": "bun run verify && bun run smoke:api",
     "deploy:gate": "node scripts/deploy-target-gate.cjs",
+    "release:evidence": "node scripts/release-evidence-gate.cjs",
     "repo:public-check": "node scripts/check-public-source.cjs"
   },
   "dependencies": {

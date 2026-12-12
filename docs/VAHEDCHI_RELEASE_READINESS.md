@@ -1,0 +1,44 @@
+# VAHEDCHI initial-release readiness and infrastructure gate
+
+Owner requests continued development, infrastructure completion and a progress estimate for initial launch (December 13, 2026). Scope: the existing v1.0 release tracker #150 and approved pilot, not all planned future features. This is an engineering estimate, not a count of formally closed acceptance checks or a release authorization.
+
+| Area | Weight | Estimated completion |
+| --- | ---: | ---: |
+| Student capabilities | 20 | 85 |
+| Administration and demand | 15 | 75 |
+| Academic rules and scheduling | 15 | 70 |
+| UX and rebrand | 10 | 75 |
+| CI and test infrastructure | 10 | 90 |
+| Persistence and recovery | 10 | 60 |
+| Security and live identity acceptance | 10 | 45 |
+| Deployment and operational launch | 10 | 40 |
+
+Weighted estimate 69.75 percent, rounded to 70. This is a subjective milestone estimate with uncertain scores; do not treat it as release readiness certification. The open release tracker and its P0 dependencies override this score. Current main 39b5f64e62abe9b392572ed41be5ffcc047b0a7c. Rebrand baseline 8f0b1da9984e01026a9682d951b3e25dbeb0c3a9 is draft; at assessment quality, authentication and multi-user gates passed, preview browser still running. Previous 4a2aff7 passed all four. Graphify index d6e34d3fdde79d3d81d838c43605e8f4bc86c3e4 is stale; deploy-target-gate search and impact inspected, exact gate and regression tests read.
+
+## Infrastructure implementation
+
+The loopback health gate now rejects overlapping paths within each target, disallows redirects (including off-host redirects), disables cache reuse by request header and demands exact JSON MIME and string release fingerprints. Existing staging-first production verification remains. This checks configured lexical path separation, not the live filesystem or symlink ownership. No writes or deploy actions.
+
+The new offline release evidence inventory has three stages: staging prerequisites, pre-promotion acceptance, and post-deployment announcement. It validates exact SHA, expected environment, known unique check IDs, canonical timestamps, missing, failed and stale records. The 1/7/30-day freshness windows are conservative proposed operating defaults, not user-approved SLOs. Template starts entirely pending; no evidence or approvals are fabricated. No free text or private evidence paths in rows. Keep the actual evidence and inventory outside Git. A complete inventory is only a declaration; the checker cannot authenticate the records or authorize promotion. Independently inspect CI, operational evidence and owner authorization. It is an opt-in manual checker, not a mandatory GitHub ruleset or CI deployment workflow.
+
+Run locally in an authorized environment, with SHA set to the selected candidate:
+
+```bash
+node scripts/release-evidence-gate.cjs --template --sha "$SHA" > /private/release-evidence.json
+node scripts/release-evidence-gate.cjs --sha "$SHA" --phase staging --file /private/release-evidence.json
+node scripts/release-evidence-gate.cjs --sha "$SHA" --phase promotion --file /private/release-evidence.json
+node scripts/release-evidence-gate.cjs --sha "$SHA" --phase announcement --file /private/release-evidence.json
+```
+
+Populate each status only after independent evidence review, using canonical UTC timestamp (ISO with milliseconds). Exit 0 means the required declarations are present and fresh, 1 incomplete, 2 invalid input. None means deployed. Node built-in modules only; no secrets, remote service, dependency or paid tool. Tests cover malformed/duplicate/stale/failed/missing claims, staging versus production, bounded files and stricter HTTP gate. Exact-head new CI remains pending.
+
+## Hard blockers and priority
+
+1. #4 owner security remediation and historical exposure verification, branch protection, exact candidate integration (#151).
+2. #16/#40 independent persistent staging, shared-host isolation, health, backup and rollback, then explicit operator-approved promotion. No current VPS access or installation proof.
+3. #157/#431 durability and transactional migration: research and adapters are not a live PostgreSQL installation. Restore and workload acceptance before migration, no automatic dual-write.
+4. #155/#484 real CAPTCHA/OTP/SMS and account isolation on authorized staging.
+5. #141/#152/#159 verified official curricula, rules, import and manual registration boundary; #153/#154/#287 student and scoped manager acceptance.
+6. #158 pilot load and monitoring, #156 real-device visual review, #505/#506 brand and legal/repository migration, domain registration and HTTPS; #160 explicit RC/pilot acceptance and tag. Vercel quota previously blocked the current preview; it is not the backend.
+
+No main merge, server action, domain purchase, automatic deployment, license change, or release tag.

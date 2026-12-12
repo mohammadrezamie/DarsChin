@@ -32,6 +32,12 @@ function validateTargets(settings = targets) {
     }
     if (isWithin(t.releaseRoot, t.dataDir)) throw new Error(name + ' database must remain outside release directories');
     if (isWithin(t.releaseRoot, t.currentLink)) throw new Error(name + ' current link must remain outside release directories');
+    const fields = ['releaseRoot', 'currentLink', 'dataDir', 'envFile'];
+    for (let i=0;i<fields.length;i++) for(let j=i+1;j<fields.length;j++) {
+      if(isWithin(t[fields[i]],t[fields[j]])||isWithin(t[fields[j]],t[fields[i]])) {
+        throw new Error(name + ': overlapping local deployment paths: ' + fields[i] + ' / ' + fields[j]);
+      }
+    }
   }
   const a = settings.staging, b = settings.production;
   if (a.port === b.port || a.service === b.service) {
@@ -80,6 +86,10 @@ function releasePlan(input, settings = targets) {
   };
 }
 
+function isJson(response) {
+  return (response.headers.get('content-type')||'').split(';',1)[0].trim().toLowerCase()==='application/json';
+}
+
 async function checkOne(name, sha, samples, {
   fetchImpl = globalThis.fetch,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -88,20 +98,20 @@ async function checkOne(name, sha, samples, {
   const base = 'http://127.0.0.1:' + settings[name].port;
   for (let i = 0; i < samples; i++) {
     const health = await fetchImpl(base + '/api/health', {
-      headers: {accept: 'application/json'}, signal: AbortSignal.timeout(3500),
+      headers: {accept: 'application/json', 'cache-control': 'no-cache'}, redirect: 'error', signal: AbortSignal.timeout(3500),
     });
-    if (health.status !== 200 || !health.headers.get('content-type')?.includes('application/json')) {
+    if (health.redirected || health.status !== 200 || !isJson(health)) {
       throw new Error(name + ': health is not HTTP 200 JSON');
     }
     const data = await health.json();
     if (data?.status !== 'ok' || data?.product !== 'درس‌چین' ||
-        data?.releaseSha?.toLowerCase() !== sha.toLowerCase()) {
+        typeof data?.releaseSha !== 'string' || data.releaseSha.toLowerCase() !== sha.toLowerCase()) {
       throw new Error(name + ': unexpected health status or release SHA');
     }
     const missing = await fetchImpl(base + '/api/__darschin_release_probe_not_found__', {
-      headers: {accept: 'application/json'}, signal: AbortSignal.timeout(3500),
+      headers: {accept: 'application/json', 'cache-control': 'no-cache'}, redirect: 'error', signal: AbortSignal.timeout(3500),
     });
-    if (missing.status !== 404 || !missing.headers.get('content-type')?.includes('application/json')) {
+    if (missing.redirected || missing.status !== 404 || !isJson(missing)) {
       throw new Error(name + ': API fallback must return JSON 404, not a frontend page');
     }
     const missingBody = await missing.json().catch(() => null);

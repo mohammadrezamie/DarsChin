@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Initial-release infrastructure readiness:** [release evidence inventory and assessment](VAHEDCHI_RELEASE_READINESS.md).
+
 **Role-aware workspace cockpit:** [VAHEDCHI student and admin preview](VAHEDCHI_WORKSPACE_COCKPIT.md).
 
 **Constrained semester studio and expressive VACHI:** [milestone](VAHEDCHI_CONSTRAINED_STUDIO.md).

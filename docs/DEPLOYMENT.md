@@ -52,3 +52,7 @@ On incident, stop writes and take a protected backup. Return the application to 
 The JSON datastore is not safe with multiple independent writers; replicas require a transactional datastore. Live SMS/OTP and the legacy Educationalyar extractor need dedicated credentials or an authorized source and independent acceptance. Short downtime depends on prior preparation and a verified release; this guide makes no claim that any live server, DNS, service, or database was changed.
 
 See the [owner checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) and [security issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4).
+
+## Release evidence inventory
+
+Before staging, promotion or announcement, use the [initial-release evidence gate](VAHEDCHI_RELEASE_READINESS.md). It checks local declarations for the same SHA and freshness; it is not independent verification or permission to deploy. The live loopback check rejects redirects and overlapping configured paths.
