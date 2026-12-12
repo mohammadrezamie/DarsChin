@@ -4,6 +4,7 @@ import { centeredGaze, type Gaze } from './pasho-life';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
 import { arrivalTravel } from './pasho-motion';
 import { surfaceFor,surfaceRoughness } from './vachi-spatial';
+import {vachiRenderSize} from './vachi-lighting';
 
 const vertexSource = `
 attribute vec3 aPosition; attribute vec3 aNormal;
@@ -27,13 +28,15 @@ void main(){
  vec3 n=normalize(vNormal); vec3 light=normalize(vec3(-0.55,0.8,1.0));
  float d=max(dot(n,light),0.0);
  float fill=max(dot(n,normalize(vec3(0.75,0.35,0.6))),0.0);
- float rim=pow(1.0-max(n.z,0.0),2.4)*0.16;
+ float rim=pow(1.0-max(n.z,0.0),2.4)*0.11;
+ float sky=0.08*(n.y*0.5+0.5);
  float spec=pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),mix(85.0,12.0,uRoughness))*(1.0-uRoughness)*0.32;
  float weave=sin(vLocal.x*76.0)*sin(vLocal.y*78.0);
  float grain=sin(vLocal.x*43.0+vLocal.y*13.0)*sin(vLocal.z*46.0);
  float pattern=uTexture==1.0?weave:grain;
  float textureStrength=uTexture==1.0?0.022:0.012;
- vec3 c=uColor*(0.44+0.40*d+0.13*fill)*(1.0+step(0.5,uTexture)*pattern*textureStrength)+vec3(0.65,0.88,1.0)*rim+vec3(spec);
+ vec3 illumination=vec3(0.39+sky)+d*0.43*vec3(1.,.96,.90)+fill*0.13*vec3(.78,.91,1.);
+ vec3 c=uColor*illumination*(1.0+step(0.5,uTexture)*pattern*textureStrength)+vec3(0.65,0.88,1.0)*rim+vec3(spec);
  c=clamp(c,0.0,1.0);
  gl_FragColor=vec4(c,1.0);
 }`;
@@ -64,8 +67,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     }
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
     function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false){
-      const w=Math.min(480,Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,2))));
-      const h=Math.min(480,Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio||1,2))));
+      const {width:w,height:h}=vachiRenderSize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio||1,stage?720:360);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);

@@ -192,7 +192,21 @@ try{
     report.renderers.push('forced-software');
     assert.equal(await cpu.locator('.vc-character .pasho-model').getAttribute('data-stage'),'true');
     await cpu.locator('.vc-character .pasho-model').screenshot({path:path.join(artifacts,'vahedchi-software.png'),animations:'disabled'});
+    const cpuCanvas=cpu.locator('.vc-character canvas:visible').first();
+    const stats=await cpuCanvas.evaluate(el=>{
+      const ctx=el.getContext('2d'),data=ctx.getImageData(0,0,el.width,el.height).data;
+      let opaque=0;const colors=new Set();
+      for(let i=0;i<data.length;i+=4)if(data[i+3]){opaque++;colors.add((data[i]<<16)|(data[i+1]<<8)|data[i+2]);}
+      return {width:el.width,height:el.height,opaque,colors:colors.size};
+    });
+    assert(stats.width<=360&&stats.height<=360);
+    assert(stats.opaque>stats.width*stats.height*.05,'Software renderer has too few visible pixels.');
+    assert(stats.colors>128,'Software renderer lacks tonal detail.');
+    const beforeCpu=await cpuCanvas.screenshot({animations:'disabled'});
+    await cpu.getByRole('button',{name:'چرخاندن مدل واچی به راست',exact:true}).click();
+    assert(!beforeCpu.equals(await cpuCanvas.screenshot({animations:'disabled'})),'Software orbit must change the actual frame.');
     record('forced WebGL unavailability uses actual CPU renderer');
+    record('software depth frame has bounded dimensions, tonal detail and responsive orbit');
   }
   await page.goto(origin+'/#/demo/student',{waitUntil:'domcontentloaded'});
   const student=page.locator('.vc-cockpit[data-workspace="student"]');

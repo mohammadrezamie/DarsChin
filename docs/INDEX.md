@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**VACHI smooth rendering:** [depth buffer and lighting milestone](VACHI_SMOOTH_RENDERING.md).
+
 **Signature visual finish:** [VAHEDCHI visual quality milestone](VAHEDCHI_SIGNATURE_FINISH.md) — current rebrand-first focus.
 
 **Initial-release infrastructure readiness:** [release evidence inventory and assessment](VAHEDCHI_RELEASE_READINESS.md).
