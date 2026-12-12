@@ -23,3 +23,5 @@ Next milestone: [interactive campus studio](VAHEDCHI_CAMPUS_STUDIO.md) connects 
 Visual qualification: [grounded scene and articulated legs](VACHI_STAGE_VISUAL_QA.md).
 
 Next: [constrained studio and expressive VACHI](VAHEDCHI_CONSTRAINED_STUDIO.md) adds coherent head articulation while retaining the grounded stage and existing amber iris mesh.
+
+Next: [signature visual finish](VAHEDCHI_SIGNATURE_FINISH.md) refines hair silhouette, ear and headphone details, and integrates stage lighting into the landing visual language.

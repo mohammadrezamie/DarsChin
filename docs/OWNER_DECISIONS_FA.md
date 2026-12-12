@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-QUALITY-FIRST-20261213: Rebrand before release acceleration
+
+Owner clarifies that the current task is the rebrand and exceptional site quality, not rushing initial launch or expanding infrastructure work. Supersedes the suggested infrastructure-heavy allocation in the prior discussion, but does not waive security or release gates. Preserve approved brand and VACHI, prioritize visual excellence, usability and free technology. See [signature visual finish](VAHEDCHI_SIGNATURE_FINISH.md).
+
 ## OWN-VAHEDCHI-LAUNCH-INFRA-20261213: Initial release infrastructure priority
 
 Owner requests continued product development with increased infrastructure focus and an initial-launch progress estimate. See [release readiness and evidence gate](VAHEDCHI_RELEASE_READINESS.md): subjective weighted pilot estimate 70 percent; actual operational P0 gates still open. New offline inventory and stricter read-only health gate do not authorize deployment. Preserve exact-SHA evidence, independent staging, private data, approved academic scope and separate owner/operator approval. Related #150, #151, #157, #158, #160, #505 and PR #506.

@@ -124,15 +124,16 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   const headStart=parts.length;
   add('head',[0,0.59,0.04],[0.69,0.57,0.48],orange);
   for(let i=0;i<5;i++){
-    const x=-.25+i*.105, y=1.10+Math.sin(i*.65)*.08, angle=secondary.hair*(.8+i*.1);
-    const anchor:Vec3=[x,y-.16,.29];
-    attached('forelock'+i,[x,y,.29],[.13,.22,.12],orange,-.46+i*.11,anchor,angle,'tuft',angle*.65);
-    attached('hair-highlight'+i,[x+.025,y+.065,.377],[.047,.118,.028],[1,.55,.16],-.46+i*.11,anchor,angle,'tuft',angle*.65);
+    const x=-.25+i*.105, length=[.18,.24,.28,.23,.17][i], y=1.06+length*.42, angle=secondary.hair*(.8+i*.1);
+    const anchor:Vec3=[x,y-length*.74,.29], lean=-.56+i*.13;
+    attached('forelock'+i,[x,y,.29],[.13,length,.12],orange,lean,anchor,angle,'tuft',angle*.65);
+    attached('hair-highlight'+i,[x+.024,y+length*.22,.377],[.036,length*.47,.025],[1,.56,.19],lean,anchor,angle,'tuft',angle*.65);
   }
   for(const s of [-1,1]){
     const earAnchor:Vec3=[s*.43,.78,0], earAngle=s*secondary.ear;
     attached('ear'+s,[s*.48,1.08,-.01],[.28,.53,.20],orange,-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
     attached('inner-ear'+s,[s*.49,1.10,.12],[.15,.36,.08],cream,-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
+    attached('ear-inset'+s,[s*.49,1.04,.179],[.089,.21,.028],[.91,.54,.39],-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
     add('cheek'+s,[s*0.27,0.42,0.39],[0.33,0.24,0.19],cream,s*0.18);
     add('eye-white'+s,[s*0.24,0.66,0.452],[0.132,0.155*blink,0.077],ivory);
     add('eye-iris'+s,[s*.24+gx*.022,.66+gy*.018,.519],[.087,.119*blink,.038],[.48,.24,.085]);
@@ -140,13 +141,16 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
     add('brow'+s,[s*0.24,0.84+secondary.brow*.15,0.42],[0.12,0.025,0.035],ink,s*(0.13+secondary.brow));
     add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.66+.04*blink+gy*.018,0.572],[0.021,0.024*blink,0.012],ivory);
     add('headphone'+s,[s*0.67,0.62,0],[0.115,0.24,0.21],forest);
+    add('headphone-pad'+s,[s*.605,.62,0],[.075,.218,.193],[.08,.12,.17]);
     add('headphone-cap'+s,[s*0.75,0.62,0],[0.065,0.16,0.15],lime);
+    add('headphone-inlay'+s,[s*.805,.62,0],[.022,.083,.08],ivory);
     add('blush'+s,[s*0.39,0.45+secondary.cheek,0.54],[0.07,0.035,0.016],[0.9,0.44,0.31]);
   }
   // One continuous rounded 3D headband replaces disconnected beads.
   add('band0',[0,.65,-.035],[.64,.54,.75],forest,0,'arch');
   add('muzzle',[0,0.43,0.52],[0.24,0.17,0.21],cream);
   add('nose',[0,0.48,0.705],[0.108,0.07,0.065],ink);
+  add('nose-glint',[-.025,.503,.761],[.023,.012,.007],[.66,.72,.72]);
   if(activity==='celebrate')add('cheer-smile',[0,.335,.674],[.12,.055,.022],ink);
   for(let i=0;i<7;i++){
     const x=(i-3)*0.032;

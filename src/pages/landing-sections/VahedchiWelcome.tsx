@@ -39,8 +39,8 @@ export function VahedchiWelcome(){
       <div className="vc-copy">
         <p className="vc-kicker"><span/> همراه هوشمند دانشجو</p>
         <VahedchiLockup className="vc-hero-lockup"/>
-        <h1 id="vc-heading">انتخاب واحد،<br/><em>هوشمندتر و ساده‌تر.</em></h1>
-        <p className="vc-lead">از انتخاب درس تا ساخت برنامه هفتگی، واحدچی کنارته.</p>
+        <h1 id="vc-heading">ترمت رو بچین،<br/><em>با خیال راحت‌تر.</em></h1>
+        <p className="vc-lead">چارت، سوابق، پیشنهاد درس و برنامه هفتگی؛ همه در یک مسیر روشن.</p>
         <div className="vc-cta-row">
           <Link className="vc-primary" to={publicDemoEnabled?'/demo/student':'/register'}>شروع با واحدچی <ArrowLeft aria-hidden="true" size={20}/></Link>
           <a className="vc-secondary" href="#vc-studio" onClick={scrollPreviewSection}>آزمایشگاه ترم</a>
@@ -54,9 +54,10 @@ export function VahedchiWelcome(){
         <div className="vc-scene-title"><span><GraduationCap size={17} aria-hidden="true"/> {companionName.fa} · رفیق دانشجویی تو</span><button type="button" className="vc-small" onClick={()=>setHidden(v=>!v)} aria-pressed={hidden}>{hidden?'نمایش شخصیت':'پنهان کردن شخصیت'}</button></div>
         {!hidden&&<>
           <div className="vc-character-model">
+            <div className="vc-scene-light" aria-hidden="true"/>
             <Pasho3D interactive mood={mood} paused={paused} cueKey={reaction??pose} visit={revision} fallback={<div className="vc-no-render"><VahedchiMark/><p>نمای سه‌بعدی در دسترس نیست.</p></div>}/>
           </div>
-          <p className="vc-orbit-hint">برای چرخاندن واچی، روی مدل بکش یا از دکمه‌ها استفاده کن.</p>
+          <p className="vc-orbit-hint">مدل را بکش و بچرخان؛ از دکمه‌ها هم می‌توانی استفاده کنی.</p>
           <p className="vc-speech vc-glass" role={reaction?undefined:"status"}>{active.message}</p>
           <div className="vc-character-actions" aria-label="کنترل شخصیت سه‌بعدی">
             {(Object.keys(scenes) as (keyof typeof scenes)[]).map(key=><button type="button" key={key} aria-pressed={!reaction&&pose===key} onClick={()=>{setReaction(null);setPose(key);setRevision(n=>n+1);}}>{scenes[key].label}</button>)}

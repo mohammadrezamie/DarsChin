@@ -140,10 +140,10 @@ const Landing: React.FC = () => {
         </div>
       )}
 
-      <main>
+      <main className={vahedchiLandingPreview?'vc-main':undefined}>
         {vahedchiLandingPreview&&<VahedchiWelcome/>}
-        <HeroSection brandPreview={vahedchiLandingPreview} />
-        {publicDemoEnabled && <section aria-label="انتخاب دسترسی دمو" className="darschin-demo-entry relative mx-auto -mt-3 mb-10 max-w-7xl px-3 sm:px-6 lg:px-8">
+        {!vahedchiLandingPreview&&<HeroSection brandPreview={vahedchiLandingPreview} />}
+        {publicDemoEnabled && !vahedchiLandingPreview && <section aria-label="انتخاب دسترسی دمو" className="darschin-demo-entry relative mx-auto -mt-3 mb-10 max-w-7xl px-3 sm:px-6 lg:px-8">
           <div className="darschin-demo-entry__body dc-demo-entry grid min-w-0 gap-4 rounded-[1.75rem] border border-teal-200/80 p-4 shadow-[0_22px_60px_-32px_rgba(37,99,235,0.35)] sm:grid-cols-[1fr_auto] sm:items-center sm:p-7 dark:border-teal-950/70">
             <div>
               <p className="text-xs font-black tracking-wide text-teal-800 dark:text-teal-300">پایلوت دانشگاه آزاد · مهندسی برق کارشناسی · علوم و تحقیقات</p>
@@ -156,7 +156,9 @@ const Landing: React.FC = () => {
             </div>
           </div>
         </section>}
-        <DashboardShowcaseSection />
+        <div id={vahedchiLandingPreview?'hero':undefined} className={vahedchiLandingPreview?'vc-feature-chapter':undefined}>
+          <DashboardShowcaseSection />
+        </div>
         <EligibilitySection />
         <RecommendationSection />
         <ScheduleSection />
