@@ -27,3 +27,13 @@
 @keyframes pasho-blink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
 @keyframes pasho-wave{50%{transform:rotate(-28deg)}}
 @keyframes pasho-tilt{50%{transform:rotate(-4deg)}}
+
+/* True 3D canvas uses a reserved slot; SVG remains available if WebGL fails. */
+.pasho-model{position:relative;width:min(100%,210px);aspect-ratio:1/1.12;min-width:0}
+.pasho-canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.pasho-model-fallback{position:absolute;inset:0;display:grid;place-items:center}
+.pasho-orbit{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:center;gap:6px}
+.pasho-orbit button{min-width:44px;min-height:44px;border:1px solid #d8f56a;background:#163d38;color:white;border-radius:12px;font-size:18px}
+.pasho-orbit button:focus-visible{outline:3px solid #f5a46d;outline-offset:2px}
+.pasho-model[data-renderer=webgl] .pasho-canvas{height:calc(100% - 48px)}
+@media(max-width:1024px){.pasho-model{width:100%;aspect-ratio:1/1}.pasho-orbit{position:static;display:none}.pasho-model[data-renderer=webgl] .pasho-canvas{height:100%}}

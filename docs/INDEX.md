@@ -1,6 +1,6 @@
 # DarsChin documentation index
 
-**Brand exploration:** [TERMPA companion lab v2](prototypes/termpa-companion-lab.html) — [#505](https://github.com/mohammadrezamie/DarsChin/issues/505). Optional synthetic build preview requires both `VITE_STATIC_PREVIEW=true` and `VITE_TERMPA_COMPANION_PREVIEW=true`; default and production remain unchanged. The new mark is pending owner review.
+**Brand exploration:** [TERMPA companion lab v2](prototypes/termpa-companion-lab.html) — [#505](https://github.com/mohammadrezamie/DarsChin/issues/505). Optional synthetic build preview requires both `VITE_STATIC_PREVIEW=true` and `VITE_TERMPA_COMPANION_PREVIEW=true`; default and production remain unchanged. The new mark is pending owner review. The opt-in companion now uses a procedural 3D WebGL mesh with an SVG fallback.
 
 **Current GitHub authoring policy:** [Write new GitHub material in English](GITHUB_PUBLICATION_LANGUAGE.md). The application remains Persian-first. This index preserves the document paths and historical references.
 
