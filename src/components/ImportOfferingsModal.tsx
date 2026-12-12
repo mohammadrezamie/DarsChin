@@ -124,16 +124,17 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
 
     let contentToSend = payloadToProcess;
     if (!contentToSend) {
-      const raw = jsonText.trim();
-      if (!raw) {
+      const raw = jsonText;
+      const trimmed = raw.trim();
+      if (!trimmed) {
         setError('لطفاً ابتدا فایلی را انتخاب یا متن داده‌ها را وارد کنید.');
         setIsProcessing(false);
         return;
       }
       try {
-        contentToSend = JSON.parse(raw);
+        contentToSend = JSON.parse(trimmed);
       } catch (err) {
-        // If not standard JSON, send the raw text so backend CSV/TSV parser handles it
+        // Preserve edge delimiters in raw text, including an empty first TSV column.
         contentToSend = raw;
       }
     }
