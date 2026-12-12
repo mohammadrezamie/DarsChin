@@ -3,7 +3,7 @@ import { createPashoRenderer } from './pasho-renderer';
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, clampGaze, type Gaze } from './pasho-life';
 
-export function Pasho3D({mood,paused,visit,fallback}: {mood:PashoMood;paused:boolean;visit:number;fallback:React.ReactNode}) {
+export function Pasho3D({mood,paused,visit,cueKey,fallback}: {mood:PashoMood;paused:boolean;visit:number;cueKey?:string;fallback:React.ReactNode}) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const gaze=useRef<Gaze>(centeredGaze);
   const [ready,setReady]=useState(false);
@@ -39,7 +39,7 @@ export function Pasho3D({mood,paused,visit,fallback}: {mood:PashoMood;paused:boo
     resize?.observe(node);
     preference.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);sync();
     return()=>{stop();observer?.disconnect();resize?.disconnect();preference.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
-  },[engine,mood,paused,visit,yaw]);
+  },[engine,mood,paused,visit,cueKey,yaw]);
   return <div className="pasho-model" data-renderer={ready?'webgl':'fallback'}>
     <canvas ref={canvas} onPointerMove={event=>{const rect=event.currentTarget.getBoundingClientRect();gaze.current=clampGaze((event.clientX-rect.left)/Math.max(1,rect.width)*2-1,1-(event.clientY-rect.top)/Math.max(1,rect.height)*2);}} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:ready?'visible':'hidden'}}/>
     {!ready&&<div className="pasho-model-fallback">{fallback}</div>}

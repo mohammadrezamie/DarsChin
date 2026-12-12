@@ -45,3 +45,13 @@ describe('Pasho independent campus life',()=>{
     expect(pashoPose('welcome',2,true,[-1,0])).toEqual(pashoPose('welcome',2,true,[1,0]));
   });
 });
+
+describe('contextual 3D guidance actions',()=>{
+  it('uses a distinct pointing and inspection action, with stable reduced-motion pose',()=>{
+    expect(pashoActivity('guide',2)).toBe('point');
+    expect(pashoActivity('review',2)).toBe('inspect');
+    expect(pashoPose('guide',2).some(p=>p.name==='point-finger')).toBe(true);
+    expect(pashoPose('review',2).some(p=>p.name==='review-card')).toBe(true);
+    expect(pashoPose('review',1,true)).toEqual(pashoPose('review',30,true));
+  });
+});

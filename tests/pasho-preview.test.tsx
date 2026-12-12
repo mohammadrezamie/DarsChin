@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getPashoCue, isPashoPreviewEnabled, pashoRoutes } from '../src/brand/pasho-state';
+import { getPashoCue, getPashoJourneyStage, getPashoJourneyCue, isPashoPreviewEnabled, pashoRoutes } from '../src/brand/pasho-state';
 import { PashoPreviewFrame } from '../src/brand/PashoPreviewFrame';
 
 describe('opt-in Pasho synthetic preview', () => {
@@ -28,5 +28,22 @@ describe('opt-in Pasho synthetic preview', () => {
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain('پنهان کردن پاشو');
     expect(html).toContain('توقف حرکت');
+  });
+});
+
+describe('confirmed displayed journey stage',()=>{
+  it('normalizes legacy selection and recognizes weekly review only in valid steps',()=>{
+    expect([0,1,2,3,4,5,6].map(step=>getPashoJourneyStage(step,false))).toEqual(['profile','history','limits','courses','courses','groups','queue']);
+    expect(getPashoJourneyStage(5,true)).toBe('week');
+    expect(getPashoJourneyStage(6,true)).toBe('week');
+    expect(getPashoJourneyStage(0,true)).toBe('profile');
+    expect(getPashoJourneyStage(99,false)).toBeUndefined();
+  });
+  it('never applies student journey cues outside synthetic student route or claims enrollment',()=>{
+    expect(getPashoJourneyCue('/demo/admin','queue')).toBeUndefined();
+    expect(getPashoJourneyCue('/help','profile')).toBeUndefined();
+    expect(getPashoJourneyCue('/demo/student','queue')?.message).toContain('ثبت رسمی هنوز');
+    expect(getPashoJourneyCue('/demo/student','week')?.message).toContain('تأیید نبودن تداخل نیست');
+    expect(getPashoJourneyCue('/demo/student','courses')?.mood).toBe('guide');
   });
 });

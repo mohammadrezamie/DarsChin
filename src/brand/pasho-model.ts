@@ -58,8 +58,8 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   for(const s of [-1,1]){
     add('strap'+s,[s*0.31,-0.21,0.29],[0.055,0.38,0.075],forest,-s*0.13);
   }
-  const left:Vec3=activity==='study'?[-0.29,0.24,0.36]:activity==='laptop'?[-0.29,-0.46,0.61]:[-0.65,-0.65,0.13];
-  const right:Vec3=activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
+  const left:Vec3=activity==='inspect'?[-0.19,0.38,0.50]:activity==='study'?[-0.29,0.24,0.36]:activity==='laptop'?[-0.29,-0.46,0.61]:[-0.65,-0.65,0.13];
+  const right:Vec3=activity==='point'?[0.93,0.12+Math.sin(t*2)*0.035,0.19]:activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
   for(const [side,end] of [[-1,left],[1,right]] as const){
     const shoulder:Vec3=[side*0.43,-0.10,0.01];
     limb('sleeve'+side,shoulder,end,0.145,lime);
@@ -68,6 +68,13 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   if(activity==='study'){
     add('notebook',[0.18,-0.43,0.48],[0.29,0.20,0.065],ivory,0.12);
     add('notebook-spine',[-0.08,-0.43,0.50],[0.035,0.20,0.065],orange,0.12);
+  }
+  if(activity==='inspect'){
+    add('review-card',[0.18,-0.43,0.53],[0.31,0.22,0.065],ivory,0.12);
+    for(let i=0;i<3;i++)add('review-line'+i,[0.20,-0.32-i*0.095,0.595],[0.19,0.018,0.013],forest);
+  }
+  if(activity==='point'){
+    add('point-finger',[right[0]+0.12,right[1]+0.07,right[2]],[0.16,0.055,0.055],cream,0.30);
   }
   if(activity==='coffee'){
     add('coffee-cup',[right[0],right[1]+0.12,right[2]+0.06],[0.12,0.17,0.12],ivory);
