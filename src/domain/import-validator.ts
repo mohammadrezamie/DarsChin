@@ -72,6 +72,7 @@ function parseDelimitedRows(input: string): string[][] | null {
   const finishRow = () => {
     finishField();
     if (row.some(Boolean)) rows.push(row);
+    else if (rows.length === 0) separator = undefined;
     row = [];
   };
 
@@ -106,6 +107,24 @@ function parseDelimitedRows(input: string): string[][] | null {
   finishRow();
   return rows;
 }
+
+const delimitedAliases = {
+  code: ['code', 'coursecode', 'coursenumber', 'کد', 'کددرس', 'شمارهدرس'],
+  name: ['name', 'title', 'course', 'coursename', 'coursetitle', 'نام', 'عنوان', 'درس', 'نامدرس', 'عنواندرس', 'نامدرسفارسی'],
+  group: ['group', 'groupcode', 'section', 'sectioncode', 'گروه', 'کدگروه', 'شمارهگروه', 'گروهدرس'],
+  instructor: ['instructor', 'instructorname', 'teacher', 'teachername', 'lecturer', 'استاد', 'ناماستاد', 'مدرس', 'ناممدرس', 'ناماستاددرس'],
+  day: ['day', 'weekday', 'dayofweek', 'classday', 'meetingday', 'روز', 'روزکلاس', 'روزتشکیل', 'روزتشکیلکلاس'],
+  time: ['time', 'timerange', 'classtime', 'meetingtime', 'schedule', 'ساعت', 'زمان', 'ساعتکلاس', 'زمانکلاس', 'زمانتشکیل'],
+  start: ['start', 'starttime', 'classstart', 'ساعتشروع', 'زمانشروع', 'ساعتشروعکلاس'],
+  end: ['end', 'endtime', 'classend', 'ساعتپایان', 'زمانپایان', 'ساعتپایانکلاس'],
+  capacity: ['capacity', 'totalcapacity', 'ظرفیت', 'ظرفیتکل', 'ظرفیتگروه'],
+  available: ['available', 'availablecapacity', 'remaining', 'remainingcapacity', 'availableseats', 'remainingseats',
+    'ظرفیتباقیمانده', 'ظرفیتباقی', 'ظرفیتمانده'],
+} as const;
+type DelimitedColumn = keyof typeof delimitedAliases;
+const delimitedColumns = new Map<string, DelimitedColumn>(Object.entries(delimitedAliases).flatMap(
+  ([field, aliases]) => aliases.map(alias => [alias, field as DelimitedColumn] as const),
+));
 
 /**
  * Parses raw text (CSV, TSV, or JSON) into structured offering objects
@@ -144,36 +163,25 @@ export function parseRawInput(rawContent: any): RawExtractedOffering[] {
       }
     }
 
-    // Fail the whole file if malformed quotes make its record boundaries ambiguous.
-    const rows = parseDelimitedRows(trimmed);
+    // Preserve leading TSV delimiters: trimming the file would shift a row
+    // whose first field is empty. The row parser ignores truly empty rows.
+    const rows = parseDelimitedRows(rawContent.replace(/^\uFEFF/, ''));
     if (!rows?.length) return [];
 
-    // Check if first row is header
-    const firstRow = rows[0];
-    const hasHeader = firstRow.some((col) =>
-      ['کد', 'نام', 'درس', 'گروه', 'استاد', 'روز', 'ساعت', 'code', 'name', 'course'].some((k) =>
-        col.includes(k)
-      )
-    );
-
-    const headerIndexMap: Record<string, number> = {};
+    // A data value can contain a header word, e.g. a programming course title.
+    // Only whole-cell aliases and multiple mapped columns imply a header.
+    const headings = rows[0].map(value =>
+      delimitedColumns.get(normalizePersianText(value).replace(/[\s_-]+/g, '')));
+    const hasHeader = headings.filter(Boolean).length >= 2 &&
+      (headings.includes('code') || headings.includes('name'));
+    const headerIndexMap = new Map<DelimitedColumn, number>();
     if (hasHeader) {
-      firstRow.forEach((col, idx) => {
-        const norm = normalizePersianText(col).replace(/\s+/g, '');
-        // نام درس ends with "مدرس" after spaces are removed; prioritize this
-        // exact header before matching the instructor keyword "مدرس".
-        if (/^(نامدرس|عنواندرس|coursename|coursetitle)$/.test(norm)) headerIndexMap.name = idx;
-        else if (/ظرفیت(باقیمانده|باقی|مانده)|availablecapacity|remaining/.test(norm)) headerIndexMap.available = idx;
-        else if (/ظرفیت|capacity/.test(norm)) headerIndexMap.capacity = idx;
-        else if (/ساعتشروع|زمانشروع|starttime|start/.test(norm)) headerIndexMap.start = idx;
-        else if (/ساعتپایان|زمانپایان|endtime|end/.test(norm)) headerIndexMap.end = idx;
-        else if (/ساعت|زمان|time/.test(norm)) headerIndexMap.time = idx;
-        else if (/استاد|مدرس|teacher|instructor/.test(norm)) headerIndexMap.instructor = idx;
-        else if (/گروه|group/.test(norm)) headerIndexMap.group = idx;
-        else if (/روز|day/.test(norm)) headerIndexMap.day = idx;
-        else if (/کد|code/.test(norm)) headerIndexMap.code = idx;
-        else if (/نام|عنوان|درس|name|course/.test(norm)) headerIndexMap.name = idx;
-      });
+      for (const [index, field] of headings.entries()) {
+        if (!field) continue;
+        // Never pick a winner among two identity, timing, or capacity columns.
+        if (headerIndexMap.has(field)) return [];
+        headerIndexMap.set(field, index);
+      }
     }
     const normalizeNumeral = (value: string): string => value
       .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
@@ -188,8 +196,8 @@ export function parseRawInput(rawContent: any): RawExtractedOffering[] {
     return dataRows
       .map((row) => {
         if (row.length < 2) return null;
-        const field = (key: string): string => {
-          const index = headerIndexMap[key];
+        const field = (key: DelimitedColumn): string => {
+          const index = headerIndexMap.get(key);
           return index === undefined ? '' : (row[index] || '');
         };
         const code = hasHeader ? field('code') : (row[0] || '');

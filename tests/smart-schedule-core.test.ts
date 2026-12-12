@@ -208,6 +208,10 @@ describe('exam coverage of each student schedule suggestion', () => {
     expect(suggestions.get('date-only')).toEqual(['date-only']);
     expect(suggestions.get('invalid')).toEqual(['invalid']);
     expect(suggestions.get('valid-local')).toEqual([]);
+    const byGroup = new Map(result.options.map(option => [option.offeringIds[1], option.examEndsToVerify.map(row => row.offeringId)]));
+    expect(byGroup.get('date-only')).toEqual(['known']);
+    expect(byGroup.get('invalid')).toEqual(['known']);
+    expect(byGroup.get('valid-local')).toEqual(['known', 'valid-local']);
   });
   it.each([
     ['۱۴۰۵/۰۱/۲۱ - ۰۸:۰۰', '2026-04-10T09:00', true, true],

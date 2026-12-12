@@ -5,22 +5,23 @@ import { walkCycle } from './pasho-motion';
 export type Vec3 = [number, number, number];
 export type MeshKind = 'sphere' | 'cone';
 export type Part = { name: string; mesh: MeshKind; center: Vec3; scale: Vec3; roll: number; color: Vec3 };
-const orange: Vec3 = [0.94, 0.47, 0.24], cream: Vec3 = [1, 0.85, 0.63], lime: Vec3 = [0.74, 0.88, 0.25], forest: Vec3 = [0.07, 0.23, 0.20], ivory: Vec3 = [0.98, 0.97, 0.9], ink: Vec3 = [0.035, 0.065, 0.06];
-export function buildMesh(kind: MeshKind): Float32Array {
+const orange: Vec3 = [1, 0.43, 0.075], cream: Vec3 = [1, 0.89, 0.76], lime: Vec3 = [0, 0.70, 0.65], forest: Vec3 = [0.059, 0.122, 0.361], ivory: Vec3 = [0.98, 0.97, 0.9], ink: Vec3 = [0.035, 0.065, 0.06];
+export function buildMesh(kind: MeshKind, quality:'full'|'low'='full'): Float32Array {
+  const rings=quality==='full'?18:7,segments=quality==='full'?26:10,coneSegments=quality==='full'?32:12;
   const values: number[] = [];
   if (kind === 'sphere') {
     const point = (i: number, j: number): Vec3 => {
-      const t = Math.PI * i / 12, p = 2 * Math.PI * j / 18;
+      const t = Math.PI * i / rings, p = 2 * Math.PI * j / segments;
       return [Math.sin(t)*Math.cos(p), Math.cos(t), Math.sin(t)*Math.sin(p)];
     };
     const add = (p: Vec3) => values.push(...p, ...p);
-    for(let i=0;i<12;i++) for(let j=0;j<18;j++){
+    for(let i=0;i<rings;i++) for(let j=0;j<segments;j++){
       const a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
       add(a);add(b);add(c);add(a);add(c);add(d);
     }
   } else {
-    for(let i=0;i<24;i++){
-      const a=2*Math.PI*i/24,b=2*Math.PI*(i+1)/24,m=(a+b)/2;
+    for(let i=0;i<coneSegments;i++){
+      const a=2*Math.PI*i/coneSegments,b=2*Math.PI*(i+1)/coneSegments,m=(a+b)/2;
       const p: Vec3=[Math.cos(a),-1,Math.sin(a)],q: Vec3=[Math.cos(b),-1,Math.sin(b)];
       const n: Vec3=[Math.cos(m)*0.8944,0.4472,Math.sin(m)*0.8944];
       values.push(...p,...n,...q,...n,0,1,0,...n);
@@ -46,18 +47,25 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
     const dx=b[0]-a[0],dy=b[1]-a[1];
     add(name,[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],[r,Math.hypot(dx,dy)/2+r,r],color,Math.atan2(-dx,dy));
   };
-  add('tail',[-0.60,-0.43,-0.38],[0.65,0.20,0.23],orange,0.53+tailSwing);
-  add('tail-tip',[-1.02,-0.65,-0.39],[0.23,0.17,0.19],cream,0.53+tailSwing);
-  add('backpack',[0,-0.31,-0.42],[0.45,0.53,0.25],orange);
-  add('backpack-pocket',[0,-0.47,-0.59],[0.33,0.23,0.15],cream);
+  add('tail',[-0.74,-0.45,-0.37],[0.73,0.29,0.29],orange,0.65+tailSwing);
+  add('tail-tip',[-1.23,-0.81,-0.39],[0.30,0.24,0.24],cream,0.65+tailSwing);
+  add('backpack',[0,-0.31,-0.42],[0.46,0.55,0.29],forest);
+  add('backpack-pocket',[0,-0.47,-0.65],[0.33,0.23,0.15],forest);
+  add('backpack-zip',[0,-0.27,-0.78],[0.25,0.025,0.018],orange);
   for(const s of [-1,1]){
     add('leg'+s,[s*0.23,-0.95+Math.max(0,s*gait.lift),s*walk],[0.14,0.35,0.14],forest,s*walk*0.7);
-    add('shoe'+s,[s*0.24,-1.23+Math.max(0,s*gait.lift),0.12+s*walk],[0.23,0.13,0.30],ivory);
+    const footY=-1.23+Math.max(0,s*gait.lift), footZ=0.12+s*walk;
+    add('cargo-pocket'+s,[s*0.30,-0.95+Math.max(0,s*gait.lift),s*walk+0.07],[0.12,0.15,0.09],forest);
+    add('shoe'+s,[s*0.24,footY,footZ],[0.23,0.14,0.30],ivory);
+    add('shoe-panel'+s,[s*0.24,footY+0.07,footZ],[0.19,0.10,0.22],lime);
+    add('shoe-lace'+s,[s*0.24,footY+0.15,footZ+0.08],[0.13,0.025,0.075],ivory);
   }
   add('hoodie',[0,-0.36,0],[0.52,0.61,0.37],lime);
   add('hoodie-cuff-left',[-0.37,-0.74,0.12],[0.12,0.06,0.12],forest);
   add('hoodie-cuff-right',[0.37,-0.74,0.12],[0.12,0.06,0.12],forest);
-  add('hood',[0,0.09,-0.14],[0.51,0.28,0.34],forest);
+  add('hood',[0,0.09,-0.14],[0.51,0.28,0.34],lime);
+  add('hoodie-badge',[0,-0.28,0.365],[0.11,0.10,0.03],ivory);
+  for(const s of [-1,1])add('drawstring'+s,[s*0.105,-0.14,0.355],[0.018,0.15,0.018],ivory,s*0.16);
   add('pocket',[0,-0.54,0.33],[0.26,0.14,0.07],forest);
   for(const s of [-1,1]){
     add('strap'+s,[s*0.31,-0.21,0.29],[0.055,0.38,0.075],forest,-s*0.13);
@@ -91,12 +99,15 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
     add('laptop-badge',[0,-0.35,0.84],[0.055,0.055,0.015],lime);
   }
   add('head',[0,0.59,0.04],[0.69,0.57,0.48],orange);
+  for(let i=0;i<5;i++)add('forelock'+i,[-0.25+i*0.105,1.10+Math.sin(i*.65)*0.08,0.29],[0.13,0.22,0.12],orange,-0.46+i*0.11);
   for(const s of [-1,1]){
     add('ear'+s,[s*0.48,1.08,-0.01],[0.28,0.53,0.20],orange,-s*0.32,'cone');
     add('inner-ear'+s,[s*0.49,1.10,0.12],[0.15,0.36,0.08],cream,-s*0.32,'cone');
     add('cheek'+s,[s*0.27,0.43,0.37],[0.38,0.28,0.23],cream,s*0.14);
-    add('eye'+s,[s*0.24+gx*0.022,0.66+gy*0.018,0.475],[0.083,0.115*blink,0.047],ink);
-    add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.70+gy*0.018,0.515],[0.024,0.027*blink,0.015],ivory);
+    add('eye-white'+s,[s*0.24,0.66,0.452],[0.115,0.145*blink,0.075],ivory);
+    add('eye'+s,[s*0.24+gx*0.022,0.66+gy*0.018,0.515],[0.074,0.11*blink,0.039],ink);
+    add('brow'+s,[s*0.24,0.84,0.42],[0.12,0.025,0.035],ink,s*0.13);
+    add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.70+gy*0.018,0.55],[0.024,0.027*blink,0.015],ivory);
     add('headphone'+s,[s*0.67,0.62,0],[0.115,0.24,0.21],forest);
     add('headphone-cap'+s,[s*0.75,0.62,0],[0.065,0.16,0.15],lime);
     add('blush'+s,[s*0.39,0.45,0.54],[0.07,0.035,0.016],[0.9,0.44,0.31]);

@@ -1,0 +1,39 @@
+import { buildMesh,pashoPose,type MeshKind } from './pasho-model';
+import { centeredGaze,type Gaze } from './pasho-life';
+import type { PashoMood } from './pasho-state';
+import { arrivalTravel } from './pasho-motion';
+
+type Vertex={x:number;y:number;z:number;nx:number;ny:number;nz:number};
+type Triangle={a:Vertex;b:Vertex;c:Vertex;z:number;fill:string};
+/** Low-resolution true triangle projection fallback for devices without WebGL. */
+export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
+  const ctx=canvas.getContext('2d');if(!ctx)return null;
+  const meshes:Record<MeshKind,Float32Array>={sphere:buildMesh('sphere','low'),cone:buildMesh('cone','low')};
+  function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze){
+    const w=Math.min(440,Math.max(1,Math.round(canvas.clientWidth))),h=Math.min(440,Math.max(1,Math.round(canvas.clientHeight)));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+    ctx!.clearRect(0,0,w,h);
+    const aspect=w/h,cy=Math.cos(yaw),sy=Math.sin(yaw),travel=arrivalTravel(time,reduced||mood==='idle');
+    const tris:Triangle[]=[];
+    for(const p of pashoPose(mood,time,reduced,gaze)){
+      const cr=Math.cos(p.roll),sr=Math.sin(p.roll),v=meshes[p.mesh],pts:Vertex[]=[];
+      for(let i=0;i<v.length;i+=6){
+        const xx=v[i]*p.scale[0],yy=v[i+1]*p.scale[1],zz=v[i+2]*p.scale[2];
+        const rx=cr*xx-sr*yy+p.center[0],ry=sr*xx+cr*yy+p.center[1],rz=zz+p.center[2];
+        const x=cy*rx+sy*rz,z=-sy*rx+cy*rz,f=1/(1-z*.1);
+        const nx=v[i+3]/p.scale[0],ny=v[i+4]/p.scale[1],nz=v[i+5]/p.scale[2],rnx=cr*nx-sr*ny;
+        pts.push({x:((x*f+travel)/(1.65*Math.max(1,aspect))+1)*w/2,y:(1-(ry*f-.1)*Math.min(1,aspect)/1.82)*h/2,z,nx:cy*rnx+sy*nz,ny:sr*nx+cr*ny,nz:-sy*rnx+cy*nz});
+      }
+      for(let i=0;i<pts.length;i+=3){
+        const [a,b,c]=pts.slice(i,i+3),nx=a.nx+b.nx+c.nx,ny=a.ny+b.ny+c.ny,nz=a.nz+b.nz+c.nz,len=Math.hypot(nx,ny,nz)||1;
+        if(nz<-.06)continue;
+        const light=.56+.44*Math.max(0,(-.55*nx+.8*ny+nz)/(len*Math.hypot(.55,.8,1)));
+        const fill='rgb('+p.color.map(value=>Math.min(255,Math.round((value*light+.025)*255))).join(',')+')';
+        tris.push({a,b,c,z:(a.z+b.z+c.z)/3,fill});
+      }
+    }
+    tris.sort((a,b)=>a.z-b.z);
+    for(const t of tris){ctx!.fillStyle=t.fill;ctx!.beginPath();ctx!.moveTo(t.a.x,t.a.y);ctx!.lineTo(t.b.x,t.b.y);ctx!.lineTo(t.c.x,t.c.y);ctx!.closePath();ctx!.fill();}
+  }
+  return {draw,dispose:()=>ctx.clearRect(0,0,canvas.width,canvas.height)};
+}

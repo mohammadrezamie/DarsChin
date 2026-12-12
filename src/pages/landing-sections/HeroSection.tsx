@@ -1,3 +1,4 @@
+import { VahedchiMark } from '../../brand/VahedchiMark';
 import { BrandMark } from '../../components/BrandMark';
 import { detectPlanConflicts } from '../../domain/plan-conflicts';
 import React, { useMemo, useState } from 'react';
@@ -17,7 +18,7 @@ const demoOfferings: DemoOffering[] = [
 
 const persianNumber = (value: number) => new Intl.NumberFormat('fa-IR').format(value);
 
-export const HeroSection: React.FC = () => {
+export const HeroSection: React.FC<{brandPreview?:boolean}> = ({brandPreview=false}) => {
   const prefersReducedMotion = useReducedMotion();
   const heroAnimation = (y: number) => prefersReducedMotion ? false : { opacity: 0, y };
   const demoAnimation = prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.985 };
@@ -32,10 +33,10 @@ export const HeroSection: React.FC = () => {
   );
 
   return (
-    <section id="hero" dir="rtl" className="dc-hero scroll-mt-24 relative isolate overflow-hidden px-4 pb-12 pt-24 sm:px-6 sm:pb-24 sm:pt-36 lg:px-8">
+    <section id="hero" dir="rtl" className={"dc-hero scroll-mt-24 relative isolate overflow-hidden px-4 pb-12 pt-24 sm:px-6 sm:pb-24 sm:pt-36 lg:px-8"+(brandPreview?" vc-demo-only":"")}>
 
-      <div className="mx-auto grid min-w-0 max-w-7xl items-center gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:gap-16">
-        <div className="relative z-10 text-right">
+      <div className={"mx-auto grid min-w-0 max-w-7xl items-center gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:gap-16"+(brandPreview?" vc-demo-grid":"")}>
+        {!brandPreview&&<div className="relative z-10 text-right">
           <motion.div initial={heroAnimation(12)} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}
             className="mb-6 inline-flex items-center gap-2 rounded-full border border-teal-200/80 bg-white/75 px-4 py-2 text-sm font-bold text-teal-800 shadow-sm backdrop-blur dark:border-teal-400/20 dark:bg-slate-900/70 dark:text-teal-300">
             <Sparkles className="h-4 w-4" /> برنامه‌ریزی تحصیلی، با دید روشن‌تر
@@ -77,7 +78,7 @@ export const HeroSection: React.FC = () => {
               </div>
             ))}
           </div>
-        </div>
+        </div>}
 
         <motion.div initial={demoAnimation} animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.65, delay: 0.12, ease: 'easeOut' }} className="dc-hero-stage relative mx-auto w-full min-w-0 max-w-2xl">
@@ -87,7 +88,7 @@ export const HeroSection: React.FC = () => {
           <div className="overflow-hidden rounded-[1.75rem] dc-hero-preview border border-slate-200/80 bg-white/90 shadow-[0_28px_90px_-32px_rgba(30,64,175,0.38)] backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/90">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-4 dark:border-slate-800 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
-                <BrandMark className="h-10 w-10 shrink-0"/>
+                {brandPreview?<VahedchiMark className="h-10 w-10 shrink-0"/>:<BrandMark className="h-10 w-10 shrink-0"/>}
                 <div><div className="font-black text-slate-900 dark:text-white">میز برنامه‌ریزی</div><div className="text-xs text-slate-500 dark:text-slate-400">پیش‌نمایش تعاملی محصول</div></div>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300"><WandSparkles className="h-3.5 w-3.5" /> داده نمونه</span>

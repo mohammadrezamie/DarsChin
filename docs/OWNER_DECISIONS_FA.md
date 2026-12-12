@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-CREATIVE-ASSETS-20261213: Asset generation permission and implementation focus
+
+Owner approved the upgraded VAHEDCHI landing reference and higher-fidelity orange student fox direction. The owner authorizes image generation whenever useful for project assets, preferably text-free illustrations or decorative imagery; use real HTML/CSS and accessible Persian typography for interface copy, labels and controls. Keep copy brief. Do not generate repeated concept images instead of implementing the product; use existing assets where appropriate and record provenance and license/approval. This supersedes the earlier blanket prohibition on generated artwork, not the requirement for functional code or an actually animated 3D companion. The owner requests a cooler replacement name for Pasho; naming is open for the mascot only, retain provisional identifiers until selected. Approved VAHEDCHI product name and logo remain unchanged. Current scope: integrated opt-in React landing, not a production rename. See [identity specification](VAHEDCHI_BRAND_IDENTITY.md) and [PR #506](https://github.com/mohammadrezamie/DarsChin/pull/506).
+
 ## OWN-VAHEDCHI-IDENTITY-LOCK-20261212: Final creative identity approval
 
 Owner selected VAHEDCHI and explicitly approved the complete brand board, including the calendar logo and Pasho fox mascot, on December 12, 2026. The creative naming phase is closed. Freeze these three directions; resume implementation using [the approved identity specification](VAHEDCHI_BRAND_IDENTITY.md). Do not redesign them without owner approval. Vector master and faithful real-time 3D implementation are still pending. Domain/trademark and release gates remain open; no production rename, purchase, merge or deployment. This supersedes previous naming explorations and rejected TERMPA direction.

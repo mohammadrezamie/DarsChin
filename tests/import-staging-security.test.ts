@@ -105,6 +105,36 @@ describe('authenticated import preview can never publish offerings', () => {
     expect(db.courseOfferings.map(o => o.id)).toEqual(before);
   });
 
+  it('stages the first headerless row and refuses duplicate headings without publishing', async () => {
+    const beforeOfferings = [...db.courseOfferings];
+    const title = 'برنامه‌نویسی پیشرفته';
+    const payload = [
+      [code,title,'01','مدرس نمونه','شنبه','۰۸:۰۰ - ۱۰:۰۰','30'].join('\t'),
+      ['',title,'02','مدرس نمونه','یکشنبه','۰۹:۰۰ - ۱۱:۰۰','30'].join('\t'),
+    ].join('\r\n');
+    const response = await request(app).post('/api/imports/process')
+      .set('Authorization', authHeader).send({ payload, termId, campusId });
+    if (response.status === 200) madeBatchIds.push(response.body.data.batch.id);
+    expect(response.status).toBe(200);
+    expect(response.body.data.records.map((record: { rawData: unknown }) => record.rawData)).toEqual([
+      expect.objectContaining({ courseCode: code, courseName: title, group: '01', startTime: '۰۸:۰۰' }),
+      expect.objectContaining({ courseCode: '', courseName: title, group: '02', startTime: '۰۹:۰۰' }),
+    ]);
+    expect(response.body.data.requiresReview).toBe(true);
+    expect(response.body.data.createdOfferingsCount).toBe(0);
+    const beforeBatches = [...db.importBatches];
+    const beforeRecords = [...db.importRecords];
+    const ambiguous = await request(app).post('/api/imports/process')
+      .set('Authorization', authHeader).send({
+        payload: 'code,course code,name\n' + [code,'WRONG',courseName].join(','), termId, campusId,
+      });
+    if (ambiguous.status === 200) madeBatchIds.push(ambiguous.body.data.batch.id);
+    expect(ambiguous.status).toBe(400);
+    expect(db.importBatches).toEqual(beforeBatches);
+    expect(db.importRecords).toEqual(beforeRecords);
+    expect(db.courseOfferings).toEqual(beforeOfferings);
+  });
+
   it('stages ambiguous timetable cells for review instead of matching the first session', async () => {
     const before = [...db.courseOfferings];
     const payload = [

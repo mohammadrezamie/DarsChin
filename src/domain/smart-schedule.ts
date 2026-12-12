@@ -9,6 +9,7 @@ export interface SmartScheduleOption {
   offeringIds: string[];
   offerings: CourseEligibilityResult[];
   unverifiedExamOfferingIds: string[];
+  examEndsToVerify: Array<{ offeringId: string; courseName: string }>;
   unverifiedExamPairs: Array<{ offeringIds: [string, string]; courseNames: [string, string]; date: string }>;
   days: string[];
   wholePlanDays: string[] | null;
@@ -258,6 +259,10 @@ export function suggestSmartSchedules(args:{
       unverifiedExamOfferingIds: option.offerings
         .filter(offering => prepared(offering).exam === null)
         .map(offering => offering.offeringId),
+      examEndsToVerify: finalRows.flatMap(row => {
+        const exam = prepared(row).exam;
+        return exam && exam.end === null ? [{ offeringId: row.offeringId, courseName: row.courseName }] : [];
+      }),
       unverifiedExamPairs,
       wholePlanDays: allClassTimesKnown
         ? CLASS_WEEKDAYS.filter(day => retainedClassDays.has(day) || option.days.includes(day))

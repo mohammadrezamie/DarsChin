@@ -1,12 +1,12 @@
 .pasho-preview{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,250px);align-items:start;gap:12px;min-width:0;flex:1}
 .pasho-content{min-width:0}
 .pasho-preview--hidden{grid-template-columns:minmax(0,1fr)}
-.pasho-companion{position:sticky;top:16px;align-self:start;margin:12px 0 12px 12px;padding:12px;border-radius:20px;background:#163d38;color:#fff;min-width:0}
+.pasho-companion{position:sticky;top:16px;align-self:start;margin:12px 0 12px 12px;padding:12px;border-radius:20px;background:#0f1f5c;color:#fff;min-width:0}
 .pasho-preview--hidden .pasho-companion{position:static;grid-row:1;margin:8px 12px}
 .pasho-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
-.pasho-controls strong{color:#d8f56a}
-.pasho-controls button{border:1px solid #d8f56a;background:#163d38;color:white;border-radius:10px;padding:6px 9px;min-height:44px}
-.pasho-controls button:focus-visible{outline:3px solid #f5a46d;outline-offset:2px}
+.pasho-controls strong{color:#a7e9e1}
+.pasho-controls button{border:1px solid #a7e9e1;background:#0f1f5c;color:white;border-radius:10px;padding:6px 9px;min-height:44px}
+.pasho-controls button:focus-visible{outline:3px solid #ff8a00;outline-offset:2px}
 .pasho-stage{display:grid;place-items:center;min-height:130px;overflow:hidden}
 .pasho-actor{width:min(100%,190px);animation:pasho-arrive .6s ease-out both}
 .pasho-actor svg{width:100%;height:auto;display:block}
@@ -17,7 +17,7 @@
 .pasho-stage[data-mood=thinking] .body{animation:pasho-tilt 2s ease-in-out 2}
 .pasho-stage[data-mood=idle] .body{animation:none}
 .pasho-stage .brow{opacity:0}
-.pasho-message{background:#0d2f2a;border-radius:12px;padding:10px;font-size:13px;line-height:1.9;margin:6px 0}
+.pasho-message{background:#172b57;border-radius:12px;padding:10px;font-size:13px;line-height:1.9;margin:6px 0}
 .pasho-companion[data-paused=true] *{animation:none!important;transition:none!important}
 @media(max-width:1024px){.pasho-preview{grid-template-columns:minmax(0,1fr)}.pasho-companion{position:static;grid-row:1;margin:8px 12px;display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px}.pasho-controls{grid-column:1/-1}.pasho-stage{min-height:80px}.pasho-actor{width:84px}}
 @media(prefers-reduced-motion:reduce){.pasho-companion *{animation:none!important;transition:none!important}}
@@ -33,8 +33,8 @@
 .pasho-canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
 .pasho-model-fallback{position:absolute;inset:0;display:grid;place-items:center}
 .pasho-orbit{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:center;gap:6px}
-.pasho-orbit button{min-width:44px;min-height:44px;border:1px solid #d8f56a;background:#163d38;color:white;border-radius:12px;font-size:18px}
-.pasho-orbit button:focus-visible{outline:3px solid #f5a46d;outline-offset:2px}
+.pasho-orbit button{min-width:44px;min-height:44px;border:1px solid #a7e9e1;background:#0f1f5c;color:white;border-radius:12px;font-size:18px}
+.pasho-orbit button:focus-visible{outline:3px solid #ff8a00;outline-offset:2px}
 .pasho-model[data-renderer=webgl] .pasho-canvas{height:calc(100% - 48px)}
 @media(max-width:1024px){.pasho-model{width:100%;aspect-ratio:1/1}.pasho-orbit{position:static;display:none}.pasho-model[data-renderer=webgl] .pasho-canvas{height:100%}}
 
@@ -43,8 +43,11 @@
 .pasho-companion[data-dock=middle]{--pasho-dock-offset:clamp(16px,calc((100dvh - 460px)/2),180px)}
 .pasho-companion[data-dock=bottom]{--pasho-dock-offset:clamp(16px,calc(100dvh - 490px),360px)}
 .pasho-placement{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
-.pasho-placement select{background:#0d2f2a;color:#fff;border:1px solid #d8f56a;border-radius:10px;padding:5px 8px;min-height:44px;max-width:100%}
-.pasho-placement select:focus-visible{outline:3px solid #f5a46d;outline-offset:2px}
+.pasho-placement select{background:#172b57;color:#fff;border:1px solid #a7e9e1;border-radius:10px;padding:5px 8px;min-height:44px;max-width:100%}
+.pasho-placement select:focus-visible{outline:3px solid #ff8a00;outline-offset:2px}
 @media(max-height:700px){.pasho-companion[data-dock]{--pasho-dock-offset:8px}}
 @media(max-width:1024px){.pasho-companion[data-dock]{position:static;transition:none}.pasho-placement{display:none}}
 @media(prefers-reduced-motion:reduce){.pasho-companion{transition:none!important}}
+
+.pasho-model[data-renderer=software] .pasho-canvas{height:calc(100% - 48px)}
+@media(max-width:1024px){.pasho-model[data-renderer=software] .pasho-canvas{height:100%}}

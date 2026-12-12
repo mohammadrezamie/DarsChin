@@ -13,6 +13,8 @@ Decision date: December 12, 2026. Status: visual direction and product name appr
 
 ## Implementation and acceptance
 
+Owner update (December 13, 2026): generated visual assets are permitted when useful, preferably without text. Keep live copy, navigation, labels and controls in code; avoid unnecessary concept images. The approved fox visual direction has been refined toward the higher-fidelity cinematic reference; Pasho is provisional pending a better mascot name. Runtime remains actual animated 3D, not a still image. Record asset provenance.
+
 The approved board is a visual concept, not a finished SVG or 3D asset. Recreate the icon as coded vector paths, develop the Persian wordmark carefully, and construct an actual animated 3D fox with original coded geometry or rigged assets. Existing procedural preview is a starting point, not evidence that the final reference appearance has been achieved. Build a reviewable standalone comparison before activation. Retain accessible motion controls, reduced motion, non-obstruction, privacy and verified context-driven actions. Do not silently substitute generated raster art for the runtime vector logo or 3D model.
 
 ## Release boundary
