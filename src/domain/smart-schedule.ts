@@ -2,6 +2,7 @@ import type { CourseEligibilityResult } from '../types';
 import { CLASS_WEEKDAYS, detectPlanConflicts, preparePlanOffering, preparedOfferingsConflict, unverifiedSameDayExam } from './plan-conflicts';
 import type { PlanConflict } from './plan-conflicts';
 import { canPrioritizeOffering, orderedChosenCourses } from './student-flow-stage';
+import { createRankedFrontier } from './ranked-frontier';
 
 export type PresenceDays = 1 | 2 | 3 | 4 | 5;
 export type ScheduleCriterion = 'fewest-days' | 'my-teachers';
@@ -190,8 +191,9 @@ export function suggestSmartSchedules(args:{
   type State=ScheduleRank&{offerings:CourseEligibilityResult[]; days:Array<(typeof CLASS_WEEKDAYS)[number]>; tieKey:string};
   let states:State[]=[{offerings:[],days:[],preferencePenalty:0,gapsMinutes:0,tieKey:''}];
   const width=Math.max(1,Math.min(args.beamWidth??180,400));
+  const compareState = (a: State, b: State) => compareQuality(a,b,args.criterion) || a.tieKey.localeCompare(b.tieKey);
   for(const group of groups) {
-    const next:State[]=[];
+    const next = createRankedFrontier<State>(Math.floor(width) || 0, compareState);
     const candidates = group.verified.map(offering => ({
       offering, candidate: prepared(offering), preference: group.preference(offering),
     }));
@@ -219,13 +221,13 @@ export function suggestSmartSchedules(args:{
         : 0;
       const days = existingDay ? state.days : [...state.days,session.day]
         .sort((a,b)=>CLASS_WEEKDAYS.indexOf(a)-CLASS_WEEKDAYS.indexOf(b));
-      next.push({offerings:[...state.offerings,offering],days,
+      next.add({offerings:[...state.offerings,offering],days,
         preferencePenalty:state.preferencePenalty+preference,gapsMinutes:state.gapsMinutes+addedGap,
         tieKey:state.offerings.length ? state.tieKey+'|'+offering.offeringId : offering.offeringId});
     }
-    next.sort((a,b)=>compareQuality(a,b,args.criterion)||a.tieKey.localeCompare(b.tieKey));
-    if(next.length>width)result.approximate=true;
-    states=next.slice(0,width);
+    const layer = next.finish();
+    if (layer.pruned && !Number.isNaN(width)) result.approximate=true;
+    states=layer.values;
     if(!states.length)break;
   }
   const retainedClassDays = new Set(retained.flatMap(item => item.session ? [item.session.day] : []));
