@@ -1,6 +1,7 @@
 import { buildMesh, pashoPose, type MeshKind } from './pasho-model';
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, type Gaze } from './pasho-life';
+import { arrivalTravel } from './pasho-motion';
 
 const vertexSource = `
 attribute vec3 aPosition; attribute vec3 aNormal;
@@ -22,9 +23,10 @@ uniform vec3 uColor; varying vec3 vNormal; varying vec3 vPoint;
 void main(){
  vec3 n=normalize(vNormal); vec3 light=normalize(vec3(-0.55,0.8,1.0));
  float d=max(dot(n,light),0.0);
+ float fill=max(dot(n,normalize(vec3(0.75,0.35,-0.4))),0.0)*0.10;
  float rim=pow(1.0-max(n.z,0.0),2.0)*0.10;
  float spec=pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),22.0)*0.13;
- vec3 c=uColor*(0.62+0.38*d)+vec3(rim+spec);
+ vec3 c=uColor*(0.53+0.37*d+fill)+vec3(rim+spec);
  gl_FragColor=vec4(c,1.0);
 }`;
 export function createPashoRenderer(canvas: HTMLCanvasElement) {
@@ -59,7 +61,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);
-      gl!.uniform1f(uniforms.uTravel,reduced?0:Math.min(0, time-0.65)*0.25);
+      gl!.uniform1f(uniforms.uTravel,arrivalTravel(time,reduced||mood==='idle'));
       let active:MeshKind|undefined;
       for(const part of pashoPose(mood,time,reduced,gaze)){
         if(active!==part.mesh){

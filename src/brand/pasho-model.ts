@@ -1,5 +1,6 @@
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, clampGaze, pashoActivity, type Gaze } from './pasho-life';
+import { walkCycle } from './pasho-motion';
 
 export type Vec3 = [number, number, number];
 export type MeshKind = 'sphere' | 'cone';
@@ -33,13 +34,14 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   const activity=pashoActivity(mood,t,reduced);
   const [gx,gy]=reduced?centeredGaze:clampGaze(...gaze);
   const walking = activity==='arrival';
-  const walk = walking ? Math.sin(t*17)*0.12 : 0;
+  const gait=walkCycle(t,reduced||!walking);
+  const walk=gait.stride;
   const breath = reduced ? 0 : Math.sin(t*2.7)*0.025;
   const wave = activity === 'wave' ? (reduced ? 0.35 : 0.35+Math.sin(t*7)*0.20) : 0;
   const blink = activity==='rest' || (!reduced && t%5.3>5.05) ? 0.13 : 1;
   const tailSwing = reduced ? 0 : Math.sin(t*2.1)*0.07;
   const parts: Part[]=[];
-  const add=(name:string,center:Vec3,scale:Vec3,color:Vec3,roll=0,mesh:MeshKind='sphere')=>parts.push({name,mesh,center:[center[0],center[1]+breath,center[2]],scale,roll,color});
+  const add=(name:string,center:Vec3,scale:Vec3,color:Vec3,roll=0,mesh:MeshKind='sphere')=>parts.push({name,mesh,center:[center[0],center[1]+breath+gait.bob,center[2]],scale,roll,color});
   const limb=(name:string,a:Vec3,b:Vec3,r:number,color:Vec3)=>{
     const dx=b[0]-a[0],dy=b[1]-a[1];
     add(name,[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],[r,Math.hypot(dx,dy)/2+r,r],color,Math.atan2(-dx,dy));
@@ -49,10 +51,12 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   add('backpack',[0,-0.31,-0.42],[0.45,0.53,0.25],orange);
   add('backpack-pocket',[0,-0.47,-0.59],[0.33,0.23,0.15],cream);
   for(const s of [-1,1]){
-    add('leg'+s,[s*0.23,-0.95+s*walk,0],[0.14,0.35,0.14],forest,s*walk);
-    add('shoe'+s,[s*0.24,-1.23+s*walk,0.12],[0.23,0.13,0.30],ivory);
+    add('leg'+s,[s*0.23,-0.95+Math.max(0,s*gait.lift),s*walk],[0.14,0.35,0.14],forest,s*walk*0.7);
+    add('shoe'+s,[s*0.24,-1.23+Math.max(0,s*gait.lift),0.12+s*walk],[0.23,0.13,0.30],ivory);
   }
   add('hoodie',[0,-0.36,0],[0.52,0.61,0.37],lime);
+  add('hoodie-cuff-left',[-0.37,-0.74,0.12],[0.12,0.06,0.12],forest);
+  add('hoodie-cuff-right',[0.37,-0.74,0.12],[0.12,0.06,0.12],forest);
   add('hood',[0,0.09,-0.14],[0.51,0.28,0.34],forest);
   add('pocket',[0,-0.54,0.33],[0.26,0.14,0.07],forest);
   for(const s of [-1,1]){
@@ -62,8 +66,9 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
   const right:Vec3=activity==='point'?[0.93,0.12+Math.sin(t*2)*0.035,0.19]:activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
   for(const [side,end] of [[-1,left],[1,right]] as const){
     const shoulder:Vec3=[side*0.43,-0.10,0.01];
-    limb('sleeve'+side,shoulder,end,0.145,lime);
-    add('paw'+side,end,[0.15,0.16,0.15],cream);
+    const hand:Vec3=walking?[end[0],end[1],end[2]-side*walk]:end;
+    limb('sleeve'+side,shoulder,hand,0.145,lime);
+    add('paw'+side,hand,[0.15,0.16,0.15],cream);
   }
   if(activity==='study'){
     add('notebook',[0.18,-0.43,0.48],[0.29,0.20,0.065],ivory,0.12);

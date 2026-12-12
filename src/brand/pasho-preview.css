@@ -37,3 +37,14 @@
 .pasho-orbit button:focus-visible{outline:3px solid #f5a46d;outline-offset:2px}
 .pasho-model[data-renderer=webgl] .pasho-canvas{height:calc(100% - 48px)}
 @media(max-width:1024px){.pasho-model{width:100%;aspect-ratio:1/1}.pasho-orbit{position:static;display:none}.pasho-model[data-renderer=webgl] .pasho-canvas{height:100%}}
+
+/* Reserved rail: dock travels only within its own viewport column, never over page controls. */
+.pasho-companion{--pasho-dock-offset:16px;top:var(--pasho-dock-offset);transition:top .45s cubic-bezier(.2,.8,.2,1)}
+.pasho-companion[data-dock=middle]{--pasho-dock-offset:clamp(16px,calc((100dvh - 460px)/2),180px)}
+.pasho-companion[data-dock=bottom]{--pasho-dock-offset:clamp(16px,calc(100dvh - 490px),360px)}
+.pasho-placement{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+.pasho-placement select{background:#0d2f2a;color:#fff;border:1px solid #d8f56a;border-radius:10px;padding:5px 8px;min-height:44px;max-width:100%}
+.pasho-placement select:focus-visible{outline:3px solid #f5a46d;outline-offset:2px}
+@media(max-height:700px){.pasho-companion[data-dock]{--pasho-dock-offset:8px}}
+@media(max-width:1024px){.pasho-companion[data-dock]{position:static;transition:none}.pasho-placement{display:none}}
+@media(prefers-reduced-motion:reduce){.pasho-companion{transition:none!important}}
