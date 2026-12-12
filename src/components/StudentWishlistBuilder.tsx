@@ -200,7 +200,12 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
                     {rec ? ' · اهمیت پیشنهادی: ' + ({ HIGH: 'زیاد', MEDIUM: 'متوسط', LOW: 'کم' }[rec.priority] || 'نامشخص') : ''}
                     {availability==='not-offered' ? ' · گروه ارائه‌شده یافت نشد' : ''}
                   </div>
-                  {<div className="text-xs leading-6"><p className={selectable?'text-emerald-700 dark:text-emerald-300':'text-amber-800 dark:text-amber-200'}>{selectable?'گروه قابل انتخاب دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده'+(reason?'؛ '+reason:''):'وضعیت اخذ نامشخص؛ گروه ارائه‌شده یافت نشد'}</p>{rec && rec.reasons.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}</div>}
+                  {<div className="text-xs leading-6"><p className={selectable?'text-emerald-700 dark:text-emerald-300':'text-amber-800 dark:text-amber-200'}>{selectable?'گروه قابل انتخاب دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده'+(reason?'؛ '+reason:''):'وضعیت اخذ نامشخص؛ گروه ارائه‌شده یافت نشد'}</p>{rec && rec.reasons.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}
+                  {rec&&((rec.trackPaths?.length??0)>0||rec.unlockedCourseNames.length>0)&&<details className="mt-1 rounded-lg bg-slate-50 p-2 dark:bg-slate-800"><summary className="min-h-11 cursor-pointer font-bold text-teal-900 dark:text-teal-200">چرا این درس اولویت دارد؟</summary>
+                    <p className="text-xs leading-6">وابستگی‌های پیش‌نیازی بر اساس چارت ثبت‌شده‌اند؛ به معنی مجوز اخذ یا تضمین ارائه درس در ترم آینده نیستند.</p>
+                    {rec.trackPaths?.length?rec.trackPaths.map(path=><div key={path.trackId??'common'} className="mt-2 border-t border-slate-200 pt-2 dark:border-slate-700"><strong>{path.trackName} · {path.downstreamCount.toLocaleString('fa-IR')} درس در مسیر آینده</strong>{path.downstreamNames.length>0&&<p className="break-words">{path.downstreamNames.join('، ')}</p>}</div>):<p className="break-words">{rec.unlockedCourseNames.join('، ')}</p>}
+                    {rec.reasons.slice(2).map((reason,index)=><p key={index}>{reason}</p>)}
+                  </details>}</div>}
                 </div>
                 <button type="button" disabled={editsDisabled} onClick={() => void mutate([...wishlistCourseIds, c.id])}
                   aria-label={'افزودن ' + c.name + ' به سبد'}

@@ -197,3 +197,11 @@ describe('manual queue quick-copy status', () => {
     expect(registrationQueueCopyState({ ...available, marked: 3, next: undefined })).toBe('marked');
   });
 });
+
+ describe('course code rather than section identity',()=>{
+  it('keeps the supplied course search code independent of group number and offering identifier',()=>{
+   const first={...diff,rawCourseCode:'000410019',groupCode:'019',offeringId:'section-specific-id'};
+   const queue=buildRegistrationQueue({...input([]),evaluations:[first],selectedOfferingIds:[first.offeringId]});
+   expect(queue.steps[0]).toMatchObject({copyCode:'000410019',groupCode:'019',offeringId:'section-specific-id'});
+  });
+ });

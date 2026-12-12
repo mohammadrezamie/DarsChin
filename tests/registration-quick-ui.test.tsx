@@ -38,10 +38,10 @@ describe('compact manual Me’yar registration queue', () => {
     expect(html).toContain('کپی بعدی');
     expect(html).toContain('کپی کد مدارهای الکتریکی');
     expect(html).toContain('aria-label="کپی کد درس بعدی"');
-    expect(html).toContain('کد ارائه');
+    expect(html).toContain('کد درس:');
     expect(html.split('جزئیات کد و وابستگی‌ها')[0]).toContain('410100');
     expect(html).toContain('min-h-11');
-    expect(html).toContain('کد ارائه');
+    expect(html).toContain('کد درس:');
     expect(html).toContain('علامت ثبت مدارهای الکتریکی گروه 02');
     expect(html).not.toContain('انتقال مدارهای الکتریکی به بالا');
     expect(html).not.toContain('انتقال مدارهای الکتریکی به پایین');
@@ -51,8 +51,8 @@ describe('compact manual Me’yar registration queue', () => {
     expect(html).toContain('فقط راهنمای ثبت دستی در سامانهٔ معیار است');
     expect(html).not.toContain('آموزشیار');
     expect(html).toContain('02');
-    expect(html).toContain('کپی شماره گروه مدارهای الکتریکی');
-    expect(html).toContain('کپی شماره گروه');
+    expect(html).not.toContain('کپی شماره گروه');
+    expect(html).toContain('شماره گروه برای تطبیق');
     expect(html).toMatch(/<li[^>]*><div class="flex min-w-0 items-center/);
     expect(html).not.toContain('line-clamp-2');
     expect(html).toContain('flex shrink-0 items-center justify-end');
@@ -126,8 +126,8 @@ describe('compact manual Me’yar registration queue', () => {
     expect(component).toContain('const next=rulesReady&&progressReady?queue.steps.find');
     expect(component).toContain('disabled={sortMode||!rulesReady||!next?.copyCode||planBusy}');
     expect(component).toContain('disabled={!rulesReady||!step.ready||!step.copyCode||locked||planBusy}');
-    expect(component).toContain('disabled={sortMode||!rulesReady||!step.ready||locked||planBusy}');
-    expect(component).toContain('aria-label={`کپی شماره گروه ${step.courseName}`}');
+    expect(component).not.toContain('copy(step.groupCode');
+    expect(component).not.toContain('کپی شماره گروه');
     expect(component).toContain('کپی سریع تا دریافت اطلاعات غیرفعال است');
     expect(component).toContain('کپی سریع پس از بررسی فعال می‌شود');
     // Switching students or term/chart invalidates previous eligibility BEFORE effects run.

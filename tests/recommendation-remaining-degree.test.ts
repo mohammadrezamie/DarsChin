@@ -68,3 +68,31 @@ describe('real remaining-degree recommendation priority', () => {
     expect(recs.every(r => r.score >= 0 && r.score <= 100)).toBe(true);
   });
 });
+
+ describe('independent verified academic track paths',()=>{
+  const setup=()=>{
+   const base=context();
+   const majorId=base.curriculum.majorId,entryYearId=base.curriculum.entryYearId;
+   const tracks=[{id:'power',majorId,name:'قدرت',code:'P',active:true},{id:'control',majorId,name:'کنترل',code:'C',active:true}];
+   const profile={majorId,entryYearId,isTrackSelected:false,selectedTrackId:null,desiredTrackIds:['power','control']};
+   const academicRules=base.academicRules.map(r=>r.id==='ab'?{...r,trackId:'power'}:r.id==='bc'?{...r,trackId:'control'}:r);
+   const eligible=base.eligibilityResults.map(r=>({...r,trackBreakdowns:tracks.map(t=>({trackId:t.id,trackName:t.name,status:'AVAILABLE' as const,isEligible:true,reasons:[],missingPrerequisites:[],missingCorequisites:[]}))}));
+   return {...base,academicRules,eligibilityResults:eligible,trackContext:{profile,tracks}};
+  };
+  it('never joins edges from incompatible possible tracks into a fictitious path',()=>{
+   const result=generateCourseRecommendations(setup()).find(r=>r.courseId==='A')!;
+   expect(result.unlockedFutureCoursesCount).toBe(1);
+   expect(result.trackPaths?.map(p=>[p.trackId,p.downstreamNames])).toEqual([['power',['درس B']],['control',[]]]);
+  });
+  it('excludes another track assignment and an out-of-cohort rule from the official path',()=>{
+   const c=setup();
+   const profile={...c.trackContext.profile,isTrackSelected:true,selectedTrackId:'power'};
+   const result=generateCourseRecommendations({...c,trackContext:{...c.trackContext,profile},curriculumCourses:c.curriculumCourses.map(row=>row.courseId==='B'?{...row,trackId:'control'}:row),academicRules:[...c.academicRules,{...c.academicRules[0],id:'foreign',targetCourseId:'D',entryYearId:'other-entry'}]}).find(r=>r.courseId==='A')!;
+   expect(result.trackPaths).toHaveLength(1);expect(result.unlockedFutureCoursesCount).toBe(0);
+  });
+  it('does not promote a path where the actual eligibility breakdown is blocked',()=>{
+   const c=setup();const results=c.eligibilityResults.map(row=>({...row,trackBreakdowns:row.trackBreakdowns?.map(b=>b.trackId==='power'?{...b,isEligible:false,status:'BLOCKED_PREREQUISITE' as const}:b)}));
+   const rec=generateCourseRecommendations({...c,eligibilityResults:results}).find(r=>r.courseId==='A')!;
+   expect(rec.trackPaths?.map(p=>p.trackId)).toEqual(['control']);expect(rec.unlockedFutureCoursesCount).toBe(0);
+  });
+ });

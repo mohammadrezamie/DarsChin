@@ -4,6 +4,7 @@
 
 import { extractSourceCourseIds } from '../utils/academic';
 import { downstreamCourseIds } from './course-demand';
+import { readDependencySources } from './course-dependency-insights';
 import {
   Course,
   Curriculum,
@@ -11,6 +12,8 @@ import {
   AcademicRule,
   CourseEligibilityResult,
   CourseRecommendation,
+  StudentAcademicProfile,
+  Track,
 } from '../types';
 
 export interface RecommendationContext {
@@ -23,12 +26,14 @@ export interface RecommendationContext {
   passedCourseIds?: string[];
   /** Optional, independently verified academic term index. Never assume semester 3. */
   approximateStudentSemester?: number;
+  /** Authenticated academic context; alternative tracks are analyzed independently. */
+  trackContext?: {profile: Pick<StudentAcademicProfile,'majorId'|'entryYearId'|'isTrackSelected'|'selectedTrackId'|'desiredTrackIds'>;tracks: readonly Track[]};
 }
 
 /**
  * Generates transparent, scored recommendations for eligible courses.
  */
-export function generateCourseRecommendations(
+function generatePathRecommendations(
   context: RecommendationContext
 ): CourseRecommendation[] {
   const {
@@ -54,7 +59,7 @@ export function generateCourseRecommendations(
   // still let inactive chart rows act as bridges to other active courses.
   const activePrerequisites = academicRules.filter(rule =>
     rule.curriculumId === curriculum.id && rule.relationshipType === 'PREREQUISITE' &&
-    currCourseMap.has(rule.targetCourseId));
+    currCourseMap.has(rule.targetCourseId) && readDependencySources(rule.expression)!==null);
   const dependencyGraph = new Map<string, Set<string>>();
   for (const rule of activePrerequisites) {
     for (const sourceId of extractSourceCourseIds(rule.expression)) {
@@ -159,7 +164,51 @@ export function generateCourseRecommendations(
   }
 
   // Sort descending by score
-  recommendations.sort((a, b) => b.score - a.score);
+  recommendations.sort(compareRecommendationPriority);
 
   return recommendations;
+}
+
+function compareRecommendationPriority(a:CourseRecommendation,b:CourseRecommendation){
+  return b.score-a.score || b.unlockedFutureCoursesCount-a.unlockedFutureCoursesCount;
+}
+
+/** Never concatenate rules or courses from two different possible tracks into
+ * one dependency path. The best observed path drives the advisory score, with
+ * each alternative shown separately; eligibility remains the evaluated report. */
+export function generateCourseRecommendations(context:RecommendationContext):CourseRecommendation[]{
+  const trackContext=context.trackContext;
+  if(!trackContext)return generatePathRecommendations(context);
+  const {profile,tracks}=trackContext;
+  const active=new Map(tracks.filter(t=>t.active&&t.majorId===profile.majorId).map(t=>[t.id,t]));
+  const requested=profile.isTrackSelected
+    ? (profile.selectedTrackId?[profile.selectedTrackId]:[])
+    : profile.desiredTrackIds?.length?profile.desiredTrackIds:[...active.keys()];
+  const valid=[...new Set(requested.filter(id=>active.has(id)))];
+  const paths:(string|null)[]=valid.length?valid:[null];
+  const byCourse=new Map<string,CourseRecommendation[]>();
+  for(const trackId of paths){
+    const trackName=trackId===null?'مسیر مشترک چارت':active.get(trackId)!.name;
+    const scopedCourses=context.curriculumCourses.filter(row=>row.trackId==null||row.trackId===trackId);
+    // Common rows remain applicable; for a course also explicitly classified
+    // in the selected track, prefer the specific assignment deterministically.
+    scopedCourses.sort((a,b)=>Number(a.trackId===trackId&&trackId!==null)-Number(b.trackId===trackId&&trackId!==null));
+    const rules=context.academicRules.filter(rule=>(!rule.majorId||rule.majorId===profile.majorId)&&
+      (!rule.entryYearId||rule.entryYearId===profile.entryYearId)&&(rule.trackId==null||rule.trackId===trackId));
+    const results=context.eligibilityResults.filter(row=>{
+      if(!row.trackBreakdowns)return paths.length===1;
+      return row.trackBreakdowns.some(b=>b.trackId===(trackId??'generic')&&b.isEligible&&b.status==='AVAILABLE');
+    });
+    for(const rec of generatePathRecommendations({...context,curriculumCourses:scopedCourses,academicRules:rules,eligibilityResults:results,trackContext:undefined})){
+      const path={trackId,trackName,score:rec.score,downstreamCount:rec.unlockedFutureCoursesCount,downstreamNames:rec.unlockedCourseNames};
+      const items=byCourse.get(rec.courseId)??[];
+      items.push({...rec,trackPaths:[path]});byCourse.set(rec.courseId,items);
+    }
+  }
+  return [...byCourse.values()].map(items=>{
+    items.sort(compareRecommendationPriority);
+    const best=items[0],trackPaths=items.flatMap(item=>item.trackPaths??[]);
+    const prefix=paths.length>1?'اولویت بر اساس مسیر پیشنهادی '+trackPaths[0].trackName+'؛ مسیرهای گرایش‌ها جدا بررسی شده‌اند.': 'مسیر بررسی‌شده: '+trackPaths[0].trackName;
+    return {...best,trackPaths,reasons:[prefix,...best.reasons]};
+  }).sort(compareRecommendationPriority);
 }

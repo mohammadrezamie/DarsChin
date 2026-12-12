@@ -13,9 +13,9 @@ import { readDependencySources } from './course-dependency-insights';
 export interface RegistrationStep {
   courseId: string;
   courseName: string;
-  /** Code displayed by the catalog or actually seen on the imported offering. */
+  /** COURSE search code, never the group code or offering ID. */
   copyCode: string | null;
-  /** The code came from an offering import, not necessarily an official portal confirmation. */
+  /** Course-code provenance: supplied on an offering record, not a verified Me’yar search contract. */
   codeFromOffering: boolean;
   groupCode: string;
   offeringId: string;
@@ -192,10 +192,10 @@ export function buildRegistrationQueue(input: {
       unresolved.value = true;
       problems.push(`این گروه در گزارش فعلی قابل اخذ نیست: ${o.primaryReason || 'نیازمند بررسی شرایط آموزشی است.'}`);
     }
-    if (!explicit) problems.push('کد از کاتالوگ/تطبیق درس آمده و برای ثبت در سامانهٔ معیار تأیید نشده؛ قبل از جست‌وجو کد ارائه را کنترل کن.');
+    if (!explicit) problems.push('کد از کاتالوگ/تطبیق درس آمده و برای ثبت در سامانهٔ معیار تأیید نشده؛ قبل از جست‌وجو کد درس را کنترل کن.');
     if (!code) {
       unresolved.value = true;
-      problems.push('کد این درس نامشخص است؛ ابتدا کد رسمی ارائه را تأیید کن.');
+      problems.push('کد این درس نامشخص است؛ ابتدا کد رسمی درس را تأیید کن.');
     }
     // A synthetic demo code is visible as a sample only; it cannot be a
     // quick-registration action in the real Me’yar portal.
