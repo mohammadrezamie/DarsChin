@@ -26,6 +26,10 @@ The default experience must be clear, simple, mobile-first, and RTL in standard 
 
 ## 2. Development authority and approval boundaries
 
+**OWN-DESIGN-AUTONOMY-20261212 — Binding, repository-wide, December 12, 2026.** The owner delegates the entire visual design, UI/UX, usability and frontend architecture to the development team and its agents. No prescribed visual style, palette, typography, component appearance, layout, motion language or frontend framework is binding. Liquid Glass and Apple-inspired styling are optional references, not requirements. Full redesign or frontend replacement is allowed when justified by evidence, with no arbitrary deadline. Optimize for distinctive, world-class quality, real task success, accessibility, speed, maintainability and security, not novelty for its own sake. This supersedes conflicting historical visual requirements, including OWN-LIQUID-GLASS-20261206. Preserve the academic companion mission, Persian-first RTL, pilot scope, access controls, saved data, academic rules, license obligations, Graphify, exact-head verification and separate deployment authorization. See the [design autonomy charter](DESIGN_AUTONOMY_20261212.md).
+
+Design choices need no per-decision owner approval; product safety and release verification remain unchanged.
+
 The owner authorizes coherent technical, security, accessibility, UX, testing, and architecture work. Do not change academic regulations, prerequisite or corequisite semantics, failure exceptions, final-term rules, minimum credits, GPA thresholds, track selection, or special course exemptions without approval.
 
 For an ambiguous academic rule, preserve the current valid behavior without expanding it. Record the curriculum identifier, impact, and official source. Obtain the owner's explicit approval before changing the meaning and continue independent work in the meantime. Preventing a bypass or rejecting invalid data does not authorize inventing a rule.

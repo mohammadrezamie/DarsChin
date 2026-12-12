@@ -1,5 +1,7 @@
 # Landing redesign and a clearer student journey — November 27, 2026
 
+**Current authority:** [OWN-DESIGN-AUTONOMY-20261212](DESIGN_AUTONOMY_20261212.md) supersedes every fixed color, material and visual style preference in this historical record. The product and verified usability requirements remain applicable.
+
 **OWN-LANDING-024 · P0 · Design and acceptance criteria; awaiting owner visual review.** Tracking: [Issue #142](https://github.com/mohammadrezamie/DarsChin/issues/142).
 
 ## Problem reported by the owner
