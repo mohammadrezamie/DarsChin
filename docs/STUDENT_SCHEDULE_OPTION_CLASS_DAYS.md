@@ -17,3 +17,12 @@ adjacent time slots. Compact class details on desktop and the standard mobile
 agenda keep short entries' names and full published times available without
 requiring removal permissions. This affects drawing and reading only; saved
 classes and the overlap policy are unchanged.
+
+## Exam end times in a proposed plan
+
+Before confirming a suggestion, separately list classes with a usable
+announced exam start but no verified end, including any saved groups that the
+suggestion retains. Keep the existing missing-start and unresolved same-day
+pair advisories distinct. An unknown end does not turn a verified separation
+into a conflict, and it does not prevent applying an otherwise eligible
+suggestion. These advisories are not a substitute for the official timetable.

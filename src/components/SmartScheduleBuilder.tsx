@@ -278,10 +278,13 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
           ? `${attendanceScopeId}-whole-plan-days-${index}` : undefined;
         const examTimeReviewId = option.unverifiedExamOfferingIds.length
           ? `${attendanceScopeId}-exam-time-review-${index}` : undefined;
+        const examEndReviewId = option.examEndsToVerify.length
+          ? `${attendanceScopeId}-exam-end-review-${index}` : undefined;
         const describedBy = [
           wholePlanId,
           results.retainedTimingsToVerify.length ? retainedTimeReviewId : '',
           examTimeReviewId,
+          examEndReviewId,
           savedReview.complete && savedReview.retained.length ? retainedReviewId : '',
           replacements.length ? changeId : '',
           option.unverifiedExamPairs.length ? `${attendanceScopeId}-exam-review-${index}` : '',
@@ -316,6 +319,11 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         {examTimeReviewId && (
           <p id={examTimeReviewId} className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
             نبود تداخل امتحان‌های مشخص‌شده تأیید نشده است؛ زمان رسمی آن‌ها را جداگانه بررسی کن.
+          </p>
+        )}
+        {examEndReviewId && (
+          <p id={examEndReviewId} className="mt-2 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+            ساعت پایان امتحان این درس‌ها در گزارش مشخص نیست: {option.examEndsToVerify.map(row => row.courseName).join('، ')}. ساعت پایان را از منبع رسمی بررسی کن.
           </p>
         )}
         {option.unverifiedExamPairs.length > 0 && (
