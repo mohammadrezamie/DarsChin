@@ -11,6 +11,8 @@ import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { SiteFooter } from './components/SiteFooter';
 import { adminWorkspaceAccess } from './utils/admin-navigation';
 import { demandSurveyIdFromSearch } from './utils/demand-survey-link';
+import { PashoPreviewFrame } from './brand/PashoPreviewFrame';
+import { isPashoPreviewEnabled } from './brand/pasho-state';
 const Landing = lazy(() => import('./pages/Landing').then((module) => ({ default: module.Landing })));
 const PlannerDemo = lazy(() => import('./pages/PlannerDemo').then((module) => ({ default: module.PlannerDemo })));
 const StudentDemoWorkspace = lazy(() => import('./pages/StudentDemoWorkspace').then((module) => ({ default: module.StudentDemoWorkspace })));
@@ -97,9 +99,7 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   // viewport while the lazy route loads instead of painting a moving footer.
   const fullViewportPlaceholder = ['/', '/demo', '/demo/student', '/demo/admin'].includes(location.pathname);
 
-  return (
-    <div dir="rtl" className="darschin-app-shell flex min-h-dvh flex-col">
-      <a href="#darschin-page-content" className="darschin-skip-link">رفتن به محتوای اصلی</a>
+  const routeContent = (
       <div id="darschin-page-content" tabIndex={-1} className="min-w-0 flex-1">
         <AppErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={
@@ -118,6 +118,14 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </Suspense>
         </AppErrorBoundary>
       </div>
+  );
+  const pathname = location.pathname;
+  return (
+    <div dir="rtl" className="darschin-app-shell flex min-h-dvh flex-col">
+      <a href="#darschin-page-content" className="darschin-skip-link">رفتن به محتوای اصلی</a>
+      {isPashoPreviewEnabled(import.meta.env.VITE_STATIC_PREVIEW, import.meta.env.VITE_TERMPA_COMPANION_PREVIEW, pathname)
+        ? <PashoPreviewFrame pathname={pathname}>{routeContent}</PashoPreviewFrame>
+        : routeContent}
       <SiteFooter withMobileDock={location.pathname === '/dashboard' || location.pathname === '/demo/student'} />
     </div>
   );

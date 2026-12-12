@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Brand exploration:** [TERMPA companion lab v2](prototypes/termpa-companion-lab.html) — [#505](https://github.com/mohammadrezamie/DarsChin/issues/505). Optional synthetic build preview requires both `VITE_STATIC_PREVIEW=true` and `VITE_TERMPA_COMPANION_PREVIEW=true`; default and production remain unchanged. The new mark is pending owner review.
+
 **Current GitHub authoring policy:** [Write new GitHub material in English](GITHUB_PUBLICATION_LANGUAGE.md). The application remains Persian-first. This index preserves the document paths and historical references.
 
 **Persistence architecture:** [PostgreSQL integration milestone](POSTGRES_PERSISTENCE_MILESTONE.md) — #431 (isolated candidate, not production). [Academic integrity and private migration preflight](ACADEMIC_MIGRATION_PREFLIGHT.md). [Whole-snapshot PostgreSQL transfer rehearsal](SNAPSHOT_TRANSFER_REHEARSAL.md). [Domain-specific PostgreSQL projection](DOMAIN_RELATIONAL_PROJECTION.md). [Shared academic read model](ACADEMIC_READ_MODEL.md). [Shared demand reporting and SQL parity](DEMAND_READ_MODEL.md). [Transactional demand responses](DEMAND_RESPONSE_TRANSACTIONS.md). [Atomic demand management and access audit](DEMAND_MANAGEMENT_ATOMICITY.md).
