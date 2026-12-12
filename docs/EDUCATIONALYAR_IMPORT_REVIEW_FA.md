@@ -50,6 +50,15 @@ offering. If the original cell is absent, exact structured weekday, start, and
 end fields may be used. This does not certify the source as official, add
 multi-session support, alter existing offerings, or change authorization.
 
+## Exam date evidence in the student planner
+
+Preserve the original source exam field. The student calendar and conflict checks
+must not choose the first of several date-shaped values or treat inconsistent
+date separators as a verified date. The calendar lists multi-date records for
+review and leaves them out of the calendar download. A single valid date with
+unverified clocks still produces a transparent date-only reminder, not a timed
+event. No staged input or published course offering is rewritten.
+
 ## Historical implementation status
 
 | Flow | Evidence at this checkpoint |

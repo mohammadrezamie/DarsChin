@@ -213,3 +213,40 @@ describe('student planner exam calendar download', () => {
     expect(html).not.toContain('درس بدون تاریخ معتبر');
   });
 });
+
+describe('exam dates that need source review', () => {
+  const ambiguous = [
+    '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ یا ۱۴۰۵/۰۱/۲۲، ۱۰:۰۰',
+    '2026-04-10 23:30 – 2026-04-11 00:30',
+    '1405/01/21 09:00\n2026-04-10 10:00',
+    '1405/01/21 – 1405/13/01',
+  ];
+
+  it.each(ambiguous)('does not group or export the first date from %s', (examDate) => {
+    const row = event('Check source', examDate);
+    const html = renderToStaticMarkup(<ExamCalendar selectedItems={[row, event('Confirmed', '2026-04-10')]} />);
+    expect(html).not.toContain('فشرده (2 امتحان)');
+    expect(generateExamsICS([row])).not.toContain('BEGIN:VEVENT');
+    expect(exportButton(planner([row]))).toContain('disabled');
+    const review = html.match(/<div[^>]*data-testid="exam-calendar-date-review"[^>]*>(.*?)<\/div>/)?.[1];
+    expect(review).toContain('Synthetic Check source');
+    expect(review).not.toContain('Synthetic Confirmed');
+  });
+
+  it('keeps only confirmed days in a mixed export and keeps the original unverified time policy', () => {
+    const rows = [
+      event('Mixed separators', '2026-04/10 09:00'),
+      event('Check source', ambiguous[0]),
+      event('Original promise', '2026-04-11 08:15:30 – 09:00'),
+      event('Confirmed interval', '2026-04-12 08:15 – 09:00'),
+    ];
+    const calendar = generateExamsICS(rows);
+    expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(calendar).not.toContain('Synthetic Mixed separators');
+    expect(calendar).not.toContain('Synthetic Check source');
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20260411');
+    expect(calendar).toContain('TRANSP:TRANSPARENT');
+    expect(calendar).toContain('DTSTART:20260412T044500Z');
+    expect(calendar).toContain('DTEND:20260412T053000Z');
+  });
+});
