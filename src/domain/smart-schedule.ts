@@ -230,6 +230,65 @@ export function suggestSmartSchedules(args:{
     states=layer.values;
     if(!states.length)break;
   }
+
+  // A pruned empty frontier is not proof of infeasibility. Try to find one
+  // witness without altering successful beam rankings or the existing gates.
+  if (!states.length && result.approximate && args.beamWidth === undefined &&
+      groups.length <= 16 && groups.reduce((sum, group) => sum + group.verified.length, 0) <= 480) {
+    const pool = groups.map(group => group.verified.map(row => ({row, point: prepared(row), rank: group.preference(row)})));
+    type Candidate = (typeof pool)[number][number];
+    const selected: Candidate[] = [];
+    const usedDays = new Set<NonNullable<Candidate['point']['session']>['day']>();
+    // Count candidate visits and all comparisons, including failed lookahead.
+    let budget = 12000;
+    function findWitness(index: number): boolean {
+      if (index === pool.length) return true;
+      outer: for (const x of pool[index]) {
+        if (budget-- <= 0) return false;
+        const day = x.point.session!.day;
+        const newDay = !usedDays.has(day);
+        if (newDay && usedDays.size >= args.maxDays) continue;
+        for (const prior of selected) {
+          if (budget-- <= 0) return false;
+          if (preparedOfferingsConflict(x.point, prior.point)) continue outer;
+        }
+        // Every future mandatory course needs at least one group compatible
+        // with this candidate. This is necessary, not proof of full feasibility.
+        for (let future = index + 1; future < pool.length; future++) {
+          let hasSupport = false;
+          for (const later of pool[future]) {
+            if (budget-- <= 0) return false;
+            const laterDay = later.point.session!.day;
+            if (day !== laterDay && !usedDays.has(laterDay) &&
+                usedDays.size + Number(newDay) >= args.maxDays) continue;
+            if (!preparedOfferingsConflict(x.point, later.point)) { hasSupport = true; break; }
+          }
+          if (!hasSupport) continue outer;
+        }
+        selected.push(x);
+        if (newDay) usedDays.add(day);
+        if (findWitness(index+1)) return true;
+        selected.pop();
+        if (newDay) usedDays.delete(day);
+      }
+      return false;
+    }
+    if (findWitness(0)) {
+      const days = CLASS_WEEKDAYS.filter(day => usedDays.has(day));
+      let gapsMinutes = 0;
+      for (const day of days) {
+        const sessions = selected.map(x => x.point.session!).filter(x => x.day === day)
+          .sort((a,b) => a.start-b.start);
+        for (let i=1; i<sessions.length; i++) gapsMinutes += sessions[i].start-sessions[i-1].end;
+      }
+      states = [{
+        offerings:selected.map(x=>x.row), days, gapsMinutes,
+        preferencePenalty:selected.reduce((sum,x)=>sum+x.rank,0), tieKey:selected.map(x=>x.row.offeringId).join('|'),
+      }];
+    }
+  }
+
+
   const retainedClassDays = new Set(retained.flatMap(item => item.session ? [item.session.day] : []));
   const allClassTimesKnown = retained.every(item => item.session !== null);
   const unique=new Set<string>();
