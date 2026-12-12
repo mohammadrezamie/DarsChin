@@ -193,8 +193,13 @@ try{
         assert.equal(saved.journeyStep,5);
         const teacherSearch=flow.getByRole('textbox',{name:'جست‌وجوی استاد یا شماره گروه',exact:true});
         await teacherSearch.waitFor();
+        const candidateCards=flow.locator('.dc-teacher-card[data-choice-state="candidate"]:visible');
+        const savedCards=flow.locator('.dc-teacher-card[data-choice-state="primary"]:visible,.dc-teacher-card[data-choice-state="alternative"]:visible');
+        const savedCount=await savedCards.count();
         await teacherSearch.fill('no-synthetic-match-941');
-        await flow.getByText('گروهی مطابق جست‌وجو و فیلتر فعلی پیدا نشد.',{exact:false}).waitFor();
+        await flow.getByRole('button',{name:'پاک‌کردن فیلتر',exact:true}).waitFor();
+        assert.equal(await candidateCards.count(),0,'Unmatched unselected groups disappear');
+        assert.equal(await savedCards.count(),savedCount,'Saved primary/fallback groups remain visible during search');
         await flow.getByRole('button',{name:'پاک‌کردن فیلتر',exact:true}).click();
         assert.equal(await teacherSearch.inputValue(),'');
         await flow.getByRole('button',{name:'گروه‌های مجاز',exact:true}).click();
@@ -298,13 +303,12 @@ try{
     assert.equal(actual.meta,actual.canvas);
     assert.equal(actual.logo,true);
     const action=await page.locator('#hero .dc-primary-action').first().evaluate(el=>{const s=getComputedStyle(el);return {color:s.color,radius:parseFloat(s.borderTopLeftRadius),height:el.getBoundingClientRect().height,transition:s.transitionDuration};});
-    assert.equal(action.color,dark?'rgb(237, 244, 255)':'rgb(32, 61, 120)');
-    assert(action.radius>=22&&action.height>=44,'Optical CTA must remain thumb-accessible');
+    assert.equal(action.color,dark?'rgb(23, 56, 42)':'rgb(255, 255, 255)');
+    assert(action.radius===14&&action.height>=44,'Editorial CTA must remain thumb-accessible');
     // Global accessibility fallback uses 0.01ms, serialized differently by engines.
     const durations=action.transition.split(',').map(value=>{const s=value.trim();return parseFloat(s)*(s.endsWith('ms')?1:1000);});
     assert(durations.every(ms=>Number.isFinite(ms)&&ms<=0.1),'Reduced motion must make CTA transition effectively instant');
-    const supported=await page.evaluate(()=>CSS.supports('backdrop-filter','blur(1px)'));
-    if(supported)assert.match(actual.glass,/blur\(/);
+    assert.equal(actual.glass,'none','Editorial navigation is intentionally opaque');
     report.checks.push(mode+' neutral palette and browser chrome verified');
   };
   await selectTheme('dark');

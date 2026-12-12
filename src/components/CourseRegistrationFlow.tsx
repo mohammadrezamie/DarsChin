@@ -188,7 +188,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
               {expanded&&offerings.length>0&&<div className="space-y-2">
                 <label className="dc-course-search flex min-h-11 items-center gap-2 rounded-xl border px-3"><Search size={16} aria-hidden="true"/><input aria-label="جست‌وجوی استاد یا شماره گروه" placeholder="نام استاد، گروه یا روز کلاس" value={query} onChange={event=>setSearchState({courseId,query:event.target.value,filter})} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></label>
                 <div role="group" aria-label="فیلتر گروه‌های استاد" className="flex flex-wrap gap-2">{([{id:'all',label:'همه گروه‌ها'},{id:'eligible',label:'گروه‌های مجاز'},{id:'review',label:'نیازمند بررسی'}] as const).map(option=><button type="button" key={option.id} aria-pressed={filter===option.id} onClick={()=>setSearchState({courseId,query,filter:option.id})} className="dc-teacher-filter min-h-11 rounded-xl border px-3 text-xs font-bold">{option.label}</button>)}</div>
-                <p role="status" className="text-xs leading-6 text-slate-600 dark:text-slate-300">{visibleChoices.length.toLocaleString('fa-IR')} از {offerings.length.toLocaleString('fa-IR')} گروه · اولویت‌های ذخیره‌شده همیشه نمایش داده می‌شوند.</p>
+                <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-xs leading-6 text-slate-600 dark:text-slate-300">{visibleChoices.length.toLocaleString('fa-IR')} از {offerings.length.toLocaleString('fa-IR')} گروه · اولویت‌های ذخیره‌شده همیشه نمایش داده می‌شوند.</p>{(query||filter!=='all')&&<button type="button" onClick={()=>setSearchState({courseId,query:'',filter:'all'})} className="dc-secondary-action min-h-11 px-3 text-xs">پاک‌کردن فیلتر</button>}</div>
               </div>}
               {expanded && visibleChoices.map(({item,review}) => {
                 const isPrimary = item.offeringId === primary?.offeringId;
@@ -241,7 +241,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
                   </div>
                 </div>;
               })}
-              {expanded&&offerings.length>0&&!visibleChoices.length&&<p className="rounded-xl border p-3 text-xs leading-6">گروهی مطابق جست‌وجو و فیلتر فعلی پیدا نشد. <button type="button" onClick={()=>setSearchState({courseId,query:'',filter:'all'})} className="min-h-11 px-2 font-bold underline">پاک‌کردن فیلتر</button></p>}
+              {expanded&&offerings.length>0&&!visibleChoices.length&&<p className="rounded-xl border p-3 text-xs leading-6">گروهی مطابق جست‌وجو و فیلتر فعلی پیدا نشد.</p>}
               {expanded && !offerings.length && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                 برای این درس گروه ارائه‌شده پیدا نشد. خود درس از فهرست حذف نشده است.
               </p>}

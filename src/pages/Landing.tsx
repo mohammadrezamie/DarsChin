@@ -79,8 +79,8 @@ const Landing: React.FC = () => {
   };
 
   return (
-    <div dir="rtl" className="darschin-page dc-landing min-h-screen bg-slate-50 font-[Vazirmatn] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="dc-landing-header fixed inset-x-0 top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/85">
+    <div dir="rtl" className="darschin-page dc-landing dc-editorial-landing min-h-screen bg-slate-50 font-[Vazirmatn] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <header className="dc-landing-header dc-editorial-header fixed inset-x-0 top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/85">
         <div className="mx-auto flex h-[4.25rem] max-w-7xl min-w-0 items-center justify-between gap-1.5 px-2.5 min-[380px]:px-3 sm:gap-2 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -176,10 +176,10 @@ const Landing: React.FC = () => {
         <SyncSection />
         <DemandShowcaseSection />
 
-        <section className="dc-final-cta relative overflow-hidden bg-slate-950 px-4 py-20 text-center text-white sm:px-6 sm:py-28 lg:px-8">
+        <section className="dc-final-cta dc-editorial-final relative overflow-hidden bg-slate-950 px-4 py-20 text-center text-white sm:px-6 sm:py-28 lg:px-8">
           <div className="relative mx-auto max-w-4xl">
             <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-teal-200">قدم بعدی، برنامه‌ریزی دقیق‌تر</span>
-            <h2 className="mb-6 text-3xl font-black leading-tight sm:text-4xl md:text-5xl">مسیر تحصیلی‌ات را یک‌جا ببین</h2>
+            <h2 className="mb-6 text-3xl font-black leading-tight sm:text-4xl md:text-5xl">ترم آینده، یک تصمیم آگاهانه‌تر</h2>
             <p className="mx-auto mb-9 max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">
               سوابق درسی، وضعیت ارائه‌ها و انتخاب‌های برنامه هفتگی را در یک فضای منظم دنبال کن. نتیجه نهایی به کامل‌بودن و صحت اطلاعات آموزشی وابسته است.
             </p>

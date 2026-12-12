@@ -57,3 +57,8 @@ describe('UI-first student conversion: real features on small RTL screens',()=>{
     expect(suggestions).not.toContain('توصیه می‌شود حتماً اخذ گردد');
   });
 });
+
+ it('renders the editorial product introduction without motion-gated headline or optical layers',()=>{
+  const hero=renderToStaticMarkup(<MemoryRouter><HeroSection/></MemoryRouter>);
+  expect(hero).toContain('dc-editorial-hero');expect(hero).toContain('dc-editorial-demo-grid');expect(hero).toContain('همیار هوشمند دانشگاهی');expect(hero).not.toContain('dc-optical-layer');expect(hero).not.toMatch(/<h1[^>]*opacity:0/);
+ });
