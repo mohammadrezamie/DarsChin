@@ -1,6 +1,7 @@
 import React,{useMemo,useState} from 'react';
 import {CalendarDays,Users,Plus,Trash2,RotateCcw,Sparkles} from 'lucide-react';
 import {TeachingResourcesEditor} from './TeachingResourcesEditor';
+import {DepartmentDraftWorkflowDemo} from './DepartmentDraftWorkflowDemo';
 import {cloneTeachingResources,updateTeachingResource,removeTeachingResource,newTeachingResource} from '../domain/teaching-resource-editor';
 import {compareDepartmentProposals,type SuggestionReason} from '../domain/department-offering-suggestions';
 import {CLASS_WEEKDAYS} from '../domain/plan-conflicts';
@@ -19,6 +20,7 @@ export function DepartmentPlanningDemo(){
  const [resources,setResources]=useState(()=>cloneTeachingResources(demoTeachingResources));
  const [resourceSerial,setResourceSerial]=useState(1);
  const [showResources,setShowResources]=useState(false);
+ const [workflowGeneration,setWorkflowGeneration]=useState(0);
  const [proposal,setProposal]=useState<{base:DraftSection[];resources:TeachingResource[];options:ReturnType<typeof compareDepartmentProposals>}|null>(null);
  const [optionIndex,setOptionIndex]=useState(0);
  const options=proposal?.base===sections&&proposal.resources===resources?proposal.options:null;
@@ -61,7 +63,7 @@ export function DepartmentPlanningDemo(){
   </section>
   <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">ویرایش گروه‌ها</h4><div className="flex gap-2">
    <button type="button" className="dc-primary-action inline-flex min-h-11 items-center gap-1 px-3 text-xs" disabled={sections.length>=20} onClick={()=>{setSections(old=>[...old,{id:'s'+serial,courseId:courseList[0].id,instructorId:'',capacity:null,sessions:[{day:'شنبه',start:'08:00',end:'10:00'}]}]);setSerial(n=>n+1);}}><Plus size={16}/> افزودن گروه نمونه</button>
-   <button type="button" className="dc-secondary-action inline-flex min-h-11 items-center gap-1 px-3 text-xs" onClick={()=>{setSections(demoSections.map(s=>({...s,sessions:s.sessions.map(x=>({...x}))})));setSerial(3);setResources(cloneTeachingResources(demoTeachingResources));setResourceSerial(1);setProposal(null);}}><RotateCcw size={16}/> بازنشانی نمونه</button>
+   <button type="button" className="dc-secondary-action inline-flex min-h-11 items-center gap-1 px-3 text-xs" onClick={()=>{setSections(demoSections.map(s=>({...s,sessions:s.sessions.map(x=>({...x}))})));setSerial(3);setResources(cloneTeachingResources(demoTeachingResources));setResourceSerial(1);setProposal(null);setWorkflowGeneration(n=>n+1);}}><RotateCcw size={16}/> بازنشانی نمونه</button>
   </div></div>
   {sections.map((s,index)=><article key={s.id} aria-label={'گروه نمونه '+fa(index+1)} className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
    <div className="flex items-center justify-between"><strong>گروه {fa(index+1)}</strong><button type="button" aria-label={'حذف گروه نمونه '+fa(index+1)} className="min-h-11 min-w-11 text-rose-700 dark:text-rose-300" onClick={()=>setSections(old=>old.filter(x=>x.id!==s.id))}><Trash2 aria-hidden="true" size={18}/></button></div>
@@ -87,6 +89,7 @@ export function DepartmentPlanningDemo(){
   <section aria-label="بار تدریس نمونه" className="space-y-2"><h4 className="flex items-center gap-2 font-bold"><Users aria-hidden="true" size={18}/> بار تدریس هفتگی (دقیقه)</h4>
    {review.workloads.map(row=><div key={row.resourceId} className="rounded-xl border border-slate-200 p-3 text-xs leading-7 dark:border-slate-700"><strong>{teacher(row.resourceId)}</strong> · پیش‌نویس {fa(row.planned)} · تعهد قبلی {row.committed===null?'نامشخص':fa(row.committed)} · سقف نمونه {row.limit===null?'نامشخص':fa(row.limit)}</div>)}
   </section>
+  <DepartmentDraftWorkflowDemo key={workflowGeneration} snapshot={{sections,resources}}/>
   <p role="status" className="rounded-xl bg-slate-50 p-3 text-xs leading-6 dark:bg-slate-800">{review.valid?'در داده‌های نمونه، مانع منابع یافت نشد؛ این نتیجه تأیید رسمی نیست.':'پیش‌نویس دارای هشدار منابع است؛ موارد بالا را بررسی کنید.'}</p>
  </section>;
 }

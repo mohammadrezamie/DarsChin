@@ -477,6 +477,17 @@ try{
   await proposed.getByRole('button',{name:'افزودن پیشنهاد به پیش‌نویس نمونه'}).click();
   await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).waitFor();
   await departmentLab.getByText('در داده‌های نمونه، مانع منابع یافت نشد؛ این نتیجه تأیید رسمی نیست.',{exact:true}).waitFor();
+  const draftWorkflow=departmentLab.getByRole('region',{name:'نسخه‌بندی و تأیید نمونه'});
+  assert.equal(await draftWorkflow.getByRole('button',{name:'ارسال نمونه برای بررسی',exact:true}).isDisabled(),true);
+  await draftWorkflow.getByRole('button',{name:'ثبت نسخه نمونه',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'ارسال نمونه برای بررسی',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'تأیید نسخه نمونه توسط آموزش',exact:true}).waitFor();
+  await draftWorkflow.getByRole('textbox',{name:'دلیل برگشت',exact:true}).fill('بازبینی نمونه');
+  await draftWorkflow.getByRole('button',{name:'برگشت برای اصلاح نمونه',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'ثبت نسخه نمونه',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'ارسال نمونه برای بررسی',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'تأیید نسخه نمونه توسط آموزش',exact:true}).click();
+  await visible(draftWorkflow.getByText('نسخه تأییدشده ثابت است. تغییرات جاری در آن اعمال نمی‌شوند.',{exact:true}),'Approved synthetic revision is immutable');
   await layout('Department offering lab');
   await screenshot('05b-department-planner');
   await page.getByRole('button',{name:'بستن آزمایشگاه ارائه ترم آینده',exact:true}).click();
