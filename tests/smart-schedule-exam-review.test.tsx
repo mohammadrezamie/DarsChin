@@ -54,7 +54,8 @@ describe('announced exam evidence in the smart scheduler', () => {
       group('second', 'Known clock', 'یکشنبه', '2026-04-10T09:00'),
     ]);
     const ids = descriptionIds(html);
-    expect(ids).toHaveLength(2);
+    expect(ids).toHaveLength(3);
+    expect(ids).toContainEqual(expect.stringContaining('-exam-end-review-'));
     expect(ids).toContainEqual(expect.stringContaining('-exam-time-review-'));
     expect(ids).toContainEqual(expect.stringContaining('-exam-review-'));
     for (const id of ids) expect(html).toContain('id="' + id + '"');
@@ -70,6 +71,23 @@ describe('announced exam evidence in the smart scheduler', () => {
     expect(ids).toContainEqual(expect.stringContaining('-kept-time-review'));
     expect(ids.some(id => id.includes('-exam-review-'))).toBe(false);
     for (const id of ids) expect(html).toContain('id="' + id + '"');
+  });
+
+  it('describes missing exam ends on suggested and retained groups without inventing a clash', () => {
+    const html = render(['choice', 'complete'], ['retained'], [
+      group('retained', 'Retained start only', 'شنبه', '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰'),
+      group('choice', 'Suggested start only', 'یکشنبه', '2026-04-11T09:00'),
+      group('complete', 'Complete interval', 'دوشنبه', '2026-04-11 08:00 - 09:00'),
+    ]);
+    const ids = descriptionIds(html);
+    const id = ids.find(value => value.includes('-exam-end-review-'));
+    expect(id).toBeTruthy();
+    const advisory = new RegExp('id="' + id + '"[^>]*>([\\s\\S]*?)</p>').exec(html)?.[1];
+    expect(advisory).toContain('Retained start only');
+    expect(advisory).toContain('Suggested start only');
+    expect(advisory).not.toContain('Complete interval');
+    expect(html).not.toContain('امتحان‌های هم‌روز نیاز به بررسی دارند');
+    expect(html).not.toContain('زمان شروع امتحان قابل بررسی نیست');
   });
 
   it('preserves adjacent verified exams without either advisory', () => {

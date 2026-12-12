@@ -2736,9 +2736,14 @@ try{
   await examReview.waitFor();
   const review = smart.getByRole('listitem').filter({hasText:plannerCourseName+' و '+attendanceCourses[0].name});
   assert.equal(await review.locator('bdi').innerText(),'1405/01/21');
-  const reviewId=await proposal.getAttribute('aria-describedby');
+  const proposalDescriptions=(await proposal.getAttribute('aria-describedby')||'').split(/\s+/);
+  const reviewId=proposalDescriptions.find(id=>id.includes('-exam-review-'));
+  const examEndReviewId=proposalDescriptions.find(id=>id.includes('-exam-end-review-'));
   assert(reviewId);
+  assert(examEndReviewId);
   assert.match(await plannerPage.locator('[id='+JSON.stringify(reviewId)+']').innerText(),/نبود تداخل تأیید نشده است/);
+  const missingEnds=await plannerPage.locator('[id='+JSON.stringify(examEndReviewId)+']').innerText();
+  assert(missingEnds.includes(plannerCourseName)&&missingEnds.includes(attendanceCourses[0].name));
   assert.deepEqual(relatedWrites,[]);
   for(const [index,student] of [first,second].entries()){
     assert.deepEqual((await api(student.token,planPath)).selectedOfferingIds,previousPlans[index].selectedOfferingIds);
