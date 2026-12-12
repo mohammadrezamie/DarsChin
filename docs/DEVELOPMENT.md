@@ -4,6 +4,10 @@ DarsChin is a Persian-first product with a demo still under development. The `ma
 
 ## Before each work session
 
+**OWN-DESIGN-AUTONOMY-20261212 — Binding, repository-wide, December 12, 2026.** The owner delegates the entire visual design, UI/UX, usability and frontend architecture to the development team and its agents. No prescribed visual style, palette, typography, component appearance, layout, motion language or frontend framework is binding. Liquid Glass and Apple-inspired styling are optional references, not requirements. Full redesign or frontend replacement is allowed when justified by evidence, with no arbitrary deadline. Optimize for distinctive, world-class quality, real task success, accessibility, speed, maintainability and security, not novelty for its own sake. This supersedes conflicting historical visual requirements, including OWN-LIQUID-GLASS-20261206. Preserve the academic companion mission, Persian-first RTL, pilot scope, access controls, saved data, academic rules, license obligations, Graphify, exact-head verification and separate deployment authorization. See the [design autonomy charter](DESIGN_AUTONOMY_20261212.md).
+
+Record the rationale of major design or dependency choices, compare measurable alternatives where appropriate, and verify representative real workflows rather than equating a trend or version number with quality.
+
 Read the [repository agent guide](../AGENTS.md), [owner decision log](OWNER_DECISIONS_FA.md), [GitHub publication policy](GITHUB_PUBLICATION_LANGUAGE.md), and [security charter](PERMANENT_SECURITY_POLICY_FA.md). Record each new owner decision with its date, stable identifier, actual status, priority, dependencies and related PR or issue, even if implementation is deferred. A plan in chat or on an unmerged branch is not a decision recorded on `main`.
 
 ## Cohesive development batches

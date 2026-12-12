@@ -1,5 +1,7 @@
 # DarsChin documentation
 
+**Current owner design authority:** [Design autonomy charter](DESIGN_AUTONOMY_20261212.md). No fixed visual language or frontend stack; quality and verified usability govern choices. This takes precedence over historical visual directions.
+
 Use this English guide for current repository navigation. The [historical document index](INDEX.md), dated reports, and [owner decision log](OWNER_DECISIONS_FA.md) remain available at their existing paths. A successful old test or preview does not qualify a newer commit.
 
 ## Try DarsChin
