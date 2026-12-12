@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Constrained semester studio and expressive VACHI:** [milestone](VAHEDCHI_CONSTRAINED_STUDIO.md).
+
 **VACHI grounded stage visual QA:** [visual qualification and corrections](VACHI_STAGE_VISUAL_QA.md).
 
 **Interactive campus studio:** [VAHEDCHI campus studio](VAHEDCHI_CAMPUS_STUDIO.md) — real synthetic comparisons, explicit handoff and mascot reactions.

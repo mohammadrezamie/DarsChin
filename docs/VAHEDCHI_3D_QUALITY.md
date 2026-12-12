@@ -21,3 +21,5 @@ Next milestone: [VACHI sculpted geometry and interaction](VACHI_SCULPTED_GEOMETR
 Next milestone: [interactive campus studio](VAHEDCHI_CAMPUS_STUDIO.md) connects VACHI's animation to real synthetic planner events and improves drag rendering without restarting the frame loop.
 
 Visual qualification: [grounded scene and articulated legs](VACHI_STAGE_VISUAL_QA.md).
+
+Next: [constrained studio and expressive VACHI](VAHEDCHI_CONSTRAINED_STUDIO.md) adds coherent head articulation while retaining the grounded stage and existing amber iris mesh.

@@ -1,6 +1,7 @@
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, clampGaze, pashoActivity, type Gaze } from './pasho-life';
 import { walkCycle } from './pasho-motion';
+import { vachiHeadRoll,articulateVachiHead } from './vachi-expression';
 import { secondaryMotion } from './pasho-secondary-motion';
 import { segmentPose, blinkOpenness, rotateAroundSpatialAnchor } from './vachi-spatial';
 import { buildCustomMesh,customMeshKinds,type CustomMeshKind } from './vachi-mesh';
@@ -120,6 +121,7 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
     add('laptop-screen',[0,-0.35,0.79],[0.37,0.21,0.035],forest,0,'box',-.12);
     add('laptop-badge',[0,-0.35,0.84],[0.055,0.055,0.015],lime);
   }
+  const headStart=parts.length;
   add('head',[0,0.59,0.04],[0.69,0.57,0.48],orange);
   for(let i=0;i<5;i++){
     const x=-.25+i*.105, y=1.10+Math.sin(i*.65)*.08, angle=secondary.hair*(.8+i*.1);
@@ -136,7 +138,7 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
     add('eye-iris'+s,[s*.24+gx*.022,.66+gy*.018,.519],[.087,.119*blink,.038],[.48,.24,.085]);
     add('eye'+s,[s*.24+gx*.022,.66+gy*.018,.548],[.052,.088*blink,.025],ink);
     add('brow'+s,[s*0.24,0.84+secondary.brow*.15,0.42],[0.12,0.025,0.035],ink,s*(0.13+secondary.brow));
-    add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.70+gy*0.018,0.572],[0.021,0.024*blink,0.012],ivory);
+    add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.66+.04*blink+gy*.018,0.572],[0.021,0.024*blink,0.012],ivory);
     add('headphone'+s,[s*0.67,0.62,0],[0.115,0.24,0.21],forest);
     add('headphone-cap'+s,[s*0.75,0.62,0],[0.065,0.16,0.15],lime);
     add('blush'+s,[s*0.39,0.45+secondary.cheek,0.54],[0.07,0.035,0.016],[0.9,0.44,0.31]);
@@ -150,5 +152,6 @@ export function pashoPose(mood: PashoMood, time: number, reduced = false, gaze: 
     const x=(i-3)*0.032;
     add('smile'+i,[x,0.342+Math.abs(x)*0.25,0.675-Math.abs(x)*0.2],[0.022,0.023,0.022],ink);
   }
+  articulateVachiHead(parts,headStart,[0,.21+breath+gait.bob+cheer,.04],vachiHeadRoll(t,activity,[gx,gy],reduced));
   return parts;
 }
