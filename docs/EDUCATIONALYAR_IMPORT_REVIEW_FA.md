@@ -39,6 +39,19 @@
 - The checkpoint listed tests in `tests/sync-review-staging.test.ts`, `tests/import-staging-security.test.ts`, `tests/sync-reconciliation.test.ts` and `tests/legacy-review-migration.test.ts`. The presence of tests was not proof they had passed.
 - Incomplete syncs that never receive their final chunk lacked timed automatic cleanup. Multi-instance deployment required a separate transactional database.
 
+## Current manual CSV and TSV behavior
+
+For a headered file, use explicit labels such as `course code`, `course name`,
+`group`, `instructor`, `day`, `start time`, `end time`, and `capacity`.
+The parser recognizes whole-column names in English or Persian, with a course
+code or name heading and at least one other recognized heading. It rejects a
+file that names the same recognized field twice, rather than picking a column.
+Unrecognized columns in a recognized header are ignored. A positional file
+without headings keeps its first data row and any empty leading field; use
+the order code, name, group, instructor, day, time range, capacity, remaining
+capacity. A single missing identity is not inferred. Files still enter the
+review queue, and no offering is published by this import.
+
 ## Current sync timetable boundary
 
 The current sync reconciliation can represent exactly one weekly meeting per
