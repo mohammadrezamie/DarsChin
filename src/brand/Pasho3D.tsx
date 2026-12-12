@@ -30,13 +30,14 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback}: {mood:PashoMoo
     const node=mode==='software'?softwareCanvas.current:canvas.current;
     if(!engine||!node)return;
     const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
-    let frame=0, start=performance.now(), last=-Infinity, visible=true, elapsed=0, running=false;
+    let frame=0, start=performance.now(), last=-Infinity, visible=true, elapsed=0, running=false, cost=0;
     const stop=()=>{if(running)elapsed+=Math.max(0,(performance.now()-start)/1000);running=false;cancelAnimationFrame(frame);frame=0;};
     const still=()=>engine.draw(mood,0,yaw,true);
     const tick=(now:number)=>{
       frame=0;
       if(paused||preference.matches||!visible||document.hidden||mood==='idle'){stop();return;}
-      if(now-last>=1000/(mode==='software'?12:30)){engine.draw(mood,elapsed+(now-start)/1000,yaw,false,gaze.current);last=now;}
+      const interval=Math.max(1000/(mode==='software'?12:30),cost*2.5);
+      if(now-last>=interval){const before=performance.now();engine.draw(mood,elapsed+(now-start)/1000,yaw,false,gaze.current);cost=.8*cost+.2*Math.min(500,performance.now()-before);last=now;}
       frame=requestAnimationFrame(tick);
     };
     const sync=()=>{stop();if(!visible||document.hidden)return;still();if(!paused&&!preference.matches&&mood!=='idle'){start=performance.now();last=-Infinity;running=true;frame=requestAnimationFrame(tick);}};

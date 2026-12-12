@@ -2,6 +2,7 @@ import { buildMesh,pashoPose,type MeshKind } from './pasho-model';
 import { centeredGaze,type Gaze } from './pasho-life';
 import type { PashoMood } from './pasho-state';
 import { arrivalTravel } from './pasho-motion';
+import { rotateModelPoint,surfaceFor,surfaceRoughness } from './vachi-spatial';
 
 type Vertex={x:number;y:number;z:number;nx:number;ny:number;nz:number};
 type Triangle={a:Vertex;b:Vertex;c:Vertex;z:number;fill:string};
@@ -16,19 +17,21 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     const aspect=w/h,cy=Math.cos(yaw),sy=Math.sin(yaw),travel=arrivalTravel(time,reduced||mood==='idle');
     const tris:Triangle[]=[];
     for(const p of pashoPose(mood,time,reduced,gaze)){
-      const cr=Math.cos(p.roll),sr=Math.sin(p.roll),v=meshes[p.mesh],pts:Vertex[]=[];
+      const v=meshes[p.mesh],pts:Vertex[]=[],roughness=surfaceRoughness[surfaceFor(p.name)];
       for(let i=0;i<v.length;i+=6){
         const xx=v[i]*p.scale[0],yy=v[i+1]*p.scale[1],zz=v[i+2]*p.scale[2];
-        const rx=cr*xx-sr*yy+p.center[0],ry=sr*xx+cr*yy+p.center[1],rz=zz+p.center[2];
+        const rotated=rotateModelPoint([xx,yy,zz],p.pitch,p.roll);
+        const rx=rotated[0]+p.center[0],ry=rotated[1]+p.center[1],rz=rotated[2]+p.center[2];
         const x=cy*rx+sy*rz,z=-sy*rx+cy*rz,f=1/(1-z*.1);
-        const nx=v[i+3]/p.scale[0],ny=v[i+4]/p.scale[1],nz=v[i+5]/p.scale[2],rnx=cr*nx-sr*ny;
-        pts.push({x:((x*f+travel)/(1.65*Math.max(1,aspect))+1)*w/2,y:(1-(ry*f-.1)*Math.min(1,aspect)/1.82)*h/2,z,nx:cy*rnx+sy*nz,ny:sr*nx+cr*ny,nz:-sy*rnx+cy*nz});
+        const [rnx,rny,rnz]=rotateModelPoint([v[i+3]/p.scale[0],v[i+4]/p.scale[1],v[i+5]/p.scale[2]],p.pitch,p.roll);
+        pts.push({x:((x*f+travel)/(1.65*Math.max(1,aspect))+1)*w/2,y:(1-(ry*f-.1)*Math.min(1,aspect)/1.82)*h/2,z,nx:cy*rnx+sy*rnz,ny:rny,nz:-sy*rnx+cy*rnz});
       }
       for(let i=0;i<pts.length;i+=3){
         const [a,b,c]=pts.slice(i,i+3),nx=a.nx+b.nx+c.nx,ny=a.ny+b.ny+c.ny,nz=a.nz+b.nz+c.nz,len=Math.hypot(nx,ny,nz)||1;
         if(nz<-.06)continue;
-        const light=.56+.44*Math.max(0,(-.55*nx+.8*ny+nz)/(len*Math.hypot(.55,.8,1)));
-        const fill='rgb('+p.color.map(value=>Math.min(255,Math.round((value*light+.025)*255))).join(',')+')';
+        const light=.50+.40*Math.max(0,(-.55*nx+.8*ny+nz)/(len*Math.hypot(.55,.8,1)));
+        const rim=.10*Math.pow(1-Math.max(0,nz/len),2.4),spec=.12*(1-roughness)*Math.pow(Math.max(0,nz/len),15);
+        const fill='rgb('+p.color.map(value=>Math.min(255,Math.round((value*light+rim+spec)*255))).join(',')+')';
         tris.push({a,b,c,z:(a.z+b.z+c.z)/3,fill});
       }
     }

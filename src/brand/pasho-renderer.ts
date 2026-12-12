@@ -2,31 +2,34 @@ import { buildMesh, pashoPose, type MeshKind } from './pasho-model';
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, type Gaze } from './pasho-life';
 import { arrivalTravel } from './pasho-motion';
+import { surfaceFor,surfaceRoughness } from './vachi-spatial';
 
 const vertexSource = `
 attribute vec3 aPosition; attribute vec3 aNormal;
-uniform vec3 uCenter; uniform vec3 uScale; uniform float uRoll; uniform float uYaw; uniform float uAspect; uniform float uTravel;
+uniform vec3 uCenter; uniform vec3 uScale; uniform float uRoll; uniform float uPitch; uniform float uYaw; uniform float uAspect; uniform float uTravel;
 varying vec3 vNormal; varying vec3 vPoint;
+vec3 pitch(vec3 p,float a){return vec3(p.x,cos(a)*p.y-sin(a)*p.z,sin(a)*p.y+cos(a)*p.z);}
 vec3 roll(vec3 p,float a){return vec3(cos(a)*p.x-sin(a)*p.y,sin(a)*p.x+cos(a)*p.y,p.z);}
 vec3 yaw(vec3 p,float a){return vec3(cos(a)*p.x+sin(a)*p.z,p.y,-sin(a)*p.x+cos(a)*p.z);}
 void main(){
- vec3 world=roll(aPosition*uScale,uRoll)+uCenter;
+ vec3 world=roll(pitch(aPosition*uScale,uPitch),uRoll)+uCenter;
  vec3 p=yaw(world,uYaw);
- vNormal=normalize(yaw(roll(aNormal/uScale,uRoll),uYaw));
+ vNormal=normalize(yaw(roll(pitch(aNormal/uScale,uPitch),uRoll),uYaw));
  vPoint=p;
  float perspective=1.0/(1.0-p.z*0.10);
  gl_Position=vec4((p.x*perspective+uTravel)/(1.65*max(1.0,uAspect)),(p.y*perspective-0.10)*min(1.0,uAspect)/1.82,-p.z*0.30,1.0);
 }`;
 const fragmentSource = `
 precision mediump float;
-uniform vec3 uColor; varying vec3 vNormal; varying vec3 vPoint;
+uniform vec3 uColor; uniform float uRoughness; varying vec3 vNormal; varying vec3 vPoint;
 void main(){
  vec3 n=normalize(vNormal); vec3 light=normalize(vec3(-0.55,0.8,1.0));
  float d=max(dot(n,light),0.0);
- float fill=max(dot(n,normalize(vec3(0.75,0.35,-0.4))),0.0)*0.10;
- float rim=pow(1.0-max(n.z,0.0),2.0)*0.10;
- float spec=pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),22.0)*0.13;
- vec3 c=uColor*(0.53+0.37*d+fill)+vec3(rim+spec);
+ float fill=max(dot(n,normalize(vec3(0.75,0.35,0.6))),0.0);
+ float rim=pow(1.0-max(n.z,0.0),2.4)*0.16;
+ float spec=pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),mix(85.0,12.0,uRoughness))*(1.0-uRoughness)*0.32;
+ vec3 c=uColor*(0.44+0.40*d+0.13*fill)+vec3(0.65,0.88,1.0)*rim+vec3(spec);
+ c=clamp(c,0.0,1.0);
  gl_FragColor=vec4(c,1.0);
 }`;
 export function createPashoRenderer(canvas: HTMLCanvasElement) {
@@ -47,7 +50,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link');
     gl.useProgram(p);
     const pos=gl.getAttribLocation(p,'aPosition'),normal=gl.getAttribLocation(p,'aNormal');
-    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uYaw','uAspect','uTravel','uColor'].map(n=>[n,gl.getUniformLocation(p,n)]));
+    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness'].map(n=>[n,gl.getUniformLocation(p,n)]));
     if(pos<0||normal<0||Object.values(uniforms).some(v=>v===null))throw Error('locations');
     const meshes={} as Record<MeshKind,{buffer:WebGLBuffer; count:number}>;
     for(const kind of ['sphere','cone'] as const){
@@ -70,7 +73,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
           gl!.enableVertexAttribArray(normal);gl!.vertexAttribPointer(normal,3,gl!.FLOAT,false,24,12);
         }
         gl!.uniform3fv(uniforms.uCenter,part.center);gl!.uniform3fv(uniforms.uScale,part.scale);
-        gl!.uniform1f(uniforms.uRoll,part.roll);gl!.uniform3fv(uniforms.uColor,part.color);
+        gl!.uniform1f(uniforms.uRoll,part.roll);gl!.uniform1f(uniforms.uPitch,part.pitch);gl!.uniform3fv(uniforms.uColor,part.color);gl!.uniform1f(uniforms.uRoughness,surfaceRoughness[surfaceFor(part.name)]);
         gl!.drawArrays(gl!.TRIANGLES,0,meshes[part.mesh].count);
       }
     }

@@ -16,3 +16,9 @@
 @media(max-width:850px){.vc-hero-grid{grid-template-columns:1fr}.vc-welcome{padding:6rem 1rem 1.5rem}.vc-character{min-height:400px}.vc-character-model{width:min(100%,330px);min-height:270px}.vc-character .pasho-model{width:min(100%,330px)}.vc-features{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:420px){.vc-features{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-hero-lockup>img{width:4.7rem;height:4.7rem}.vc-hero-lockup .vc-word strong{font-size:2rem}.vc-character{padding:.6rem;min-height:360px}.vc-character .pasho-model{width:min(100%,280px)}.vc-character-model{min-height:260px}.vc-primary,.vc-secondary{flex:1;padding:.55rem .65rem;font-size:.8rem}}
 @media(prefers-reduced-motion:reduce){.vc-landing *{animation:none!important;transition:none!important}}
+
+/* Depth is decorative: text, controls and academic tables stay flat and readable. */
+.vc-character{perspective:1000px}
+.vc-platform{transform:rotateX(8deg);box-shadow:0 12px 0 #006c7033,0 24px 42px #007d7840,0 0 0 4px #a7e9e1,inset 0 0 20px #fff}
+@media (hover:hover) and (pointer:fine){.vc-feature{transform-style:preserve-3d;transition:transform .22s ease,box-shadow .22s ease}.vc-feature:hover{transform:perspective(700px) rotateX(7deg) translateY(-4px)}.vc-feature:hover span{transform:translateZ(12px)}}
+@media(prefers-reduced-motion:reduce){.vc-feature:hover,.vc-feature:hover span{transform:none}}

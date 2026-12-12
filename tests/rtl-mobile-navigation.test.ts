@@ -11,7 +11,9 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(landing).toContain('aria-label="بازکردن منوی اصلی"');
     expect(landing).toContain('aria-controls="landing-mobile-navigation"');
     expect(landing).toContain('absolute inset-y-0 right-0');
-    expect(landing).toContain('href={item.href} onClick={closeMenu}');
+    expect(landing).toContain('href={item.href} onClick={event=>{scrollPreviewSection(event);closeMenu();}}');
+    expect(source('src/brand/preview-section-navigation.ts')).toContain('event.preventDefault()');
+    expect(source('src/brand/preview-section-navigation.ts')).toContain('target.focus({preventScroll:true})');
     expect(landing).toContain('<ThemeToggle />');
     expect(landing).toContain("event.key === 'Escape'");
   });
