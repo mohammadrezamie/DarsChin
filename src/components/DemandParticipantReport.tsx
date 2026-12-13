@@ -35,6 +35,7 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
   active.current=open?requestKey:null;
   const trigger=useRef<HTMLButtonElement>(null);
   const panel=useRef<HTMLElement>(null);
+  const resultsHeading=useRef<HTMLHeadingElement>(null);
 
   useEffect(()=>{if(shortcut){setOpen(true);setCourse(shortcut.id);setQuery('');setQueryInput('');setCohort('');setTrack('');setGraduation('');setResponseState('');setIncludeAnswers(false);setSort('name');setPage(1);}},[shortcut]);
   useEffect(()=>()=>{exportRequest.current?.abort();},[]);
@@ -58,6 +59,12 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
     return ()=>controller.abort();
   },[open,reportBase,cohort,track,page,requestKey]);
   useEffect(()=>{ if(open)panel.current?.focus(); },[open]);
+
+  // Activating a pager or retry removes that button when the new request
+  // starts. Move focus to a stable, non-sensitive heading before the update.
+  const focusResults=()=>resultsHeading.current?.focus();
+  const turnPage=(delta:-1|1)=>{focusResults();setPage(current=>current+delta);};
+  const retry=()=>{focusResults();setRev(current=>current+1);};
 
   const close=()=>{
     active.current=null;exportRequest.current?.abort();setQuery('');setQueryInput('');setCourse('');setGraduation('');setResponseState('');setIncludeAnswers(false);setSort('name');
@@ -112,9 +119,10 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
         </div>
       </div>}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={includeAnswers} onChange={e=>setIncludeAnswers(e.target.checked)}/> نمایش پاسخ‌های اختصاصی این صفحه (محرمانه)</label>
+      <h5 ref={resultsHeading} tabIndex={-1} className="scroll-mt-24 rounded-sm text-sm font-bold focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-teal-600">نتایج گزارش خصوصی · صفحهٔ {page.toLocaleString('fa-IR')}</h5>
       {!visible&&<p role="status">در حال دریافت گزارش خصوصی…</p>}
       {visible?.error&&<div><p role="alert">{visible.error}</p>
-        <button type="button" className={control} onClick={()=>setRev(x=>x+1)}>تلاش دوباره</button></div>}
+        <button type="button" className={control} onClick={retry}>تلاش دوباره</button></div>}
       {data&&<div className="space-y-3">
         <p role="status">{(data.uniqueStudentCount??data.total).toLocaleString('fa-IR')} دانشجو با این فیلترها{groupId&&data.uniqueStudentCount!==undefined&&data.uniqueStudentCount!==data.total&&` (${data.total.toLocaleString('fa-IR')} سابقهٔ پاسخ)`}</p>
         <div className="flex flex-wrap gap-2">
@@ -147,8 +155,8 @@ export function DemandParticipantReport({ surveyId,groupId,courses=[],shortcut }
           {includeAnswers&&<div className="mt-3 space-y-2 border-t pt-2"><p className="text-sm font-bold">پاسخ‌های اختصاصی فرم</p>{row.questionAnswersUnavailable?<p className="text-sm">پاسخ‌های تاریخی قابل اعتبارسنجی نیستند.</p>:row.questionAnswers?.length?<dl className="space-y-2">{row.questionAnswers.map((answer,j)=><div key={j}><dt className="text-sm font-medium">{answer.title}</dt><dd className="whitespace-pre-wrap break-words text-sm">{answer.values.join(' · ')}</dd></div>)}</dl>:<p className="text-sm">پاسخ اختصاصی ثبت نشده است.</p>}</div>}
         </li>)}</ul>
         {(page>1||page*data.pageSize<data.total)&&<nav aria-label="صفحه‌های گزارش" className="flex gap-2">
-          <button type="button" className={control} disabled={page<=1} onClick={()=>setPage(x=>x-1)}>صفحهٔ قبل</button>
-          <button type="button" className={control} disabled={page*data.pageSize>=data.total} onClick={()=>setPage(x=>x+1)}>صفحهٔ بعد</button>
+          <button type="button" className={control} disabled={page<=1} onClick={()=>turnPage(-1)}>صفحهٔ قبل</button>
+          <button type="button" className={control} disabled={page*data.pageSize>=data.total} onClick={()=>turnPage(1)}>صفحهٔ بعد</button>
         </nav>}
       </div>}
     </>}

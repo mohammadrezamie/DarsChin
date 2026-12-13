@@ -2610,9 +2610,13 @@ try{
     assert.equal(await firstName.count(),0);assert.equal(await secondName.count(),0);
     assert.equal(await privateReport.getByRole('button',{name:'دریافت اکسل فیلترشده',exact:true}).count(),0);
   }finally{await privatePage.unroute(privateRosterUrl,foreignRoster);}
-  await privateReport.getByRole('button',{name:'تلاش دوباره',exact:true}).click();
+  const privateRetry=privateReport.getByRole('button',{name:'تلاش دوباره',exact:true});
+  const privateResultsHeading=privateReport.getByRole('heading',{name:/نتایج گزارش خصوصی/});
+  await privateRetry.focus();
+  await privateRetry.press('Enter');
   await firstName.waitFor();await secondName.waitFor();
-  pass('Foreign private report identity never renders rows or exposes export controls');
+  assert(await privateResultsHeading.evaluate(el=>el===document.activeElement),'Retry must preserve keyboard focus on the stable private results heading');
+  pass('Foreign private report identity never renders rows or exposes export controls; keyboard retry retains focus');
   stage='opt-in private custom-question details';
   const detailsPath=endpoint+'/participants';
   const defaultRoster=await api(exporter.token,detailsPath,200,'POST',{page:1});

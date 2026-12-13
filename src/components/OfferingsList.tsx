@@ -62,6 +62,7 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
   onOpenWishlist,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'BLOCKED' | 'ALREADY_PASSED' | 'NEEDS_REVIEW'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [expandedCourseIds, setExpandedCourseIds] = useState<Record<string, boolean>>({});
@@ -118,8 +119,17 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
     [groupedCourses, wishlistCourseIds, basketOnly]);
 
   const searchKeys = useMemo(() => new Map(relevantGroups.map(group => [group.courseId, [
-    group.courseName, group.courseCode, ...group.sections.map(section => section.instructor || ''),
-  ].map(catalogSearchKey)])), [relevantGroups]);
+    group.courseName,
+    group.courseCode,
+    ...group.sections.flatMap(section => {
+      const groupCode = section.groupCode?.trim();
+      const courseCode = group.courseCode?.trim();
+      const listedPair = courseCode && courseCode !== '---' && groupCode && groupCode !== '---'
+        ? courseCode + '_' + groupCode : '';
+      return [section.instructor || '', listedPair, offeringCopyCode(section) || ''];
+    }),
+  ].filter(Boolean).map(catalogSearchKey)])), [relevantGroups]);
+  const normalizedQuery = catalogSearchKey(searchQuery);
 
   // The same classification drives counts and filtering; it never changes
   // a section's authoritative eligibility.
@@ -140,15 +150,19 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
   }, [relevantGroups]);
 
   const filteredGroups = useMemo(() => {
-    const query = catalogSearchKey(searchQuery);
     return relevantGroups.filter(group =>
-      (!query || searchKeys.get(group.courseId)?.some(key => key.includes(query))) &&
+      (!normalizedQuery || searchKeys.get(group.courseId)?.some(key => key.includes(normalizedQuery))) &&
       (statusFilter === 'ALL' || statusByCourse.get(group.courseId) === statusFilter) &&
       (categoryFilter === 'ALL' || group.category === categoryFilter));
-  }, [relevantGroups, searchKeys, searchQuery, statusByCourse, statusFilter, categoryFilter]);
+  }, [relevantGroups, searchKeys, normalizedQuery, statusByCourse, statusFilter, categoryFilter]);
 
-  const filtersActive = Boolean(searchQuery) || statusFilter !== 'ALL' || categoryFilter !== 'ALL';
-  const resetFilters = () => { setSearchQuery(''); setStatusFilter('ALL'); setCategoryFilter('ALL'); };
+  const filtersActive = Boolean(normalizedQuery) || statusFilter !== 'ALL' || categoryFilter !== 'ALL';
+  const resetFilters = () => {
+    searchInput.current?.focus();
+    setSearchQuery('');
+    setStatusFilter('ALL');
+    setCategoryFilter('ALL');
+  };
   const toggleCourseExpand = (cId: string) => {
     setExpandedCourseIds((prev) => ({ ...prev, [cId]: !(prev[cId] ?? true) }));
   };
@@ -245,10 +259,11 @@ export const OfferingsList: React.FC<OfferingsListProps> = ({
             <span>جست‌وجوی درس و استاد</span>
             <input
               id="inputSearchOfferings"
+              ref={searchInput}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="جستجو بر اساس عنوان درس، کد درس، یا نام استاد..."
+              placeholder="عنوان درس، نام استاد یا کد درس و گروه…"
               className="darschin-field w-full min-h-11 px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 focus:ring-2 focus:ring-teal-600 text-slate-900 dark:text-white"
             />
           </label>
