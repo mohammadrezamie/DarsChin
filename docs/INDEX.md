@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Latest binding visual and frontend direction:** [OWN-DESIGN-AUTONOMY-20261212](DESIGN_AUTONOMY_20261212.md). The approved product name, logo and character are separately locked in [the identity record](design/APPROVED_IDENTITY.md).
+
 **Current agent learning path:** [Mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md) · [Skill toolkit and provenance](design/AGENT_SKILLS_TOOLKIT.md) · [Web product design handbook](design/WEB_PRODUCT_DESIGN_HANDBOOK.md) · [Pinned learning sources](design/LEARNING_SOURCES.md).
 
 [Topic catalog](maintenance/DOCUMENT_CATALOG.md) · [Repository map](maintenance/REPOSITORY_MAP.md) · [Active work](maintenance/WORK_REGISTER.md) · [Mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md). Historical references below remain available.

@@ -1,5 +1,9 @@
 # دفتر دائمی درخواست‌ها و تصمیمات مالک درس‌چین
 
+## OWN-DESIGN-AUTONOMY-20261212 — Full visual and frontend design autonomy
+
+The owner delegates all visual design, UI/UX, usability, and frontend architecture decisions to the development team and its agents. No mandatory visual style, palette, typography, layout, motion language, or frontend framework is prescribed. Liquid Glass and Apple-inspired styling are optional, not requirements. Full redesign or frontend replacement is permitted when justified by evidence, with no arbitrary deadline. Preserve academic meaning, Persian RTL, access controls, saved data, security, licensing, Graphify, exact-head verification, and separate production authorization. The subsequent December 13 identity decision locks the approved VAHEDCHI name, logo, and VACHI character; only the remaining product visual language is delegated. See [design autonomy charter](DESIGN_AUTONOMY_20261212.md) and [approved identity](design/APPROVED_IDENTITY.md). Status: binding owner direction; design selection and release acceptance remain evidence-based.
+
 ## OWN-SKILLS-021 — mandatory agent learning and skill provenance
 
 The owner authorized read-only review of TakinTech and adaptation of relevant skills for DarsChin. The approved skill library is version-controlled in .agents/skills; no external installer, private data, secrets, or unrelated infrastructure is transferred. All agents must read the study protocol and relevant skills before work and record applied lessons in PRs. See docs/design/AGENT_SKILLS_TOOLKIT.md and docs/design/WEB_PRODUCT_DESIGN_HANDBOOK.md.

@@ -1,5 +1,7 @@
 # VAHEDCHI documentation
 
+**Current owner design authority:** [Design autonomy charter](DESIGN_AUTONOMY_20261212.md). No fixed visual language or frontend stack; quality and verified usability govern choices. The VAHEDCHI name, approved logo and VACHI character remain locked.
+
 **Mandatory learning before any contribution:** [Study protocol](design/AGENT_STUDY_PROTOCOL.md) · [Skill toolkit](design/AGENT_SKILLS_TOOLKIT.md) · [Web product design handbook](design/WEB_PRODUCT_DESIGN_HANDBOOK.md) · [Learning sources](design/LEARNING_SOURCES.md).
 
 **Start here for every contribution:** [Mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md) · [Approved identity](design/APPROVED_IDENTITY.md) · [Learning library](design/LEARNING_SOURCES.md) · [Repository map](maintenance/REPOSITORY_MAP.md) · [Active work](maintenance/WORK_REGISTER.md).

@@ -8,7 +8,7 @@
 |---|---|---|
 | #514 | Repository governance, licensed learning library, agent study gate | Rebased on current main; exact-head CI and review required |
 | #506 | VAHEDCHI full-site redesign | Main product-design candidate; owner visual approval and exact-head QA remain open |
-| #503 | Owner design autonomy documentation | Overlaps #506 and #514; preserve until unique DEVELOPMENT/MASTER_PROMPT and historical supersession changes are reconciled |
+| #503 | Owner design autonomy documentation | Unique autonomy charter, DEVELOPMENT, MASTER_PROMPT and historical landing supersession are being incorporated into #514; close after exact-head gates pass |
 | #482 | Next-generation university companion and multiple product capabilities | Preserve unique domain features; reconcile shared UI paths with #506 before integration |
 | #469 | Explicit primary selection for ambiguous legacy saved groups | Independent academic-safety change; review exact API and regression gates |
 | #432 | Transactional persistence benchmark and architecture evidence | Independent persistence work; not production migration approval |

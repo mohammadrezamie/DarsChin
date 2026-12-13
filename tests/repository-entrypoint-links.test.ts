@@ -74,6 +74,10 @@ describe('maintained repository documentation navigation', () => {
 
 describe('agent learning documentation navigation', () => {
   it.each([
+    'docs/DESIGN_AUTONOMY_20261212.md',
+    'docs/DEVELOPMENT.md',
+    'docs/MASTER_PROMPT.md',
+    'docs/LANDING_STUDENT_JOURNEY_REDESIGN_FA.md',
     'docs/design/AGENT_STUDY_PROTOCOL.md',
     'docs/design/AGENT_SKILLS_TOOLKIT.md',
     'docs/design/WEB_PRODUCT_DESIGN_HANDBOOK.md',

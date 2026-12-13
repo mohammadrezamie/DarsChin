@@ -129,3 +129,11 @@ Existing URLs are preserved. The following catalog groups the current main docum
 - [Agent skill toolkit and provenance](../design/AGENT_SKILLS_TOOLKIT.md)
 - [Web product design and engineering handbook](../design/WEB_PRODUCT_DESIGN_HANDBOOK.md)
 - [Pinned learning sources](../design/LEARNING_SOURCES.md)
+
+
+## Owner design authority
+
+- [Full visual and frontend autonomy charter](../DESIGN_AUTONOMY_20261212.md)
+- [Development and quality guide](../DEVELOPMENT.md)
+- [Master development contract](../MASTER_PROMPT.md)
+- [Historical landing/student-journey requirements with current supersession](../LANDING_STUDENT_JOURNEY_REDESIGN_FA.md)

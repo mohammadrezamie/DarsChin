@@ -8,6 +8,10 @@ const unsafe = names.filter(name =>
   /^(?:fix_|test_|update_|mount_sync\.cjs$|generate_report\.py$)/.test(name)
 );
 const required = [
+  'docs/DESIGN_AUTONOMY_20261212.md',
+  'docs/DEVELOPMENT.md',
+  'docs/MASTER_PROMPT.md',
+  'docs/LANDING_STUDENT_JOURNEY_REDESIGN_FA.md',
   'docs/design/AGENT_STUDY_PROTOCOL.md',
   'docs/design/AGENT_SKILLS_TOOLKIT.md',
   'docs/design/WEB_PRODUCT_DESIGN_HANDBOOK.md',
