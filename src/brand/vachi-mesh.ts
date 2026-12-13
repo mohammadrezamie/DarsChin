@@ -1,5 +1,5 @@
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
@@ -10,6 +10,15 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:numb
   if(kind==='box'){
     const p:V=[signedPow(x,.46),signedPow(y,.46),signedPow(z,.46)];
     return {p,n:unit(p.map(c=>signedPow(c,2/.46-1)) as V)};
+  }
+  // Face-specific closed surfaces: broad forehead, tapered lower head and
+  // flattened cheek/muzzle profiles. Normals follow the inverse transpose.
+  if(kind==='fox-head'||kind==='cheek'||kind==='muzzle'){
+    const fx=kind==='fox-head'?.93+.12*y:kind==='cheek'?.90+.08*y:.91+.14*y;
+    const fz=kind==='fox-head'?.97+.035*y:kind==='cheek'?.90-.06*y:.92-.04*y;
+    const dx=kind==='fox-head'?.12:kind==='cheek'?.08:.14;
+    const dz=kind==='fox-head'?.035:kind==='cheek'?-.06:-.04;
+    return {p:[x*fx,y,z*fz],n:unit([x/fx,y-x*x*dx/fx-z*z*dz/fz,z/fz])};
   }
   // Taper a closed surface along its long axis, transforming normals by the
   // inverse transpose of the local deformation. No pointed cone seams.

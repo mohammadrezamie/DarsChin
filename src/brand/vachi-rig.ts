@@ -1,0 +1,59 @@
+import type {XYZ} from './vachi-spatial';
+import {segmentPose} from './vachi-spatial';
+import type {Part} from './pasho-model';
+
+export const VACHI_ARM_LENGTHS={upper:.40,lower:.37} as const;
+const add=(a:XYZ,b:XYZ):XYZ=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a:XYZ,b:XYZ):XYZ=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a:XYZ,s:number):XYZ=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a:XYZ,b:XYZ)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const norm=(a:XYZ,fallback:XYZ):XYZ=>{const n=Math.hypot(...a);return n>1e-8?mul(a,1/n):fallback;};
+/** Analytic two-bone IK in model space. Clamp unreachable goals, use a stable
+ * bend hint, preserve segment lengths, and avoid singular fully straight arms. */
+export function solveVachiArm(root:XYZ,goal:XYZ,side:number){
+  const upper=VACHI_ARM_LENGTHS.upper,lower=VACHI_ARM_LENGTHS.lower;
+  const delta=sub(goal,root),rawDistance=Math.hypot(...delta);
+  const direction=norm(delta,[side<0?-1:1,0,0]);
+  const distance=Math.max(Math.abs(upper-lower)+.015,Math.min(upper+lower-.015,rawDistance));
+  const hand=add(root,mul(direction,distance));
+  const hint:XYZ=[side<0?-1:1,-.8,-.25];
+  const projected=sub(hint,mul(direction,dot(hint,direction)));
+  const axis:XYZ=Math.abs(direction[1])<.9?[0,1,0]:[0,0,1];
+  const fallback=norm(sub(axis,mul(direction,dot(axis,direction))),[0,0,1]);
+  const bend=norm(projected,fallback);
+  const along=(upper*upper-lower*lower+distance*distance)/(2*distance);
+  const height=Math.sqrt(Math.max(0,upper*upper-along*along));
+  return {root,elbow:add(add(root,mul(direction,along)),mul(bend,height)),hand};
+}
+function midpoint(a:XYZ,b:XYZ,w:number):XYZ{return add(a,mul(sub(b,a),w));}
+function replaceSegment(part:Part,a:XYZ,b:XYZ,radius:number):Part{
+  const p=segmentPose(a,b);
+  return {...part,center:p.center,scale:[radius,p.length/2+radius*.55,radius],roll:p.roll,pitch:p.pitch};
+}
+/** Re-solve after pose blending, so interpolating independent mesh transforms
+ * cannot shorten the arm or disconnect its shoulder/elbow/wrist. */
+export function enforceVachiArmRig(parts:Part[]):Part[]{
+  const torso=parts.find(p=>p.name==='hoodie');
+  if(!torso)return parts;
+  const map=new Map(parts.map(p=>[p.name,p]));
+  for(const side of [-1,1]){
+    const hand=map.get('paw'+side),elbow=map.get('elbow'+side),upper=map.get('sleeve'+side),lower=map.get('forearm'+side),wrist=map.get('wrist'+side);
+    if(!hand||!elbow||!upper||!lower||!wrist)continue;
+    const root:XYZ=[side*.43,torso.center[1]+.20,.01];
+    const solved=solveVachiArm(root,hand.center,side);
+    const orient=segmentPose(solved.elbow,solved.hand);
+    const shift=sub(solved.hand,hand.center);
+    map.set(upper.name,replaceSegment(upper,root,solved.elbow,.145));
+    map.set(elbow.name,{...elbow,center:solved.elbow});
+    map.set(lower.name,replaceSegment(lower,solved.elbow,solved.hand,.125));
+    map.set(wrist.name,{...wrist,center:midpoint(solved.elbow,solved.hand,.87),roll:orient.roll,pitch:orient.pitch});
+    map.set(hand.name,{...hand,center:solved.hand,roll:orient.roll,pitch:orient.pitch});
+    if(side===1){
+      // These objects were authored relative to the right hand in the raw pose.
+      for(const name of ['point-finger','coffee-cup','coffee-lid','coffee-sleeve','coffee-rim']){
+        const prop=map.get(name);if(prop)map.set(name,{...prop,center:add(prop.center,shift)});
+      }
+    }
+  }
+  return parts.map(p=>map.get(p.name)??p);
+}

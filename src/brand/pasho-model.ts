@@ -1,6 +1,7 @@
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, clampGaze, type Gaze, type PashoActivity } from './pasho-life';
 import {activityTransition,blendVachiParts} from './vachi-performance';
+import {enforceVachiArmRig} from './vachi-rig';
 import { walkCycle } from './pasho-motion';
 import { vachiHeadRoll,articulateVachiHead } from './vachi-expression';
 import { secondaryMotion } from './pasho-secondary-motion';
@@ -113,7 +114,9 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
   }
   if(activity==='coffee'){
     add('coffee-cup',[right[0],right[1]+0.12,right[2]+0.06],[0.12,0.17,0.12],ivory);
-    add('coffee-lid',[right[0],right[1]+0.25,right[2]+0.06],[0.13,0.035,0.13],forest);
+    add('coffee-lid',[right[0],right[1]+.25,right[2]+.06],[.13,.027,.13],forest,0,'disc');
+    add('coffee-sleeve',[right[0],right[1]+.105,right[2]+.06],[.111,.065,.111],lime,0,'disc');
+    add('coffee-rim',[right[0],right[1]+.218,right[2]+.06],[.123,.012,.123],ivory,0,'disc');
   }
   if(activity==='laptop'){
     add('laptop-base',[0,-0.57,0.63],[0.37,0.035,0.25],forest,0,'box');
@@ -121,7 +124,7 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     add('laptop-badge',[0,-0.35,0.84],[0.055,0.055,0.015],lime);
   }
   const headStart=parts.length;
-  add('head',[0,0.59,0.04],[0.69,0.57,0.48],orange);
+  add('head',[0,.60,.025],[.66,.57,.48],orange,0,'fox-head');
   for(let i=0;i<5;i++){
     const x=-.25+i*.105, length=[.18,.24,.28,.23,.17][i], y=1.06+length*.42, angle=secondary.hair*(.8+i*.1);
     const anchor:Vec3=[x,y-length*.74,.29], lean=-.56+i*.13;
@@ -133,12 +136,13 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     attached('ear'+s,[s*.48,1.08,-.01],[.28,.53,.20],orange,-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
     attached('inner-ear'+s,[s*.49,1.10,.12],[.15,.36,.08],cream,-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
     attached('ear-inset'+s,[s*.49,1.04,.179],[.089,.21,.028],[.91,.54,.39],-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
-    add('cheek'+s,[s*0.27,0.42,0.39],[0.33,0.24,0.19],cream,s*0.18);
-    add('eye-white'+s,[s*0.24,0.66,0.452],[0.132,0.155*blink,0.077],ivory);
-    add('eye-iris'+s,[s*.24+gx*.022,.66+gy*.018,.519],[.087,.119*blink,.038],[.48,.24,.085]);
-    add('eye'+s,[s*.24+gx*.022,.66+gy*.018,.548],[.052,.088*blink,.025],ink);
+    add('cheek'+s,[s*.235,.405,.345],[.30,.202,.176],cream,s*.15,'cheek');
+    add('cheek-tuft'+s,[s*.465,.405,.255],[.105,.157,.090],cream,-s*.75,'tuft');
+    add('eye-white'+s,[s*.226,.665,.461],[.137,.172*blink,.083],ivory);
+    add('eye-iris'+s,[s*.226+gx*.022,.665+gy*.018*blink,.531],[.087,.119*blink,.038],[.48,.24,.085]);
+    add('eye'+s,[s*.226+gx*.022,.665+gy*.018*blink,.560],[.052,.088*blink,.025],ink);
     add('brow'+s,[s*0.24,0.84+secondary.brow*.15,0.42],[0.12,0.025,0.035],ink,s*(0.13+secondary.brow));
-    add('eye-glint'+s,[s*0.24-0.022+gx*0.022,0.66+.04*blink+gy*.018,0.572],[0.021,0.024*blink,0.012],ivory);
+    add('eye-glint'+s,[s*.226-.022+gx*.022,.665+.04*blink+gy*.018*blink,.584],[0.021,0.024*blink,0.012],ivory);
     add('headphone'+s,[s*0.67,0.62,0],[0.115,0.24,0.21],forest);
     add('headphone-pad'+s,[s*.605,.62,0],[.075,.218,.193],[.08,.12,.17]);
     add('headphone-cap'+s,[s*0.75,0.62,0],[0.065,0.16,0.15],lime);
@@ -147,13 +151,13 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
   }
   // One continuous rounded 3D headband replaces disconnected beads.
   add('band0',[0,.65,-.035],[.64,.54,.75],forest,0,'arch');
-  add('muzzle',[0,0.43,0.52],[0.24,0.17,0.21],cream);
-  add('nose',[0,0.48,0.705],[0.108,0.07,0.065],ink);
-  add('nose-glint',[-.025,.503,.761],[.023,.012,.007],[.66,.72,.72]);
+  add('muzzle',[0,.415,.51],[.225,.155,.20],cream,0,'muzzle');
+  add('nose',[0,.465,.692],[.101,.062,.060],ink,0,'muzzle');
+  add('nose-glint',[-.023,.486,.745],[.021,.011,.007],[.66,.72,.72]);
   if(activity==='celebrate')add('cheer-smile',[0,.335,.674],[.12,.055,.022],ink);
   for(let i=0;i<7;i++){
     const x=(i-3)*0.032;
-    add('smile'+i,[x,0.342+Math.abs(x)*0.25,0.675-Math.abs(x)*0.2],[0.022,0.023,0.022],ink);
+    add('smile'+i,[x,.335+Math.abs(x)*.25,.67-Math.abs(x)*.16],[.024,.018,.016],ink);
   }
   articulateVachiHead(parts,headStart,[0,.21+breath+gait.bob+cheer,.04],vachiHeadRoll(t,activity,[gx,gy],reduced));
   return parts;
@@ -164,6 +168,6 @@ export function pashoPose(mood:PashoMood,time:number,reduced=false,gaze:Gaze=cen
   const t=reduced||!Number.isFinite(time)?0:Math.max(0,time);
   const transition=activityTransition(mood,t,reduced);
   const current=rawPashoPose(transition.to,t,reduced,gaze);
-  if(transition.from===transition.to||transition.weight>=1)return current;
-  return blendVachiParts(rawPashoPose(transition.from,t,reduced,gaze),current,transition.weight);
+  const pose=transition.from===transition.to||transition.weight>=1?current:blendVachiParts(rawPashoPose(transition.from,t,reduced,gaze),current,transition.weight);
+  return enforceVachiArmRig(pose);
 }

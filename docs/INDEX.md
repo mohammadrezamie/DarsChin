@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**VACHI character sculpture and arm rig:** [face and motion milestone](VACHI_CHARACTER_RIG.md).
+
 **VACHI choreographed performance:** [activity transitions and gaze](VACHI_CHOREOGRAPHED_PERFORMANCE.md).
 
 **VACHI smooth rendering:** [depth buffer and lighting milestone](VACHI_SMOOTH_RENDERING.md).

@@ -23,3 +23,28 @@ promise of optimality. Selected groups, retained groups, warnings, credit
 checks, and the final server validation are unchanged. The frontier test
 compares its output with ordinary stable sort across weighted and
 lexicographic ranks, complete ties, and capacities from zero to 400.
+
+## Bounded recovery after an empty, pruned search
+
+With four synthetic courses on one day, a default-width search can retain
+only the preferred early groups, all of which overlap the last mandatory
+course. Increasing the width would not always recover the one compatible
+group. The result is correctly marked approximate; an empty approximate
+result never proves infeasibility.
+
+The default search now tries for one feasible witness only if its beam was
+pruned and came back empty. It leaves successful beam rankings alone. The
+fallback is deterministic, uses the same verified class rows and confirmed
+conflict predicate, and is limited to 16 courses, 480 candidate groups, and
+12,000 visits or comparisons. A branch without a compatible group for a
+mandatory course cannot produce a witness. Passing that local check is not
+proof that a complete plan exists. A found witness or an empty result
+remains approximate. Explicit beam-width experiments are unchanged.
+
+The fallback cannot widen the attendance cap, infer eligibility, waive a
+confirmed conflict or credit block, remove a retained group, or save a plan.
+Exam uncertainty is still shown before confirmation, and the server still
+validates a requested save. Cover the false-empty case under both scoring
+objectives, known and incomplete mixed-calendar exams, retained groups,
+credit limits, and bounded failure. The evidence is synthetic, not a claim
+of optimality or of official enrollment.

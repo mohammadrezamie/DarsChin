@@ -29,3 +29,5 @@ Next: [signature visual finish](VAHEDCHI_SIGNATURE_FINISH.md) refines hair silho
 Next: [smooth software rendering](VACHI_SMOOTH_RENDERING.md) replaces centroid ordering with per-pixel depth and smooth interpolated lighting.
 
 Next: [choreographed performance](VACHI_CHOREOGRAPHED_PERFORMANCE.md) adds eased activity transitions and local gaze filtering. The smooth-rendering baseline passed all four gates.
+
+Next: [character sculpture and arm rig](VACHI_CHARACTER_RIG.md) refines the face and adds a partial analytic two-bone arm rig. This is not a full skinned model.
