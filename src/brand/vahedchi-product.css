@@ -247,3 +247,23 @@ html[data-design-system=vahedchi] .vh-management-demo-tools summary:focus-visibl
 html[data-design-system=vahedchi] .vh-admin-workspace .darschin-drawer{overscroll-behavior:contain}
 @media(min-width:768px){html[data-design-system=vahedchi] .vh-management-demo-tools{max-width:22rem}}
 @media(max-width:639px){html[data-design-system=vahedchi] .vh-management-demo-banner>div:first-child{gap:.35rem}html[data-design-system=vahedchi] .vh-admin-header-compact>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}html[data-design-system=vahedchi] .vh-admin-header-compact .vc-admin-search-trigger{max-width:9rem;white-space:normal;line-height:1.55}}
+
+/* Teacher comparison is task-first and shares the product's semantic palette. */
+html[data-design-system=vahedchi] .dc-registration-flow :is(.dc-flow-heading,.dc-flow-course,.dc-course-panel,.dc-flow-next,.dc-flow-stage,.dc-flow-queue-heading){background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:var(--vh-radius);box-shadow:none;color:var(--vh-ink)}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-flow-heading{padding:clamp(.85rem,2vw,1.3rem)}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-flow-heading>span{background:var(--vh-accent-soft);color:var(--vh-accent)}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-flow-heading h2{font-size:clamp(1.05rem,2vw,1.3rem);line-height:1.75;color:var(--vh-ink)}
+html[data-design-system=vahedchi] .dc-registration-flow :is(.dc-flow-active,.dc-flow-primary){background:var(--vh-accent-soft);border-color:var(--vh-accent)}
+html[data-design-system=vahedchi] .dc-registration-flow :is(.dc-flow-index,.dc-course-metric){background:var(--vh-canvas);color:var(--vh-ink);border:1px solid var(--vh-border)}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-course-metric{min-width:0;overflow-wrap:anywhere;line-height:1.7}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-teacher-card{min-width:0;grid-template-columns:minmax(0,1fr);background:var(--vh-canvas);border:1px solid var(--vh-border);box-shadow:none}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-teacher-card[data-choice-state=primary]{background:var(--vh-accent-soft);border-color:var(--vh-accent)}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-teacher-card[data-choice-state=alternative]{background:var(--vh-paper);border-inline-start:3px solid var(--vh-accent)}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-teacher-fact{background:var(--vh-paper);border:1px solid var(--vh-border);color:var(--vh-ink);overflow-wrap:anywhere}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-course-search{background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-ink)}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-teacher-filter{background:var(--vh-paper);color:var(--vh-muted);border-color:var(--vh-border)}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-teacher-filter[aria-pressed=true]{background:var(--vh-accent-soft);color:var(--vh-accent);border-color:var(--vh-accent)}
+html[data-design-system=vahedchi] .dc-registration-flow :is(.dc-flow-next-button,.dc-primary-action){background:var(--vh-accent);color:var(--vh-on-accent);box-shadow:none}
+html[data-design-system=vahedchi] .dc-registration-flow :is(button,input):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
+html[data-design-system=vahedchi] .dc-registration-flow .dc-course-search:focus-within{outline:2px solid var(--vh-focus);outline-offset:2px}
+@media(min-width:768px){html[data-design-system=vahedchi] .dc-registration-flow .dc-teacher-card{grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:start}}

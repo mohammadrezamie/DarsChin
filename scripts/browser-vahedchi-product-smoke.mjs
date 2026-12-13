@@ -166,6 +166,43 @@ try{
   assert.equal(await offerings.locator('[data-offering-course]').count(),courseCount);
   assert.deepEqual(await readDemoPlan(),confirmedPlan,'Reloading the catalogue must preserve the confirmed plan');
   record('course catalogue: confirmed onboarding, real navigation, first-click collapse, restore, search/reset, reload and RTL fit');
+  const registrationNav=mobile
+    ? page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}).getByRole('button',{name:'صف ثبت',exact:true})
+    : page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'}).getByRole('button',{name:'انتخاب درس و صف ثبت',exact:true});
+  await registrationNav.click();
+  await page.locator('[data-student-section="registration"]').waitFor({state:'visible'});
+  const registration=page.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
+  const courseNext=registration.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
+  await courseNext.waitFor();
+  if(!(await readDemoPlan()).wishlistCourseIds?.includes('math2')){
+    await registration.getByRole('button',{name:'افزودن ریاضی عمومی ۲ به سبد',exact:true}).click();
+    await registration.getByRole('button',{name:'حذف ریاضی عمومی ۲ از سبد',exact:true}).waitFor();
+  }
+  await courseNext.click();
+  const mathTeachers=registration.locator('[data-teacher-course="math2"]');
+  await mathTeachers.waitFor({state:'visible'});
+  const teacherDisclosure=mathTeachers.locator('button[aria-controls="course-teachers-math2"]');
+  if(await teacherDisclosure.getAttribute('aria-expanded')!=='true')await teacherDisclosure.click();
+  const teacherSearch=mathTeachers.getByRole('searchbox',{name:'جست‌وجوی استاد یا شماره گروه',exact:true});
+  await teacherSearch.waitFor();
+  const teacherPlan=await readDemoPlan();assert.equal(teacherPlan.journeyStep,5);
+  const primaryTeacher=mathTeachers.locator('[data-teacher-offering="off-math2"]');
+  const alternativeTeacher=mathTeachers.locator('[data-teacher-offering="off-math2-alt"]');
+  await primaryTeacher.waitFor();await alternativeTeacher.waitFor();
+  await teacherSearch.fill('استاد نمونه جایگزین');
+  await alternativeTeacher.waitFor();await primaryTeacher.waitFor();
+  await teacherSearch.fill('VAHEDCHI-NO-TEACHER-TEST');
+  await alternativeTeacher.waitFor({state:'detached'});
+  await primaryTeacher.waitFor();
+  await mathTeachers.getByRole('button',{name:'پاک‌کردن فیلتر',exact:true}).click();
+  await alternativeTeacher.waitFor();
+  await mathTeachers.getByRole('button',{name:'نیازمند بررسی',exact:true}).click();
+  await alternativeTeacher.getByText('اطلاعات زمانی یا گروه‌های ذخیره‌شده برای بررسی کامل کافی نیست.',{exact:true}).waitFor();
+  await mathTeachers.getByRole('button',{name:'پاک‌کردن فیلتر',exact:true}).click();
+  assert.deepEqual(await readDemoPlan(),teacherPlan,'Read-only teacher comparison must not mutate choices');
+  await fit('teacher comparison');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-product-teacher-comparison.png'),fullPage:true,animations:'disabled'});
+  record('teacher comparison: saved primary retained, normalized search, missing exam warning, filter reset and unchanged plan');
   await page.goto(base+'#/demo/admin',{waitUntil:'domcontentloaded'});const management=page.locator('[data-product-workspace="management"]');await management.waitFor({state:'visible',timeout:30000});
   assert.equal(await management.getAttribute('data-admin-density'),'overview');
   assert.equal(await page.locator('.pasho-companion,.pasho-orbit,[data-student-motion],.vc-cockpit').count(),0);await fit('management shell');

@@ -114,3 +114,8 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 ## Management gate recovery — December 13
 
 - Exact `ea293194` failed legacy inline-source shortcut guard and one Firefox cold student route; study/auth/demand and three browser jobs passed. Repair follows the actual extracted helper and uses a fresh synthetic document for fixture transitions; no runtime changes or dropped behavioral assertions. Teacher comparison staged separately while recovery gates run.
+
+## Teacher comparison and evaluation extraction — December 13
+
+- From #482 `dd1bf3d7`, stage the teacher-choice reviewer, search and filters, readiness summary, actual class/exam fields and read-only conflict advisory, with regression tests and semantic product styling. Preserve existing queue interface and all mutation handlers; #469 ambiguous-primary repair remains independent.
+- Bring the verified teacher evaluation domain and tests as an unmounted proposed contract only. No real attendance source, role grant, campaign persistence, rating endpoint or publication. Legacy synthetic ratings unchanged. See [integration notes](TEACHER_WORKFLOW_INTEGRATION.md). Recovery parent `8793816a` requires its own gates before advancing the staged successor.

@@ -12,6 +12,10 @@ The repository remains `mohammadrezamie/DarsChin` during the approved brand tran
 
 [Integrated synthetic cohort allocation and handoff](maintenance/COHORT_ALLOCATION_INTEGRATION.md) · [historical prototype](COHORT_CAPACITY_ALLOCATION_MILESTONE.md).
 
+## Teacher selection and evaluation foundation
+
+[Integrated teacher comparison and verified-evaluation boundary](maintenance/TEACHER_WORKFLOW_INTEGRATION.md) · [historical choice milestone](TEACHER_CHOICE_REVIEW_MILESTONE.md) · [historical verified evaluation proposal](VERIFIED_TEACHER_EVALUATION.md).
+
 ## Product redesign and historical research
 
 The [current owner decisions](OWNER_DECISIONS.md), [approved identity](design/APPROVED_IDENTITY.md), and [product reset](VAHEDCHI_PRODUCT_RESET.md) supersede earlier experimental palettes, names, renders, camera tools, and deployment statements. The links below preserve research and milestone provenance; they do not imply approval, current preview availability, or live features.
