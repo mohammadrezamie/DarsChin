@@ -8,7 +8,7 @@ import {otpRouter} from '../server/routes/otp';
 import {smsCenterRouter} from '../server/routes/sms-center';
 import {generateToken} from '../server/middleware/auth';
 import {sealSmsKey,openSmsKey} from '../server/sms/secret';
-import {sendApprovedBatch,smsReadiness,validateSmsTemplate} from '../server/sms/service';
+import {sendApprovedBatch,smsReadiness,validateSmsTemplate,sendOtpSms} from '../server/sms/service';
 import type {User} from '../src/types';
 const app=express();app.use(express.json());app.use('/api/auth/otp',otpRouter);app.use('/api/auth',authRouter);app.use('/api/sms-center',smsCenterRouter);
 const mobile='09900009771',rootMobile='09900009772',password='synthetic-session-password';
@@ -61,6 +61,11 @@ describe('persistent revocable sessions and approved SMS',()=>{
     expect(url).toBe('https://login.niazpardaz.ir/api/v2/RestWebApi/SendBatchSms');
     expect(options.headers['X-API-Key']).toBe(key);
     expect(JSON.parse(options.body)).toEqual({fromNumber:config.senderLine,messageContent:config.announcementTemplate,toNumbers:mobile,isFlash:false,sendDelay:0});
+    mock.mockResolvedValue(new Response(JSON.stringify({success:true,result:{resultCode:0,batchSmsId:43}}),{status:200}));
+    await sendOtpSms(mobile,'123456','login');
+    expect(db.data.smsHistory?.at(-1)).toMatchObject({purpose:'login',status:'ACCEPTED',providerBatchId:'43'});
+    expect(JSON.stringify(db.data.smsHistory)).not.toContain('123456');
+    expect(JSON.stringify(db.data.smsHistory)).not.toContain(mobile);
     mock.mockResolvedValue(new Response(JSON.stringify({success:true,result:{resultCode:18}}),{status:200}));
     expect(await sendApprovedBatch([mobile],config.announcementTemplate)).toMatchObject({status:'FAILED',providerResultCode:18});
    }finally{db.data=original;}

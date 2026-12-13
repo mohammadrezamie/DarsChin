@@ -146,7 +146,7 @@ export async function sendApprovedBatch(numbers:string[],message:string){
 export async function lookupBatchDelivery(batchId:string){
  const key=smsApiKey(),numeric=Number(batchId);
  if(!key||!/^\d{1,15}$/.test(batchId)||!Number.isSafeInteger(numeric)||numeric<=0)throw Error('SMS_REPORT_NOT_READY');
- const result=await new NiazpardazSmsClient(key).getBatchDelivery(numeric,1,100);
+ const result=await new NiazpardazSmsClient(key,{timeout:12000}).getBatchDelivery(numeric,1,100);
  if(result.resultCode!==0||!Array.isArray(result.numbers)||!Array.isArray(result.deliveryStatus)||result.numbers.length!==result.deliveryStatus.length||result.numbers.length>100)throw Error('SMS_REPORT_UNAVAILABLE');
  const mapped=new Map<string,number>(),ambiguous=new Set<string>();
  for(let i=0;i<result.numbers.length;i++){

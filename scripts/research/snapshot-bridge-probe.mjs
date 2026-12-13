@@ -31,6 +31,8 @@ test('bad sources are refused before any connection',async()=>{
     x=>x.studentPlans[0].termId='missing',
     x=>x.unclassified=[],
     x=>x.studentPlanReceipts[0].requestHash='invalid',
+    x=>x.refreshSessions[0].digest='invalid',
+    x=>x.refreshSessions.push({...x.refreshSessions[0]}),
     x=>x.studentPlans[0].journeyStep=7,
   ]){
     const source=syntheticSnapshot();mutate(source);
