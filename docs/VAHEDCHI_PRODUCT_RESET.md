@@ -11,7 +11,7 @@ Research reviewed December 13:
 - https://designsystem.digital.gov/design-principles/ — begin with user needs and consistency. Preserve professional workflows and real role permissions.
 - https://www.w3.org/TR/WCAG22/ — use AA criteria as acceptance target; keyboard, contrast, focus and target size need evidence, not automatic compliance claims.
 
-Original direction for this slice: warm neutral canvas, ink/plum surface, one violet accent, clear Persian hierarchy, generous spacing, flat practical workspace components. Simplified calendar/check mark is a new original design choice, subject to owner approval. Do not introduce multiple design languages. Rejected mascot is absent from default customer build; redesign character independently, do not restore engineering controls. No hardware restriction imposed; native efficient functionality preferred over gratuitous manual switches. This is not a copy of any reference product.
+Original direction for this slice: warm neutral canvas, ink/plum surface, one violet accent, clear Persian hierarchy, generous spacing, flat practical workspace components. The owner subsequently confirmed the original calendar mark and VACHI character are final; the alternate mark is reverted. The palette is refined to the approved navy/teal family. Do not introduce multiple design languages. The rejected rendering is absent from the default customer build; improve the same approved character, not its identity, and do not restore engineering controls. No hardware restriction imposed; native efficient functionality preferred over gratuitous manual switches. This is not a copy of any reference product.
 
 ## First implemented replacement slice
 - New default React landing replaces entire previous experimental public landing, rather than overlaying colors on it. Uses actual sample selections and derived units/conflicts, clear demo boundary, real student links and separate education entry. No fabricated marketing claims.
@@ -27,7 +27,7 @@ Original direction for this slice: warm neutral canvas, ink/plum surface, one vi
 | Department / education / admin | Removed duplicate demo cockpit; shared professional shell, actual sidebar/search, existing permissions | Rebuild tables, filtering, demand, curriculum, offerings and reports |
 | Auth / recovery / onboarding | New shared auth layout; login demo disclosure after the form | Review individual forms, onboarding and validation states |
 | Help / demo planner / footer | Shared tokens, existing content | Migrate structure, remove duplication and align content |
-| VACHI | Rejected prior version excluded from default | New original character exploration, art direction, motion and only relevant cues; no technical UI |
+| VACHI | Rejected prior version excluded from default | Improve the existing approved VACHI execution, art direction, motion and only relevant cues; no technical UI |
 | Commercial acceptance | Not accepted | Actual browser evidence, task usability, accessibility, human visual approval, safe integration |
 
 Graphify stale d6e34d3 (2789 nodes, 7553 edges) vs main a96d28fa; Landing impact checked, exact source and current PR inspected. Automated PR review quota exhausted. Previous visual version rejected by owner irrespective of test count. New unit and real default browser checks pending; review actual screenshots before claiming success. No production merge/deployment.
@@ -35,3 +35,5 @@ Graphify stale d6e34d3 (2789 nodes, 7553 edges) vs main a96d28fa; Landing impact
 Additional Graphify StudentDashboard and AdminDashboard impacts inspected at stale d6e34d3, exact source and auth frame reviewed. Product browser suite now exercises actual navigation and management search, distinct auth layout, no duplicated experiment controls; preserved archived lab suite. All new checks pending.
 
 Public Pages and Vercel builders explicitly force the internal research flag false; even an inherited environment value cannot select the rejected experiment. The new shared product header/auth layout uses one compact native theme picker. No public technical settings were added.
+
+Owner clarification supersedes earlier ambiguity: name, logo and character final. [Approved identity](design/APPROVED_IDENTITY.md) and [licensed research library](design/LEARNING_SOURCES.md) are binding. The de327906 quality run 49052257225 failed two archived palette assertions (1630/1632 passed); keep both old assertions and explicitly distinguish the product palette. New candidate has not passed CI yet. Graphify d6e34d3 stale; exact Landing and product source inspected. No deployment.

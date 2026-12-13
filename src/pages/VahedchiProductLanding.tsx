@@ -19,7 +19,7 @@ export function VahedchiProductLanding(){
   return <div dir="rtl" className="vh-home" data-product-design="vahedchi">
     <header className="vh-header">
       <div className="vh-header-inner">
-        <Link to="/" className="vh-brand" aria-label="صفحه اصلی واحدچی"><VahedchiMark/><strong>واحدچی</strong></Link>
+        <Link to="/" className="vh-brand" aria-label="صفحه اصلی واحدچی"><VahedchiMark/><strong translate="no">واحدچی</strong></Link>
         <nav aria-label="ناوبری صفحه" className="vh-nav">
           <a href="#product" onClick={scrollPreviewSection}>امکانات</a>
           <a href="#education" onClick={scrollPreviewSection}>برای دانشگاه</a>
@@ -32,7 +32,7 @@ export function VahedchiProductLanding(){
       <section className="vh-hero" aria-labelledby="vh-title">
         <div className="vh-hero-copy">
           <p className="vh-eyebrow"><span aria-hidden="true"/> برنامه‌ریزی تحصیلی، یکپارچه</p>
-          <h1 id="vh-title">ترم بعدت را<br/> <em>با خیال روشن</em> بچین.</h1>
+          <h1 id="vh-title">ترم بعدت را با خیال روشن بچین.</h1>
           <p className="vh-lead">از مرور چارت و درس‌های گذرانده تا انتخاب استاد و برنامه هفتگی؛ همه در یک فضای منظم، برای تصمیم‌های بهتر.</p>
           <div className="vh-hero-actions"><Link to={publicDemoEnabled?'/demo/student':'/register'} className="vh-primary">شروع برنامه‌ریزی <ArrowLeft size={20} aria-hidden="true"/></Link><a href="#product" className="vh-secondary" onClick={scrollPreviewSection}>آشنایی با واحدچی</a></div>
           <p className="vh-hero-note"><ShieldCheck size={17} aria-hidden="true"/> {publicDemoEnabled?'دموی رایگان با داده نمونه؛ بدون ثبت رسمی دانشگاه.':'نتیجه به اطلاعات و قوانین معتبر دانشگاه وابسته است.'}</p>
@@ -54,7 +54,7 @@ export function VahedchiProductLanding(){
       </section>
       <section id="product" className="vh-section" aria-labelledby="vh-product-title">
         <div className="vh-section-intro"><p className="vh-eyebrow">یک مسیر، از ابتدا تا انتها</p><h2 id="vh-product-title">ترم را مرحله‌به‌مرحله آماده کن.</h2><p>به جای جابه‌جایی بین فایل‌ها و جدول‌های پراکنده، اطلاعات ضروری را کنار هم ببین.</p></div>
-        <div className="vh-capabilities">{capabilities.map(({id,icon:Icon,title,description},i)=><article key={id}><div className="vh-cap-top"><Icon size={28} aria-hidden="true"/><span dir="ltr">0{i+1}</span></div><h3>{title}</h3><p>{description}</p><Link to={studentTarget(id)}>مشاهده بخش <ArrowLeft size={17} aria-hidden="true"/></Link></article>)}</div>
+        <div className="vh-capabilities">{capabilities.map(({id,icon:Icon,title,description})=><article key={id}><div className="vh-cap-top"><Icon size={28} aria-hidden="true"/></div><h3>{title}</h3><p>{description}</p><Link to={studentTarget(id)}>مشاهده بخش <ArrowLeft size={17} aria-hidden="true"/></Link></article>)}</div>
       </section>
       <section id="education" className="vh-education" aria-labelledby="vh-education-title">
         <div><p className="vh-eyebrow">برای تیم آموزشی</p><h2 id="vh-education-title">تصمیم‌گیری آموزشی،<br/> با اطلاعات منظم.</h2><p>مدیران گروه و تیم آموزش می‌توانند در محدوده دسترسی خود، نیازسنجی، چارت و اطلاعات ارائه درس‌ها را مدیریت کنند.</p><Link to={publicDemoEnabled?'/demo/admin':'/login'} className="vh-secondary">{publicDemoEnabled?'مشاهده محیط مدیریت نمونه':'ورود به سامانه'} <ArrowLeft size={18} aria-hidden="true"/></Link></div>

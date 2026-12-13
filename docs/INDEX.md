@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Mandatory design foundation:** [approved brand identity](design/APPROVED_IDENTITY.md) · [pinned design skills and research library](design/LEARNING_SOURCES.md).
+
 **Current binding redesign:** [product reset, research and full-site migration](VAHEDCHI_PRODUCT_RESET.md). Previous VAHEDCHI design documents are historical experiments, not acceptance.
 
 **Phase-one visual review:** [real screenshot findings and mobile opening finish](VAHEDCHI_PHASE_ONE_VISUAL_REVIEW.md).

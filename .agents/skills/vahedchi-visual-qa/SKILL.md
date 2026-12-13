@@ -10,3 +10,5 @@ description: Qualify real VAHEDCHI product UI in browsers; distinguish visual re
 - Trace a real task from home to a student workspace and from management entry to an authorized action. Verify no changed permissions, real API access from static builds, or mutation on navigation. Check loading/empty/error states and safe demo disclosure.
 - Preserve preexisting functional regression suites. A rejected experiment can be tested using a dedicated build-only internal switch, never a customer route, query parameter or hidden user setting. Test the default public build separately, including Pages path.
 - Record artifact IDs, exact commit, browser matrix and findings. Review screenshots visually, not just automated geometry. State what is untested. Request actual human visual acceptance before calling design finished; do not self-certify taste from test counts.
+
+- Check exact approved SVG and stable VACHI name against docs/design/APPROVED_IDENTITY.md. Read local Vercel interface guidelines and relevant modern web guides first. Public GitHub Actions are owner-authorized for full multi-browser coverage; report failures and preserve original assertions.
