@@ -1,3 +1,4 @@
+import {vachiPresentationTime,vachiPresentationCanRun} from './vachi-presentation';
 import {vachiQualityKeys,vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
 import {vachiCameraKeys,type VachiCameraPreset} from './vachi-camera';
 import { smoothVachiGaze } from './vachi-performance';
@@ -10,7 +11,8 @@ import type { PashoMood } from './pasho-state';
 import { centeredGaze, clampGaze, type Gaze } from './pasho-life';
 import type { PashoDock } from './pasho-motion';
 
-export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=false}: {mood:PashoMood;paused:boolean;visit:number;cueKey?:string;dock?:PashoDock;fallback:React.ReactNode;interactive?:boolean}) {
+export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=false,presentation=false}: {mood:PashoMood;paused:boolean;visit:number;cueKey?:string;dock?:PashoDock;fallback:React.ReactNode;interactive?:boolean;presentation?:boolean}) {
+  const stage=interactive||presentation;
   const canvas=useRef<HTMLCanvasElement>(null);
   const softwareCanvas=useRef<HTMLCanvasElement>(null);
   const gaze=useRef<Gaze>(centeredGaze);
@@ -47,26 +49,27 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     const node=mode==='software'?softwareCanvas.current:canvas.current;
     if(!engine||!node)return;
     const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
-    const key=[mood,visit,cueKey,dock].join('|');
+    const key=[mood,visit,cueKey,dock,presentation].join('|');
     if(playhead.current.key!==key)playhead.current={key,elapsed:0};
     let frame=0, start=performance.now(), last=-Infinity, visible=true, running=false, cost=0;
-    const phase=()=>playhead.current.elapsed+(running?Math.max(0,(performance.now()-start)/1000):0);
+    const phase=()=>vachiPresentationTime(playhead.current.elapsed+(running?Math.max(0,(performance.now()-start)/1000):0),presentation);
     const stop=()=>{if(running)playhead.current.elapsed=phase();running=false;cancelAnimationFrame(frame);frame=0;};
-    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,interactive,camera.current,quality.current);
+    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,stage,camera.current,quality.current);
     const tick=(now:number)=>{
       frame=0;
       if(paused||preference.matches||!visible||document.hidden||mood==='idle'){stop();return;}
-      const budget=vachiRenderBudget(mode==='software'?'software':'webgl',interactive,quality.current);
+      if(!vachiPresentationCanRun(phase(),presentation)){stop();still();return;}
+      const budget=vachiRenderBudget(mode==='software'?'software':'webgl',stage,quality.current);
       const interval=Math.max(1000/budget.fps,cost*2.5);
       if(now-last>=interval){
         const dt=Number.isFinite(last)?Math.max(0,(now-last)/1000):1/30;
         renderedGaze.current=smoothVachiGaze(renderedGaze.current,gaze.current,dt);
-        const before=performance.now();engine.draw(mood,phase(),yaw.current,false,renderedGaze.current,interactive,camera.current,quality.current);
+        const before=performance.now();engine.draw(mood,phase(),yaw.current,false,renderedGaze.current,stage,camera.current,quality.current);
         cost=.8*cost+.2*Math.min(500,performance.now()-before);last=now;
       }
       frame=requestAnimationFrame(tick);
     };
-    const sync=()=>{stop();if(!visible||document.hidden)return;still();if(!paused&&!preference.matches&&mood!=='idle'){start=performance.now();last=-Infinity;running=true;frame=requestAnimationFrame(tick);}};
+    const sync=()=>{stop();if(!visible||document.hidden)return;still();if(!paused&&!preference.matches&&mood!=='idle'&&vachiPresentationCanRun(playhead.current.elapsed,presentation)){start=performance.now();last=-Infinity;running=true;frame=requestAnimationFrame(tick);}};
     const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;sync();});
     observer?.observe(node);
     const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>{if(visible&&!document.hidden&&!running)still();});
@@ -74,20 +77,20 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     redraw.current=()=>{if(!running&&visible&&!document.hidden)still();};
     preference.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);sync();
     return()=>{redraw.current=null;stop();observer?.disconnect();resize?.disconnect();preference.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
-  },[engine,mode,mood,paused,visit,cueKey,dock,interactive]);
-  const pointerDown=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(!interactive||event.button!==0||!event.isPrimary)return;drag.current={id:event.pointerId,x:event.clientX,yaw:yaw.current};event.currentTarget.setPointerCapture?.(event.pointerId);};
-  const pointerMove=(event:React.PointerEvent<HTMLCanvasElement>)=>{const rect=event.currentTarget.getBoundingClientRect();gaze.current=clampGaze((event.clientX-rect.left)/Math.max(1,rect.width)*2-1,1-(event.clientY-rect.top)/Math.max(1,rect.height)*2);const active=drag.current;if(interactive&&active?.id===event.pointerId)setYaw(orbitFromDrag(active.yaw,event.clientX-active.x,rect.width));};
+  },[engine,mode,mood,paused,visit,cueKey,dock,stage,presentation]);
+  const pointerDown=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(presentation||!interactive||event.button!==0||!event.isPrimary)return;drag.current={id:event.pointerId,x:event.clientX,yaw:yaw.current};event.currentTarget.setPointerCapture?.(event.pointerId);};
+  const pointerMove=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(presentation)return;const rect=event.currentTarget.getBoundingClientRect();gaze.current=clampGaze((event.clientX-rect.left)/Math.max(1,rect.width)*2-1,1-(event.clientY-rect.top)/Math.max(1,rect.height)*2);const active=drag.current;if(interactive&&active?.id===event.pointerId)setYaw(orbitFromDrag(active.yaw,event.clientX-active.x,rect.width));};
   const pointerEnd=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(drag.current?.id===event.pointerId)drag.current=null;};
-  return <><div className="pasho-model" data-view={interactive?view:undefined} data-quality={interactive?qualityChoice:undefined} data-renderer={mode} data-interactive={interactive?'true':undefined} data-stage={interactive?'true':undefined}>
+  return <><div className="pasho-model" data-view={interactive?view:undefined} data-quality={interactive?qualityChoice:undefined} data-renderer={mode} data-interactive={interactive?'true':undefined} data-stage={stage?'true':undefined} data-presentation={presentation?'true':undefined}>
     <canvas ref={canvas} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:mode==='webgl'?'visible':'hidden'}}/>
     <canvas ref={softwareCanvas} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:mode==='software'?'visible':'hidden'}}/>
     {!ready&&<div className="pasho-model-fallback">{fallback}</div>}
-    {ready&&<div className="pasho-orbit">
+    {ready&&!presentation&&<div className="pasho-orbit">
       <button type="button" onClick={()=>setYaw(y=>normalizeOrbit(y-Math.PI/4))} aria-label={"چرخاندن مدل "+companionName.fa+" به چپ"}>↶</button>
       <button type="button" onClick={()=>setYaw(0.20)} aria-label={"نمای روبه‌روی "+companionName.fa}>•</button>
       <button type="button" onClick={()=>setYaw(y=>normalizeOrbit(y+Math.PI/4))} aria-label={"چرخاندن مدل "+companionName.fa+" به راست"}>↷</button>
     </div>}
-  </div>{ready&&interactive&&<div className="pasho-studio-controls">
+  </div>{ready&&interactive&&!presentation&&<div className="pasho-studio-controls">
     <div className="pasho-view-controls" role="group" aria-label="زاویه دید سه‌بعدی">
       {vachiCameraKeys.map(key=><button type="button" key={key} aria-pressed={view===key} onClick={()=>chooseView(key)}>{viewLabels[key]}</button>)}
     </div>

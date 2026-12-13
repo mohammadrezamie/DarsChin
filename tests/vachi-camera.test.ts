@@ -26,6 +26,6 @@ describe('VACHI camera studio',()=>{
     const gpu=readFileSync('src/brand/pasho-renderer.ts','utf8'),cpu=readFileSync('src/brand/pasho-software-renderer.ts','utf8'),ui=readFileSync('src/brand/Pasho3D.tsx','utf8');
     for(const s of [gpu,cpu])expect(s).toContain('vachiCameraFrame(stage,preset)');
     expect(gpu).toContain('uZoom');expect(gpu).toContain('uFocusY');expect(cpu).toContain('vachiProjectPoint(point,offset,aspect,camera)');
-    expect(ui).toContain('interactive,camera.current');expect(ui).toContain('aria-pressed={view===key}');
+    expect(ui).toContain('stage,camera.current');expect(ui).toContain('const stage=interactive||presentation');expect(ui).toContain('aria-pressed={view===key}');
   });
 });

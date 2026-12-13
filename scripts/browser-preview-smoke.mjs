@@ -1063,3 +1063,6 @@ execFileSync(process.execPath,['scripts/browser-vahedchi-smoke.mjs'],{stdio:'inh
 
 // Qualify the actual default customer design independently of the archived research build.
 execFileSync(process.execPath,['scripts/browser-vahedchi-product-smoke.mjs'],{stdio:'inherit'});
+
+// Additional private composition evidence; public product remains separately tested.
+if(engine==='chromium'&&viewportName==='desktop')execFileSync(process.execPath,['scripts/browser-vachi-product-review.mjs'],{stdio:'inherit'});

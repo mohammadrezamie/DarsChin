@@ -267,3 +267,23 @@ html[data-design-system=vahedchi] .dc-registration-flow :is(.dc-flow-next-button
 html[data-design-system=vahedchi] .dc-registration-flow :is(button,input):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
 html[data-design-system=vahedchi] .dc-registration-flow .dc-course-search:focus-within{outline:2px solid var(--vh-focus);outline-offset:2px}
 @media(min-width:768px){html[data-design-system=vahedchi] .dc-registration-flow .dc-teacher-card{grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:start}}
+
+/* Isolated composition review; default product and research layouts unchanged. */
+.vh-hero[data-character-review=true] .vh-product-visual{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;max-width:560px}
+.vh-hero[data-character-review=true] .vh-visual-caption{margin:0}
+.vh-vachi-review,.vh-vachi-review-placeholder{margin:0;min-width:0;min-height:0}
+.vh-vachi-review{display:grid;justify-items:center;gap:.35rem}
+.vh-vachi-review-scene,.vh-vachi-review-placeholder{position:relative;width:100%;aspect-ratio:1/1;max-width:330px;margin-inline:auto;border-radius:48%;background:radial-gradient(ellipse at 50% 42%,#9ee3d82b 0%,#61bfb315 49%,transparent 73%)}
+.vh-vachi-review-scene .pasho-model{position:relative;width:100%;height:100%;aspect-ratio:auto}
+.vh-vachi-review-scene .pasho-canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.vh-vachi-review-scene .pasho-model-fallback{position:absolute;inset:0}
+.vh-vachi-review figcaption{display:grid;gap:.15rem;text-align:center;color:#e3f5f2}
+.vh-vachi-review figcaption strong{font-size:1.04rem;font-weight:850}
+.vh-vachi-review figcaption span{font-size:.73rem;color:#cbdce5}
+@media(min-width:1200px){
+  .vh-hero[data-character-review=true]{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:clamp(1.5rem,3vw,3rem);padding:clamp(2rem,4vw,4rem)}
+  .vh-hero[data-character-review=true] .vh-product-visual{grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);align-items:center;max-width:none;gap:.8rem}
+  .vh-hero[data-character-review=true] .vh-visual-caption{grid-column:1/-1}
+}
+@media(max-width:600px){.vh-vachi-review-scene,.vh-vachi-review-placeholder{max-width:240px}}
+@media(forced-colors:active){.vh-vachi-review-scene{background:Canvas}.vh-vachi-review figcaption,.vh-vachi-review figcaption span{color:CanvasText}}

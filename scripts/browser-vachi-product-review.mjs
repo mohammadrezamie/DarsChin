@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import {execFileSync,spawn} from 'node:child_process';
+import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import path from 'node:path';
+import os from 'node:os';
+const runtime=process.env.BROWSER_QA_ROOT;
+assert(runtime);
+const playwright=createRequire(path.join(path.resolve(runtime),'package.json'))('playwright');
+const output=await mkdtemp(path.join(os.tmpdir(),'vachi-product-review-'));
+const artifacts=path.resolve('browser-artifacts');
+await mkdir(artifacts,{recursive:true});
+const origin='http://127.0.0.1:4176';
+const report={checks:[],renderers:[],pageErrors:[],unexpectedRequests:[]};
+const env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('VITE_'))),NODE_ENV:'production',VITE_STATIC_PREVIEW:'true',VITE_VAHEDCHI_LANDING_PREVIEW:'true',VITE_PASHO_COMPANION_PREVIEW:'true',VITE_VAHEDCHI_RESEARCH_LAB:'false',VITE_VAHEDCHI_CHARACTER_REVIEW:'true'};
+let server,browser,context;
+try{
+  execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build','--base=/','--outDir',output,'--emptyOutDir'],{env,stdio:'inherit'});
+  server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4176','--strictPort','--base=/','--outDir',output],{env,stdio:'inherit'});
+  let ready=false;
+  for(let i=0;i<60;i++){
+    if(server.exitCode!==null)throw Error('Review server exited');
+    try{if((await fetch(origin)).ok){ready=true;break;}}catch{}
+    await new Promise(r=>setTimeout(r,500));
+  }
+  assert(ready);
+  browser=await playwright.chromium.launch({headless:true});
+  for(const [label,width,height] of [['desktop',1440,900],['mobile',390,844]]){
+    context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:'fa-IR',hasTouch:label==='mobile',reducedMotion:'reduce',serviceWorkers:'block',colorScheme:'light'});
+    await context.route('**/*',route=>{
+      const url=new URL(route.request().url());
+      if(url.origin!==origin||/^\/api(?:\/|$)/.test(url.pathname)){report.unexpectedRequests.push(url.origin+url.pathname);return route.abort();}
+      return route.continue();
+    });
+    const page=await context.newPage();page.on('pageerror',e=>report.pageErrors.push(e.message));
+    await page.goto(origin+'/#/',{waitUntil:'domcontentloaded'});
+    const figure=page.locator('[data-vachi-product-portrait]');
+    await figure.waitFor({state:'visible',timeout:30000});
+    const model=figure.locator('[data-presentation="true"]');
+    await model.locator('canvas:visible').waitFor({state:'visible',timeout:30000});
+    await page.waitForFunction(()=>['webgl','software'].includes(document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')??''));
+    report.renderers.push({label,mode:await model.getAttribute('data-renderer')});
+    assert.equal(await page.locator('h1').count(),1);
+    assert.equal(await page.locator('.vh-hero .vh-primary').count(),1);
+    assert.equal(await page.locator('.vh-preview-course').count(),3);
+    assert.equal(await page.locator('.pasho-orbit,.pasho-studio-controls,.vc-welcome').count(),0);
+    assert.equal(await figure.locator('button').count(),0);
+    assert.equal(await model.getAttribute('data-stage'),'true');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'Product portrait overflows viewport');
+    const canvas=model.locator('canvas:visible');
+    await figure.scrollIntoViewIfNeeded();
+    const still=await canvas.screenshot({animations:'disabled'});
+    await page.waitForTimeout(250);
+    assert(still.equals(await canvas.screenshot({animations:'disabled'})),'Reduced motion portrait changes');
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:path.join(artifacts,'vachi-product-review-'+label+'-light.png'),fullPage:true,animations:'disabled'});
+    await page.locator('select[aria-label="انتخاب حالت نمایش"]:visible').selectOption('dark');
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await page.screenshot({path:path.join(artifacts,'vachi-product-review-'+label+'-dark.png'),fullPage:true,animations:'disabled'});
+    if(label==='desktop'){
+      await figure.scrollIntoViewIfNeeded();
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.waitForTimeout(5300);
+      const frozen=await canvas.screenshot({animations:'disabled'});
+      await page.waitForTimeout(350);
+      assert(frozen.equals(await canvas.screenshot({animations:'disabled'})),'Product greeting must stop rather than loop');
+    }
+    await page.locator('.vh-hero .vh-primary').click();
+    await page.locator('[data-product-workspace="student"]').waitFor({state:'visible',timeout:30000});
+    assert.equal(await page.locator('[data-vachi-product-portrait]').count(),0);
+    report.checks.push(label+' product portrait, no technical controls, responsive, reduced motion, task route');
+    await context.close();context=null;
+  }
+  assert.deepEqual(report.pageErrors,[]);
+  assert.deepEqual(report.unexpectedRequests,[]);
+}catch(e){report.failure=e instanceof Error?e.message:String(e);throw e;}
+finally{
+  await writeFile(path.join(artifacts,'vachi-product-review-report.json'),JSON.stringify(report,null,2)+'\n');
+  await context?.close().catch(()=>{});await browser?.close().catch(()=>{});server?.kill('SIGTERM');await rm(output,{recursive:true,force:true});
+}

@@ -2,11 +2,13 @@ import React from 'react';
 import {Link} from 'react-router-dom';
 import {ArrowLeft,BookOpen,CalendarDays,Check,ClipboardList,GraduationCap,LayoutGrid,ShieldCheck} from 'lucide-react';
 import {VahedchiThemeControl} from '../brand/VahedchiThemeControl';
+import {vahedchiCharacterReview} from '../brand/vahedchi-preview';
 import {VahedchiMark} from '../brand/VahedchiMark';
 import {scrollPreviewSection} from '../brand/preview-section-navigation';
 import {publicDemoEnabled} from '../config/demo-availability';
 import {DEMO_INITIAL_IDS,getSelectedCourses,getDemoTotalUnits,getDemoTimeConflicts} from '../demo/course-planner';
 
+const VachiProductPortrait=React.lazy(()=>import('../brand/VachiProductPortrait'));
 const fa=(n:number)=>n.toLocaleString('fa-IR');
 const sample=getSelectedCourses(DEMO_INITIAL_IDS);
 const studentTarget=(tab:string)=>publicDemoEnabled?'/demo/student?tab='+tab:'/register';
@@ -29,7 +31,7 @@ export function VahedchiProductLanding(){
       </div>
     </header>
     <main>
-      <section className="vh-hero" aria-labelledby="vh-title">
+      <section className="vh-hero" data-character-review={vahedchiCharacterReview?'true':undefined} aria-labelledby="vh-title">
         <div className="vh-hero-copy">
           <p className="vh-eyebrow"><span aria-hidden="true"/> برنامه‌ریزی تحصیلی، یکپارچه</p>
           <h1 id="vh-title">ترم بعدت را با خیال روشن بچین.</h1>
@@ -38,6 +40,7 @@ export function VahedchiProductLanding(){
           <p className="vh-hero-note"><ShieldCheck size={17} aria-hidden="true"/> {publicDemoEnabled?'دموی رایگان با داده نمونه؛ بدون ثبت رسمی دانشگاه.':'نتیجه به اطلاعات و قوانین معتبر دانشگاه وابسته است.'}</p>
         </div>
         <div className="vh-product-visual" aria-label="نمونه واقعی برنامه‌ریز دانشجویی">
+          {vahedchiCharacterReview&&<React.Suspense fallback={<div className="vh-vachi-review-placeholder" aria-hidden="true"/>}><VachiProductPortrait/></React.Suspense>}
           <div className="vh-preview">
             <div className="vh-preview-top"><div><p>میز کار دانشجو</p><h2>برنامه ترم من</h2></div><span className="vh-sample-tag">داده نمونه</span></div>
             <div className="vh-preview-metrics">
