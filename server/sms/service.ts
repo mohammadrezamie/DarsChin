@@ -27,6 +27,7 @@ export interface SmsDelivery {
   createdAt: string;
   providerResultCode?: number;
   providerBatchId?: string;
+  providerAccountRevision?: string;
   deliveryStatus?: number;
   deliveryCheckedAt?: string;
 }
@@ -60,6 +61,10 @@ export function smsConfiguration():Omit<SmsConfiguration,'encryptedApiKey'> {
   inviteTemplate:stored?.inviteTemplate??'',
   inviteApproved:stored?.inviteApproved===true,
  };
+}
+/** Bind report eligibility to the sending provider configuration. */
+export function smsProviderAccountRevision(){
+ const cfg=smsConfiguration();return crypto.createHash('sha256').update(JSON.stringify([cfg.mode,cfg.senderLine,smsApiKey()])).digest('hex');
 }
 export function validateAnnouncementTemplate(text:string){
  return text.length>=3&&text.length<=268&&!/[{}]/.test(text);
@@ -115,8 +120,9 @@ export async function sendOtpSms(mobile: string, code: string, purpose:'login'|'
     throw new Error('SMS_NOT_CONFIGURED');
   }
   const message=template.replace('{code}',code);
+  const providerAccountRevision=smsProviderAccountRevision();
   const result=await sendApprovedBatch([normalized],message);
-  recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,...result});
+  recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,providerAccountRevision,...result});
   if(result.status==='FAILED')throw new Error('SMS_PROVIDER_REJECTED');
   if(result.status!=='ACCEPTED')throw new Error('SMS_PROVIDER_UNAVAILABLE');
   return {mode:'niazpardaz' as const};
@@ -162,10 +168,41 @@ export async function lookupBatchDelivery(batchId:string){
 /** Explicit public projection of operational history; internal matching metadata
  * is not required by the operator interface. */
 export function publicSmsHistory(){
+ const revision=smsProviderAccountRevision(),now=Date.now();
  return (db.data.smsHistory||[]).slice(-200).reverse().map(row=>({
   id:row.id,purpose:row.purpose,recipientMasked:row.recipientMasked,
   provider:row.provider,status:row.status,createdAt:row.createdAt,
   providerResultCode:row.providerResultCode,deliveryStatus:row.deliveryStatus,
-  deliveryCheckedAt:row.deliveryCheckedAt
+  deliveryCheckedAt:row.deliveryCheckedAt,
+  reportAvailable:canReadIndividualReport(row,revision,now)
  }));
+}
+
+function canReadIndividualReport(row:SmsDelivery,revision:string,now:number){
+ const elapsed=now-Date.parse(row.createdAt);
+ return row.status==='ACCEPTED'&&row.provider==='niazpardaz'&&!!row.providerBatchId&&/^[1-9]\d{0,14}$/.test(row.providerBatchId)&&row.providerAccountRevision===revision&&!!smsApiKey()&&elapsed>=0&&elapsed<7*86400000;
+}
+type IndividualReportResult={ok:true;matched:boolean}|{ok:false;status:number;error:string};
+const reportFailure=(status:number,error:string):IndividualReportResult=>({ok:false,status,error});
+const singleReportInFlight=new Set<string>();
+const singleReportAttempts=new Map<string,number>();
+/** Read-only provider lookup for a known history entry. Authorization belongs
+ * to the Root-only HTTP route; no arbitrary provider batch input. */
+export async function reconcileIndividualDelivery(id:string,lookup=lookupBatchDelivery):Promise<IndividualReportResult>{
+ const row=db.data.smsHistory?.find(r=>r.id===id);
+ if(!row)return reportFailure(404,'گزارش ارسال یافت نشد.');
+ const revision=smsProviderAccountRevision(),now=Date.now();
+ if(!canReadIndividualReport(row,revision,now))return reportFailure(409,'گزارش با تنظیمات فعلی یا در بازه مجاز قابل استعلام نیست.');
+ for(const [key,time] of singleReportAttempts)if(now-time>=60000)singleReportAttempts.delete(key);
+ if(singleReportInFlight.has(id)||singleReportInFlight.size>=2||singleReportAttempts.has(id)||(row.deliveryCheckedAt&&now-Date.parse(row.deliveryCheckedAt)<60000)||singleReportAttempts.size>=100)return reportFailure(429,'استعلام مجدد پس از یک دقیقه ممکن است.');
+ singleReportInFlight.add(id);singleReportAttempts.set(id,now);
+ try{
+  const statuses=await lookup(row.providerBatchId!);
+  if(!db.data.smsHistory?.includes(row)||smsProviderAccountRevision()!==revision)return reportFailure(409,'گزارش یا تنظیمات تغییر کرده است.');
+  const previous={status:row.deliveryStatus,checked:row.deliveryCheckedAt},matched=statuses.get(row.recipientHash);
+  if(matched!==undefined&&Number.isInteger(matched))row.deliveryStatus=matched;
+  row.deliveryCheckedAt=new Date().toISOString();
+  try{db.save();}catch{row.deliveryStatus=previous.status;row.deliveryCheckedAt=previous.checked;return reportFailure(503,'گزارش ذخیره نشد.');}
+  return {ok:true,matched:matched!==undefined&&Number.isInteger(matched)};
+ }catch{return reportFailure(503,'گزارش نیازپرداز فعلاً در دسترس نیست.');}finally{singleReportInFlight.delete(id);}
 }

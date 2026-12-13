@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs';
 import {sealSmsKey} from '../sms/secret';
 import {normalizeIranianMobile} from '../auth/normalize-mobile';
 import {announcementAudience,announcementFingerprint,announcementRevision,enqueueAnnouncement,publicCampaigns,cancelCampaign,reconcileCampaignDelivery} from '../sms/queue';
-import { smsConfiguration, smsReadiness, validateSmsTemplate, validateAnnouncementTemplate, validateInviteTemplate, sendApprovedBatch, recordSmsDelivery, publicSmsHistory } from '../sms/service';
+import { smsConfiguration, smsReadiness, validateSmsTemplate, validateAnnouncementTemplate, validateInviteTemplate, sendApprovedBatch, recordSmsDelivery, publicSmsHistory, smsProviderAccountRevision, reconcileIndividualDelivery } from '../sms/service';
 
 export const smsCenterRouter = Router();
 smsCenterRouter.use(authenticate);
@@ -68,6 +68,12 @@ smsCenterRouter.get('/history', (_req,res)=>{
   return res.json({success:true,data:publicSmsHistory()});
 });
 
+smsCenterRouter.post('/history/:id/delivery',requireSuperAdmin,async(req,res)=>{
+ if(!/^sms-[a-f0-9-]{36}$/.test(req.params.id))return res.status(400).json({success:false,error:'شناسه گزارش معتبر نیست.'});
+ const result=await reconcileIndividualDelivery(req.params.id);
+ return result.ok===true?res.json({success:true,data:{matched:result.matched}}):res.status(result.status).json({success:false,error:result.error});
+});
+
 // Root-only durable campaigns: preview is bound to the exact recipient and configuration snapshot.
 const audienceSchema=z.enum(['students','staff','all']);
 smsCenterRouter.post('/announcement/preview',requireSuperAdmin,(req,res)=>{
@@ -104,7 +110,8 @@ smsCenterRouter.post('/staff-invite',requireSuperAdmin,async(req:AuthenticatedRe
  if(text.length>268)return res.status(400).json({success:false,error:'متن دعوت بیش از حد طولانی است.'});
  db.auditLogs.push({id:'sms-invite-'+crypto.randomUUID(),adminId:req.user!.id,action:'SMS_STAFF_INVITE_RESERVED',entityType:'SMS',entityId:user.id,details:'Invitation reserved; no credential stored.',createdAt:new Date().toISOString()});
  try{db.save();}catch{db.auditLogs.pop();return res.status(503).json({success:false,error:'رزرو دعوت ذخیره نشد.'});}
+ const providerAccountRevision=smsProviderAccountRevision();
  const result=await sendApprovedBatch([mobile],text);
- try{recordSmsDelivery({recipient:mobile,purpose:'staff_invite',provider:'niazpardaz',...result});}catch{return res.status(503).json({success:false,error:'نتیجه ثبت نشد؛ ارسال را تکرار نکنید.'});}
+ try{recordSmsDelivery({recipient:mobile,purpose:'staff_invite',provider:'niazpardaz',providerAccountRevision,...result});}catch{return res.status(503).json({success:false,error:'نتیجه ثبت نشد؛ ارسال را تکرار نکنید.'});}
  return res.json({success:true,data:result});
 });

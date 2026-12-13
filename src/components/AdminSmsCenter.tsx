@@ -18,7 +18,7 @@ type SmsStatus = {
 };
 type SmsHistoryRow={
   id:string;purpose:string;recipientMasked:string;status:string;createdAt:string;
-  provider:string;providerResultCode?:number;
+  provider:string;providerResultCode?:number;deliveryStatus?:number;deliveryCheckedAt?:string;reportAvailable?:boolean;
 };
 
 export const AdminSmsCenter: React.FC = () => {
@@ -42,6 +42,7 @@ export const AdminSmsCenter: React.FC = () => {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
+  const refreshHistory=async()=>{const r=await apiRequest<SmsHistoryRow[]>('/api/sms-center/history');if(r.success&&Array.isArray(r.data))setHistory(r.data);else setError(r.error||'تاریخچه دریافت نشد.');};
   const reload=async()=>{
     setError('');
     const [cfg,log]=await Promise.all([
@@ -133,7 +134,7 @@ export const AdminSmsCenter: React.FC = () => {
     <section className="darschin-surface space-y-3 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-base font-black"><ClipboardList className="h-5 w-5"/> تاریخچهٔ ۲۰۰ ارسال اخیر</h3>
-        <button type="button" onClick={()=>void reload()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-3 text-xs font-bold dark:border-slate-700"><RefreshCw className="h-4 w-4"/> به‌روزرسانی</button>
+        <button type="button" onClick={()=>void refreshHistory()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-3 text-xs font-bold dark:border-slate-700"><RefreshCw className="h-4 w-4"/> به‌روزرسانی</button>
       </div>
       {!history.length?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">هنوز گزارشی ثبت نشده است.</p>:(
         <div className="darschin-scroll-x">
@@ -145,7 +146,7 @@ export const AdminSmsCenter: React.FC = () => {
               <td className="p-3">{new Date(item.createdAt).toLocaleString('fa-IR')}</td>
               <td dir="ltr" className="p-3">{item.recipientMasked}</td>
               <td className="p-3">{({login:'ورود',registration:'ثبت‌نام',password_recovery:'بازیابی رمز',announcement:'همگانی',staff_invite:'دعوت حساب'} as Record<string,string>)[item.purpose]||item.purpose}</td>
-              <td className="p-3">{statusNames[item.status]||item.status}{item.providerResultCode===18&&<span className="block text-xs">متن با الگوی تأییدشده یکسان نیست</span>}</td><td className="p-3">{item.provider}</td>
+              <td className="p-3">{statusNames[item.status]||item.status}{item.providerResultCode===18&&<span className="block text-xs">متن با الگوی تأییدشده یکسان نیست</span>}{item.deliveryStatus!==undefined&&<span className="block text-xs">گزارش اپراتور: {deliveryNames[String(item.deliveryStatus)]||('کد '+item.deliveryStatus)}</span>}{item.deliveryCheckedAt&&<span className="block text-xs">آخرین استعلام: {new Date(item.deliveryCheckedAt).toLocaleString('fa-IR')}</span>}{isRoot&&item.reportAvailable&&<button type="button" className="dc-secondary-action min-h-11 rounded-lg px-2 mt-1" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{const r=await apiRequest<{matched:boolean}>('/api/sms-center/history/'+encodeURIComponent(item.id)+'/delivery',{method:'POST'});if(!r.success)setError(r.error||'استعلام ممکن نیست.');else{await refreshHistory();setMessage(r.data?.matched?'گزارش تحویل به‌روز شد.':'هنوز وضعیت این گیرنده در گزارش موجود نیست.');}}finally{setBusy(false);}}}>استعلام تحویل</button>}</td><td className="p-3">{item.provider}</td>
             </tr>)}</tbody>
           </table>
         </div>
