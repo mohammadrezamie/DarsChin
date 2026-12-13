@@ -33,7 +33,7 @@ export const Login: React.FC = () => {
     e.preventDefault();
     setError('');
     if (!isValidIranianMobileInput(mobile)) {
-      setError('شماره موبایل نامعتبر است. (مثال: 09123456789)');
+      setError('شماره موبایل نامعتبر است. (مثال: 09123456789)');document.getElementById('login-mobile')?.focus();
       return;
     }
     setMobile(normalizeIranianMobileInput(mobile));setStep(2);
@@ -44,7 +44,7 @@ export const Login: React.FC = () => {
     setError('');
     
     if (password.length < 6) {
-      setError('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+      setError('رمز عبور باید حداقل ۶ کاراکتر باشد.');document.getElementById('login-password')?.focus();
       return;
     }
 
@@ -109,7 +109,7 @@ export const Login: React.FC = () => {
               initial={false}
               animate={{ opacity: 1, x: 0 }}
               onSubmit={handleNext} 
-              className="space-y-6"
+              className="space-y-6" aria-busy={isLoading}
             >
               <div>
                 <label htmlFor="login-mobile" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
@@ -138,7 +138,7 @@ export const Login: React.FC = () => {
               initial={false}
               animate={{ opacity: 1, x: 0 }}
               onSubmit={handleLogin} 
-              className="space-y-6"
+              className="space-y-6" aria-busy={isLoading}
             >
               <div>
                 <div className="flex items-center justify-between mb-2">

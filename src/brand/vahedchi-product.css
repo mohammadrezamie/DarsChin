@@ -504,3 +504,7 @@ html.dark .vh-hero[data-character-review=true] .vh-vachi-review-scene{background
 .vh-auth :is(input,button,a):focus-visible{outline:2px solid var(--vh-focus);outline-offset:3px}
 @media(max-width:400px){.vh-auth .vh-auth-progress{grid-template-columns:1fr}.vh-auth .vh-auth-progress li{min-height:36px}.vh-auth .vh-auth-footer{align-items:flex-start}}
 @media(forced-colors:active){.vh-auth .vh-auth-progress li[aria-current=step]{border:2px solid Highlight}}
+
+.vh-auth .vh-auth-preview-note{max-width:448px;margin:.25rem auto 1rem;padding:.65rem .8rem;border:1px solid var(--vh-border);border-radius:12px;background:var(--vh-canvas);color:var(--vh-muted);font-size:.77rem;line-height:1.9}
+.vh-product-shell .vh-profile-review{background:var(--vh-canvas);color:var(--vh-ink);border-color:var(--vh-border);display:grid;gap:.2rem}
+.vh-product-shell .vh-profile-review p:last-child{color:var(--vh-muted)}

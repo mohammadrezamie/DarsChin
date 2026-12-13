@@ -142,7 +142,7 @@ export const ForgotPassword: React.FC = () => {
           <AuthError message={error}/>
 
           {step === 1 && (
-            <motion.form initial={false} animate={{ opacity: 1 }} onSubmit={handleSendOtp} className="space-y-6">
+            <motion.form initial={false} animate={{ opacity: 1 }} onSubmit={handleSendOtp} className="space-y-6" aria-busy={isLoading}>
               <div>
                 <label htmlFor="recover-mobile" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">شماره موبایل</label>
                 <input id="recover-mobile" type="tel" dir="ltr" value={mobile} disabled={isLoading} autoComplete="tel" inputMode="tel" onChange={(e) => setMobile(normalizeIranianMobileInput(e.target.value))} className="darschin-field dc-auth-field" placeholder="09123456789" />
@@ -157,7 +157,7 @@ export const ForgotPassword: React.FC = () => {
           )}
 
           {step === 2 && (
-            <motion.form initial={false} animate={{ opacity: 1 }} onSubmit={handleVerifyOtp} className="space-y-6">
+            <motion.form initial={false} animate={{ opacity: 1 }} onSubmit={handleVerifyOtp} className="space-y-6" aria-busy={isLoading}>
               <div>
                 <label htmlFor="recover-otp" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">کد پیامک شده به <bdi dir="ltr">{mobile}</bdi></label>
                 <input id="recover-otp" type="text" dir="ltr" value={otpCode} disabled={isLoading} autoComplete="one-time-code" inputMode="numeric" onChange={(e) => setOtpCode(normalizeAuthOtp(e.target.value))} className="w-full px-4 py-3 text-center tracking-widest text-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-teal-600 dark:text-white" placeholder="------" maxLength={6} />
@@ -169,7 +169,7 @@ export const ForgotPassword: React.FC = () => {
           )}
 
           {step === 3 && (
-            <motion.form initial={false} animate={{ opacity: 1 }} onSubmit={handleResetPassword} className="space-y-6">
+            <motion.form initial={false} animate={{ opacity: 1 }} onSubmit={handleResetPassword} className="space-y-6" aria-busy={isLoading}>
               <div>
                 <label htmlFor="recover-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">رمز عبور جدید</label>
                 <AuthPasswordInput label="رمز عبور جدید" id="recover-password" dir="ltr" value={newPassword} disabled={isLoading} autoComplete="new-password" onChange={(e) => setNewPassword(e.target.value)} className="darschin-field dc-auth-field" placeholder="••••••••" />

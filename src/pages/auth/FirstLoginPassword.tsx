@@ -14,7 +14,7 @@ export function FirstLoginPassword(){
  if(!user&&getStoredToken())return <AuthPageFrame><SessionRecoveryNotice/></AuthPageFrame>;
  if(!user)return <Navigate to="/login" replace/>;
  if(!user.mustChangePassword)return <Navigate to={adminWorkspaceAccess(user).isAdmin?'/admin':'/dashboard'} replace/>;
- return <AuthPageFrame><form className="darschin-surface space-y-4 p-6 rounded-2xl" onSubmit={async e=>{
+ return <AuthPageFrame><form className="darschin-surface dc-auth-form space-y-4 p-6 rounded-2xl" aria-busy={busy} onSubmit={async e=>{
   e.preventDefault();if(lock.current.pending)return;setError('');
   if(next!==again||next.length<10||next===current){setError('رمز جدید باید متفاوت، حداقل ۱۰ کاراکتر و با تکرار آن یکسان باشد.');return;}
   if(!begin())return;try{const r=await changePassword(current,next);if(!r.success)setError(r.error||'تغییر رمز انجام نشد.');}catch{setError('ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');}finally{finish();}

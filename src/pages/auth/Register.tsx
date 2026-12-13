@@ -64,6 +64,7 @@ export const Register: React.FC = () => {
   const requestRegistrationOtp = async (e: React.FormEvent) => {
     e.preventDefault();if(lock.current.pending)return;
     setError('');
+    if(otpRequired!==true||otpChallengeId)return;
     if (!isValidIranianMobileInput(mobile)) return setError('شماره موبایل معتبر وارد کنید.');
     if (!otpCaptchaToken) return setError('کد امنیتی را وارد کنید.');
     if(!begin())return;
@@ -150,7 +151,7 @@ export const Register: React.FC = () => {
             initial={false}
             animate={{ opacity: 1, y: 0 }}
             onSubmit={otpRequired && !otpChallengeId ? requestRegistrationOtp : handleRegister} 
-            className="space-y-6"
+            className="space-y-6" aria-busy={isLoading}
           >
             <div>
               <label htmlFor="register-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">

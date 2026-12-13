@@ -143,8 +143,24 @@ try{
   await answer().fill(captcha.value);
   const used=captcha.id;
   upcoming=nextCaptcha('login');posted=postResponse('/api/auth/login');
-  await submit().click();
+  let releaseLogin,observeLogin,loginRequests=0;
+  const heldLogin=new Promise(resolve=>{releaseLogin=resolve;});
+  const observedLogin=new Promise(resolve=>{observeLogin=resolve;});
+  const delayLogin=async route=>{loginRequests++;observeLogin();await heldLogin;await route.continue();};
+  await page.route('**/api/auth/login',delayLogin);
+  try{
+    await submit().click();await observedLogin;
+    await page.waitForFunction(()=>document.querySelector('#login-password')?.disabled===true);
+    assert(await page.getByRole('button',{name:'تغییر شماره',exact:true}).isDisabled());
+    await page.locator('form').evaluate(form=>{
+      form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+      form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    });
+  }finally{releaseLogin();}
   assert.equal((await posted).status(),401);
+  await page.unroute('**/api/auth/login',delayLogin);
+  assert.equal(loginRequests,1);
+  pass('Pending login rejects duplicate submit events and blocks account correction');
   captcha=await challengeFrom(await upcoming,'login');
   if(captcha.id===used)throw Error('Consumed challenge reused');
   await checkNoToken();
@@ -522,6 +538,8 @@ try{
   await page.getByRole('button',{name:'دریافت کد تایید',exact:true}).click();
   assert.equal((await decoy).status(),200);
   await page.getByPlaceholder('------',{exact:true}).waitFor({state:'visible'});
+  await page.locator('#recover-otp').fill('۱۲۳۴۵۶');
+  assert.equal(await page.locator('#recover-otp').inputValue(),'123456');
   upcoming=nextCaptcha('otp');
   await page.getByRole('button',{name:'شروع دوباره بازیابی',exact:true}).click();
   await challengeFrom(await upcoming,'otp');

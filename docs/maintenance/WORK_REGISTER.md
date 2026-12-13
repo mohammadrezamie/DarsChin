@@ -179,3 +179,6 @@ Integrate the two apply-ready, locally reviewed patches from [private roster foc
 
 
 - December 14: coordinated account-entry transformation across Login, Register, ForgotPassword, FirstLoginPassword, shared shell, CAPTCHA and native password/step controls. Synchronous request lock, localized phone/OTP input, secure correction/retry, pending-state protection, consistent manual theme and route navigation. Graphify 13280a3 matched main; baseline/UI skills consulted; exact source and tests read. New four unit cases and actual browser checks; no changes to server grants, live provider, production or academic policy. Exact-head tests required; rollback single source commit.
+
+
+- December 14: extend account-entry slice through first-profile dialog: named dependent selects, native track checkboxes, explicit stale preference cleanup, draft review, modal containment/focus return and pending-save dismissal protection. Real browser regressions add keyboard toggles, focus, pending duplicate login and localized recovery code. Graphify 13280a3 profile modal linked StudentDashboard, types and API; pinned dialog guidance read, existing custom optical frame preserved. Consolidated successor with the account-entry source commit for one coordinated CI batch; no server or academic changes. Actual rendered acceptance pending.

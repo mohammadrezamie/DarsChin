@@ -61,6 +61,8 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
   const [loadState,setLoadState]=useState<'loading'|'ready'|'error'>('loading');
   const [loadAttempt,retryLoad]=useState(0);
   const savingRef=useRef(false);
+  const dialogRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
+  const closeCallback=useRef(onClose);closeCallback.current=onClose;
   const closeTimer=useRef<number|null>(null);
   const mounted=useRef(false);
   const [saving, setSaving] = useState(false);
@@ -73,6 +75,39 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
       if(closeTimer.current!==null)window.clearTimeout(closeTimer.current);
     };
   },[]);
+
+  // Keep the existing shared optical frame and its legacy consumers.
+  // Modal keyboard ownership is local to this mounted profile editor.
+  useEffect(()=>{
+    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    const overflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    closeRef.current?.focus();
+    const keydown=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){
+        event.preventDefault();event.stopPropagation();
+        if(!savingRef.current)closeCallback.current();
+        return;
+      }
+      if(event.key!=='Tab')return;
+      const dialog=dialogRef.current;if(!dialog)return;
+      const controls=[...dialog.querySelectorAll<HTMLElement>('button,select,input,textarea,a[href],[tabindex="0"]')]
+        .filter(el=>!el.matches(':disabled')&&el.tabIndex>=0&&el.getClientRects().length>0);
+      if(!controls.length){event.preventDefault();dialog.focus();return;}
+      const first=controls[0],last=controls[controls.length-1],active=document.activeElement;
+      if(!dialog.contains(active)||active===dialog||(event.shiftKey&&active===first)||(!event.shiftKey&&active===last)){
+        event.preventDefault();(event.shiftKey?last:first).focus();
+      }
+    };
+    window.addEventListener('keydown',keydown,true);
+    return()=>{
+      window.removeEventListener('keydown',keydown,true);
+      document.body.style.overflow=overflow;
+      if(previous?.isConnected&&previous!==document.body)previous.focus();
+      else document.querySelector<HTMLElement>('.dc-stepper h2')?.focus();
+    };
+  },[]);
+  useEffect(()=>{if(saving)dialogRef.current?.focus();},[saving]);
 
   useEffect(() => {
     const controller=new AbortController();
@@ -165,7 +200,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
     if(loadState!=='ready'||savingRef.current)return;
     setMessage(null);
 
-    if(!selectedUniversity||!selectedCampus||!degreeLevelId||!majorId||!entryYearId||!currentTermId){
+    if(!selectedUniversity||!selectedCampus||!degreeLevels.some(row=>row.id===degreeLevelId)||!filteredMajors.some(row=>row.id===majorId)||!entryYears.some(row=>row.id===entryYearId)||!terms.some(row=>row.id===currentTermId)){
       setMessage({type:'error',text:'لطفاً واحد، مقطع، رشته، سال ورود و نیمسال پرونده را مشخص کنید.'});
       return;
     }
@@ -174,6 +209,9 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
       return;
     }
 
+    if(!isTrackSelected&&desiredTrackIds.some(id=>!filteredTracks.some(track=>track.id===id))){
+      setMessage({type:'error',text:'برخی گرایش‌های ذخیره‌شده دیگر در فهرست معتبر نیستند. انتخاب گرایش‌ها را پاک و دوباره بررسی کنید.'});return;
+    }
     savingRef.current=true;
     setSaving(true);
     const payload: Partial<StudentAcademicProfile> = {
@@ -209,17 +247,17 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
   return (
     <div className="dc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
       <div
-        id="academicProfileModalContainer"
+        id="academicProfileModalContainer" ref={dialogRef} tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label="تنظیمات پروندهٔ تحصیلی"
-        className="darschin-dialog dc-optical-dialog darschin-page bg-liquid-glass w-full max-w-2xl rounded-3xl p-4 shadow-xl sm:p-6 relative my-4"
+        aria-label="تنظیمات پروندهٔ تحصیلی" aria-describedby="academic-profile-description" aria-busy={saving||loadState==='loading'}
+        className="darschin-dialog dc-optical-dialog darschin-page bg-liquid-glass w-full max-w-2xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl p-4 shadow-xl sm:p-6 relative my-4"
       >
         <button
-          id="btnCloseProfileModal"
+          id="btnCloseProfileModal" ref={closeRef}
           type="button"
           aria-label="بستن تنظیمات پروندهٔ تحصیلی"
-          onClick={onClose} disabled={saving}
+          onClick={()=>{if(!savingRef.current)onClose();}} disabled={saving}
           className="dc-dialog-close absolute top-3 left-3 sm:top-4 sm:left-4"
         >
           <X className="w-5 h-5" />
@@ -233,7 +271,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
               تنظیمات پرونده تحصیلی و گرایش
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p id="academic-profile-description" className="text-xs leading-6 text-slate-500 dark:text-slate-400">
               مشخصات تحصیلی شما مبنای تطبیق چارت و بررسی پیش‌نیازهای دروس ارائه‌شده است.
             </p>
           </div>
@@ -266,6 +304,11 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
           <form onSubmit={handleSave}>
             <fieldset disabled={saving} className="min-w-0 space-y-4">
             {scopeLocked&&<p role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">نسخهٔ چارت شما تثبیت شده است. برای اصلاح واحد، مقطع، رشته یا سال ورود با پشتیبانی تماس بگیرید. تنظیمات نیمسال و گرایش همچنان قابل تغییر هستند.</p>}
+            <div className="vh-profile-review rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-6 dark:border-slate-700 dark:bg-slate-800" aria-label="خلاصه پرونده در حال ویرایش">
+              <strong>پرونده در حال ویرایش</strong>
+              <p>{[selectedCampus?.name,filteredMajors.find(row=>row.id===majorId)?.name,terms.find(row=>row.id===currentTermId)?.name].filter(Boolean).join(' · ')||'ابتدا اطلاعات تحصیلی را انتخاب کن.'}</p>
+              <p>تا ذخیره و تأیید سرور، این انتخاب‌ها به پرونده ثبت نمی‌شوند.</p>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* University (Read-Only) */}
               <div>
@@ -279,9 +322,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
 
               {/* Province */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  استان / منطقه (اختیاری)
-                </label>
+                <label htmlFor="selectProfileProvince" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">استان / منطقه (اختیاری)</label>
                 <select
                   id="selectProfileProvince"
                   disabled={scopeLocked||saving}
@@ -300,9 +341,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
 
               {/* Campus / Unit */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  واحد / پردیس دانشگاهی
-                </label>
+                <label htmlFor="selectProfileCampus" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">واحد / پردیس دانشگاهی</label>
                 <select
                   id="selectProfileCampus"
                   disabled={scopeLocked||saving}
@@ -322,9 +361,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
 
               {/* Degree Level */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  مقطع تحصیلی
-                </label>
+                <label htmlFor="selectProfileDegree" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">مقطع تحصیلی</label>
                 <select
                   id="selectProfileDegree"
                   disabled={scopeLocked||saving}
@@ -344,9 +381,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
 
               {/* Major */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  رشته تحصیلی
-                </label>
+                <label htmlFor="selectProfileMajor" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">رشته تحصیلی</label>
                 <select
                   id="selectProfileMajor"
                   disabled={scopeLocked||saving}
@@ -366,9 +401,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
 
               {/* Entry Year */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  سال ورود
-                </label>
+                <label htmlFor="selectProfileEntryYear" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">سال ورود</label>
                 <select
                   id="selectProfileEntryYear"
                   disabled={scopeLocked||saving}
@@ -388,9 +421,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
 
               {/* Current Term */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  نیمسال تحصیلی جاری
-                </label>
+                <label htmlFor="selectProfileCurrentTerm" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">نیمسال تحصیلی جاری</label>
                 <select
                   id="selectProfileCurrentTerm" required
                   value={currentTermId}
@@ -423,7 +454,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
                 <button
                   type="button"
-                  id="btnTrackSelectedOfficial"
+                  id="btnTrackSelectedOfficial" aria-pressed={isTrackSelected}
                   onClick={() => setIsTrackSelected(true)}
                   className={`p-3 rounded-xl border text-right transition-all flex items-start gap-2.5 ${
                     isTrackSelected
@@ -442,7 +473,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
 
                 <button
                   type="button"
-                  id="btnTrackNotSelectedUndeclared"
+                  id="btnTrackNotSelectedUndeclared" aria-pressed={!isTrackSelected}
                   onClick={() => setIsTrackSelected(false)}
                   className={`p-3 rounded-xl border text-right transition-all flex items-start gap-2.5 ${
                     !isTrackSelected
@@ -463,9 +494,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
               {/* STATE A: Exactly one official track */}
               {isTrackSelected ? (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    گرایش رسمی ثبت‌شده در آموزش:
-                  </label>
+                  <label htmlFor="selectProfileOfficialTrack" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">گرایش رسمی ثبت‌شده در آموزش:</label>
                   <select
                     id="selectProfileOfficialTrack"
                     value={selectedTrackId}
@@ -484,27 +513,21 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
               ) : (
                 /* STATE B: Undeclared - Multi-track selection */
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      به کدام گرایش‌ها علاقه‌مند هستید؟ (بررسی تطبیقی چندگانه)
-                    </label>
-                    <button
-                      type="button"
-                      onClick={selectAllTracks}
-                      className="text-[11px] text-teal-700 dark:text-teal-400 hover:underline font-semibold"
-                    >
-                      انتخاب همه گرایش‌ها
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p id="profile-desired-tracks-label" className="text-xs font-semibold text-slate-700 dark:text-slate-300">به کدام گرایش‌ها علاقه‌مند هستید؟ (بررسی تطبیقی چندگانه)</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={!filteredTracks.length} onClick={selectAllTracks} className="min-h-11 text-xs text-teal-700 dark:text-teal-400 font-semibold">انتخاب همه گرایش‌ها</button>
+                      <button type="button" disabled={!desiredTrackIds.length} onClick={()=>setDesiredTrackIds([])} className="min-h-11 text-xs text-teal-700 dark:text-teal-400 font-semibold">پاک کردن انتخاب گرایش‌ها</button>
+                    </div>
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {!filteredTracks.length&&<p className="text-xs leading-6">برای رشتهٔ انتخاب‌شده گرایشی در فهرست فعلی موجود نیست.</p>}
+                  <div role="group" aria-labelledby="profile-desired-tracks-label" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {filteredTracks.map((track) => {
                       const isChecked = desiredTrackIds.includes(track.id);
                       return (
-                        <div
+                        <label
                           key={track.id}
-                          onClick={() => toggleDesiredTrack(track.id)}
-                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                          className={`flex min-h-11 items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer focus-within:ring-2 focus-within:ring-teal-600 ${
                             isChecked
                               ? 'bg-white dark:bg-slate-800 border-teal-600 text-teal-950 dark:text-teal-200'
                               : 'bg-white/50 dark:bg-slate-850 border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-400'
@@ -513,11 +536,11 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                           <input
                             type="checkbox"
                             checked={isChecked}
-                            onChange={() => {}}
+                            onChange={() => toggleDesiredTrack(track.id)}
                             className="rounded text-teal-700 focus:ring-teal-600 w-4 h-4"
                           />
                           <span className="text-xs font-medium">{track.name}</span>
-                        </div>
+                        </label>
                       );
                     })}
                   </div>
@@ -528,8 +551,8 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+                onClick={()=>{if(!savingRef.current)onClose();}}
+                className="min-h-11 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
               >
                 انصراف
               </button>
@@ -537,7 +560,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                 id="btnSaveAcademicProfile"
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 dc-primary-action disabled:opacity-50 text-sm font-bold"
+                className="min-h-11 px-5 py-2 dc-primary-action disabled:opacity-50 text-sm font-bold"
               >
                 {saving ? 'در حال ذخیره...' : 'ذخیره پرونده تحصیلی'}
               </button>
