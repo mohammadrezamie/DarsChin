@@ -3,6 +3,7 @@ import {Link} from 'react-router-dom';
 import {ArrowUpLeft,LogIn} from 'lucide-react';
 import {VahedchiMark} from './VahedchiMark';
 import {VahedchiThemeControl} from './VahedchiThemeControl';
+import {landingReadingLine} from './landing-chapters';
 import {scrollPreviewSection} from './preview-section-navigation';
 
 /** Native links and a local reading indicator, never a second mobile menu. */
@@ -13,10 +14,11 @@ export function VahedchiLandingHeader({account='/login',accountLabel='ورود'}
   const read=()=>{
    frame=null;
    const box=header.current?.getBoundingClientRect();
-   const line=Math.max(0,box?.bottom??0)+28;
+   const root=document.scrollingElement??document.documentElement;
+   const line=landingReadingLine(box?.bottom??0,parseFloat(getComputedStyle(root).scrollPaddingTop))+20;
    const ids=['vh-intro','product','education','vh-questions'];
    let current:string|null=null;
-   for(const id of ids){const node=document.getElementById(id);if(node&&node.getBoundingClientRect().top<=line)current=id;}
+   for(const id of ids){const node=document.getElementById(id);if(node){const margin=Math.max(0,parseFloat(getComputedStyle(node).scrollMarginTop)||0);if(node.getBoundingClientRect().top-margin<=line)current=id;}}
    setActive(current);
   };
   const queue=()=>{if(frame===null)frame=window.requestAnimationFrame(read);};
