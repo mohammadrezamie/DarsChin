@@ -76,6 +76,6 @@ describe('real student mobile workspace dock', () => {
     expect(student).toContain('جزئیات پیشرفت تحصیلی');
     expect(demo).toContain('داده‌ها آزمایشی‌اند · توضیحات');
     expect(demo).toContain('md:pb-6');
-    expect(demo).toContain('darschin-scroll-x flex flex-nowrap');
+    expect(demo).toContain('flex min-w-0 w-full max-w-full flex-wrap');
   });
 });

@@ -195,6 +195,7 @@ describe('manual queue quick-copy status', () => {
     expect(registrationQueueCopyState({ ...partial, marked: 3, next: undefined })).toBe('partial');
     expect(registrationQueueCopyState({ ...partial, next: undefined })).toBe('partial');
     expect(registrationQueueCopyState(partial)).toBe('ready');
+    expect(registrationQueueCopyState({ ...available, ambiguousCount:1, next:undefined })).toBe('partial');
     expect(registrationQueueCopyState({ ...partial, checking: true })).toBe('checking');
     expect(registrationQueueCopyState({ ...partial, saving: true })).toBe('saving');
   });
@@ -223,6 +224,7 @@ it('never guesses a primary when two distinct groups are saved for one course',(
     expect(pruneRegistrationTokens(queue.steps,[stale])).toEqual([]);
     expect(queue.steps.find(step=>step.courseId==='physics')?.ready).toBe(true);
     expect(queue.steps.find(step=>step.courseId==='diff')?.dependencyCourseIds).toEqual(['math2']);
+    expect(queue.steps.find(step=>step.courseId==='diff')?.ready).toBe(false);
   }
   const duplicate=buildRegistrationQueue({...data,selectedOfferingIds:[a.offeringId,a.offeringId]});
   expect(duplicate.steps.find(step=>step.courseId==='math2')).toMatchObject({copyCode:'510042',ready:true});

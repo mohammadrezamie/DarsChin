@@ -113,3 +113,13 @@ describe('ambiguous legacy primary progress',()=>{
     expect(pruneRegistrationTokens([ambiguous],[token])).toEqual([]);
   });
 });
+
+it('never restores checklist marks for a known ambiguous course through an unrelated report gap',()=>{
+  const math=step('math','off-math-01'),unknown=step('math','off-math-unknown'),physics=step('physics','off-physics-unknown');
+  const ambiguous:RegistrationStep={...math,offeringId:'',groupCode:'',copyCode:null,ready:false,ambiguousPrimary:true};
+  const marks=[math,unknown,physics].map(registrationProgressToken);
+  const result=reconcileRegistrationTokens([ambiguous],marks,new Set(['off-math-unknown','off-physics-unknown']),new Set(['math','physics']));
+  expect(result).toEqual([registrationProgressToken(physics)]);
+  expect(completedRegistrationCourseIds([ambiguous],[registrationProgressToken(ambiguous)]).size).toBe(0);
+  expect(pruneRegistrationTokens([ambiguous],[registrationProgressToken(ambiguous)])).toEqual([]);
+});

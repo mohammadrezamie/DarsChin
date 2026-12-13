@@ -33,7 +33,7 @@ interface Props {
 const queueCopyMessage: Record<ReturnType<typeof registrationQueueCopyState>, string> = {
   saving: 'تا پایان ذخیرهٔ برنامه، کپی سریع غیرفعال است.',
   empty: 'برای تشکیل صف، اول گروه درس‌ها را در برنامه مشخص کن.',
-  partial: 'صف هنوز کامل نیست؛ بعضی گروه‌های ذخیره‌شده بررسی نشده‌اند.',
+  partial: 'بعضی گروه‌های ذخیره‌شده نیازمند تعیین گروه اول یا بررسی دوباره هستند؛ فقط گروه‌های روشن برای کپی فعال‌اند.',
   sorting: 'برای کپی سریع، ابتدا چیدمان را تمام کن.',
   checking: 'در حال بررسی امکان کپی سریع…',
   marked: 'همهٔ گروه‌های این صف در همین مرورگر علامت خورده‌اند؛ ثبت را در معیار بررسی کن.',
@@ -161,6 +161,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   const next=rulesReady&&progressReady?queue.steps.find(s=>s.ready&&!completedCourses.has(s.courseId)&&s.copyCode&&!s.dependencyCourseIds.some(id=>!completedCourses.has(id))):undefined;
   const quickCopyState=registrationQueueCopyState({
     total:queue.steps.length,marked:completedCourses.size,unverifiedCount:unverifiedOfferingIds.size,
+    ambiguousCount:queue.steps.filter(step=>step.ambiguousPrimary).length,
     refreshing:analysisRefreshing,saving:planBusy,sorting:sortMode,
     checking:loading||!progressReady,rulesReady,next,
   });
@@ -240,7 +241,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
     </p>}
     {copyState&&<p role="status" aria-live="polite" className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-950 dark:bg-teal-950 dark:text-teal-200">{copyState}</p>}
     {unverifiedOfferingIds.size>0&&<div id="registration-queue-coverage" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-      <p className="flex-1" role="status">اطلاعات بعضی گروه‌های ذخیره‌شده در گزارش فعلی نیست. صف فقط گروه‌های بررسی‌شده را نشان می‌دهد؛ انتخاب‌ها و تیک‌ها سر جای خودشان هستند.</p>
+      <p className="flex-1" role="status">اطلاعات بعضی گروه‌های ذخیره‌شده در گزارش فعلی نیست. انتخاب‌ها حفظ می‌شوند؛ تیک گروه‌های بررسی‌نشده فقط تا زمانی حفظ می‌شود که گروه اول همان درس مبهم نباشد.</p>
       {onRefreshAnalysis&&<button type="button" onClick={onRefreshAnalysis} disabled={planBusy||analysisRefreshing}
         aria-describedby="registration-queue-copy-state" className="min-h-11 rounded-lg border border-current px-3 font-bold focus-visible:ring-2 focus-visible:ring-amber-600 disabled:opacity-50">
         دریافت دوباره تحلیل گروه‌ها

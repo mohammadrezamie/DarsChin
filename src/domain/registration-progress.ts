@@ -29,7 +29,7 @@ export function pruneRegistrationTokens(
   steps: readonly RegistrationStep[],
   storedTokens: readonly string[],
 ): string[] {
-  const current = new Set(steps.filter(step => !step.ambiguousPrimary).map(registrationProgressToken));
+  const current = new Set(steps.filter(step=>!step.ambiguousPrimary).map(registrationProgressToken));
   return storedTokens.filter(token => current.has(token));
 }
 
@@ -43,13 +43,14 @@ export function reconcileRegistrationTokens(
   const current = pruneRegistrationTokens(steps, storedTokens);
   if (!unverifiedOfferingIds.size) return current;
   const retained = new Set(current);
+  const ambiguousCourses=new Set(steps.filter(step=>step.ambiguousPrimary).map(step=>step.courseId));
   return storedTokens.filter(token => {
     if (retained.has(token)) return true;
     try {
       const row: unknown = JSON.parse(token);
       return Array.isArray(row) && row.length === 5 && row[0] === 'v2' &&
         typeof row[1] === 'string' && typeof row[2] === 'string' &&
-        unverifiedOfferingIds.has(row[2]) && (!chosenCourseIds || chosenCourseIds.has(row[1]));
+        !ambiguousCourses.has(row[1]) && unverifiedOfferingIds.has(row[2]) && (!chosenCourseIds || chosenCourseIds.has(row[1]));
     } catch { return false; }
   });
 }
