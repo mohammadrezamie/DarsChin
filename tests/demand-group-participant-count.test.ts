@@ -133,5 +133,5 @@ it('puts invalid historical dates last and preserves grouped order across pages 
  const page1=demandGroupParticipants([form,second],all,catalog,filter),page2=demandGroupParticipants([form,second],all,catalog,{...filter,page:2});
  expect(full.rows[0].studentNumber).toBe('026');expect(full.rows.at(-1)?.studentNumber).toBe('000');
  expect([...page1.rows,...page2.rows]).toEqual(full.rows);
- expect(participantExportRows(full.rows).map(row=>row[1])).toEqual(full.rows.map(row=>row.studentNumber));
+ expect(participantExportRows(full.rows).map(row=>row[1])).toEqual(full.rows.flatMap(row=>Array(Math.max(1,row.courses.length)).fill(row.studentNumber)));
 });

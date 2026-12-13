@@ -648,6 +648,8 @@ try{
   assert.equal(workbookBytes.readUInt32LE(0),0x04034b50);
   const workbookText=workbookBytes.toString('utf8');
   assert(workbookText.includes('xl/worksheets/sheet2.xml')&&workbookText.includes(secondName)&&workbookText.includes('آمار دروس'));
+  for(const n of [3,4,5])assert(workbookText.includes('xl/worksheets/sheet'+n+'.xml'),'Missing aggregate worksheet '+n);
+  for(const name of ['مشارکت','آمار سؤال‌ها','وابستگی دروس'])assert(workbookText.includes(name),'Missing aggregate worksheet name');
   assert(!workbookText.includes(syntheticText)&&!workbookText.includes(studentNumber),'Private response leaked into workbook');
   report.checks.push('Manager downloads real XLSX aggregate without private answers');
   await page.goto(base+'#/demo/student?tab=demand',{waitUntil:'domcontentloaded'});
