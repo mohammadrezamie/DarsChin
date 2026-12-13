@@ -26,3 +26,20 @@ suggestion retains. Keep the existing missing-start and unresolved same-day
 pair advisories distinct. An unknown end does not turn a verified separation
 into a conflict, and it does not prevent applying an otherwise eligible
 suggestion. These advisories are not a substitute for the official timetable.
+
+## Confirmation and recovery
+
+Applying a suggestion is an explicit write. While the response is pending,
+the planner announces that it is waiting, not that the plan is saved. If the
+browser cannot confirm the write, it does not claim that the old plan
+survived. The plan's existing reload action can read the operation receipt
+and show the latest stored groups without replaying the write. A receipt
+confirms the operation was observed, not that another session could not
+have changed the plan afterward.
+
+With a production build and the same isolated Playwright runtime used by
+the browser demand smoke, run
+`BROWSER_QA_ROOT=/path/to/browser-runtime node scripts/browser-schedule-receipt-smoke.mjs`.
+Set `BROWSER_VIEWPORT=mobile` for the narrow layout. This check uses a
+disposable loopback server and loses the browser response only after the
+real server commits the synthetic student's plan.
