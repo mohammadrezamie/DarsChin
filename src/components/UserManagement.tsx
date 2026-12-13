@@ -113,7 +113,7 @@ export const UserManagement: React.FC = () => {
   };
 
   if (loading) return <div className="p-8 text-center">در حال بارگذاری...</div>;
-  if (error) return <div className="p-8 text-center text-red-500">{error}</div>;
+  if (error) return <div className="darschin-surface space-y-3 p-6 text-center"><p role="alert" className="text-red-700 dark:text-red-300">{error}</p><button type="button" className="dc-secondary-action min-h-11 rounded-xl px-4" onClick={()=>void fetchUsers()}>دریافت دوباره فهرست کاربران</button></div>;
 
   return (
     <div dir="rtl" className="darschin-surface min-w-0 p-4 sm:p-6">
