@@ -57,10 +57,12 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     const p=segmentPose(a,b);
     add(name,p.center,[r,p.length/2+r*.55,r],color,p.roll,'sphere',p.pitch);
   };
-  const tailRoot:Vec3=[-0.18,-0.14,-0.37];
-  if(activity==='signature'){
-    attached('tail',[-.73,-.44,-.40],[.72,.35,.33],orange,-.48,tailRoot,secondary.tail,'plush-tail',secondary.tail*.3);
-    attached('tail-tip',[-1.20,-.195,-.41],[.31,.27,.25],cream,-.48,tailRoot,secondary.tail,'plush-tail',secondary.tail*.3);
+  const tailRoot:Vec3=portrait?[-.84+.72*Math.cos(.48),-.16-.72*Math.sin(.48),-.40]:[-0.18,-0.14,-0.37];
+  if(portrait){
+    // One closed tail silhouette, with its cream marking shaded on the mesh.
+    // The local positive-X endpoint stays fixed throughout idle motion.
+    const roll=-.48+secondary.tail,pitch=secondary.tail*.3;
+    add('tail',[tailRoot[0]-.72*Math.cos(roll),tailRoot[1]-.72*Math.sin(roll),tailRoot[2]],[.72,.37,.33],orange,roll,'plush-tail',pitch);
   }else{
     attached('tail',[-0.74,-0.45,-0.37],[0.73,0.29,0.29],orange,0.65,tailRoot,secondary.tail,'tail',secondary.tail*.3);
     attached('tail-tip',[-1.23,-0.81,-0.39],[0.30,0.24,0.24],cream,0.65,tailRoot,secondary.tail,'tail',secondary.tail*.3);

@@ -23,12 +23,11 @@ describe('VACHI sculpted portrait and multiscale fur',()=>{
   it('preserves the original companion and uses curved parts only for the signature',()=>{
     for(const time of [0,.5,2,7.8,12]){
       const pose=pashoHeroPose('welcome',time);
-      for(const name of ['tail','tail-tip'])expect(pose.find(p=>p.name===name)?.mesh).toBe('plush-tail');
+      expect(pose.find(p=>p.name==='tail')?.mesh).toBe('plush-tail');
+      expect(pose.some(p=>p.name==='tail-tip')).toBe(false);
       for(const name of ['brow1','brow-1','eye-lid1','eye-lid-1'])expect(pose.find(p=>p.name===name)?.mesh).toBe('expression-arc');
       expect(pose.find(p=>p.name==='signature-mouth')?.mesh).toBe('smile-arc');
-      const tail=pose.find(p=>p.name==='tail')!,tip=pose.find(p=>p.name==='tail-tip')!;
-      expect(tail.pitch).toBe(tip.pitch);
-      expect(tail.roll).toBe(tip.roll);
+      expect(pashoPose('welcome',time).some(p=>p.name==='tail-tip')).toBe(true);
       expect(pashoPose('welcome',time).find(p=>p.name==='tail')?.mesh).toBe('tail');
       expect(pashoPose('welcome',time).find(p=>p.name==='brow1')?.mesh).toBe('sphere');
     }

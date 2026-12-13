@@ -14,7 +14,8 @@ describe('VACHI reference character finish and live timetable',()=>{
     const pose=pashoHeroPose('welcome',2,true),part=(name:string)=>pose.find(p=>p.name===name)!;
     expect(part('eye-white1').scale[1]).toBeLessThan(part('eye-white-1').scale[1]/4);
     expect(part('forelock0').mesh).toBe('swept-tuft');
-    expect(part('tail-tip').center[1]).toBeGreaterThan(part('tail').center[1]);
+    expect(part('tail').roll).toBeLessThan(0);
+    expect(pose.some(p=>p.name==='tail-tip')).toBe(false);
     expect(part('signature-teeth').center[2]).toBeGreaterThan(part('signature-mouth').center[2]);
     for(const name of ['shoe-toecap1','shoe-accent1','signature-cheek-tuft1-0','eye-lid1'])expect(part(name)).toBeDefined();
     expect(pose).toEqual(pashoHeroPose('welcome',60,true));

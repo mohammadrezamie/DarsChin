@@ -1,3 +1,4 @@
+import {vachiCoatGLSL,vachiCoatMode} from './vachi-coat';
 import {indexVachiMesh} from './vachi-indexed-mesh';
 import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
 import { buildMesh, pashoPose,pashoHeroPose, meshKinds, type MeshKind } from './pasho-model';
@@ -30,7 +31,7 @@ void main(){
 }`;
 const fragmentSource = `
 precision mediump float;
-uniform vec3 uColor; uniform float uRoughness; uniform sampler2D uMaterialTexture; uniform vec4 uMaterial; uniform float uBroadTone; uniform float uRelief; uniform float uStudio; uniform float uEmission; varying vec3 vNormal; varying vec3 vLocalX; varying vec3 vLocalZ; varying vec3 vLocal; varying vec3 vLocalNormal;
+uniform vec3 uColor; uniform float uRoughness; uniform sampler2D uMaterialTexture; uniform vec4 uMaterial; uniform float uBroadTone; uniform float uRelief; uniform float uCoatMode; uniform float uStudio; uniform float uEmission; varying vec3 vNormal; varying vec3 vLocalX; varying vec3 vLocalZ; varying vec3 vLocal; varying vec3 vLocalNormal;
 struct MaterialSample { vec2 toneRoughness; vec2 slope; };
 float decodeSlope(float b){return clamp((255.0*b-128.0)/127.0,-1.0,1.0);}
 MaterialSample materialSample(){
@@ -47,7 +48,9 @@ vec3 softHighlight(vec3 color){
  float mapped=.82+.18*(1.0-exp(-(peak-.82)/.18));
  return color*(mapped/peak);
 }
+${vachiCoatGLSL}
 void main(){
+ vec3 base=coatColor(uColor,vLocal,uCoatMode);
  vec3 n=normalize(vNormal); vec3 light=normalize(vec3(-0.55,0.8,1.0));
  MaterialSample sampled=materialSample();
  vec3 grain=vLocalX*sampled.slope.x+vLocalZ*sampled.slope.y;
@@ -64,7 +67,7 @@ void main(){
  float tone=1.0+(material.r-.5)*2.0*uMaterial.y;
  float sheen=pow(1.0-max(0.0,n.z),3.0)*uMaterial.z*(.5+.5*d);
  vec3 illumination=vec3(0.39+sky)+d*0.43*vec3(1.,.96,.90)+fill*0.13*vec3(.78,.91,1.);
- vec3 c=uColor*illumination*broad*tone+vec3(.65,.88,1.)*rim+mix(uColor,vec3(1.,.91,.80),.40)*sheen+vec3(spec);
+ vec3 c=base*illumination*broad*tone+vec3(.65,.88,1.)*rim+mix(base,vec3(1.,.91,.80),.40)*sheen+vec3(spec);
  // Match the software portrait finish: directional edge light, subtle
  // deck bounce, and a brighter display-space ring. No postprocess pass.
  float edge=pow(1.0-max(0.0,n.z),2.0);
@@ -72,7 +75,7 @@ void main(){
  float cool=edge*max(0.0,dot(n,normalize(vec3(1.,.25,-.35))))*.19;
  float bounce=max(0.0,-n.y)*.075;
  vec3 tint=vec3(1.,.52,.19)*warm+vec3(.25,.95,1.)*cool+vec3(.26,.70,.74)*bounce;
- c=mix(c,mix(softHighlight(c+tint*(.4+.6*uColor)),uColor,uEmission),uStudio);
+ c=mix(c,mix(softHighlight(c+tint*(.4+.6*base)),base,uEmission),uStudio);
  c=clamp(c,0.0,1.0);
  gl_FragColor=vec4(c,1.0);
 }`;
@@ -94,7 +97,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link');
     gl.useProgram(p);
     const pos=gl.getAttribLocation(p,'aPosition'),normal=gl.getAttribLocation(p,'aNormal');
-    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone','uRelief','uCameraPitch','uZoom','uFocusY','uStudio','uEmission'].map(n=>[n,gl.getUniformLocation(p,n)]));
+    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone','uRelief','uCoatMode','uCameraPitch','uZoom','uFocusY','uStudio','uEmission'].map(n=>[n,gl.getUniformLocation(p,n)]));
     if(pos<0||normal<0||Object.values(uniforms).some(v=>v===null))throw Error('locations');
     const meshes={} as Record<MeshKind,{buffer:WebGLBuffer; elements:WebGLBuffer; count:number}>;
     for(const kind of meshKinds){
@@ -148,6 +151,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
         gl!.uniform1f(uniforms.uRoughness,surfaceRoughness[material]);
         gl!.uniform4f(uniforms.uMaterial,profile.repeat,profile.strength,profile.sheen,profile.specular);
         gl!.uniform1f(uniforms.uRelief,profile.relief);
+        gl!.uniform1f(uniforms.uCoatMode,vachiCoatMode(part.name,stage&&mood==='welcome'));
         gl!.uniform1f(uniforms.uBroadTone,material==='fur'?.035:material==='cloth'?.025:0);
         gl!.uniform1f(uniforms.uEmission,vachiStageEmission(part.name,stage));
         gl!.drawElements(gl!.TRIANGLES,meshes[part.mesh].count,gl!.UNSIGNED_SHORT,0);
