@@ -31,7 +31,7 @@ bun run deploy:gate --target staging --sha "$FULL_SHA" --check
 bun run deploy:gate --target production --sha "$FULL_SHA" --check
 ```
 
-`deploy:gate` **does not deploy**. Without `--check` it only reports paths, SHA, and dry-run mode; there is no `--apply`. With `--check` it sends GET requests only to `127.0.0.1`, checking version agreement, JSON health and a JSON 404 for an unknown API route over multiple rounds. It exits nonzero if staging is down, a SHA is different, HTML replaces JSON, or ports overlap. Run `--check` **on the host where the services listen on loopback**. An isolated sandbox can verify only a simulation set up inside that sandbox.
+`deploy:gate` **does not deploy**. Without `--check` it only reports paths, SHA, and dry-run mode; there is no `--apply`. With `--check` it sends GET requests only to `127.0.0.1`, checking version agreement, JSON health and a JSON 404 for an unknown API route over multiple rounds. It exits nonzero if staging is down, a SHA is different, HTML replaces JSON, or ports overlap. Run `--check` **on the host where the services listen on loopback**. Add `--systemd --samples 5` for the direct-systemd targets to require active/running state, expected service account and working directory, and unchanged PID, invocation ID and restart count before and throughout the HTTP sampling. Samples are spaced two seconds apart in this mode. This is a short observation, not an uptime SLA, socket ownership check or proof of historical stability. An isolated sandbox can verify only a simulation set up inside that sandbox.
 
 ## Proposed operating sequence
 
@@ -44,7 +44,7 @@ bun run deploy:gate --target production --sha "$FULL_SHA" --check
 ## Limits and boundaries
 
 - **Without VPS access, make no claim that the installation works, the restart loop is fixed, or either real environment is active.** The original change introduced gate tooling and examples only. Creating systemd, Nginx, DNS, or TLS configuration or deploying production requires separate owner approval.
-- Port `3002` was the proposed staging setting and `3001` the expected production setting. At the time of this record the older `deploy/darschyn.service.example` on `main` still used `3000`, and PR #42 proposed an update. **Reconcile the example against actual ports and existing configuration before deploying.**
+- The direct-systemd production and Nginx examples now agree with `targets.json` (3001 production, 3002 staging). The older 3000 example is historical. Docker Compose keeps its independent container port and host mapping. **Verify the actual installation and free ports before any operational change.**
 - In the architecture recorded here, Vercel Preview covered Vite and the frontend only. It was not a replacement for a complete Express staging environment.
 - While JSON storage is single-process, do not run multiple Node processes over **one data directory**. Never share credentials between the two environments.
 - `deploy:gate` does not change TakinTech code, database, environment files, or Nginx, and does not open TakinTech paths for writing. Regression tests cover this boundary.

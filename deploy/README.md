@@ -6,7 +6,7 @@ This runbook and its example files **do not authorize any operation on the owner
 
 Run DarsChin as a separate Node.js service behind the **existing Nginx**, on its own loopback port. Do not start a second Caddy alongside Nginx without checking conflicts. Do not give the DarsChin service access to Tekin's database, secrets, source, or environment files.
 
-- Port **3000** is an old example, not proof of a free or authorized VPS port. Verify the actual host and set `PORT` and `HOST` independently.
+- Direct systemd examples use production **3001** and staging **3002**. The separate Docker Compose container still listens on 3000 and its host mapping is independently configurable. Verify the actual host, free ports and existing proxy before any change.
 - Use `HOST=127.0.0.1` in production. Do not expose Node on `0.0.0.0` without authorization.
 - The JSON datastore supports one writer process. Keep persistent data outside releases and Git. Multiple replicas require a transactional datastore.
 - Do not remove systemd `ReadWritePaths` restrictions blindly. Allow writes only to required locations.
@@ -19,7 +19,7 @@ These commands are only for an environment the owner has authorized you to inspe
 ```bash
 free -h
 df -h /
-sudo ss -ltnp | grep -E ':(80|443|3000)\b' || true
+sudo ss -ltnp | grep -E ':(80|443|3000|3001|3002)\b' || true
 systemctl --no-pager --type=service --state=running | grep -E 'nginx|mariadb|mysql|php.*fpm|darschyn' || true
 node --version
 npm --version
@@ -38,11 +38,7 @@ sudo install -d -o root -g root -m 0750 /etc/darschyn
 sudo install -d -o root -g root -m 0750 /var/backups/darschyn
 ```
 
-Use `/opt/darschyn/releases/<commit-sha>` for each release. Point `/opt/darschyn/current` only at a verified version. Link that release's data directory:
-
-```bash
-ln -s /var/lib/darschyn /opt/darschyn/releases/<commit-sha>/data
-```
+Use `/opt/darschyn/releases/<commit-sha>` for each release. Point `/opt/darschyn/current` only at a verified version. The direct-systemd template explicitly uses `DARSCHYN_DATA_DIR=/var/lib/darschyn`, not a release-local data directory. No data symlink is required for a new direct-systemd installation; do not remove or migrate an existing installation's data links without a separate reviewed plan.
 
 These examples assume a new, independent installation. If a service or directory already exists at these paths, coordinate before modifying it. Never run `demo:reset` or overwrite real data with samples in production.
 
@@ -91,8 +87,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now darschyn
 sudo systemctl --no-pager --full status darschyn
 sudo journalctl -u darschyn -n 100 --no-pager
-curl --fail --silent --show-error http://127.0.0.1:3000/api/health
-sudo ss -ltnp | grep ':3000 '
+bun run deploy:gate --target production --sha "$FULL_SHA" --check --systemd --samples 5
+sudo ss -ltnp | grep ':3001 '
 ```
 
 Do not run these commands on the existing VPS until the owner approves a separate plan. Substitute the approved address and port. If the service or database is unhealthy, do not move on to public DNS.

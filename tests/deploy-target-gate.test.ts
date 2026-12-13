@@ -195,3 +195,72 @@ describe('isolated staging and production deployment gate', () => {
     expect(unit).not.toContain('/var/www/tna');
   });
 });
+
+describe('direct systemd stability is an opt-in read-only release gate',()=>{
+  const snapshot=(name:'staging'|'production'='staging', overrides:Record<string,string>={})=>{
+    const values={LoadState:'loaded',ActiveState:'active',SubState:'running',MainPID:'123',NRestarts:'2',
+      InvocationID:'1'.repeat(32),User:name==='staging'?'darschyn-staging':'darschyn',
+      WorkingDirectory:gate.targets[name].currentLink,...overrides};
+    return Object.entries(values).map(([k,v])=>k+'='+v).join('\n')+'\n';
+  };
+  it('requires explicit check, refuses duplicate flags and leaves HTTP-only default intact',()=>{
+    expect(()=>gate.parseArgs(['--target','staging','--sha',SHA,'--systemd'])).toThrow();
+    expect(()=>gate.parseArgs(['--target','staging','--sha',SHA,'--check','--check'])).toThrow();
+    expect(gate.parseArgs(['--target','staging','--sha',SHA,'--check','--systemd']).systemd).toBe(true);
+    expect(gate.parseArgs(['--target','staging','--sha',SHA,'--check']).systemd).toBe(false);
+  });
+  it('rejects unloaded, inactive, restarting, wrong account/path and malformed unit properties',()=>{
+    expect(gate.parseServiceSnapshot(snapshot(),'staging')).toEqual({pid:123,restarts:2,invocation:'1'.repeat(32)});
+    for(const override of [{LoadState:'not-found'},{ActiveState:'failed'},{SubState:'auto-restart'},{MainPID:'0'},
+      {NRestarts:'-1'},{InvocationID:'0'.repeat(32)},{User:'root'},{WorkingDirectory:'/opt/other/current'}])
+      expect(()=>gate.parseServiceSnapshot(snapshot('staging',override),'staging')).toThrow();
+    expect(()=>gate.parseServiceSnapshot(snapshot()+'MainPID=1\n','staging')).toThrow();
+    expect(()=>gate.parseServiceSnapshot(snapshot()+'Environment=private\n','staging')).toThrow();
+  });
+  it('queries only the canonical unit and bounded nonsecret properties without a shell',async()=>{
+    const calls:unknown[][]=[];
+    const execute=async (...args:unknown[])=>{calls.push(args);return {stdout:snapshot(),stderr:''};};
+    expect(await gate.readServiceSnapshot('staging',gate.targets,execute)).toHaveProperty('pid',123);
+    expect(calls[0][0]).toBe('systemctl');
+    expect(calls[0][1]).toEqual(['show','--no-pager','--property=LoadState,ActiveState,SubState,MainPID,NRestarts,InvocationID,User,WorkingDirectory','darschyn-staging.service']);
+    const wrong=cloned();wrong.staging.service='unrelated.service';
+    await expect(gate.readServiceSnapshot('staging',wrong,execute)).rejects.toThrow(/Unexpected service identity/);
+    expect(calls).toHaveLength(1);
+    await expect(gate.readServiceSnapshot('staging',gate.targets,async()=>{throw Error('private command output')})).rejects.toThrow('staging: systemd observation unavailable');
+  });
+  it('samples process identity before and after each HTTP pair without touching systemd on HTTP-only checks',async()=>{
+    const observed:string[]=[],delays:number[]=[];
+    const deps={fetchImpl:async(url:string)=>url.endsWith('/api/health')?ok():missing(),
+      sleep:async(ms:number)=>{delays.push(ms);},
+      observeService:async(name:'staging'|'production')=>{observed.push(name);return gate.parseServiceSnapshot(snapshot(name),name);}};
+    const results=await gate.verifyDeployment({target:'production',sha:SHA,samples:2,check:true,systemd:true},deps);
+    expect(observed).toEqual(['staging','staging','staging','production','production','production']);
+    expect(delays).toEqual([2000,2000]);
+    expect(results.every((r:{systemdVerified:boolean})=>r.systemdVerified)).toBe(true);
+    observed.length=0;
+    await gate.verifyDeployment({target:'staging',sha:SHA,samples:2},deps);
+    expect(observed).toEqual([]);
+  });
+  it('refuses production HTTP when staging restarts despite healthy HTTP',async()=>{
+    for(const changed of [{pid:456,restarts:2,invocation:'1'.repeat(32)},{pid:123,restarts:3,invocation:'1'.repeat(32)},{pid:123,restarts:2,invocation:'2'.repeat(32)}]){
+      let reads=0;const urls:string[]=[];
+      await expect(gate.verifyDeployment({target:'production',sha:SHA,samples:2,check:true,systemd:true},{
+        observeService:async()=>++reads===1?{pid:123,restarts:2,invocation:'1'.repeat(32)}:changed,
+        fetchImpl:async(url:string)=>{urls.push(url);return url.endsWith('/api/health')?ok():missing();},
+        sleep:async()=>{},
+      })).rejects.toThrow(/service restarted or changed/);
+      expect(urls.length).toBeGreaterThan(0);
+      expect(urls.every(u=>u.includes(':3002/'))).toBe(true);
+    }
+  });
+  it('aligns direct-systemd production and Nginx examples while leaving Docker port independent',()=>{
+    const unit=readFileSync(resolve(process.cwd(),'deploy/darschyn.service.example'),'utf8');
+    const proxy=readFileSync(resolve(process.cwd(),'deploy/nginx-darschyn.conf.example'),'utf8');
+    expect(unit).toContain('Environment=PORT='+gate.targets.production.port);
+    expect(unit).toContain('Environment=DARSCHYN_DATA_DIR='+gate.targets.production.dataDir);
+    expect(unit).toContain('ExecStartPre=/usr/bin/test -d '+gate.targets.production.dataDir);
+    expect(unit).toContain('StartLimitBurst=4');
+    expect(proxy.match(/proxy_pass http:\/\/127\.0\.0\.1:3001/g)).toHaveLength(2);
+    expect(readFileSync(resolve(process.cwd(),'deploy/Caddyfile'),'utf8')).toContain('reverse_proxy darschin:3000');
+  });
+});
