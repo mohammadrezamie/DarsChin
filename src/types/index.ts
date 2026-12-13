@@ -43,6 +43,8 @@ export interface OtpChallenge {
   mobile: string;
   purpose: 'login' | 'registration' | 'password_recovery' | 'admin_auth';
   hashedOtp: string;
+  /** Optional for existing short-lived records; new issuance is explicit. */
+  deliveryState?: 'pending' | 'accepted' | 'decoy';
   createdAt: number;
   expiresAt: number;
   attempts: number;

@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { db } from '../db/database';
+import {saveVisibleMutation} from '../db/persist-mutation';
 
 const VERIFY_ENDPOINT = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 export function turnstilePublicConfiguration() {
@@ -40,10 +41,10 @@ function validateLocalGuestChallenge(token: unknown, expectedAction: string): bo
     challenge.attempts >= 5 || challenge.action !== expectedAction) return false;
 
   const valid = challenge.value.toLowerCase() === parts[2].toLowerCase();
-  challenge.attempts += 1;
-  if (valid) challenge.consumedAt = now;
-  db.save();
-  return valid;
+  const previousAttempts=challenge.attempts,previousConsumed=challenge.consumedAt;
+  challenge.attempts+=1;
+  if(valid)challenge.consumedAt=now;
+  return saveVisibleMutation(()=>{challenge.attempts=previousAttempts;challenge.consumedAt=previousConsumed;})==='committed'&&valid;
 }
 
 /** Both Turnstile and the local image require a real server-side, single-use check. */

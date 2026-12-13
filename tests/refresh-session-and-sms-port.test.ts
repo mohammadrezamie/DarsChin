@@ -83,6 +83,23 @@ describe('persistent revocable sessions and approved SMS',()=>{
     expect((await request(app).post('/api/auth/refresh').set('Cookie',second)).status).toBe(401);
    }finally{db.data=original;}
  });
+ it('never restores a rotated refresh credential after a visible replacement with a late flush failure',async()=>{
+   const original=db.data;db.data={...original,users:[{...student}],refreshSessions:[],auditLogs:[],captchaChallenges:[],otpChallenges:[]};
+   vi.stubEnv('TURNSTILE_ENABLED','false');vi.stubEnv('NODE_ENV','test');vi.stubEnv('DARSCHYN_ACCESS_MODE','multiuser');
+   const save=vi.spyOn(db,'save').mockImplementation(()=>{});
+   try{
+    const c=await request(app).get('/api/auth/otp/captcha/generate').query({action:'login'});
+    const row=db.captchaChallenges.find(x=>x.id===c.body.data.id)!;
+    const login=await request(app).post('/api/auth/login').send({mobile,password,captchaToken:'local:'+row.id+':'+row.value});
+    expect(login.status).toBe(200);const first=cookie(login),oldDigest=db.data.refreshSessions![0].digest;
+    save.mockImplementationOnce(callback=>{callback?.();throw Error('synthetic late flush');});
+    const uncertain=await request(app).post('/api/auth/refresh').set('Cookie',first);
+    expect(uncertain.status).toBe(503);expect(uncertain.headers['set-cookie']).toBeUndefined();expect(uncertain.body.data?.token).toBeUndefined();
+    expect(db.data.refreshSessions).toHaveLength(1);
+    expect(db.data.refreshSessions![0].digest).not.toBe(oldDigest);
+    expect((await request(app).post('/api/auth/refresh').set('Cookie',first)).status).toBe(401);
+   }finally{db.data=original;}
+ });
  it('keeps API credentials encrypted, write-only and Root-only; sends exact approved text to the provider mock',async()=>{
    const original=db.data;db.data={...original,users:[root,delegate,student],smsSettings:undefined,smsHistory:[],auditLogs:[]};
    vi.stubEnv('ROOT_OWNER_MOBILE',rootMobile);vi.stubEnv('SMS_CONFIG_ENCRYPTION_KEY','synthetic-encryption-test-material');

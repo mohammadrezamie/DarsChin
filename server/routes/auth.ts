@@ -9,6 +9,8 @@ import { db } from '../db/database';
 import { generateToken, AuthenticatedRequest, authenticate, authenticatePasswordSetup } from '../middleware/auth';
 import { User, UserRole } from '../../src/types';
 import { canRecoverPasswordWithChallenge, completePasswordRecovery } from '../auth/password-recovery';
+import {saveVisibleMutation} from '../db/persist-mutation';
+import {otpDeliveryAllowsVerification} from '../auth/otp-delivery';
 import { smsReadiness } from '../sms/service';
 import { validate } from '../middleware/validate';
 import { registerSchema, loginSchema, changePasswordSchema, otpPasswordRecoverySchema } from '../schemas/auth';
@@ -125,7 +127,7 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
     }
     verifiedRegistrationOtp = db.otpChallenges.find(item =>
       item.id === otpChallengeId && item.mobile === mobile && item.purpose === 'registration');
-    if (!verifiedRegistrationOtp || verifiedRegistrationOtp.expiresAt <= Date.now() ||
+    if (!verifiedRegistrationOtp || !otpDeliveryAllowsVerification(verifiedRegistrationOtp) || verifiedRegistrationOtp.expiresAt <= Date.now() ||
         verifiedRegistrationOtp.consumedAt) {
       return res.status(403).json({ success: false, error: 'کد ثبت‌نام نامعتبر یا منقضی شده است.' });
     }
@@ -133,8 +135,10 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
       return res.status(429).json({ success: false, error: 'تعداد تلاش برای کد تأیید به پایان رسیده است.' });
     }
     if (!bcrypt.compareSync(otpCode, verifiedRegistrationOtp.hashedOtp)) {
-      verifiedRegistrationOtp.attempts += 1;
-      db.save();
+      const rejected=verifiedRegistrationOtp,previousAttempts=rejected.attempts;
+      rejected.attempts+=1;
+      if(saveVisibleMutation(()=>{rejected.attempts=previousAttempts;})!=='committed')
+        return res.status(500).json({success:false,error:'ذخیرهٔ تلاش تأیید ناموفق بود.'});
       return res.status(403).json({ success: false, error: 'کد تأیید شماره موبایل اشتباه است.' });
     }
   }
@@ -198,16 +202,11 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
     createdAt: new Date().toISOString(),
   });
 
-  try {
-    db.save();
-  } catch {
-    // Failed disk writes must not leave a phantom account or consume its OTP.
-    db.users.splice(userCount);
-    db.studentProfiles.splice(profileCount);
-    db.auditLogs.splice(auditCount);
-    if (verifiedRegistrationOtp) verifiedRegistrationOtp.consumedAt = previousOtpConsumedAt;
-    return res.status(500).json({ success: false, error: 'ثبت‌نام ذخیره نشد؛ لطفاً دوباره تلاش کنید.' });
-  }
+  const signupSave=saveVisibleMutation(()=>{
+    db.users.splice(userCount);db.studentProfiles.splice(profileCount);db.auditLogs.splice(auditCount);
+    if(verifiedRegistrationOtp)verifiedRegistrationOtp.consumedAt=previousOtpConsumedAt;
+  });
+  if(signupSave!=='committed')return res.status(500).json({success:false,error:signupSave==='unconfirmed'?'ثبت‌نام هنوز قطعی نیست؛ وضعیت حساب را با ورود بررسی کنید.':'ثبت‌نام ذخیره نشد؛ لطفاً دوباره تلاش کنید.'});
 
   res.setHeader('Cache-Control','private, no-store');
   if(!student)return res.status(201).json({success:true,message:'درخواست شما ثبت شد و در انتظار بررسی مدیر ارشد است.',data:{pendingApproval:true}});
@@ -290,12 +289,8 @@ authRouter.post('/login', requireGuestChallenge('login'), validate(loginSchema),
     details: 'ورود موفق حساب کاربری.',
     createdAt: new Date().toISOString(),
   });
-  try {
-    db.save();
-  } catch {
-    db.auditLogs.splice(auditCount);
+  if(saveVisibleMutation(()=>{db.auditLogs.splice(auditCount);})!=='committed')
     return res.status(503).json({ success: false, error: 'ثبت ایمن ورود ممکن نیست؛ لطفاً بعداً تلاش کنید.' });
-  }
   failedLogins.delete(mobile);
 
   issueRefreshSession(req,res,user);
@@ -363,15 +358,11 @@ authRouter.post('/change-password', authenticatePasswordSetup, validate(changePa
     createdAt: new Date().toISOString(),
   });
 
-  try {
-    db.save();
-  } catch {
-    user.password = previousPassword;
-    user.mustChangePassword=previousMustChange;
-    user.sessionVersion = previousSessionVersion;
-    db.auditLogs.splice(auditCount);
-    return res.status(500).json({ success: false, error: 'تغییر رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.' });
-  }
+  const passwordSave=saveVisibleMutation(()=>{
+    user.password=previousPassword;user.mustChangePassword=previousMustChange;
+    user.sessionVersion=previousSessionVersion;db.auditLogs.splice(auditCount);
+  });
+  if(passwordSave!=='committed')return res.status(500).json({success:false,error:passwordSave==='unconfirmed'?'تغییر رمز هنوز قطعی نیست؛ وضعیت ورود را بررسی کنید.':'تغییر رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.'});
 
   issueRefreshSession(req,res,user);
   res.json({
@@ -431,15 +422,11 @@ authRouter.post('/recover-password', validate(otpPasswordRecoverySchema), (req, 
     details: 'رمز عبور حساب با OTP بازنشانی شد.',
     createdAt: new Date().toISOString(),
   });
-  try {
-    db.save();
-  } catch {
-    user.password = previousPassword;
-    user.sessionVersion = previousSessionVersion;
-    challenge.recoveredAt = previousRecoveredAt;
-    db.auditLogs.splice(auditCount);
-    return res.status(500).json({ success: false, error: 'بازیابی رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.' });
-  }
+  const recoverySave=saveVisibleMutation(()=>{
+    user.password=previousPassword;user.sessionVersion=previousSessionVersion;
+    challenge.recoveredAt=previousRecoveredAt;db.auditLogs.splice(auditCount);
+  });
+  if(recoverySave!=='committed')return res.status(500).json({success:false,error:recoverySave==='unconfirmed'?'بازیابی هنوز قطعی نیست؛ وضعیت ورود را بررسی کنید.':'بازیابی رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.'});
   // A failed save must not unlock guessed passwords or consume the OTP in memory.
   failedLogins.delete(mobile);
 
@@ -486,13 +473,8 @@ authRouter.post('/logout', authenticatePasswordSetup, (req: AuthenticatedRequest
     entityType: 'USER', entityId: user.id,
     details: 'خروج ایمن و ابطال همهٔ نشست‌های قبلی.', createdAt: new Date().toISOString(),
   });
-  try {
-    db.save();
-  } catch {
-    user.sessionVersion = previousVersion;
-    db.auditLogs.splice(auditCount);
-    return res.status(503).json({ success: false, error: 'ابطال نشست ذخیره نشد؛ دوباره تلاش کنید.' });
-  }
+  const logoutSave=saveVisibleMutation(()=>{user.sessionVersion=previousVersion;db.auditLogs.splice(auditCount);});
+  if(logoutSave!=='committed')return res.status(503).json({success:false,error:logoutSave==='unconfirmed'?'ابطال نشست هنوز قطعی نیست؛ وضعیت نشست را بررسی کنید.':'ابطال نشست ذخیره نشد؛ دوباره تلاش کنید.'});
   clearRefreshCookie(res);
   return res.json({ success: true, message: 'از حساب خارج شدید؛ نشست‌های قبلی نیز باطل شدند.' });
 });

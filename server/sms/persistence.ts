@@ -1,4 +1,4 @@
-import {db} from '../db/database';
+import {saveVisibleMutation} from '../db/persist-mutation';
 
 /** A failure after atomic replacement is not a rollback. Keep the candidate
  * that may already be visible on disk; never report it as a durable success. */
@@ -9,12 +9,8 @@ export class SmsPersistenceError extends Error {
   }
 }
 export function persistSmsMutation(rollback:()=>void):void{
-  let replaced=false;
-  try{db.save(()=>{replaced=true;});}
-  catch{
-    if(!replaced)rollback();
-    throw new SmsPersistenceError(replaced);
-  }
+  const outcome=saveVisibleMutation(rollback);
+  if(outcome!=='committed')throw new SmsPersistenceError(outcome==='unconfirmed');
 }
 export function smsMutationVisible(error:unknown):boolean{
   return error instanceof SmsPersistenceError&&error.replaced;

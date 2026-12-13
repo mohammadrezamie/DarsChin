@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type {Request,Response} from 'express';
 import type {User} from '../../src/types';
 import {db} from '../db/database';
+import {saveVisibleMutation} from '../db/persist-mutation';
 import {staffAccessBlocked} from './staff-access';
 import {isRootOwner} from '../middleware/auth';
 export type RefreshSession={digest:string;userId:string;sessionVersion:number;expiresAt:number};
@@ -27,7 +28,7 @@ export function issueRefreshSession(req:Request,res:Response,user:User){
  const existing=(old||[]).filter(s=>s.expiresAt>now&&s.digest!==oldDigest&&db.users.some(u=>u.id===s.userId&&(u.sessionVersion??0)===s.sessionVersion&&!u.deactivatedAt));
  const mine=existing.filter(s=>s.userId===user.id).sort((a,b)=>b.expiresAt-a.expiresAt).slice(0,9);
  db.data.refreshSessions=[...existing.filter(s=>s.userId!==user.id),...mine,{digest:digest(raw),userId:user.id,sessionVersion:user.sessionVersion??0,expiresAt:now+AGE}];
- try{db.save();}catch{db.data.refreshSessions=old;return false;}
+ if(saveVisibleMutation(()=>{db.data.refreshSessions=old;})!=='committed')return false;
  res.cookie(COOKIE,raw,{...cookieOptions(),maxAge:AGE});
  return true;
 }
