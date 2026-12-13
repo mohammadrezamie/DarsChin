@@ -132,4 +132,39 @@ export async function verifyAmbiguousRegistration(page, base) {
     await themePicker.selectOption(originalTheme);
   }
   await page.setViewportSize(original);
+  // A partial report must not erase a saved alternative when visible groups move.
+  // This is the disposable demo store, not evidence that the real server accepts stale IDs.
+  await page.evaluate(k=>{
+    const data=JSON.parse(localStorage.getItem(k));
+    if(data?.profile?.userId!=='demo-student')throw Error('Not the isolated synthetic account');
+    const offerings=data.collections['/api/offerings'];
+    const source=offerings.find(x=>x.id==='off-math2');
+    offerings.push({...source,id:'off-math2-third-fixture',groupCode:'04',instructor:'Fixture Math Three'});
+    data.plan.offeringPriorities.math2=['off-math2-alt','off-math2','off-math2-missing-fixture','off-math2-third-fixture'];
+    localStorage.setItem(k,JSON.stringify(data));
+  },key);
+  await page.reload();
+  const missing=page.getByRole('region',{name:'اولویت‌های بدون اطلاعات فعلی',exact:true});
+  await missing.waitFor({state:'visible'});
+  const beforeReorder=await plan();
+  const third=page.locator('[data-teacher-offering="off-math2-third-fixture"]');
+  await third.getByRole('button',{name:/اولویت بالاتر/}).click();
+  await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).plan.offeringPriorities.math2[1]==='off-math2-third-fixture',key);
+  const reordered=await plan();
+  assert.deepEqual(reordered.offeringPriorities.math2,['off-math2-alt','off-math2-third-fixture','off-math2-missing-fixture','off-math2']);
+  assert.deepEqual(reordered.selectedOfferingIds,beforeReorder.selectedOfferingIds);
+  assert.deepEqual(reordered.offeringPriorities.physics,beforeReorder.offeringPriorities.physics);
+  await page.reload();
+  const remove=missing.getByRole('button',{name:'حذف اولویت بدون اطلاعات off-math2-missing-fixture',exact:true});
+  await remove.focus();await page.keyboard.press('Enter');
+  await page.waitForFunction(k=>!JSON.parse(localStorage.getItem(k)).plan.offeringPriorities.math2.includes('off-math2-missing-fixture'),key);
+  await missing.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-controls')),'course-teachers-math2');
+  const removed=await plan();
+  assert.deepEqual(removed.offeringPriorities.math2,['off-math2-alt','off-math2-third-fixture','off-math2']);
+  assert.deepEqual(removed.selectedOfferingIds,reordered.selectedOfferingIds);
+  assert.deepEqual(removed.offeringPriorities.physics,reordered.offeringPriorities.physics);
+  await page.reload();
+  await third.waitFor();
+  assert.deepEqual(await plan(),removed);
 }

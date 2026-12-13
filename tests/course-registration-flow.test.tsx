@@ -140,3 +140,18 @@ it('does not infer a primary from two saved groups and labels both for explicit 
   expect(html.match(/data-choice-state="saved-ambiguous"/g)).toHaveLength(2);
   expect(html).not.toContain('data-choice-state="primary"');
 });
+
+
+it('discloses missing saved alternatives, retains their rank and offers explicit removal only for an unselected group',()=>{
+ const a={...section,offeringId:'alt-a',instructor:'Fixture A'},b={...section,offeringId:'alt-b',instructor:'Fixture B'};
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers"
+  evaluations={[section,a,b]} selectedOfferingIds={['offer-m1','missing-selected']}
+  offeringPriorities={{math:['offer-m1','alt-a','missing-alternative','alt-b','missing-selected']}}/>);
+ expect(html).toContain('اولویت‌های بدون اطلاعات فعلی');
+ expect(html).toContain('با جابه‌جایی گروه‌های دیگر حذف نمی‌شوند');
+ expect(html).toContain('aria-label="حذف اولویت بدون اطلاعات missing-alternative"');
+ expect(html).not.toContain('aria-label="حذف اولویت بدون اطلاعات missing-selected"');
+ expect(html).toContain('در برنامه ذخیره شده؛ از برنامه بررسی کن.');
+ const second=html.split('data-teacher-offering="alt-b"')[1].split('data-teacher-offering=')[0];
+ expect(second).toContain('۴');
+});

@@ -85,9 +85,10 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
     const primary=groups.length===1?groups[0]:null;
     const ambiguous=groups.length>1;
     const availableIds = new Set(offerings.map(item => item.offeringId));
-    const alternativeIds = ambiguous ? [] : [...new Set(offeringPriorities[courseId] || [])]
-      .filter(id => id !== primary?.offeringId && availableIds.has(id));
-    return { courseId, offerings, primary, alternativeIds, ambiguous };
+    const storedAlternatives=[...new Set(offeringPriorities[courseId]||[])].filter(id=>id!==primary?.offeringId);
+    const alternativeIds=ambiguous?[]:storedAlternatives.filter(id=>availableIds.has(id));
+    const unreportedAlternatives=storedAlternatives.filter(id=>!availableIds.has(id));
+    return { courseId, offerings, primary, alternativeIds, storedAlternatives, unreportedAlternatives, ambiguous };
   }),[wishlistCourseIds,coursePriorities,evaluations,savedGroups,offeringPriorities]);
   const unlisted = evaluations.filter(item => selectedOfferingIds.includes(item.offeringId) &&
     !wishlistCourseIds.includes(item.courseId));
@@ -166,7 +167,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         گروه‌هایی از برنامهٔ قبلی خارج از درس‌های منتخب جدید وجود دارد. برای جلوگیری از حذف ناخواسته، باقی مانده‌اند؛ قبل از ثبت آن‌ها را بررسی کن.
       </p>}
       <div className="space-y-3" aria-label="استادهای اولویت‌دار">
-        {courseGroups.map(({ courseId, offerings, primary, alternativeIds, ambiguous }, index) => {
+        {courseGroups.map(({ courseId, offerings, primary, alternativeIds, storedAlternatives, unreportedAlternatives, ambiguous }, index) => {
           const ordered = [
             ...(primary ? [primary] : []),
             ...alternativeIds.map(id => offerings.find(item => item.offeringId === id))
@@ -201,6 +202,16 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
             </button>
             <div id={'course-teachers-' + courseId} hidden={!expanded} className="space-y-3 border-t border-slate-100 p-3 dark:border-slate-700 sm:p-4">
               {ambiguous&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">چند گروه برای این درس ذخیره شده است؛ هیچ‌کدام استاد اول فرض نمی‌شوند. یکی از گروه‌های مجاز را صریحاً انتخاب کن.</p>}
+              {expanded&&unreportedAlternatives.length>0&&<section aria-label="اولویت‌های بدون اطلاعات فعلی" className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+                <p role="status">اطلاعات بعضی اولویت‌های ذخیره‌شده در گزارش فعلی نیست. با جابه‌جایی گروه‌های دیگر حذف نمی‌شوند.</p>
+                <ul className="space-y-1">
+                  {unreportedAlternatives.map(id=><li key={id} className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0"><span>اولویت ذخیره‌شدهٔ {(storedAlternatives.indexOf(id)+2).toLocaleString('fa-IR')}</span><bdi dir="ltr" className="block break-all text-[11px]"> {id}</bdi></div>
+                    {selectedOfferingIds.includes(id)?<span>در برنامه ذخیره شده؛ از برنامه بررسی کن.</span>:<button type="button" disabled={busy||ambiguous} aria-label={'حذف اولویت بدون اطلاعات '+id} className="dc-secondary-action min-h-11 rounded-lg px-3 font-bold" onClick={()=>{courseHeaders.current.get(courseId)?.focus();onRemoveFallback(courseId,id);}}>حذف این جایگزین</button>}
+                  </li>)}
+                </ul>
+                {onRefreshAnalysis&&<button type="button" disabled={busy||analysisRefreshing} className="min-h-11 rounded-lg border border-current px-3 font-bold" onClick={onRefreshAnalysis}>دریافت دوباره تحلیل گروه‌ها</button>}
+              </section>}
               {expanded&&offerings.length>0&&<div className="space-y-2">
                 <label className="block space-y-1 text-xs font-bold"><span>جست‌وجوی استاد یا شماره گروه</span><span className="dc-course-search flex min-h-11 items-center gap-2 rounded-xl border px-3"><Search size={16} aria-hidden="true"/><input type="search" aria-label="جست‌وجوی استاد یا شماره گروه" placeholder="نام استاد، گروه یا روز کلاس" value={query} onChange={event=>setSearchState({courseId,query:event.target.value,filter})} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></span></label>
                 <div role="group" aria-label="فیلتر گروه‌های استاد" className="flex flex-wrap gap-2">{([{id:'all',label:'همه گروه‌ها'},{id:'eligible',label:'گروه‌های مجاز'},{id:'review',label:'نیازمند بررسی'}] as const).map(option=><button type="button" key={option.id} aria-pressed={filter===option.id} onClick={()=>setSearchState({courseId,query,filter:option.id})} className="dc-teacher-filter min-h-11 rounded-xl border px-3 text-xs font-bold">{option.label}</button>)}</div>
@@ -211,7 +222,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
                 const isAmbiguousSaved=ambiguous&&selectedOfferingIds.includes(item.offeringId);
                 const altRank = alternativeIds.indexOf(item.offeringId);
                 const isAlt = altRank >= 0;
-                const rank = isPrimary ? 1 : isAlt ? altRank + 2 : null;
+                const rank = isPrimary ? 1 : isAlt ? storedAlternatives.indexOf(item.offeringId) + 2 : null;
                 return <div key={item.offeringId}
                   data-teacher-offering={item.offeringId} data-choice-state={isPrimary?'primary':isAlt?'alternative':isAmbiguousSaved?'saved-ambiguous':'candidate'} className={'dc-flow-choice dc-teacher-card grid min-w-0 gap-3 rounded-2xl p-3 sm:p-4 ' +
                     (isPrimary ? 'dc-flow-primary' : isAlt ? 'dc-flow-alternative' : '')}>

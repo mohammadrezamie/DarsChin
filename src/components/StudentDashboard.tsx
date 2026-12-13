@@ -42,7 +42,7 @@ import { FluidWeekTimetable } from './FluidWeekTimetable';
 import { ExamCalendar } from './ExamCalendar';
 import { DemandWorkspace } from './DemandWorkspace';
 import { CourseRegistrationFlow } from './CourseRegistrationFlow';
-import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks, selectPrimaryGroup, selectedGroupsByCourse } from '../domain/student-flow-stage';
+import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks, reorderVisibleFallbacks, selectPrimaryGroup, selectedGroupsByCourse } from '../domain/student-flow-stage';
 import { StudentMobileDock } from './StudentMobileDock';
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
 import { StudentJourneyStepper, STUDENT_JOURNEY_STEPS } from './StudentJourneyStepper';
@@ -772,15 +772,10 @@ export const StudentDashboard: React.FC = () => {
 
   // One persisted preference list per course: instructor first, alternates next.
   const handleReorderAlternatives = async (courseId: string, ids: string[]) => {
-    const saved=selectedGroupsByCourse(selectedOfferingIds,evaluations).get(courseId)??[];
-    if(saved.length>1)return;
-    const known = new Set(evaluations.filter(item => item.courseId === courseId).map(item => item.offeringId));
-    const primary = saved[0]?.offeringId;
-    const reordered = [...new Set(ids)].filter(id => known.has(id));
-    const next = {
-      ...offeringPriorities,
-      [courseId]: [...(primary ? [primary] : []), ...reordered.filter(id => id !== primary)],
-    };
+    if(planWritesBlocked)return;
+    const reordered=reorderVisibleFallbacks(courseId,selectedOfferingIds,evaluations,offeringPriorities[courseId]||[],ids);
+    if(!reordered)return;
+    const next = {...offeringPriorities,[courseId]:reordered};
     if (await syncPlanToServer({ offeringPriorities:next })) setOfferingPriorities(next);
   };
 

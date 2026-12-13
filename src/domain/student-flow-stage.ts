@@ -95,3 +95,25 @@ export function promotePrimaryWithFallbacks(primary:string,oldPrimary:string|und
   return [...new Set([primary,...(oldPrimary&&oldPrimary!==primary?[oldPrimary]:[]),
     ...previous.filter(id=>id!==primary&&id!==oldPrimary)])];
 }
+
+/** Reorder the visible saved alternatives only. Missing report rows retain their
+ * relative slots, and a request cannot smuggle in new or foreign alternatives.
+ * The server remains the authority for whether all saved references are valid. */
+export function reorderVisibleFallbacks(
+  courseId:string, selected:readonly string[], evaluations:readonly CourseEligibilityResult[],
+  previous:readonly string[], requested:readonly string[],
+):string[]|null{
+  const groups=selectedGroupsByCourse(selected,evaluations).get(courseId)??[];
+  if(groups.length>1)return null;
+  const primary=groups[0]?.offeringId;
+  const rows=evaluations.filter(row=>row.courseId===courseId);
+  const known=new Set(rows.map(row=>row.offeringId));
+  if(known.size!==rows.length)return null;
+  const base=[...new Set(previous)].filter(id=>id!==primary);
+  const visible=base.filter(id=>known.has(id));
+  const order=requested.filter(id=>id!==primary);
+  // Reordering is a permutation, not adding/removing groups.
+  if(order.length!==visible.length||new Set(order).size!==visible.length||order.some(id=>!visible.includes(id)))return null;
+  let index=0;
+  return [...(primary?[primary]:[]),...base.map(id=>known.has(id)?order[index++]:id)];
+}
