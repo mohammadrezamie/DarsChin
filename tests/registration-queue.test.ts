@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRegistrationQueue, registrationQueueCopyState } from '../src/domain/registration-queue';
+import { completedRegistrationCourseIds, pruneRegistrationTokens, registrationProgressToken } from '../src/domain/registration-progress';
 import type { AcademicRule, CourseEligibilityResult, StudentPassedCourse } from '../src/types';
 
 const row = (courseId:string, courseName:string, code:string):CourseEligibilityResult => ({
@@ -195,6 +196,7 @@ describe('manual queue quick-copy status', () => {
     expect(registrationQueueCopyState({ ...partial, next: undefined })).toBe('partial');
     expect(registrationQueueCopyState(partial)).toBe('ready');
     expect(registrationQueueCopyState({ ...partial, checking: true })).toBe('checking');
+    expect(registrationQueueCopyState({ ...available, ambiguousCount:1, next:undefined })).toBe('partial');
     expect(registrationQueueCopyState({ ...partial, saving: true })).toBe('saving');
   });
   it('distinguishes loading, failed verification, empty, sorting, saving and manual marks', () => {
@@ -205,4 +207,23 @@ describe('manual queue quick-copy status', () => {
     expect(registrationQueueCopyState({ ...available, rulesReady: false, next: undefined })).toBe('manual');
     expect(registrationQueueCopyState({ ...available, marked: 3, next: undefined })).toBe('marked');
   });
+});
+
+
+it('never guesses a primary code or group for two distinct saved offerings, regardless of evaluation order',()=>{
+  const a={...math,rawCourseCode:'510042',groupCode:'01'};
+  const b={...a,offeringId:'off-math-02',rawCourseCode:'510042',groupCode:'02'};
+  const data={...input([coreq]),evaluations:[b,{...diff,rawCourseCode:'510049'},{...physics,rawCourseCode:'510043'},a]};
+  for(const order of [[a.offeringId,b.offeringId],[b.offeringId,a.offeringId]]){
+    const result=buildRegistrationQueue({...data,selectedOfferingIds:[...order,'off-diff','off-physics']});
+    const step=result.steps.find(row=>row.courseId==='math2');
+    expect(step).toMatchObject({copyCode:null,groupCode:'',offeringId:'',ready:false,ambiguousPrimary:true});
+    expect(step?.warnings.join(' ')).toContain('بیش از یک گروه');
+    const stale=registrationProgressToken({courseId:'math2',offeringId:a.offeringId,groupCode:a.groupCode,copyCode:a.rawCourseCode!});
+    expect(completedRegistrationCourseIds(result.steps,[stale])).not.toContain('math2');
+    expect(pruneRegistrationTokens(result.steps,[stale])).toEqual([]);
+    expect(result.steps.find(row=>row.courseId==='physics')?.ready).toBe(true);
+    expect(result.steps.find(row=>row.courseId==='diff')?.dependencyCourseIds).toEqual(['math2']);
+  }
+  expect(buildRegistrationQueue({...data,selectedOfferingIds:[a.offeringId,a.offeringId]}).steps[0].ready).toBe(true);
 });

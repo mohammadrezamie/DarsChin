@@ -128,3 +128,15 @@ it('retains the saved groups, exposes actual search and never marks unavailable 
  expect(html).toContain('type="search"');expect(html).toContain('اطلاعات زمانی یا گروه‌های ذخیره‌شده برای بررسی کامل کافی نیست.');
  expect(html).not.toContain('در داده‌های زمانی فعلی تداخل شناسایی نشد');
 });
+
+
+it('does not infer a primary from two saved groups and labels both for explicit repair',()=>{
+  const second={...section,offeringId:'alt',instructor:'Synthetic alternate',groupCode:'02'};
+  const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences"
+    preferenceView="teachers" evaluations={[section,second]} selectedOfferingIds={['offer-m1','alt']}
+    offeringPriorities={{math:['offer-m1','alt']}}/>);
+  expect(html).toContain('چند گروه ذخیره شده؛ گروه اول را مشخص کن');
+  expect(html).toContain('هیچ‌کدام استاد اول فرض نمی‌شوند');
+  expect(html.match(/data-choice-state="saved-ambiguous"/g)).toHaveLength(2);
+  expect(html).not.toContain('data-choice-state="primary"');
+});

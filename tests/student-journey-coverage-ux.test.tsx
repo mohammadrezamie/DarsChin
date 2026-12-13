@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { currentPrimaryCoverage } from '../src/domain/student-flow-stage';
+import { currentPrimaryCoverage, selectPrimaryGroup } from '../src/domain/student-flow-stage';
 import { StudentJourneyStepper } from '../src/components/StudentJourneyStepper';
 import { RegistrationLaunchpad } from '../src/components/RegistrationLaunchpad';
 import type { CourseEligibilityResult, StudentAcademicProfile } from '../src/types';
@@ -55,4 +55,34 @@ describe('دقیق‌بودن راهنمای استاد اول و صف مشتر�
 it('merges legacy recommendation progress into the single course-selection step',()=>{
  const html=renderToStaticMarkup(<StudentJourneyStepper step={3} busy={false} hasProfile hasCurriculum academicLimits={null} profile={profile} wishlistCount={1} onOpenProfile={()=>{}} onStep={()=>{}}/>);
  expect(html).toContain('مرحلهٔ ۴ از ۶');expect(html).toContain('درس‌های مجاز و پیشنهادهای هوشمند را همین‌جا بررسی و انتخاب کن');expect(html).not.toContain('پیشنهادهای مهم');
+});
+
+
+it('repairs only the requested course and preserves every displaced group as an ordered fallback',()=>{
+  const second={...a,offeringId:'a-second',groupCode:'02'};
+  const third={...a,offeringId:'a-third',groupCode:'03'};
+  const selected=['a','b','a-second','unknown-saved'];
+  expect(selectPrimaryGroup('math','a-second',selected,[second,b,third,a],['a-third','a'])).toEqual({
+    selectedOfferingIds:['b','unknown-saved','a-second'],
+    offeringPriority:['a-second','a','a-third'],
+  });
+  expect(selectPrimaryGroup('math','b',selected,[second,b,third,a],[])).toBeNull();
+  expect(selectPrimaryGroup('math','a-second',selected,[second,second,b,a],[])).toBeNull();
+  expect(selected).toEqual(['a','b','a-second','unknown-saved']);
+});
+
+it('does not count a duplicate selected ID as a second saved group',()=>{
+  expect(currentPrimaryCoverage(['math','physics'],['a','a','b'],[a,b])).toEqual({total:2,ready:2,pending:0});
+});
+
+it('offers a clear explicit repair action for an ambiguous saved course in the manual queue',()=>{
+  const second={...a,offeringId:'a-second',groupCode:'02'};
+  const html=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[a,second,b]}
+    selectedOfferingIds={['a','b','a-second']} coursePriorities={['math','physics']}
+    offeringPriorities={{math:['a','a-second'],physics:['b']}} chosenCourseIds={['math','physics']}
+    profile={profile} curriculumId="chart" onEditPriorities={()=>{}} onResolvePrimary={()=>{}}
+    onReorderCourses={()=>{}}/>);
+  expect(html).toContain('چند گروه برای این درس ذخیره شده است');
+  expect(html).toContain('مشخص‌کردن گروه اول');
+  expect(html).toContain('data-ambiguous-primary');
 });

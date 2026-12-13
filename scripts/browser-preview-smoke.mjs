@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { verifyAmbiguousRegistration } from './browser-registration-primary-safety.mjs';
 import { spawn,execFileSync } from 'node:child_process';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -1035,6 +1036,13 @@ try{
   }finally{
     await importContext.close();
   }
+  const ambiguousContext=await newOfflinePreviewContext();
+  try{
+    const registrationPage=await ambiguousContext.newPage();
+    registrationPage.on('pageerror',error=>report.pageErrors.push(error.message));
+    await verifyAmbiguousRegistration(registrationPage,base);
+    report.checks.push('Ambiguous legacy groups stay unmarked and uncopiable until an explicit, persisted, keyboard-accessible primary repair');
+  }finally{await ambiguousContext.close();}
   assert.deepEqual(report.pageErrors,[],'Uncaught browser errors');
   assert.deepEqual(report.unexpectedApiRequests,[],'Static preview attempted a live API request');
   console.log('PASS: '+report.checks.length+' browser checks; '+engine+' '+viewportName+'; isolated static preview.');

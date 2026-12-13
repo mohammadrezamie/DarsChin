@@ -41,7 +41,7 @@ import { FluidWeekTimetable } from './FluidWeekTimetable';
 import { ExamCalendar } from './ExamCalendar';
 import { DemandWorkspace } from './DemandWorkspace';
 import { CourseRegistrationFlow } from './CourseRegistrationFlow';
-import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks } from '../domain/student-flow-stage';
+import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks, selectPrimaryGroup, selectedGroupsByCourse } from '../domain/student-flow-stage';
 import { StudentMobileDock } from './StudentMobileDock';
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
 import { StudentJourneyStepper, STUDENT_JOURNEY_STEPS } from './StudentJourneyStepper';
@@ -676,31 +676,16 @@ export const StudentDashboard: React.FC = () => {
     return saved;
   };
 
-  // Select primary offering for a course (promotes offering to primary)
+  // Resolve only the requested course; never infer a primary from saved-array order.
   const handleSelectPrimaryOffering = async (courseId: string, offeringId: string) => {
-    const currentCourseOfferings = offeringPriorities[courseId] || [];
-    const currentPrimary = selectedOfferingIds.find((id) => {
-      const e = evaluations.find((ev) => ev.offeringId === id);
-      return (e?.courseId || e?.courseCode) === courseId;
-    });
-
-    // Replace old primary with new offering in selectedOfferingIds
-    const newSelected = [
-      ...selectedOfferingIds.filter((id) => id !== currentPrimary && id !== offeringId),
-      offeringId,
-    ];
-
-    const updatedOfferingList = promotePrimaryWithFallbacks(offeringId,currentPrimary,currentCourseOfferings);
-    const newOfferingPriorities = {
-      ...offeringPriorities,
-      [courseId]: updatedOfferingList,
-    };
-
-    if (await syncPlanToServer({ selectedOfferingIds:newSelected, offeringPriorities:newOfferingPriorities })) {
+    if(planWritesBlocked)return;
+    const selection=selectPrimaryGroup(courseId,offeringId,selectedOfferingIds,evaluations,offeringPriorities[courseId]||[]);
+    if(!selection)return;
+    const {selectedOfferingIds:newSelected,offeringPriority}=selection;
+    const newOfferingPriorities={...offeringPriorities,[courseId]:offeringPriority};
+    if(await syncPlanToServer({selectedOfferingIds:newSelected,offeringPriorities:newOfferingPriorities})){
       setSelectedOfferingIds(newSelected);
       setOfferingPriorities(newOfferingPriorities);
-      // A primary change is already committed; recheck only the confirmed plan
-      // so the student's teacher controls and attendance preference stay open.
       void refreshConfirmedPlanAnalysis(newSelected);
     }
   };
@@ -744,10 +729,11 @@ export const StudentDashboard: React.FC = () => {
     });
     const newSelected=[...new Set([...retained,...ids])];
     const newPriorities={...offeringPriorities};
+    const previousGroups=selectedGroupsByCourse(selectedOfferingIds,evaluations);
     for(const item of proposals){
       const courseId=item!.courseId;
-      const oldPrimary=selectedOfferingIds.find(id=>evaluations.some(row=>row.offeringId===id&&row.courseId===courseId));
-      newPriorities[courseId]=promotePrimaryWithFallbacks(item!.offeringId,oldPrimary,newPriorities[courseId]||[]);
+      const previous=previousGroups.get(courseId)??[];
+      newPriorities[courseId]=promotePrimaryWithFallbacks(item!.offeringId,previous[0]?.offeringId,[...previous.slice(1).map(row=>row.offeringId),...(newPriorities[courseId]||[])]);
     }
     if(!await syncPlanToServer({
       selectedOfferingIds:newSelected,offeringPriorities:newPriorities,
@@ -785,8 +771,10 @@ export const StudentDashboard: React.FC = () => {
 
   // One persisted preference list per course: instructor first, alternates next.
   const handleReorderAlternatives = async (courseId: string, ids: string[]) => {
+    const saved=selectedGroupsByCourse(selectedOfferingIds,evaluations).get(courseId)??[];
+    if(saved.length>1)return;
     const known = new Set(evaluations.filter(item => item.courseId === courseId).map(item => item.offeringId));
-    const primary = selectedOfferingIds.find(id => known.has(id));
+    const primary = saved[0]?.offeringId;
     const reordered = [...new Set(ids)].filter(id => known.has(id));
     const next = {
       ...offeringPriorities,
@@ -797,6 +785,7 @@ export const StudentDashboard: React.FC = () => {
 
   // Calculate schedule conflicts
   const selectedItems = evaluations.filter((e) => selectedOfferingIds.includes(e.offeringId));
+  const ambiguousSelectedCourses=[...selectedGroupsByCourse(selectedOfferingIds,evaluations).entries()].filter(([,groups])=>groups.length>1).map(([courseId])=>courseId);
   const prerequisiteConflicts = selectedItems.filter(item => item.missingPrerequisites && item.missingPrerequisites.length > 0);
   const selectedLookup = new Map(selectedItems.map(item => [item.offeringId, item]));
   const readyPrimaryCount = currentPrimaryCoverage(wishlistCourseIds, selectedOfferingIds, evaluations).ready;
@@ -1318,8 +1307,9 @@ export const StudentDashboard: React.FC = () => {
             {reviewingWeek && (
               <section aria-label="جدول هفتگی گروه‌های ذخیره‌شده" className="space-y-4">
                 <p className="rounded-xl bg-slate-50 p-3 text-sm leading-7 text-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                  جدول فقط گروه‌های اولِ ذخیره‌شده را نشان می‌دهد، نه جایگزین‌ها. این مرور چیزی در برنامه یا سامانهٔ معیار ثبت نمی‌کند.
+                  جدول همهٔ گروه‌های ذخیره‌شده را برای مرور نشان می‌دهد؛ گروه‌های جایگزینِ صرفاً اولویت‌دار در این نما نمی‌آیند. این مرور چیزی در برنامه یا سامانهٔ معیار ثبت نمی‌کند.
                 </p>
+                {ambiguousSelectedCourses.length>0&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm leading-7 text-amber-950 dark:bg-amber-950 dark:text-amber-100">برای {ambiguousSelectedCourses.map(id=>evaluations.find(row=>row.courseId===id)?.courseName||id).join('، ')} بیش از یک گروه ذخیره شده است؛ همه فقط برای مرور نمایش داده می‌شوند. پیش از اتکا به برنامه، در مرحلهٔ استاد گروه اول را مشخص کن.</p>}
                 {selectedItems.some(item => !wishlistCourseIds.includes(item.courseId)) && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                   جدول گروه‌های باقی‌مانده از برنامهٔ قبلی را هم نشان می‌دهد. گروه‌هایی که در فهرست درس‌های منتخب نیستند وارد صف ثبت نمی‌شوند.
                 </p>}

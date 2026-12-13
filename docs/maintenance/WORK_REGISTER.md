@@ -7,10 +7,10 @@
 | PR | Scope | Current treatment |
 |---|---|---|
 | #514 | Repository governance, licensed learning library, agent study gate | Exact-head GitHub Actions pass on `eaff8de`; Vercel preview is rate-limited; documentation-only diff, awaiting human merge decision |
-| #506 | VAHEDCHI full-site redesign | Main product-design candidate; owner visual approval and exact-head QA remain open |
+| #506 | VAHEDCHI full-site redesign | Main product-design candidate; previous head fbae59ea passed five gates; next integration candidate requires fresh exact-head gates and owner visual approval |
 | #503 | Owner design autonomy documentation | Unique autonomy charter, DEVELOPMENT, MASTER_PROMPT and historical landing supersession are included in #514; close after exact-head gates pass |
 | #482 | Next-generation university companion and multiple product capabilities | Preserve unique domain features; reconcile shared UI paths with #506 before integration |
-| #469 | Explicit primary selection for ambiguous legacy saved groups | Independent academic-safety change; review exact API and regression gates |
+| #469 | Explicit primary selection for ambiguous legacy saved groups | Selectively reconciled into #506 candidate; keep open until successor exact-head gates and review pass |
 | #432 | Transactional persistence benchmark and architecture evidence | Independent persistence work; not production migration approval |
 
 ## Product and academic PRs
@@ -119,3 +119,9 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 
 - From #482 `dd1bf3d7`, stage the teacher-choice reviewer, search and filters, readiness summary, actual class/exam fields and read-only conflict advisory, with regression tests and semantic product styling. Preserve existing queue interface and all mutation handlers; #469 ambiguous-primary repair remains independent.
 - Bring the verified teacher evaluation domain and tests as an unmounted proposed contract only. No real attendance source, role grant, campaign persistence, rating endpoint or publication. Legacy synthetic ratings unchanged. See [integration notes](TEACHER_WORKFLOW_INTEGRATION.md). Recovery parent `8793816a` requires its own gates before advancing the staged successor.
+
+## Ambiguous legacy primary recovery — December 13
+
+- Selectively reconcile #469 754f500e (35 commits behind main) into the current #506 student workflow; do not merge its older queue wholesale. Preserve the successor's partial eligibility-report and quick-copy state.
+- The queue must not invent a primary code or group. Known ambiguous-course marks are invalidated, unrelated unresolved marks remain preserved, and explicit eligible repair keeps displaced groups as ordered fallbacks. Weekly review shows all saved groups and warns when the primary is unresolved.
+- Current candidate requires all five exact-head gates and human review. Keep #469 open until its unique work is confirmed in the successor. See [integration notes](PRIMARY_SAFETY_INTEGRATION.md).

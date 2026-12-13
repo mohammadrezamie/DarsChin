@@ -26,13 +26,14 @@ interface Props {
   profile: StudentAcademicProfile | null;
   curriculumId: string | null;
   onEditPriorities: () => void;
+  onResolvePrimary?: (courseId:string, keyboard:boolean) => void;
   onReorderCourses: (orderedCourseIds: string[]) => void | boolean | Promise<void | boolean>;
 }
 
 const queueCopyMessage: Record<ReturnType<typeof registrationQueueCopyState>, string> = {
   saving: 'تا پایان ذخیرهٔ برنامه، کپی سریع غیرفعال است.',
   empty: 'برای تشکیل صف، اول گروه درس‌ها را در برنامه مشخص کن.',
-  partial: 'صف هنوز کامل نیست؛ بعضی گروه‌های ذخیره‌شده بررسی نشده‌اند.',
+  partial: 'بعضی گروه‌های ذخیره‌شده نیازمند تعیین گروه اول یا بررسی دوباره هستند؛ فقط گروه‌های روشن برای کپی فعال‌اند.',
   sorting: 'برای کپی سریع، ابتدا چیدمان را تمام کن.',
   checking: 'در حال بررسی امکان کپی سریع…',
   marked: 'همهٔ گروه‌های این صف در همین مرورگر علامت خورده‌اند؛ ثبت را در معیار بررسی کن.',
@@ -43,7 +44,7 @@ const queueCopyMessage: Record<ReturnType<typeof registrationQueueCopyState>, st
 };
 
 export const RegistrationLaunchpad: React.FC<Props> = ({
-  evaluations,selectedOfferingIds,coursePriorities,offeringPriorities = {},chosenCourseIds,planBusy = false,analysisRefreshing = false,onRefreshAnalysis,onSelectPrimaryOffering,profile,curriculumId,onEditPriorities,onReorderCourses,
+  evaluations,selectedOfferingIds,coursePriorities,offeringPriorities = {},chosenCourseIds,planBusy = false,analysisRefreshing = false,onRefreshAnalysis,onSelectPrimaryOffering,profile,curriculumId,onEditPriorities,onResolvePrimary,onReorderCourses,
 }) => {
   const [rules,setRules]=useState<AcademicRule[]>([]);
   const [passed,setPassed]=useState<StudentPassedCourse[]>([]);
@@ -160,7 +161,8 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   const next=rulesReady&&progressReady?queue.steps.find(s=>s.ready&&!completedCourses.has(s.courseId)&&s.copyCode&&!s.dependencyCourseIds.some(id=>!completedCourses.has(id))):undefined;
   const quickCopyState=registrationQueueCopyState({
     total:queue.steps.length,marked:completedCourses.size,unverifiedCount:unverifiedOfferingIds.size,
-    refreshing:analysisRefreshing,saving:planBusy,sorting:sortMode,
+    ambiguousCount:queue.steps.filter(step=>step.ambiguousPrimary).length,
+    refreshing:analysisRefreshing,saving:planBusy,
     checking:loading||!progressReady,rulesReady,next,
   });
   useLayoutEffect(()=>()=>{copyRequest.current++;},[academicContextKey,queue,rulesReady,sortMode,planBusy,next?.offeringId]);
@@ -174,7 +176,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
     if(isCurrent())setCopyState(ok?`کد «${courseName}» کپی شد.`:`کپی خودکار ممکن نیست؛ کد ${value} را انتخاب و دستی کپی کن.`);
   };
   const toggleDone=(step:RegistrationStep)=>{
-    if(!progressReady||planBusy)return;
+    if(!progressReady||planBusy||step.ambiguousPrimary)return;
     const token=registrationProgressToken(step);
     setDoneTokens(prev=>prev.includes(token)?prev.filter(x=>x!==token):[...prev,token]);
   };
@@ -252,7 +254,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
     </p>}
     <ol id="registration-queue-list" tabIndex={-1} className="space-y-1.5" aria-label="ترتیب ثبت دروس">
       {displayedSteps.map((step,index)=>{
-        const done=activeDoneTokens.includes(registrationProgressToken(step));
+        const done=!step.ambiguousPrimary&&activeDoneTokens.includes(registrationProgressToken(step));
         const offering=evaluations.find(o=>o.offeringId===step.offeringId);
         const locked=step.dependencyCourseIds.some(id=>!completedCourses.has(id));
         const time=[offering?.dayOfWeek,offering?.startTime&&offering?.endTime?`${offering.startTime}–${offering.endTime}`:''].filter(Boolean).join(' · ');
@@ -276,7 +278,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
               className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-full dc-primary-action px-2 text-xs font-bold disabled:opacity-45">
               <ClipboardCopy className="h-4 w-4"/><span className="hidden sm:inline">کپی</span>
             </button>
-            <button type="button" onClick={()=>toggleDone(step)} disabled={!progressReady||(!done&&locked)||planBusy} aria-pressed={done}
+            <button type="button" onClick={()=>toggleDone(step)} disabled={!progressReady||(!done&&locked)||planBusy||step.ambiguousPrimary} aria-pressed={done}
               aria-label={done?`لغو علامت ثبت ${step.courseName} گروه ${step.groupCode}`:`علامت ثبت ${step.courseName} گروه ${step.groupCode}`}
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-40 ${done?'border-emerald-500 bg-emerald-100 text-emerald-800 dark:bg-emerald-900':'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>
               {done?<CheckCheck className="h-4 w-4"/>:<Check className="h-4 w-4"/>}
@@ -284,7 +286,13 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
             </>}
           </div>
           </div>
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 px-3 pb-1.5 text-[11px] leading-5">
+          {step.ambiguousPrimary?<div role="status" data-ambiguous-primary className="space-y-2 px-3 pb-3 text-xs leading-6 text-amber-950 dark:text-amber-100">
+            <p>چند گروه برای این درس ذخیره شده است؛ کد یا گروه اول تا زمان انتخاب صریح نمایش داده نمی‌شود.</p>
+            {step.dependencyNames.length>0&&<p>ابتدا همنیاز: \${step.dependencyNames.join('، ')}</p>}
+            {step.warnings.filter(warning=>!warning.includes('بیش از یک گروه')).map((warning,index)=><p key={index}>{warning}</p>)}
+            {onResolvePrimary&&<button type="button" disabled={planBusy} className="min-h-11 rounded-xl border border-amber-400 px-3 font-bold underline"
+              onClick={event=>onResolvePrimary(step.courseId,event.detail===0)}>مشخص‌کردن گروه اول</button>}
+          </div>:<>          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 px-3 pb-1.5 text-[11px] leading-5">
             <span className="min-w-0 break-words text-slate-500 [overflow-wrap:anywhere] dark:text-slate-300">
               {offering?.instructor||'استاد نامشخص'} · {time||'ساعت نامشخص'} · گروه {step.groupCode||'؟'}
             </span>
@@ -318,7 +326,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
                       className="min-h-10 rounded-lg border border-amber-400 bg-white px-2.5 font-extrabold text-teal-900 disabled:opacity-45 dark:bg-slate-900 dark:text-teal-200">
                       تبدیل به استاد اول
                     </button>}
-                  </li>;
+                  </>}</li>;
                 })}
               </ol>
             </details>;

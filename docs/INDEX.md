@@ -182,3 +182,5 @@ No changes to academic eligibility rules without the owner's explicit confirmati
 - [Conditional forms and complete course and minimum-value editing in demand drafts](SMART_DEMAND_DRAFT_EDITOR_20261115_FA.md).
 - [Department-wide next-term teaching allocation and timetable planner](DEPARTMENT_OFFERING_PLANNER.md) — owner directive OWN-DEPARTMENT-OFFERINGS-20261209, issue #418; requested, not implemented.
 - [Product-wide UX and design-system roadmap](PRODUCT_UX_DESIGN_SYSTEM_ROADMAP.md) — OWN-PRODUCT-UX-20261209, #423; requested, parallel v1 track.
+
+- [Ambiguous legacy group recovery and safe manual registration queue](REGISTRATION_PRIMARY_SAFETY.md) — implementation and student-facing behavior; see [selective integration evidence](maintenance/PRIMARY_SAFETY_INTEGRATION.md).

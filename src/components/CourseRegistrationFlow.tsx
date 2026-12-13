@@ -1,11 +1,11 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {createTeacherChoiceReviewer,filterTeacherChoices,type TeacherChoiceFilter} from '../domain/teacher-choice-review';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, ChevronDown, Search, CalendarDays, Clock, Sparkles, Zap } from 'lucide-react';
 import type { CourseEligibilityResult, CourseRecommendation, StudentAcademicProfile } from '../types';
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
 import { RegistrationLaunchpad } from './RegistrationLaunchpad';
 import { SmartScheduleBuilder } from './SmartScheduleBuilder';
-import { canPrioritizeOffering, currentPrimaryCoverage, orderedChosenCourses } from '../domain/student-flow-stage';
+import { canPrioritizeOffering, currentPrimaryCoverage, orderedChosenCourses, selectedGroupsByCourse } from '../domain/student-flow-stage';
 
 interface Props {
   stage: 'courses' | 'preferences';
@@ -53,6 +53,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
 }) => {
   const [savingSelection, setSavingSelection] = useState(false);
   const [expandedCourseId, setExpandedCourseId] = useState<string | null>(null);
+  const [focusCourseAfterStage,setFocusCourseAfterStage]=useState<string|null>(null);
   const [searchByCourse,setSearchByCourse]=useState<Record<string,{query:string;filter:TeacherChoiceFilter}>>({});
   const setSearchState=({courseId,query,filter}:{courseId:string;query:string;filter:TeacherChoiceFilter})=>setSearchByCourse(old=>({...old,[courseId]:{query,filter}}));
   const reviewTeacher=useMemo(()=>createTeacherChoiceReviewer(selectedOfferingIds,evaluations),[selectedOfferingIds,evaluations]);
@@ -68,14 +69,25 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
     setExpandedCourseId(courseId);
     header.focus();
   }
+  useEffect(()=>{
+    if(!focusCourseAfterStage||stage!=='preferences'||preferenceView==='queue')return;
+    const header=courseHeaders.current.get(focusCourseAfterStage);
+    if(!header)return;
+    header.scrollIntoView({block:'nearest',behavior:'instant'});
+    header.focus({preventScroll:true});
+    setFocusCourseAfterStage(null);
+  },[focusCourseAfterStage,stage,preferenceView]);
+  const savedGroups=useMemo(()=>selectedGroupsByCourse(selectedOfferingIds,evaluations),[selectedOfferingIds,evaluations]);
   const courseGroups = useMemo(()=>orderedChosenCourses(wishlistCourseIds, coursePriorities).map(courseId => {
     const offerings = evaluations.filter(item => item.courseId === courseId);
-    const primary = offerings.find(item => selectedOfferingIds.includes(item.offeringId)) || null;
+    const groups=savedGroups.get(courseId)??[];
+    const primary=groups.length===1?groups[0]:null;
+    const ambiguous=groups.length>1;
     const availableIds = new Set(offerings.map(item => item.offeringId));
-    const alternativeIds = [...new Set(offeringPriorities[courseId] || [])]
+    const alternativeIds = ambiguous ? [] : [...new Set(offeringPriorities[courseId] || [])]
       .filter(id => id !== primary?.offeringId && availableIds.has(id));
-    return { courseId, offerings, primary, alternativeIds };
-  }),[wishlistCourseIds,coursePriorities,evaluations,selectedOfferingIds,offeringPriorities]);
+    return { courseId, offerings, primary, alternativeIds, ambiguous };
+  }),[wishlistCourseIds,coursePriorities,evaluations,savedGroups,offeringPriorities]);
   const unlisted = evaluations.filter(item => selectedOfferingIds.includes(item.offeringId) &&
     !wishlistCourseIds.includes(item.courseId));
   // Prefer a course the student can act on now, while preserving the saved
@@ -153,7 +165,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         گروه‌هایی از برنامهٔ قبلی خارج از درس‌های منتخب جدید وجود دارد. برای جلوگیری از حذف ناخواسته، باقی مانده‌اند؛ قبل از ثبت آن‌ها را بررسی کن.
       </p>}
       <div className="space-y-3" aria-label="استادهای اولویت‌دار">
-        {courseGroups.map(({ courseId, offerings, primary, alternativeIds }, index) => {
+        {courseGroups.map(({ courseId, offerings, primary, alternativeIds, ambiguous }, index) => {
           const ordered = [
             ...(primary ? [primary] : []),
             ...alternativeIds.map(id => offerings.find(item => item.offeringId === id))
@@ -182,11 +194,12 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
               </div>
               <span className="flex items-center gap-2">
                 {primary && canPrioritizeOffering(primary) ? <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300"><CheckCircle2 size={15} className="ml-1 inline"/>{primary.instructor || 'استاد اول مشخص است'}</span>
-                  : <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200">{primary ? 'استاد اول قبلی فعلاً مجاز نیست؛ جایگزین انتخاب کن' : 'استاد اول مشخص نیست'}</span>}
+                  : <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200">{ambiguous ? 'چند گروه ذخیره شده؛ گروه اول را مشخص کن' : primary ? 'استاد اول قبلی فعلاً مجاز نیست؛ جایگزین انتخاب کن' : 'استاد اول مشخص نیست'}</span>}
                 <ChevronDown aria-hidden="true" className={'h-4 w-4 text-slate-500 transition-transform ' + (expanded ? 'rotate-180' : '')}/>
               </span>
             </button>
             <div id={'course-teachers-' + courseId} hidden={!expanded} className="space-y-3 border-t border-slate-100 p-3 dark:border-slate-700 sm:p-4">
+              {ambiguous&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">چند گروه برای این درس ذخیره شده است؛ هیچ‌کدام استاد اول فرض نمی‌شوند. یکی از گروه‌های مجاز را صریحاً انتخاب کن.</p>}
               {expanded&&offerings.length>0&&<div className="space-y-2">
                 <label className="block space-y-1 text-xs font-bold"><span>جست‌وجوی استاد یا شماره گروه</span><span className="dc-course-search flex min-h-11 items-center gap-2 rounded-xl border px-3"><Search size={16} aria-hidden="true"/><input type="search" aria-label="جست‌وجوی استاد یا شماره گروه" placeholder="نام استاد، گروه یا روز کلاس" value={query} onChange={event=>setSearchState({courseId,query:event.target.value,filter})} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></span></label>
                 <div role="group" aria-label="فیلتر گروه‌های استاد" className="flex flex-wrap gap-2">{([{id:'all',label:'همه گروه‌ها'},{id:'eligible',label:'گروه‌های مجاز'},{id:'review',label:'نیازمند بررسی'}] as const).map(option=><button type="button" key={option.id} aria-pressed={filter===option.id} onClick={()=>setSearchState({courseId,query,filter:option.id})} className="dc-teacher-filter min-h-11 rounded-xl border px-3 text-xs font-bold">{option.label}</button>)}</div>
@@ -194,11 +207,12 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
               </div>}
               {expanded && visibleChoices.map(({item,review}) => {
                 const isPrimary = item.offeringId === primary?.offeringId;
+                const isAmbiguousSaved=ambiguous&&selectedOfferingIds.includes(item.offeringId);
                 const altRank = alternativeIds.indexOf(item.offeringId);
                 const isAlt = altRank >= 0;
                 const rank = isPrimary ? 1 : isAlt ? altRank + 2 : null;
                 return <div key={item.offeringId}
-                  data-teacher-offering={item.offeringId} data-choice-state={isPrimary?'primary':isAlt?'alternative':'candidate'} className={'dc-flow-choice dc-teacher-card grid min-w-0 gap-3 rounded-2xl p-3 sm:p-4 ' +
+                  data-teacher-offering={item.offeringId} data-choice-state={isPrimary?'primary':isAlt?'alternative':isAmbiguousSaved?'saved-ambiguous':'candidate'} className={'dc-flow-choice dc-teacher-card grid min-w-0 gap-3 rounded-2xl p-3 sm:p-4 ' +
                     (isPrimary ? 'dc-flow-primary' : isAlt ? 'dc-flow-alternative' : '')}>
                   <div className="flex min-w-0 flex-1 items-start gap-2">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-[11px] font-black text-indigo-700 dark:bg-slate-800 dark:text-indigo-200">
@@ -208,6 +222,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
                       <p className="break-words text-sm font-extrabold leading-7 text-slate-900 dark:text-white">
                         {item.instructor || 'استاد نامشخص'} · گروه <bdi>{item.groupCode || '؟'}</bdi>
                       </p>
+                      {isAmbiguousSaved&&<p className="text-xs font-bold text-amber-900 dark:text-amber-200">گروه ذخیره‌شده؛ اولویت اول تأیید نشده</p>}
                       <div className="mt-1 flex flex-wrap gap-1.5 text-xs leading-6">
                        <span className="dc-teacher-fact inline-flex flex-wrap items-center gap-1.5 rounded-lg px-2 py-1"><Clock size={15} aria-hidden="true"/> {item.dayOfWeek || 'روز نامشخص'} · <bdi dir="ltr">{item.startTime || '--'}–{item.endTime || '--'}</bdi></span>
                        <span className="dc-teacher-fact inline-flex flex-wrap items-center gap-1.5 rounded-lg px-2 py-1"><CalendarDays size={15} aria-hidden="true"/> امتحان: <bdi>{item.examDate || 'اعلام نشده'}</bdi></span>
@@ -267,6 +282,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
         analysisRefreshing={analysisRefreshing} onRefreshAnalysis={onRefreshAnalysis}
         onSelectPrimaryOffering={onPrimary}
         curriculumId={curriculumId} onEditPriorities={() => onStage('courses')}
+        onResolvePrimary={(courseId,keyboard)=>{setExpandedCourseId(courseId);if(keyboard)setFocusCourseAfterStage(courseId);onStage('preferences',keyboard);}}
         onReorderCourses={onReorderCourses} />
       </>}
     </div>}
