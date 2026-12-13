@@ -145,3 +145,17 @@ it('uses distinct counts and accessible status controls for blocked, passed and 
   expect(html).toMatch(/aria-pressed="false"[^>]*>نیازمند بررسی \(2\)/);
   expect(html).toMatch(/aria-pressed="false"[^>]*>قبلاً پاس‌شده \(1\)/);
 });
+
+it('exposes labelled catalogue filters and accurately names expanded and selected groups', () => {
+  const first = sample('first');
+  const second = {...first, offeringId:'second-group', groupCode:'02'};
+  const html = renderToStaticMarkup(<OfferingsList evaluations={[first, second]} selectedOfferingIds={[first.offeringId, second.offeringId]}
+    onToggleScheduleOffering={()=>{}} onOpenProfileModal={()=>{}} />);
+  expect(html).toContain('جست‌وجوی درس و استاد');
+  expect(html).toContain('نوع درس');
+  expect(html).toContain('aria-expanded="true"');
+  expect(html).toContain('aria-label="گروه‌های درس first"');
+  expect(html.match(/در برنامهٔ انتخاب‌شده/g)).toHaveLength(2);
+  expect(html).not.toContain('انتخاب اول (فعال در برنامه)');
+  expect(html).toContain('data-offerings-count');
+});

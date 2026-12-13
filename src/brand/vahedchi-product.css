@@ -143,3 +143,17 @@ html[data-design-system=vahedchi] .vh-recommendation-action{font-size:.875rem;ma
 html[data-design-system=vahedchi] .vh-recommendation-action[aria-pressed=false]{background:var(--vh-accent);color:var(--vh-on-accent)}
 @media(max-width:639px){html[data-design-system=vahedchi] .vh-recommendation-actions{border-block-start:1px solid var(--vh-border);padding-block-start:.875rem}html[data-design-system=vahedchi] .vh-recommendation-action{flex:1 1 9rem}}
 @media(prefers-reduced-motion:reduce){html[data-design-system=vahedchi] .vh-recommendation-row{transition:none}}
+
+/* Course catalogue: course headers, group details and action states. */
+html[data-design-system=vahedchi] .vh-offerings{min-width:0}
+html[data-design-system=vahedchi] .vh-offerings-tools,html[data-design-system=vahedchi] .vh-offering-course{background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:var(--vh-radius);box-shadow:none;color:var(--vh-ink)}
+html[data-design-system=vahedchi] .vh-offering-course[data-course-selected=true]{border-color:var(--vh-accent);box-shadow:none}
+html[data-design-system=vahedchi] .vh-offering-heading{background:var(--vh-paper);border-color:var(--vh-border);overflow-wrap:anywhere}
+html[data-design-system=vahedchi] .vh-offering-heading h4{font-size:1.05rem;line-height:1.7}
+html[data-design-system=vahedchi] .vh-offering-expand{color:var(--vh-accent);border-color:var(--vh-border);background:var(--vh-paper)}
+html[data-design-system=vahedchi] .vh-offering-groups{background:var(--vh-canvas);padding:clamp(.65rem,2vw,1.25rem)}
+html[data-design-system=vahedchi] .vh-offering-group{background:var(--vh-paper);border-color:var(--vh-border);border-radius:12px;box-shadow:none;overflow-wrap:anywhere;opacity:1}
+html[data-design-system=vahedchi] .vh-offering-group[data-group-selected=true]{background:var(--vh-accent-soft);border-color:var(--vh-accent)}
+html[data-design-system=vahedchi] .vh-offering-actions button{white-space:normal;max-width:100%;font-size:.875rem}
+@media(max-width:639px){html[data-design-system=vahedchi] .vh-offering-actions{align-self:stretch;border-block-start:1px solid var(--vh-border);padding-block-start:.65rem}html[data-design-system=vahedchi] .vh-offering-actions button{flex:1}}
+@media(prefers-reduced-motion:reduce){html[data-design-system=vahedchi] :is(.vh-offering-course,.vh-offering-group){transition:none}}
