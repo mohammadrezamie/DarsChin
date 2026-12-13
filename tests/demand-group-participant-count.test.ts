@@ -101,3 +101,26 @@ describe('opt-in private question details',()=>{
     }
   });
 });
+
+describe('private roster sort order',()=>{
+ const form={...first,courseIds:['course-a','extra']};
+ const a={...response('1','a',form),courseIds:['course-a','course-a','outside'],updatedAt:'2026-01-03T00:00:00Z'};
+ const b={...response('2','b',form),courseIds:['course-a','extra'],updatedAt:'2026-01-02T00:00:00Z'};
+ const c={...response('3','c',second),updatedAt:'2026-01-04T00:00:00Z'};
+ it('sorts by unique permitted course count before pagination in single and grouped reports',()=>{
+  expect(demandParticipants(form,[a,b],catalog,{page:1,sort:'courses-desc'}).rows.map(r=>r.studentNumber)).toEqual(['synthetic-b','synthetic-a']);
+  expect(demandGroupParticipants([form,second],[a,b,c],catalog,{page:1,sort:'courses-desc'},true).rows.map(r=>r.studentNumber)).toEqual(['synthetic-b','synthetic-a','synthetic-c']);
+ });
+ it('sorts by actual timestamp, retaining stable name and identity tie-breakers',()=>{
+  const sameInstant={...c,updatedAt:'2026-01-03T01:00:00+01:00'};
+  expect(demandGroupParticipants([form,second],[sameInstant,b,a],catalog,{page:1,sort:'recent'}).rows.map(r=>r.studentNumber)).toEqual(['synthetic-a','synthetic-c','synthetic-b']);
+ });
+ it('maintains order across pages and full export with identical names',()=>{
+  const all=Array.from({length:27},(_,i)=>({...response('sort-'+i,'sort-'+i,form),snapshot:{...a.snapshot,studentName:'Identical'},studentNumber:String(i).padStart(3,'0'),courseIds:i===26?['course-a','extra']:[]}));
+  const filter={page:1,sort:'courses-desc' as const};
+  const firstPage=demandParticipants(form,all,catalog,filter).rows;
+  const secondPage=demandParticipants(form,all,catalog,{...filter,page:2}).rows;
+  expect(firstPage[0].studentNumber).toBe('026');
+  expect([...firstPage,...secondPage]).toEqual(demandParticipants(form,all,catalog,filter,true).rows);
+ });
+});
