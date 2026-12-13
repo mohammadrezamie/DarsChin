@@ -76,7 +76,9 @@ describe('mandatory agent learning library', () => {
     expect(workflow.match(/if: github.event_name == 'pull_request'/g)).toHaveLength(2);
     expect(workflow).toContain('pull_request:');
     expect(workflow).toContain('pull-requests: read');
-    expect(workflow).toContain('contents: none');
+    expect(workflow).toContain('permissions: {}');
+    expect(workflow).not.toContain('contents: read');
+    expect(workflow).not.toContain('contents: write');
     expect(workflow).not.toContain('actions/checkout');
     expect(workflow).toContain('GH_TOKEN');
   });
