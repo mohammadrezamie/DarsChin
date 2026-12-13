@@ -13,6 +13,42 @@ export const requiredWorkflows=Object.freeze({
   'relational-research':'.github/workflows/relational-engine-research.yml',
   'agent-study':'.github/workflows/agent-study-evidence.yml',
 });
+// Required matrix jobs and substantive steps, checked against the reviewed workflow
+// sources. A skipped job or step cannot be accepted just because the run is green.
+const researchSteps=Object.freeze([
+  'Verify Node runtime for isolated persistence probes',
+  'Verify exact-checkout durable JSON and SQLite baseline',
+  'Verify offline migration preflight and private output boundary',
+  'Verify SQLite atomic writes and crash recovery',
+  'Install research-only driver',
+  'Verify identical workloads and report latency',
+  'Verify durable plan receipts, replay, and atomic rollback',
+  'Rehearse plan migration and verify rollback boundaries',
+  'Verify PostgreSQL row-level authorization using real restricted logins',
+  'Verify restricted transactional writes and session revocation',
+  'Install isolated Node PostgreSQL research driver',
+  'Verify actual TypeScript repository against PostgreSQL',
+  'Rehearse whole-snapshot transfer and verified baseline recovery',
+  'Rehearse domain-specific PostgreSQL projection and constraint parity',
+  'Verify scoped SQL academic read model and measure unrelated catalogue load',
+  'Verify scoped SQL demand reports, aggregate parity and unrelated response load',
+  'Verify transactional SQL demand submission, concurrent conflict and rollback',
+  'Verify atomic SQL group creation and whole-group publication',
+  'Compare concurrent transactions and verify every audit record',
+]);
+const browserJobs=(prefix,task)=>Object.fromEntries(['desktop','mobile'].map(viewport=>[
+  prefix+' / Chromium / '+viewport,['Checkout reviewed source','Install Bun','Build locked production bundle','Configure the hosted Ubuntu archive','Install isolated pinned browser tooling',task,'Upload non-sensitive check summary only']
+]));
+const previewSteps=['Checkout synthetic preview source','Install Bun','Install locked application dependencies','Build the static Pages preview without deployment','Configure the hosted Ubuntu archive','Install isolated pinned browser tooling','Run real browser smoke and responsive checks','Preserve synthetic screenshots and diagnostics'];
+const jobContract={
+  quality:{'Typecheck / Tests / Build':['Checkout main commit','Install Bun','Verify isolated synthetic test database and production bundle','Exercise bundled API lifecycle in isolated production mode','Report verified commit']},
+  'auth-browser':browserJobs('Authentication','Exercise actual login and CAPTCHA on disposable backend'),
+  'multi-user-demand':browserJobs('Demand','Exercise real scoped demand and historical access on disposable backend'),
+  'preview-browser':Object.fromEntries(['chromium / desktop','chromium / mobile','firefox / desktop','webkit / mobile'].map(entry=>['Browser preview / '+entry,previewSteps])),
+  'relational-research':{compare:researchSteps},
+  'agent-study':{'study-declaration':['Validate baseline declarations without token, checkout, or contributor code'],'relevant-skill-audit':['Match declared skills to changed-file categories without checking out or executing PR code']},
+};
+export const requiredJobs=Object.freeze(Object.fromEntries(Object.entries(jobContract).map(([id,jobs])=>[id,Object.freeze(Object.fromEntries(Object.entries(jobs).map(([name,steps])=>[name,Object.freeze([...steps])])))])));
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 const validSha=s=>typeof s==='string'&&SHA.test(s);
@@ -62,6 +98,37 @@ export function evaluateRunList(input,pr,list,now=Date.now()){
   });
   return {repository:REPO,...expected,checks,allRequiredRunsPassed:checks.every(row=>row.status==='pass'),humanReviewVerified:false,branchProtectionVerified:false,liveReadinessVerified:false,authorizationGranted:false};
 }
+export function evaluateJobList(input,check,list,now=Date.now()){
+  const expected=normalize(input);
+  if(!obj(check)||!Object.hasOwn(requiredJobs,check.id)||check.status!=='pass'||!positive(check.runId)||!positive(check.runAttempt)||!Number.isFinite(now))throw Error('INVALID_EXPECTED_JOB_REVISION');
+  const contract=requiredJobs[check.id];
+  if(!obj(list)||!Array.isArray(list.jobs)||!Number.isSafeInteger(list.total_count)||list.total_count!==list.jobs.length||list.total_count<0||list.total_count>100)throw Error('INCOMPLETE_JOB_LIST');
+  const ids=new Set(),names=new Map();
+  for(const job of list.jobs){
+    if(!obj(job)||!positive(job.id)||ids.has(job.id)||typeof job.name!=='string'||names.has(job.name)||job.run_id!==check.runId||job.head_sha!==expected.head||!positive(job.run_attempt)||job.run_attempt>check.runAttempt)throw Error('INVALID_JOB_LIST');
+    ids.add(job.id);names.set(job.name,job);
+  }
+  const jobs=Object.entries(contract).map(([name,steps])=>{
+    const job=names.get(name);
+    if(!job)return {name,status:'missing'};
+    const row={name,jobId:job.id,runAttempt:job.run_attempt};
+    if(job.status!=='completed')return {...row,status:'pending'};
+    if(job.conclusion!=='success')return {...row,status:'not-success'};
+    const started=timestamp(job.started_at),finished=timestamp(job.completed_at);
+    if(!Number.isFinite(started)||!Number.isFinite(finished)||finished<started||finished>now||now-finished>7*DAY)return {...row,status:'invalid-or-stale-timestamp'};
+    if(!Array.isArray(job.steps)||job.steps.length>100)return {...row,status:'invalid-step-list'};
+    const byName=new Map(),numbers=new Set();
+    for(const step of job.steps){
+      if(!obj(step)||typeof step.name!=='string'||!positive(step.number)||numbers.has(step.number)||byName.has(step.name))return {...row,status:'invalid-step-list'};
+      numbers.add(step.number);byName.set(step.name,step);
+    }
+    const incomplete=steps.filter(step=>byName.get(step)?.status!=='completed'||byName.get(step)?.conclusion!=='success');
+    if(incomplete.length)return {...row,status:'required-step-not-success',incompleteSteps:incomplete};
+    return {...row,status:'pass',observedAt:new Date(finished).toISOString()};
+  });
+  const unexpectedJobCount=list.jobs.filter(job=>!Object.hasOwn(contract,job.name)).length;
+  return {id:check.id,jobs,unexpectedJobCount,allRequiredJobsPassed:unexpectedJobCount===0&&jobs.every(job=>job.status==='pass')};
+}
 async function readJson(response){
   if(response.redirected||response.status!==200||(response.headers.get('content-type')||'').split(';',1)[0].trim().toLowerCase()!=='application/json'){
     await response.body?.cancel().catch(()=>{});
@@ -98,17 +165,33 @@ export async function inspectReleaseCI(input,fetcher=globalThis.fetch,now=Date.n
   const prPath='/pulls/'+expected.pr;
   const first=await get(prPath);
   if(!matchesPullRequest(first,expected))throw Error('PR_REVISION_MISMATCH');
-  const list=await get('/actions/runs?event=pull_request&head_sha='+expected.head+'&per_page=100');
+  const runPath='/actions/runs?event=pull_request&head_sha='+expected.head+'&per_page=100';
+  const list=await get(runPath);
   const result=evaluateRunList(expected,first,list,now);
+  const jobChecks=[];
+  // Query only green runs. Latest filter must return all required jobs, including
+  // any retained successful jobs of an earlier attempt of this same run.
+  for(const check of result.checks){
+    if(check.status!=='pass'){
+      jobChecks.push({id:check.id,jobs:[],unexpectedJobCount:0,allRequiredJobsPassed:false,reason:'workflow-not-passed'});
+      continue;
+    }
+    const jobs=await get('/actions/runs/'+check.runId+'/jobs?filter=latest&per_page=100');
+    jobChecks.push(evaluateJobList(expected,check,jobs,now));
+  }
+  // A run can be retried or superseded during the job reads without changing the PR SHA.
+  const finalRuns=evaluateRunList(expected,first,await get(runPath),now);
+  if(JSON.stringify(finalRuns.checks)!==JSON.stringify(result.checks))throw Error('CI_CHANGED_DURING_OBSERVATION');
   const last=await get(prPath);
   if(!matchesPullRequest(last,expected)||last.head.ref!==first.head.ref)throw Error('PR_CHANGED_DURING_OBSERVATION');
-  return result;
+  const allRequiredJobsPassed=jobChecks.every(row=>row.allRequiredJobsPassed);
+  return {...result,jobChecks,allRequiredJobsPassed,ciEvidencePassed:result.allRequiredRunsPassed&&allRequiredJobsPassed,mergeTreeVerified:false,artifactContentVerified:false};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   try{
     const result=await inspectReleaseCI(parseArgs(process.argv.slice(2)));
     console.log(JSON.stringify(result,null,2));
-    if(!result.allRequiredRunsPassed)process.exitCode=1;
+    if(!result.ciEvidencePassed)process.exitCode=1;
   }catch{
     console.error('CI inspection unavailable or invalid; expected --pr <number> --head <full-sha> --base <full-sha>. No release authorization.');
     process.exitCode=2;

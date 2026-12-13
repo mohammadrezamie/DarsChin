@@ -25,6 +25,22 @@ describe('release evidence inventory is separate from authorization',()=>{
     expect(evaluateEvidence(doc,SHA,'staging',now).blockers.map((r:Row)=>r.id)).toEqual(ids.slice(0,2));
     expect(evaluateEvidence(doc,SHA,'promotion',now).blockers.map((r:Row)=>r.id)).toEqual(ids);
   });
+  it('requires separate exact integration review and independent staging and production layout evidence',()=>{
+    const doc=pass();
+    const ids=['exact-integration-review','staging-filesystem-layout','production-systemd-stability','production-filesystem-layout','production-public-origin'];
+    doc.checks=doc.checks.filter((r:Row)=>!ids.includes(r.id));
+    expect(evaluateEvidence(doc,SHA,'staging',now).blockers.map((r:Row)=>r.id)).toEqual(ids.slice(0,1));
+    expect(evaluateEvidence(doc,SHA,'promotion',now).blockers.map((r:Row)=>r.id)).toEqual(ids.slice(0,2));
+    expect(evaluateEvidence(doc,SHA,'announcement',now).blockers.map((r:Row)=>r.id)).toEqual(ids);
+  });
+  it('does not accept stale or staging-only evidence for production layout and HTTPS',()=>{
+    const doc=pass();
+    const row=doc.checks.find((r:Row)=>r.id==='production-filesystem-layout');
+    row.observedAt='2026-12-11T00:00:00.000Z';
+    expect(evaluateEvidence(doc,SHA,'announcement',now).blockers).toContainEqual({id:'production-filesystem-layout',environment:'production',status:'stale'});
+    row.environment='staging';
+    expect(()=>evaluateEvidence(doc,SHA,'announcement',now)).toThrow();
+  });
   it('never equates a complete declared inventory with independent verification or approval',()=>{
     const r=evaluateEvidence(pass(),SHA,'announcement',now);
     expect(r.inventoryComplete).toBe(true);expect(r.verifiedExternally).toBe(false);expect(r.authorizationGranted).toBe(false);
