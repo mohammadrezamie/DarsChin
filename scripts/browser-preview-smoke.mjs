@@ -1041,6 +1041,7 @@ try{
     const registrationPage=await ambiguousContext.newPage();
     registrationPage.on('pageerror',error=>report.pageErrors.push(error.message));
     await verifyAmbiguousRegistration(registrationPage,base);
+    await registrationPage.screenshot({path:path.join(artifacts,'ambiguous-primary-repair-'+engine+'-'+viewportName+'.png'),fullPage:true,animations:'disabled'});
     report.checks.push('Ambiguous legacy groups stay unmarked and uncopiable until an explicit, persisted, keyboard-accessible primary repair');
   }finally{await ambiguousContext.close();}
   assert.deepEqual(report.pageErrors,[],'Uncaught browser errors');

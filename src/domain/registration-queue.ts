@@ -182,6 +182,7 @@ export function buildRegistrationQueue(input: {
     for (const id of remaining) warnings.get(id)?.push('چرخه در وابستگی همنیازها وجود دارد؛ ترتیب ایمن قابل محاسبه نیست.');
     ordered.push(...requested.filter(id => remaining.has(id))); // no silent loss
   }
+  const ambiguousCourses=new Set([...selected.entries()].filter(([,groups])=>groups.length>1).map(([id])=>id));
   const steps = ordered.map((id, index): RegistrationStep => {
     const groups=selected.get(id)!;
     const o=groups[0],ambiguous=groups.length>1;
@@ -189,6 +190,8 @@ export function buildRegistrationQueue(input: {
     const catalog = typeof o.courseCode === 'string' ? o.courseCode.trim() : '';
     const code = explicit || (catalog && catalog !== '---' ? catalog : '');
     const problems = [...(warnings.get(id) || [])];
+    const unresolvedPrimaryDependency=[...(dependencies.get(id)||[])].some(dep=>ambiguousCourses.has(dep));
+    if(unresolvedPrimaryDependency){unresolved.value=true;problems.push('گروه اول یکی از همنیازهای این درس مشخص نشده است.');}
     // A code is not permission to select an ineligible offering. Honor the
     // evaluated eligibility report rather than inventing academic exceptions.
     const blocked = !o.canSelect || !o.isEligible || o.overallStatus !== 'AVAILABLE';
@@ -222,7 +225,7 @@ export function buildRegistrationQueue(input: {
       dependencyCourseIds: [...(dependencies.get(id) || [])],
       warnings: [...new Set(problems)],
       // Only the unresolved cycle and courses that depend on it stay locked.
-      ready: !ambiguous && !remaining.has(id) && !blocked && !problems.some(text =>
+      ready: !ambiguous && !unresolvedPrimaryDependency && !remaining.has(id) && !blocked && !problems.some(text =>
         !text.startsWith('کد از کاتالوگ/تطبیق')),
     };
   });

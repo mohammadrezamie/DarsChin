@@ -224,6 +224,7 @@ it('never guesses a primary code or group for two distinct saved offerings, rega
     expect(pruneRegistrationTokens(result.steps,[stale])).toEqual([]);
     expect(result.steps.find(row=>row.courseId==='physics')?.ready).toBe(true);
     expect(result.steps.find(row=>row.courseId==='diff')?.dependencyCourseIds).toEqual(['math2']);
+    expect(result.steps.find(row=>row.courseId==='diff')?.ready).toBe(false);
   }
   expect(buildRegistrationQueue({...data,selectedOfferingIds:[a.offeringId,a.offeringId]}).steps[0].ready).toBe(true);
 });
