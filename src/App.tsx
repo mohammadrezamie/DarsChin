@@ -5,6 +5,7 @@ import React, { lazy, Suspense, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
+import { SessionRecoveryNotice } from './components/SessionRecoveryNotice';
 import { FirstLoginPassword } from './pages/auth/FirstLoginPassword';
 import { PasswordChangeModal } from './components/PasswordChangeModal';
 import { ExtensionModal } from './components/ExtensionModal';
@@ -33,12 +34,12 @@ const AdminDashboard = lazy(() => import('./components/AdminDashboard').then((mo
 const PreviewRouter = import.meta.env.VITE_STATIC_PREVIEW === 'true' ? HashRouter : BrowserRouter;
 
 const ProtectedRoute = ({ allowedRoles }: { allowedRoles?: string[] }) => {
-  const { user, isLoading,refreshUser,logout } = useAuth();
+  const { user, isLoading } = useAuth();
   const location = useLocation();
 
   if (isLoading) return <div className="min-h-screen flex items-center justify-center">درحال بارگذاری...</div>;
 
-  if(!user&&getStoredToken())return <section className="darschin-surface p-6 space-y-3" role="status"><p>ارتباط برای بررسی نشست برقرار نشد. حساب شما هنوز از مرورگر حذف نشده است.</p><button className="dc-primary-action min-h-11 rounded-xl px-4" onClick={()=>void refreshUser()}>تلاش مجدد</button><button className="dc-secondary-action min-h-11 rounded-xl px-4" onClick={()=>void logout()}>خروج</button></section>;
+  if(!user&&getStoredToken())return <SessionRecoveryNotice/>;
   if (!user) {
     // Preserve only a recognized student demand invitation, never a generic redirect.
     const demandSurveyId = location.pathname === '/dashboard' ? demandSurveyIdFromSearch(location.search) : null;

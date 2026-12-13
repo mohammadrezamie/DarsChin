@@ -1,12 +1,15 @@
 import React,{useState} from 'react';
 import {Navigate} from 'react-router-dom';
 import {useAuth} from '../../context/AuthContext';
+import {getStoredToken} from '../../utils/api';
+import {SessionRecoveryNotice} from '../../components/SessionRecoveryNotice';
 import {AuthPageFrame} from '../../components/AuthPageFrame';
 import {adminWorkspaceAccess} from '../../utils/admin-navigation';
 export function FirstLoginPassword(){
  const {user,isLoading,changePassword,logout}=useAuth();
  const [current,setCurrent]=useState(''),[next,setNext]=useState(''),[again,setAgain]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  if(isLoading)return <p role="status">در حال بررسی نشست…</p>;
+ if(!user&&getStoredToken())return <AuthPageFrame><SessionRecoveryNotice/></AuthPageFrame>;
  if(!user)return <Navigate to="/login" replace/>;
  if(!user.mustChangePassword)return <Navigate to={adminWorkspaceAccess(user).isAdmin?'/admin':'/dashboard'} replace/>;
  return <AuthPageFrame><form className="darschin-surface space-y-4 p-6 rounded-2xl" onSubmit={async e=>{
