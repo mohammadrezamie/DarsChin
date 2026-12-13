@@ -105,11 +105,13 @@ smsCenterRouter.post('/staff-invite',requireSuperAdmin,async(req:AuthenticatedRe
  if(!parsed.success||!smsReadiness().inviteReady)return res.status(409).json({success:false,error:'الگوی دعوت تأییدشده یا تنظیمات پیامک موجود نیست.'});
  const mobile=normalizeIranianMobile(parsed.data.mobile),user=db.users.find(u=>u.mobile===mobile&&u.staffTitle&&u.mustChangePassword&&!u.deactivatedAt);
  if(!user?.password||!bcrypt.compareSync(parsed.data.temporaryPassword,user.password))return res.status(400).json({success:false,error:'رمز موقت یا حساب معتبر نیست.'});
- if(db.auditLogs.some(x=>x.action==='SMS_STAFF_INVITE_RESERVED'&&x.entityId===user.id))return res.status(409).json({success:false,error:'ارسال این دعوت قبلاً رزرو شده است؛ بدون بررسی دوباره ارسال نکنید.'});
+ if(user.staffInviteReservedAt||(!user.staffCredentialIssuedAt&&db.auditLogs.some(x=>x.action==='SMS_STAFF_INVITE_RESERVED'&&x.entityId===user.id)))return res.status(409).json({success:false,error:'ارسال این دعوت قبلاً رزرو شده است؛ بدون بررسی دوباره ارسال نکنید.'});
  const text=(smsConfiguration().inviteTemplate||'').replace('{mobile}',mobile).replace('{password}',parsed.data.temporaryPassword);
  if(text.length>268)return res.status(400).json({success:false,error:'متن دعوت بیش از حد طولانی است.'});
+ const previousReservation=user.staffInviteReservedAt;
+ user.staffInviteReservedAt=new Date().toISOString();
  db.auditLogs.push({id:'sms-invite-'+crypto.randomUUID(),adminId:req.user!.id,action:'SMS_STAFF_INVITE_RESERVED',entityType:'SMS',entityId:user.id,details:'Invitation reserved; no credential stored.',createdAt:new Date().toISOString()});
- try{db.save();}catch{db.auditLogs.pop();return res.status(503).json({success:false,error:'رزرو دعوت ذخیره نشد.'});}
+ try{db.save();}catch{if(previousReservation===undefined)delete user.staffInviteReservedAt;else user.staffInviteReservedAt=previousReservation;db.auditLogs.pop();return res.status(503).json({success:false,error:'رزرو دعوت ذخیره نشد.'});}
  const providerAccountRevision=smsProviderAccountRevision();
  const result=await sendApprovedBatch([mobile],text);
  try{recordSmsDelivery({recipient:mobile,purpose:'staff_invite',provider:'niazpardaz',providerAccountRevision,...result});}catch{return res.status(503).json({success:false,error:'نتیجه ثبت نشد؛ ارسال را تکرار نکنید.'});}

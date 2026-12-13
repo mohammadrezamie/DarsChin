@@ -5,12 +5,13 @@ import bcrypt from 'bcryptjs';
 import {db} from '../server/db/database';
 import {authRouter} from '../server/routes/auth';
 import {otpRouter} from '../server/routes/otp';
+import {adminManagementRouter} from '../server/routes/admin-management';
 import {smsCenterRouter} from '../server/routes/sms-center';
 import {generateToken} from '../server/middleware/auth';
 import {sealSmsKey,openSmsKey} from '../server/sms/secret';
 import {sendApprovedBatch,smsReadiness,validateSmsTemplate,sendOtpSms,publicSmsHistory,reconcileIndividualDelivery} from '../server/sms/service';
 import type {User} from '../src/types';
-const app=express();app.use(express.json());app.use('/api/auth/otp',otpRouter);app.use('/api/auth',authRouter);app.use('/api/sms-center',smsCenterRouter);
+const app=express();app.use(express.json());app.use('/api/auth/otp',otpRouter);app.use('/api/auth',authRouter);app.use('/api/sms-center',smsCenterRouter);app.use('/api/admin-management',adminManagementRouter);
 const mobile='09900009771',rootMobile='09900009772',password='synthetic-session-password';
 const student:User={id:'synthetic-refresh-student',mobile,name:'Synthetic student',roles:['student'],password:bcrypt.hashSync(password,10),createdAt:new Date(0).toISOString(),mobileVerifiedAt:new Date(0).toISOString()};
 const root:User={id:'usr-super',mobile:rootMobile,name:'Synthetic root',roles:['super-admin','admin','student'],createdAt:new Date(0).toISOString()};
@@ -19,6 +20,33 @@ beforeAll(async()=>{await db.init(true);});
 afterEach(()=>{vi.unstubAllEnvs();vi.restoreAllMocks();vi.unstubAllGlobals();});
 function cookie(r:any){const raw=r.headers['set-cookie'];expect(Array.isArray(raw)).toBe(true);return String(raw[0]).split(';')[0];}
 describe('persistent revocable sessions and approved SMS',()=>{
+ it('durably reserves one invitation per issued credential and permits only explicitly reissued credentials',async()=>{
+  const original=db.data,temporary='synthetic-invite-password';
+  const staff:User={id:'synthetic-invite-staff',mobile,name:'Synthetic staff',roles:['admin'],staffTitle:'faculty',mustChangePassword:true,staffCredentialIssuedAt:new Date(0).toISOString(),password:bcrypt.hashSync(temporary,10),createdAt:new Date(0).toISOString()};
+  db.data={...original,users:[root,delegate,staff],auditLogs:[],smsHistory:[],smsSettings:{mode:'niazpardaz',senderLine:'50001234',otpTemplate:'',inviteTemplate:'نام کاربری {mobile} رمز موقت {password}',inviteApproved:true}};
+  vi.stubEnv('ROOT_OWNER_MOBILE',rootMobile);vi.stubEnv('NIAZPARDAZ_API_KEY','synthetic-invite-key');
+  const save=vi.spyOn(db,'save').mockImplementation(()=>{});
+  const transport=vi.fn().mockImplementation(async()=>new Response(JSON.stringify({success:true,result:{resultCode:0,batchSmsId:42}}),{status:200}));
+  vi.stubGlobal('fetch',transport);
+  try{
+   const auth='Bearer '+generateToken(root),url='/api/sms-center/staff-invite',body={mobile,temporaryPassword:temporary};
+   expect((await request(app).post(url).set('Authorization','Bearer '+generateToken(delegate)).send(body)).status).toBe(403);
+   save.mockImplementationOnce(()=>{throw Error('synthetic reservation failure')});
+   expect((await request(app).post(url).set('Authorization',auth).send(body)).status).toBe(503);
+   expect(staff.staffInviteReservedAt).toBeUndefined();expect(transport).not.toHaveBeenCalled();
+   expect((await request(app).post(url).set('Authorization',auth).send(body)).status).toBe(200);
+   expect(staff.staffInviteReservedAt).toBeDefined();expect(transport).toHaveBeenCalledTimes(1);
+   // Even if audit history is pruned, the per-credential reservation survives.
+   db.data.auditLogs=[];
+   expect((await request(app).post(url).set('Authorization',auth).send(body)).status).toBe(409);
+   const reissued=await request(app).post('/api/admin-management/'+staff.id+'/reissue-staff-password').set('Authorization',auth).send({confirm:true});
+   expect(reissued.status).toBe(200);expect(staff.staffInviteReservedAt).toBeUndefined();
+   expect((await request(app).post(url).set('Authorization',auth).send(body)).status).toBe(400);
+   expect((await request(app).post(url).set('Authorization',auth).send({mobile,temporaryPassword:reissued.body.data.temporaryPassword})).status).toBe(200);
+   expect(transport).toHaveBeenCalledTimes(2);
+   expect(JSON.stringify(db.data.auditLogs)).not.toContain(reissued.body.data.temporaryPassword);
+  }finally{db.data=original;}
+ });
  it('rotates a hashed session credential and rejects replay and logout',async()=>{
    const original=db.data;db.data={...original,users:[{...student}],refreshSessions:[],auditLogs:[],captchaChallenges:[],otpChallenges:[]};
    vi.stubEnv('TURNSTILE_ENABLED','false');vi.stubEnv('NODE_ENV','test');vi.stubEnv('DARSCHYN_ACCESS_MODE','multiuser');

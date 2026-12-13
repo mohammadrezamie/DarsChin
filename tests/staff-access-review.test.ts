@@ -56,6 +56,36 @@ describe('real accounts and Root-only staff review',()=>{
    expect((await request(app).get('/api/auth/me').set('Authorization',token)).status).toBe(401);
   }finally{db.data=original;}
  });
+ it('reissues only a pending staff setup credential, revokes old access and rolls back failed writes',async()=>{
+  const original=db.data,oldPassword='synthetic-initial-staff-password';
+  const user:User={id:'synthetic-reissue-staff',mobile,name:'Synthetic staff',roles:['admin'],permissions:['demand.manage'],demandScopes:[{campusId:'test-campus',degreeLevelId:'test-degree',majorId:'test-major'}],staffTitle:'faculty',mustChangePassword:true,staffCredentialIssuedAt:new Date(0).toISOString(),staffInviteReservedAt:new Date(0).toISOString(),password:bcrypt.hashSync(oldPassword,10),createdAt:new Date(0).toISOString()};
+  db.data={...original,users:[root,ordinary,user],auditLogs:[],captchaChallenges:[],refreshSessions:[]};
+  vi.stubEnv('ROOT_OWNER_MOBILE',rootMobile);vi.stubEnv('NODE_ENV','test');vi.stubEnv('TURNSTILE_ENABLED','false');
+  const save=vi.spyOn(db,'save').mockImplementation(()=>{});
+  try{
+   const url='/api/admin-management/'+user.id+'/reissue-staff-password',auth='Bearer '+generateToken(root),prior={...user};
+   const old=generateToken(user);
+   expect((await request(app).post(url).set('Authorization','Bearer '+generateToken(ordinary)).send({confirm:true})).status).toBe(403);
+   expect((await request(app).post(url).set('Authorization',auth).send({confirm:false})).status).toBe(400);
+   expect((await request(app).post('/api/admin-management/'+root.id+'/reissue-staff-password').set('Authorization',auth).send({confirm:true})).status).toBe(403);
+   save.mockImplementationOnce(()=>{throw Error('synthetic disk failure')});
+   expect((await request(app).post(url).set('Authorization',auth).send({confirm:true})).status).toBe(503);
+   expect(user).toEqual(prior);expect(db.auditLogs).toHaveLength(0);
+   const result=await request(app).post(url).set('Authorization',auth).send({confirm:true});
+   expect(result.status).toBe(200);expect(result.headers['cache-control']).toContain('no-store');
+   const temporary=result.body.data.temporaryPassword;
+   expect(bcrypt.compareSync(temporary,user.password!)).toBe(true);
+   expect(bcrypt.compareSync(oldPassword,user.password!)).toBe(false);
+   expect(user.staffInviteReservedAt).toBeUndefined();expect(user.mustChangePassword).toBe(true);
+   for(const key of ['name','mobile','roles','permissions','demandScopes','staffTitle'] as const)expect(user[key]).toEqual(prior[key]);
+   expect(JSON.stringify(db.auditLogs)).not.toContain(temporary);
+   expect((await request(app).get('/api/auth/me').set('Authorization','Bearer '+old)).status).toBe(401);
+   user.deactivatedAt=new Date().toISOString();
+   expect((await request(app).post(url).set('Authorization',auth).send({confirm:true})).status).toBe(409);
+   delete user.deactivatedAt;user.mustChangePassword=false;
+   expect((await request(app).post(url).set('Authorization',auth).send({confirm:true})).status).toBe(409);
+  }finally{db.data=original;}
+ });
  it('approves explicitly scoped demand access without opening the general administration panel',async()=>{
   const original=db.data;
   const user:User={id:'synthetic-scoped-staff',mobile,name:'Synthetic scoped applicant',password:bcrypt.hashSync(password,10),roles:[],staffAccessRequest:{kind:'department-head',status:'pending',requestedAt:new Date(0).toISOString()},createdAt:new Date(0).toISOString()};

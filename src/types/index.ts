@@ -26,6 +26,9 @@ export interface User {
   staffAccessRequest?: StaffAccessRequest;
   mustChangePassword?: boolean;
   staffTitle?: StaffRequestKind;
+  /** Server-side invitation generation marker and durable send reservation. */
+  staffCredentialIssuedAt?: string;
+  staffInviteReservedAt?: string;
   permissions?: string[];
   /** Department-level access: the admin.panel.access permission alone grants no survey PII access. */
   demandScopes?: DemandManagerScope[];

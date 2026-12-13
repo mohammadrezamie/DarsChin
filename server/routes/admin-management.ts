@@ -172,11 +172,31 @@ adminManagementRouter.post('/provision-staff',authenticate,requireSuperAdmin,(re
  if(access==='demand'&&(!scope||!db.campuses.some(c=>c.id===scope.campusId&&c.active)||!db.degreeLevels.some(d=>d.id===scope.degreeLevelId&&d.active)||!db.majors.some(m=>m.id===scope.majorId&&m.degreeLevelId===scope.degreeLevelId&&m.active)))return res.status(400).json({success:false,error:'محدوده دسترسی معتبر نیست.'});
  if(access==='panel'&&scope)return res.status(400).json({success:false,error:'محدوده با نوع دسترسی سازگار نیست.'});
  const temporaryPassword=randomBytes(18).toString('base64url');
- const user:User={id:'usr-'+randomUUID(),name,mobile,staffTitle:title,roles:['admin'],permissions:[access==='panel'?'admin.panel.access':'demand.manage'],demandScopes:scope?[scope]:[],password:bcrypt.hashSync(temporaryPassword,10),mustChangePassword:true,createdBy:req.user.id,createdAt:new Date().toISOString()};
+ const user:User={id:'usr-'+randomUUID(),name,mobile,staffTitle:title,roles:['admin'],permissions:[access==='panel'?'admin.panel.access':'demand.manage'],demandScopes:scope?[scope]:[],password:bcrypt.hashSync(temporaryPassword,10),mustChangePassword:true,staffCredentialIssuedAt:new Date().toISOString(),createdBy:req.user.id,createdAt:new Date().toISOString()};
  const count=db.auditLogs.length;
  db.users.push(user);db.auditLogs.push({id:'log-'+randomUUID(),adminId:req.user.id,action:'STAFF_PROVISIONED',entityType:'USER',entityId:user.id,details:JSON.stringify({access,title}),createdAt:new Date().toISOString()});
  try{db.save();}catch{db.data.users=db.users.filter(u=>u.id!==user.id);db.auditLogs.splice(count);return res.status(503).json({success:false,error:'حساب ذخیره نشد.'});}
  return res.status(201).json({success:true,data:{id:user.id,mobile:user.mobile,temporaryPassword}});
+});
+
+// Reissue only a not-yet-completed staff invitation, never take over an
+// established personal password. Identity, permissions and scopes stay intact.
+adminManagementRouter.post('/:id/reissue-staff-password',authenticate,requireSuperAdmin,(req:any,res)=>{
+ res.setHeader('Cache-Control','private, no-store');
+ if(!z.object({confirm:z.literal(true)}).strict().safeParse(req.body).success)return res.status(400).json({success:false,error:'تأیید صریح الزامی است.'});
+ const target=db.users.find(u=>u.id===req.params.id);
+ if(!target)return res.status(404).json({success:false,error:'حساب یافت نشد.'});
+ if(target.id==='usr-super'||target.roles.includes('super-admin'))return res.status(403).json({success:false,error:'تغییر رمز مدیر ارشد از این مسیر مجاز نیست.'});
+ if(!target.staffTitle||!target.mustChangePassword||target.deactivatedAt||staffAccessBlocked(target)||!target.roles.includes('admin')||target.roles.includes('student'))return res.status(409).json({success:false,error:'فقط حساب غیردانشجویی فعال که هنوز رمز شخصی تعیین نکرده است قابل صدور مجدد است.'});
+ const previous={...target},auditCount=db.auditLogs.length;
+ const temporaryPassword=randomBytes(18).toString('base64url');
+ target.password=bcrypt.hashSync(temporaryPassword,10);
+ target.sessionVersion=(target.sessionVersion??0)+1;
+ target.staffCredentialIssuedAt=new Date().toISOString();
+ delete target.staffInviteReservedAt;
+ db.auditLogs.push({id:'log-'+randomUUID(),adminId:req.user.id,action:'STAFF_TEMPORARY_PASSWORD_REISSUED',entityType:'USER',entityId:target.id,details:'Prior temporary credential and sessions revoked; identity and grants preserved.',createdAt:new Date().toISOString()});
+ try{db.save();}catch{restoreIdentity(target,previous);db.auditLogs.splice(auditCount);return res.status(503).json({success:false,error:'رمز موقت جدید ذخیره نشد.'});}
+ return res.json({success:true,data:{id:target.id,mobile:target.mobile,temporaryPassword}});
 });
 
 // Create new admin
