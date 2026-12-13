@@ -40,7 +40,7 @@ export const DemoWorkspace: React.FC<{ role: 'student' | 'admin'; children: Reac
             {compactManagement?<div className="vh-management-demo-tools" aria-label={brandCopy("ابزارهای دموی درس‌چین")}>
               <ThemeToggle />
               <details data-management-demo-tools><summary>ابزارهای دمو</summary><div className="vh-management-demo-actions">{demoActions}</div></details>
-            </div>:<div aria-label={brandCopy("ابزارهای دموی درس‌چین")} className="darschin-scroll-x flex flex-nowrap items-center gap-2 py-1 md:flex-wrap">
+            </div>:<div aria-label={brandCopy("ابزارهای دموی درس‌چین")} className="darschin-scroll-x flex min-w-0 w-full max-w-full flex-nowrap items-center gap-2 py-1 md:w-auto md:flex-wrap">
               <ThemeToggle />{demoActions}
             </div>}
           </div>

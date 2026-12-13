@@ -50,4 +50,11 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(toggle).toContain('aria-pressed={theme === option.mode}');
     expect(toggle).toContain('min-h-11');
   });
+
+  it('constrains the demo action scroller to the mobile viewport without widening the page',()=>{
+    const demo=source('src/pages/DemoWorkspace.tsx');
+    expect(demo).toContain('darschin-scroll-x flex min-w-0 w-full max-w-full flex-nowrap');
+    expect(demo).toContain('md:w-auto md:flex-wrap');
+  });
+
 });
