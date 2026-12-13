@@ -1,3 +1,5 @@
+import type { CourseEligibilityResult } from '../types';
+
 export type RegistrationStage = 'courses' | 'preferences';
 
 /** بازگشت به مرحلهٔ محفوظ: تا وقتی درسی انتخاب نشده، مرحلهٔ استاد باز نمی‌شود. */
@@ -30,19 +32,60 @@ export function canPrioritizeOffering(
   return row.canSelect === true && row.isEligible === true && row.overallStatus === 'AVAILABLE';
 }
 
-/** شمارش واقعی فقط استاد اولِ مجاز برای دروس منتخب فعلی. */
+/** Preserve distinct saved groups without guessing which one is primary. */
+export function selectedGroupsByCourse(
+  selectedOfferingIds: readonly string[],
+  evaluations: readonly CourseEligibilityResult[],
+): Map<string, CourseEligibilityResult[]> {
+  const byId = new Map<string, CourseEligibilityResult>();
+  for (const row of evaluations) if (!byId.has(row.offeringId)) byId.set(row.offeringId, row);
+  const grouped = new Map<string, CourseEligibilityResult[]>();
+  for (const id of new Set(selectedOfferingIds)) {
+    const row = byId.get(id);
+    if (!row) continue;
+    const groups = grouped.get(row.courseId) ?? [];
+    groups.push(row);
+    grouped.set(row.courseId, groups);
+  }
+  return grouped;
+}
+
+/** Only one unambiguous, eligible saved group counts as a confirmed primary. */
 export function currentPrimaryCoverage(
   chosenCourseIds: readonly string[],
   selectedOfferingIds: readonly string[],
-  evaluations: readonly import('../types').CourseEligibilityResult[],
+  evaluations: readonly CourseEligibilityResult[],
 ): { total: number; ready: number; pending: number } {
   const chosen = new Set(chosenCourseIds);
-  const selected = new Set(selectedOfferingIds);
-  const ready = new Set<string>();
-  for (const item of evaluations) {
-    if (chosen.has(item.courseId) && selected.has(item.offeringId) && canPrioritizeOffering(item)) ready.add(item.courseId);
+  const grouped = selectedGroupsByCourse(selectedOfferingIds, evaluations);
+  let ready = 0;
+  for (const id of chosen) {
+    const groups = grouped.get(id);
+    const primary = groups?.length === 1 ? groups[0] : undefined;
+    if (primary && canPrioritizeOffering(primary)) ready++;
   }
-  return { total: chosen.size, ready: ready.size, pending: chosen.size - ready.size };
+  return { total: chosen.size, ready, pending: chosen.size - ready };
+}
+
+/** An explicit primary choice repairs only the requested course and keeps all displaced groups as fallbacks. */
+export function selectPrimaryGroup(
+  courseId: string,
+  offeringId: string,
+  selected: readonly string[],
+  evaluations: readonly CourseEligibilityResult[],
+  priorities: readonly string[],
+): { selectedOfferingIds: string[]; offeringPriority: string[] } | null {
+  if (!evaluations.some(row =>
+    row.courseId === courseId && row.offeringId === offeringId && canPrioritizeOffering(row)
+  )) return null;
+  const previous = selectedGroupsByCourse(selected, evaluations).get(courseId)?.map(row => row.offeringId) ?? [];
+  const previousIds = new Set(previous);
+  return {
+    selectedOfferingIds: [...selected.filter(id => !previousIds.has(id) && id !== offeringId), offeringId],
+    offeringPriority: promotePrimaryWithFallbacks(
+      offeringId, previous[0], [...previous.slice(1), ...priorities],
+    ),
+  };
 }
 
 /** Reorder only queue-visible courses; keep courses without a group in their original slots. */

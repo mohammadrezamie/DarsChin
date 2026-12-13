@@ -104,3 +104,16 @@ describe('first actionable teacher choice', () => {
     expect(html.match(/<button[^>]*aria-expanded="true"[^>]*aria-controls="course-teachers-physics"/)).not.toBeNull();
   });
 });
+
+
+describe('ambiguous saved teacher groups',()=>{
+  it('shows no guessed primary and marks the previously saved groups for explicit repair',()=>{
+    const second={...section,offeringId:'offer-m2',groupCode:'02',instructor:'استاد ب'};
+    const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences"
+      evaluations={[section,second]} selectedOfferingIds={['offer-m1','offer-m2']}/>);
+    expect(html).toContain('چند گروه ذخیره شده؛ گروه اول را مشخص کن');
+    expect(html).toContain('این گروه قبلاً در برنامه ذخیره شده است');
+    expect(html).toContain('استاد اول');
+    expect(html).not.toContain('اولویت ۱');
+  });
+});

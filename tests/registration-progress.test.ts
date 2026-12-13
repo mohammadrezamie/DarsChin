@@ -102,3 +102,14 @@ describe('exact-offering manual registration progress', () => {
     expect([...completedRegistrationCourseIds([current], tokens)]).toEqual(['signals']);
   });
 });
+
+
+describe('ambiguous legacy primary progress',()=>{
+  it('never counts or retains a mark when the queue has no confirmed offering',()=>{
+    const previous=step('math','off-math-01','01','400100');
+    const ambiguous:RegistrationStep={...step('math','','',''),copyCode:null,ready:false,ambiguousPrimary:true};
+    const token=registrationProgressToken(previous);
+    expect(completedRegistrationCourseIds([ambiguous],[token]).size).toBe(0);
+    expect(pruneRegistrationTokens([ambiguous],[token])).toEqual([]);
+  });
+});
