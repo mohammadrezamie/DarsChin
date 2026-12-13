@@ -4,6 +4,10 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {MemoryRouter} from 'react-router-dom';
 import {VahedchiLandingHeader} from '../src/brand/VahedchiLandingHeader';
 import {VahedchiThemeControl} from '../src/brand/VahedchiThemeControl';
+import {VahedchiLandingPlanner} from '../src/brand/VahedchiLandingPlanner';
+import {landingEntry} from '../src/brand/landing-entry';
+import {getSelectedCourses,DEMO_INITIAL_IDS} from '../src/demo/course-planner';
+import type {User} from '../src/types';
 import {VahedchiProductLanding} from '../src/pages/VahedchiProductLanding';
 import {readFileSync} from 'node:fs';
 
@@ -26,9 +30,25 @@ describe('VAHEDCHI coherent landing and theme system',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
     expect(html.match(/<h1/g)).toHaveLength(1);expect(html.match(/<header/g)).toHaveLength(1);
     for(const id of ['product','education'])expect(html).toContain('id="'+id+'"');
-    expect(html).toContain('vh-landing-footer');expect(html).toContain('vh-step-number');
+    expect(html).not.toContain('<footer');expect(html).toContain('راهنما و پشتیبانی');expect(html).toContain('vh-step-number');expect(html.match(/<details/g)).toHaveLength(3);
     expect(html).toContain('داده نمونه');expect(html).not.toContain('data-vachi-product-portrait');
     expect(html).not.toContain('pasho-studio-controls');
+  });
+  it('never displays synthetic values in the operational planner presentation',()=>{
+    const html=renderToStaticMarkup(<MemoryRouter><VahedchiLandingPlanner demo={false} scheduleTarget="/register"/></MemoryRouter>);
+    expect(html).toContain('data-planner-presentation="workflow"');expect(html).toContain('href="/register"');expect(html).not.toContain('داده نمونه');expect(html).not.toContain('vh-preview-metrics');
+    for(const c of getSelectedCourses(DEMO_INITIAL_IDS))expect(html).not.toContain(c.name);
+    expect(html).not.toContain('/demo/');
+  });
+  it('routes verified accounts to the appropriate workspace, never trusts an unresolved identity',()=>{
+    const student:User={id:'synthetic',mobile:'09900000000',name:'Synthetic',roles:['student'],createdAt:new Date(0).toISOString()};
+    expect(landingEntry(false,student,true).start).toBe('/register');
+    expect(landingEntry(false,student,false).student('schedule')).toBe('/dashboard?tab=schedule');
+    const staff:User={...student,roles:['admin'],permissions:['admin.panel.access']};
+    expect(landingEntry(false,staff,false).start).toBe('/admin');
+    expect(landingEntry(false,{...staff,mustChangePassword:true},false).start).toBe('/first-login');
+    expect(landingEntry(true,staff,false).start).toBe('/demo/student');
+    expect(landingEntry(false,null,false).education).toBe('/login');
   });
   it('connects the same semantic day/night tokens to the header, hero, sample and actor review',()=>{
     const css=readFileSync('src/brand/vahedchi-product.css','utf8');

@@ -15,12 +15,12 @@ export function articulateVachiHead<T extends {center:XYZ;roll:number}>(parts:T[
   }
 }
 
-/** Reference expression: one eye winks on arrival and occasionally afterward.
- * Reduced motion keeps a static portrait; ordinary activity blinks are unchanged. */
+/** One brief friendly wink during the greeting, not a permanently closed eye.
+ * The still portrait and the end of the greeting use two relaxed open eyes. */
 export function vachiSignatureWink(time:number,reduced:boolean){
-  if(reduced)return .14;
+  if(reduced)return 1;
   const phase=(Number.isFinite(time)?Math.max(0,time):0)%8;
-  const t=phase<.65?0:phase<1.10?(phase-.65)/.45:phase<7.55?1:(8-phase)/.45;
-  const x=Math.max(0,Math.min(1,t));
+  const distance=Math.abs(phase-1.10);
+  const x=Math.max(0,Math.min(1,distance/.34));
   return .14+.86*x*x*(3-2*x);
 }

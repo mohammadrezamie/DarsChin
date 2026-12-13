@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {pashoHeroPose,pashoPose,type Vec3} from '../src/brand/pasho-model';
+import {vachiSignatureWink} from '../src/brand/vachi-expression';
 import {VACHI_PORTRAIT_ARM_LENGTHS,VACHI_PORTRAIT_LEG_LENGTHS} from '../src/brand/vachi-rig';
 import {VACHI_DECK_Y} from '../src/brand/vachi-stage';
 const dist=(a:Vec3,b:Vec3)=>Math.hypot(...a.map((v,i)=>v-b[i]));
@@ -20,6 +21,11 @@ describe('VACHI portrait proportion and crossed sleeves',()=>{
         expect(sole.center[1]-sole.scale[1]).toBeCloseTo(VACHI_DECK_Y,7);
       }
     }
+  });
+  it('keeps the reduced-motion and settled greeting eyes open, with only a bounded transient wink',()=>{
+    for(const t of [0,4,8,80])expect(vachiSignatureWink(t,true)).toBe(1);
+    expect(vachiSignatureWink(0,false)).toBe(1);expect(vachiSignatureWink(1.1,false)).toBeCloseTo(.14);expect(vachiSignatureWink(4,false)).toBe(1);
+    for(const t of [0,4]){const pose=pashoHeroPose('welcome',t,true);expect(pose.find(p=>p.name==='eye-white1')!.scale[1]).toBeCloseTo(pose.find(p=>p.name==='eye-white-1')!.scale[1]);}
   });
   it('uses a narrower torso, smaller head, and wider upward-corner smile only in the portrait',()=>{
     const a=pashoHeroPose('welcome',0,true),b=pashoPose('welcome',0,true);

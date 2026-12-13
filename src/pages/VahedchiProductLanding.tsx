@@ -1,60 +1,59 @@
 import React from 'react';
 import {Link} from 'react-router-dom';
-import {ArrowLeft,BookOpen,CalendarDays,Check,ClipboardList,GraduationCap,LayoutGrid,ShieldCheck,ArrowUpLeft} from 'lucide-react';
+import {ArrowLeft,BookOpen,CalendarDays,ClipboardList,GraduationCap,LayoutGrid,ShieldCheck,ArrowUpLeft,ChevronDown,LifeBuoy} from 'lucide-react';
 import {VahedchiLandingHeader} from '../brand/VahedchiLandingHeader';
 import {vahedchiCharacterReview} from '../brand/vahedchi-preview';
-import {VahedchiMark} from '../brand/VahedchiMark';
 import {scrollPreviewSection} from '../brand/preview-section-navigation';
 import {publicDemoEnabled} from '../config/demo-availability';
-import {DEMO_INITIAL_IDS,getSelectedCourses,getDemoTotalUnits,getDemoTimeConflicts} from '../demo/course-planner';
+import {VahedchiLandingPlanner} from '../brand/VahedchiLandingPlanner';
+import {landingEntry} from '../brand/landing-entry';
+import {useAuth} from '../context/AuthContext';
 
 const VachiProductPortrait=React.lazy(()=>import('../brand/VachiProductPortrait'));
 const fa=(n:number)=>n.toLocaleString('fa-IR');
-const sample=getSelectedCourses(DEMO_INITIAL_IDS);
-const studentTarget=(tab:string)=>publicDemoEnabled?'/demo/student?tab='+tab:'/register';
+
 const capabilities=[
   {id:'passed',icon:BookOpen,title:'از سوابق شروع کن',description:'درس‌های گذرانده و چارت تحصیلی‌ات را یک‌جا مرور کن.'},
   {id:'recommendations',icon:LayoutGrid,title:'با آگاهی انتخاب کن',description:'پیشنهاد درس‌ها را با شرایط آموزشی خودت مقایسه کن.'},
   {id:'schedule',icon:CalendarDays,title:'ترمت را کنار هم بچین',description:'ساعت گروه‌ها، تداخل‌ها و برنامه هفتگی را بررسی کن.'},
 ] as const;
 export function VahedchiProductLanding(){
-  return <div dir="rtl" className="vh-home" data-product-design="vahedchi">
-    <VahedchiLandingHeader/>
-    <main>
-      <section className="vh-hero" data-character-review={vahedchiCharacterReview?'true':undefined} aria-labelledby="vh-title">
+  const {user,isLoading}=useAuth();
+  const entry=landingEntry(publicDemoEnabled,user,isLoading);
+  return <div lang="fa" dir="rtl" className="vh-home" data-product-design="vahedchi">
+    <VahedchiLandingHeader account={entry.account} accountLabel={entry.accountLabel}/>
+    <main id="vh-main">
+      <section id="vh-intro" className="vh-hero" data-character-review={vahedchiCharacterReview?'true':undefined} aria-labelledby="vh-title">
         <div className="vh-hero-copy">
           <p className="vh-eyebrow"><span aria-hidden="true"/> برنامه‌ریزی تحصیلی، یکپارچه</p>
-          <h1 id="vh-title">ترم بعدت را <span>هوشمندانه</span> بچین.</h1>
+          <h1 id="vh-title">ترم بعدت را <span>هوشمندانه بچین.</span></h1>
           <p className="vh-lead">از مرور چارت و درس‌های گذرانده تا انتخاب استاد و برنامه هفتگی؛ همه در یک فضای منظم، برای تصمیم‌های بهتر.</p>
-          <div className="vh-hero-actions"><Link to={publicDemoEnabled?'/demo/student':'/register'} className="vh-primary">شروع برنامه‌ریزی <ArrowLeft size={20} aria-hidden="true"/></Link><a href="#product" className="vh-secondary" onClick={scrollPreviewSection}>آشنایی با واحدچی</a></div>
+          <div className="vh-hero-actions"><Link to={entry.start} className="vh-primary">{entry.label} <ArrowLeft size={20} aria-hidden="true"/></Link><a href="#product" className="vh-secondary" onClick={scrollPreviewSection}>آشنایی با واحدچی</a></div>
           <p className="vh-hero-note"><ShieldCheck size={17} aria-hidden="true"/> {publicDemoEnabled?'دموی رایگان با داده نمونه؛ بدون ثبت رسمی دانشگاه.':'نتیجه به اطلاعات و قوانین معتبر دانشگاه وابسته است.'}</p>
         </div>
-        <div className="vh-product-visual" aria-label="نمونه واقعی برنامه‌ریز دانشجویی">
+        <div className="vh-product-visual" aria-label={publicDemoEnabled?'نمای نمونه برنامه‌ریز دانشجویی':'مراحل کار برنامه‌ریز دانشجویی'}>
           {vahedchiCharacterReview&&<React.Suspense fallback={<div className="vh-vachi-review-placeholder" aria-hidden="true"/>}><VachiProductPortrait/></React.Suspense>}
-          <div className="vh-preview">
-            <div className="vh-preview-top"><div className="vh-preview-heading"><span className="vh-preview-mark"><VahedchiMark/></span><div><p>میز کار دانشجو</p><h2>برنامه ترم من</h2></div></div><span className="vh-sample-tag">داده نمونه</span></div>
-            <div className="vh-preview-metrics">
-              <div><span>واحدهای انتخاب‌شده</span><strong>{fa(getDemoTotalUnits(DEMO_INITIAL_IDS))} <small>واحد</small></strong></div>
-              <div><span>تداخل زمانی نمونه</span><strong>{fa(getDemoTimeConflicts(DEMO_INITIAL_IDS).length)}</strong></div>
-            </div>
-            <div className="vh-preview-list"><h3><CalendarDays size={18} aria-hidden="true"/> کلاس‌های انتخاب‌شده</h3>
-              {sample.map(c=><div className="vh-preview-course" key={c.id}><span className="vh-course-icon"><Check size={18} aria-hidden="true"/></span><div><strong>{c.name}</strong><span>{c.day} · {fa(c.units)} واحد</span></div><time dir="ltr">{c.start}–{c.end}</time></div>)}
-            </div>
-            <Link to={studentTarget('schedule')} className="vh-preview-link">مشاهده برنامه هفتگی <ArrowLeft size={17} aria-hidden="true"/></Link>
-          </div>
-          <p className="vh-visual-caption">نمای نمونه بر اساس داده‌های آزمایشی؛ نه تأیید مجاز بودن انتخاب واحد.</p>
+          <VahedchiLandingPlanner demo={publicDemoEnabled} scheduleTarget={entry.student('schedule')}/>
+          <p className="vh-visual-caption">{publicDemoEnabled?'نمای نمونه بر اساس داده‌های آزمایشی؛ نه تأیید مجاز بودن انتخاب واحد.':'پیشنهادها پس از ثبت اطلاعات واقعی تحصیلی و بررسی قوانین ارائه می‌شوند.'}</p>
         </div>
       </section>
       <section id="product" className="vh-section" aria-labelledby="vh-product-title">
         <div className="vh-section-intro"><p className="vh-eyebrow">یک مسیر، از ابتدا تا انتها</p><h2 id="vh-product-title">ترم را مرحله‌به‌مرحله آماده کن.</h2><p>به جای جابه‌جایی بین فایل‌ها و جدول‌های پراکنده، اطلاعات ضروری را کنار هم ببین.</p></div>
-        <div className="vh-capabilities">{capabilities.map(({id,icon:Icon,title,description},i)=><article key={id}><div className="vh-cap-top"><span className="vh-cap-symbol"><Icon size={28} aria-hidden="true"/></span><span className="vh-step-number">{fa(i+1).padStart(2,'۰')}</span></div><h3>{title}</h3><p>{description}</p><Link to={studentTarget(id)}>مشاهده بخش <ArrowUpLeft size={17} aria-hidden="true"/></Link></article>)}</div>
+        <div className="vh-capabilities">{capabilities.map(({id,icon:Icon,title,description},i)=><article key={id}><div className="vh-cap-top"><span className="vh-cap-symbol"><Icon size={28} aria-hidden="true"/></span><span className="vh-step-number">{fa(i+1).padStart(2,'۰')}</span></div><h3>{title}</h3><p>{description}</p><Link to={entry.student(id)}>مشاهده بخش <ArrowUpLeft size={17} aria-hidden="true"/></Link></article>)}</div>
       </section>
       <section id="education" className="vh-education" aria-labelledby="vh-education-title">
-        <div><p className="vh-eyebrow">برای تیم آموزشی</p><h2 id="vh-education-title">تصمیم‌گیری آموزشی،<br/> با اطلاعات منظم.</h2><p>مدیران گروه و تیم آموزش می‌توانند در محدوده دسترسی خود، نیازسنجی، چارت و اطلاعات ارائه درس‌ها را مدیریت کنند.</p><Link to={publicDemoEnabled?'/demo/admin':'/login'} className="vh-secondary">{publicDemoEnabled?'مشاهده محیط مدیریت نمونه':'ورود به سامانه'} <ArrowLeft size={18} aria-hidden="true"/></Link></div>
+        <div><p className="vh-eyebrow">برای تیم آموزشی</p><h2 id="vh-education-title">تصمیم‌گیری آموزشی،<br/> با اطلاعات منظم.</h2><p>مدیران گروه و تیم آموزش می‌توانند در محدوده دسترسی خود، نیازسنجی، چارت و اطلاعات ارائه درس‌ها را مدیریت کنند.</p><Link to={entry.education} className="vh-secondary">{publicDemoEnabled?'مشاهده محیط مدیریت نمونه':'ورود به سامانه'} <ArrowLeft size={18} aria-hidden="true"/></Link></div>
         <div className="vh-education-list">{[{icon:ClipboardList,title:'نیازسنجی ترم آینده',desc:'مرور درخواست‌ها و گزارش‌های گروه'},{icon:GraduationCap,title:'چارت و قوانین آموزشی',desc:'تعریف و بررسی ساختار آموزشی'},{icon:CalendarDays,title:'مدیریت ارائه درس‌ها',desc:'مرور گروه‌های ارائه‌شده و برنامه‌ها'}].map(({icon:Icon,title,desc})=><div key={title}><Icon size={24} aria-hidden="true"/><span><strong>{title}</strong><small>{desc}</small></span></div>)}</div>
       </section>
-      <section className="vh-close"><div><p className="vh-eyebrow">قدم بعدی</p><h2>برای ترم بعد آماده‌ای؟</h2></div><Link to={publicDemoEnabled?'/demo/student':'/register'} className="vh-primary">شروع برنامه‌ریزی <ArrowLeft size={20} aria-hidden="true"/></Link></section>
+      <section className="vh-questions" id="vh-questions" aria-labelledby="vh-questions-title">
+        <div><p className="vh-eyebrow">قبل از شروع</p><h2 id="vh-questions-title">سؤالی داری؟</h2><p>چند نکته مهم درباره حساب کاربری و برنامه‌ریزی ترم.</p></div>
+        <div className="vh-question-list">{[
+          ['واحدچی جایگزین سامانه رسمی دانشگاه است؟','خیر. واحدچی برای برنامه‌ریزی و بررسی شرایط آموزشی است. انتخاب واحد رسمی و اعتبار نهایی در سامانه دانشگاه تعیین می‌شود.'],
+          ['چطور به حساب دانشجویی دسترسی پیدا کنم؟','دانشجویان از صفحه ثبت‌نام حساب خود را ایجاد می‌کنند. اطلاعات تحصیلی را با دقت ثبت کنید تا برنامه متناسب با شرایط شما آماده شود.'],
+          ['حساب استاد و مدیر گروه چطور فعال می‌شود؟','حساب کاربران غیردانشجو توسط مدیر ارشد ایجاد و دسترسی‌ها مشخص می‌شود. در اولین ورود باید رمز موقت خود را تغییر دهند.'],
+        ].map(([question,answer])=><details key={question}><summary>{question}<ChevronDown size={18} aria-hidden="true"/></summary><p>{answer}</p></details>)}</div>
+      </section>
+      <section className="vh-close" aria-labelledby="vh-close-title"><div><p className="vh-eyebrow">قدم بعدی</p><h2 id="vh-close-title">برای ترم بعد آماده‌ای؟</h2></div><div className="vh-close-actions"><Link to={entry.start} className="vh-primary">{entry.label} <ArrowLeft size={20} aria-hidden="true"/></Link><Link to="/help" className="vh-secondary"><LifeBuoy size={17} aria-hidden="true"/> راهنما و پشتیبانی</Link></div></section>
     </main>
-    <footer className="vh-landing-footer"><div><VahedchiMark/><strong translate="no">واحدچی</strong></div><p>همراه برنامه‌ریزی تحصیلی</p><Link to="/help">راهنما و پشتیبانی <ArrowUpLeft size={15} aria-hidden="true"/></Link></footer>
   </div>;
 }

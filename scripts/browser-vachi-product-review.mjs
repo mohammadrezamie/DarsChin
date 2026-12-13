@@ -61,6 +61,7 @@ try{
     await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
     assert.equal(await page.locator('.vh-hero .vh-primary').count(),1);
     assert.equal(await page.locator('.vh-preview-course').count(),3);
+    assert.equal(await page.locator('footer').count(),1);assert.equal(await page.locator('#vh-questions details').count(),3);
     assert.equal(await page.locator('.pasho-orbit,.pasho-studio-controls,.vc-welcome').count(),0);
     assert.equal(await figure.locator('button').count(),0);
     assert.equal(await model.getAttribute('data-stage'),'true');

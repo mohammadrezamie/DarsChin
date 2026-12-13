@@ -29,10 +29,14 @@ try{
   assert.equal(await page.locator('link[rel="manifest"]').count(),0);assert.match(await page.locator('link[rel="icon"]').getAttribute('href'),/vahedchi-icon\.svg$/);
   const marker=await (await fetch(base+'preview-version.json')).json();assert.equal(marker.brand,'vahedchi');assert.equal(marker.synthetic,true);
   assert.equal(await page.locator('.vh-preview-course').count(),3);assert.equal(await page.locator('.vh-hero .vh-primary').count(),1);
+  assert.equal(await page.locator('footer').count(),1);assert.equal(await page.locator('[data-planner-presentation=synthetic]').count(),1);
+  const question=page.locator('#vh-questions details').first();assert.equal(await question.evaluate(el=>el.open),false);await question.locator('summary').click();assert.equal(await question.evaluate(el=>el.open),true);await question.locator('summary').click();
+  await page.evaluate(()=>window.scrollTo(0,0));
   await fit('product home');await page.screenshot({path:path.join(artifacts,'vahedchi-product-home-light.png'),fullPage:true,animations:'disabled'});
   await page.getByRole('link',{name:'آشنایی با واحدچی',exact:true}).click();
   assert.equal(new URL(page.url()).hash,'#/');assert.equal(await page.locator('#product').evaluate(el=>document.activeElement===el),true);
-  record('default Pages product: coherent identity, real sample, one primary action, no engineering controls, hash-safe anchor');
+  await page.waitForFunction(()=>document.querySelector('.vh-nav a[href="#product"]')?.getAttribute('aria-current')==='location');
+  record('default Pages product: coherent identity, real sample, one primary action, single footer, FAQ, active hash-safe anchor');
   const theme=page.locator('.vh-header .vh-theme-switch');
   assert.equal(await theme.getByRole('radio').count(),2);
   assert(await theme.getByRole('radio',{name:'روز',exact:true}).isChecked());

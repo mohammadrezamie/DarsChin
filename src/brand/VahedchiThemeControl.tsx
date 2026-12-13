@@ -6,7 +6,7 @@ const choices=[{value:'light',label:'روز',icon:Sun},{value:'dark',label:'شب
  * for the visible landing switch; compact native select for existing forms. */
 export function VahedchiThemeControl({segmented=false}:{segmented?:boolean}={}){
   const {theme,setTheme}=useTheme(),id=useId();
-  if(segmented)return <div className="vh-theme-switch" role="radiogroup" aria-label="انتخاب حالت نمایش">
+  if(segmented)return <div className="vh-theme-switch" data-selected-theme={theme} role="radiogroup" aria-label="انتخاب حالت نمایش">
     {choices.map(({value,label,icon:Icon})=><label key={value} className="vh-theme-option" data-theme-option={value} title={label}>
       <input type="radio" name={id} value={value} checked={theme===value} aria-label={label} onChange={()=>setTheme(value)}/>
       <span className="vh-theme-face"><Icon size={18} aria-hidden="true"/><span className="vh-theme-text">{label}</span></span>

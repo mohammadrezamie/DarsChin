@@ -155,11 +155,11 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
   add('head',[0,.60,.025],[.66,.57,.48],orange,0,'fox-head');
   for(let i=0;i<5;i++){
     const x=portrait?[-.30,-.18,-.045,.105,.23][i]:-.25+i*.105;
-    const length=(portrait?[.17,.23,.32,.27,.15]:[.18,.24,.28,.23,.17])[i],y=1.06+length*.42,angle=secondary.hair*(.8+i*.1);
+    const length=(portrait?[.155,.225,.33,.285,.17]:[.18,.24,.28,.23,.17])[i],y=1.06+length*.42,angle=secondary.hair*(.8+i*.1);
     const depth=portrait?[.20,.26,.29,.26,.19][i]:.29;
-    const anchor:Vec3=[x,y-length*.74,depth],lean=portrait?[-.75,-.53,-.34,-.16,.22][i]:-.56+i*.13;
+    const anchor:Vec3=[x,y-length*.74,depth],lean=portrait?[-.82,-.68,-.46,-.31,-.08][i]:-.56+i*.13;
     const hairMesh=activity==='signature'?'swept-tuft':'tuft';
-    attached('forelock'+i,[x,y,depth],[portrait?[.11,.135,.15,.13,.10][i]:.13,length,.12],orange,lean,anchor,angle,hairMesh,angle*.65);
+    attached('forelock'+i,[x,y,depth],[portrait?[.12,.15,.16,.15,.115][i]:.13,length,.12],orange,lean,anchor,angle,hairMesh,angle*.65);
     attached('hair-highlight'+i,[x+.024,y+length*.22,depth+.087],[.036,length*.47,.025],[1,.56,.19],lean,anchor,angle,hairMesh,angle*.65);
   }
   for(const s of [-1,1]){
