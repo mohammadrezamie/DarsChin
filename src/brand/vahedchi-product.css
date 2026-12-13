@@ -100,3 +100,34 @@ desktop greeting panels with one responsive header and the actual navigation. */
 /* Approved brand family, restrained reading hierarchy, no decorative gradient or engineering UI. */
 .vh-home .vh-lead{text-wrap:pretty;max-width:45ch}.vh-home .vh-hero h1{font-size:clamp(2rem,1.3rem + 3.2vw,4.2rem)}
 .vh-home .vh-cap-top{justify-content:flex-start}.vh-home .vh-preview-course strong{overflow-wrap:anywhere}.vh-home .vh-preview-course time{font-variant-numeric:tabular-nums}
+
+/* Student record task: a readable catalogue, not a second dashboard. */
+html[data-design-system=vahedchi] .vh-records{display:grid;gap:1rem;min-width:0}
+html[data-design-system=vahedchi] .vh-records>*{margin:0;min-width:0}
+html[data-design-system=vahedchi] .vh-records-summary{padding:1rem 1.25rem;background:var(--vh-paper);border:1px solid var(--vh-border);border-inline-start:4px solid var(--vh-accent);border-radius:var(--vh-radius);color:var(--vh-ink)}
+html[data-design-system=vahedchi] .vh-records-summary>span:first-of-type{font-size:1.15rem}
+html[data-design-system=vahedchi] .vh-records-panel{padding:clamp(.875rem,2vw,1.5rem);border:1px solid var(--vh-border);border-radius:var(--vh-radius);background:var(--vh-paper);box-shadow:none}
+html[data-design-system=vahedchi] .vh-records-toolbar{display:grid;align-items:start;gap:1rem;border-color:var(--vh-border)}
+html[data-design-system=vahedchi] .vh-records-toolbar h3{font-size:1rem}
+html[data-design-system=vahedchi] .vh-records-views{max-width:100%;flex-wrap:wrap;background:var(--vh-canvas);border:1px solid var(--vh-border)}
+html[data-design-system=vahedchi] .vh-records-views button[aria-pressed=true]{background:var(--vh-paper);color:var(--vh-accent);box-shadow:none;outline:1px solid var(--vh-border)}
+.vh-records-field{display:grid;gap:.3rem;min-width:0;font-size:.8rem;font-weight:650}
+html[data-design-system=vahedchi] .vh-records-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));align-items:end;gap:.75rem}
+html[data-design-system=vahedchi] .vh-records-field :is(input,select){width:100%;min-width:0;background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-ink);font-size:.875rem}
+html[data-design-system=vahedchi] .vh-records-clear{color:var(--vh-accent);border-color:var(--vh-border);font-size:.875rem}
+html[data-design-system=vahedchi] .vh-records-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));max-height:none;overflow:visible;padding:0;gap:.625rem}
+html[data-design-system=vahedchi] .vh-records-course{min-height:84px;align-items:center;text-align:start;padding:.875rem;background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:12px;box-shadow:none;overflow-wrap:anywhere;transition:background-color .15s,border-color .15s}
+html[data-design-system=vahedchi] .vh-records-course[aria-pressed=true]{background:var(--vh-accent-soft);border-color:var(--vh-accent)}
+html[data-design-system=vahedchi] .vh-records-course:hover:not(:disabled){border-color:var(--vh-accent)}
+html[data-design-system=vahedchi] .vh-records-course-copy>div:first-child>span{font-size:.9rem;line-height:1.7}
+html[data-design-system=vahedchi] .vh-records-meta{font-size:.75rem;line-height:1.8;color:var(--vh-muted)}
+html[data-design-system=vahedchi] .vh-records-state{color:var(--vh-muted);white-space:nowrap}
+html[data-design-system=vahedchi] .vh-records-course[aria-pressed=true] .vh-records-state{color:var(--vh-accent)}
+html[data-design-system=vahedchi] .vh-records-table{max-width:100%;border-color:var(--vh-border);border-radius:12px}
+html[data-design-system=vahedchi] .vh-records-table table{min-width:36rem;font-size:.85rem}
+html[data-design-system=vahedchi] .vh-records-attempt{border-color:var(--vh-border);background:var(--vh-paper);color:var(--vh-ink);padding:1rem;border-radius:var(--vh-radius)}
+html[data-design-system=vahedchi] .vh-records-attempt :is(summary,p){color:var(--vh-ink)}
+html[data-design-system=vahedchi] .vh-records-attempt :is(select,input){border-color:var(--vh-border);background:var(--vh-paper);color:var(--vh-ink)}
+html[data-design-system=vahedchi] .vh-records-attempt button[type=submit]{background:var(--vh-accent);color:var(--vh-on-accent)}
+@media(max-width:480px){html[data-design-system=vahedchi] .vh-records-selection{flex-direction:column;gap:.25rem}html[data-design-system=vahedchi] .vh-records-state{font-size:.7rem}html[data-design-system=vahedchi] .vh-records-views{width:100%}html[data-design-system=vahedchi] .vh-records-views button{flex:1;min-width:0}}
+@media(prefers-reduced-motion:reduce){html[data-design-system=vahedchi] .vh-records-course{transition:none}}
