@@ -197,6 +197,9 @@ describe('manual queue quick-copy status', () => {
     expect(registrationQueueCopyState(partial)).toBe('ready');
     expect(registrationQueueCopyState({ ...partial, checking: true })).toBe('checking');
     expect(registrationQueueCopyState({ ...available, ambiguousCount:1, next:undefined })).toBe('partial');
+    expect(registrationQueueCopyState({ ...available, missingCourseCount:1, marked:3, next:undefined })).toBe('partial');
+    expect(registrationQueueCopyState({ ...available, missingCourseCount:2, total:0, marked:0, next:undefined })).toBe('partial');
+    expect(registrationQueueCopyState({ ...available, missingCourseCount:1 })).toBe('ready');
     expect(registrationQueueCopyState({ ...partial, saving: true })).toBe('saving');
   });
   it('distinguishes loading, failed verification, empty, sorting, saving and manual marks', () => {

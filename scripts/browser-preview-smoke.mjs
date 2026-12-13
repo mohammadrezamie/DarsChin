@@ -724,7 +724,7 @@ try{
 
   await page.goto(base+'#/demo/student?tab=wishlist',{waitUntil:'domcontentloaded'});
   const wishlist=page.getByRole('region',{name:/سبد|علاقه‌مندی/}).filter({has:page.getByRole('heading',{name:'درس‌های قابل افزودن به سبد',exact:true})});
-  const wishlistSearch=wishlist.getByRole('textbox',{name:'جست‌وجوی درس برای سبد',exact:true});
+  const wishlistSearch=wishlist.getByRole('searchbox',{name:'جست‌وجوی درس برای سبد',exact:true});
   const addCircuits=wishlist.getByRole('button',{name:'افزودن مدارهای الکتریکی ۱ به سبد',exact:true});
   const removeCircuits=wishlist.getByRole('button',{name:'حذف مدارهای الکتریکی ۱ از سبد',exact:true});
   // Inspect only the synthetic browser store, not an authenticated user record.

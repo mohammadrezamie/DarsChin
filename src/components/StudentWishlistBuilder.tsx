@@ -212,7 +212,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
                   className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"><Plus className="h-5 w-5" aria-hidden="true" /></button>
               </div>;
             })}
-            {currentCatalog?.courses && !available.length && <p className="p-4 text-xs text-slate-500 dark:text-slate-400">{search||activeFilter!=='all'?'درسی با جست‌وجو و فیلتر فعلی پیدا نشد. فیلترها را پاک کن.':'همهٔ درس‌های موجود به سبد افزوده شده‌اند یا چارت درس دیگری ندارد.'}</p>}
+            {currentCatalog?.courses && !available.length && <p data-discovery-empty={search||activeFilter!=='all'?'filtered':'catalog'} role="status" className="p-4 text-xs text-slate-500 dark:text-slate-400">{search||activeFilter!=='all'?'درسی با جست‌وجو و فیلتر فعلی پیدا نشد. فیلترها را پاک کن.':'همهٔ درس‌های موجود به سبد افزوده شده‌اند یا چارت درس دیگری ندارد.'}</p>}
           </div>
         </div>
         <div className="min-w-0 rounded-2xl border border-emerald-200 bg-white p-3 dark:border-emerald-950 dark:bg-slate-900">

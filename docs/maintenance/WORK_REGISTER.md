@@ -140,3 +140,5 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 - Parent 66b1311 verified six gates and 1,961 tests. Review locked public SMS SDK 1.0.2 contract; replace unbounded report HTTP reader with shared fixed-origin transport and eight synthetic regression tests. No provider traffic or dependency update; #33/#155 remain open.
 
 - Parent 4e9f15d verified all six gates, 1,969 tests. Reconcile #482 student course discovery and registration readiness into #506 current UI; preserve existing saved-choice, eligibility and ambiguous-primary boundaries. See [student discovery integration](STUDENT_DISCOVERY_INTEGRATION.md). New exact-head browser/quality evidence required; #482 remains open.
+
+- 8d48edc failed quality (two obsolete source-string assertions), demand and preview (obsolete textbox locator); auth/research/study passed. Correct existing test contracts without removing task assertions and harden queue copy/refresh/missing-course boundaries in the successor. Retain all six gates and #482 review.

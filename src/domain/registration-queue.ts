@@ -41,6 +41,7 @@ export function registrationQueueCopyState(input: {
   marked: number;
   unverifiedCount?: number;
   ambiguousCount?: number;
+  missingCourseCount?: number;
   refreshing?: boolean;
   saving: boolean;
   sorting: boolean;
@@ -48,7 +49,7 @@ export function registrationQueueCopyState(input: {
   rulesReady: boolean;
   next: Pick<RegistrationStep, 'codeFromOffering'> | undefined;
 }) {
-  const partial = (input.unverifiedCount ?? 0) > 0 || (input.ambiguousCount ?? 0) > 0;
+  const partial = (input.unverifiedCount ?? 0) > 0 || (input.ambiguousCount ?? 0) > 0 || (input.missingCourseCount ?? 0) > 0;
   if (input.refreshing) return 'checking';
   if (input.saving) return 'saving';
   if (!input.total && !partial) return 'empty';

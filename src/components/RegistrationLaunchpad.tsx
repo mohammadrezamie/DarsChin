@@ -34,7 +34,7 @@ interface Props {
 const queueCopyMessage: Record<ReturnType<typeof registrationQueueCopyState>, string> = {
   saving: 'تا پایان ذخیرهٔ برنامه، کپی سریع غیرفعال است.',
   empty: 'برای تشکیل صف، اول گروه درس‌ها را در برنامه مشخص کن.',
-  partial: 'بعضی گروه‌های ذخیره‌شده نیازمند تعیین گروه اول یا بررسی دوباره هستند؛ فقط گروه‌های روشن برای کپی فعال‌اند.',
+  partial: 'بعضی درس‌ها هنوز گروه اول یا بررسی کامل ندارند؛ فقط گروه‌های تأییدشدهٔ فعلی برای کپی فعال‌اند.',
   sorting: 'برای کپی سریع، ابتدا چیدمان را تمام کن.',
   checking: 'در حال بررسی امکان کپی سریع…',
   marked: 'همهٔ گروه‌های این صف در همین مرورگر علامت خورده‌اند؛ ثبت را در معیار بررسی کن.',
@@ -159,26 +159,28 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   // A checked item is valid only for its exact currently selected group and
   // course code. Changing a group's offering invalidates its old check mark.
   const completedCourses=completedRegistrationCourseIds(queue.steps,activeDoneTokens);
-  const readiness=registrationReadiness(queue.steps,chosenCourseIds,completedCourses,rulesReady&&progressReady&&!analysisRefreshing&&!planBusy&&!sortMode);
+  const copyReady=rulesReady&&progressReady&&!analysisRefreshing&&!planBusy&&!sortMode;
+  const readiness=registrationReadiness(queue.steps,chosenCourseIds,completedCourses,copyReady);
   const next=readiness.next;
   const quickCopyState=registrationQueueCopyState({
     total:queue.steps.length,marked:completedCourses.size,unverifiedCount:unverifiedOfferingIds.size,
     ambiguousCount:queue.steps.filter(step=>step.ambiguousPrimary).length,
+    missingCourseCount:readiness.missing.length,
     refreshing:analysisRefreshing,saving:planBusy,sorting:sortMode,
     checking:loading||!progressReady,rulesReady,next,
   });
-  useLayoutEffect(()=>()=>{copyRequest.current++;},[academicContextKey,queue,rulesReady,sortMode,planBusy,next?.offeringId]);
+  useLayoutEffect(()=>()=>{copyRequest.current++;},[academicContextKey,queue,copyReady,activeDoneTokens,next?.offeringId]);
   const copy=async(value:string|null,courseName:string)=>{
     const revision=++copyRequest.current;
     const isCurrent=()=>revision===copyRequest.current;
     if(planBusy){setCopyState('برنامه در حال ذخیره است؛ پس از پایان، کد معتبر را کپی کن.');return;}
-    if(!value||!rulesReady||sortMode){setCopyState('کد معتبر در دسترس نیست.');return;}
+    if(!value||!copyReady){setCopyState('کد معتبر در دسترس نیست؛ پس از تکمیل بررسی دوباره تلاش کن.');return;}
     setCopyNotice(null);
     const ok=await copyTextWithFallback(value,isCurrent);
     if(isCurrent())setCopyState(ok?`کد «${courseName}» کپی شد.`:`کپی خودکار ممکن نیست؛ کد ${value} را انتخاب و دستی کپی کن.`);
   };
   const toggleDone=(step:RegistrationStep)=>{
-    if(!progressReady||planBusy||step.ambiguousPrimary)return;
+    if(!progressReady||planBusy||analysisRefreshing||step.ambiguousPrimary)return;
     const token=registrationProgressToken(step);
     setDoneTokens(prev=>prev.includes(token)?prev.filter(x=>x!==token):[...prev,token]);
   };
@@ -218,7 +220,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" aria-label="کپی کد درس بعدی" aria-describedby="registration-queue-copy-state" onClick={()=>void copy(next?.copyCode||null,next?.courseName||'درس بعدی')}
-          disabled={sortMode||!rulesReady||!next?.copyCode||planBusy} className="inline-flex min-h-11 items-center gap-1 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-50">
+          disabled={!copyReady||!next?.copyCode} className="inline-flex min-h-11 items-center gap-1 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-50">
           <ClipboardCopy className="h-4 w-4"/> کپی بعدی
         </button>
         <button type="button" aria-pressed={sortMode} aria-controls="registration-queue-list"
@@ -285,12 +287,12 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
             <button type="button" disabled={reordering||planBusy||index===queue.steps.length-1} onClick={()=>void move(index,1)} aria-label={`انتقال ${step.courseName} به پایین`}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-30 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"><ArrowDown className="h-4 w-4"/></button>
             </> : <>
-            <button type="button" disabled={!rulesReady||!step.ready||!step.copyCode||locked||planBusy} onClick={()=>void copy(step.copyCode,step.courseName)}
+            <button type="button" disabled={!copyReady||!step.ready||!step.copyCode||locked||step.ambiguousPrimary} onClick={()=>void copy(step.copyCode,step.courseName)}
               aria-label={`کپی کد ${step.courseName}`}
               className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-full dc-primary-action px-2 text-xs font-bold disabled:opacity-45">
               <ClipboardCopy className="h-4 w-4"/><span className="hidden sm:inline">کپی</span>
             </button>
-            <button type="button" onClick={()=>toggleDone(step)} disabled={!progressReady||(!done&&locked)||planBusy||step.ambiguousPrimary} aria-pressed={done}
+            <button type="button" onClick={()=>toggleDone(step)} disabled={!progressReady||(!done&&locked)||planBusy||analysisRefreshing||step.ambiguousPrimary} aria-pressed={done}
               aria-label={done?`لغو علامت ثبت ${step.courseName} گروه ${step.groupCode}`:`علامت ثبت ${step.courseName} گروه ${step.groupCode}`}
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-40 ${done?'border-emerald-500 bg-emerald-100 text-emerald-800 dark:bg-emerald-900':'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>
               {done?<CheckCheck className="h-4 w-4"/>:<Check className="h-4 w-4"/>}
@@ -353,7 +355,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
                 <p>کد: <code dir="ltr">{step.copyCode||'نامشخص'}</code> · گروه: <code dir="ltr">{step.groupCode||'نامشخص'}</code></p>
                 {step.groupCode && (
                   <button type="button"
-                    disabled={sortMode||!rulesReady||!step.ready||locked||planBusy}
+                    disabled={!copyReady||!step.ready||locked||step.ambiguousPrimary}
                     onClick={()=>void copy(step.groupCode,`شمارهٔ گروه ${step.courseName}`)}
                     aria-label={`کپی شماره گروه ${step.courseName}`}
                     className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-amber-900 dark:bg-slate-900 dark:text-amber-200">

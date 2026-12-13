@@ -690,7 +690,7 @@ try{
   await firstCourseButton.waitFor();
   stage='wishlist lookup handles course names and codes from different keyboards';
   const verifyWishlistSearch=async()=>{
-    const search=first.page.getByRole('textbox',{name:'جست‌وجوی درس برای سبد',exact:true});
+    const search=first.page.getByRole('searchbox',{name:'جست‌وجوی درس برای سبد',exact:true});
     const addButtons=first.page.getByRole('button',{name:/^افزودن .+ به سبد$/});
     for(const query of ['كيفيت سنجي','کیفیت‌سنجی','qa-plan-۰۱','QA-PLAN-٠١','QA-PLAN-01']){
       await search.fill(query);
@@ -699,7 +699,9 @@ try{
     }
     await search.fill('QA-PLAN-99');
     assert.equal(await addButtons.count(),0,'An unmatched code must not pick a different course');
+    await first.page.locator('[data-discovery-empty="filtered"]').waitFor();
     await search.clear();
+    await firstCourseButton.waitFor();
   };
   await verifyWishlistSearch();
   let openWishlistWrite=()=>{};
@@ -777,7 +779,7 @@ try{
     assert.equal(await first.page.getByText('۲ درس ذخیره‌شده',{exact:true}).isVisible(),true);
     assert.equal(await first.page.getByRole('button',{name:'پاک‌کردن موارد نامعتبر',exact:true}).count(),0);
     assert.equal(await first.page.getByRole('button',{name:/حذف Synthetic planner recovery course/}).count(),0);
-    assert.equal(await first.page.getByText('درسی با این نام پیدا نشد یا همه به سبد افزوده شده‌اند.',{exact:true}).count(),0);
+    assert.equal(await first.page.locator('[data-discovery-empty]').count(),0,'An invalid catalog must not masquerade as an empty search result');
     assert.deepEqual((await api(first.token,'/api/student/plan')).wishlistCourseIds,[plannerCourseId,courseId]);
   }
   catalogMode='valid';
