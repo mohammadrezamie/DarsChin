@@ -55,6 +55,8 @@ import { ContextualHelp } from './ContextualHelp';
 import { adminSectionHelp } from '../help/admin-sections';
 import { AdminImportCenter } from './AdminImportCenter';
 import { DemandWorkspace } from './DemandWorkspace';
+import { DepartmentPlanningPreview } from './DepartmentPlanningPreview';
+import { canShowDepartmentPlanningPreview } from '../utils/department-preview-access';
 import { AdminSmsCenter } from './AdminSmsCenter';
 import { apiRequest } from '../utils/api';
 
@@ -73,7 +75,8 @@ interface AdminStats {
 
 export const AdminDashboard: React.FC = () => {
   const { user } = useAuth();
-  const isBrowserDemo = useLocation().pathname.startsWith('/demo/');
+  const pathname = useLocation().pathname;
+  const isBrowserDemo = pathname.startsWith('/demo/');
   const [searchParams, setSearchParams] = useSearchParams();
   const [navigationSearch, setNavigationSearch] = useState('');
   const [recentNavigation,setRecentNavigation]=useState<AdminRecentNavigation>({scope:'',ids:[]});
@@ -151,7 +154,7 @@ export const AdminDashboard: React.FC = () => {
   }, []);
 
   // A department manager receives only the survey workspace, not global admin menus.
-  const { isSuperAdmin, demandOnly, isAdmin } = adminWorkspaceAccess(user);
+  const { isSuperAdmin, demandOnly, isAdmin, hasFullPanel } = adminWorkspaceAccess(user);
   const activeTab = demandOnly ? 'demand' : resolveAdminTab(searchParams.get('tab'), isSuperAdmin);
 
   const fetchStats = async () => {
@@ -798,6 +801,8 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {activeTab === 'offerings' && (
+          <>
+          {canShowDepartmentPlanningPreview({productPreview:vahedchiProduct,pathname,userId:user.id,hasFullPanel})&&<DepartmentPlanningPreview/>}
           <AdminCrudTable
             title="مدیریت ارائه‌های ترمی دروس (Course Offerings)"
             description="زمان کلاس می‌تواند هنوز اعلام نشده باشد؛ ساعت شروع و پایان را هر دو خالی بگذارید و پس از اعلام تکمیل کنید."
@@ -819,6 +824,7 @@ export const AdminDashboard: React.FC = () => {
               { key: 'active', label: 'وضعیت', type: 'boolean' },
             ]}
           />
+          </>
         )}
 
         {/* Department demand collection is independent from live course registration. */}

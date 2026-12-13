@@ -4,6 +4,10 @@ The repository remains `mohammadrezamie/DarsChin` during the approved brand tran
 
 **Current contributor path:** [Current owner decisions](OWNER_DECISIONS.md) · [Mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md) · [Skill toolkit and provenance](design/AGENT_SKILLS_TOOLKIT.md) · [Web product design handbook](design/WEB_PRODUCT_DESIGN_HANDBOOK.md) · [Pinned learning sources](design/LEARNING_SOURCES.md) · [Approved identity](design/APPROVED_IDENTITY.md) · [Design autonomy charter](DESIGN_AUTONOMY_20261212.md) · [Topic catalog](maintenance/DOCUMENT_CATALOG.md) · [Repository map](maintenance/REPOSITORY_MAP.md) · [Active work](maintenance/WORK_REGISTER.md) · [Root-file audit](maintenance/ROOT_FILE_AUDIT.md).
 
+## Next-term department planning
+
+[Integrated synthetic offering planning and review](maintenance/DEPARTMENT_PLANNING_INTEGRATION.md) — current scope and production boundaries. [Resource planning foundation](DEPARTMENT_OFFERING_PLANNING_FOUNDATION.md), [resource access proposal](DEPARTMENT_RESOURCE_AND_ACCESS_FOUNDATION.md), [bounded proposals](DEPARTMENT_OFFERING_SUGGESTION_MILESTONE.md), [multi-session proposal history](DEPARTMENT_MULTI_SESSION_AND_INTEGRATION.md), [draft review foundation](DEPARTMENT_DRAFT_WORKFLOW_MILESTONE.md) — historical prototype milestones.
+
 ## Product redesign and historical research
 
 The [current owner decisions](OWNER_DECISIONS.md), [approved identity](design/APPROVED_IDENTITY.md), and [product reset](VAHEDCHI_PRODUCT_RESET.md) supersede earlier experimental palettes, names, renders, camera tools, and deployment statements. The links below preserve research and milestone provenance; they do not imply approval, current preview availability, or live features.

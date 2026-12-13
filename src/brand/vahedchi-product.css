@@ -196,3 +196,26 @@ html[data-design-system=vahedchi] :is(.vh-student-details,.vh-journey-disclosure
 html[data-design-system=vahedchi] .vh-student-workspace .dc-stepper button[aria-label^="مرحلهٔ"]{min-height:44px}
 @media(max-width:480px){html[data-design-system=vahedchi] .vh-student-header-compact .vh-student-top{gap:.65rem}html[data-design-system=vahedchi] .vh-student-header-compact .vh-student-actions{width:100%}}
 @media print{html[data-design-system=vahedchi] .vh-journey-disclosure{display:none!important}}
+
+/* Isolated professional next-term planning preview. Keep the existing offering table and real API separate. */
+html[data-design-system=vahedchi] .vh-department-preview{min-width:0;margin-block-end:1rem;border:1px solid var(--vh-border);border-radius:var(--vh-radius);background:var(--vh-paper);padding:clamp(.75rem,2vw,1.25rem);color:var(--vh-ink)}
+html[data-design-system=vahedchi] .vh-department-preview>summary{min-height:44px;cursor:pointer;font-size:1rem;line-height:1.75;font-weight:750;color:var(--vh-accent);padding:.5rem 0}
+html[data-design-system=vahedchi] .vh-department-planner{min-width:0;color:var(--vh-ink);padding-block-start:.75rem;line-height:1.75;overflow-wrap:anywhere}
+html[data-design-system=vahedchi] .vh-department-intro,html[data-design-system=vahedchi] .vh-department-panel{min-width:0;border:1px solid var(--vh-border);border-radius:12px;background:var(--vh-paper);padding:clamp(.75rem,2vw,1.15rem);box-shadow:none}
+html[data-design-system=vahedchi] .vh-department-intro{background:var(--vh-canvas)}
+html[data-design-system=vahedchi] .vh-department-panel h4{font-size:1rem;font-weight:750;line-height:1.75;margin-block-end:.6rem}
+html[data-design-system=vahedchi] .vh-department-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:.5rem}
+html[data-design-system=vahedchi] .vh-department-metrics>div{display:grid;gap:.25rem;min-width:0;background:var(--vh-canvas);border:1px solid var(--vh-border);border-radius:10px;padding:.7rem}
+html[data-design-system=vahedchi] .vh-department-metrics strong{font-size:1.3rem;font-variant-numeric:tabular-nums;color:var(--vh-ink)}
+html[data-design-system=vahedchi] .vh-department-metrics span,html[data-design-system=vahedchi] .vh-department-note{font-size:.82rem;color:var(--vh-muted);line-height:1.8}
+html[data-design-system=vahedchi] .vh-department-status{background:var(--vh-accent-soft);color:var(--vh-ink);border-radius:10px;padding:.65rem .8rem;font-size:.85rem;line-height:1.8}
+html[data-design-system=vahedchi] .vh-department-field{background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-ink);font-size:.9rem;max-width:100%}
+html[data-design-system=vahedchi] .vh-department-table{overflow-x:auto;max-width:100%;border:1px solid var(--vh-border);border-radius:10px}
+html[data-design-system=vahedchi] .vh-department-table table{border-collapse:collapse;min-width:420px;width:100%;text-align:start;font-size:.85rem;font-variant-numeric:tabular-nums}
+html[data-design-system=vahedchi] .vh-department-table :is(th,td){padding:.65rem .75rem;text-align:start;border-block-end:1px solid var(--vh-border)}
+html[data-design-system=vahedchi] .vh-department-table thead{background:var(--vh-canvas);color:var(--vh-muted)}
+html[data-design-system=vahedchi] .vh-department-table tbody tr:last-child>*{border-block-end:0}
+html[data-design-system=vahedchi] .vh-department-preview :is(button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
+html[data-design-system=vahedchi] .vh-department-preview button{max-width:100%;white-space:normal;line-height:1.65}
+html[data-design-system=vahedchi] .vh-department-preview input[type=time]{direction:ltr}
+@media print{.vh-department-preview{display:none!important}}
