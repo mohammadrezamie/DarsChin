@@ -12,6 +12,7 @@ import { canRecoverPasswordWithChallenge, completePasswordRecovery } from '../au
 import { smsReadiness } from '../sms/service';
 import { validate } from '../middleware/validate';
 import { registerSchema, loginSchema, changePasswordSchema, otpPasswordRecoverySchema } from '../schemas/auth';
+import {staffAccessBlocked,staffAccessMessage} from '../auth/staff-access';
 import { FailedLoginTracker } from '../security/login-attempts';
 
 export const authRouter = Router();
@@ -66,7 +67,7 @@ function normalizeMobile(mobile: string): string {
 // ----------------------------------------------------------------------------
 authRouter.post('/register', requireGuestChallenge('register'), validate(registerSchema), (req, res) => {
   
-  let { mobile, password, name, recoveryKey, otpChallengeId, otpCode } = req.body;
+  let { mobile, password, name, recoveryKey, otpChallengeId, otpCode, accountKind } = req.body;
   mobile = normalizeMobile(mobile);
 
   if (!mobile || !/^09\d{9}$/.test(mobile)) {
@@ -141,8 +142,9 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
   const passwordHash = bcrypt.hashSync(password.trim(), 10);
   const userRecoveryKey = recoveryKey?.trim() || `rec-${randomBytes(24).toString('base64url')}`;
 
-  // Public registration always creates a student. Root privileges are assigned only by trusted bootstrap.
-  const roles: UserRole[] = ['student'];
+  // Public input describes a request, never a grant. No staff session until Root reviews it.
+  const student=accountKind==='student';
+  const roles: UserRole[] = student?['student']:[];
 
   const newUser: User = {
     id: `usr-${randomUUID()}`,
@@ -152,6 +154,7 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
     // Recovery material is never persisted in clear text.
     recoveryKey: bcrypt.hashSync(userRecoveryKey, 10),
     roles,
+    ...(student?{}:{staffAccessRequest:{kind:accountKind,status:'pending' as const,requestedAt:new Date().toISOString()}}),
     ...(otpRequired ? { mobileVerifiedAt: new Date().toISOString() } : {}),
     createdAt: new Date().toISOString(),
   };
@@ -190,7 +193,7 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
     action: 'USER_REGISTERED',
     entityType: 'USER',
     entityId: newUser.id,
-    details: 'حساب دانشجو ایجاد شد.',
+    details: student?'حساب دانشجو ایجاد شد.':'درخواست دسترسی غیردانشجویی ثبت شد.',
     createdAt: new Date().toISOString(),
   });
 
@@ -205,6 +208,8 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
     return res.status(500).json({ success: false, error: 'ثبت‌نام ذخیره نشد؛ لطفاً دوباره تلاش کنید.' });
   }
 
+  res.setHeader('Cache-Control','private, no-store');
+  if(!student)return res.status(201).json({success:true,message:'درخواست شما ثبت شد و در انتظار بررسی مدیر ارشد است.',data:{pendingApproval:true}});
   // Issue JWT Token
   const token = generateToken({ id: newUser.id, roles: newUser.roles });
 
@@ -265,6 +270,11 @@ authRouter.post('/login', requireGuestChallenge('login'), validate(loginSchema),
     return res.status(401).json(BAD_LOGIN_RESPONSE);
   }
 
+  if(staffAccessBlocked(user)){
+    failedLogins.delete(mobile);
+    res.setHeader('Cache-Control','private, no-store');
+    return res.status(403).json({success:false,error:staffAccessMessage(user)});
+  }
   // A login must never promote an account's roles. Root initialization and
   // privilege repair belong to the verified bootstrap/owner workflow.
   const auditCount = db.auditLogs.length;

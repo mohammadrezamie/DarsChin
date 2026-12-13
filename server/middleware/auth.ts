@@ -5,6 +5,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { User, UserRole } from '../../src/types';
+import {staffAccessBlocked} from '../auth/staff-access';
 import { db } from '../db/database';
 
 if (!process.env.JWT_SECRET) {
@@ -19,6 +20,7 @@ export interface AuthenticatedRequest extends Request {
 export function generateToken(user: Partial<User>): string {
   const persisted = db.users.find(row => row.id === user.id);
   const identity = persisted || user;
+  if(staffAccessBlocked(identity))throw new Error('Unapproved staff account cannot receive a session');
   const roles = Array.isArray(identity.roles) ? identity.roles : [identity.roles || 'student'];
   const version = identity.sessionVersion ?? 0;
   if (!Number.isSafeInteger(version) || version < 0) {
@@ -44,7 +46,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
     if (!user) {
       return res.status(401).json({ success: false, error: 'کاربر یافت نشد.' });
     }
-    if (user.deactivatedAt) {
+    if (user.deactivatedAt || staffAccessBlocked(user)) {
       return res.status(403).json({ success: false, error: 'حساب کاربری شما غیرفعال شده است.' });
     }
     // Legacy JWTs have no sv claim: honor them only until the account's first
@@ -132,5 +134,11 @@ export function requireSuperAdmin(req: AuthenticatedRequest, res: Response, next
       error: 'دسترسی غیرمجاز. این بخش فقط مختص مدیر ارشد سیستم می‌باشد.',
     });
   }
+  next();
+}
+
+/** Dedicated staff accounts must not create or edit student records. */
+export function requireStudent(req:AuthenticatedRequest,res:Response,next:NextFunction){
+  if(!req.user?.roles?.includes('student')&&!isRootOwner(req.user))return res.status(403).json({success:false,error:'این بخش فقط برای حساب دانشجویی است.'});
   next();
 }

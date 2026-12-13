@@ -4,6 +4,14 @@
 
 export type UserRole = 'student' | 'admin' | 'super-admin';
 
+export type StaffRequestKind = 'department-head' | 'faculty' | 'education' | 'representative' | 'other';
+export interface StaffAccessRequest {
+  kind: StaffRequestKind;
+  status: 'pending' | 'approved' | 'rejected';
+  requestedAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
 export interface User {
   id: string;
   mobile: string;
@@ -15,6 +23,7 @@ export interface User {
   password?: string;
   recoveryKey?: string;
   roles: UserRole[];
+  staffAccessRequest?: StaffAccessRequest;
   permissions?: string[];
   /** Department-level access: the admin.panel.access permission alone grants no survey PII access. */
   demandScopes?: DemandManagerScope[];

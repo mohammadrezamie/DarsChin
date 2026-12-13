@@ -1,3 +1,4 @@
+import {publicDemoEnabled} from '../config/demo-availability';
 import { brandIdentity, brandCopy } from '../brand/brand-identity';
 import { BrandMark } from '../components/BrandMark';
 import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
@@ -40,7 +41,7 @@ export const StudentGuide: React.FC = () => {
       <nav aria-label="ناوبری راهنمای دانشجو" className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
         <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-base font-black text-teal-800 dark:text-teal-300">{vahedchiLandingPreview?<BrandMark className="h-8 w-8"/>:<BookOpenText className="h-5 w-5" />} {brandIdentity.name}</Link>
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold sm:text-sm">
-          <Link to="/demo/student" className="rounded-xl border border-teal-200 px-3 py-2 text-teal-800 dark:border-teal-900 dark:text-teal-300">دموی دانشجو</Link>
+          {publicDemoEnabled&&<Link to="/demo/student" className="rounded-xl border border-teal-200 px-3 py-2 text-teal-800 dark:border-teal-900 dark:text-teal-300">دموی دانشجو</Link>}
           <Link to="/dashboard" className="inline-flex min-h-11 items-center rounded-xl bg-teal-800 px-4 text-white">میز کار من <ArrowLeft className="mr-2 h-4 w-4" /></Link>
         </div>
       </nav>

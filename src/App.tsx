@@ -42,14 +42,11 @@ const ProtectedRoute = ({ allowedRoles }: { allowedRoles?: string[] }) => {
     return <Navigate to="/login" replace state={demandSurveyId ? { demandSurveyId } : undefined} />;
   }
 
-  if (allowedRoles && allowedRoles.length > 0) {
-    const hasRole = user.roles?.some(role => allowedRoles.includes(role)) || user.roles?.includes('super-admin');
-    const hasPermission = user.permissions?.includes('admin.panel.access');
-    
-    if (allowedRoles.includes('admin') && (!hasRole && !hasPermission)) {
-      return <Navigate to="/dashboard" replace />;
-    }
-  }
+  if(user.staffAccessRequest&&user.staffAccessRequest.status!=='approved')return <Navigate to="/login" replace/>;
+  if(allowedRoles?.includes('admin')&&!adminWorkspaceAccess(user).isAdmin)
+    return <Navigate to={user.roles?.includes('student')?'/dashboard':'/login'} replace/>;
+  if(allowedRoles?.includes('student')&&!user.roles?.includes('student')&&!user.roles?.includes('super-admin'))
+    return <Navigate to={adminWorkspaceAccess(user).isAdmin?'/admin':'/login'} replace/>;
 
   return <Outlet />;
 };

@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { User, UserRole } from '../../src/types';
+import {staffAccessBlocked} from '../auth/staff-access';
 import { normalizeIranianMobile } from '../auth/normalize-mobile';
 
 export const adminManagementRouter = Router();
@@ -46,6 +47,45 @@ function restoreIdentity(target: User, previous: User) {
   Object.assign(target, previous);
 }
 
+
+
+// Explicit root decision, one atomic account transition and audit write.
+const reviewSchema=z.discriminatedUnion('decision',[
+  z.object({decision:z.literal('reject')}).strict(),
+  z.object({decision:z.literal('approve'),access:z.enum(['panel','demand']),scope:z.object({
+    campusId:z.string().min(1).max(120),degreeLevelId:z.string().min(1).max(120),majorId:z.string().min(1).max(120)
+  }).strict().optional()}).strict(),
+]);
+adminManagementRouter.put('/:id/access-request',authenticate,requireSuperAdmin,(req:any,res)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  const parsed=reviewSchema.safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({success:false,error:'تصمیم یا محدوده نامعتبر است.'});
+  const target=db.users.find(u=>u.id===req.params.id);
+  if(!target)return res.status(404).json({success:false,error:'درخواست یافت نشد.'});
+  if(target.id==='usr-super'||target.roles.includes('super-admin')||target.staffAccessRequest?.status!=='pending'||target.deactivatedAt)
+    return res.status(409).json({success:false,error:'این درخواست قابل بررسی نیست.'});
+  const decision=parsed.data;
+  if(decision.decision==='approve'){
+    if(process.env.NODE_ENV==='production'&&!target.mobileVerifiedAt)return res.status(409).json({success:false,error:'مالکیت شماره باید تأیید شود.'});
+    const scope=decision.scope;
+    if(decision.access==='demand'&&(!scope||
+      !db.campuses.some(c=>c.id===scope.campusId&&c.active)||
+      !db.degreeLevels.some(d=>d.id===scope.degreeLevelId&&d.active)||
+      !db.majors.some(m=>m.id===scope.majorId&&m.degreeLevelId===scope.degreeLevelId&&m.active)))
+      return res.status(400).json({success:false,error:'محدوده معتبر واحد، مقطع و رشته را انتخاب کنید.'});
+    if(decision.access==='panel'&&scope)return res.status(400).json({success:false,error:'نوع دسترسی و محدوده سازگار نیستند.'});
+  }
+  const previous={...target},auditCount=db.auditLogs.length;
+  const approved=decision.decision==='approve';
+  target.staffAccessRequest={...target.staffAccessRequest,status:approved?'approved':'rejected',reviewedAt:new Date().toISOString(),reviewedBy:req.user.id};
+  target.roles=approved?['admin']:[];
+  target.permissions=decision.decision==='approve'?[decision.access==='panel'?'admin.panel.access':'demand.manage']:[];
+  target.demandScopes=decision.decision==='approve'&&decision.access==='demand'&&decision.scope?[decision.scope]:[];
+  target.sessionVersion=(target.sessionVersion??0)+1;
+  db.auditLogs.push({id:'log-'+randomUUID(),adminId:req.user.id,action:approved?'STAFF_ACCESS_APPROVED':'STAFF_ACCESS_REJECTED',entityType:'USER',entityId:target.id,details:JSON.stringify({access:decision.decision==='approve'?decision.access:null}),createdAt:new Date().toISOString()});
+  try{db.save();}catch{restoreIdentity(target,previous);db.auditLogs.splice(auditCount);return res.status(503).json({success:false,error:'تصمیم ذخیره نشد.'});}
+  return res.json({success:true,data:{id:target.id,status:target.staffAccessRequest.status}});
+});
 
 // Only the root may inspect administrator identities and grants.
 adminManagementRouter.get('/', authenticate, requireSuperAdmin, (req: any, res) => {
@@ -179,11 +219,13 @@ adminManagementRouter.put('/:id', authenticate, requireSuperAdmin, (req: any, re
   if (Array.isArray(req.body?.roles) && req.body.roles.includes('super-admin')) {
     return res.status(403).json({ success: false, error: 'ایجاد یا واگذاری نقش مدیر ارشد مجاز نیست.' });
   }
+  if(staffAccessBlocked(target))return res.status(409).json({success:false,error:'ابتدا درخواست دسترسی را بررسی کنید.'});
   const parsed = updateManagerSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ success: false, error: 'داده‌های ویرایش مدیر معتبر نیست.' });
   }
   const { name, mobile, permissions, roles, password } = parsed.data;
+  if(target.staffAccessRequest&&(roles!==undefined||mobile!==undefined||password!==undefined))return res.status(400).json({success:false,error:'تغییر هویت یا نقش حساب تأییدشده از این مسیر مجاز نیست.'});
   // Refuse a mobile collision *before* mutating any user attribute.
   if (mobile !== undefined && mobileInUse(mobile, target.id)) {
     return res.status(409).json({ success: false, error: 'این شماره موبایل متعلق به حساب دیگری است.' });
@@ -230,6 +272,7 @@ adminManagementRouter.delete('/:id', authenticate, requireSuperAdmin, (req: any,
   const target = db.users.find(u => u.id === req.params.id);
   if (!target) return res.status(404).json({ success: false, error: 'کاربر یافت نشد.' });
 
+  if(staffAccessBlocked(target))return res.status(409).json({success:false,error:'ابتدا درخواست دسترسی را بررسی کنید.'});
   if (target.roles.includes('super-admin')) {
       return res.status(403).json({ success: false, error: 'غیرفعال‌سازی مدیر ارشد امکان‌پذیر نیست.' });
   }

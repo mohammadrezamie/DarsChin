@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db/database';
+import {staffAccessBlocked,staffAccessMessage} from '../auth/staff-access';
 import { generateToken } from '../middleware/auth';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -288,6 +289,14 @@ otpRouter.post('/verify', (req, res) => {
         return res.status(400).json({ success: false, error: 'کد تایید نامعتبر یا منقضی شده است.' });
     }
 
+    if(user&&staffAccessBlocked(user)){
+        // A verified OTP does not authorize an unapproved account.
+        const old=challenge.consumedAt;
+        challenge.consumedAt=Date.now();
+        try{db.save();}catch{challenge.consumedAt=old;return res.status(503).json({success:false,error:'ثبت تأیید کد ناموفق بود.'});}
+        res.setHeader('Cache-Control','private, no-store');
+        return res.status(403).json({success:false,error:staffAccessMessage(user)});
+    }
     const previousConsumedAt = challenge.consumedAt;
     const auditCount = db.auditLogs.length;
     challenge.consumedAt = Date.now();

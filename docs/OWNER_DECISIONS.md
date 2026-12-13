@@ -39,3 +39,7 @@ Reaffirm OWN-CONTINUATION-TRANSFORMATION-20261213 and OWN-BATCH-DEVELOPMENT-2026
 ## Owner clarification — complete landing transformation, December 13, 2026
 
 The next phase-one visual milestone must improve VACHI together with the header, day/night theme control and the complete landing page. Do not isolate mascot work from the commercial visual experience. Keep the approved identity, task-first content and separate visual approval/production boundaries. See [landing transformation](design/VAHEDCHI_LANDING_TRANSFORMATION.md), #505 and #506.
+
+## OWN-REAL-ACCOUNTS-20261213 — Real accounts and Root-approved staff access
+
+Transition from demos toward real authenticated product flows. Students self-register with existing verified-mobile safeguards; all other applicants request access and must remain without a session or workspace until the reserved Root reviews identity and explicitly assigns access. The requested job title is informational, not an authorization grant. Preserve existing account ownership and scoped permissions. Only Root can approve or reject; no public root registration. Disable public demo routes by default on production builds, keep isolated development and static QA fixtures during migration, and never represent synthetic records as real. See [account transition](REAL_ACCOUNT_TRANSITION.md). No live account creation, production data change, or deployment authorized by this decision alone.

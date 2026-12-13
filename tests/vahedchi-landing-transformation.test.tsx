@@ -12,7 +12,7 @@ describe('VAHEDCHI coherent landing and theme system',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiLandingHeader/></MemoryRouter>);
     expect(html.match(/<nav/g)).toHaveLength(1);
     expect(html.match(/type="radio"/g)).toHaveLength(3);
-    expect(html).toContain('role="radiogroup"');expect(html).toContain('value="system" checked=""');
+    expect(html).toContain('role="radiogroup"');expect(html.match(/<input\b[^>]*>/g)?.find(tag=>tag.includes('value="system"'))).toMatch(/\bchecked=""/);
     for(const label of ['روز','خودکار','شب'])expect(html).toContain('aria-label="'+label+'"');
     expect(html).toContain('vahedchi-icon.svg');expect(html).toContain('VAHEDCHI');expect(html).toContain('href="/login"');
     expect(html).not.toContain('<select');

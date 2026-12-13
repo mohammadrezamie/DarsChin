@@ -18,8 +18,9 @@ interface AuthContextType {
     recoveryKey?: string,
     captchaToken?: string,
     otpChallengeId?: string,
-    otpCode?: string
-  ) => Promise<{ success: boolean; error?: string; recoveryKey?: string }>;
+    otpCode?: string,
+    accountKind?: 'student' | import('../types').StaffRequestKind
+  ) => Promise<{ success: boolean; error?: string; recoveryKey?: string; pendingApproval?: boolean }>;
   recoverPassword: (
     mobile: string,
     recoveryKey: string,
@@ -143,16 +144,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: false, error: res.error || 'خطا در ورود به حساب کاربری.' };
   };
 
-  const register = async (mobile: string, password: string, name: string, recoveryKey?: string, captchaToken?: string, otpChallengeId?: string, otpCode?: string) => {
+  const register = async (mobile: string, password: string, name: string, recoveryKey?: string, captchaToken?: string, otpChallengeId?: string, otpCode?: string, accountKind:'student'|import('../types').StaffRequestKind='student') => {
     if(logoutPending.current)return {success:false,error:'خروج از حساب هنوز تکمیل نشده است.'};
     const epoch=authEpoch.current.begin();
-    const res = await apiRequest<{ token: string; user: User & { recoveryKey?: string } }>('/api/auth/register', {
+    const res = await apiRequest<{ token?: string; user?: User & { recoveryKey?: string }; pendingApproval?: boolean }>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ mobile, password, name, recoveryKey, captchaToken, otpChallengeId, otpCode }),
+      body: JSON.stringify({ mobile, password, name, recoveryKey, captchaToken, otpChallengeId, otpCode, accountKind }),
     });
     if(!authEpoch.current.isCurrent(epoch))return {success:false,error:'درخواست ثبت‌نام دیگر معتبر نیست.'};
     setIsLoading(false);
-    if (res.success && res.data) {
+    if(res.success&&res.data?.pendingApproval===true){
+      setStoredToken(null);setUser(null);return {success:true,pendingApproval:true};
+    }
+    if (res.success && res.data?.token && res.data.user) {
       setLogoutWarning('');
       setStoredToken(res.data.token);
       setUser(res.data.user);
