@@ -1,3 +1,4 @@
+import {withVachiFur} from './vachi-fur';
 import {withVachiFace} from './vachi-face';
 import {withVachiGarments,vachiGarmentIndices} from './vachi-garment';
 import {vachiCoatGLSL,vachiCoatMode} from './vachi-coat';
@@ -141,7 +142,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       gl!.uniform1f(uniforms.uStudio,stage?1:0);
       const travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
       let active:MeshKind|undefined,previousTravel:number|undefined,activeTexture:VachiTextureKind|undefined;
-      for(const part of withVachiFace(withVachiGarments(withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage),stage&&mood==='welcome','full'),stage&&mood==='welcome')){
+      for(const part of withVachiFur(withVachiFace(withVachiGarments(withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage),stage&&mood==='welcome','full'),stage&&mood==='welcome'),stage&&mood==='welcome')){
         const offset=isFixedVachiStagePart(part.name)?0:travel;
         if(offset!==previousTravel){gl!.uniform1f(uniforms.uTravel,offset);previousTravel=offset;}
         if(part.geometry){

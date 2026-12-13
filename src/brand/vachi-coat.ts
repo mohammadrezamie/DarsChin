@@ -6,9 +6,9 @@ const smooth=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/
 const mix=(a:Vec3,b:Vec3,t:number):Vec3=>t===0?a:t===1?b:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 export function vachiCoatMode(name:string,portrait:boolean):VachiCoatMode{
   if(!portrait)return 0;
-  if(name==='head')return 4;
+  if(name==='head'||name==='head-fur')return 4;
   if(/^forelock[0-4]$/.test(name))return 5;
-  if(name==='tail')return 1;
+  if(name==='tail'||name==='tail-fur')return 1;
   if(/^ear-?1$/.test(name))return 2;
   if(/^eye-iris-?1$/.test(name))return 3;
   return 0;

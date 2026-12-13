@@ -1,13 +1,14 @@
+import {buildVachiFur,vachiTailVertex} from './vachi-fur';
 import {vachiGroomVertex} from './vachi-groom';
 import {vachiFaceVertex} from './vachi-face';
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','almond-eye','fabric-limb','fox-paw','hoodie-body','portrait-face','groom-ear','groom-lock','groom-cheek'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','almond-eye','fabric-limb','fox-paw','hoodie-body','portrait-face','groom-ear','groom-lock','groom-cheek','tail-fur','face-fur'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
 const unit=(v:V):V=>{const d=Math.hypot(...v)||1;return [v[0]/d,v[1]/d,v[2]/d]};
 const signedPow=(x:number,e:number)=>Math.sign(x)*Math.pow(Math.abs(x),e);
-function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:number):Vertex{
+function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'|'tail-fur'|'face-fur'>,theta:number,phi:number):Vertex{
   const x=Math.sin(theta)*Math.cos(phi),y=Math.cos(theta),z=Math.sin(theta)*Math.sin(phi);
   if(kind==='portrait-face')return vachiFaceVertex(x,y,z);
   if(kind==='groom-ear'||kind==='groom-lock'||kind==='groom-cheek')return vachiGroomVertex(kind,x,y,z);
@@ -67,14 +68,8 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:numb
   if(kind==='smile-arc'){
     return {p:[x,y-.50*(1-x*x),z-.90*x*x],n:unit([x-x*y+1.8*x*z,y,z])};
   }
-  // Fuller tail with a continuous swept centerline and an anchored root.
-  // x runs from tip (-1) to root (+1). Keep the end positions unchanged so
-  // the existing cream tip remains attached to the same moving assembly.
-  if(kind==='plush-tail'){
-    const fy=.94+.15*x+.12*(1-x*x),fz=.94+.12*x+.09*(1-x*x);
-    const bend=.22*(1-x*x),dy=.15-.24*x,dz=.12-.18*x,db=-.44*x;
-    return {p:[x,y*fy+bend,z*fz],n:unit([x-y*(y*dy+db)/fy-z*z*dz/fz,y/fy,z/fz])};
-  }
+  // Undercoat and static groom use the same swept tail.
+  if(kind==='plush-tail')return vachiTailVertex(x,y,z);
   // Swept sculpted tuft: bend the longitudinal axis and transform the normal
   // with the inverse-transpose Jacobian. The mesh remains closed.
   if(kind==='swept-tuft'){
@@ -116,6 +111,7 @@ function buildDisc(quality:'full'|'low'):Float32Array{
   return new Float32Array(out);
 }
 export function buildCustomMesh(kind:CustomMeshKind,quality:'full'|'low'='full'):Float32Array{
+  if(kind==='tail-fur'||kind==='face-fur')return buildVachiFur(kind,quality);
   if(kind==='disc')return buildDisc(quality);
   const rings=quality==='full'?24:9,segments=quality==='full'?32:12;
   const out:number[]=[];
