@@ -33,7 +33,7 @@ export function surfaceFor(name:string):SurfaceKind{
   if(/^(headphone-pad|shoe-sole)/.test(name))return 'rubber';
   if(/^(shoe-toecap|shoe-accent)/.test(name))return 'rubber';
   if(/^(shoe-lace|shoe-stitch)/.test(name))return 'cloth';
-  if(/^(hoodie-badge|drawstring-tip|strap-buckle)/.test(name))return 'plastic';
+  if(/^(hoodie-badge|drawstring-tip|strap-buckle|cargo-zipper)/.test(name))return 'plastic';
   if(/^(brow|smile|cheer-smile|signature-mouth|signature-tongue|signature-teeth|blush|ear-inset)/.test(name))return 'paper';
   if(/^(headphone|band|laptop|backpack-zip|coffee-lid|coffee-rim)/.test(name))return 'plastic';
   if(/^(shoe|shoe-panel)/.test(name))return 'rubber';

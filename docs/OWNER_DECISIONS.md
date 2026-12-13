@@ -27,3 +27,7 @@
 ## Precedence
 
 This index summarizes binding owner instructions. If an older experiment, screenshot, issue, PR description, or archived document conflicts with a later owner decision, the later owner decision prevails. The approved identity remains locked while the rest of the visual system is delegated. Technical tests establish functional behavior, not visual acceptance or commercial launch readiness.
+
+## Owner clarification — actual character development (December 13, 2026)
+
+The supplied fox artwork is a visual quality reference for the actual interactive VACHI model. Develop in code; do not generate or substitute static artwork. Preserve the approved identity and logo and qualify real rendering before phase-one merge. See [portrait detail milestone](design/VACHI_PORTRAIT_DETAIL.md) and #505/#506.

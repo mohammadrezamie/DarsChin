@@ -6,6 +6,7 @@ import { walkCycle } from './pasho-motion';
 import { vachiHeadRoll,articulateVachiHead,vachiSignatureWink } from './vachi-expression';
 import { secondaryMotion } from './pasho-secondary-motion';
 import { segmentPose, blinkOpenness, rotateAroundSpatialAnchor } from './vachi-spatial';
+import {withVachiPortraitDetail} from './vachi-portrait-detail';
 import { buildCustomMesh,customMeshKinds,type CustomMeshKind } from './vachi-mesh';
 
 export type Vec3 = [number, number, number];
@@ -213,5 +214,5 @@ export function pashoPose(mood:PashoMood,time:number,reduced=false,gaze:Gaze=cen
 export function pashoHeroPose(mood:PashoMood,time:number,reduced=false,gaze:Gaze=centeredGaze):Part[]{
   if(mood!=='welcome')return pashoPose(mood,time,reduced,gaze);
   const t=reduced||!Number.isFinite(time)?0:Math.max(0,time);
-  return enforceVachiLegRig(enforceVachiArmRig(rawPashoPose('signature',t,reduced,gaze)));
+  return withVachiPortraitDetail(enforceVachiLegRig(enforceVachiArmRig(rawPashoPose('signature',t,reduced,gaze))));
 }
