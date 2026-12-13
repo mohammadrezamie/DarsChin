@@ -291,6 +291,21 @@ try{
   assert.equal(await admin.locator('[data-cockpit-action="demand"]').getAttribute('aria-pressed'),'true');
   await page.screenshot({path:path.join(artifacts,'vahedchi-admin-cockpit.png'),animations:'disabled'});
   record('admin cockpit uses existing authorized navigation');
+  await page.getByRole('button',{name:'جست‌وجوی سریع بخش‌های مدیریت',exact:true}).click();
+  const adminSearch=page.getByRole('searchbox',{name:'جست‌وجوی بخش‌های مدیریت',exact:true});
+  await adminSearch.waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='جست‌وجوی بخش‌های مدیریت');
+  await adminSearch.fill('پيش نياز');
+  await adminSearch.press('Enter');
+  await page.waitForFunction(()=>location.hash.includes('tab=academic-rules'));
+  await page.locator('.dc-workspace-section h2').filter({hasText:/^قوانین آموزشی$/}).waitFor({state:'visible'});
+  await page.getByRole('button',{name:'جست‌وجوی سریع بخش‌های مدیریت',exact:true}).click();
+  await adminSearch.waitFor({state:'visible'});
+  const recentDemand=page.locator('[data-admin-recent="demand"]').filter({visible:true});
+  await recentDemand.waitFor({state:'visible'});await recentDemand.click();
+  await page.waitForFunction(()=>location.hash.includes('tab=demand'));
+  await page.locator('.dc-workspace-section h2').filter({hasText:/^نیازسنجی و گزارش مدیر گروه$/}).waitFor({state:'visible'});
+  record('professional admin search accepts Persian variants, keyboard entry and permitted recent destinations');
   assert.deepEqual(report.pageErrors,[],'Uncaught brand browser errors');
   assert.deepEqual(report.unexpectedApiRequests,[],'Brand preview attempted live API');
 }catch(error){

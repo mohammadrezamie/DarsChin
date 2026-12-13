@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Professional navigation:** [fast Persian search and recent destinations](VAHEDCHI_PROFESSIONAL_NAVIGATION.md).
+
 **Audience-specific design:** [student engagement and professional operations](VAHEDCHI_AUDIENCE_DESIGN.md).
 
 **VACHI interactive camera studio:** [three real camera framings](VACHI_CAMERA_STUDIO.md).

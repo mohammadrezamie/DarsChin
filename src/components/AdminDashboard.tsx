@@ -9,6 +9,7 @@ import {workspaceTone} from '../domain/workspace-tone';
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { resolveAdminTab, adminWorkspaceAccess, type AdminTab } from '../utils/admin-navigation';
+import {filterAdminNavigation,normalizeAdminSearch,recentAdminItems,rememberAdminDestination,type AdminRecentNavigation} from '../utils/admin-navigation-search';
 import { useAuth } from '../context/AuthContext';
 import {
   Shield,
@@ -75,6 +76,7 @@ export const AdminDashboard: React.FC = () => {
   const isBrowserDemo = useLocation().pathname.startsWith('/demo/');
   const [searchParams, setSearchParams] = useSearchParams();
   const [navigationSearch, setNavigationSearch] = useState('');
+  const [recentNavigation,setRecentNavigation]=useState<AdminRecentNavigation>({scope:'',ids:[]});
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
   const [statsError, setStatsError] = useState<string | null>(null);
@@ -84,12 +86,26 @@ export const AdminDashboard: React.FC = () => {
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
   const sectionHeadingRef = useRef<HTMLHeadingElement>(null);
   const desktopNavRef = useRef<HTMLElement>(null);
+  const focusSearchOnOpen=useRef(false);
+  const focusNavigationSearch=()=>{
+    if(window.matchMedia('(min-width: 1024px)').matches){
+      desktopNavRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    }else if(mobileDialogRef.current){
+      mobileDialogRef.current.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    }else{
+      focusSearchOnOpen.current=true;
+      setMobileMenuOpen(true);
+    }
+  };
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    mobileCloseRef.current?.focus();
+    if(focusSearchOnOpen.current){
+      focusSearchOnOpen.current=false;
+      mobileDialogRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    }else mobileCloseRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -128,13 +144,7 @@ export const AdminDashboard: React.FC = () => {
       if (!((key === 'k' && (event.metaKey || event.ctrlKey)) ||
           (event.key === '/' && !editable && !event.metaKey && !event.ctrlKey && !event.altKey))) return;
       event.preventDefault();
-      if (window.matchMedia('(min-width: 1024px)').matches) {
-        desktopNavRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
-      } else {
-        setMobileMenuOpen(true);
-        requestAnimationFrame(() =>
-          mobileDialogRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus());
-      }
+      focusNavigationSearch();
     };
     document.addEventListener('keydown', onNavigationShortcut);
     return () => document.removeEventListener('keydown', onNavigationShortcut);
@@ -238,17 +248,17 @@ export const AdminDashboard: React.FC = () => {
     : group
   ).filter(group => group.items.length > 0);
 
-  const activeNavigation = navGroups.flatMap(group => group.items).find(item => item.id === activeTab);
-  const filteredNavGroups = navGroups
-    .map(group => ({
-      ...group,
-      items: group.items.filter(item =>
-        (group.title + ' ' + item.label).toLocaleLowerCase('fa').includes(navigationSearch.trim().toLocaleLowerCase('fa')),
-      ),
-    }))
-    .filter(group => group.items.length > 0);
+  const allowedNavigation=navGroups.flatMap(group=>group.items);
+  const activeNavigation = allowedNavigation.find(item => item.id === activeTab);
+  const filteredNavGroups=filterAdminNavigation(navGroups,navigationSearch);
+  const matchingNavigation=filteredNavGroups.flatMap(group=>group.items);
+  const hasSearch=Boolean(normalizeAdminSearch(navigationSearch));
+  const recentScope=JSON.stringify([user.id,allowedNavigation.map(item=>item.id)]);
+  const recentItems=recentAdminItems(recentNavigation,recentScope,allowedNavigation);
 
   const selectTab = (id: AdminTab) => {
+    if(!allowedNavigation.some(item=>item.id===id))return;
+    setRecentNavigation(previous=>rememberAdminDestination(previous,recentScope,id,allowedNavigation));
     setSearchParams(current => {
       const next = new URLSearchParams(current);
       if (id === 'overview') next.delete('tab');
@@ -270,10 +280,23 @@ export const AdminDashboard: React.FC = () => {
           placeholder="جست‌وجوی بخش‌ها…"
           value={navigationSearch}
           onChange={event => setNavigationSearch(event.target.value)}
+          maxLength={120}
+          aria-keyshortcuts="Control+K Meta+K /"
+          onKeyDown={event=>{
+            if(event.key==='Enter'&&!event.nativeEvent.isComposing&&hasSearch&&matchingNavigation.length===1){
+              event.preventDefault();selectTab(matchingNavigation[0].id);
+            }
+            if(event.key==='Escape'&&navigationSearch){event.preventDefault();event.stopPropagation();setNavigationSearch('');}
+          }}
           className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-14 pr-10 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         />
         <kbd aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">⌘ K</kbd>
       </div>
+      {hasSearch&&matchingNavigation.length>0&&<p role="status" className="vc-admin-search-summary text-xs leading-6 text-slate-600 dark:text-slate-300">{new Intl.NumberFormat('fa-IR').format(matchingNavigation.length)} بخش{matchingNavigation.length===1?' · برای ورود Enter را بزنید.':' · بخش مورد نظر را انتخاب کنید.'}</p>}
+      {!hasSearch&&recentItems.length>0&&<div className="vc-admin-recent" aria-label="بخش‌های اخیراً بازشده">
+        <h3 className="mb-2 px-3 text-[11px] font-bold text-slate-500 dark:text-slate-400">اخیراً بازشده</h3>
+        <div className="space-y-1">{recentItems.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" data-admin-recent={item.id} onClick={()=>selectTab(item.id)} className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-slate-200 px-3 text-right text-xs font-semibold text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Icon size={16} aria-hidden="true"/><span className="flex-1">{item.label}</span>{activeTab===item.id&&<ChevronLeft size={15} aria-hidden="true"/>}</button>;})}</div>
+      </div>}
       {filteredNavGroups.length === 0 && (
         <p role="status" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">بخشی با این عبارت پیدا نشد.</p>
       )}
@@ -330,7 +353,8 @@ export const AdminDashboard: React.FC = () => {
               {isSuperAdmin ? ' · مدیر ارشد' : ''}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={focusNavigationSearch} aria-label="جست‌وجوی سریع بخش‌های مدیریت" aria-keyshortcuts="Control+K Meta+K" className="vc-admin-search-trigger inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><Search size={16} aria-hidden="true"/> جست‌وجوی بخش‌ها</button>
             {!demandOnly && <button
               type="button"
               onClick={fetchStats}

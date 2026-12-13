@@ -11,3 +11,5 @@ Scope: opt-in VAHEDCHI synthetic preview. The student companion allowlist also e
 Graphify index d6e34d3fdde79d3d81d838c43605e8f4bc86c3e4 (2789 nodes, 7553 edges) is behind main a96d28fa5028c4af9f1d9fd4783f8000f95654ba. Landing and AdminDashboard impact inspected, including existing dashboard, curriculum, imports and administrative navigation. Newer brand components inspected at exact branch baseline 1cee1c95717f98620d9849eca51160cb6f0eb2c4. No graph-based verification of the new branch claimed.
 
 Acceptance: bounded pointer coordinates, motion gating, reset, SSR absence of admin companion and motion attributes, existing role/data readiness assertions retained; browser check actual pointer movement and reduced motion on fine pointer, coarse pointer inactivity, management rail absence and existing navigation. Exact-head tests and real visual/device review pending. Rollback: revert this atomic batch; no production deployment authorized.
+
+Professional navigation implementation follow-up: [normalized search, keyboard entry and recent destinations](VAHEDCHI_PROFESSIONAL_NAVIGATION.md).

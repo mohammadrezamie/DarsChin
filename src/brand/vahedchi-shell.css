@@ -67,3 +67,11 @@
 .vc-app-shell .darschin-admin .dc-workspace-tab:hover{transform:none;box-shadow:none}
 @media(max-width:480px){.vc-cockpit[data-workspace=admin] .vc-cockpit-metrics{gap:.25rem}.vc-cockpit[data-workspace=admin] .vc-cockpit-metric{padding:.4rem}.vc-cockpit[data-workspace=admin] .vc-cockpit-metric span{font-size:.68rem}}
 @media(prefers-reduced-motion:reduce){.vc-cockpit[data-workspace=admin] .vc-cockpit-actions button{transition:none!important}}
+
+/* Management utility controls: information first, no animated decoration. */
+.vc-app-shell .darschin-admin .vc-admin-search-trigger{background:var(--dc-paper);border-color:var(--darschin-stroke);color:var(--dc-ink)}
+.vc-app-shell .darschin-admin .vc-admin-search-trigger:hover,.vc-app-shell .darschin-admin .vc-admin-recent button:hover{background:var(--darschin-subtle)}
+.vc-app-shell .darschin-admin .vc-admin-recent{border-block-end:1px solid var(--darschin-stroke);padding-block-end:.8rem}
+.vc-app-shell .darschin-admin .vc-admin-search-summary{margin-block:-.6rem 0;padding-inline:.35rem}
+.vc-app-shell .darschin-admin .vc-admin-recent button{border-color:var(--darschin-stroke);color:var(--dc-ink);box-shadow:none;transform:none}
+.vc-app-shell .darschin-admin .vc-admin-recent button svg{flex-shrink:0;color:var(--darschin-muted)}
