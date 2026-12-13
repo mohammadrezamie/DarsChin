@@ -40,3 +40,13 @@ Five product-specific skills are adapted in English from the owner-authorized, r
 - [Nielsen Norman Group: minimalist design](https://www.nngroup.com/articles/aesthetic-minimalist-design/) and [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/) for reducing unnecessary interface complexity.
 
 The original handbook with applied notes is [WEB_PRODUCT_DESIGN_HANDBOOK.md](WEB_PRODUCT_DESIGN_HANDBOOK.md). References are checked December 13, 2026; verify current browser support and updated specifications before implementation.
+
+
+## MIT-licensed typography source revisions
+
+| Local reference | Exact upstream source | License |
+|---|---|---|
+| [font-loading-and-performance/UPSTREAM.md](../../.agents/skills/font-loading-and-performance/UPSTREAM.md) | [jpoindexter/typography-skills@615006a](https://github.com/jpoindexter/typography-skills/blob/615006a142464d1a5abfa16304fbafa5e2ffef20/skills/font-loading-and-performance/SKILL.md) | MIT; original [LICENSE](../../.agents/skills/font-loading-and-performance/LICENSE) retained |
+| [international-typography/UPSTREAM.md](../../.agents/skills/international-typography/UPSTREAM.md) | [jpoindexter/typography-skills@615006a](https://github.com/jpoindexter/typography-skills/blob/615006a142464d1a5abfa16304fbafa5e2ffef20/skills/international-typography/SKILL.md) | MIT; original [LICENSE](../../.agents/skills/international-typography/LICENSE) retained |
+
+Both local `UPSTREAM.md` files were compared byte-for-byte with the corresponding files at the pinned upstream commit. The project-specific `SKILL.md` files are short local entrypoints that link to those preserved references.

@@ -1,12 +1,12 @@
 # Active work register — December 13, 2026
 
-**Live snapshot:** 23 open pull requests and 39 open issues at the time of this update. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
+**Live snapshot:** 24 open pull requests and 39 open issues, checked against the GitHub REST listing on December 13, 2026. Main was `6ced4ad9d50a2aea8cb02bd28b51fa2f17b1ae5c`. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
 
 ## Active integration candidates
 
 | PR | Scope | Current treatment |
 |---|---|---|
-| #514 | Repository governance, licensed learning library, agent study gate | Current merge candidate includes main; exact-head CI and review required |
+| #514 | Repository governance, licensed learning library, agent study gate | Exact-head GitHub Actions pass on `eaff8de`; Vercel preview is rate-limited; documentation-only diff, awaiting human merge decision |
 | #506 | VAHEDCHI full-site redesign | Main product-design candidate; owner visual approval and exact-head QA remain open |
 | #503 | Owner design autonomy documentation | Unique autonomy charter, DEVELOPMENT, MASTER_PROMPT and historical landing supersession are included in #514; close after exact-head gates pass |
 | #482 | Next-generation university companion and multiple product capabilities | Preserve unique domain features; reconcile shared UI paths with #506 before integration |
@@ -17,6 +17,7 @@
 
 | PR | Scope | Triage |
 |---|---|---|
+| #521 | Recover import review staging without duplicating an upload | Exact-head quality, authentication, multi-user demand and preview gates passed; review upload replay/idempotency and recovery semantics before merge |
 | #417 | Distinguish zero-course responses in private demand workbooks | Compare with #416, #414, #289, and #286; preserve unique report behavior |
 | #416 | Stable private student roster ordering and export parity | Compare with #417/#414 and demand roster parent |
 | #414 | Reject mismatched private roster responses before rendering/export | Security/data contract; do not close without merged regression coverage |
@@ -57,6 +58,18 @@
 ## Repository structure audit
 
 The current root inventory contains 22 files, primarily required toolchain, runtime and deployment entrypoints. See [root-file audit](ROOT_FILE_AUDIT.md). Keep generated extension output and unresolved metadata in place until their consumers are verified; no blind moves or deletions.
+
+## Recently merged into main — December 13, 2026
+
+| PR | Delivered capability |
+|---|---|
+| #515 | Use evaluated chart assignments in student eligibility reports |
+| #516 | Clarify schedule confirmation when the save response is lost |
+| #517 | Add an independent mixed-calendar schedule oracle |
+| #518 | Recover an unconfirmed manager draft edit without replaying it |
+| #519 | Preserve empty edge columns through authenticated imports |
+
+These five PRs are merged into main; their changes are not outstanding work in the active PR queue.
 
 ## Closed overlapping navigation candidates
 

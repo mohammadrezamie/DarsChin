@@ -50,7 +50,7 @@ describe('mandatory agent learning library', () => {
     }
     expect(read('.agents/skills/frontend-design/LICENSE.txt')).toContain('Apache License');
     expect(read('.agents/skills/vahedchi-web-interface-audit/LICENSE')).toContain('MIT License');
-    expect(existsSync(resolve(root, '.agents/skills/vahedchi-modern-web/LICENSE.md'))).toBe(true);
+    expect(read('.agents/skills/vahedchi-modern-web/LICENSE.md')).toContain('Creative Commons Attribution 4.0 International');
   });
 
   it('connects the toolkit, handbook, study protocol, and agent contract', () => {
@@ -65,6 +65,8 @@ describe('mandatory agent learning library', () => {
     expect(agents).toContain('AGENT_STUDY_PROTOCOL.md');
     expect(protocol).toContain('AGENT_SKILLS_TOOLKIT.md');
     expect(sources).toContain('GoogleChrome/modern-web-guidance');
+    expect(sources).toContain('jpoindexter/typography-skills');
+    expect(sources).toContain('615006a142464d1a5abfa16304fbafa5e2ffef20');
     expect(toolkit).toContain('382891f72ed0c86fd8519a20f88feea553fe5113');
     expect(handbook).toContain('WCAG 2.2');
     expect(handbook).toContain('Core Web Vitals');
