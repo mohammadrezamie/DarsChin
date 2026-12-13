@@ -56,6 +56,55 @@ describe('durable SMS campaigns',()=>{
   await dispatchAnnouncementBatch(Date.parse('2026-12-13T23:00:00Z'),transport);
   expect(result.campaign.recipients[40].status).toBe('UNCERTAIN');expect(transport).toHaveBeenCalledTimes(1);
  });
+ it('retains a visible but unconfirmed queued campaign and refuses duplicate submission',()=>{
+  vi.mocked(db.save).mockImplementationOnce(onReplaced=>{onReplaced?.();throw Error('synthetic late flush failure');});
+  expect(enqueue()).toMatchObject({ok:false,status:503});
+  expect(db.data.smsCampaigns).toHaveLength(1);
+  expect(db.auditLogs).toHaveLength(1);
+  expect(enqueue()).toMatchObject({ok:false,status:409});
+ });
+ it('never sends a batch whose claim replacement was visible but not confirmed durable',async()=>{
+  const result=enqueue();if(!result.ok)throw Error('enqueue');
+  const transport=vi.fn<typeof sendApprovedBatch>().mockResolvedValue({status:'ACCEPTED',providerResultCode:0});
+  vi.mocked(db.save).mockImplementationOnce(onReplaced=>{onReplaced?.();throw Error('synthetic late flush failure');});
+  await expect(dispatchAnnouncementBatch(daytime,transport)).rejects.toThrow('SMS_STORAGE_UNCONFIRMED');
+  expect(publicCampaigns()[0].counts.DISPATCHING).toBe(40);
+  expect(transport).not.toHaveBeenCalled();
+  await dispatchAnnouncementBatch(daytime,transport);
+  expect(publicCampaigns()[0].counts.UNCERTAIN).toBe(40);
+  expect(publicCampaigns()[0].pausedReason).toBe('uncertain');
+  expect(transport).not.toHaveBeenCalled();
+ });
+ it('retains visible cancellation and never revives cancelled recipients after a late failure',async()=>{
+  const result=enqueue();if(!result.ok)throw Error('enqueue');
+  vi.mocked(db.save).mockImplementationOnce(onReplaced=>{onReplaced?.();throw Error('synthetic late flush failure');});
+  expect(cancelCampaign(result.campaign.id,'usr-super')).toMatchObject({ok:false,status:503});
+  expect(publicCampaigns()[0].counts.CANCELLED).toBe(101);
+  const transport=vi.fn<typeof sendApprovedBatch>();
+  await dispatchAnnouncementBatch(daytime,transport);
+  expect(transport).not.toHaveBeenCalled();
+ });
+ it('keeps visible transport outcomes and rolls back only an unreplaced result to its prior claim',async()=>{
+  for(const replaced of [false,true]){
+   db.data.smsCampaigns=[];db.data.auditLogs=[];
+   const result=enqueue();if(!result.ok)throw Error('enqueue');
+   const transport=vi.fn<typeof sendApprovedBatch>().mockImplementation(async()=>{
+    vi.mocked(db.save).mockImplementationOnce(onReplaced=>{if(replaced)onReplaced?.();throw Error('synthetic result failure');});
+    return {status:'ACCEPTED',providerResultCode:0,providerBatchId:'42'};
+   });
+   await expect(dispatchAnnouncementBatch(daytime,transport)).rejects.toThrow();
+   expect(publicCampaigns()[0].counts[replaced?'ACCEPTED':'DISPATCHING']).toBe(40);
+   expect(result.campaign.recipients[0].providerBatchId).toBe(replaced?'42':undefined);
+   if(!replaced){
+    await dispatchAnnouncementBatch(daytime,transport);
+    expect(publicCampaigns()[0].counts.UNCERTAIN).toBe(40);
+   }else{
+    expect(cancelCampaign(result.campaign.id,'usr-super').ok).toBe(true);
+    await dispatchAnnouncementBatch(daytime,transport);
+   }
+   expect(transport).toHaveBeenCalledTimes(1);
+  }
+ });
  it('reconciles an accepted batch by recipient hash, not array position, without sending again',async()=>{
   const result=enqueue();if(!result.ok)throw Error('enqueue');
   const transport=vi.fn<typeof sendApprovedBatch>().mockResolvedValue({status:'ACCEPTED',providerResultCode:0,providerBatchId:'42'});

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {db} from '../db/database';
+import {persistSmsMutation,smsMutationVisible} from './persistence';
 import {normalizeIranianMobile} from '../auth/normalize-mobile';
 import {smsConfiguration,smsReadiness,smsApiKey,sendApprovedBatch,lookupBatchDelivery} from './service';
 type Audience='students'|'staff'|'all';
@@ -44,7 +45,7 @@ export function enqueueAnnouncement(audience:Audience,fingerprint:string,actor:s
  const previous=db.data.smsCampaigns,count=db.auditLogs.length;
  db.data.smsCampaigns=[...keep,campaign];
  db.auditLogs.push({id:'sms-'+crypto.randomUUID(),adminId:actor,action:'SMS_CAMPAIGN_QUEUED',entityType:'SMS',entityId:campaign.id,details:String(recipients.length),createdAt:campaign.createdAt});
- try{db.save();}catch{db.data.smsCampaigns=previous;db.auditLogs.splice(count);return refuse(503,'صف ذخیره نشد.');}
+ try{persistSmsMutation(()=>{db.data.smsCampaigns=previous;db.auditLogs.splice(count);});}catch(e){return refuse(503,smsMutationVisible(e)?'ثبت صف هنوز قطعی نیست؛ پیش از ارسال مجدد، فهرست صف‌ها را بررسی کنید.':'صف ذخیره نشد.');}
  return {ok:true,campaign};
 }
 export function publicCampaigns(){
@@ -58,7 +59,7 @@ export function cancelCampaign(id:string,actor:string):Refusal|{ok:true}{
  const pending=c.recipients.filter(r=>r.status==='PENDING');if(!pending.length)return refuse(409,'ارسال در انتظار وجود ندارد.');
  const count=db.auditLogs.length;for(const r of pending)r.status='CANCELLED';
  db.auditLogs.push({id:'sms-'+crypto.randomUUID(),adminId:actor,action:'SMS_CAMPAIGN_CANCELLED',entityType:'SMS',entityId:c.id,details:String(pending.length),createdAt:new Date().toISOString()});
- try{db.save();}catch{for(const r of pending)r.status='PENDING';db.auditLogs.splice(count);return refuse(503,'لغو ذخیره نشد.');}
+ try{persistSmsMutation(()=>{for(const r of pending)r.status='PENDING';db.auditLogs.splice(count);});}catch(e){return refuse(503,smsMutationVisible(e)?'وضعیت لغو هنوز قطعی نیست؛ فهرست صف‌ها را بررسی کنید.':'لغو ذخیره نشد.');}
  return {ok:true};
 }
 let running=false;
@@ -67,7 +68,7 @@ export async function dispatchAnnouncementBatch(now=Date.now(),send=sendApproved
  try{
   // Any persisted in-flight claim left by a crashed process is ambiguous. Never retry.
   const interrupted=rows().flatMap(c=>c.recipients.filter(r=>r.status==='DISPATCHING'));
-  if(interrupted.length){const affected=rows().filter(c=>c.recipients.some(r=>r.status==='DISPATCHING'));const prior=affected.map(c=>c.pausedReason);for(const c of affected)c.pausedReason='uncertain';for(const r of interrupted)r.status='UNCERTAIN';try{db.save();}catch(e){for(const r of interrupted)r.status='DISPATCHING';affected.forEach((c,i)=>c.pausedReason=prior[i]);throw e;}}
+  if(interrupted.length){const affected=rows().filter(c=>c.recipients.some(r=>r.status==='DISPATCHING'));const prior=affected.map(c=>c.pausedReason);for(const c of affected)c.pausedReason='uncertain';for(const r of interrupted)r.status='UNCERTAIN';persistSmsMutation(()=>{for(const r of interrupted)r.status='DISPATCHING';affected.forEach((c,i)=>c.pausedReason=prior[i]);});}
   if(!smsReadiness().announcementReady)return;
   const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tehran',hour:'2-digit',hourCycle:'h23'}).format(new Date(now)));
   if(hour>=22||hour<8)return;
@@ -82,14 +83,15 @@ export async function dispatchAnnouncementBatch(now=Date.now(),send=sendApproved
    if(!user||!eligible(user,c.audience)||hash(mobile)!==r.mobileHash){r.status='SKIPPED';skipped.push(r);continue;}
    r.status='DISPATCHING';r.attemptedAt=now;selected.push(r);numbers.push(mobile);if(selected.length>=limit)break;
   }
-  try{db.save();}catch(e){for(const r of [...selected,...skipped]){r.status='PENDING';delete r.attemptedAt;}throw e;}
+  persistSmsMutation(()=>{for(const r of [...selected,...skipped]){r.status='PENDING';delete r.attemptedAt;}});
   if(!selected.length)return;
   // Reserve before network access. Even if persistence of the outcome fails, do not resend.
   let result:Awaited<ReturnType<typeof sendApprovedBatch>>;
   try{result=await send(numbers,smsConfiguration().announcementTemplate||'');}catch{result={status:'UNCERTAIN'};}
+  const beforeOutcome=selected.map(r=>({...r})),previousPause=c.pausedReason;
   for(const r of selected){r.status=result.status;r.providerResultCode='providerResultCode' in result?result.providerResultCode:undefined;if('providerBatchId' in result)r.providerBatchId=result.providerBatchId;}
   if(result.status!=='ACCEPTED')c.pausedReason=result.status==='FAILED'?'provider-rejected':'uncertain';
-  try{db.save();}catch(e){for(const r of selected)r.status='DISPATCHING';throw e;}
+  persistSmsMutation(()=>{selected.forEach((r,i)=>{r.status=beforeOutcome[i].status;r.providerResultCode=beforeOutcome[i].providerResultCode;r.providerBatchId=beforeOutcome[i].providerBatchId;});c.pausedReason=previousPause;});
  }finally{running=false;}
 }
 
@@ -109,7 +111,7 @@ export async function reconcileCampaignDelivery(id:string,batch:string,lookup=lo
   if(!rows().includes(c)||c.revision!==announcementRevision())return refuse(409,'تنظیمات یا صف تغییر کرده است.');
   const previous=targets.map(r=>({...r}));let matched=0;
   for(const r of targets){const status=statuses.get(r.mobileHash);if(status!==undefined){r.deliveryStatus=status;matched++;}r.deliveryCheckedAt=new Date().toISOString();}
-  try{db.save();}catch{targets.forEach((r,i)=>{r.deliveryStatus=previous[i].deliveryStatus;r.deliveryCheckedAt=previous[i].deliveryCheckedAt;});return refuse(503,'گزارش ذخیره نشد.');}
+  try{persistSmsMutation(()=>{targets.forEach((r,i)=>{r.deliveryStatus=previous[i].deliveryStatus;r.deliveryCheckedAt=previous[i].deliveryCheckedAt;});});}catch(e){return refuse(503,smsMutationVisible(e)?'ذخیره گزارش هنوز قطعی نیست؛ وضعیت را دوباره بررسی کنید.':'گزارش ذخیره نشد.');}
   return {ok:true,matched};
  }catch{return refuse(503,'گزارش نیازپرداز فعلاً در دسترس نیست.');}finally{checking.delete(batch);}
 }

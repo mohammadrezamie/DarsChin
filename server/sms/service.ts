@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { NiazpardazSmsClient } from 'niazpardazsms';
 import {openSmsKey} from './secret';
+import {persistSmsMutation,smsMutationVisible} from './persistence';
 import { db } from '../db/database';
 import { normalizeIranianMobile } from '../auth/normalize-mobile';
 
@@ -96,7 +97,7 @@ export function recordSmsDelivery(data: Omit<SmsDelivery,'id'|'createdAt'|'recip
   };
   const previous=db.data.smsHistory;
   db.data.smsHistory=[...(previous||[]),item].slice(-5000);
-  try{db.save();}catch(e){db.data.smsHistory=previous;throw e;}
+  persistSmsMutation(()=>{db.data.smsHistory=previous;});
   return item;
 }
 export async function sendOtpSms(mobile: string, code: string, purpose:'login'|'registration'|'password_recovery') {
@@ -202,7 +203,7 @@ export async function reconcileIndividualDelivery(id:string,lookup=lookupBatchDe
   const previous={status:row.deliveryStatus,checked:row.deliveryCheckedAt},matched=statuses.get(row.recipientHash);
   if(matched!==undefined&&Number.isInteger(matched))row.deliveryStatus=matched;
   row.deliveryCheckedAt=new Date().toISOString();
-  try{db.save();}catch{row.deliveryStatus=previous.status;row.deliveryCheckedAt=previous.checked;return reportFailure(503,'گزارش ذخیره نشد.');}
+  try{persistSmsMutation(()=>{row.deliveryStatus=previous.status;row.deliveryCheckedAt=previous.checked;});}catch(e){return reportFailure(503,smsMutationVisible(e)?'ذخیره گزارش هنوز قطعی نیست؛ وضعیت را دوباره بررسی کنید.':'گزارش ذخیره نشد.');}
   return {ok:true,matched:matched!==undefined&&Number.isInteger(matched)};
  }catch{return reportFailure(503,'گزارش نیازپرداز فعلاً در دسترس نیست.');}finally{singleReportInFlight.delete(id);}
 }

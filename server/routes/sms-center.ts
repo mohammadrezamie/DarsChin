@@ -5,6 +5,7 @@ import { db } from '../db/database';
 import { authenticate, requirePermission, requireSuperAdmin, type AuthenticatedRequest } from '../middleware/auth';
 import bcrypt from 'bcryptjs';
 import {sealSmsKey} from '../sms/secret';
+import {persistSmsMutation,smsMutationVisible} from '../sms/persistence';
 import {normalizeIranianMobile} from '../auth/normalize-mobile';
 import {announcementAudience,announcementFingerprint,announcementRevision,enqueueAnnouncement,publicCampaigns,cancelCampaign,reconcileCampaignDelivery} from '../sms/queue';
 import { smsConfiguration, smsReadiness, validateSmsTemplate, validateAnnouncementTemplate, validateInviteTemplate, sendApprovedBatch, recordSmsDelivery, publicSmsHistory, smsProviderAccountRevision, reconcileIndividualDelivery } from '../sms/service';
@@ -56,11 +57,9 @@ smsCenterRouter.put('/settings', requireSuperAdmin,(req:AuthenticatedRequest,res
     createdAt:new Date().toISOString(),
   });
   try {
-    db.save();
-  } catch {
-    db.data.smsSettings = previousStored;
-    db.auditLogs.splice(auditCount);
-    return res.status(503).json({ success:false, error:'تنظیمات پیامک ذخیره نشد.' });
+    persistSmsMutation(()=>{db.data.smsSettings=previousStored;db.auditLogs.splice(auditCount);});
+  } catch(e) {
+    return res.status(503).json({success:false,error:smsMutationVisible(e)?'ذخیره تنظیمات هنوز قطعی نیست؛ تنظیمات را دوباره بخوانید.':'تنظیمات پیامک ذخیره نشد.'});
   }
   return res.json({success:true,data:{...smsConfiguration(),readiness:smsReadiness()}});
 });
@@ -111,7 +110,7 @@ smsCenterRouter.post('/staff-invite',requireSuperAdmin,async(req:AuthenticatedRe
  const previousReservation=user.staffInviteReservedAt;
  user.staffInviteReservedAt=new Date().toISOString();
  db.auditLogs.push({id:'sms-invite-'+crypto.randomUUID(),adminId:req.user!.id,action:'SMS_STAFF_INVITE_RESERVED',entityType:'SMS',entityId:user.id,details:'Invitation reserved; no credential stored.',createdAt:new Date().toISOString()});
- try{db.save();}catch{if(previousReservation===undefined)delete user.staffInviteReservedAt;else user.staffInviteReservedAt=previousReservation;db.auditLogs.pop();return res.status(503).json({success:false,error:'رزرو دعوت ذخیره نشد.'});}
+ try{persistSmsMutation(()=>{if(previousReservation===undefined)delete user.staffInviteReservedAt;else user.staffInviteReservedAt=previousReservation;db.auditLogs.pop();});}catch(e){return res.status(503).json({success:false,error:smsMutationVisible(e)?'رزرو دعوت هنوز قطعی نیست؛ ارسال انجام نشد. این دعوت را تکرار نکنید.':'رزرو دعوت ذخیره نشد.'});}
  const providerAccountRevision=smsProviderAccountRevision();
  const result=await sendApprovedBatch([mobile],text);
  try{recordSmsDelivery({recipient:mobile,purpose:'staff_invite',provider:'niazpardaz',providerAccountRevision,...result});}catch{return res.status(503).json({success:false,error:'نتیجه ثبت نشد؛ ارسال را تکرار نکنید.'});}

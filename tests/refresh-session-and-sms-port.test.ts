@@ -45,6 +45,14 @@ describe('persistent revocable sessions and approved SMS',()=>{
    expect((await request(app).post(url).set('Authorization',auth).send({mobile,temporaryPassword:reissued.body.data.temporaryPassword})).status).toBe(200);
    expect(transport).toHaveBeenCalledTimes(2);
    expect(JSON.stringify(db.data.auditLogs)).not.toContain(reissued.body.data.temporaryPassword);
+   const next=await request(app).post('/api/admin-management/'+staff.id+'/reissue-staff-password').set('Authorization',auth).send({confirm:true});
+   expect(next.status).toBe(200);
+   save.mockImplementationOnce(onReplaced=>{onReplaced?.();throw Error('synthetic late reservation failure');});
+   const nextBody={mobile,temporaryPassword:next.body.data.temporaryPassword};
+   expect((await request(app).post(url).set('Authorization',auth).send(nextBody)).status).toBe(503);
+   expect(staff.staffInviteReservedAt).toBeDefined();
+   expect((await request(app).post(url).set('Authorization',auth).send(nextBody)).status).toBe(409);
+   expect(transport).toHaveBeenCalledTimes(2);
   }finally{db.data=original;}
  });
  it('rotates a hashed session credential and rejects replay and logout',async()=>{
