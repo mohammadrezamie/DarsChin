@@ -170,9 +170,9 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     add('cheek'+s,[s*.235,.405,.345],portrait?[.325,.178,.177]:[.30,.202,.176],cream,s*.15,'cheek');
     add('cheek-tuft'+s,[s*.465,.405,portrait?.22:.255],portrait?[.115,.159,.098]:[.105,.157,.090],cream,-s*(portrait?1.06:.75),'tuft');
     const eyeOpen=activity==='signature'&&s===1?Math.min(blink,vachiSignatureWink(t,reduced)):blink;
-    add('eye-white'+s,[s*.226,.665,portrait?.485:.461],portrait?[.166,.152*eyeOpen,.073]:[.137,.172*eyeOpen,.083],ivory,portrait?s*.115:0,portrait?'almond-eye':'sphere');
-    add('eye-iris'+s,[s*.226+gx*.022, .665+gy*.018*eyeOpen,portrait?.553:.531],[portrait?.096:.087,.119*eyeOpen,.038],portrait?[.55,.29,.09]:[.48,.24,.085]);
-    add('eye'+s,[s*.226+gx*.022, .665+gy*.018*eyeOpen,portrait?.580:.560],[portrait?.047:.052,.088*eyeOpen,.025],ink);
+    add('eye-white'+s,[s*.226,.665,portrait?.485:.461],portrait?[.172,.152*eyeOpen,.078]:[.137,.172*eyeOpen,.083],ivory,portrait?s*.115:0,portrait?'almond-eye':'sphere');
+    add('eye-iris'+s,[s*.226+gx*.022, .665+gy*.018*eyeOpen,portrait?.553:.531],[portrait?.103:.087,.119*eyeOpen,.038],portrait?[.55,.29,.09]:[.48,.24,.085]);
+    add('eye'+s,[s*.226+gx*.022, .665+gy*.018*eyeOpen,portrait?.580:.560],[portrait?.053:.052,.088*eyeOpen,.025],ink);
     add('brow'+s,[s*.24,(portrait?.817:.84)+secondary.brow*.15+(activity==='signature'&&s===-1?.027:0),portrait?.476:.445],portrait?[.128,.024,.028]:[.12,.025,.035],ink,s*(.13+secondary.brow),activity==='signature'?'expression-arc':'sphere');
     add('eye-glint'+s,[s*.226-.022+gx*.022, .665+.04*eyeOpen+gy*.018*eyeOpen,portrait?.604:.584],[.021,.024*eyeOpen,.012],ivory);
     if(activity==='signature'){

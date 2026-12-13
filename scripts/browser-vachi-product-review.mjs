@@ -51,6 +51,14 @@ try{
     assert(sceneBox&&sceneBox.width>=Math.min(230,width*.65),'Portrait too small for the review viewport');
     report.renderers.push({label,mode,sceneWidth:sceneBox.width,sceneHeight:sceneBox.height});
     assert.equal(await page.locator('h1').count(),1);
+    const theme=page.locator('.vh-header .vh-theme-switch');
+    assert.equal(await theme.getByRole('radio').count(),3);
+    for(const choice of await theme.getByRole('radio').all()){
+      const bounds=await choice.boundingBox();assert(bounds&&bounds.width>=44&&bounds.height>=44,'Theme target too small');
+    }
+    const nav=page.locator('.vh-header nav');assert.equal(await nav.getByRole('link').count(),3);
+    await theme.getByRole('radio',{name:'روز',exact:true}).check();
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
     assert.equal(await page.locator('.vh-hero .vh-primary').count(),1);
     assert.equal(await page.locator('.vh-preview-course').count(),3);
     assert.equal(await page.locator('.pasho-orbit,.pasho-studio-controls,.vc-welcome').count(),0);
@@ -69,7 +77,7 @@ try{
     await page.evaluate(()=>window.scrollTo(0,0));
     await page.screenshot({path:path.join(artifacts,'vachi-product-review-'+label+'-light.png'),fullPage:true,animations:'disabled'});
     await canvas.screenshot({path:path.join(artifacts,'vachi-product-review-'+label+'-actor.png'),animations:'disabled'});
-    await page.locator('select[aria-label="انتخاب حالت نمایش"]:visible').selectOption('dark');
+    await page.locator('.vh-header .vh-theme-switch').getByRole('radio',{name:'شب',exact:true}).check();
     await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
     await page.screenshot({path:path.join(artifacts,'vachi-product-review-'+label+'-dark.png'),fullPage:true,animations:'disabled'});
     if(label==='desktop'){

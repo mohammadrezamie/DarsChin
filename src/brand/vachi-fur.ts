@@ -31,7 +31,7 @@ export function vachiFurAnchors(kind:VachiFurKind,quality:Quality):VachiFurAncho
     const projected=add(desired,mul(vertex.n,-dot(desired,vertex.n)));
     if(Math.hypot(...projected)<.08)continue;
     const jitter=fract(Math.sin((i+1)*127.1)*43758.5453);
-    out.push({point:vertex.p,normal:vertex.n,flow:unit(projected),length:(tail?.105:.055)*(1+.40*jitter),width:(tail?.034:.020)*(1+.3*jitter),height:(tail?.036:.024)*(1+.3*jitter)});
+    out.push({point:vertex.p,normal:vertex.n,flow:unit(projected),length:(tail?.105:.055)*(1+.40*jitter),width:(tail?.038:.021)*(1+.3*jitter),height:(tail?.027:.019)*(1+.3*jitter)});
   }
   return out;
 }

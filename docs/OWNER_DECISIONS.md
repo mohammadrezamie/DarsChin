@@ -35,3 +35,7 @@ The supplied fox artwork is a visual quality reference for the actual interactiv
 ## Owner clarification — sustained VACHI transformation, December 13, 2026
 
 Reaffirm OWN-CONTINUATION-TRANSFORMATION-20261213 and OWN-BATCH-DEVELOPMENT-20261210. In VACHI work, do not stop after small accessory, geometry or material edits; build a coherent structural improvement across model, rig, rendering, integration, regression tests and evidence. Continue independent safe work in the current session instead of repeatedly reporting trivial progress. Prefer one consolidated implementation and quality batch; report only meaningful outcomes and blockers. Preserve exact-head verification, visual approval, identity and production boundaries. No arbitrary time promise or unverified work. See [continuous garment milestone](design/VACHI_CONTINUOUS_GARMENTS.md).
+
+## Owner clarification — complete landing transformation, December 13, 2026
+
+The next phase-one visual milestone must improve VACHI together with the header, day/night theme control and the complete landing page. Do not isolate mascot work from the commercial visual experience. Keep the approved identity, task-first content and separate visual approval/production boundaries. See [landing transformation](design/VAHEDCHI_LANDING_TRANSFORMATION.md), #505 and #506.
