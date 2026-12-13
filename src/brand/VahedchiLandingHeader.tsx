@@ -29,7 +29,7 @@ export function VahedchiLandingHeader({account='/login',accountLabel='ورود'}
  },[]);
  return <header ref={header} className="vh-header">
   <div className="vh-header-inner">
-   <Link to="/" className="vh-brand" aria-label="صفحه اصلی واحدچی"><VahedchiMark/><span><strong translate="no">واحدچی</strong><small lang="en" dir="ltr">VAHEDCHI</small></span></Link>
+   <Link to="/" className="vh-brand" aria-label="صفحه اصلی واحدچی"><VahedchiMark/><span><strong translate="no">واحدچی</strong><small lang="en" dir="ltr" translate="no">VAHEDCHI</small></span></Link>
    <nav aria-label="ناوبری صفحه" className="vh-nav">
     <a href="#product" aria-current={active==='product'?'location':undefined} onClick={scrollPreviewSection}>امکانات</a>
     <a href="#education" aria-current={active==='education'?'location':undefined} onClick={scrollPreviewSection}>برای دانشگاه</a>

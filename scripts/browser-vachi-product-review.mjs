@@ -89,6 +89,19 @@ try{
       await page.waitForTimeout(350);
       assert(frozen.equals(await canvas.screenshot({animations:'disabled'})),'Product greeting must stop rather than loop');
     }
+    if(label==='desktop'){
+      const editor=page.locator('.vh-sample-editor');
+      await editor.locator('summary').click();
+      const add=editor.locator('[data-landing-sample-choice=circuits]');
+      await add.click();
+      await page.waitForFunction(()=>document.querySelector('[data-vachi-product-portrait]')?.getAttribute('data-vachi-cue')==='review');
+      assert.equal(await figure.locator('button').count(),0);
+      await editor.getByRole('button',{name:'بازگردانی نمونه',exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector('[data-vachi-product-portrait]')?.getAttribute('data-vachi-cue')==='thinking');
+      await editor.locator('summary').click();
+      assert.equal(await page.locator('.vh-preview-course').count(),3);
+      report.checks.push('Actual sample interaction drives bounded private portrait cues; no technical control');
+    }
     await page.locator('.vh-hero .vh-primary').click();
     await page.locator('[data-product-workspace="student"]').waitFor({state:'visible',timeout:30000});
     assert.equal(await page.locator('[data-vachi-product-portrait]').count(),0);

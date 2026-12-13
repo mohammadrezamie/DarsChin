@@ -30,7 +30,7 @@ describe('VAHEDCHI coherent landing and theme system',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
     expect(html.match(/<h1/g)).toHaveLength(1);expect(html.match(/<header/g)).toHaveLength(1);
     for(const id of ['product','education'])expect(html).toContain('id="'+id+'"');
-    expect(html).not.toContain('<footer');expect(html).toContain('راهنما و پشتیبانی');expect(html).toContain('vh-step-number');expect(html.match(/<details/g)).toHaveLength(3);
+    expect(html).not.toContain('<footer');expect(html).toContain('راهنما و پشتیبانی');expect(html).toContain('vh-step-number');expect(html.match(/<details/g)).toHaveLength(4);expect(html).toContain('vh-sample-editor');
     expect(html).toContain('داده نمونه');expect(html).not.toContain('data-vachi-product-portrait');
     expect(html).not.toContain('pasho-studio-controls');
   });
@@ -38,7 +38,7 @@ describe('VAHEDCHI coherent landing and theme system',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiLandingPlanner demo={false} scheduleTarget="/register"/></MemoryRouter>);
     expect(html).toContain('data-planner-presentation="workflow"');expect(html).toContain('href="/register"');expect(html).not.toContain('داده نمونه');expect(html).not.toContain('vh-preview-metrics');
     for(const c of getSelectedCourses(DEMO_INITIAL_IDS))expect(html).not.toContain(c.name);
-    expect(html).not.toContain('/demo/');
+    expect(html).not.toContain('/demo/');expect(html).not.toContain('data-landing-sample-choice');expect(html).not.toContain('vh-week-strip');
   });
   it('routes verified accounts to the appropriate workspace, never trusts an unresolved identity',()=>{
     const student:User={id:'synthetic',mobile:'09900000000',name:'Synthetic',roles:['student'],createdAt:new Date(0).toISOString()};
@@ -56,4 +56,29 @@ describe('VAHEDCHI coherent landing and theme system',()=>{
     const smoke=readFileSync('scripts/browser-vahedchi-product-smoke.mjs','utf8');
     for(const key of ['page.reload','page.emulateMedia','landing theme: two manual choices'])expect(smoke).toContain(key);
   });
+});
+
+
+it('provides actual sample controls and course-stage and education links without exposing technical controls',()=>{
+ const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
+ expect(html).toContain('رفتن به محتوای اصلی');expect(html).toContain('id="vh-main"');
+ expect(html.match(/data-landing-sample-choice=/g)).toHaveLength(8);
+ expect(html.match(/data-sample-selected=/g)).toHaveLength(3);
+ expect(html).toContain('data-sample-status="clear"');
+ expect(html).toContain('data-sample-conflict-count="0"');
+ expect(html).toContain('href="/demo/student?tab=registration"');
+ for(const tab of ['demand','curricula','offerings'])expect(html).toContain('href="/demo/admin?tab='+tab+'"');
+ expect(html).toContain('تغییرات موقتی‌اند');expect(html).not.toContain('data-vachi-product-portrait');
+});
+it('does not expose education task links to an unauthorized or unresolved identity',()=>{
+ const base:User={id:'synthetic',mobile:'09900000000',name:'Synthetic',roles:['student'],createdAt:new Date(0).toISOString()};
+ const full:User={...base,roles:['admin'],permissions:['admin.panel.access']};
+ const scoped:User={...base,roles:['admin'],permissions:['demand.manage'],demandScopes:[{campusId:'c',degreeLevelId:'d',majorId:'m'}]};
+ for(const actor of [null,base])expect(landingEntry(false,actor,false).educationTask('curricula')).toBeNull();
+ expect(landingEntry(false,full,true).educationTask('demand')).toBeNull();
+ expect(landingEntry(false,{...full,mustChangePassword:true},false).educationTask('demand')).toBeNull();
+ expect(landingEntry(false,full,false).educationTask('offerings')).toBe('/admin?tab=offerings');
+ expect(landingEntry(false,scoped,false).educationTask('demand')).toBe('/admin?tab=demand');
+ expect(landingEntry(false,scoped,false).educationTask('curricula')).toBeNull();
+ expect(landingEntry(false,scoped,false).education).toBe('/admin?tab=demand');
 });
