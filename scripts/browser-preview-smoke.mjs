@@ -863,6 +863,13 @@ try{
       ['#tabPlannerExams', 'تقویم امتحانات'],
     ]) {
       await page.locator(tab).click();
+      // Confirm the actual controlled view transition before switching media.
+      // Do not retry the click or mutate application state: a broken switch must fail.
+      await page.waitForFunction(({selector,view,label}) =>
+        document.querySelector(selector)?.getAttribute('aria-pressed') === 'true' &&
+        document.querySelector('#schedule-planner-container')?.getAttribute('data-planner-view') === view &&
+        document.querySelector('#btnPrintSchedule')?.getAttribute('aria-label') === label,
+      {selector:tab,view:tab === '#tabPlannerExams' ? 'exams' : 'timetable',label:'چاپ '+title});
       const wasDark = await page.evaluate(() => {
         const dark = document.documentElement.classList.contains('dark');
         document.documentElement.classList.add('dark');
