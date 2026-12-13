@@ -5,11 +5,12 @@ import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
 import { arrivalTravel } from './pasho-motion';
 import { surfaceFor,surfaceRoughness } from './vachi-spatial';
 import {vachiRenderSize} from './vachi-lighting';
+import {buildVachiTexture,VACHI_TILE_SIZE,vachiTextureKinds,vachiMaterials,type VachiTextureKind} from './vachi-materials';
 
 const vertexSource = `
 attribute vec3 aPosition; attribute vec3 aNormal;
 uniform vec3 uCenter; uniform vec3 uScale; uniform float uRoll; uniform float uPitch; uniform float uYaw; uniform float uAspect; uniform float uTravel;
-varying vec3 vNormal; varying vec3 vPoint; varying vec3 vLocal;
+varying vec3 vNormal; varying vec3 vPoint; varying vec3 vLocal; varying vec3 vLocalNormal;
 vec3 pitch(vec3 p,float a){return vec3(p.x,cos(a)*p.y-sin(a)*p.z,sin(a)*p.y+cos(a)*p.z);}
 vec3 roll(vec3 p,float a){return vec3(cos(a)*p.x-sin(a)*p.y,sin(a)*p.x+cos(a)*p.y,p.z);}
 vec3 yaw(vec3 p,float a){return vec3(cos(a)*p.x+sin(a)*p.z,p.y,-sin(a)*p.x+cos(a)*p.z);}
@@ -17,35 +18,41 @@ void main(){
  vec3 world=roll(pitch(aPosition*uScale,uPitch),uRoll)+uCenter;
  vec3 p=yaw(world,uYaw);
  vNormal=normalize(yaw(roll(pitch(aNormal/uScale,uPitch),uRoll),uYaw));
- vPoint=p; vLocal=aPosition;
+ vPoint=p; vLocal=aPosition; vLocalNormal=aNormal;
  float perspective=1.0/(1.0-p.z*0.10);
  gl_Position=vec4((p.x*perspective+uTravel)/(1.65*max(1.0,uAspect)),(p.y*perspective-0.10)*min(1.0,uAspect)/1.82,-p.z*0.30,1.0);
 }`;
 const fragmentSource = `
 precision mediump float;
-uniform vec3 uColor; uniform float uRoughness; uniform float uTexture; varying vec3 vNormal; varying vec3 vPoint; varying vec3 vLocal;
+uniform vec3 uColor; uniform float uRoughness; uniform sampler2D uMaterialTexture; uniform vec4 uMaterial; uniform float uBroadTone; varying vec3 vNormal; varying vec3 vPoint; varying vec3 vLocal; varying vec3 vLocalNormal;
+vec2 materialSample(){
+ vec3 w=pow(abs(normalize(vLocalNormal)),vec3(4.0)); w/=max(0.001,w.x+w.y+w.z);
+ vec3 p=vLocal*uMaterial.x;
+ return texture2D(uMaterialTexture,p.zy).rg*w.x+texture2D(uMaterialTexture,p.xz).rg*w.y+texture2D(uMaterialTexture,p.xy).rg*w.z;
+}
 void main(){
  vec3 n=normalize(vNormal); vec3 light=normalize(vec3(-0.55,0.8,1.0));
  float d=max(dot(n,light),0.0);
  float fill=max(dot(n,normalize(vec3(0.75,0.35,0.6))),0.0);
  float rim=pow(1.0-max(n.z,0.0),2.4)*0.11;
  float sky=0.08*(n.y*0.5+0.5);
- float spec=pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),mix(85.0,12.0,uRoughness))*(1.0-uRoughness)*0.32;
- float weave=sin(vLocal.x*76.0)*sin(vLocal.y*78.0);
- float grain=sin(vLocal.x*43.0+vLocal.y*13.0)*sin(vLocal.z*46.0);
- float pattern=uTexture==1.0?weave:grain;
- float textureStrength=uTexture==1.0?0.022:0.012;
+ vec2 material=materialSample();
+ float rough=clamp(uRoughness+(material.g-.5)*uMaterial.y*.5,.08,.98);
+ float spec=pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),mix(85.0,12.0,rough))*(1.0-rough)*0.32*uMaterial.w;
+ float broad=1.0+clamp(vLocal.y,-1.0,1.0)*uBroadTone;
+ float tone=1.0+(material.r-.5)*2.0*uMaterial.y;
+ float sheen=pow(1.0-max(0.0,n.z),3.0)*uMaterial.z*(.5+.5*d);
  vec3 illumination=vec3(0.39+sky)+d*0.43*vec3(1.,.96,.90)+fill*0.13*vec3(.78,.91,1.);
- vec3 c=uColor*illumination*(1.0+step(0.5,uTexture)*pattern*textureStrength)+vec3(0.65,0.88,1.0)*rim+vec3(spec);
+ vec3 c=uColor*illumination*broad*tone+vec3(.65,.88,1.)*rim+mix(uColor,vec3(1.,.91,.80),.40)*sheen+vec3(spec);
  c=clamp(c,0.0,1.0);
  gl_FragColor=vec4(c,1.0);
 }`;
 export function createPashoRenderer(canvas: HTMLCanvasElement) {
   const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false});
   if(!gl) return null;
-  const shaders: WebGLShader[]=[]; const buffers: WebGLBuffer[]=[];
+  const shaders: WebGLShader[]=[]; const buffers: WebGLBuffer[]=[]; const textures:WebGLTexture[]=[];
   let program: WebGLProgram | null=null;
-  function dispose(){for(const b of buffers)gl!.deleteBuffer(b);for(const s of shaders)gl!.deleteShader(s);if(program)gl!.deleteProgram(program);}
+  function dispose(){for(const t of textures)gl!.deleteTexture(t);for(const b of buffers)gl!.deleteBuffer(b);for(const s of shaders)gl!.deleteShader(s);if(program)gl!.deleteProgram(program);}
   try{
     function compile(type:number,source:string){
       const s=gl!.createShader(type);if(!s)throw Error('shader');shaders.push(s);
@@ -58,13 +65,27 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link');
     gl.useProgram(p);
     const pos=gl.getAttribLocation(p,'aPosition'),normal=gl.getAttribLocation(p,'aNormal');
-    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uTexture'].map(n=>[n,gl.getUniformLocation(p,n)]));
+    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone'].map(n=>[n,gl.getUniformLocation(p,n)]));
     if(pos<0||normal<0||Object.values(uniforms).some(v=>v===null))throw Error('locations');
     const meshes={} as Record<MeshKind,{buffer:WebGLBuffer; count:number}>;
     for(const kind of meshKinds){
       const data=buildMesh(kind),buffer=gl.createBuffer();if(!buffer)throw Error('buffer');buffers.push(buffer);
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);meshes[kind]={buffer,count:data.length/6};
     }
+    const materialTextures={} as Record<VachiTextureKind,WebGLTexture>;
+    gl.activeTexture(gl.TEXTURE0);
+    for(const kind of vachiTextureKinds){
+      const texture=gl.createTexture();if(!texture)throw Error('texture');
+      textures.push(texture);materialTextures[kind]=texture;
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,VACHI_TILE_SIZE,VACHI_TILE_SIZE,0,gl.RGBA,gl.UNSIGNED_BYTE,buildVachiTexture(kind));
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    gl.uniform1i(uniforms.uMaterialTexture,0);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
     function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false){
       const {width:w,height:h}=vachiRenderSize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio||1,stage?720:360);
@@ -72,7 +93,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);
       const travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate');
-      let active:MeshKind|undefined,previousTravel:number|undefined;
+      let active:MeshKind|undefined,previousTravel:number|undefined,activeTexture:VachiTextureKind|undefined;
       for(const part of withVachiStage(pashoPose(mood,time,reduced,gaze),stage)){
         const offset=isFixedVachiStagePart(part.name)?0:travel;
         if(offset!==previousTravel){gl!.uniform1f(uniforms.uTravel,offset);previousTravel=offset;}
@@ -82,7 +103,11 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
           gl!.enableVertexAttribArray(normal);gl!.vertexAttribPointer(normal,3,gl!.FLOAT,false,24,12);
         }
         gl!.uniform3fv(uniforms.uCenter,part.center);gl!.uniform3fv(uniforms.uScale,part.scale);
-        gl!.uniform1f(uniforms.uRoll,part.roll);gl!.uniform1f(uniforms.uPitch,part.pitch);gl!.uniform3fv(uniforms.uColor,part.color);const material=surfaceFor(part.name);gl!.uniform1f(uniforms.uRoughness,surfaceRoughness[material]);gl!.uniform1f(uniforms.uTexture,material==='cloth'?1:material==='fur'?2:0);
+        gl!.uniform1f(uniforms.uRoll,part.roll);gl!.uniform1f(uniforms.uPitch,part.pitch);gl!.uniform3fv(uniforms.uColor,part.color);const material=surfaceFor(part.name),profile=vachiMaterials[material];
+        if(activeTexture!==profile.texture){activeTexture=profile.texture;gl!.bindTexture(gl!.TEXTURE_2D,materialTextures[activeTexture]);}
+        gl!.uniform1f(uniforms.uRoughness,surfaceRoughness[material]);
+        gl!.uniform4f(uniforms.uMaterial,profile.repeat,profile.strength,profile.sheen,profile.specular);
+        gl!.uniform1f(uniforms.uBroadTone,material==='fur'?.035:material==='cloth'?.025:0);
         gl!.drawArrays(gl!.TRIANGLES,0,meshes[part.mesh].count);
       }
     }

@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**VACHI original material finish:** [procedural fur, cloth and rubber](VACHI_MATERIAL_FINISH.md).
+
 **VACHI grounded lower-body rig:** [leg articulation and contact patches](VACHI_GROUNDED_RIG.md).
 
 **VACHI character sculpture and arm rig:** [face and motion milestone](VACHI_CHARACTER_RIG.md).

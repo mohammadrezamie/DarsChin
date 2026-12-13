@@ -33,3 +33,5 @@ Next: [choreographed performance](VACHI_CHOREOGRAPHED_PERFORMANCE.md) adds eased
 Next: [character sculpture and arm rig](VACHI_CHARACTER_RIG.md) refines the face and adds a partial analytic two-bone arm rig. This is not a full skinned model.
 
 Next: [grounded lower-body rig](VACHI_GROUNDED_RIG.md) adds fixed leg lengths, coherent ankle/pocket details and contact-aware stage patches.
+
+Next: [original material finish](VACHI_MATERIAL_FINISH.md) adds mipmapped procedural material tiles and differentiated sheen.

@@ -20,13 +20,13 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     const aspect=w/h,cy=Math.cos(yaw),sy=Math.sin(yaw),travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate');
     for(const p of withVachiStage(pashoPose(mood,time,reduced,gaze),stage)){
       const offset=isFixedVachiStagePart(p.name)?0:travel,v=meshes[p.mesh];
-      const roughness=surfaceRoughness[surfaceFor(p.name)];
+      const material=surfaceFor(p.name),roughness=surfaceRoughness[material];
       const transform=(i:number):RasterVertex=>{
         const rotated=rotateModelPoint([v[i]*p.scale[0],v[i+1]*p.scale[1],v[i+2]*p.scale[2]],p.pitch,p.roll);
         const rx=rotated[0]+p.center[0],ry=rotated[1]+p.center[1],rz=rotated[2]+p.center[2];
         const x=cy*rx+sy*rz,z=-sy*rx+cy*rz,f=1/(1-z*.1);
         const [nx,ny,nz]=rotateModelPoint([v[i+3]/p.scale[0],v[i+4]/p.scale[1],v[i+5]/p.scale[2]],p.pitch,p.roll);
-        const [r,g,b]=vachiVertexColor([cy*nx+sy*nz,ny,-sy*nx+cy*nz],p.color,roughness);
+        const [r,g,b]=vachiVertexColor([cy*nx+sy*nz,ny,-sy*nx+cy*nz],p.color,roughness,material,[v[i],v[i+1],v[i+2]]);
         return {x:((x*f+offset)/(1.65*Math.max(1,aspect))+1)*w/2,y:(1-(ry*f-.1)*Math.min(1,aspect)/1.82)*h/2,z,r,g,b};
       };
       // No triangle centroid ordering or scene-layer occlusion overrides.
