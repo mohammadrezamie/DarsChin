@@ -4,10 +4,10 @@ import { apiRequest } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 
 type SmsStatus = {
-  mode:'log'|'niazpardaz';senderLine:string;otpTemplate:string;
+  mode:'log'|'niazpardaz';senderLine:string;otpTemplate:string;otpApproved?:boolean;announcementTemplate?:string;announcementApproved?:boolean;inviteTemplate?:string;inviteApproved?:boolean;
   readiness: {
     senderConfigured:boolean;apiKeyConfigured:boolean;providerTemplateApproved:boolean;
-    canDeliver:boolean;logMode:boolean;
+    canDeliver:boolean;logMode:boolean;announcementReady?:boolean;inviteReady?:boolean;
   };
 };
 type SmsHistoryRow={
@@ -19,6 +19,10 @@ export const AdminSmsCenter: React.FC = () => {
   const {user}=useAuth();
   const allowed=Boolean(user?.roles.includes('super-admin') ||
     (user?.roles.includes('admin') && user.permissions?.includes('sms.manage')));
+  const isRoot=user?.roles.includes('super-admin')===true;
+  const [apiKey,setApiKey]=useState(''),[otpApproved,setOtpApproved]=useState(false),[announcement,setAnnouncement]=useState(''),[announcementApproved,setAnnouncementApproved]=useState(false),[invite,setInvite]=useState(''),[inviteApproved,setInviteApproved]=useState(false);
+  const [audience,setAudience]=useState<'students'|'staff'|'all'>('students');
+  const [preview,setPreview]=useState<{count:number;text:string;fingerprint:string;ready:boolean}|null>(null);
   const [settings,setSettings]=useState<SmsStatus|null>(null);
   const [history,setHistory]=useState<SmsHistoryRow[]>([]);
   const [mode,setMode]=useState<'log'|'niazpardaz'>('log');
@@ -35,7 +39,7 @@ export const AdminSmsCenter: React.FC = () => {
     ]);
     if(!cfg.success || !cfg.data){setError(cfg.error||'اتصال به مرکز پیامک برقرار نشد.');return}
     setSettings(cfg.data);setMode(cfg.data.mode);setLine(cfg.data.senderLine);
-    setTemplate(cfg.data.otpTemplate);
+    setTemplate(cfg.data.otpTemplate);setOtpApproved(!!cfg.data.otpApproved);setAnnouncement(cfg.data.announcementTemplate||'');setAnnouncementApproved(!!cfg.data.announcementApproved);setInvite(cfg.data.inviteTemplate||'');setInviteApproved(!!cfg.data.inviteApproved);
     if(log.success) setHistory(log.data||[]);
   };
   useEffect(()=>{if(allowed)void reload()},[allowed]);
@@ -44,9 +48,10 @@ export const AdminSmsCenter: React.FC = () => {
     setBusy(true);setError('');setMessage('');
     try{
       const result=await apiRequest<SmsStatus>('/api/sms-center/settings',{
-        method:'PUT',body:JSON.stringify({mode,senderLine:line,otpTemplate:template}),
+        method:'PUT',body:JSON.stringify({mode,senderLine:line,otpTemplate:template,otpApproved,announcementTemplate:announcement,announcementApproved,inviteTemplate:invite,inviteApproved,...(apiKey.trim()?{apiKey:apiKey.trim()}:{})}),
       });
       if(!result.success){setError(result.error||'ثبت تنظیمات ناموفق بود.');return}
+      setApiKey('');setPreview(null);
       setMessage('تنظیمات ذخیره شدند. تغییر حالت به «واقعی» تنها پس از تأیید الگو و تنظیم API Key باعث ارسال خواهد شد.');
       await reload();
     }finally{setBusy(false)}
@@ -81,11 +86,12 @@ export const AdminSmsCenter: React.FC = () => {
       )}
       <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs leading-6 text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
         <ShieldCheck className="ml-2 inline-block h-4 w-4"/>
-        API Key فقط در فایل محیط سرور قرار می‌گیرد؛ هیچ ورودی یا خروجی از این پنل آن را نمایش نمی‌دهد.
+        کلید API فقط توسط مدیر ارشد ثبت می‌شود، به شکل رمزگذاری‌شده روی سرور ذخیره می‌شود و هرگز از سرور بازگردانده نمی‌شود.
       </div>
     </section>
-    <section className="darschin-surface space-y-4 p-4 sm:p-6">
+    {isRoot&&<section className="darschin-surface space-y-4 p-4 sm:p-6">
       <h3 className="text-base font-black">تنظیمات مسیر واحد ارسال</h3>
+      <label className="block text-sm font-bold">API Key<input type="password" autoComplete="off" dir="ltr" className="darschin-field mt-2" value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="برای ثبت یا تغییر کلید وارد کنید"/></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-bold">حالت
           <select className="darschin-field mt-2" value={mode} onChange={e=>setMode(e.target.value as 'log'|'niazpardaz')}>
@@ -98,13 +104,17 @@ export const AdminSmsCenter: React.FC = () => {
         </label>
       </div>
       <label className="block text-sm font-bold">قالب کد یک‌بارمصرف
-        <textarea className="darschin-field mt-2 min-h-28" rows={3} value={template} onChange={e=>setTemplate(e.target.value)} />
+        <textarea className="darschin-field mt-2 min-h-28" rows={3} value={template} onChange={e=>{setTemplate(e.target.value);setOtpApproved(false)}} />
       </label>
       <p className="text-xs leading-6 text-slate-500 dark:text-slate-300">
         فقط یک متغیر <code dir="ltr">{'{code}'}</code> مجاز است. متنِ ارسال واقعی باید قبلاً در پنل ارائه‌دهنده تأیید شده باشد.
       </p>
+      <label className="flex gap-2"><input type="checkbox" checked={otpApproved} onChange={e=>setOtpApproved(e.target.checked)}/> متن کد در نیازپرداز تأیید شده است</label>
+      <label className="block text-sm font-bold">الگوی اطلاع‌رسانی همگانی<textarea className="darschin-field mt-2" value={announcement} onChange={e=>{setAnnouncement(e.target.value);setAnnouncementApproved(false)}}/></label><label className="flex gap-2"><input type="checkbox" checked={announcementApproved} onChange={e=>setAnnouncementApproved(e.target.checked)}/> متن اطلاع‌رسانی در نیازپرداز تأیید شده است</label>
+      <label className="block text-sm font-bold">الگوی دعوت حساب جدید (متغیرهای {'{mobile}'} و {'{password}'})<textarea className="darschin-field mt-2" value={invite} onChange={e=>{setInvite(e.target.value);setInviteApproved(false)}}/></label><label className="flex gap-2"><input type="checkbox" checked={inviteApproved} onChange={e=>setInviteApproved(e.target.checked)}/> متن دعوت در نیازپرداز تأیید شده است</label>
       <button disabled={busy||!settings} type="button" onClick={()=>void save()} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-black text-white disabled:opacity-60"><Send className="h-4 w-4"/> ذخیره تنظیمات</button>
-    </section>
+    </section>}
+    {isRoot&&<section className="darschin-surface space-y-3 p-4 sm:p-6"><h3 className="font-black">ارسال گروهی</h3><p className="text-sm">فقط حساب‌های فعال با شماره تأییدشده؛ سقف فعلی ۱۰۰ گیرنده. ابتدا متن و تعداد را بررسی کنید.</p><label>گیرندگان<select className="darschin-field" value={audience} onChange={e=>{setAudience(e.target.value as typeof audience);setPreview(null)}}><option value="students">دانشجویان</option><option value="staff">کارکنان</option><option value="all">همه حساب‌های واجد شرایط</option></select></label><button type="button" className="dc-secondary-action min-h-11 rounded-xl px-4" disabled={busy} onClick={async()=>{setPreview(null);const r=await apiRequest<typeof preview>('/api/sms-center/announcement/preview',{method:'POST',body:JSON.stringify({audience})});if(r.success&&r.data)setPreview(r.data);else setError(r.error||'پیش‌نمایش دریافت نشد.')}}>پیش‌نمایش ارسال</button>{preview&&<div className="space-y-2"><p>تعداد گیرنده: {preview.count.toLocaleString('fa-IR')}</p><p className="whitespace-pre-wrap">{preview.text}</p><button type="button" disabled={busy||!preview.ready} className="dc-primary-action min-h-11 rounded-xl px-4" onClick={async()=>{if(!window.confirm('پیامک واقعی برای این گروه ارسال شود؟'))return;setBusy(true);try{const r=await apiRequest<{count:number;status:string}>('/api/sms-center/announcement/send',{method:'POST',body:JSON.stringify({audience,fingerprint:preview.fingerprint,confirm:true})});setPreview(null);if(r.success&&r.data)setMessage('نتیجه درخواست: '+r.data.status+'؛ این وضعیت به معنی تحویل قطعی نیست.');else setError(r.error||'نتیجه مشخص نیست؛ ارسال را تکرار نکنید.');}finally{setBusy(false);}}}>تأیید و ارسال واقعی</button></div>}</section>}
     <section className="darschin-surface space-y-3 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-base font-black"><ClipboardList className="h-5 w-5"/> تاریخچهٔ ۲۰۰ ارسال اخیر</h3>
@@ -119,7 +129,7 @@ export const AdminSmsCenter: React.FC = () => {
             <tbody>{history.map(item=><tr key={item.id} className="border-b border-slate-100 dark:border-slate-800">
               <td className="p-3">{new Date(item.createdAt).toLocaleString('fa-IR')}</td>
               <td dir="ltr" className="p-3">{item.recipientMasked}</td>
-              <td className="p-3">{item.purpose==='login'?'ورود':'بازیابی رمز'}</td>
+              <td className="p-3">{({login:'ورود',registration:'ثبت‌نام',password_recovery:'بازیابی رمز',announcement:'همگانی',staff_invite:'دعوت حساب'} as Record<string,string>)[item.purpose]||item.purpose}</td>
               <td className="p-3">{item.status}</td><td className="p-3">{item.provider}</td>
             </tr>)}</tbody>
           </table>

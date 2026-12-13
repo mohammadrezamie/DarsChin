@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NiazpardazSmsClient } from 'niazpardazsms';
+import {openSmsKey} from './secret';
 import { db } from '../db/database';
 import { normalizeIranianMobile } from '../auth/normalize-mobile';
 
@@ -7,10 +8,16 @@ export interface SmsConfiguration {
   mode: 'log' | 'niazpardaz';
   senderLine: string;
   otpTemplate: string;
+  otpApproved?: boolean;
+  announcementTemplate?: string;
+  announcementApproved?: boolean;
+  inviteTemplate?: string;
+  inviteApproved?: boolean;
+  encryptedApiKey?: string;
 }
 export interface SmsDelivery {
   id: string;
-  purpose: 'login' | 'registration' | 'password_recovery';
+  purpose: 'login' | 'registration' | 'password_recovery' | 'announcement' | 'staff_invite';
   recipientMasked: string;
   recipientHash: string;
   provider: SmsConfiguration['mode'];
@@ -29,30 +36,38 @@ export function validateSmsTemplate(template: string): boolean {
     !/\{(?!code\})[^}]+\}/.test(template) &&
     !/(https?:\/\/|www\.)/i.test(template);
 }
-export function smsConfiguration(): SmsConfiguration {
-  const stored = db.data.smsSettings as SmsConfiguration | undefined;
-  const mode = stored?.mode || (process.env.SMS_PROVIDER === 'niazpardaz' ? 'niazpardaz' : 'log');
-  return {
-    mode: mode === 'niazpardaz' ? 'niazpardaz' : 'log',
-    senderLine: stored?.senderLine || process.env.NIAZPARDAZ_SENDER_NUMBER || '',
-    otpTemplate: stored?.otpTemplate || DEFAULT_SMS_CONFIGURATION.otpTemplate,
-  };
+export function smsApiKey():string{
+ const sealed=db.data.smsSettings?.encryptedApiKey;
+ return sealed!==undefined?(sealed?openSmsKey(sealed):''):(process.env.NIAZPARDAZ_API_KEY||process.env.NIAZPARDAZ_SMS_API_KEY||'');
 }
-export function smsReadiness() {
-  const config=smsConfiguration();
-  return {
-    mode: config.mode,
-    senderConfigured: Boolean(config.senderLine),
-    apiKeyConfigured: Boolean(process.env.NIAZPARDAZ_API_KEY),
-    // Approval is a human/provider step; never infer it from a saved template.
-    providerTemplateApproved: process.env.NIAZPARDAZ_SMS_OTP_APPROVED === 'true',
-    canDeliver: config.mode === 'niazpardaz' && Boolean(
-      process.env.NIAZPARDAZ_API_KEY && config.senderLine &&
-      process.env.NIAZPARDAZ_SMS_OTP_APPROVED === 'true' &&
-      validateSmsTemplate(config.otpTemplate)
-    ),
-    logMode: config.mode === 'log',
-  };
+/** Only public-to-Root settings, never return even the sealed credential. */
+export function smsConfiguration():Omit<SmsConfiguration,'encryptedApiKey'> {
+ const stored=db.data.smsSettings;
+ return {
+  mode:stored?.mode||(process.env.SMS_PROVIDER==='niazpardaz'?'niazpardaz':'log'),
+  senderLine:stored?.senderLine??process.env.NIAZPARDAZ_SENDER_NUMBER??process.env.NIAZPARDAZ_SMS_FROM??'',
+  otpTemplate:stored?.otpTemplate??process.env.NIAZPARDAZ_SMS_OTP_TEMPLATE??'',
+  otpApproved:stored?.otpApproved??(!stored&&process.env.NIAZPARDAZ_SMS_OTP_APPROVED==='true'),
+  announcementTemplate:stored?.announcementTemplate??'',
+  announcementApproved:stored?.announcementApproved===true,
+  inviteTemplate:stored?.inviteTemplate??'',
+  inviteApproved:stored?.inviteApproved===true,
+ };
+}
+export function validateAnnouncementTemplate(text:string){
+ return text.length>=3&&text.length<=268&&!/[{}]/.test(text);
+}
+export function validateInviteTemplate(text:string){
+ return text.length>=12&&text.length<=220&&(text.match(/\{password\}/g)||[]).length===1&&(text.match(/\{mobile\}/g)||[]).length===1&&!/[{}]/.test(text.replace('{password}','').replace('{mobile}',''));
+}
+export function smsReadiness(){
+ const cfg=smsConfiguration(),apiKeyConfigured=Boolean(smsApiKey()),senderConfigured=/^\+?\d{4,20}$/.test(cfg.senderLine);
+ const base=cfg.mode==='niazpardaz'&&apiKeyConfigured&&senderConfigured;
+ return {mode:cfg.mode,senderConfigured,apiKeyConfigured,providerTemplateApproved:cfg.otpApproved===true,
+  canDeliver:base&&cfg.otpApproved===true&&validateSmsTemplate(cfg.otpTemplate),
+  announcementReady:base&&cfg.announcementApproved===true&&validateAnnouncementTemplate(cfg.announcementTemplate||''),
+  inviteReady:base&&cfg.inviteApproved===true&&validateInviteTemplate(cfg.inviteTemplate||''),
+  logMode:cfg.mode==='log'};
 }
 const maskPhone = (mobile: string) => mobile.replace(/^(09\d{2})\d{4}(\d{3})$/, '$1****$2');
 export function recordSmsDelivery(data: Omit<SmsDelivery,'id'|'createdAt'|'recipientMasked'|'recipientHash'> & {recipient:string}) {
@@ -76,7 +91,8 @@ export async function sendOtpSms(mobile: string, code: string, purpose:'login'|'
   if (!/^09\d{9}$/.test(normalized) || !/^\d{6}$/.test(code)) {
     throw new Error('INVALID_OTP_SMS_INPUT');
   }
-  if (!validateSmsTemplate(cfg.otpTemplate)) throw new Error('INVALID_SMS_TEMPLATE');
+  const template=cfg.otpTemplate||(cfg.mode==='log'?DEFAULT_SMS_CONFIGURATION.otpTemplate:'');
+  if (!validateSmsTemplate(template)) throw new Error('INVALID_SMS_TEMPLATE');
   // Always use only an approved template for live delivery.
   if (cfg.mode === 'log') {
     recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,status:'LOGGED'});
@@ -87,9 +103,9 @@ export async function sendOtpSms(mobile: string, code: string, purpose:'login'|'
     recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,status:'NOT_CONFIGURED'});
     throw new Error('SMS_NOT_CONFIGURED');
   }
-  const message=cfg.otpTemplate.replace('{code}',code);
+  const message=template.replace('{code}',code);
   try {
-    const client=new NiazpardazSmsClient(process.env.NIAZPARDAZ_API_KEY!);
+    const client=new NiazpardazSmsClient(smsApiKey());
     const result=await client.send(cfg.senderLine,normalized,message);
     if (result.resultCode !== 0) {
       recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,status:'FAILED',
@@ -104,4 +120,22 @@ export async function sendOtpSms(mobile: string, code: string, purpose:'login'|'
     recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,status:'UNCERTAIN'});
     throw new Error('SMS_PROVIDER_UNAVAILABLE');
   }
+}
+
+/** The fixed SendBatchSms contract was confirmed in Takin's provider contract tests.
+ * No pattern identifier goes on the wire. An approval is an operator attestation,
+ * not proof of acceptance. Never auto-retry an unknown network outcome. */
+export async function sendApprovedBatch(numbers:string[],message:string){
+ const cfg=smsConfiguration(),key=smsApiKey();
+ if(cfg.mode!=='niazpardaz'||!key||!/^\+?\d{4,20}$/.test(cfg.senderLine)||!numbers.length||numbers.length>100||numbers.some(n=>!/^09\d{9}$/.test(n))||message.length>268)throw Error('SMS_NOT_READY');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch('https://login.niazpardaz.ir/api/v2/RestWebApi/SendBatchSms',{method:'POST',redirect:'error',headers:{'X-API-Key':key,'Content-Type':'application/json'},body:JSON.stringify({fromNumber:cfg.senderLine,messageContent:message,toNumbers:numbers.join(','),isFlash:false,sendDelay:0}),signal:controller.signal});
+  if(!response.ok)return {status:'UNCERTAIN' as const};
+  const json=await response.json() as {success?:boolean;result?:{resultCode?:number;batchSmsId?:number|string}};
+  const code=json.result?.resultCode;
+  if(json.success===true&&code===0)return {status:'ACCEPTED' as const,providerResultCode:0};
+  if(typeof code==='number'&&code!==0)return {status:'FAILED' as const,providerResultCode:code};
+  return {status:'UNCERTAIN' as const};
+ }catch{return {status:'UNCERTAIN' as const};}finally{clearTimeout(timer);}
 }
