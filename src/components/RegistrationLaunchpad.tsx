@@ -162,7 +162,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   const quickCopyState=registrationQueueCopyState({
     total:queue.steps.length,marked:completedCourses.size,unverifiedCount:unverifiedOfferingIds.size,
     ambiguousCount:queue.steps.filter(step=>step.ambiguousPrimary).length,
-    refreshing:analysisRefreshing,saving:planBusy,
+    refreshing:analysisRefreshing,saving:planBusy,sorting:sortMode,
     checking:loading||!progressReady,rulesReady,next,
   });
   useLayoutEffect(()=>()=>{copyRequest.current++;},[academicContextKey,queue,rulesReady,sortMode,planBusy,next?.offeringId]);
