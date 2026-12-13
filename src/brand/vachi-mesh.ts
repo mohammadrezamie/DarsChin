@@ -1,5 +1,5 @@
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','almond-eye','fabric-limb'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','almond-eye','fabric-limb','fox-paw','hoodie-body'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
@@ -31,6 +31,18 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:numb
     const f=1.04+.10*y+.055*Math.cos(2*Math.PI*y);
     const df=.10-.11*Math.PI*Math.sin(2*Math.PI*y);
     return {p:[x*f,y,z*f],n:unit([x/f,y-(x*x+z*z)*df/f,z/f])};
+  }
+  // A compact mitten-like fox paw, slightly wider near the fingers.
+  if(kind==='fox-paw'){
+    const e=.76,q:V=[signedPow(x,e),signedPow(y,e),signedPow(z,e)],n=q.map(k=>signedPow(k,2/e-1)) as V;
+    const f=.86+.13*q[1];
+    return {p:[q[0]*f,q[1],q[2]*.83],n:unit([n[0]/f,n[1]-.13*q[0]*n[0]/f,n[2]/.83])};
+  }
+  // Structured sweatshirt: round shoulders, straighter sides and tapered hem.
+  if(kind==='hoodie-body'){
+    const e=.79,q:V=[signedPow(x,e),signedPow(y,e),signedPow(z,e)],n=q.map(k=>signedPow(k,2/e-1)) as V;
+    const f=.91+.08*q[1],d=.93+.04*q[1];
+    return {p:[q[0]*f,q[1],q[2]*d],n:unit([n[0]/f,n[1]-.08*q[0]*n[0]/f-.04*q[2]*n[2]/d,n[2]/d])};
   }
   // Face-specific closed surfaces: broad forehead, tapered lower head and
   // flattened cheek/muzzle profiles. Normals follow the inverse transpose.

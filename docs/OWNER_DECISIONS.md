@@ -31,3 +31,7 @@ This index summarizes binding owner instructions. If an older experiment, screen
 ## Owner clarification — actual character development (December 13, 2026)
 
 The supplied fox artwork is a visual quality reference for the actual interactive VACHI model. Develop in code; do not generate or substitute static artwork. Preserve the approved identity and logo and qualify real rendering before phase-one merge. See [portrait detail milestone](design/VACHI_PORTRAIT_DETAIL.md) and #505/#506.
+
+## Owner clarification — sustained VACHI transformation, December 13, 2026
+
+Reaffirm OWN-CONTINUATION-TRANSFORMATION-20261213 and OWN-BATCH-DEVELOPMENT-20261210. In VACHI work, do not stop after small accessory, geometry or material edits; build a coherent structural improvement across model, rig, rendering, integration, regression tests and evidence. Continue independent safe work in the current session instead of repeatedly reporting trivial progress. Prefer one consolidated implementation and quality batch; report only meaningful outcomes and blockers. Preserve exact-head verification, visual approval, identity and production boundaries. No arbitrary time promise or unverified work. See [continuous garment milestone](design/VACHI_CONTINUOUS_GARMENTS.md).

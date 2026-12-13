@@ -1,3 +1,4 @@
+import {withVachiGarments,vachiGarmentIndices} from './vachi-garment';
 import {vachiCoatGLSL,vachiCoatMode} from './vachi-coat';
 import {indexVachiMesh} from './vachi-indexed-mesh';
 import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
@@ -108,6 +109,9 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
       meshes[kind]={buffer,elements,count:indices.length};
     }
+    const garmentBuffer=gl.createBuffer();if(!garmentBuffer)throw Error('garment buffer');buffers.push(garmentBuffer);
+    const garmentElements=gl.createBuffer();if(!garmentElements)throw Error('garment elements');buffers.push(garmentElements);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,garmentElements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,vachiGarmentIndices('full'),gl.STATIC_DRAW);
     const materialTextures={} as Record<VachiTextureKind,WebGLTexture>;
     gl.activeTexture(gl.TEXTURE0);
     for(const kind of vachiTextureKinds){
@@ -136,10 +140,16 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       gl!.uniform1f(uniforms.uStudio,stage?1:0);
       const travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
       let active:MeshKind|undefined,previousTravel:number|undefined,activeTexture:VachiTextureKind|undefined;
-      for(const part of withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage)){
+      for(const part of withVachiGarments(withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage),stage&&mood==='welcome','full')){
         const offset=isFixedVachiStagePart(part.name)?0:travel;
         if(offset!==previousTravel){gl!.uniform1f(uniforms.uTravel,offset);previousTravel=offset;}
-        if(active!==part.mesh){
+        if(part.geometry){
+          active=undefined;
+          gl!.bindBuffer(gl!.ARRAY_BUFFER,garmentBuffer);gl!.bufferData(gl!.ARRAY_BUFFER,part.geometry.vertices,gl!.DYNAMIC_DRAW);
+          gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER,garmentElements);
+          gl!.enableVertexAttribArray(pos);gl!.vertexAttribPointer(pos,3,gl!.FLOAT,false,24,0);
+          gl!.enableVertexAttribArray(normal);gl!.vertexAttribPointer(normal,3,gl!.FLOAT,false,24,12);
+        }else if(active!==part.mesh){
           active=part.mesh;gl!.bindBuffer(gl!.ARRAY_BUFFER,meshes[active].buffer);
           gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER,meshes[active].elements);
           gl!.enableVertexAttribArray(pos);gl!.vertexAttribPointer(pos,3,gl!.FLOAT,false,24,0);
@@ -149,12 +159,12 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
         gl!.uniform1f(uniforms.uRoll,part.roll);gl!.uniform1f(uniforms.uPitch,part.pitch);gl!.uniform3fv(uniforms.uColor,part.color);const material=surfaceFor(part.name),profile=vachiMaterials[material];
         if(activeTexture!==profile.texture){activeTexture=profile.texture;gl!.bindTexture(gl!.TEXTURE_2D,materialTextures[activeTexture]);}
         gl!.uniform1f(uniforms.uRoughness,surfaceRoughness[material]);
-        gl!.uniform4f(uniforms.uMaterial,profile.repeat,profile.strength,profile.sheen,profile.specular);
+        gl!.uniform4f(uniforms.uMaterial,part.geometry?profile.repeat*3:profile.repeat,profile.strength,profile.sheen,profile.specular);
         gl!.uniform1f(uniforms.uRelief,profile.relief);
         gl!.uniform1f(uniforms.uCoatMode,vachiCoatMode(part.name,stage&&mood==='welcome'));
         gl!.uniform1f(uniforms.uBroadTone,material==='fur'?.035:material==='cloth'?.025:0);
         gl!.uniform1f(uniforms.uEmission,vachiStageEmission(part.name,stage));
-        gl!.drawElements(gl!.TRIANGLES,meshes[part.mesh].count,gl!.UNSIGNED_SHORT,0);
+        gl!.drawElements(gl!.TRIANGLES,part.geometry?.indices.length??meshes[part.mesh].count,gl!.UNSIGNED_SHORT,0);
       }
     }
     return {draw,dispose};

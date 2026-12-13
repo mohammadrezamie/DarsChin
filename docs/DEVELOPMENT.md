@@ -83,3 +83,7 @@ Every development task must use Graphify for the DarsChin repository before edit
 ## Mandatory agent learning
 
 Before any work, read the [mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md), [skill toolkit](design/AGENT_SKILLS_TOOLKIT.md), and [web product design handbook](design/WEB_PRODUCT_DESIGN_HANDBOOK.md). The latest owner design authority is the [autonomy charter](DESIGN_AUTONOMY_20261212.md); preserve the separately approved brand identity. Every PR must record relevant skill paths, Graphify evidence and exact-head verification.
+
+### VACHI transformation cadence
+
+For the owner-approved VACHI character, choose a structural visual milestone from real render evidence. Include model, rendering, motion, regression coverage and integration consequences together, and avoid repeated micro-edit summaries. Reuse the canonical continuation decision. Keep unapproved character renders isolated; do not activate the product or merge from parent test evidence.
