@@ -46,3 +46,12 @@ describe('compact accessible mobile administration shell', () => {
     expect(s).toContain('px-3.5 py-3.5');
   });
 });
+
+it('releases the mobile scroll lock on desktop resize and protects modal keyboard ownership',()=>{
+ const s=source();
+ expect(s).toContain("desktop.addEventListener('change',onDesktop)");
+ expect(s).toContain("desktop.removeEventListener('change',onDesktop)");
+ expect(s).toContain('document.body.style.overflow = previousOverflow');
+ expect(s).toContain('shouldOpenWorkspaceSearch(event,editable,hasOtherModal())');
+ expect(s).toContain('el.getClientRects().length>0');
+});

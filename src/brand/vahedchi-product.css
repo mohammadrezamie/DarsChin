@@ -222,3 +222,28 @@ html[data-design-system=vahedchi] .vh-department-preview input[type=time]{direct
 
 html[data-design-system=vahedchi] .vh-cohort-course-details>summary{cursor:pointer;min-height:44px;padding:.65rem 0;color:var(--vh-accent);font-weight:650;font-size:.85rem}
 html[data-design-system=vahedchi] .vh-cohort-course-details>div{padding-block:.5rem}
+
+/* Evidence-led management density: one task heading, compact demo tools and no decorative accents. */
+html[data-design-system=vahedchi] .vh-admin-header-compact{padding:.75rem 1rem}
+html[data-design-system=vahedchi] .vh-admin-header-compact>div{align-items:flex-start;gap:.65rem}
+html[data-design-system=vahedchi] .vh-admin-header-compact h1{font-size:clamp(1.05rem,2vw,1.35rem);line-height:1.75}
+html[data-design-system=vahedchi] .vh-admin-header-compact h1+span{margin-block-start:.25rem;background:var(--vh-canvas);border-color:var(--vh-border);color:var(--vh-muted);border-radius:8px}
+html[data-design-system=vahedchi] .vh-admin-header-compact .vc-admin-search-trigger{background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-accent)}
+html[data-design-system=vahedchi] .vh-admin-workspace .dc-workspace-section{padding: .75rem 1rem;gap:.5rem}
+html[data-design-system=vahedchi] .vh-admin-workspace .dc-workspace-section h2{font-size:clamp(1rem,2vw,1.2rem);line-height:1.8}
+html[data-design-system=vahedchi] .vh-admin-context-help{flex:1 0 100%;min-width:0}
+html[data-design-system=vahedchi] .vh-context-help-compact{padding:0;border:0;border-block-start:1px solid var(--vh-border);border-radius:0;background:transparent;box-shadow:none}
+html[data-design-system=vahedchi] .vh-context-help-compact>summary{color:var(--vh-accent);font-size:.8rem}
+html[data-design-system=vahedchi] .vh-context-help-compact>summary>span:last-child{background:var(--vh-accent-soft);color:var(--vh-accent);width:1.5rem;height:1.5rem}
+html[data-design-system=vahedchi] .vh-context-help-compact[open]{background:transparent}
+html[data-design-system=vahedchi] .vh-management-demo-banner{background:var(--vh-paper);border-color:var(--vh-border)}
+html[data-design-system=vahedchi] .vh-management-demo-banner>div:first-child>div:first-child{color:var(--vh-ink)}
+html[data-design-system=vahedchi] .vh-management-demo-tools{display:flex;align-items:flex-start;gap:.5rem;min-width:0}
+html[data-design-system=vahedchi] .vh-management-demo-tools>details{flex:1;min-width:0}
+html[data-design-system=vahedchi] .vh-management-demo-tools>details>summary{display:list-item;cursor:pointer;min-height:44px;padding:.65rem .8rem;border:1px solid var(--vh-border);border-radius:10px;font-weight:700;font-size:.8rem;color:var(--vh-accent);background:var(--vh-canvas)}
+html[data-design-system=vahedchi] .vh-management-demo-actions{display:flex;flex-wrap:wrap;gap:.5rem;padding-block-start:.5rem}
+html[data-design-system=vahedchi] .vh-management-demo-actions>a,html[data-design-system=vahedchi] .vh-management-demo-actions>button{min-height:44px;background:var(--vh-paper);border:1px solid var(--vh-border);color:var(--vh-ink);white-space:normal}
+html[data-design-system=vahedchi] .vh-management-demo-tools summary:focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
+html[data-design-system=vahedchi] .vh-admin-workspace .darschin-drawer{overscroll-behavior:contain}
+@media(min-width:768px){html[data-design-system=vahedchi] .vh-management-demo-tools{max-width:22rem}}
+@media(max-width:639px){html[data-design-system=vahedchi] .vh-management-demo-banner>div:first-child{gap:.35rem}html[data-design-system=vahedchi] .vh-admin-header-compact>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}html[data-design-system=vahedchi] .vh-admin-header-compact .vc-admin-search-trigger{max-width:9rem;white-space:normal;line-height:1.55}}

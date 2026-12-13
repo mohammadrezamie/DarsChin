@@ -58,6 +58,7 @@ import { DemandWorkspace } from './DemandWorkspace';
 import { DepartmentPlanningPreview } from './DepartmentPlanningPreview';
 import { CohortAllocationPreview } from './CohortAllocationPreview';
 import { canShowDepartmentPlanningPreview } from '../utils/department-preview-access';
+import { shouldOpenWorkspaceSearch } from '../utils/workspace-shortcut';
 import { AdminSmsCenter } from './AdminSmsCenter';
 import { apiRequest } from '../utils/api';
 
@@ -91,7 +92,9 @@ export const AdminDashboard: React.FC = () => {
   const sectionHeadingRef = useRef<HTMLHeadingElement>(null);
   const desktopNavRef = useRef<HTMLElement>(null);
   const focusSearchOnOpen=useRef(false);
+  const hasOtherModal=()=>Array.from(document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]')).some(el=>el!==mobileDialogRef.current&&el.getClientRects().length>0);
   const focusNavigationSearch=()=>{
+    if(hasOtherModal())return;
     if(window.matchMedia('(min-width: 1024px)').matches){
       desktopNavRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
     }else if(mobileDialogRef.current){
@@ -104,6 +107,19 @@ export const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
+    const desktop=window.matchMedia('(min-width: 1024px)');
+    const focusDesktop=()=>{
+      const nav=desktopNavRef.current;
+      (nav?.querySelector<HTMLElement>('[aria-current="page"]')??nav?.querySelector<HTMLInputElement>('input[type="search"]'))?.focus({preventScroll:true});
+    };
+    if(desktop.matches){focusSearchOnOpen.current=false;setMobileMenuOpen(false);focusDesktop();return;}
+    const onDesktop=()=>{
+      if(!desktop.matches)return;
+      focusSearchOnOpen.current=false;
+      setMobileMenuOpen(false);
+      focusDesktop();
+    };
+    desktop.addEventListener('change',onDesktop);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     if(focusSearchOnOpen.current){
@@ -117,9 +133,9 @@ export const AdminDashboard: React.FC = () => {
         menuTriggerRef.current?.focus();
       }
       if (event.key !== 'Tab') return;
-      const focusable = mobileDialogRef.current?.querySelectorAll<HTMLElement>(
+      const focusable = Array.from(mobileDialogRef.current?.querySelectorAll<HTMLElement>(
         'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
+      )??[]).filter(el=>el.tabIndex>=0&&el.getClientRects().length>0);
       if (!focusable?.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -134,6 +150,7 @@ export const AdminDashboard: React.FC = () => {
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      desktop.removeEventListener('change',onDesktop);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [mobileMenuOpen]);
@@ -142,11 +159,9 @@ export const AdminDashboard: React.FC = () => {
   // only outside editable controls, preserving normal typing in forms.
   useEffect(() => {
     const onNavigationShortcut = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
       const editable = event.target instanceof HTMLElement &&
-        (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName));
-      if (!((key === 'k' && (event.metaKey || event.ctrlKey)) ||
-          (event.key === '/' && !editable && !event.metaKey && !event.ctrlKey && !event.altKey))) return;
+        (event.target.isContentEditable || Boolean(event.target.closest('input,textarea,select,[role="textbox"]')));
+      if (!shouldOpenWorkspaceSearch(event,editable,hasOtherModal())) return;
       event.preventDefault();
       focusNavigationSearch();
     };
@@ -157,6 +172,7 @@ export const AdminDashboard: React.FC = () => {
   // A department manager receives only the survey workspace, not global admin menus.
   const { isSuperAdmin, demandOnly, isAdmin, hasFullPanel } = adminWorkspaceAccess(user);
   const activeTab = demandOnly ? 'demand' : resolveAdminTab(searchParams.get('tab'), isSuperAdmin);
+  const compactProductHeader=vahedchiProduct&&activeTab!=='overview';
 
   const fetchStats = async () => {
     setLoadingStats(true);
@@ -334,23 +350,23 @@ export const AdminDashboard: React.FC = () => {
   );
 
   return (
-    <div dir="rtl" className={"darschin-page darschin-admin space-y-5"+(vahedchiProduct?" vh-admin-workspace":"")} data-product-workspace={vahedchiProduct?"management":undefined}>
-      <header className="dc-workspace-hero relative overflow-hidden rounded-[1.25rem] border px-3.5 py-3.5 sm:px-6 sm:py-5">
+    <div dir="rtl" className={"darschin-page darschin-admin "+(vahedchiProduct?"space-y-3 vh-admin-workspace":"space-y-5")} data-product-workspace={vahedchiProduct?"management":undefined} data-admin-density={vahedchiProduct?(compactProductHeader?'compact':'overview'):undefined}>
+      <header className={"dc-workspace-hero relative overflow-hidden rounded-[1.25rem] border px-3.5 py-3.5 sm:px-6 sm:py-5"+(compactProductHeader?' vh-admin-header-compact':'')}>
 
         <div className="relative flex flex-col justify-between gap-3 sm:flex-row sm:items-end sm:gap-5">
           <div className="max-w-2xl">
-            <div className="mb-1.5 inline-flex items-center gap-2 text-[11px] font-bold text-teal-800 dark:text-teal-200 sm:mb-3">
+            {!compactProductHeader&&<div className="mb-1.5 inline-flex items-center gap-2 text-[11px] font-bold text-teal-800 dark:text-teal-200 sm:mb-3">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg dc-workspace-icon" data-tone="violet">
                 <Shield aria-hidden="true" className="h-4 w-4" />
               </span>
               سامانهٔ مدیریت آموزشی
-            </div>
+            </div>}
             <h1 className="text-xl font-extrabold leading-relaxed tracking-tight sm:text-2xl">{brandCopy('مرکز مدیریت درس‌چین')}</h1>
-            <p className="mt-2 hidden max-w-xl text-sm leading-7 text-slate-600 dark:text-slate-300 sm:block">
+            {!compactProductHeader&&<p className="mt-2 hidden max-w-xl text-sm leading-7 text-slate-600 dark:text-slate-300 sm:block">
               {demandOnly
                 ? 'برنامه‌ریزی تقاضای دروس و گزارش‌های حوزهٔ تعیین‌شده توسط مدیر ارشد.'
                 : 'داده‌های آموزشی، ساختار دانشگاه، ارائه‌های ترمی و پشتیبانی در یک محیط منظم.'}
-            </p>
+            </p>}
             <span className="mt-2 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-[11px] font-bold text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-200 sm:mt-3 sm:px-3 sm:text-xs">
               <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
               {isBrowserDemo ? 'نمایش آزمایشی، بدون سرور' : demandOnly ? 'محدودهٔ مدیر گروه' : 'پنل مدیریتی'}
@@ -359,7 +375,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={focusNavigationSearch} aria-label="جست‌وجوی سریع بخش‌های مدیریت" aria-keyshortcuts="Control+K Meta+K" className="vc-admin-search-trigger inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><Search size={16} aria-hidden="true"/> جست‌وجوی بخش‌ها</button>
-            {!demandOnly && <button
+            {!demandOnly && !compactProductHeader && <button
               type="button"
               onClick={fetchStats}
               disabled={loadingStats}
@@ -384,7 +400,7 @@ export const AdminDashboard: React.FC = () => {
           aria-label="بازکردن فهرست بخش‌های مدیریت"
           aria-expanded={mobileMenuOpen}
           aria-controls="admin-mobile-navigation"
-          onClick={() => setMobileMenuOpen(true)}
+          onClick={() => {if(!hasOtherModal())setMobileMenuOpen(true);}}
           className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-400">
           <Menu aria-hidden="true" className="h-5 w-5" />
           بخش‌ها
@@ -435,13 +451,14 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         <section aria-label="محتوای مدیریت" className="min-w-0 space-y-4">
-          <ContextualHelp key={activeTab} audience="admin" content={adminSectionHelp(activeTab)} />
+          {!vahedchiProduct&&<ContextualHelp key={activeTab} audience="admin" content={adminSectionHelp(activeTab)} />}
           <div className="dc-workspace-section darschin-admin-panel flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5" data-tone={workspaceTone(activeTab)}>
             <div>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">مدیریت / {navGroups.find(group => group.items.some(item => item.id === activeTab))?.title}</p>
               <h2 ref={sectionHeadingRef} tabIndex={-1} className="mt-1 rounded-lg text-xl font-black leading-relaxed text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-white">{activeNavigation?.label}</h2>
             </div>
             <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">{isBrowserDemo ? 'اطلاعات نمونه' : 'محیط مدیریت'}</span>
+            {vahedchiProduct&&<div className="vh-admin-context-help"><ContextualHelp key={activeTab} audience="admin" content={adminSectionHelp(activeTab)} compact /></div>}
           </div>
       {statsError && activeTab === 'overview' && (
         <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200">

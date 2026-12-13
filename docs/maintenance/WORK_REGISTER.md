@@ -105,3 +105,8 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 
 - Exact department parent `67eabc05` passed all five distinct gates, 1,800 tests and all four browser jobs. #514 closed as superseded, not merged to main; #506 retains governance ancestry.
 - Extract #482 intake allocation as the next coherent capability, retain original tests and historical milestone, add exam-complete proposal selection, bounded batch preview and revalidated local CSV handoff. No new API or real role grants. Remaining #482 student/teacher/registration work stays open. See [integration notes](COHORT_ALLOCATION_INTEGRATION.md).
+
+## Verified intake allocation and next management polish
+
+- Exact cohort head `1e90a429` all five distinct gates green, 1,814 tests in 241 files; four browser environments including synthetic 400-entrant batch and CSV workflow. Continue #482 extraction separately.
+- Visual inspection of department parent artifact 16663431278 motivates compact management header and accessible demo disclosure; drawer resize/keyboard ownership correction staged with its own regressions. No new permissions or production deployment.

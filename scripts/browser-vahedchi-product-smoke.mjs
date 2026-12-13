@@ -166,14 +166,48 @@ try{
   assert.equal(await offerings.locator('[data-offering-course]').count(),courseCount);
   assert.deepEqual(await readDemoPlan(),confirmedPlan,'Reloading the catalogue must preserve the confirmed plan');
   record('course catalogue: confirmed onboarding, real navigation, first-click collapse, restore, search/reset, reload and RTL fit');
-  await page.goto(base+'#/demo/admin',{waitUntil:'domcontentloaded'});await page.locator('[data-product-workspace="management"]').waitFor({state:'visible',timeout:30000});
+  await page.goto(base+'#/demo/admin',{waitUntil:'domcontentloaded'});const management=page.locator('[data-product-workspace="management"]');await management.waitFor({state:'visible',timeout:30000});
+  assert.equal(await management.getAttribute('data-admin-density'),'overview');
   assert.equal(await page.locator('.pasho-companion,.pasho-orbit,[data-student-motion],.vc-cockpit').count(),0);await fit('management shell');
+  const demoTools=page.locator('[data-management-demo-tools]');
+  assert.equal(await demoTools.evaluate(el=>el.open),false);
+  await demoTools.locator('summary').click();
+  await demoTools.getByRole('button',{name:'گزارش باگ دمو',exact:true}).click();
+  const feedback=page.getByRole('dialog',{name:'ساخت گزارش باگ قابل اشتراک',exact:true});
+  await feedback.waitFor();
+  await feedback.getByRole('textbox',{name:'عنوان خطا',exact:true}).focus();
+  await page.keyboard.press('Control+k');
+  assert.equal(await page.getByRole('dialog',{name:'فهرست بخش‌های مدیریت',exact:true}).count(),0);
+  assert.equal(await feedback.getByRole('textbox',{name:'عنوان خطا',exact:true}).evaluate(el=>el===document.activeElement),true);
+  await feedback.getByRole('button',{name:'بستن فرم گزارش باگ',exact:true}).click();
+  await feedback.waitFor({state:'hidden'});await demoTools.locator('summary').click();
+  if(mobile){
+    const trigger=page.getByRole('button',{name:'بازکردن فهرست بخش‌های مدیریت',exact:true});
+    await trigger.click();
+    const drawer=page.getByRole('dialog',{name:'فهرست بخش‌های مدیریت',exact:true});
+    await drawer.waitFor();assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
+    await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+    assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
+    await trigger.click();await drawer.waitFor();
+    await page.setViewportSize({width:1024,height:844});
+    await drawer.waitFor({state:'detached'});
+    await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+    assert.equal(await page.getByRole('complementary',{name:'ناوبری دسکتاپ مدیریت'}).evaluate(el=>el.contains(document.activeElement)),true);
+    await page.setViewportSize(viewport);
+  }
+  record('management demo tools and modal shortcut ownership, mobile drawer Escape/resize');
   await page.getByRole('button',{name:'جست‌وجوی سریع بخش‌های مدیریت',exact:true}).click();
   const search=page.getByRole('searchbox',{name:'جست‌وجوی بخش‌های مدیریت',exact:true});await search.waitFor();
   await search.fill('نیازسنجی');
   await page.getByRole('button',{name:'نیازسنجی و گزارش مدیر گروه',exact:true}).filter({visible:true}).click();
   await page.locator('.dc-workspace-section h2').filter({hasText:/^نیازسنجی و گزارش مدیر گروه$/}).waitFor();
-  await page.screenshot({path:path.join(artifacts,'vahedchi-product-management.png'),animations:'disabled'});record('professional workspace uses same product shell and no student effects');
+  assert.equal(await management.getAttribute('data-admin-density'),'compact');
+  const help=management.locator('.dc-workspace-section .vh-context-help-compact');
+  assert.equal(await help.evaluate(el=>el.open),false);
+  await help.locator('summary').click();assert.equal(await help.evaluate(el=>el.open),true);
+  await help.locator('summary').click();
+  await page.evaluate(()=>window.scrollTo(0,0));await fit('compact management task');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-product-management.png'),animations:'disabled'});record('professional workspace uses compact task heading, contextual help and no student effects');
   // Reuse the authorized synthetic admin navigation and exercise the full
   // next-term workflow. No real API or permission is involved.
   await page.getByRole('button',{name:'جست‌وجوی سریع بخش‌های مدیریت',exact:true}).click();
