@@ -154,6 +154,7 @@ adminRouter.get('/users/export.xlsx', authenticate, requireSuperAdmin, (req: any
 
 // Super Admin: Get Users
 adminRouter.get('/users', authenticate, requireSuperAdmin, (req, res) => {
+  res.setHeader('Cache-Control','private, no-store');
   try {
     const safeUsers = db.users.map((u) => {
       const { password, recoveryKey, ...safe } = u;

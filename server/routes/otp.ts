@@ -321,12 +321,13 @@ otpRouter.post('/verify', (req, res) => {
     }
 
     if (user) {
+        res.setHeader('Cache-Control','private, no-store');
         const token = generateToken({ id: user.id, roles: user.roles, permissions: user.permissions });
         return res.json({
             success: true,
             data: {
                 token,
-                user: { id: user.id, mobile: user.mobile, name: user.name, roles: user.roles, permissions: user.permissions }
+                user: { id: user.id, mobile: user.mobile, name: user.name, roles: user.roles, permissions: user.permissions, demandScopes: user.roles.includes('admin')?(user.demandScopes||[]):[] }
             }
         });
     }

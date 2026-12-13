@@ -44,6 +44,11 @@ describe('real accounts and Root-only staff review',()=>{
    expect(user.roles).toEqual([]);expect(user.staffAccessRequest?.status).toBe('pending');expect(db.studentProfiles).toHaveLength(0);
    expect(()=>generateToken(user)).toThrow();
    expect((await login()).status).toBe(403);
+   const challenge={id:'synthetic-approval-otp',mobile,purpose:'login' as const,hashedOtp:bcrypt.hashSync('381625',10),createdAt:Date.now(),expiresAt:Date.now()+60000,attempts:0};
+   db.otpChallenges.push(challenge);
+   const verified=await request(app).post('/api/auth/otp/verify').send({challengeId:challenge.id,mobile,code:'381625',purpose:'login'});
+   expect(verified.status).toBe(403);expect(verified.body.data?.token).toBeUndefined();
+   expect(db.otpChallenges.find(c=>c.id===challenge.id)?.consumedAt).toBeDefined();
    const endpoint='/api/admin-management/'+user.id+'/access-request',decision={decision:'approve',access:'panel'};
    expect((await request(app).put(endpoint).set('Authorization','Bearer '+generateToken(ordinary)).send(decision)).status).toBe(403);
    const auth='Bearer '+generateToken(root);
@@ -56,6 +61,22 @@ describe('real accounts and Root-only staff review',()=>{
    expect((await request(app).put(endpoint).set('Authorization',auth).send(decision)).status).toBe(409);
    const signed=await login();expect(signed.status).toBe(200);
    expect((await request(app).get('/student').set('Authorization','Bearer '+signed.body.data.token)).status).toBe(403);
+  }finally{db.data=original;}
+ });
+ it('approves explicitly scoped demand access without opening the general administration panel',async()=>{
+  const original=db.data;
+  const user:User={id:'synthetic-scoped-staff',mobile,name:'Synthetic scoped applicant',password:bcrypt.hashSync(password,10),roles:[],staffAccessRequest:{kind:'department-head',status:'pending',requestedAt:new Date(0).toISOString()},createdAt:new Date(0).toISOString()};
+  const major=original.majors.find(m=>m.active&&original.degreeLevels.some(d=>d.id===m.degreeLevelId&&d.active))!;
+  const campus=original.campuses.find(c=>c.active)!;
+  expect(major).toBeDefined();expect(campus).toBeDefined();
+  const scope={campusId:campus.id,degreeLevelId:major.degreeLevelId,majorId:major.id};
+  db.data={...original,users:[root,user],auditLogs:[],captchaChallenges:[],otpChallenges:[]};
+  vi.stubEnv('ROOT_OWNER_MOBILE',rootMobile);vi.stubEnv('NODE_ENV','test');vi.stubEnv('TURNSTILE_ENABLED','false');
+  vi.spyOn(db,'save').mockImplementation(()=>{});
+  try{
+   const r=await request(app).put('/api/admin-management/'+user.id+'/access-request').set('Authorization','Bearer '+generateToken(root)).send({decision:'approve',access:'demand',scope});
+   expect(r.status).toBe(200);expect(user.roles).toEqual(['admin']);expect(user.permissions).toEqual(['demand.manage']);expect(user.demandScopes).toEqual([scope]);
+   const logged=await login();expect(logged.status).toBe(200);expect(logged.body.data.user.demandScopes).toEqual([scope]);
   }finally{db.data=original;}
  });
  it('rejects a pending request and denies previously signed tokens after the status changes',async()=>{
