@@ -158,3 +158,13 @@
 @media(max-width:480px){.vc-feature-rail{padding:.65rem;border-radius:20px}.vc-feature-rail .vc-feature{min-height:68px;gap:.35rem;padding:.45rem}.vc-feature-rail .vc-feature>span{width:34px;height:34px;border-radius:10px}.vc-feature-rail .vc-feature>span svg{width:21px;height:21px}.vc-feature-rail .vc-feature strong{font-size:.73rem}.vc-feature-arrow{display:none}.vc-character .pasho-model{width:min(100%,310px)}}
 @media print{.vc-hero-grid{display:block}.vc-feature-rail{box-shadow:none}}
 @media(forced-colors:active){.vc-hero-week-cell[data-occupied=true]{background:Highlight;forced-color-adjust:none}.vc-landing .vc-primary{background:ButtonFace;color:ButtonText}}
+
+/* Reference-inspired speech bubble and live sample timetable. No raster backdrop. */
+.vc-character .vc-speech{position:relative;max-width:330px;width:100%;margin:.3rem auto .5rem;border-radius:20px 20px 20px 6px;background:var(--vc-surface);border:1px solid var(--vc-border);box-shadow:0 6px 20px #007d781a,inset 0 1px 0 #fff8;line-height:1.9}
+.vc-character .vc-speech:before{content:'';position:absolute;top:-7px;inset-inline-start:24%;width:13px;height:13px;background:var(--vc-surface);border-inline-start:1px solid var(--vc-border);border-top:1px solid var(--vc-border);transform:rotate(45deg);pointer-events:none}
+.vc-character .vc-orbit-hint{margin:.25rem 0 .45rem;font-size:.69rem;color:var(--vc-muted);text-align:center;line-height:1.8}
+.vc-hero-week-summary{display:flex;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap;font-size:.73rem!important}.vc-hero-week-summary b{color:var(--vc-ink)}.vc-hero-week-summary span{color:var(--vc-teal)}
+.vc-hero-week[data-conflict=true] .vc-hero-week-summary span{color:#943b10}.dark .vc-hero-week[data-conflict=true] .vc-hero-week-summary span{color:#ffd098}
+.vc-hero-week-cell[data-overlap=true]{background:#e56b18;border-color:#a23900}.dark .vc-hero-week-cell[data-overlap=true]{background:#ffad59;border-color:#ffad59}
+@media(min-width:1120px){.vc-character{border-radius:38px}.vc-character .vc-speech{max-width:310px}.vc-feature-rail .vc-feature{box-shadow:0 5px 16px #0f1f5c12,inset 0 1px 0 #fff9}}
+@media(forced-colors:active){.vc-hero-week-cell[data-overlap=true]{background:Mark;forced-color-adjust:none;border-color:MarkText}}

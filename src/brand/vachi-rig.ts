@@ -90,7 +90,7 @@ export function enforceVachiLegRig(parts:Part[]):Part[]{
     }
     const cuff=map.get('ankle-cuff'+side);
     if(cuff)map.set(cuff.name,{...cuff,center:p.ankle});
-    for(const name of ['shoe','shoe-sole','shoe-panel','shoe-lace'].map(n=>n+side).concat([0,1,2].map(n=>'shoe-stitch'+side+'-'+n))){
+    for(const name of ['shoe','shoe-sole','shoe-panel','shoe-lace','shoe-toecap','shoe-accent'].map(n=>n+side).concat([0,1,2].map(n=>'shoe-stitch'+side+'-'+n))){
       const part=map.get(name);if(part)map.set(name,{...part,center:add(part.center,shift)});
     }
   }

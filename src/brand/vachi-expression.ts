@@ -14,3 +14,13 @@ export function articulateVachiHead<T extends {center:XYZ;roll:number}>(parts:T[
     const p=parts[i];parts[i]={...p,center:rotateAroundSpatialAnchor(p.center,anchor,0,angle),roll:p.roll+angle};
   }
 }
+
+/** Reference expression: one eye winks on arrival and occasionally afterward.
+ * Reduced motion keeps a static portrait; ordinary activity blinks are unchanged. */
+export function vachiSignatureWink(time:number,reduced:boolean){
+  if(reduced)return .14;
+  const phase=(Number.isFinite(time)?Math.max(0,time):0)%8;
+  const t=phase<.65?0:phase<1.10?(phase-.65)/.45:phase<7.55?1:(8-phase)/.45;
+  const x=Math.max(0,Math.min(1,t));
+  return .14+.86*x*x*(3-2*x);
+}

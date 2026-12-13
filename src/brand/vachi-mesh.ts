@@ -1,5 +1,5 @@
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
@@ -19,6 +19,12 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:numb
     const dx=kind==='fox-head'?.12:kind==='cheek'?.08:.14;
     const dz=kind==='fox-head'?.035:kind==='cheek'?-.06:-.04;
     return {p:[x*fx,y,z*fz],n:unit([x/fx,y-x*x*dx/fx-z*z*dz/fz,z/fz])};
+  }
+  // Swept sculpted tuft: bend the longitudinal axis and transform the normal
+  // with the inverse-transpose Jacobian. The mesh remains closed.
+  if(kind==='swept-tuft'){
+    const fx=.83-.38*y,fz=.86-.20*y,bend=.24*(y+1)*(y+1)/4;
+    return {p:[x*fx+bend,y,z*fz],n:unit([x/fx,y-x*(-.38*x+.12*(y+1))/fx+.20*z*z/fz,z/fz])};
   }
   // Taper a closed surface along its long axis, transforming normals by the
   // inverse transpose of the local deformation. No pointed cone seams.

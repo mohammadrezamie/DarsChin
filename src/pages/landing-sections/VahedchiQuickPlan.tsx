@@ -8,7 +8,7 @@ import { DEMO_COURSES, getDemoTimeConflicts, getDemoTotalUnits, getSelectedCours
 import { demoPlanTargets, getDemoPlanReaction, groupDemoPlan, makeDemoPlanHandoff, quickPlanInitial, normalizePlanTarget,type DemoPlanPreference,type DemoPlanReaction } from '../../demo/vahedchi-plan-studio';
 
 const fa=(n:number)=>new Intl.NumberFormat('fa-IR').format(n);
-export function VahedchiQuickPlan({onReaction}:{onReaction?:(reaction:DemoPlanReaction)=>void}={}){
+export function VahedchiQuickPlan({onReaction,onSelectionChange}:{onReaction?:(reaction:DemoPlanReaction)=>void;onSelectionChange?:(ids:string[])=>void}={}){
   const [selected,setSelected]=useState<string[]>([...quickPlanInitial]);
   const [target,setTarget]=useState<6|9|12|15|18>(12);
   const [preference,setPreference]=useState<DemoPlanPreference|'gaps'>('preserve');
@@ -22,7 +22,7 @@ export function VahedchiQuickPlan({onReaction}:{onReaction?:(reaction:DemoPlanRe
   const options=result?.options??[],metrics=measureStudioWeek(selected),violations=studioConstraintViolations(selected,constraints);
   const toggleRequired=(id:string)=>setConstraints(old=>({...old,required:old.required.includes(id)?old.required.filter(x=>x!==id):[...old.required,id]}));
   const toggleDay=(day:DemoDay)=>setConstraints(old=>({...old,unavailableDays:old.unavailableDays.includes(day)?old.unavailableDays.filter(x=>x!==day):[...old.unavailableDays,day]}));
-  const change=(ids:string[],applied=false)=>{setPrevious(selected);setSelected(ids);const next=getDemoPlanReaction(ids,applied);setLastReaction(next);onReaction?.(next);};
+  const change=(ids:string[],applied=false)=>{setPrevious(selected);setSelected(ids);onSelectionChange?.([...ids]);const next=getDemoPlanReaction(ids,applied);setLastReaction(next);onReaction?.(next);};
   return <section id="vc-studio" className="vc-quick-plan vc-studio" aria-labelledby="vc-quick-heading">
     <div className="vc-quick-head">
       <span className="vc-quick-icon"><CalendarDays size={24} aria-hidden="true"/></span>

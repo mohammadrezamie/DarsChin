@@ -37,3 +37,5 @@ Next: [grounded lower-body rig](VACHI_GROUNDED_RIG.md) adds fixed leg lengths, c
 Next: [original material finish](VACHI_MATERIAL_FINISH.md) adds mipmapped procedural material tiles and differentiated sheen.
 
 Next: [owner-reference implementation](VAHEDCHI_OWNER_REFERENCE.md) adds the folded-arm portrait, neck headphones, fixed book stack and reference-inspired live layout.
+
+Next: [reference character finish](VAHEDCHI_REFERENCE_FINISH.md) adds a hero wink, swept tufts and silhouette details.

@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Reference character finish and live timetable:** [VAHEDCHI portrait and synchronization](VAHEDCHI_REFERENCE_FINISH.md).
+
 **Owner-reference implementation:** [live hero and VACHI reference composition](VAHEDCHI_OWNER_REFERENCE.md).
 
 **VACHI original material finish:** [procedural fur, cloth and rubber](VACHI_MATERIAL_FINISH.md).

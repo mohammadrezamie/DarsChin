@@ -1,3 +1,4 @@
+import {quickPlanInitial} from '../../demo/vahedchi-plan-studio';
 import {VahedchiHeroWeek} from './VahedchiHeroWeek';
 import { vachiPlanReactions } from '../../brand/vachi-plan-reaction';
 import { VahedchiJourneyMap } from './VahedchiJourneyMap';
@@ -26,6 +27,7 @@ const scenes:Record<'welcome'|'thinking'|'guide', {label:string;message:string}>
   guide:{label:'راهنمایی',message:'برنامه هفتگی و پیشنهاد درس همین‌جاست.'},
 };
 export function VahedchiWelcome(){
+  const [heroSelection,setHeroSelection]=useState<string[]>([...quickPlanInitial]);
   const [pose,setPose]=useState<keyof typeof scenes>('welcome');
   const [reaction,setReaction]=useState<DemoPlanReaction|null>(null);
   const [revision,setRevision]=useState(0);
@@ -48,7 +50,7 @@ export function VahedchiWelcome(){
           <a className="vc-secondary vc-explore-link" href="#hero" onClick={scrollPreviewSection}>امکانات بیشتر</a>
         </div>
         <p className="vc-trust"><ShieldCheck aria-hidden="true" size={16}/> دادهٔ نمونه · بدون ثبت رسمی دانشگاه</p>
-        <VahedchiHeroWeek/>
+        <VahedchiHeroWeek selected={heroSelection}/>
 
       </div>
       <div className="vc-character" data-paused={paused}>
@@ -58,8 +60,8 @@ export function VahedchiWelcome(){
             <div className="vc-scene-light" aria-hidden="true"/>
             <Pasho3D interactive mood={mood} paused={paused} cueKey={reaction??pose} visit={revision} fallback={<div className="vc-no-render"><VahedchiMark/><p>نمای سه‌بعدی در دسترس نیست.</p></div>}/>
           </div>
-          <p className="vc-orbit-hint">مدل را بکش و بچرخان؛ از دکمه‌ها هم می‌توانی استفاده کنی.</p>
           <p className="vc-speech vc-glass" role={reaction?undefined:"status"}>{active.message}</p>
+          <p className="vc-orbit-hint">مدل را بکش و بچرخان؛ از دکمه‌ها هم می‌توانی استفاده کنی.</p>
           <div className="vc-character-actions" aria-label="کنترل شخصیت سه‌بعدی">
             {(Object.keys(scenes) as (keyof typeof scenes)[]).map(key=><button type="button" key={key} aria-pressed={!reaction&&pose===key} onClick={()=>{setReaction(null);setPose(key);setRevision(n=>n+1);}}>{scenes[key].label}</button>)}
             <button type="button" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?'ادامه حرکت':'توقف حرکت'}</button>
@@ -71,7 +73,7 @@ export function VahedchiWelcome(){
         <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} onClick={scrollPreviewSection} className="vc-glass vc-feature" data-tone={tone}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong><ArrowLeft className="vc-feature-arrow" size={16} aria-hidden="true"/></a>)}</div>
       </nav>
     </div>
-    <VahedchiQuickPlan onReaction={reactToPlan}/>
+    <VahedchiQuickPlan onReaction={reactToPlan} onSelectionChange={setHeroSelection}/>
     <VahedchiJourneyMap/>
   </section>;
 }

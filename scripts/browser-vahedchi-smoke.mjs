@@ -93,6 +93,9 @@ try{
   assert.equal(await studio.locator('.vc-quick-status').getAttribute('data-conflict'),'true');
   assert.equal(await studio.locator('.vc-studio-vachi').getAttribute('data-reaction'),'conflict');
   assert.match(await page.locator('.vc-speech').textContent(),/تداخل ساعت/);
+  assert.equal(await page.locator('.vc-hero-week').getAttribute('data-conflict'),'true');
+  assert(await page.locator('.vc-hero-week-cell[data-overlap=true]').count()>0);
+  assert.match(await page.locator('.vc-hero-week').textContent(),/مدارهای الکتریکی/);
   record('sample conflict drives planner and mascot feedback');
   await studio.getByRole('button',{name:'ساخت گزینه‌های نمونه',exact:true}).click();
   assert.equal(await studio.locator('.vc-option').count(),3);
@@ -100,6 +103,9 @@ try{
   assert.equal(await studio.locator('.vc-quick-status').getAttribute('data-conflict'),'false');
   assert.equal(await studio.locator('.vc-studio-vachi').getAttribute('data-reaction'),'applied');
   assert.match(await page.locator('.vc-speech').textContent(),/برنامه نمونه اعمال شد/);
+  assert.equal(await page.locator('.vc-hero-week').getAttribute('data-conflict'),'false');
+  assert.equal(await page.locator('.vc-hero-week-cell[data-overlap=true]').count(),0);
+  record('hero timetable tracks actual sample selection and conflicts');
   await fit(page,'studio comparison');
   await studio.getByRole('button',{name:'بازنشانی',exact:true}).click();
   await studio.locator('[data-demo-course="circuits"]').click();
