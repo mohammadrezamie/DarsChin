@@ -1,0 +1,127 @@
+name: Agent study evidence
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  study-declaration:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate baseline declarations without token, checkout, or contributor code
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          body = os.environ.get("PR_BODY") or ""
+          required = [
+              "vahedchi-quality-engineering",
+              "vahedchi-secure-engineering",
+              "darschin-quality-gate",
+              "darschin-security-review",
+          ]
+          missing = []
+          for pattern, label in [
+              (r"(?mi)^\s*-\s*\[x\]\s*Read AGENTS\.md", "Read AGENTS.md"),
+              (r"(?mi)^\s*-\s*\[x\]\s*Read the mandatory agent study protocol", "Read study protocol"),
+              (r"(?mi)^\s*-\s*\[x\]\s*Read the approved identity and owner decision ledger", "Read identity and owner ledger"),
+          ]:
+              if not re.search(pattern, body):
+                  missing.append(label)
+          for field in [
+              "Relevant local SKILL.md paths and guide paths",
+              "Concrete lessons applied",
+              "Graphify indexed SHA, queries, findings, limitations",
+              "Exact-head tests and actual browser artifacts",
+          ]:
+              match = re.search(r"(?m)^\s*-\s*" + re.escape(field) + r"\s*:\s*(.+)$", body)
+              if not match or not match.group(1).strip():
+                  missing.append("non-empty evidence field: " + field)
+          for skill in required:
+              if f".agents/skills/{skill}/SKILL.md" not in body:
+                  missing.append("required baseline skill: " + skill)
+          if missing:
+              print("Agent study declaration is incomplete:")
+              for item in missing:
+                  print(" - " + item)
+              sys.exit(1)
+          print("PASS: baseline study declarations are present. Human review must verify actual application.")
+          PY
+
+  relevant-skill-audit:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Match declared skills to changed-file categories without checking out or executing PR code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.request
+          repository = os.environ["GH_REPOSITORY"]
+          number = os.environ["PR_NUMBER"]
+          body = os.environ.get("PR_BODY") or ""
+          token = os.environ["GH_TOKEN"]
+          api = f"https://api.github.com/repos/{repository}/pulls/{number}/files?per_page=100"
+          changed = []
+          page = 1
+          while True:
+              request = urllib.request.Request(
+                  api + f"&page={page}",
+                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                           "X-GitHub-Api-Version": "2022-11-28"}
+              )
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  batch = json.load(response)
+              changed.extend(item.get("filename", "") for item in batch)
+              if len(batch) < 100:
+                  break
+              page += 1
+              if page > 10:
+                  raise SystemExit("PR file list exceeded the safety pagination limit.")
+          required = [
+              "vahedchi-quality-engineering", "vahedchi-secure-engineering",
+              "darschin-quality-gate", "darschin-security-review",
+          ]
+          needs_ui = any(
+              path.startswith(("src/", "public/", "assets/")) or
+              path.endswith((".css", ".scss", ".tsx", ".jsx", ".svg", ".html"))
+              for path in changed
+          )
+          if needs_ui:
+              required += [
+                  "frontend-design", "vahedchi-product-design", "vahedchi-modern-web",
+                  "vahedchi-web-interface-audit", "vahedchi-visual-qa",
+                  "darschin-visual-design", "darschin-mobile-accessibility",
+                  "darschin-browser-qa", "international-typography",
+              ]
+          if any("font" in path.lower() or "typography" in path.lower() or
+                 path.endswith((".woff", ".woff2", ".ttf", ".otf")) for path in changed):
+              required.append("font-loading-and-performance")
+          missing = [
+              f".agents/skills/{skill}/SKILL.md"
+              for skill in required
+              if f".agents/skills/{skill}/SKILL.md" not in body
+          ]
+          if missing:
+              print("Missing relevant skill declarations:")
+              for path in missing:
+                  print(" - " + path)
+              sys.exit(1)
+          print("PASS: declared skills cover the changed-file categories.")
+          print("Changed files inspected: " + str(len(changed)))
+          print("This verifies declarations only; reviewers must verify comprehension and real QA.")
+          PY

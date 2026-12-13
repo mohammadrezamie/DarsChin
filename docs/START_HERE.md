@@ -1,8 +1,11 @@
-# DarsChin documentation
+# VAHEDCHI documentation
 
-Use this English guide for current repository navigation. The [historical document index](INDEX.md), dated reports, and [owner decision log](OWNER_DECISIONS_FA.md) remain available at their existing paths. A successful old test or preview does not qualify a newer commit.
+**Required contributor path:** [Owner decisions](OWNER_DECISIONS.md) · [Study protocol](design/AGENT_STUDY_PROTOCOL.md) · [Skill toolkit](design/AGENT_SKILLS_TOOLKIT.md) · [Design handbook](design/WEB_PRODUCT_DESIGN_HANDBOOK.md) · [Learning sources](design/LEARNING_SOURCES.md) · [Approved identity](design/APPROVED_IDENTITY.md) · [Design autonomy charter](DESIGN_AUTONOMY_20261212.md) · [Repository map](maintenance/REPOSITORY_MAP.md) · [Active work](maintenance/WORK_REGISTER.md) · [Root-file audit](maintenance/ROOT_FILE_AUDIT.md).
 
-## Try DarsChin
+VAHEDCHI is the approved product identity; the GitHub repository slug remains DarsChin during the transition.
+Use this English guide for current repository navigation. The [historical document index](INDEX.md), dated reports, and [legacy Persian owner ledger](OWNER_DECISIONS_FA.md) remain available at their existing paths. Current binding instructions are summarized in [OWNER_DECISIONS.md](OWNER_DECISIONS.md). A successful old test or preview does not qualify a newer commit.
+
+## Try VAHEDCHI
 
 - [Open the public frontend](https://dars-chin.vercel.app/) for the student demo or sample planner. The hosted administrator demo requires an authorized admin session; use the [isolated static build](GITHUB_PAGES_PREVIEW_FA.md#local-build) for a synthetic, account-free admin walkthrough.
 - [Read the pilot scope and test plan](PILOT_LAUNCH_FA.md). Demo records and eligibility outcomes are synthetic, and manual registration guidance is not enrollment.

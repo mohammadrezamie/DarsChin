@@ -1,0 +1,97 @@
+# Active work register — December 13, 2026
+
+**Live snapshot:** 24 open pull requests and 39 open issues, checked against the GitHub REST listing on December 13, 2026. Main was `6ced4ad9d50a2aea8cb02bd28b51fa2f17b1ae5c`. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
+
+## Active integration candidates
+
+| PR | Scope | Current treatment |
+|---|---|---|
+| #514 | Repository governance, licensed learning library, agent study gate | Exact-head GitHub Actions pass on `eaff8de`; Vercel preview is rate-limited; documentation-only diff, awaiting human merge decision |
+| #506 | VAHEDCHI full-site redesign | Main product-design candidate; owner visual approval and exact-head QA remain open |
+| #503 | Owner design autonomy documentation | Unique autonomy charter, DEVELOPMENT, MASTER_PROMPT and historical landing supersession are included in #514; close after exact-head gates pass |
+| #482 | Next-generation university companion and multiple product capabilities | Preserve unique domain features; reconcile shared UI paths with #506 before integration |
+| #469 | Explicit primary selection for ambiguous legacy saved groups | Independent academic-safety change; review exact API and regression gates |
+| #432 | Transactional persistence benchmark and architecture evidence | Independent persistence work; not production migration approval |
+
+## Product and academic PRs
+
+| PR | Scope | Triage |
+|---|---|---|
+| #521 | Recover import review staging without duplicating an upload | Exact-head quality, authentication, multi-user demand and preview gates passed; review upload replay/idempotency and recovery semantics before merge |
+| #417 | Distinguish zero-course responses in private demand workbooks | Compare with #416, #414, #289, and #286; preserve unique report behavior |
+| #416 | Stable private student roster ordering and export parity | Compare with #417/#414 and demand roster parent |
+| #414 | Reject mismatched private roster responses before rendering/export | Security/data contract; do not close without merged regression coverage |
+| #289 | Private student demand roster and combined filters | Parent capability; compare downstream #414/#416/#417 |
+| #286 | Aggregate demand workbook with participation, question, and dependency sheets | Preserve distinct aggregate report scope |
+| #163 | Protect suggested-plan references during catalog/chart changes | Academic data-integrity review |
+| #145 | Me'yar provider adapter and centralized portal configuration | Verify no false claim of live Me'yar integration |
+| #164 | Public backup/key exposure security gate | Security-critical; verify source, ZIP, and historical exposure |
+| #146 | CAPTCHA availability and login behavior | Verify current implementation and production prerequisites |
+| #147 | Public API origin and CAPTCHA readiness | Verify live API separately; no production inference from preview |
+| #148 | Historical integrated visual/auth/Me'yar candidate | Compare with current #506 and #145; do not merge blindly |
+| #162 | Historical v1 integration candidate | Stale release candidate; reconcile unique changes before closure |
+| #149 | Parallel quality-gate contract | Review whether current workflows supersede or still need unique test coverage |
+| #161 | Stable release roadmap documentation | Reconcile with current release issue #150 |
+| #137 | TakinTech-derived skill toolkit | All seven skills and the toolkit test are included in #514; close after its exact-head gates pass |
+
+## Dependency updates
+
+| PR | Scope | Triage |
+|---|---|---|
+| #333 | GitHub Actions dependency updates | Review action versions, SHA pinning, and workflow compatibility |
+| #165 | Routine Bun patch/minor updates | Review lockfile and full verification |
+| #100 | Vite React plugin major update | Separate compatibility review; do not merge based on version number alone |
+
+## Canonical issue map
+
+| Area | Issues |
+|---|---|
+| Brand and full-site design | #505, #481, #423, #294, #142, #31, #26 |
+| Student journey and registration | #421, #153, #152, #141, #32 |
+| Department planning and demand | #502, #501, #418, #287, #154, #138, #30 |
+| Persistence and schedule correctness | #431, #433, #157 |
+| Authentication, security and API readiness | #484, #155, #40, #33, #16, #4, #2 |
+| Stable release and pilot acceptance | #150, #151, #156, #158, #159, #160, #11 |
+| Preview hosting and operational constraints | #24, #23 |
+| Repository governance and mandatory agent study | #520 |
+
+## Repository structure audit
+
+The current root inventory contains 22 files, primarily required toolchain, runtime and deployment entrypoints. See [root-file audit](ROOT_FILE_AUDIT.md). Keep generated extension output and unresolved metadata in place until their consumers are verified; no blind moves or deletions.
+
+## Recently merged into main — December 13, 2026
+
+| PR | Delivered capability |
+|---|---|
+| #515 | Use evaluated chart assignments in student eligibility reports |
+| #516 | Clarify schedule confirmation when the save response is lost |
+| #517 | Add an independent mixed-calendar schedule oracle |
+| #518 | Recover an unconfirmed manager draft edit without replaying it |
+| #519 | Preserve empty edge columns through authenticated imports |
+
+These five PRs are merged into main; their changes are not outstanding work in the active PR queue.
+
+## Closed overlapping navigation candidates
+
+PRs #475–#478 were closed as independent integration paths after their consolidation into #482. Their branches and history were retained. This is not a claim that #482 has passed its current combined gates or is ready to merge.
+
+## Triage rules
+
+- Maintain one active integration PR per overlapping scope. Preserve unique code, tests, and decisions before closing duplicates.
+- Compare exact changed files and blobs, not titles alone. A path appearing in a successor does not prove its behavior was preserved.
+- Keep security, academic integrity, persistence, and real-use blockers open until their acceptance evidence is verified.
+- Keep the current owner-approved identity fixed. Historical palette, mascot, and technology proposals are subordinate to current owner decisions.
+- No repository rename, branch-history rewrite, production deployment, DNS change, live data migration, or academic-rule change is authorized by this register.
+- New GitHub-facing documents are English. Existing Persian records remain historical where policy permits; new decision entries are English.
+
+## December 13 continuation clarification
+
+- OWN-CONTINUATION-TRANSFORMATION-20261213: sustained milestone execution, no micro-edit/status-report loop. Canonical source: [owner ledger](../OWNER_DECISIONS.md), [agent contract](../../AGENTS.md#sustained-transformation-on-every-continuation).
+- #506 candidate `af0be92`: main quality (1,740 tests), authentication, multi-user demand and browser preview all successful at this exact head; staged catalogue successor `93ab9aa` remains unverified. #522 was integrated into #506 only, not main.
+- #514 prior `f723d27` all five observed workflow runs successful; this policy update requires new exact-head evidence and human review. Keep #506 and #514 distinct until conflicts are reconciled; do not silently close unique work or deploy.
+
+## Staged product/governance reconciliation — December 13
+
+- Product head `51c1c2cb` follows `79c19552`, whose main quality, auth and multi-user demand checks passed but three of four browser product cases failed. The recovery candidate must prove actual catalogue navigation, confirmed step and reload persistence; no failures hidden.
+- Governance head `1205c7e9` passed all four observed gates. This staged integration has two parents and preserves all 33 governance-only paths, 23 identical shared blobs, and reconciles the five differing shared files (AGENTS, README, INDEX, historical owner ledger and learning sources). The English canonical decision ledger now indexes the full redesign, audience and phase-one decisions; archived entries remain intact.
+- Staged integration is not a main merge, production deployment, visual approval, or a request to cancel ongoing candidate CI. Verify its exact head and human review before adoption; keep both existing PRs until their unique work and evidence are incorporated. Graphify matched main `6ced4ad9`; governance document relationships were verified using exact source and links, not inferred from static code graph.

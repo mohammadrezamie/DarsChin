@@ -1,6 +1,12 @@
-# DarsChin documentation index
+# VAHEDCHI documentation index
 
-**Mandatory design foundation:** [approved brand identity](design/APPROVED_IDENTITY.md) · [pinned design skills and research library](design/LEARNING_SOURCES.md).
+The repository remains `mohammadrezamie/DarsChin` during the approved brand transition.
+
+**Current contributor path:** [Current owner decisions](OWNER_DECISIONS.md) · [Mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md) · [Skill toolkit and provenance](design/AGENT_SKILLS_TOOLKIT.md) · [Web product design handbook](design/WEB_PRODUCT_DESIGN_HANDBOOK.md) · [Pinned learning sources](design/LEARNING_SOURCES.md) · [Approved identity](design/APPROVED_IDENTITY.md) · [Design autonomy charter](DESIGN_AUTONOMY_20261212.md) · [Topic catalog](maintenance/DOCUMENT_CATALOG.md) · [Repository map](maintenance/REPOSITORY_MAP.md) · [Active work](maintenance/WORK_REGISTER.md) · [Root-file audit](maintenance/ROOT_FILE_AUDIT.md).
+
+## Product redesign and historical research
+
+The [current owner decisions](OWNER_DECISIONS.md), [approved identity](design/APPROVED_IDENTITY.md), and [product reset](VAHEDCHI_PRODUCT_RESET.md) supersede earlier experimental palettes, names, renders, camera tools, and deployment statements. The links below preserve research and milestone provenance; they do not imply approval, current preview availability, or live features.
 
 **Current binding redesign:** [product reset, research and full-site migration](VAHEDCHI_PRODUCT_RESET.md). Previous VAHEDCHI design documents are historical experiments, not acceptance.
 
@@ -63,7 +69,6 @@
 **Brand exploration (historical rejected name):** [TERMPA companion lab v2](prototypes/termpa-companion-lab.html) — [#505](https://github.com/mohammadrezamie/DarsChin/issues/505). Optional synthetic build preview requires both `VITE_STATIC_PREVIEW=true` and `VITE_PASHO_COMPANION_PREVIEW=true` (legacy alias supported); default and production remain unchanged. Historical prototypes only; superseded by the approved VAHEDCHI direction. The opt-in companion now uses a procedural 3D WebGL mesh with an SVG fallback. Explicit synthetic student journey stage events drive pointing and review poses; the active stage alone is transmitted through local React context.
 
 **Current GitHub authoring policy:** [Write new GitHub material in English](GITHUB_PUBLICATION_LANGUAGE.md). The application remains Persian-first. This index preserves the document paths and historical references.
-
 **Persistence architecture:** [PostgreSQL integration milestone](POSTGRES_PERSISTENCE_MILESTONE.md) — #431 (isolated candidate, not production). [Academic integrity and private migration preflight](ACADEMIC_MIGRATION_PREFLIGHT.md). [Whole-snapshot PostgreSQL transfer rehearsal](SNAPSHOT_TRANSFER_REHEARSAL.md). [Domain-specific PostgreSQL projection](DOMAIN_RELATIONAL_PROJECTION.md). [Shared academic read model](ACADEMIC_READ_MODEL.md). [Shared demand reporting and SQL parity](DEMAND_READ_MODEL.md). [Transactional demand responses](DEMAND_RESPONSE_TRANSACTIONS.md). [Atomic demand management and access audit](DEMAND_MANAGEMENT_ATOMICITY.md).
 
 **Owner decision:** The source is open under the MIT license. Operators' data and server access remain separate and private. See the [independent installation and update guide](SELF_HOSTING_OPEN_SOURCE_FA.md).

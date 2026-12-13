@@ -1,0 +1,87 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const root = process.cwd();
+const skillRoot = resolve(root, '.agents/skills');
+const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+const required = [
+  "frontend-design",
+  "vahedchi-product-design",
+  "vahedchi-modern-web",
+  "vahedchi-web-interface-audit",
+  "vahedchi-visual-qa",
+  "vahedchi-quality-engineering",
+  "vahedchi-secure-engineering",
+  "darschin-visual-design",
+  "darschin-mobile-accessibility",
+  "darschin-browser-qa",
+  "darschin-security-review",
+  "darschin-quality-gate",
+  "font-loading-and-performance",
+  "international-typography"
+];
+
+describe('mandatory agent learning library', () => {
+  it('contains every required skill with unique, valid frontmatter', () => {
+    const directories = readdirSync(skillRoot, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name);
+    const names: string[] = [];
+    for (const skill of required) {
+      expect(directories, `missing skill directory: ${skill}`).toContain(skill);
+      const source = read(`.agents/skills/${skill}/SKILL.md`);
+      const name = source.match(/^name: ([a-z0-9-]+)$/m)?.[1];
+      const description = source.match(/^description: .+$/m)?.[0];
+      expect(source.startsWith('---\n')).toBe(true);
+      expect(name).toBe(skill);
+      expect(description).toBeTruthy();
+      names.push(name ?? '');
+    }
+    expect(new Set(names).size).toBe(required.length);
+  });
+
+  it('preserves upstream license and provenance for vendored skills', () => {
+    for (const skill of ['font-loading-and-performance', 'international-typography']) {
+      const base = `.agents/skills/${skill}/`;
+      expect(read(base + 'LICENSE')).toContain('MIT License');
+      expect(read(base + 'UPSTREAM.md')).toContain('name: ' + skill);
+      expect(read(base + 'SKILL.md')).toContain('UPSTREAM.md');
+    }
+    expect(read('.agents/skills/frontend-design/LICENSE.txt')).toContain('Apache License');
+    expect(read('.agents/skills/vahedchi-web-interface-audit/LICENSE')).toContain('MIT License');
+    expect(read('.agents/skills/vahedchi-modern-web/LICENSE.md')).toContain('Creative Commons Attribution 4.0 International');
+  });
+
+  it('connects the toolkit, handbook, study protocol, and agent contract', () => {
+    const agents = read('AGENTS.md');
+    const protocol = read('docs/design/AGENT_STUDY_PROTOCOL.md');
+    const sources = read('docs/design/LEARNING_SOURCES.md');
+    const toolkit = read('docs/design/AGENT_SKILLS_TOOLKIT.md');
+    const handbook = read('docs/design/WEB_PRODUCT_DESIGN_HANDBOOK.md');
+    for (const skill of required) {
+      expect(agents + protocol + toolkit).toContain(skill);
+    }
+    expect(agents).toContain('AGENT_STUDY_PROTOCOL.md');
+    expect(protocol).toContain('AGENT_SKILLS_TOOLKIT.md');
+    expect(sources).toContain('GoogleChrome/modern-web-guidance');
+    expect(sources).toContain('jpoindexter/typography-skills');
+    expect(sources).toContain('615006a142464d1a5abfa16304fbafa5e2ffef20');
+    expect(toolkit).toContain('382891f72ed0c86fd8519a20f88feea553fe5113');
+    expect(handbook).toContain('WCAG 2.2');
+    expect(handbook).toContain('Core Web Vitals');
+  });
+
+  it('keeps the study workflow read-only and free of PR checkout execution', () => {
+    const workflow = read('.github/workflows/agent-study-evidence.yml');
+    expect(workflow).not.toContain('pull_request_target');
+    expect(workflow.match(/if: github.event_name == 'pull_request'/g)).toHaveLength(2);
+    expect(workflow).toContain('pull_request:');
+    expect(workflow).toContain('pull-requests: read');
+    expect(workflow).toContain('permissions: {}');
+    expect(workflow).not.toContain('contents: read');
+    expect(workflow).not.toContain('contents: write');
+    expect(workflow).not.toContain('actions/checkout');
+    expect(workflow).toContain('GH_TOKEN');
+  });
+});
