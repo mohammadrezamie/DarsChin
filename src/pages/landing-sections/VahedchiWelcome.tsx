@@ -1,4 +1,6 @@
 import {studentPointerHandlers} from '../../brand/student-pointer-motion';
+import {heroWeekDayCue} from '../../demo/vahedchi-week-inspector';
+import type {DemoDay} from '../../demo/course-planner';
 import {quickPlanInitial} from '../../demo/vahedchi-plan-studio';
 import {VahedchiHeroWeek} from './VahedchiHeroWeek';
 import { vachiPlanReactions } from '../../brand/vachi-plan-reaction';
@@ -29,14 +31,16 @@ const scenes:Record<'welcome'|'thinking'|'guide', {label:string;message:string}>
 };
 export function VahedchiWelcome(){
   const [heroSelection,setHeroSelection]=useState<string[]>([...quickPlanInitial]);
+  const [reviewDay,setReviewDay]=useState<DemoDay|null>(null);
   const [pose,setPose]=useState<keyof typeof scenes>('welcome');
   const [reaction,setReaction]=useState<DemoPlanReaction|null>(null);
   const [revision,setRevision]=useState(0);
   const [paused,setPaused]=useState(false);
   const [hidden,setHidden]=useState(false);
-  const active=reaction?vachiPlanReactions[reaction]:{mood:pose,message:scenes[pose].message};
+  const active=reviewDay?heroWeekDayCue(heroSelection,reviewDay):reaction?vachiPlanReactions[reaction]:{mood:pose,message:scenes[pose].message};
   const mood:PashoMood=active.mood;
-  const reactToPlan=(next:DemoPlanReaction)=>{setReaction(next);setRevision(n=>n+1);};
+  const reactToPlan=(next:DemoPlanReaction)=>{setReviewDay(null);setReaction(next);setRevision(n=>n+1);};
+  const reviewWeekDay=(day:DemoDay|null)=>{setReviewDay(day);setRevision(n=>n+1);};
   return <section className="vc-welcome" aria-labelledby="vc-heading" dir="rtl">
     <div className="vc-orbit-art" aria-hidden="true"/>
     <div className="vc-hero-grid" data-student-motion="ambient" {...studentPointerHandlers}>
@@ -51,7 +55,7 @@ export function VahedchiWelcome(){
           <a className="vc-secondary vc-explore-link" href="#hero" onClick={scrollPreviewSection}>امکانات بیشتر</a>
         </div>
         <p className="vc-trust"><ShieldCheck aria-hidden="true" size={16}/> دادهٔ نمونه · بدون ثبت رسمی دانشگاه</p>
-        <VahedchiHeroWeek selected={heroSelection}/>
+        <VahedchiHeroWeek selected={heroSelection} reviewDay={reviewDay} onReviewDay={reviewWeekDay}/>
 
       </div>
       <div className="vc-character" data-paused={paused}>
@@ -59,12 +63,12 @@ export function VahedchiWelcome(){
         {!hidden&&<>
           <div className="vc-character-model">
             <div className="vc-scene-light" aria-hidden="true"/>
-            <Pasho3D interactive mood={mood} paused={paused} cueKey={reaction??pose} visit={revision} fallback={<div className="vc-no-render"><VahedchiMark/><p>نمای سه‌بعدی در دسترس نیست.</p></div>}/>
+            <Pasho3D interactive mood={mood} paused={paused} cueKey={reviewDay??reaction??pose} visit={revision} fallback={<div className="vc-no-render"><VahedchiMark/><p>نمای سه‌بعدی در دسترس نیست.</p></div>}/>
           </div>
-          <p className="vc-speech vc-glass" role={reaction?undefined:"status"}>{active.message}</p>
+          <p className="vc-speech vc-glass" role={reaction&&!reviewDay?undefined:"status"}>{active.message}</p>
           <p className="vc-orbit-hint">مدل را بچرخان یا یکی از سه نمای دوربین را انتخاب کن.</p>
           <div className="vc-character-actions" aria-label="کنترل شخصیت سه‌بعدی">
-            {(Object.keys(scenes) as (keyof typeof scenes)[]).map(key=><button type="button" key={key} aria-pressed={!reaction&&pose===key} onClick={()=>{setReaction(null);setPose(key);setRevision(n=>n+1);}}>{scenes[key].label}</button>)}
+            {(Object.keys(scenes) as (keyof typeof scenes)[]).map(key=><button type="button" key={key} aria-pressed={!reaction&&!reviewDay&&pose===key} onClick={()=>{setReviewDay(null);setReaction(null);setPose(key);setRevision(n=>n+1);}}>{scenes[key].label}</button>)}
             <button type="button" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?'ادامه حرکت':'توقف حرکت'}</button>
           </div>
         </>}

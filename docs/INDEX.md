@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Interactive student week:** [day inspector and VACHI feedback](VAHEDCHI_INTERACTIVE_WEEK.md).
+
 **Professional navigation:** [fast Persian search and recent destinations](VAHEDCHI_PROFESSIONAL_NAVIGATION.md).
 
 **Audience-specific design:** [student engagement and professional operations](VAHEDCHI_AUDIENCE_DESIGN.md).

@@ -197,3 +197,20 @@
 }
 .vc-feature:not([data-student-motion]):hover,.vc-feature:not([data-student-motion]):hover span,.vc-journey-card:not([data-student-motion]):hover{transform:none;box-shadow:var(--vc-shadow)}
 @media(prefers-reduced-motion:reduce),(hover:none),(pointer:coarse),(forced-colors:active){.vc-hero-grid[data-student-motion=ambient]::before{display:none}.vc-hero-grid .vc-scene-light{transform:none!important;transition:none!important}}
+
+/* Interactive student timetable: stable buttons, exact day details, no hidden
+   hover-only information and no layout movement on pointer entry. */
+.vc-hero-day-button{display:grid;place-items:center;min-height:44px;min-width:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--vc-muted);cursor:pointer;font:inherit;font-size:.73rem;font-weight:800;padding:0}
+.vc-hero-day-button[aria-pressed=true]{border-color:var(--vc-teal);color:var(--vc-ink);background:var(--vc-surface)}
+.vc-hero-week-cell[data-day-focus=true]{outline:1px solid var(--vc-teal);outline-offset:1px}
+.vc-hero-day-detail{margin-top:.55rem;border-top:1px solid var(--vc-border);padding-top:.55rem;min-width:0;font-size:.73rem;line-height:1.75;color:var(--vc-muted)}
+.vc-hero-day-detail p{margin:0}.vc-hero-day-heading{display:flex;align-items:center;justify-content:space-between;gap:.4rem;color:var(--vc-ink)}
+.vc-hero-day-heading button{min-height:44px;padding:.3rem .55rem;border:1px solid var(--vc-border);border-radius:8px;background:transparent;color:var(--vc-ink);cursor:pointer}
+.vc-hero-day-courses{display:grid;gap:.3rem}.vc-hero-day-courses>div{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:.35rem;border-radius:8px;padding:.4rem;background:var(--vc-surface);border:1px solid var(--vc-border);color:var(--vc-ink)}
+.vc-hero-day-courses b{font-size:.72rem;overflow-wrap:anywhere}.vc-hero-day-courses small{font-size:.65rem;white-space:nowrap;color:var(--vc-muted)}.vc-hero-day-courses svg{color:var(--vc-teal)}
+.vc-hero-day-warning{display:flex;align-items:flex-start;gap:.35rem;margin-top:.4rem;color:#943b10}.dark .vc-hero-day-warning{color:#ffd098}.vc-hero-day-warning svg{flex-shrink:0;margin-top:.15rem}
+.vc-hero-day-detail>a{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;color:var(--vc-teal);font-weight:800}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){.vc-hero-day-button{transition:background-color .15s,border-color .15s,color .15s}.vc-hero-day-button:hover{background:#a7e9e133;border-color:var(--vc-teal)}}
+@media(prefers-reduced-motion:no-preference){.vc-hero-day-detail[data-open=true] .vc-hero-day-courses{animation:vc-day-appear .2s ease-out both}@keyframes vc-day-appear{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:none}}}
+@media(forced-colors:active){.vc-hero-day-button[aria-pressed=true]{border-color:Highlight}.vc-hero-week-cell[data-day-focus=true]{outline-color:Highlight}}
+@media(max-width:360px){.vc-hero-week-grid{grid-template-columns:19px repeat(6,minmax(0,1fr));gap:3px}.vc-hero-day-courses>div{grid-template-columns:14px minmax(0,1fr)}.vc-hero-day-courses small{grid-column:2;justify-self:start}}
