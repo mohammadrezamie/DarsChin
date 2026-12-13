@@ -67,6 +67,28 @@ try{
   const layout=await page.locator('.vc-hero-grid').evaluate(el=>getComputedStyle(el).gridTemplateAreas);
   assert(layout.includes('copy')&&layout.includes('character')&&layout.includes('features'));
   record('reference composition uses live hero, four feature routes and synthetic schedule');
+  const pointerCard=page.locator('.vc-feature[data-student-motion="card"]').first();
+  assert.equal(await page.locator('.vc-feature[data-student-motion="card"]').count(),3);
+  if(await page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches)){
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await pointerCard.scrollIntoViewIfNeeded();
+    const b=await pointerCard.boundingBox();assert(b);
+    await page.mouse.move(b.x+b.width*.2,b.y+b.height*.4);
+    assert.equal(await pointerCard.getAttribute('data-pointer-active'),'true');
+    const x=await pointerCard.evaluate(el=>parseFloat(el.style.getPropertyValue('--vc-pointer-x')));
+    assert(x>=0&&x<50);
+    await page.mouse.move(b.x+b.width*.8,b.y+b.height*.4);
+    assert(await pointerCard.evaluate(el=>parseFloat(el.style.getPropertyValue('--vc-pointer-x')))>50);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.mouse.move(b.x+b.width*.7,b.y+b.height*.5);
+    assert.equal(await pointerCard.getAttribute('data-pointer-active'),null);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.mouse.move(b.x+b.width*.4,b.y+b.height*.4);
+    await page.mouse.move(1,1);
+    assert.equal(await pointerCard.getAttribute('data-pointer-active'),null);
+    await page.evaluate(()=>window.scrollTo(0,0));
+    record('student pointer reacts locally, clears on exit, honors reduced motion');
+  }else{assert.equal(await pointerCard.getAttribute('data-pointer-active'),null);record('coarse-pointer layout does not activate mouse motion');}
   assert.equal(await page.locator('.vc-studio').count(),1);
   assert.equal(await page.locator('.vc-demo-only').count(),0,'The brand studio replaces the duplicate legacy mini-planner.');
   assert.equal(await page.locator('#hero #workspaces').count(),1);
@@ -257,6 +279,10 @@ try{
   const admin=page.locator('.vc-cockpit[data-workspace="admin"]');
   await admin.waitFor({state:'visible',timeout:30000});
   await fit(page,'brand admin cockpit');
+  assert.equal(await page.locator('.pasho-companion,.pasho-preview').count(),0,'Management must not reserve a mascot rail.');
+  assert.equal(await admin.locator('[data-student-motion],.vc-cockpit-orbit').count(),0);
+  assert.equal(await admin.getAttribute('data-design-audience'),'professional');
+  record('professional admin layout excludes mascot and student pointer motion');
   await admin.locator('[data-cockpit-action="demand"]').click();
   await page.waitForFunction(()=>location.hash.includes('tab=demand'));
   // Hash navigation can complete before React commits the new active tab.

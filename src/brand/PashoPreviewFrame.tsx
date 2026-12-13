@@ -11,7 +11,11 @@ const HelpContext = createContext<(topic: PashoHelpTopic) => void>(() => {});
 export const usePashoHelp = () => useContext(HelpContext);
 
 /** Explicit opt-in synthetic preview only. Never observes inputs, profile data or global clicks. */
-export function PashoPreviewFrame({ pathname, children }: { pathname: PashoRoute; children: React.ReactNode }) {
+export function PashoPreviewFrame(props: { pathname: PashoRoute; children: React.ReactNode }) {
+  // Defense in depth: no student companion or reserved rail in management.
+  return props.pathname==='/demo/admin'?<>{props.children}</>:<StudentPashoFrame {...props}/>;
+}
+function StudentPashoFrame({ pathname, children }: { pathname: PashoRoute; children: React.ReactNode }) {
   const [topic, setTopic] = useState<PashoHelpTopic>();
   const [journey, setJourney] = useState<PashoJourneyStage>();
   const [hidden, setHidden] = useState(false);

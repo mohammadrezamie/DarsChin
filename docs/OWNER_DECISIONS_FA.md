@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-AUDIENCE-DESIGN-20261213: Student engagement and professional operations
+
+Owner explicitly requests mouse-dependent animation for student experiences and rejects childish design for department heads, representatives, educational administration and academic specialists. Professional workspaces prioritize clean design, direct access to tasks and usability. This is binding design direction, not permission to invent roles or change authorization. Implemented in PR #506's isolated brand preview: scoped student pointer lighting and icon parallax; admin demo no longer mounts VACHI or a mascot rail; compact flat professional cockpit. See [audience design contract](VAHEDCHI_AUDIENCE_DESIGN.md). Pending exact-head CI and visual acceptance; separate role interfaces not claimed implemented.
+
 ## OWN-VAHEDCHI-REFERENCE-CODE-20261213: Implement the supplied reference, do not generate more concepts
 
 Owner requires the supplied VAHEDCHI mascot/landing illustration as the visual benchmark and explicitly rejects further concept image generation as a substitute for development. Implement actual live UI and original 3D assets, use images only when genuinely needed for the product, and distinguish visual similarity from passing functional tests. See [owner-reference implementation](VAHEDCHI_OWNER_REFERENCE.md), PR #506. Draft implementation; visual acceptance pending.

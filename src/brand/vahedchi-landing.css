@@ -184,3 +184,16 @@
 .pasho-view-controls button[aria-pressed=true]{color:#fff;background:#075b56;border-color:#075b56;box-shadow:0 2px 0 #06443f}
 .dark .pasho-view-controls button[aria-pressed=true]{background:#a7e9e1;color:#0f1f5c;border-color:#a7e9e1;box-shadow:none}
 @media(forced-colors:active){.pasho-view-controls button[aria-pressed=true]{outline:2px solid Highlight;box-shadow:none}}
+
+/* Student-only ambient parallax and pointer lighting. The actual controls
+   keep stable hit targets and the administrative destination stays still. */
+.vc-hero-grid[data-student-motion=ambient]{position:relative;isolation:isolate}
+.vc-hero-grid[data-student-motion=ambient]::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:0;background:radial-gradient(ellipse at var(--vc-pointer-x,50%) var(--vc-pointer-y,50%),#a7e9e15c,transparent 58%);transition:opacity .24s ease}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .vc-hero-grid[data-pointer-active=true]::before{opacity:1}
+ .vc-hero-grid[data-pointer-active=true] .vc-scene-light{transform:translate(var(--vc-pointer-dx,0px),var(--vc-pointer-dy,0px));transition:transform .15s ease-out}
+ .vc-feature[data-student-motion=card]:hover,.vc-journey-card[data-student-motion=card]:hover{transform:none}
+ .vc-feature[data-pointer-active=true]>span,.vc-journey-card[data-pointer-active=true]>.vc-journey-icon{transform:translate(var(--vc-pointer-dx,0px),var(--vc-pointer-dy,0px));transition:transform .12s ease-out}
+}
+.vc-feature:not([data-student-motion]):hover,.vc-feature:not([data-student-motion]):hover span,.vc-journey-card:not([data-student-motion]):hover{transform:none;box-shadow:var(--vc-shadow)}
+@media(prefers-reduced-motion:reduce),(hover:none),(pointer:coarse),(forced-colors:active){.vc-hero-grid[data-student-motion=ambient]::before{display:none}.vc-hero-grid .vc-scene-light{transform:none!important;transition:none!important}}

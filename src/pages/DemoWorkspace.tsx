@@ -13,7 +13,7 @@ export const DemoWorkspace: React.FC<{ role: 'student' | 'admin'; children: Reac
   const [resetConfirm, setResetConfirm] = useState(false);
   return (
     <DemoAuthProvider role={role}>
-      <div dir="rtl" className={"darschin-page min-h-screen bg-slate-50 font-[Vazirmatn] text-slate-900 dark:bg-slate-950 dark:text-slate-100"+(vahedchiLandingPreview?" vc-demo-workspace":"")}>
+      <div dir="rtl" data-design-audience={vahedchiLandingPreview?(role==="admin"?"professional":"student"):undefined} className={"darschin-page min-h-screen bg-slate-50 font-[Vazirmatn] text-slate-900 dark:bg-slate-950 dark:text-slate-100"+(vahedchiLandingPreview?" vc-demo-workspace":"")}>
         {vahedchiLandingPreview&&<div className="vc-workspace-brandbar"><Link to="/" aria-label="بازگشت به خانه واحدچی" className="vc-workspace-brand"><VahedchiMark/><strong>واحدچی</strong></Link><span>{role==='admin'?'محیط مدیریت آزمایشی':'محیط دانشجویی آزمایشی'}</span><Link to="/help" className="vc-workspace-help">راهنمای واحدچی</Link></div>}
         <div className="relative z-50 border-b border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-900 dark:bg-amber-950 md:px-5 md:py-3">
           <div className="mx-auto flex max-w-7xl flex-col gap-1.5 md:flex-row md:items-center md:justify-between md:gap-3">

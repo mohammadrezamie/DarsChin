@@ -20,11 +20,11 @@ describe('VAHEDCHI preview workspace cockpit',()=>{
   });
   it('renders actual role-specific navigation and no missing or unapproved sections',()=>{
     const student=renderToStaticMarkup(<VahedchiStudentCockpit ready={false} selected={17} conflicts={3} unitLimit={20} active="schedule" demandAccessible={false} onSelect={()=>{}}/>);
-    expect(student).toContain('پیشخوان دانشجویی واحدچی');
+    expect(student).toContain('پیشخوان دانشجویی واحدچی');expect(student).toContain('data-student-motion="card"');expect(student).toContain('vc-cockpit-orbit');
     expect(student).not.toContain('۱۷');expect(student).not.toContain('data-cockpit-action="demand"');
     expect(student).toContain('دریافت اطلاعات برنامه هنوز کامل نشده');
     const admin=renderToStaticMarkup(<VahedchiAdminCockpit allowed={[{id:'demand',label:'نیازسنجی',icon:CalendarDays},{id:'curricula',label:'چارت‌ها',icon:BookOpen}]} active="demand" demandOnly stats={{totalStudents:42,totalCurricula:3,totalCourses:9}} onSelect={()=>{}}/>);
-    expect(admin).toContain('میز کار مدیر گروه');expect(admin).toContain('data-cockpit-action="demand"');
+    expect(admin).toContain('میز کار مدیر گروه');expect(admin).toContain('data-design-audience="professional"');expect(admin).not.toContain('data-student-motion');expect(admin).not.toContain('vc-cockpit-orbit');expect(admin).toContain('data-cockpit-action="demand"');
     expect(admin).not.toContain('data-cockpit-action="curricula"');expect(admin).not.toContain('۴۲');
   });
 });

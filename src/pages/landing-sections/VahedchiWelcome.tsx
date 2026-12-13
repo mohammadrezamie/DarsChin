@@ -1,3 +1,4 @@
+import {studentPointerHandlers} from '../../brand/student-pointer-motion';
 import {quickPlanInitial} from '../../demo/vahedchi-plan-studio';
 import {VahedchiHeroWeek} from './VahedchiHeroWeek';
 import { vachiPlanReactions } from '../../brand/vachi-plan-reaction';
@@ -38,7 +39,7 @@ export function VahedchiWelcome(){
   const reactToPlan=(next:DemoPlanReaction)=>{setReaction(next);setRevision(n=>n+1);};
   return <section className="vc-welcome" aria-labelledby="vc-heading" dir="rtl">
     <div className="vc-orbit-art" aria-hidden="true"/>
-    <div className="vc-hero-grid">
+    <div className="vc-hero-grid" data-student-motion="ambient" {...studentPointerHandlers}>
       <div className="vc-copy">
         <p className="vc-kicker"><span/> همراه هوشمند دانشجو</p>
         <VahedchiLockup className="vc-hero-lockup"/>
@@ -70,7 +71,7 @@ export function VahedchiWelcome(){
       </div>
       <nav className="vc-feature-rail" aria-label="مسیرهای اصلی واحدچی">
         <p>با واحدچی چه کارهایی می‌تونی انجام بدی؟</p>
-        <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} onClick={scrollPreviewSection} className="vc-glass vc-feature" data-tone={tone}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong><ArrowLeft className="vc-feature-arrow" size={16} aria-hidden="true"/></a>)}</div>
+        <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} onClick={scrollPreviewSection} className="vc-glass vc-feature" data-tone={tone} {...(href==="#workspaces"?{}:studentPointerHandlers)} data-student-motion={href==="#workspaces"?undefined:"card"}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong><ArrowLeft className="vc-feature-arrow" size={16} aria-hidden="true"/></a>)}</div>
       </nav>
     </div>
     <VahedchiQuickPlan onReaction={reactToPlan} onSelectionChange={setHeroSelection}/>

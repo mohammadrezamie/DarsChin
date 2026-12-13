@@ -11,9 +11,13 @@ describe('opt-in Pasho synthetic preview', () => {
       expect(isPashoPreviewEnabled('true', undefined, route)).toBe(false);
       expect(isPashoPreviewEnabled(undefined, 'true', route)).toBe(false);
     }
-    for (const route of ['/dashboard', '/admin', '/login', '/register', '/forgot-password', '/demo/student/private']) {
+    for (const route of ['/dashboard', '/admin', '/demo/admin', '/login', '/register', '/forgot-password', '/demo/student/private']) {
       expect(isPashoPreviewEnabled('true', 'true', route)).toBe(false);
     }
+  });
+  it('never mounts the student companion or reserved rail in management',()=>{
+    const html=renderToStaticMarkup(<PashoPreviewFrame pathname="/demo/admin"><main>Management content</main></PashoPreviewFrame>);
+    expect(html).toContain('Management content');expect(html).not.toContain('pasho-companion');expect(html).not.toContain('pasho-preview');
   });
   it('changes cue only for an explicitly opened help topic on the help route', () => {
     expect(getPashoCue('/help', 'registration').message).toContain('سامانهٔ رسمی');

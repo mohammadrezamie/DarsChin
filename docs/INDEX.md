@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Audience-specific design:** [student engagement and professional operations](VAHEDCHI_AUDIENCE_DESIGN.md).
+
 **VACHI interactive camera studio:** [three real camera framings](VACHI_CAMERA_STUDIO.md).
 
 **Portrait studio and camera finish:** [VAHEDCHI shared studio lighting](VAHEDCHI_PORTRAIT_STUDIO.md).

@@ -1,7 +1,8 @@
 import { companionName } from './companion-name';
 
-export const pashoRoutes = ['/', '/help', '/demo', '/demo/student', '/demo/admin'] as const;
-export type PashoRoute = typeof pashoRoutes[number];
+export const pashoRoutes = ['/', '/help', '/demo', '/demo/student'] as const;
+// Historical admin cue remains readable for compatibility, but is never mounted.
+export type PashoRoute = typeof pashoRoutes[number] | '/demo/admin';
 export type PashoMood = 'welcome' | 'thinking' | 'idle' | 'guide' | 'review' | 'celebrate';
 export type PashoHelpTopic = 'offerings' | 'schedule' | 'registration' | 'recommendations' | 'passed' | 'demand' | 'support';
 export type PashoCue = { mood: PashoMood; message: string };

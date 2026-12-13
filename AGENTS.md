@@ -1,3 +1,7 @@
+## Audience-specific design contract (owner directive, December 13, 2026)
+
+**OWN-VAHEDCHI-AUDIENCE-DESIGN-20261213.** Student-facing discovery and student workspaces may use VACHI, original 3D, responsive pointer motion and playful visual details where they improve engagement. Department heads, representatives, educational administration and academic specialists must instead have a calm professional workspace: clean navigation, visible frequent actions, compact readable tables, consistent icons, keyboard/mobile accessibility and minimal decorative motion. Never mount VACHI, a reserved mascot rail, cursor tracking or playful effects in a management workspace. This presentation policy does not create roles or change permissions. Keep all effects local, optional by platform/reduced-motion preference, and nonessential to completing a task. See docs/VAHEDCHI_AUDIENCE_DESIGN.md.
+
 ## Mandatory cohesive development batches (owner directive, December 10, 2026)
 
 **OWN-BATCH-DEVELOPMENT-20261210 — Binding across the entire DarsChin repository.** Develop substantial, coherent product or architecture improvements in each normal work cycle instead of repeatedly making tiny edits and triggering full test gates. A continuation request authorizes advancing the selected milestone as far as safely possible in the current session, not stopping after the first small change.
