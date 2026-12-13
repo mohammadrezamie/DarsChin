@@ -77,6 +77,37 @@ export async function verifyAmbiguousRegistration(page, base) {
       assert.fail("Ambiguous registration recovery must fit "+width+"px: "+JSON.stringify(metrics));
     }
   }
+  // Reflow is not enough: both controls must remain reachable and functional.
+  await page.setViewportSize({width:320,height:844});
+  const criterion=page.getByRole('combobox',{name:'شیوهٔ اولویت‌بندی',exact:true});
+  await criterion.waitFor({state:'visible'});
+  const originalCriterion=await criterion.inputValue();
+  const reset=page.getByRole('button',{name:'بازنشانی دمو',exact:true});
+  await reset.waitFor({state:'visible'});
+  const originalDark=await page.evaluate(()=>document.documentElement.classList.contains('dark'));
+  try{
+    for(const dark of [false,true]){
+      await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
+      for(const control of [criterion,reset]){
+        const bounds=await control.boundingBox();
+        assert.ok(bounds&&bounds.x>=-1&&bounds.x+bounds.width<=321,'Narrow control must be inside viewport in '+(dark?'dark':'light'));
+      }
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      await criterion.selectOption('my-teachers');
+      assert.equal(await criterion.inputValue(),'my-teachers');
+      await criterion.selectOption('fewest-days');
+      assert.equal(await criterion.inputValue(),'fewest-days');
+      await reset.click();
+      const confirmation=page.getByRole('alertdialog',{name:'تأیید بازنشانی',exact:true});
+      await confirmation.waitFor();
+      await confirmation.getByRole('button',{name:'انصراف',exact:true}).click();
+      await confirmation.waitFor({state:'hidden'});
+      assert.deepEqual(await plan(),changed,'Criterion changes and cancelling reset cannot alter the saved plan');
+    }
+  }finally{
+    await criterion.selectOption(originalCriterion);
+    await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),originalDark);
+  }
   await page.setViewportSize(originalViewport);
   for(const dark of [false,true]){
     await page.evaluate(value=>document.documentElement.classList.toggle("dark",value),dark);
