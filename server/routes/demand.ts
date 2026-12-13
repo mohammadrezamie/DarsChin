@@ -14,7 +14,7 @@ import { commitDemandManagement, type DemandManagementPatch } from '../db/demand
 import { resolveStoredDemandChart as resolveChart, surveyChoicesMatchChart as choicesMatch, hasUniqueDemandTerm as uniqueTerm, surveyCatalogError as catalogErrorFor, validateMultiCohortPlan as validatePlan, multiCohortGroupSummary as readGroupSummary, buildDemandGroup, groupTransitionAllowed, type SurveyCatalogScope } from '../utils/demand-management-policy';
 import type { DemandSurvey } from '../../src/types';
 import { previewDemandAudience, demandSurveyMatchesStudent, demandResponseMatchesBinding } from '../../src/domain/demand-cohort-charts';
-import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX } from '../../src/domain/demand-participants';
+import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, DEMAND_PARTICIPANT_SORTS } from '../../src/domain/demand-participants';
 import { studentDemandSurvey, type StudentDemandSurvey } from '../../src/domain/student-demand-survey';
 import { activeDemandTrackIds } from '../../src/domain/demand-catalog';
 
@@ -434,6 +434,7 @@ demandRouter.get('/surveys/:id/participants', (req: AuthenticatedRequest, res) =
 const participantBody=z.object({cohort:identifier.optional(),track:identifier.optional(),
   trackState:z.literal('undeclared').optional(),page:z.number().int().min(1).max(999999).default(1),
   query:z.string().trim().max(120).optional(),course:identifier.optional(),
+  sort:z.enum(DEMAND_PARTICIPANT_SORTS).optional(),
   includeAnswers:z.boolean().optional(),
   responseState:z.enum(['with-courses','without-courses']).optional(),
   graduation:z.enum(['YES','NO','UNKNOWN']).optional()}).strict().refine(v=>!(v.track&&v.trackState));

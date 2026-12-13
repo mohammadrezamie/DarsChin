@@ -1,4 +1,4 @@
-import {DEMAND_PARTICIPANT_PAGE_SIZE,DEMAND_PARTICIPANT_EXPORT_MAX,type DemandParticipantPage,type DemandParticipantFilter} from './demand-participants';
+import {DEMAND_PARTICIPANT_PAGE_SIZE,DEMAND_PARTICIPANT_EXPORT_MAX,normalizeParticipantSearch,participantTimestamp,type DemandParticipantPage,type DemandParticipantFilter} from './demand-participants';
 type Context={surveyId:string;groupId?:string;page:number;includeAnswers?:boolean;exporting?:boolean;filter?:DemandParticipantFilter};
 type PrivatePage=DemandParticipantPage&{surveyId?:string;groupId?:string;uniqueStudentCount?:number};
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
@@ -44,14 +44,20 @@ export function validPrivateParticipantReport(value:unknown,context:Context):val
  }
  if(groupTotal!==total)return false;
  const pageCounts=new Map<string,number>();
+ const query=normalizeParticipantSearch(filter?.query||'');
+ let previous:DemandParticipantPage['rows'][number]|undefined;
  for(const row of value.rows as DemandParticipantPage['rows']){
   const key=JSON.stringify([row.cohortId,row.declaredTrackId]);
   const seen=(pageCounts.get(key)??0)+1;pageCounts.set(key,seen);
-  if(seen>(groupCounts.get(key)??0)||
+  if((query&&!normalizeParticipantSearch(row.studentName).includes(query)&&!normalizeParticipantSearch(row.studentNumber).includes(query))||
+   (previous&&filter?.sort==='courses-desc'&&previous.courses.length<row.courses.length)||
+   (previous&&filter?.sort==='recent'&&participantTimestamp(previous.updatedAt)<participantTimestamp(row.updatedAt))||
+   seen>(groupCounts.get(key)??0)||
    (filter?.course&&!row.courses.some(course=>course.id===filter.course))||
    (filter?.graduation&&row.anticipatedGraduation!==filter.graduation)||
    (filter?.responseState==='with-courses'&&!row.courses.length)||
    (filter?.responseState==='without-courses'&&row.courses.length>0))return false;
+  previous=row;
  }
  return true;
 }

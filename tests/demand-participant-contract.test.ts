@@ -37,3 +37,13 @@ it('rejects duplicate groups, duplicate courses, inconsistent page membership an
  expect(valid(report,{...context,filter:{page:1,responseState:'with-courses'}})).toBe(false);
  expect(valid(report,{...context,filter:{page:1,responseState:'without-courses',trackState:'undeclared'}})).toBe(true);
 });
+
+it('rejects rows outside the applied normalized search or primary sort order',()=>{
+ const second={...row,studentNumber:'002',updatedAt:'2026-01-02T00:00:00Z',courses:[{id:'a',name:'A',code:'01'}]};
+ const two={...report,total:2,rows:[row,second],groups:[{...report.groups[0],count:2}]};
+ expect(valid(two,{...context,filter:{page:1,sort:'courses-desc'}})).toBe(false);
+ expect(valid(two,{...context,filter:{page:1,sort:'recent'}})).toBe(false);
+ expect(valid({...two,rows:[second,row]},{...context,filter:{page:1,sort:'recent'}})).toBe(true);
+ expect(valid(report,{...context,filter:{page:1,query:'۰۰۱'}})).toBe(true);
+ expect(valid(report,{...context,filter:{page:1,query:'۰۰۲'}})).toBe(false);
+});

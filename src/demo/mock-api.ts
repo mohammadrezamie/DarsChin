@@ -1,7 +1,7 @@
 import { aggregateDemand, validAggregateSelection, DEMAND_AGGREGATE_MAX } from '../domain/demand-aggregate';
 import { preflightMultiCohortPlan, MAX_MULTI_COHORTS, MAX_MULTI_COHORT_DRAFTS_PER_SCOPE, type MultiCohortPlan, type MultiCohortDraft } from '../domain/demand-multi-cohort';
 import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
-import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
+import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, DEMAND_PARTICIPANT_SORTS, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
@@ -559,9 +559,10 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       children.some(x=>x.multiCohortGroupSize!==size||x.universityId!==university.id||x.campusId!==campus.id||x.degreeLevelId!==degree.id||x.majorId!==major.id))
       return fail('گروه فرم‌ها ناقص یا خارج از حوزهٔ آزمایشی است.');
     if(!data||typeof data!=='object'||Array.isArray(data)||
-      Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers'].includes(k))||
+      Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers','sort'].includes(k))||
       ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
       (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
+        (data.sort!==undefined&&!DEMAND_PARTICIPANT_SORTS.some(sort=>sort===data.sort))||
       (data.includeAnswers!==undefined&&typeof data.includeAnswers!=='boolean')||
       (data.responseState!==undefined&&!['with-courses','without-courses'].includes(data.responseState))||
         (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
@@ -767,9 +768,10 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     if((operation==='participants'||operation==='participants/export')&&method==='POST'){
       const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
       if(!managerDemo)return fail('گزارش خصوصی فقط در محیط مدیر نمونه در دسترس است.');
-      if(Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers'].includes(k))||
+      if(Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers','sort'].includes(k))||
         ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
         (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
+        (data.sort!==undefined&&!DEMAND_PARTICIPANT_SORTS.some(sort=>sort===data.sort))||
         (data.includeAnswers!==undefined&&typeof data.includeAnswers!=='boolean')||
         (data.responseState!==undefined&&!['with-courses','without-courses'].includes(data.responseState))||
         (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||

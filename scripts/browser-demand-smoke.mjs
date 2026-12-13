@@ -1404,6 +1404,21 @@ try{
   await groupReport.getByRole('button',{name:/^ورودی .*سابقهٔ پاسخ$/}).first().waitFor();
   await groupReport.getByText('درس‌های درخواستی · ۲ درس',{exact:true}).waitFor();
   await groupReport.getByText('درس‌های درخواستی · ۱ درس',{exact:true}).waitFor();
+  const sortControl=groupReport.getByRole('combobox',{name:'ترتیب دانشجویان'});
+  const sortResponse=exporterPage.waitForResponse(r=>new URL(r.url()).pathname===groupDetailPath&&r.request().method()==='POST'&&r.request().postDataJSON().sort==='courses-desc');
+  await sortControl.selectOption('courses-desc');
+  assert.equal((await sortResponse).status(),200);
+  const groupSorted=await api(exporter.token,groupDetailPath,200,'POST',{page:1,sort:'courses-desc'});
+  assert.deepEqual(groupSorted.rows.map(row=>row.courses.length),[2,1]);
+  const sortedExport=await api(exporter.token,groupDetailPath+'/export',200,'POST',{page:1,sort:'courses-desc'});
+  assert.deepEqual(sortedExport.rows,groupSorted.rows);
+  await groupReportStatus.waitFor();
+  assert.deepEqual(await groupReport.locator('li > p.font-bold > bdi').allTextContents(),groupSorted.rows.map(row=>row.studentNumber));
+  await api(exporter.token,groupDetailPath,400,'POST',{page:1,sort:'invalid'});
+  await api(exporter.token,groupDetailPath+'/export',400,'POST',{page:1,sort:'invalid'});
+  await sortControl.selectOption('name');
+  await groupReportStatus.waitFor();
+  pass('Private roster sort is applied before pagination, matches full export and rejects unknown modes');
   await groupReport.getByText(/یک دانشجو ممکن است در چند سابقهٔ تاریخی حضور داشته باشد/).waitFor();
 
   await groupReport.getByRole('combobox',{name:'درس درخواستی'}).selectOption(electiveId);
