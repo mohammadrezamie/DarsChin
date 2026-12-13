@@ -58,8 +58,8 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
   };
   const tailRoot:Vec3=[-0.18,-0.14,-0.37];
   if(activity==='signature'){
-    attached('tail',[-.73,-.44,-.40],[.72,.35,.33],orange,-.48,tailRoot,secondary.tail,'tail',secondary.tail*.3);
-    attached('tail-tip',[-1.20,-.195,-.41],[.31,.27,.25],cream,-.48,tailRoot,secondary.tail,'tail',secondary.tail*.3);
+    attached('tail',[-.73,-.44,-.40],[.72,.35,.33],orange,-.48,tailRoot,secondary.tail,'plush-tail',secondary.tail*.3);
+    attached('tail-tip',[-1.20,-.195,-.41],[.31,.27,.25],cream,-.48,tailRoot,secondary.tail,'plush-tail',secondary.tail*.3);
   }else{
     attached('tail',[-0.74,-0.45,-0.37],[0.73,0.29,0.29],orange,0.65,tailRoot,secondary.tail,'tail',secondary.tail*.3);
     attached('tail-tip',[-1.23,-0.81,-0.39],[0.30,0.24,0.24],cream,0.65,tailRoot,secondary.tail,'tail',secondary.tail*.3);
@@ -167,10 +167,10 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     add('eye-white'+s,[s*.226,.665,.461],[.137,.172*eyeOpen,.083],ivory);
     add('eye-iris'+s,[s*.226+gx*.022,.665+gy*.018*eyeOpen,.531],[.087,.119*eyeOpen,.038],[.48,.24,.085]);
     add('eye'+s,[s*.226+gx*.022,.665+gy*.018*eyeOpen,.560],[.052,.088*eyeOpen,.025],ink);
-    add('brow'+s,[s*.24,.84+secondary.brow*.15+(activity==='signature'&&s===-1?.027:0),.445],[.12,.025,.035],ink,s*(.13+secondary.brow));
+    add('brow'+s,[s*.24,.84+secondary.brow*.15+(activity==='signature'&&s===-1?.027:0),.445],[.12,.025,.035],ink,s*(.13+secondary.brow),activity==='signature'?'expression-arc':'sphere');
     add('eye-glint'+s,[s*.226-.022+gx*.022,.665+.04*eyeOpen+gy*.018*eyeOpen,.584],[.021,.024*eyeOpen,.012],ivory);
     if(activity==='signature'){
-      add('eye-lid'+s,[s*.226,.665+.15*eyeOpen,.535],[.134,.016,.018],ink,s*.08);
+      add('eye-lid'+s,[s*.226,.665+.15*eyeOpen,.535],[.134,.016,.018],ink,s*.08,'expression-arc');
       for(let j=0;j<2;j++)add('signature-cheek-tuft'+s+'-'+j,[s*(.50+j*.035),.44-j*.069,.262],[.094,.147-j*.023,.081],cream,-s*(.91+j*.16),'swept-tuft');
     }
     if(activity!=='signature'){
@@ -187,7 +187,7 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
   add('nose',[0,.465,.692],[.101,.062,.060],ink,0,'muzzle');
   add('nose-glint',[-.023,.486,.745],[.021,.011,.007],[.66,.72,.72]);
   if(activity==='signature'){
-    add('signature-mouth',[0,.335,.707],[.128,.060,.025],ink,0,'muzzle');
+    add('signature-mouth',[0,.335,.707],[.128,.060,.025],ink,0,'expression-arc');
     add('signature-tongue',[0,.313,.730],[.064,.019,.012],[.85,.29,.26]);
     add('signature-teeth',[0,.365,.730],[.084,.018,.012],ivory,0,'box');
   }

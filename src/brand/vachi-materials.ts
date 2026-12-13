@@ -29,10 +29,16 @@ export function sampleVachiTexture(kind:VachiTextureKind,u:number,v:number):read
   u=Number.isFinite(u)?fract(u):0;v=Number.isFinite(v)?fract(v):0;
   if(kind==='smooth')return [.5,.5];
   if(kind==='fur'){
-    const warp=.019*Math.sin(tau*(3*v+2*u))+.008*Math.sin(tau*5*v);
-    const strands=noise(u+warp,v,44,7),undercoat=noise(u,v,9,13);
-    const ridge=.5+.5*Math.sin(tau*(38*(u+warp)+2*v));
-    return [clamp(.19+.43*strands+.23*undercoat+.15*ridge),clamp(.25+.55*strands+.15*undercoat)];
+    // Three periodic scales distinguish broad fur clumps from finer strands.
+    // Warping follows the grain; no independent random texels or hard seams.
+    const warp=.023*Math.sin(tau*(3*v+2*u))+.012*Math.sin(tau*5*v);
+    const grain=u+warp,clumps=noise(grain,v,13,4);
+    const strands=noise(grain+.024*(clumps-.5),v,43,6);
+    const undercoat=noise(u,v,9,13);
+    const ridge=.5+.5*Math.sin(tau*(37*grain+2*v+.33*clumps));
+    const highlight=Math.pow(ridge,3);
+    return [clamp(.16+.27*strands+.24*clumps+.20*undercoat+.13*highlight),
+      clamp(.22+.39*strands+.20*clumps+.14*undercoat)];
   }
   if(kind==='weave'){
     const x=.5+.5*Math.sin(tau*16*u),y=.5+.5*Math.sin(tau*16*v);

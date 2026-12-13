@@ -1,5 +1,5 @@
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
@@ -19,6 +19,20 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:numb
     const dx=kind==='fox-head'?.12:kind==='cheek'?.08:.14;
     const dz=kind==='fox-head'?.035:kind==='cheek'?-.06:-.04;
     return {p:[x*fx,y,z*fz],n:unit([x/fx,y-x*x*dx/fx-z*z*dz/fz,z/fz])};
+  }
+  // Rounded expressive arc: a closed surface bent upward at its center.
+  // The derivative of the shear is used for the inverse-transpose normal.
+  if(kind==='expression-arc'){
+    const bend=.34*(1-x*x);
+    return {p:[x,y+bend,z],n:unit([x+.68*x*y,y,z])};
+  }
+  // Fuller tail with a continuous swept centerline and an anchored root.
+  // x runs from tip (-1) to root (+1). Keep the end positions unchanged so
+  // the existing cream tip remains attached to the same moving assembly.
+  if(kind==='plush-tail'){
+    const fy=.94+.15*x+.12*(1-x*x),fz=.94+.12*x+.09*(1-x*x);
+    const bend=.22*(1-x*x),dy=.15-.24*x,dz=.12-.18*x,db=-.44*x;
+    return {p:[x,y*fy+bend,z*fz],n:unit([x-y*(y*dy+db)/fy-z*z*dz/fz,y/fy,z/fz])};
   }
   // Swept sculpted tuft: bend the longitudinal axis and transform the normal
   // with the inverse-transpose Jacobian. The mesh remains closed.
