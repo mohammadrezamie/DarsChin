@@ -4,6 +4,8 @@ import {openSmsKey} from './secret';
 import {persistSmsMutation,smsMutationVisible} from './persistence';
 import { db } from '../db/database';
 import { normalizeIranianMobile } from '../auth/normalize-mobile';
+import {admitDeliveryReport,validReportBatch,validDeliveryStatus,withinReportWindow,reportRecentlyChecked} from './report-policy';
+import {readSmsSendResponse} from './provider-response';
 
 export type OtpPurpose='login'|'registration'|'password_recovery';
 export interface SmsConfiguration {
@@ -64,8 +66,12 @@ export function smsConfiguration():Omit<SmsConfiguration,'encryptedApiKey'> {
  };
 }
 /** Bind report eligibility to the sending provider configuration. */
-export function smsProviderAccountRevision(){
- const cfg=smsConfiguration();return crypto.createHash('sha256').update(JSON.stringify([cfg.mode,cfg.senderLine,smsApiKey()])).digest('hex');
+export function smsProviderAccountRevision(cfg=smsConfiguration(),key=smsApiKey()){
+ return crypto.createHash('sha256').update(JSON.stringify([cfg.mode,cfg.senderLine,key])).digest('hex');
+}
+export function smsReportContext(){
+ const cfg=smsConfiguration(),key=smsApiKey();
+ return {revision:smsProviderAccountRevision(cfg,key),ready:cfg.mode==='niazpardaz'&&!!key&&/^\+?\d{4,20}$/.test(cfg.senderLine)};
 }
 export function validateAnnouncementTemplate(text:string){
  return text.length>=3&&text.length<=268&&!/[{}]/.test(text);
@@ -138,11 +144,10 @@ export async function sendApprovedBatch(numbers:string[],message:string){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
   const response=await fetch('https://login.niazpardaz.ir/api/v2/RestWebApi/SendBatchSms',{method:'POST',redirect:'error',headers:{'X-API-Key':key,'Content-Type':'application/json'},body:JSON.stringify({fromNumber:cfg.senderLine,messageContent:message,toNumbers:numbers.join(','),isFlash:false,sendDelay:0}),signal:controller.signal});
-  if(!response.ok)return {status:'UNCERTAIN' as const};
-  const json=await response.json() as {success?:boolean;result?:{resultCode?:number;batchSmsId?:number|string}};
-  const code=json.result?.resultCode;
-  if(json.success===true&&code===0)return {status:'ACCEPTED' as const,providerResultCode:0,...(/^\d{1,24}$/.test(String(json.result?.batchSmsId??''))?{providerBatchId:String(json.result?.batchSmsId)}:{})};
-  if(typeof code==='number'&&code!==0)return {status:'FAILED' as const,providerResultCode:code};
+  const json=await readSmsSendResponse(response) as {success?:boolean;result?:{resultCode?:number;batchSmsId?:number|string}};
+  const code=json?.result?.resultCode,batch=String(json?.result?.batchSmsId??'');
+  if(json?.success===true&&code===0)return {status:'ACCEPTED' as const,providerResultCode:0,...(validReportBatch(batch)?{providerBatchId:batch}:{})};
+  if(typeof code==='number'&&Number.isSafeInteger(code)&&code!==0)return {status:'FAILED' as const,providerResultCode:code};
   return {status:'UNCERTAIN' as const};
  }catch{return {status:'UNCERTAIN' as const};}finally{clearTimeout(timer);}
 }
@@ -152,13 +157,13 @@ export async function sendApprovedBatch(numbers:string[],message:string){
  * Keep raw numeric delivery status separate from ACCEPTED transport state. */
 export async function lookupBatchDelivery(batchId:string){
  const key=smsApiKey(),numeric=Number(batchId);
- if(!key||!/^\d{1,15}$/.test(batchId)||!Number.isSafeInteger(numeric)||numeric<=0)throw Error('SMS_REPORT_NOT_READY');
+ if(!key||!validReportBatch(batchId))throw Error('SMS_REPORT_NOT_READY');
  const result=await new NiazpardazSmsClient(key,{timeout:12000}).getBatchDelivery(numeric,1,100);
  if(result.resultCode!==0||!Array.isArray(result.numbers)||!Array.isArray(result.deliveryStatus)||result.numbers.length!==result.deliveryStatus.length||result.numbers.length>100)throw Error('SMS_REPORT_UNAVAILABLE');
  const mapped=new Map<string,number>(),ambiguous=new Set<string>();
  for(let i=0;i<result.numbers.length;i++){
   const mobile=normalizeIranianMobile(String(result.numbers[i])),status=result.deliveryStatus[i];
-  if(!/^09\d{9}$/.test(mobile)||!Number.isInteger(status))continue;
+  if(!/^09\d{9}$/.test(mobile)||!validDeliveryStatus(status))continue;
   const digest=crypto.createHash('sha256').update(mobile).digest('hex');
   if(mapped.has(digest)){ambiguous.add(digest);continue;}mapped.set(digest,status);
  }
@@ -169,41 +174,39 @@ export async function lookupBatchDelivery(batchId:string){
 /** Explicit public projection of operational history; internal matching metadata
  * is not required by the operator interface. */
 export function publicSmsHistory(){
- const revision=smsProviderAccountRevision(),now=Date.now();
+ const context=smsReportContext(),now=Date.now();
  return (db.data.smsHistory||[]).slice(-200).reverse().map(row=>({
   id:row.id,purpose:row.purpose,recipientMasked:row.recipientMasked,
   provider:row.provider,status:row.status,createdAt:row.createdAt,
   providerResultCode:row.providerResultCode,deliveryStatus:row.deliveryStatus,
   deliveryCheckedAt:row.deliveryCheckedAt,
-  reportAvailable:canReadIndividualReport(row,revision,now)
+  reportAvailable:canReadIndividualReport(row,context,now)
  }));
 }
 
-function canReadIndividualReport(row:SmsDelivery,revision:string,now:number){
- const elapsed=now-Date.parse(row.createdAt);
- return row.status==='ACCEPTED'&&row.provider==='niazpardaz'&&!!row.providerBatchId&&/^[1-9]\d{0,14}$/.test(row.providerBatchId)&&row.providerAccountRevision===revision&&!!smsApiKey()&&elapsed>=0&&elapsed<7*86400000;
+function canReadIndividualReport(row:SmsDelivery,context:ReturnType<typeof smsReportContext>,now:number){
+ return context.ready&&row.status==='ACCEPTED'&&row.provider==='niazpardaz'&&validReportBatch(row.providerBatchId)&&row.providerAccountRevision===context.revision&&withinReportWindow(Date.parse(row.createdAt),now);
 }
 type IndividualReportResult={ok:true;matched:boolean}|{ok:false;status:number;error:string};
 const reportFailure=(status:number,error:string):IndividualReportResult=>({ok:false,status,error});
-const singleReportInFlight=new Set<string>();
-const singleReportAttempts=new Map<string,number>();
 /** Read-only provider lookup for a known history entry. Authorization belongs
  * to the Root-only HTTP route; no arbitrary provider batch input. */
 export async function reconcileIndividualDelivery(id:string,lookup=lookupBatchDelivery):Promise<IndividualReportResult>{
  const row=db.data.smsHistory?.find(r=>r.id===id);
  if(!row)return reportFailure(404,'گزارش ارسال یافت نشد.');
- const revision=smsProviderAccountRevision(),now=Date.now();
- if(!canReadIndividualReport(row,revision,now))return reportFailure(409,'گزارش با تنظیمات فعلی یا در بازه مجاز قابل استعلام نیست.');
- for(const [key,time] of singleReportAttempts)if(now-time>=60000)singleReportAttempts.delete(key);
- if(singleReportInFlight.has(id)||singleReportInFlight.size>=2||singleReportAttempts.has(id)||(row.deliveryCheckedAt&&now-Date.parse(row.deliveryCheckedAt)<60000)||singleReportAttempts.size>=100)return reportFailure(429,'استعلام مجدد پس از یک دقیقه ممکن است.');
- singleReportInFlight.add(id);singleReportAttempts.set(id,now);
+ const context=smsReportContext(),now=Date.now();
+ if(!canReadIndividualReport(row,context,now))return reportFailure(409,'گزارش با تنظیمات فعلی یا در بازه مجاز قابل استعلام نیست.');
+ if(reportRecentlyChecked(row.deliveryCheckedAt,now))return reportFailure(429,'استعلام مجدد پس از یک دقیقه ممکن است.');
+ const release=admitDeliveryReport(context.revision,row.providerBatchId!,now);
+ if(!release)return reportFailure(429,'استعلام مجدد پس از یک دقیقه ممکن است.');
  try{
   const statuses=await lookup(row.providerBatchId!);
-  if(!db.data.smsHistory?.includes(row)||smsProviderAccountRevision()!==revision)return reportFailure(409,'گزارش یا تنظیمات تغییر کرده است.');
+  const current=smsReportContext();
+  if(!db.data.smsHistory?.includes(row)||current.revision!==context.revision||!canReadIndividualReport(row,current,Date.now()))return reportFailure(409,'گزارش یا تنظیمات تغییر کرده است.');
   const previous={status:row.deliveryStatus,checked:row.deliveryCheckedAt},matched=statuses.get(row.recipientHash);
-  if(matched!==undefined&&Number.isInteger(matched))row.deliveryStatus=matched;
+  if(validDeliveryStatus(matched))row.deliveryStatus=matched;
   row.deliveryCheckedAt=new Date().toISOString();
   try{persistSmsMutation(()=>{row.deliveryStatus=previous.status;row.deliveryCheckedAt=previous.checked;});}catch(e){return reportFailure(503,smsMutationVisible(e)?'ذخیره گزارش هنوز قطعی نیست؛ وضعیت را دوباره بررسی کنید.':'گزارش ذخیره نشد.');}
-  return {ok:true,matched:matched!==undefined&&Number.isInteger(matched)};
- }catch{return reportFailure(503,'گزارش نیازپرداز فعلاً در دسترس نیست.');}finally{singleReportInFlight.delete(id);}
+  return {ok:true,matched:validDeliveryStatus(matched)};
+ }catch{return reportFailure(503,'گزارش نیازپرداز فعلاً در دسترس نیست.');}finally{release();}
 }

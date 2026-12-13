@@ -2,7 +2,7 @@ import {beforeAll,beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
 import {db,type DatabaseSchema} from '../server/db/database';
 import {announcementAudience,announcementRevision,announcementFingerprint,enqueueAnnouncement,dispatchAnnouncementBatch,cancelCampaign,publicCampaigns,reconcileCampaignDelivery} from '../server/sms/queue';
 import crypto from 'node:crypto';
-import {otpPattern,smsReadiness,sendApprovedBatch} from '../server/sms/service';
+import {otpPattern,smsReadiness,sendApprovedBatch,recordSmsDelivery,reconcileIndividualDelivery,smsProviderAccountRevision} from '../server/sms/service';
 import type {User} from '../src/types';
 let original:DatabaseSchema;
 const daytime=Date.parse('2026-12-13T08:00:00Z');
@@ -13,7 +13,7 @@ beforeEach(()=>{
  original=db.data;db.data={...original,users:Array.from({length:101},(_,i)=>user(i+1)),auditLogs:[],smsCampaigns:[],smsSettings:{mode:'niazpardaz',senderLine:'50001234',otpTemplate:'کد ورود شما: {code}',otpApproved:true,announcementTemplate:'اطلاعیه آزمایشی دانشگاه',announcementApproved:true}};
  vi.stubEnv('NIAZPARDAZ_API_KEY','synthetic-key-for-queue');vi.spyOn(db,'save').mockImplementation(()=>{});
 });
-afterEach(()=>{db.data=original;vi.restoreAllMocks();vi.unstubAllEnvs();});
+afterEach(()=>{db.data=original;vi.restoreAllMocks();vi.unstubAllEnvs();vi.unstubAllGlobals();vi.useRealTimers();});
 describe('durable SMS campaigns',()=>{
  it('queues over 100 verified recipients, reserves before transport, and cancels pending only',async()=>{
   const result=enqueue();expect(result.ok).toBe(true);if(!result.ok)throw Error('enqueue');
@@ -117,6 +117,63 @@ describe('durable SMS campaigns',()=>{
   expect(publicCampaigns()[0].deliveryCounts).toEqual({'1':1,'2':1});
   expect(await reconcileCampaignDelivery(result.campaign.id,'42',lookup)).toMatchObject({ok:false,status:409});
   expect(transport).toHaveBeenCalledTimes(1);
+ });
+ it('rejects expired, future and malformed campaign reports without provider access',async()=>{
+  const result=enqueue();if(!result.ok)throw Error('enqueue');
+  const batch='93001',transport=vi.fn<typeof sendApprovedBatch>().mockResolvedValue({status:'ACCEPTED',providerResultCode:0,providerBatchId:batch});
+  await dispatchAnnouncementBatch(daytime,transport);
+  const lookup=vi.fn().mockResolvedValue(new Map());
+  const targets=result.campaign.recipients.filter(r=>r.providerBatchId===batch);
+  for(const attemptedAt of [undefined,Date.now()-7*86400000,Date.now()+10000]){
+   for(const row of targets)row.attemptedAt=attemptedAt;
+   expect(publicCampaigns()[0].reportBatches).not.toContain(batch);
+   expect(await reconcileCampaignDelivery(result.campaign.id,batch,lookup)).toMatchObject({ok:false,status:409});
+  }
+  for(const invalid of ['0','00042','1234567890123456'])expect(await reconcileCampaignDelivery(result.campaign.id,invalid,lookup)).toMatchObject({ok:false,status:404});
+  expect(lookup).not.toHaveBeenCalled();
+ });
+ it('shares provider batch admission across individual and campaign reports, even after a failure',async()=>{
+  const result=enqueue();if(!result.ok)throw Error('enqueue');
+  const batch='93002',transport=vi.fn<typeof sendApprovedBatch>().mockResolvedValue({status:'ACCEPTED',providerResultCode:0,providerBatchId:batch});
+  await dispatchAnnouncementBatch(daytime,transport);
+  const individual=recordSmsDelivery({recipient:db.users[0].mobile,purpose:'login',provider:'niazpardaz',status:'ACCEPTED',providerBatchId:batch,providerAccountRevision:smsProviderAccountRevision()});
+  let reject!:(error:Error)=>void;
+  const lookup=vi.fn(()=>new Promise<Map<string,number>>((_,fail)=>{reject=fail;}));
+  const pending=reconcileCampaignDelivery(result.campaign.id,batch,lookup);
+  expect(await reconcileIndividualDelivery(individual.id,lookup)).toMatchObject({ok:false,status:429});
+  reject(Error('synthetic provider failure'));
+  expect(await pending).toMatchObject({ok:false,status:503});
+  expect(await reconcileCampaignDelivery(result.campaign.id,batch,lookup)).toMatchObject({ok:false,status:409});
+  expect(await reconcileIndividualDelivery(individual.id,lookup)).toMatchObject({ok:false,status:429});
+  expect(lookup).toHaveBeenCalledTimes(1);expect(transport).toHaveBeenCalledTimes(1);
+ });
+ it('ignores malformed status values and discards results when provider configuration changes',async()=>{
+  const result=enqueue();if(!result.ok)throw Error('enqueue');
+  const transport=vi.fn<typeof sendApprovedBatch>().mockResolvedValue({status:'ACCEPTED',providerResultCode:0,providerBatchId:'93003'});
+  await dispatchAnnouncementBatch(daytime,transport);
+  const first=result.campaign.recipients[0],second=result.campaign.recipients[1];
+  expect(await reconcileCampaignDelivery(result.campaign.id,'93003',vi.fn().mockResolvedValue(new Map([[first.mobileHash,1.5],[second.mobileHash,2]])))).toEqual({ok:true,matched:1});
+  expect(first.deliveryStatus).toBeUndefined();expect(second.deliveryStatus).toBe(2);
+  await dispatchAnnouncementBatch(daytime,vi.fn<typeof sendApprovedBatch>().mockResolvedValue({status:'ACCEPTED',providerResultCode:0,providerBatchId:'93004'}));
+  const target=result.campaign.recipients[40];
+  const changed=vi.fn(async()=>{db.data.smsSettings!.senderLine='50009999';return new Map([[target.mobileHash,1]]);});
+  expect(await reconcileCampaignDelivery(result.campaign.id,'93004',changed)).toMatchObject({ok:false,status:409});
+  expect(target.deliveryStatus).toBeUndefined();expect(publicCampaigns()[0].reportBatches).toEqual([]);
+ });
+ it('bounds malformed send responses without retrying and does not invent report IDs',async()=>{
+  for(const [body,headers] of [
+   ['x'.repeat(262145),{}],
+   ['{}',{'content-length':'262145'}],
+   ['{broken',{}],
+   [JSON.stringify({success:true,result:{resultCode:1.5}}),{}],
+  ] as [string,Record<string,string>][]){
+   const fetcher=vi.fn().mockResolvedValue(new Response(body,{status:200,headers}));vi.stubGlobal('fetch',fetcher);
+   expect(await sendApprovedBatch([db.users[0].mobile],'اطلاعیه آزمایشی')).toEqual({status:'UNCERTAIN'});
+   expect(fetcher).toHaveBeenCalledTimes(1);
+  }
+  const fetcher=vi.fn().mockResolvedValue(new Response(JSON.stringify({success:true,result:{resultCode:0,batchSmsId:'00042'}}),{status:200}));vi.stubGlobal('fetch',fetcher);
+  expect(await sendApprovedBatch([db.users[0].mobile],'اطلاعیه آزمایشی')).toEqual({status:'ACCEPTED',providerResultCode:0});
+  expect(fetcher).toHaveBeenCalledTimes(1);
  });
  it('keeps dedicated unapproved recovery template closed without disabling approved login',()=>{
   db.data.smsSettings!.purposeTemplates={password_recovery:{text:'کد بازیابی شما: {code}',approved:false}};

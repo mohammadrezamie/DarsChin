@@ -94,7 +94,7 @@ smsCenterRouter.post('/campaigns/:id/cancel',requireSuperAdmin,(req:Authenticate
  return result.ok===true?res.json({success:true}):res.status(result.status).json({success:false,error:result.error});
 });
 smsCenterRouter.post('/campaigns/:id/delivery',requireSuperAdmin,async(req,res)=>{
- const parsed=z.object({batch:z.string().regex(/^\d{1,15}$/)}).strict().safeParse(req.body);
+ const parsed=z.object({batch:z.string().regex(/^[1-9]\d{0,14}$/)}).strict().safeParse(req.body);
  if(!parsed.success)return res.status(400).json({success:false,error:'شناسه گزارش معتبر نیست.'});
  const result=await reconcileCampaignDelivery(req.params.id,parsed.data.batch);
  return result.ok===true?res.json({success:true,data:{matched:result.matched}}):res.status(result.status).json({success:false,error:result.error});
