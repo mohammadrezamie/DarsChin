@@ -1103,6 +1103,8 @@ export const StudentDashboard: React.FC = () => {
           hasCurriculum={!!curriculumId} academicLimits={academicLimits} profile={profile}
           wishlistCount={wishlistCourseIds.length}
           selectedGroupCount={readyPrimaryCount} reviewingWeek={reviewingWeek} onReviewWeek={reviewWeeklyPlan}
+          displayedWorkspace={vahedchiLandingPreview&&isBrowserDemo?activeTab:undefined}
+          displayedRegistrationStage={registrationStage} editingConfirmedCourses={editingConfirmedCourses}
           canReviewConfirmedWeek={activeTab === 'registration' && !editingConfirmedCourses && registrationStage === 'preferences' && readyPrimaryCount > 0}
           headingRef={journeyHeadingRef} onOpenProfile={() => setProfileModalOpen(true)}
           onStep={(step, restoreKeyboardFocus) => void updateJourney(step, restoreKeyboardFocus)} />

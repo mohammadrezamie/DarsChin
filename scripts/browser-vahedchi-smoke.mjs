@@ -355,6 +355,8 @@ try{
   await student.locator('[data-cockpit-action="schedule"][aria-pressed="true"]').waitFor({state:'visible',timeout:15000});
   assert.equal(await student.locator('[data-cockpit-action="schedule"]').getAttribute('aria-pressed'),'true');
   await page.locator('[data-student-section="schedule"]').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('.pasho-message')?.textContent?.includes('جدول هفتگی'));
+  assert.match(await page.locator('.pasho-message').textContent(),/تأیید نبودن تداخل نیست/);
   await page.locator('[data-student-section="schedule"] .vc-section-return').click();
   assert.equal(await student.evaluate(el=>document.activeElement===el),true);
   assert(new URL(page.url()).hash.includes('tab=schedule'),'Return to cockpit must not change the workspace.');
@@ -365,6 +367,9 @@ try{
   await page.waitForFunction(()=>location.hash.includes('tab=passed'));
   await student.locator('[data-cockpit-action="passed"][aria-pressed="true"]').waitFor({state:'visible',timeout:15000});
   await page.locator('[data-student-section="passed"]').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('.pasho-message')?.textContent?.includes('واقعاً گذروندی'));
+  assert(!((await page.locator('.pasho-message').textContent())??'').includes('اول پرونده'));
+  record('VACHI guidance follows actual student workspace rather than saved step');
   assert.equal(await page.evaluate(()=>window.__vcSectionAnimations.includes('passed')),false);
   if(mobile)assert.equal(await page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}).getByRole('button',{name:'بخش‌های بیشتر میز کار'}).getAttribute('aria-current'),'page');
   record('student section orientation, focus return and reduced-motion-safe native animation');

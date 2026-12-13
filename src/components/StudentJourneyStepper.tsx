@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { usePashoJourney } from '../brand/pasho-journey-context';
-import { getPashoJourneyStage } from '../brand/pasho-state';
+import { getPashoJourneyStage, getPashoDisplayedStage } from '../brand/pasho-state';
+import type { StudentWorkspaceId } from '../utils/student-workspace-navigation';
 import { ArrowLeft, BookOpen, CheckCircle2, GraduationCap } from 'lucide-react';
 import type { AcademicLimitInfo, StudentAcademicProfile } from '../types';
 
@@ -25,6 +26,9 @@ interface Props {
   wishlistCount: number;
   selectedGroupCount?: number;
   reviewingWeek?: boolean;
+  displayedWorkspace?: StudentWorkspaceId;
+  displayedRegistrationStage?: 'courses' | 'preferences';
+  editingConfirmedCourses?: boolean;
   canReviewConfirmedWeek?: boolean;
   onReviewWeek?: (open: boolean, restoreKeyboardFocus: boolean) => void;
   headingRef?: React.Ref<HTMLHeadingElement>;
@@ -35,11 +39,14 @@ interface Props {
 export const StudentJourneyStepper: React.FC<Props> = ({
   step, busy, blocked = busy, hasProfile, hasCurriculum, academicLimits, profile, wishlistCount, selectedGroupCount = 0,
   headingRef, onOpenProfile, onStep, reviewingWeek = false, canReviewConfirmedWeek = false, onReviewWeek,
+  displayedWorkspace, displayedRegistrationStage = 'courses', editingConfirmedCourses = false,
 }) => {
   // Persisted step 3 is a legacy alias of course selection (step 4).
   step=step===3?4:step;
   const reportPashoStage=usePashoJourney();
-  const pashoStage=getPashoJourneyStage(step,reviewingWeek);
+  const pashoStage=displayedWorkspace
+    ?getPashoDisplayedStage(displayedWorkspace,step,reviewingWeek,displayedRegistrationStage,editingConfirmedCourses)
+    :getPashoJourneyStage(step,reviewingWeek);
   useEffect(()=>{
     reportPashoStage(pashoStage);
     return ()=>reportPashoStage(undefined);

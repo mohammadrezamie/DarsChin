@@ -1,3 +1,4 @@
+import type { StudentWorkspaceId } from '../utils/student-workspace-navigation';
 import { companionName } from './companion-name';
 
 export const pashoRoutes = ['/', '/help', '/demo', '/demo/student'] as const;
@@ -31,7 +32,7 @@ export function getPashoCue(pathname: PashoRoute, topic?: PashoHelpTopic): Pasho
   return cues[pathname];
 }
 
-export type PashoJourneyStage = 'profile' | 'history' | 'limits' | 'courses' | 'groups' | 'week' | 'queue';
+export type PashoJourneyStage = 'profile' | 'history' | 'limits' | 'courses' | 'groups' | 'week' | 'queue' | 'offerings' | 'recommendations' | 'wishlist' | 'registration' | 'demand' | 'support';
 export function getPashoJourneyStage(step:number, reviewingWeek:boolean):PashoJourneyStage|undefined {
   if(![0,1,2,3,4,5,6].includes(step))return undefined;
   if(reviewingWeek&&(step===5||step===6))return 'week';
@@ -44,6 +45,23 @@ export function getPashoJourneyStage(step:number, reviewingWeek:boolean):PashoJo
     case 6:return 'queue';
   }
 }
+/** Presentation only: committed workspace takes precedence over saved journey.
+ * No profile, course identifiers, grades or records cross this boundary. */
+export function getPashoDisplayedStage(workspace:StudentWorkspaceId,step:number,reviewingWeek:boolean,registrationStage:'courses'|'preferences',editingConfirmedCourses=false):PashoJourneyStage {
+  switch(workspace){
+    case 'offerings': return step===0?'profile':step===2?'limits':'offerings';
+    case 'schedule': return 'week';
+    case 'passed': return 'history';
+    case 'recommendations': return 'recommendations';
+    case 'wishlist': return 'wishlist';
+    case 'demand': return 'demand';
+    case 'support': return 'support';
+    case 'registration':
+      if(reviewingWeek&&(step===5||step===6))return 'week';
+      if(editingConfirmedCourses||registrationStage==='courses')return 'courses';
+      return step===5?'groups':step===6?'queue':'registration';
+  }
+}
 const journeyCues:Record<PashoJourneyStage,PashoCue>={
   profile:{mood:'guide',message:'بیا اول پروندهٔ تحصیلی رو مرور کنیم؛ اطلاعات نمونه تأیید دانشگاه نیست.'},
   history:{mood:'guide',message:'درس‌هایی رو که واقعاً گذروندی در سوابق بررسی کن.'},
@@ -52,6 +70,12 @@ const journeyCues:Record<PashoJourneyStage,PashoCue>={
   groups:{mood:'guide',message:'استاد و ساعت گروه‌های منتخب رو در همین بخش بررسی کن.'},
   week:{mood:'review',message:'بیا جدول هفتگی و زمان کلاس‌ها رو مرور کنیم؛ این پیام تأیید نبودن تداخل نیست.'},
   queue:{mood:'review',message:'به صف ثبت رسیدیم! ترتیب و کدها رو بررسی کن؛ ثبت رسمی هنوز در سامانهٔ دانشگاه انجام می‌شه.'},
+  offerings:{mood:'thinking',message:'گروه‌های ارائه‌شده و شرایط هر درس رو در همین بخش بررسی کن.'},
+  recommendations:{mood:'thinking',message:'پیشنهادها رو با چارت معتبر، شرایط آموزشی و برنامهٔ خودت مقایسه کن.'},
+  wishlist:{mood:'guide',message:'درس‌هایی که می‌خوای بعداً بررسی کنی در سبد علاقه‌مندی قرار می‌گیرن؛ این ثبت درس نیست.'},
+  registration:{mood:'guide',message:'درس‌ها و گروه‌های مورد نظرت رو مرور کن؛ ثبت رسمی در سامانهٔ دانشگاه انجام می‌شه.'},
+  demand:{mood:'review',message:'فرم نیازسنجی رو بررسی کن؛ اعلام نیاز، تضمین ارائه یا ثبت درس نیست.'},
+  support:{mood:'guide',message:'راهنما و گزارش مشکل اینجاست؛ رمز یا اطلاعات محرمانه ارسال نکن.'},
 };
 export function getPashoJourneyCue(pathname:PashoRoute,stage?:PashoJourneyStage):PashoCue|undefined {
   return pathname==='/demo/student'&&stage&&Object.hasOwn(journeyCues,stage)?journeyCues[stage]:undefined;

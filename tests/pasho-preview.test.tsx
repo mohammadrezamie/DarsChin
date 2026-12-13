@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getPashoCue, getPashoJourneyStage, getPashoJourneyCue, isPashoPreviewEnabled, pashoRoutes } from '../src/brand/pasho-state';
+import { getPashoCue, getPashoJourneyStage, getPashoDisplayedStage, getPashoJourneyCue, isPashoPreviewEnabled, pashoRoutes } from '../src/brand/pasho-state';
 import { PashoPreviewFrame } from '../src/brand/PashoPreviewFrame';
 
 describe('opt-in Pasho synthetic preview', () => {
@@ -49,5 +49,32 @@ describe('confirmed displayed journey stage',()=>{
     expect(getPashoJourneyCue('/demo/student','queue')?.message).toContain('ثبت رسمی هنوز');
     expect(getPashoJourneyCue('/demo/student','week')?.message).toContain('تأیید نبودن تداخل نیست');
     expect(getPashoJourneyCue('/demo/student','courses')?.mood).toBe('guide');
+  });
+});
+
+ describe('visible workspace companion continuity',()=>{
+  it('uses the real destination rather than the persisted journey step',()=>{
+    for(const step of [0,1,2,3,4,5,6]){
+      expect(getPashoDisplayedStage('passed',step,false,'courses')).toBe('history');
+      expect(getPashoDisplayedStage('schedule',step,false,'courses')).toBe('week');
+      for(const tab of ['recommendations','wishlist','demand','support'] as const){
+        const stage=getPashoDisplayedStage(tab,step,false,'courses');
+        expect(stage).toBe(tab);expect(getPashoJourneyCue('/demo/student',stage)?.message.length).toBeGreaterThan(10);
+        expect(getPashoJourneyCue('/demo/admin',stage)).toBeUndefined();
+      }
+    }
+    expect(getPashoDisplayedStage('offerings',0,false,'courses')).toBe('profile');
+    expect(getPashoDisplayedStage('offerings',2,false,'courses')).toBe('limits');
+    expect(getPashoDisplayedStage('offerings',6,false,'courses')).toBe('offerings');
+  });
+  it('distinguishes real course editing, preferences, queue and weekly review',()=>{
+    expect(getPashoDisplayedStage('registration',0,false,'preferences')).toBe('registration');
+    expect(getPashoDisplayedStage('registration',5,false,'courses')).toBe('courses');
+    expect(getPashoDisplayedStage('registration',5,false,'preferences')).toBe('groups');
+    expect(getPashoDisplayedStage('registration',6,false,'preferences')).toBe('queue');
+    expect(getPashoDisplayedStage('registration',6,false,'preferences',true)).toBe('courses');
+    expect(getPashoDisplayedStage('registration',6,true,'preferences')).toBe('week');
+    expect(getPashoJourneyCue('/demo/student','demand')?.message).toContain('تضمین');
+    expect(getPashoJourneyCue('/demo/student','support')?.message).toContain('محرمانه');
   });
 });
