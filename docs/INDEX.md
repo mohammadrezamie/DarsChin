@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Phase-one visual review:** [real screenshot findings and mobile opening finish](VAHEDCHI_PHASE_ONE_VISUAL_REVIEW.md).
+
 **Phase-one preview handoff:** [main-only manual Pages integration](VAHEDCHI_MAIN_PREVIEW_HANDOFF.md).
 
 **Landing reading orientation:** [chapter navigation and local progress](VAHEDCHI_LANDING_ORIENTATION.md).

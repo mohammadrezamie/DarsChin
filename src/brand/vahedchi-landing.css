@@ -243,3 +243,36 @@
 
 /* Keep chapter targets below the existing fixed header, including the intro. */
 .vc-landing #vc-intro,.vc-landing #vc-studio,.vc-landing #workspaces,.vc-landing #schedule,.vc-landing #vc-next{scroll-margin-top:6rem}
+
+/* Phase-one visual review: one live scene before the timetable in the mobile
+   reading and keyboard order. Wide screens retain the owner reference's
+   three-column composition. All controls remain native and reachable. */
+.vc-hero-grid{grid-template-areas:"copy character" "week character" "features features";row-gap:clamp(.65rem,1.4vw,1.25rem)}
+.vc-hero-grid>.vc-copy{align-self:end}
+.vc-hero-grid>.vc-hero-week{grid-area:week;align-self:start;justify-self:start;margin:0;width:100%;min-width:0}
+.vc-character[data-hidden=true]{min-height:0}
+@media(min-width:1120px){
+  .vc-hero-grid{grid-template-areas:"features character copy" "features character week"}
+}
+@media(max-width:850px){
+  .vc-hero-grid{grid-template-columns:1fr;grid-template-areas:"copy" "character" "week" "features";gap:.85rem}
+  .vc-hero-grid>.vc-copy{align-self:start}
+  .vc-hero-grid>.vc-hero-week{max-width:660px;justify-self:center}
+}
+@media(max-width:480px){
+  .vc-welcome{padding-block-start:5.25rem}
+  .vc-copy .vc-kicker{font-size:.72rem;margin-block-end:.45rem}
+  .vc-hero-lockup>img{width:3.3rem;height:3.3rem}
+  .vc-hero-lockup .vc-word strong{font-size:1.75rem}
+  .vc-hero-lockup .vc-word small{font-size:.55rem}
+  .vc-copy h1{font-size:clamp(1.7rem,6.6vw,2.1rem);line-height:1.48;margin:.55rem 0 .45rem}
+  .vc-copy .vc-lead{font-size:.84rem;line-height:1.8;margin:.45rem 0 .7rem}
+  .vc-copy .vc-cta-row{display:grid;grid-template-columns:1.18fr 1fr .95fr;gap:.35rem}
+  .vc-copy .vc-cta-row>a{min-width:0;min-height:48px;line-height:1.55;padding:.45rem .35rem;font-size:.73rem;gap:.35rem;text-align:center;overflow-wrap:anywhere}
+  .vc-copy .vc-cta-row>a>svg{width:17px;height:17px;flex-shrink:0}
+  .vc-copy .vc-trust{font-size:.68rem;margin:.5rem 0 0}
+  .vc-character{min-height:0}
+  .vc-character-model{min-height:0}
+  .vc-character .pasho-model{width:min(100%,290px)}
+}
+@media print{.vc-hero-grid>.vc-hero-week{margin-block:1rem}}

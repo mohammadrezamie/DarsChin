@@ -74,7 +74,17 @@ try{
   assert.equal(await page.locator('.vc-hero-week').count(),1);
   assert(await page.locator('.vc-hero-week-cell[data-occupied=true]').count()>0);
   const layout=await page.locator('.vc-hero-grid').evaluate(el=>getComputedStyle(el).gridTemplateAreas);
-  assert(layout.includes('copy')&&layout.includes('character')&&layout.includes('features'));
+  assert(layout.includes('copy')&&layout.includes('character')&&layout.includes('features')&&layout.includes('week'));
+  if(mobile){
+    const geometry=await page.evaluate(()=>{
+      const character=document.querySelector('.vc-character'),week=document.querySelector('.vc-hero-week'),canvas=Array.from(character?.querySelectorAll('canvas')??[]).find(el=>getComputedStyle(el).visibility==='visible');
+      const c=character?.getBoundingClientRect(),w=week?.getBoundingClientRect(),v=canvas?.getBoundingClientRect();
+      return {sceneTop:c?.top,sceneBottom:c?.bottom,weekTop:w?.top,visibleCanvas:v?Math.max(0,Math.min(v.bottom,innerHeight)-Math.max(v.top,0)):0,viewport:innerHeight};
+    });
+    assert(geometry.sceneBottom<=geometry.weekTop+2,'Mobile timetable must follow live scene: '+JSON.stringify(geometry));
+    assert(geometry.visibleCanvas>=Math.min(120,geometry.viewport*.15),'VACHI must be visible on initial mobile viewport: '+JSON.stringify(geometry));
+    record('mobile opening viewport prioritizes live VACHI before the timetable');
+  }
   record('reference composition uses live hero, four feature routes and synthetic schedule');
   const pointerCard=page.locator('.vc-feature[data-student-motion="card"]').first();
   assert.equal(await page.locator('.vc-feature[data-student-motion="card"]').count(),3);

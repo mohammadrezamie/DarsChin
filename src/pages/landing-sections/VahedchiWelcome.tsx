@@ -55,10 +55,8 @@ export function VahedchiWelcome(){
           <a className="vc-secondary vc-explore-link" href="#hero" onClick={scrollPreviewSection}>امکانات بیشتر</a>
         </div>
         <p className="vc-trust"><ShieldCheck aria-hidden="true" size={16}/> دادهٔ نمونه · بدون ثبت رسمی دانشگاه</p>
-        <VahedchiHeroWeek selected={heroSelection} reviewDay={reviewDay} onReviewDay={reviewWeekDay}/>
-
       </div>
-      <div className="vc-character" data-paused={paused}>
+      <div className="vc-character" data-paused={paused} data-hidden={hidden}>
         <div className="vc-scene-title"><span><GraduationCap size={17} aria-hidden="true"/> {companionName.fa} · رفیق دانشجویی تو</span><button type="button" className="vc-small" onClick={()=>setHidden(v=>!v)} aria-pressed={hidden}>{hidden?'نمایش شخصیت':'پنهان کردن شخصیت'}</button></div>
         {!hidden&&<>
           <div className="vc-character-model">
@@ -73,6 +71,7 @@ export function VahedchiWelcome(){
           </div>
         </>}
       </div>
+      <VahedchiHeroWeek selected={heroSelection} reviewDay={reviewDay} onReviewDay={reviewWeekDay}/>
       <nav className="vc-feature-rail" aria-label="مسیرهای اصلی واحدچی">
         <p>با واحدچی چه کارهایی می‌تونی انجام بدی؟</p>
         <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} onClick={scrollPreviewSection} className="vc-glass vc-feature" data-tone={tone} {...(href==="#workspaces"?{}:studentPointerHandlers)} data-student-motion={href==="#workspaces"?undefined:"card"}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong><ArrowLeft className="vc-feature-arrow" size={16} aria-hidden="true"/></a>)}</div>

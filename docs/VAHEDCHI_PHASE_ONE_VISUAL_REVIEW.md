@@ -1,0 +1,11 @@
+# Phase-one visual review and mobile opening finish
+
+Reviewed actual CI screenshots, not generated concepts, from verified candidate 0686b621688c93997cc9372b95c5040b186faafa. All four gates passed; main gate reports 227 test files and 1,628 tests. Browser run 49050350505 completed all four matrix jobs. Chromium desktop artifact 16649003219 and Chromium mobile artifact 16648689829 were downloaded and inspected. Their brand reports contain 33 desktop and 31 mobile checks respectively, no uncaught errors, unexpected API requests or blocked external requests. Desktop exercised both real WebGL and forced CPU renderer; mobile exercised actual Pages packaging.
+
+Observed: desktop light/dark hero retains the three-column reference, prominent live VACHI, readable brand and four feature routes. Mobile opening at 390x844 instead puts the full interactive timetable before the character, so the first screen does not show VACHI. The separate mobile portrait is successfully rendered. Mobile management screenshot is calm, task-first, without mascot. No numerical fidelity claim or owner visual acceptance.
+
+Correction: move the existing timetable to a distinct grid area after the single existing character in the DOM. On mobile, compact the duplicated brand introduction and CTA spacing, keep 48px controls, and prioritize the live scene ahead of the timetable; desktop retains its three columns with copy/timetable stacked beside the spanning scene. Hidden character no longer reserves a minimum stage height. No duplicate scene or timetable, state reset, route change, permission change, new dependency or paid service. Existing shared selection and day review unchanged. Browser acceptance now measures actual visible canvas height on the initial mobile viewport and requires the timetable to follow the scene; SSR check verifies reading order. All previous assertions retained.
+
+Graphify d6e34d3 stale against main a96d28fa; Landing impact checked and exact source reviewed. Automated PR review quota 15/15 resets January 1 UTC. Current visual correction requires new exact-head tests and fresh screenshot inspection. Owner acceptance remains open. No merge or deployment. Rollback by reverting the atomic visual finish.
+
+Evidence: https://github.com/mohammadrezamie/DarsChin/actions/runs/49050350505

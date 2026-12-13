@@ -34,6 +34,8 @@ describe('Owner reference landing implementation',()=>{
     expect(html).toContain('مسیرهای اصلی واحدچی');
     for(const href of ['#eligibility','#schedule','#recommendations','#workspaces','#vc-studio'])expect(html).toContain('href="'+href+'"');
     for(const c of getSelectedCourses(quickPlanInitial))expect(html).toContain(c.name);
+    expect(html.indexOf('class="vc-character"')).toBeLessThan(html.indexOf('class="vc-hero-week"'));
+    expect(html.indexOf('class="vc-hero-week"')).toBeLessThan(html.indexOf('class="vc-feature-rail"'));
     expect(html).toContain('data-occupied="true"');expect(html).toContain('بدون ثبت رسمی دانشگاه');
   });
 });
