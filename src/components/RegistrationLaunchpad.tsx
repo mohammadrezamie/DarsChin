@@ -288,7 +288,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
           </div>
           {step.ambiguousPrimary?<div role="status" data-ambiguous-primary className="space-y-2 px-3 pb-3 text-xs leading-6 text-amber-950 dark:text-amber-100">
             <p>چند گروه برای این درس ذخیره شده است؛ کد یا گروه اول تا زمان انتخاب صریح نمایش داده نمی‌شود.</p>
-            {step.dependencyNames.length>0&&<p>ابتدا همنیاز: \${step.dependencyNames.join('، ')}</p>}
+            {step.dependencyNames.length>0&&<p>ابتدا همنیاز: ${step.dependencyNames.join('، ')}</p>}
             {step.warnings.filter(warning=>!warning.includes('بیش از یک گروه')).map((warning,index)=><p key={index}>{warning}</p>)}
             {onResolvePrimary&&<button type="button" disabled={planBusy} className="min-h-11 rounded-xl border border-amber-400 px-3 font-bold underline"
               onClick={event=>onResolvePrimary(step.courseId,event.detail===0)}>مشخص‌کردن گروه اول</button>}
@@ -326,31 +326,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
                       className="min-h-10 rounded-lg border border-amber-400 bg-white px-2.5 font-extrabold text-teal-900 disabled:opacity-45 dark:bg-slate-900 dark:text-teal-200">
                       تبدیل به استاد اول
                     </button>}
-                  </>}</li>;
-                })}
-              </ol>
-            </details>;
-          })()}
-          {(step.warnings.length>0||step.dependencyNames.length>0||step.copyCode?.startsWith('DEMO-')||Boolean(step.groupCode && step.copyCode!==step.groupCode))&&
-            <details className="w-full border-t border-amber-100 text-xs text-amber-800 dark:border-amber-900/60 dark:text-amber-300">
-              <summary className="cursor-pointer px-8 py-1 font-semibold">جزئیات کد و وابستگی‌ها</summary>
-              <div className="space-y-1 px-8 pb-2 leading-6">
-                <p>کد: <code dir="ltr">{step.copyCode||'نامشخص'}</code> · گروه: <code dir="ltr">{step.groupCode||'نامشخص'}</code></p>
-                {step.groupCode && (
-                  <button type="button"
-                    disabled={sortMode||!rulesReady||!step.ready||locked||planBusy}
-                    onClick={()=>void copy(step.groupCode,`شمارهٔ گروه ${step.courseName}`)}
-                    aria-label={`کپی شماره گروه ${step.courseName}`}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-amber-900 dark:bg-slate-900 dark:text-amber-200">
-                    <ClipboardCopy aria-hidden="true" className="h-4 w-4"/> کپی شماره گروه
-                  </button>
-                )}
-                {step.copyCode?.startsWith('DEMO-')&&<p>کد آزمایشی است، برای ثبت واقعی استفاده نکن.</p>}
-                {step.dependencyNames.length>0&&<p>ابتدا همنیاز: {step.dependencyNames.join('، ')}</p>}
-                {step.warnings.map((text,i)=><p key={i}>{text}</p>)}
-              </div>
-            </details>}
-        </li>
+          </>}        </li>
       })}
     </ol>
   </section>;
