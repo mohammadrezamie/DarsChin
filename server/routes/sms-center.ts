@@ -38,6 +38,7 @@ smsCenterRouter.put('/settings', requireSuperAdmin,(req:AuthenticatedRequest,res
     return res.status(400).json({success:false,error:'تنظیمات پیامک معتبر نیست؛ قالب باید دقیقاً یک {code} داشته باشد.'});
   }
   const before=smsConfiguration(), {apiKey,clearApiKey,...after}=parsed.data;
+  if(after.mode==='niazpardaz'&&!/^\+?\d{4,20}$/.test(after.senderLine))return res.status(400).json({success:false,error:'شماره فرستنده معتبر الزامی است.'});
   const previousStored = db.data.smsSettings;
   const auditCount = db.auditLogs.length;
   let encryptedApiKey=previousStored?.encryptedApiKey;

@@ -4,7 +4,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, UserRole } from '../types';
-import { apiRequest, getStoredToken, isHostedAdminDemoEntry, refreshHostedAdminDemoSession, setStoredToken } from '../utils/api';
+import { apiRequest, getStoredToken, TOKEN_STORAGE_KEY, isHostedAdminDemoEntry, refreshHostedAdminDemoSession, setStoredToken } from '../utils/api';
 import { createRequestEpoch } from '../utils/request-epoch';
 
 interface AuthContextType {
@@ -86,7 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const authEpoch=useRef(createRequestEpoch());
   const logoutPending=useRef(false);
 
-  const fetchCurrentUser = async () => {
+  const fetchCurrentUser = async ():Promise<void> => {
     if(logoutPending.current)return;
     const epoch=authEpoch.current.begin();
     const token=getStoredToken();
@@ -95,10 +95,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let res = await (isHostedAdminDemoEntry()
       ? refreshHostedAdminDemoSession<User & { token?: string }>()
       : apiRequest<User & { token?: string }>('/api/auth/me'));
-    if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return;
+    if(!authEpoch.current.isCurrent(epoch))return;
+    if(getStoredToken()!==token){void fetchCurrentUser();return;}
     if(!res.success&&res.code==='AUTH_SESSION_REJECTED'&&!isHostedAdminDemoEntry()){
-      const refreshed=await apiRequest<{token:string;user:User}>('/api/auth/refresh',{method:'POST'});
-      if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return;
+      const renew=async()=>{
+        if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return null;
+        const refreshed=await apiRequest<{token:string;user:User}>('/api/auth/refresh',{method:'POST'});
+        if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return null;
+        if(refreshed.success&&refreshed.data)setStoredToken(refreshed.data.token);
+        return refreshed;
+      };
+      // Serialize rotation in browsers that support cross-tab Web Locks.
+      const refreshed=typeof navigator!=='undefined'&&navigator.locks?await navigator.locks.request('vahedchi-session-renewal',renew):await renew();
+      if(!authEpoch.current.isCurrent(epoch))return;
+      if(!refreshed){void fetchCurrentUser();return;}
       if(refreshed.success&&refreshed.data){res={success:true,data:{...refreshed.data.user,token:refreshed.data.token}};}
       else res={success:false,error:refreshed.error,code:refreshed.code};
     }
@@ -139,8 +149,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const claims=decodeJwt(token);
       if(typeof claims?.exp==='number'&&claims.exp*1000-Date.now()<86400000)void fetchCurrentUser();
     };
-    const timer=window.setInterval(check,30*60*1000);document.addEventListener('visibilitychange',check);
-    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',check);};
+    const onStorage=(event:StorageEvent)=>{if(event.key===TOKEN_STORAGE_KEY&&!event.newValue){authEpoch.current.invalidate();setUser(null);setIsLoading(false);}};
+    const timer=window.setInterval(check,30*60*1000);document.addEventListener('visibilitychange',check);window.addEventListener('storage',onStorage);
+    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('storage',onStorage);};
   },[]);
 
   const login = async (mobile: string, password: string, captchaToken?: string) => {

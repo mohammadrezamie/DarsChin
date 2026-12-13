@@ -1,0 +1,68 @@
+import {afterEach,beforeAll,describe,expect,it,vi} from 'vitest';
+import express from 'express';
+import request from 'supertest';
+import bcrypt from 'bcryptjs';
+import {db} from '../server/db/database';
+import {authRouter} from '../server/routes/auth';
+import {otpRouter} from '../server/routes/otp';
+import {smsCenterRouter} from '../server/routes/sms-center';
+import {generateToken} from '../server/middleware/auth';
+import {sealSmsKey,openSmsKey} from '../server/sms/secret';
+import {sendApprovedBatch,smsReadiness,validateSmsTemplate} from '../server/sms/service';
+import type {User} from '../src/types';
+const app=express();app.use(express.json());app.use('/api/auth/otp',otpRouter);app.use('/api/auth',authRouter);app.use('/api/sms-center',smsCenterRouter);
+const mobile='09900009771',rootMobile='09900009772',password='synthetic-session-password';
+const student:User={id:'synthetic-refresh-student',mobile,name:'Synthetic student',roles:['student'],password:bcrypt.hashSync(password,10),createdAt:new Date(0).toISOString(),mobileVerifiedAt:new Date(0).toISOString()};
+const root:User={id:'usr-super',mobile:rootMobile,name:'Synthetic root',roles:['super-admin','admin','student'],createdAt:new Date(0).toISOString()};
+const delegate:User={id:'synthetic-delegate',mobile:'09900009773',name:'Synthetic delegate',roles:['admin'],permissions:['sms.manage'],createdAt:new Date(0).toISOString()};
+beforeAll(async()=>{await db.init(true);});
+afterEach(()=>{vi.unstubAllEnvs();vi.restoreAllMocks();vi.unstubAllGlobals();});
+function cookie(r:any){const raw=r.headers['set-cookie'];expect(Array.isArray(raw)).toBe(true);return String(raw[0]).split(';')[0];}
+describe('persistent revocable sessions and approved SMS',()=>{
+ it('rotates a hashed session credential and rejects replay and logout',async()=>{
+   const original=db.data;db.data={...original,users:[{...student}],refreshSessions:[],auditLogs:[],captchaChallenges:[],otpChallenges:[]};
+   vi.stubEnv('TURNSTILE_ENABLED','false');vi.stubEnv('NODE_ENV','test');vi.stubEnv('DARSCHYN_ACCESS_MODE','multiuser');
+   vi.spyOn(db,'save').mockImplementation(()=>{});
+   try{
+    const c=await request(app).get('/api/auth/otp/captcha/generate').query({action:'login'});
+    const row=db.captchaChallenges.find(x=>x.id===c.body.data.id)!;
+    const login=await request(app).post('/api/auth/login').send({mobile,password,captchaToken:'local:'+row.id+':'+row.value});
+    expect(login.status).toBe(200);const first=cookie(login);
+    expect(String(login.headers['set-cookie'][0])).toContain('HttpOnly');
+    expect(String(login.headers['set-cookie'][0])).toContain('SameSite=Strict');
+    expect(db.data.refreshSessions).toHaveLength(1);
+    expect(JSON.stringify(db.data.refreshSessions)).not.toContain(first.split('=')[1]);
+    const renewed=await request(app).post('/api/auth/refresh').set('Cookie',first);
+    expect(renewed.status).toBe(200);const second=cookie(renewed);expect(second).not.toBe(first);
+    expect((await request(app).post('/api/auth/refresh').set('Cookie',first)).status).toBe(401);
+    expect((await request(app).post('/api/auth/logout').set('Authorization','Bearer '+renewed.body.data.token).set('Cookie',second)).status).toBe(200);
+    expect((await request(app).post('/api/auth/refresh').set('Cookie',second)).status).toBe(401);
+   }finally{db.data=original;}
+ });
+ it('keeps API credentials encrypted, write-only and Root-only; sends exact approved text to the provider mock',async()=>{
+   const original=db.data;db.data={...original,users:[root,delegate,student],smsSettings:undefined,smsHistory:[],auditLogs:[]};
+   vi.stubEnv('ROOT_OWNER_MOBILE',rootMobile);vi.stubEnv('SMS_CONFIG_ENCRYPTION_KEY','synthetic-encryption-test-material');
+   vi.stubEnv('NIAZPARDAZ_API_KEY','');vi.stubEnv('NIAZPARDAZ_SMS_API_KEY','');
+   vi.spyOn(db,'save').mockImplementation(()=>{});
+   const key='synthetic-provider-key';
+   try{
+    const sealed=sealSmsKey(key);expect(sealed).not.toContain(key);expect(openSmsKey(sealed)).toBe(key);expect(openSmsKey(sealed+'x')).not.toBe(key);
+    const config={mode:'niazpardaz',senderLine:'5000249',otpTemplate:'کد ورود: {code}',otpApproved:true,announcementTemplate:'اطلاعیه آزمایشی دانشگاه',announcementApproved:true,inviteTemplate:'نام کاربری {mobile} رمز موقت {password}',inviteApproved:true,apiKey:key};
+    const endpoint='/api/sms-center/settings',auth='Bearer '+generateToken(root);
+    expect((await request(app).put(endpoint).set('Authorization','Bearer '+generateToken(delegate)).send(config)).status).toBe(403);
+    const saved=await request(app).put(endpoint).set('Authorization',auth).send(config);
+    expect(saved.status).toBe(200);expect(JSON.stringify(saved.body)).not.toContain(key);expect(JSON.stringify(saved.body)).not.toContain('encryptedApiKey');
+    expect(db.data.smsSettings?.encryptedApiKey).not.toBe(key);expect(smsReadiness().announcementReady).toBe(true);
+    expect(validateSmsTemplate('کد تأیید: {code} اعتبار ۵ دقیقه')).toBe(false);
+    const mock=vi.fn().mockResolvedValue(new Response(JSON.stringify({success:true,result:{resultCode:0,batchSmsId:42}}),{status:200}));
+    vi.stubGlobal('fetch',mock);
+    expect(await sendApprovedBatch([mobile],config.announcementTemplate)).toMatchObject({status:'ACCEPTED',providerResultCode:0});
+    const [url,options]=mock.mock.calls[0];
+    expect(url).toBe('https://login.niazpardaz.ir/api/v2/RestWebApi/SendBatchSms');
+    expect(options.headers['X-API-Key']).toBe(key);
+    expect(JSON.parse(options.body)).toEqual({fromNumber:config.senderLine,messageContent:config.announcementTemplate,toNumbers:mobile,isFlash:false,sendDelay:0});
+    mock.mockResolvedValue(new Response(JSON.stringify({success:true,result:{resultCode:18}}),{status:200}));
+    expect(await sendApprovedBatch([mobile],config.announcementTemplate)).toMatchObject({status:'FAILED',providerResultCode:18});
+   }finally{db.data=original;}
+ });
+});

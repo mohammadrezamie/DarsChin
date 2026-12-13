@@ -7,6 +7,7 @@ import {isRootOwner} from '../middleware/auth';
 export type RefreshSession={digest:string;userId:string;sessionVersion:number;expiresAt:number};
 const COOKIE='vahedchi_refresh';
 const AGE=365*86400000;
+const RENEW_AFTER=30*86400000;
 const digest=(token:string)=>crypto.createHash('sha256').update(token).digest('hex');
 const cookieOptions=()=>({httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict' as const,path:'/api/auth'});
 function readCookie(req:Request){
@@ -38,4 +39,12 @@ export function rotateRefreshSession(req:Request,res:Response):{user?:User;unava
  if(!valid(user,session)){clearRefreshCookie(res);return {};}
  if(!issueRefreshSession(req,res,user))return {unavailable:true};
  return {user};
+}
+
+/** Keep active browsers within the rolling cookie window without granting a
+ * persistent credential to a caller presenting only a bearer token. */
+export function renewRefreshIfDue(req:Request,res:Response,user:User){
+ const raw=readCookie(req);if(!raw)return;
+ const existing=db.data.refreshSessions?.find(s=>s.digest===digest(raw)&&s.userId===user.id);
+ if(existing&&valid(user,existing)&&existing.expiresAt-Date.now()<AGE-RENEW_AFTER)issueRefreshSession(req,res,user);
 }

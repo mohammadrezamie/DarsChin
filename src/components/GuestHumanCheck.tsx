@@ -22,8 +22,9 @@ function loadTurnstile() {
     const script = document.createElement('script');
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     script.async = true;
-    script.onload = () => window.turnstile ? resolve() : reject(new Error('Widget failed to initialize'));
-    script.onerror = () => reject(new Error('Widget unavailable'));
+    const timeout=window.setTimeout(()=>{script.remove();reject(new Error('Widget connection timed out'));},12000);
+    script.onload = () => {window.clearTimeout(timeout);window.turnstile ? resolve() : reject(new Error('Widget failed to initialize'));};
+    script.onerror = () => {window.clearTimeout(timeout);script.remove();reject(new Error('Widget unavailable'));};
     document.head.appendChild(script);
   }).catch(error => { scriptLoad = null; throw error; });
   return scriptLoad;

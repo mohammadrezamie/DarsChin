@@ -13,7 +13,7 @@ import { smsReadiness } from '../sms/service';
 import { validate } from '../middleware/validate';
 import { registerSchema, loginSchema, changePasswordSchema, otpPasswordRecoverySchema } from '../schemas/auth';
 import {staffAccessBlocked,staffAccessMessage} from '../auth/staff-access';
-import {issueRefreshSession,rotateRefreshSession,clearRefreshCookie} from '../auth/refresh-session';
+import {issueRefreshSession,rotateRefreshSession,clearRefreshCookie,renewRefreshIfDue} from '../auth/refresh-session';
 import { FailedLoginTracker } from '../security/login-attempts';
 
 export const authRouter = Router();
@@ -464,6 +464,7 @@ authRouter.get('/me', authenticatePasswordSetup, (req: AuthenticatedRequest, res
   }
 
   // Reading a user profile must not silently grant any privileged role.
+  renewRefreshIfDue(req,res,user);
   const refreshedToken = generateToken(user);
   res.setHeader('Cache-Control','private, no-store');
   res.json({success:true,data:{token:refreshedToken,...sessionIdentity(user)}});
