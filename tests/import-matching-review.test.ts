@@ -27,6 +27,13 @@ describe('Educationalyar import: strict matching and human review', () => {
     expect(processImportSchema.safeParse({ payload: '' }).success).toBe(false);
   });
 
+  it('validates raw text without removing line endings or empty edge fields', () => {
+    const payload = '\uFEFF\tریاضی عمومی ۲\t01\r\nM-102\tریاضی عمومی ۲\t02\t';
+    expect(processImportSchema.parse({ payload }).payload).toBe(payload);
+    expect(processImportSchema.safeParse({ payload: ' \t\r\n\uFEFF' }).success).toBe(false);
+    expect(processImportSchema.safeParse({ payload: 'x' + ' '.repeat(1_900_000) }).success).toBe(false);
+  });
+
   it('matches one verified code/title combination and preserves real source time and capacity', () => {
     const result = process([row()]);
     expect(result.matchedCount).toBe(1);

@@ -6,7 +6,35 @@ This test-only slice adds an independent exhaustive Cartesian-product oracle wit
 
 Scope: synthetic eligible single-session classes with known times only; no verified exam windows, retained offerings, credits or ambiguous data. Existing tests for those remain in place. The oracle is not a full replacement solver. No new runtime dependency or behavior change; execution against current checkout is required before claiming passing parity. A local Git clone is unavailable in this environment (DNS resolution failed); do not claim local Vitest execution.
 
-Next: broaden oracle fixtures to exact exam and retained-group semantics, define a portable constraint contract, then compare TypeScript exact/branch-and-bound and Python OR-Tools CP-SAT with identical fixtures and measured objective quality, latency, memory and timeout handling. A pruned empty result is not proof of infeasibility. No migration or deployment until evidence supports an ADR.
+## Independent mixed-calendar and retained-group oracle
+
+The mixed-exam oracle exercises the current scheduler against a separate
+numeric fixture model. It enumerates up to 27 combinations per case
+without importing the production date parser, conflict helpers, or search
+code other than the public solver entry point. The fixture encoder alone
+uses a fixed pair of Gregorian and Jalali representations for each of
+two dates. This avoids testing the parser with itself.
+
+The matrix compares 64 seeds across three wishlist-day caps, two ranking
+objectives, and two academic credit ceilings (768 comparisons), with nine
+explicit boundary tests. It checks the feasibility and objective vectors
+of the displayed top three, attendance versus whole-plan days, retained
+rows and replaceable wishlist sections, confirmed credits and extra-credit
+rows, and exactly which same-day exam pairs still require human review.
+Unknown saved IDs, conflicting retained groups, and inconsistent credit
+facts are tested separately. The fixtures do not authorize any course
+selection or assert an institution's eligibility policy.
+
+Graphify on baseline `18b033300d9587c711192d1ea6f9fbd9511e678e` located
+`suggestSmartSchedules` at `src/domain/smart-schedule.ts:90`. The promoted
+graph and GitHub baseline matched; this test-only change does not modify
+the runtime solver, parser, API, or dependencies.
+
+Next: define a portable constraint contract and compare TypeScript
+branch-and-bound and Python OR-Tools CP-SAT with identical fixtures,
+measuring objective quality, latency, memory and timeout handling. A
+pruned empty result is not proof of infeasibility. No migration or
+deployment until evidence supports an ADR.
 
 ## Bounded frontier retention without changing the solver
 

@@ -7,7 +7,7 @@ import { catalogSearchKey } from '../utils/catalog-search';
 import { useAuth } from '../context/AuthContext';
 import { createRequestEpoch } from '../utils/request-epoch';
 import { demandSurveyIdFromSearch, demandSurveyPath } from '../utils/demand-survey-link';
-import { matchesDemandDraftFields, matchesNewStandaloneDraft, type StandaloneDemandDraft } from '../domain/demand-draft-receipt';
+import { matchesNewStandaloneDraft, observeDemandDraftEdit, type DraftFields, type StandaloneDemandDraft } from '../domain/demand-draft-receipt';
 import { demandCreateWindow, demandDraftWindowPatch, demandLocalMinute } from '../utils/demand-draft-window';
 import { demandDetailKey, isCurrentDemandDetail } from '../utils/demand-detail-context';
 import { demandResponseReceiptMatches, hasUnsavedDemandResponse, isDemandResponseForContext } from '../utils/demand-response-context';
@@ -45,6 +45,7 @@ const isManagedSurvey=(survey:ListedSurvey):survey is ManagedSurvey=>'recommende
 type SurveyNavigation = { kind:'refresh' } | { kind:'select'; surveyId:string };
 type StatusTarget = { id:string; title:string; next:'OPEN'|'CLOSED'|'ARCHIVED' };
 type StatusCheck = { target:StatusTarget; result:'verified'|'different'|'unavailable' };
+type DraftEditCheck = {previous:DemandSurvey; expected:DraftFields; checked?:boolean};
 
 const demandPhaseLabels: Record<ReturnType<typeof demandWindowPhase>, string> = {
   draft:'پیش‌نویس',
@@ -145,6 +146,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   const [newStartsAt,setNewStartsAt]=useState('');
   const [newEndsAt,setNewEndsAt]=useState('');
   const [editingSurveyId,setEditingSurveyId]=useState('');
+  const [draftEditCheck,setDraftEditCheck]=useState<DraftEditCheck|null>(null);
   const [editTitle,setEditTitle]=useState('');
   const [editDescription,setEditDescription]=useState('');
   const [editQuestions,setEditQuestions]=useState<DemandFormQuestion[]>([]);
@@ -359,7 +361,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   }
 
   function requestSurveyNavigation(action:SurveyNavigation,button:HTMLButtonElement){
-    if(busy||pendingNavigation||listState==='loading'||(action.kind==='select'&&(listState!=='ready'||action.surveyId===selectedId)))return;
+    if(busy||draftEditCheck||pendingNavigation||listState==='loading'||(action.kind==='select'&&(listState!=='ready'||action.surveyId===selectedId)))return;
     if(unsavedResponse){
       navigationTrigger.current=button;
       setPendingNavigation({action,key:currentDetailKey});
@@ -456,6 +458,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     setSelectedCourses([]);
     setAnswers({});
     setEditingSurveyId('');
+    setDraftEditCheck(null);
     setNewQuestions([]);
     setNewStartsAt('');
     setNewEndsAt('');
@@ -637,7 +640,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   };
 
   const createSurvey=async()=>{
-    if(busy||listState!=='ready')return;
+    if(busy||draftEditCheck||listState!=='ready')return;
     if(!curriculum||!chartReady||!newTermValid) {
       setError('اول حوزهٔ رشته/مقطع/ورودی، چارت و نیمسال هدف را کامل انتخاب کن.');return;
     }
@@ -714,7 +717,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
   },[editContextKey,survey?.curriculumId,editCatalogAttempt]);
 
   const beginDraftEdit=(target:DemandSurvey)=>{
-    if(busy||target.status!=='DRAFT'||editingSurveyId===target.id)return;
+    if(busy||draftEditCheck||target.status!=='DRAFT'||editingSurveyId===target.id)return;
     setEditingSurveyId(target.id);
     setEditTitle(target.title);
     setEditDescription(target.description);
@@ -732,7 +735,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     setError('');setSuccess('');
   };
   const saveDraft=async()=>{
-    if(!survey||survey.status!=='DRAFT'||editingSurveyId!==survey.id||busy||!editReady)return;
+    if(!survey||!isManagedSurvey(survey)||survey.status!=='DRAFT'||editingSurveyId!==survey.id||busy||draftEditCheck||!editReady)return;
     if(!editTermValid){setError('یک نیمسال هدف معتبر انتخاب کن.');return;}
     if(!editCourseIds.length||editCourseIds.length>100||editMissingIds.length){
       setError('ابتدا فهرست درس‌های همین چارت را تکمیل کن و درس‌های نامعتبر را حذف کن.');return;
@@ -752,8 +755,14 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
     };
     const expectedBound=(key:'startsAt'|'endsAt')=>
       Object.hasOwn(windowPatch,key)?windowPatch[key]??undefined:survey[key];
+    const check:DraftEditCheck={previous:survey,expected:{...patch,curriculumId:survey.curriculumId,
+      startsAt:expectedBound('startsAt'),endsAt:expectedBound('endsAt')}};
     const request=draftRequestRef.current.begin();
     const stillCurrent=()=>draftRequestRef.current.isCurrent(request);
+    const unconfirmed=(error?:string)=>{
+      setDraftEditCheck(check);
+      setError(error||'ذخیرهٔ همین پیش‌نویس تأیید نشد. تغییرات در ویرایشگر باقی مانده‌اند.');
+    };
     setBusy(true);setError('');setSuccess('');
     try{
       const result=await apiRequest<DemandSurvey>(
@@ -761,30 +770,60 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         {method:'PUT',body:JSON.stringify(patch)},
       );
       if(!stillCurrent())return;
-      if(result.success===false){setError(result.error||'ویرایش پیش‌نویس ذخیره نشد.');return;}
-      const saved=result.data;
-      // Do not discard the editor on a partial or cross-form acknowledgment.
-      // Compare only the expected mutation, then apply those fields to the
-      // retained form instead of trusting unrelated metadata from the reply.
-      if(result.success!==true||!saved||saved.id!==draftId||
-        !matchesDemandDraftFields(saved,{...patch,curriculumId:survey.curriculumId,
-          startsAt:expectedBound('startsAt'),endsAt:expectedBound('endsAt')})){
-        setError('ذخیرهٔ همین پیش‌نویس تأیید نشد. تغییرات در ویرایشگر باقی مانده‌اند.');
-        return;
-      }
-      setSurveys(previous=>previous.map(item=>item.id===draftId&&isManagedSurvey(item)&&item.status==='DRAFT'
-        ?{...item,title:patch.title,description:patch.description,targetTermId:patch.targetTermId,
-          courseIds:patch.courseIds,recommendedMinimumByCourse:minimums,questions:patch.questions,
-          startsAt:saved.startsAt,endsAt:saved.endsAt,updatedAt:saved.updatedAt}
-        :item));
-      setEditingSurveyId('');
-      setSuccess('تغییرات فرم ذخیره شد. پیش از انتشار، سؤال‌ها را بررسی کن.');
+      const observed=observeDemandDraftEdit(result.success===true?[result.data]:null,survey,check.expected);
+      if(observed.kind==='saved')acceptDraftValues(check,observed.row,false);
+      else unconfirmed(result.success===false?result.error:undefined);
     }catch{
-      if(stillCurrent())setError('ذخیرهٔ تغییرات به‌دلیل قطع ارتباط تأیید نشد.');
+      if(stillCurrent())unconfirmed();
     }finally{
       if(stillCurrent())setBusy(false);
     }
   };
+
+  function acceptDraftValues(check:DraftEditCheck,row:DemandSurvey,readBack:boolean){
+    const patch=check.expected;
+    // Keep unrelated metadata from the in-memory form, not the reply.
+    setSurveys(previous=>previous.map(item=>item.id===row.id&&isManagedSurvey(item)&&item.status==='DRAFT'
+      ?{...item,title:patch.title,description:patch.description,targetTermId:patch.targetTermId,
+        courseIds:patch.courseIds,recommendedMinimumByCourse:patch.recommendedMinimumByCourse,
+        questions:patch.questions,startsAt:row.startsAt,endsAt:row.endsAt,updatedAt:row.updatedAt}
+      :item));
+    setDraftEditCheck(null);
+    setEditingSurveyId('');
+    setSuccess(readBack?'نسخهٔ ذخیره‌شده با تغییرات شما مطابقت دارد. فرم باز نشده است.'
+      :'تغییرات فرم ذخیره شد. پیش از انتشار، سؤال‌ها را بررسی کن.');
+  }
+
+  async function checkSavedDraft(){
+    const check=draftEditCheck;
+    if(!check||busy||survey?.id!==check.previous.id||editingSurveyId!==check.previous.id)return;
+    const request=draftRequestRef.current.begin();
+    const stillCurrent=()=>draftRequestRef.current.isCurrent(request);
+    setBusy(true);setError('');setSuccess('');
+    try{
+      const response=await apiRequest<DemandSurvey[]>('/api/demand/surveys');
+      if(!stillCurrent())return;
+      const observed=observeDemandDraftEdit(response.success===true?response.data:null,check.previous,check.expected);
+      if(observed.kind==='saved')acceptDraftValues(check,observed.row,true);
+      else if(observed.kind==='unchanged'){
+        setDraftEditCheck(null);
+        setError('نسخهٔ ذخیره‌شده هنوز همان نسخهٔ قبلی است؛ تغییرات در ویرایشگر باقی مانده‌اند.');
+      }else setDraftEditCheck({...check,checked:true});
+    }catch{
+      if(stillCurrent())setDraftEditCheck({...check,checked:true});
+    }finally{
+      if(stillCurrent())setBusy(false);
+    }
+  }
+
+  function cancelDraftEdit(){
+    if(busy)return;
+    setEditingSurveyId('');
+    if(draftEditCheck){
+      setDraftEditCheck(null);
+      void refresh();
+    }
+  }
   const shareSurvey=async(target:DemandSurvey,trigger:HTMLButtonElement)=>{
     if(!invitationKey||target.status!=='OPEN'||typeof window==='undefined')return;
     const path=demandSurveyPath(target.id);
@@ -987,7 +1026,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
               {role==='student'?'درس‌های موردنیازت را درخواست کن؛ مشخصات پرونده‌ات دوباره پرسیده نمی‌شود.':'نیازسنجی مستقل برای مدیر گروه؛ آمار تقاضا و ریزگزارش امن دانشجویان.'}
             </p>
           </div>
-          <button type="button" disabled={busy||listState==='loading'} onClick={e=>requestSurveyNavigation({kind:'refresh'},e.currentTarget)} className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold dark:border-slate-700"><RefreshCw className="h-4 w-4"/> به‌روزرسانی</button>
+          <button type="button" disabled={busy||!!draftEditCheck||listState==='loading'} onClick={e=>requestSurveyNavigation({kind:'refresh'},e.currentTarget)} className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold dark:border-slate-700"><RefreshCw className="h-4 w-4"/> به‌روزرسانی</button>
         </div>
         <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
           تقاضا به‌معنی ثبت‌نام قطعی نیست. حدنصاب‌ها فقط شاخص برنامه‌ریزی‌اند؛ تشکیل کلاس یا مجازبودن درس نیاز به تأیید آموزشی دارد.
@@ -1087,7 +1126,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             </fieldset>
             {user&&newScope.universityId&&newScope.campusId&&newScope.degreeLevelId&&newScope.majorId&&
               <DemandAudiencePreview key={JSON.stringify([user.id,user.demandScopes,audienceRevision,newScope.universityId,
-                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope} termId={newTerm} tracks={tracks.filter(t=>newScopeTrackIds.has(t.id))} onCreated={()=>void refresh(false,{keepAudienceOpen:true})}/>}
+                newScope.campusId,newScope.degreeLevelId,newScope.majorId])} scope={newScope} termId={newTerm} tracks={tracks.filter(t=>newScopeTrackIds.has(t.id))} onCreated={()=>{if(!draftEditCheck)void refresh(false,{keepAudienceOpen:true});}}/>}
             <fieldset className="rounded-2xl border border-teal-200 p-3 dark:border-teal-900">
               <legend className="px-2 text-sm font-black text-teal-900 dark:text-teal-200">
                 ۲. انتخاب نسخهٔ چارت و گرایش
@@ -1228,7 +1267,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
             <DemandFormBuilder value={newQuestions} onChange={setNewQuestions} disabled={busy}/>
           </div>
           <button type="button"
-            disabled={busy||listState!=='ready'||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||
+            disabled={busy||!!draftEditCheck||listState!=='ready'||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||
               !newCourseIds.length||newCourseIds.length>100||
               newCourseIds.some(id=>!availableDemandCourseIds.includes(id))||
               !parseDemandQuestions(newQuestions).ok}
@@ -1243,7 +1282,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
         <h3 className="text-base font-black">{role==='admin'?'پایش نیازسنجی‌ها':'نیازسنجی‌ها و سوابق پاسخ'}</h3>
         {listState==='loading'&&<p role="status" className="mt-3 p-3 text-sm">در حال دریافت فهرست نیازسنجی‌ها…</p>}
         {listState==='ready'&&!surveys.length&&<p role="status" className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">فعلاً نیازسنجی قابل دسترسی وجود ندارد.</p>}
-        <div className="mt-3 flex flex-wrap gap-2">{surveys.map(s=><button key={s.id} type="button" disabled={busy||listState!=='ready'} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)} className={`min-h-11 rounded-xl border px-4 text-xs font-bold ${selectedId===s.id?'border-teal-700 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100':'border-slate-200 dark:border-slate-700'}`}>{s.title} · ورودی {yearLabel(s.entryYearIds[0] || curricula.find(c=>c.id===s.curriculumId)?.entryYearId || '')}{s.trackIds.length?' · گرایش '+(tracks.find(t=>t.id===s.trackIds[0])?.name || s.trackIds[0]):' · مشترک'} · {demandPhaseLabels[demandWindowPhase(s,windowClock)]}</button>)}</div>
+        <div className="mt-3 flex flex-wrap gap-2">{surveys.map(s=><button key={s.id} type="button" disabled={busy||!!draftEditCheck||listState!=='ready'} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)} className={`min-h-11 rounded-xl border px-4 text-xs font-bold ${selectedId===s.id?'border-teal-700 bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-100':'border-slate-200 dark:border-slate-700'}`}>{s.title} · ورودی {yearLabel(s.entryYearIds[0] || curricula.find(c=>c.id===s.curriculumId)?.entryYearId || '')}{s.trackIds.length?' · گرایش '+(tracks.find(t=>t.id===s.trackIds[0])?.name || s.trackIds[0]):' · مشترک'} · {demandPhaseLabels[demandWindowPhase(s,windowClock)]}</button>)}</div>
       </section>
 
       {survey && role==='student' && (
@@ -1367,6 +1406,7 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
               تمام اجزای پیش‌نویس، از جمله نیمسال هدف، دروس، حدنصاب‌ها، زمان‌بندی و سؤال‌ها قابل اصلاح‌اند.
               رشته و ورودی همین فرم ثابت می‌مانند تا تقاضای ورودی‌ها مخلوط نشود.
             </p>
+            <fieldset disabled={busy||!!draftEditCheck} className="space-y-3">
             <label className="block text-xs font-bold">عنوان فرم
               <input maxLength={160} value={editTitle} disabled={busy}
                 onChange={e=>setEditTitle(e.target.value)} className="darschin-field mt-1 min-h-11"/>
@@ -1468,17 +1508,25 @@ const DemandWorkspaceSession: React.FC<{ role: 'student' | 'admin' }> = ({ role 
                 </div>
               </>}
             </section>
-            <DemandFormBuilder value={editQuestions} onChange={setEditQuestions} disabled={busy}/>
+            <DemandFormBuilder value={editQuestions} onChange={setEditQuestions} disabled={busy||!!draftEditCheck}/>
+            </fieldset>
+            {draftEditCheck&&<div className="space-y-2 rounded-xl border border-amber-400 p-3 text-xs leading-6">
+              <p role="status">{draftEditCheck.checked
+                ?'نسخهٔ فعلی با تغییرات شما مطابقت ندارد یا در دسترس نیست. تغییرات شما باقی مانده‌اند.'
+                :'پیش از ارسال دوباره، نسخهٔ فعلی را بررسی کن. این بررسی چیزی ذخیره یا منتشر نمی‌کند.'}</p>
+              <button type="button" disabled={busy} onClick={()=>void checkSavedDraft()}
+                className="min-h-11 rounded-xl border border-current px-4 font-bold">بررسی نسخهٔ ذخیره‌شده</button>
+            </div>}
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={()=>void saveDraft()}
-                disabled={busy||!editReady||!editTermValid||!editCourseIds.length||editCourseIds.length>100||
+                disabled={busy||!!draftEditCheck||!editReady||!editTermValid||!editCourseIds.length||editCourseIds.length>100||
                   !!editMissingIds.length||editTitle.trim().length<5||!parseDemandQuestions(editQuestions).ok}
                 className="min-h-11 rounded-xl bg-violet-800 px-4 text-xs font-black text-white disabled:opacity-40">
                 ذخیره تغییرات پیش‌نویس
               </button>
-              <button type="button" disabled={busy} onClick={()=>setEditingSurveyId('')}
+              <button type="button" disabled={busy} onClick={cancelDraftEdit}
                 className="min-h-11 rounded-xl border border-slate-300 px-4 text-xs font-bold">
-                انصراف
+                {draftEditCheck?'انصراف از ویرایش و بارگذاری دوباره':'انصراف'}
               </button>
             </div>
           </section>}
