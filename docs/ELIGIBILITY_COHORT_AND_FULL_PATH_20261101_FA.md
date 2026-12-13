@@ -27,3 +27,7 @@ Recommendation rankings use prerequisite paths through active catalog courses an
 ## An active term is required for eligibility and planning
 
 Eligibility reports and the current planner resolve the same active term. An explicitly selected missing or archived term does not generate an offering report and never silently falls back to another term. If the student has no explicit term, both flows look only for a term that is current and active. This does not change recommendation ranking, academic rules, or official registration.
+
+## Track-scoped offering metadata
+
+The eligibility report uses a student's evaluated track assignments, not the first matching row in storage. A matching active track assignment takes precedence over a shared assignment for display; a shared assignment is the fallback when the track has no active assignment. For multiple considered tracks or inconsistent duplicate rows, the report returns classification and suggested semester only when the applicable rows agree. The neutral course catalog category is shown when the assignment categories differ or there is no applicable row. This is report metadata, not new academic policy: prerequisite evaluation, availability, recommendation ranking and registration authority do not change.

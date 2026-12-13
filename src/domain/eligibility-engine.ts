@@ -33,6 +33,14 @@ export interface EligibilityContext {
   allowFinalSemesterPrerequisiteOverride?: boolean;
 }
 
+/** Display a chart field only when all applicable assignments agree. */
+function agreedChartField<T>(rows: readonly CurriculumCourse[], read: (row: CurriculumCourse) => T): T | undefined {
+  const first = rows[0];
+  if (!first) return undefined;
+  const value = read(first);
+  return rows.every(row => read(row) === value) ? value : undefined;
+}
+
 /**
  * Evaluates the full academic eligibility of course offerings for a student.
  * Single source of truth for all eligibility calculations.
@@ -206,17 +214,17 @@ export function evaluateStudentEligibility(
 
     // 3. Multi-track breakdown evaluation
     const trackBreakdowns: TrackEligibilityBreakdown[] = [];
+    const sharedEntries = currCourseEntries.filter(row => row.trackId == null);
+    const metadataEntries = new Set<CurriculumCourse>();
 
     for (const trackId of targetTrackIds) {
       const trackObj = trackId === null ? undefined : tracksMap.get(trackId);
       const trackName = trackObj ? trackObj.name : 'گرایش عمومی';
 
-      // Check if course is valid for this track
-      const validForTrack = currCourseEntries.some(
-        (cce) => cce.trackId === null || cce.trackId === undefined || cce.trackId === trackId
-      );
-
-      if (!validForTrack) {
+      // Use track-specific display metadata when configured, otherwise use the shared assignment.
+      const trackEntries = trackId === null ? [] : currCourseEntries.filter(row => row.trackId === trackId);
+      const effectiveEntries = trackEntries.length ? trackEntries : sharedEntries;
+      if (effectiveEntries.length === 0) {
         trackBreakdowns.push({
           trackId: trackId ?? 'generic',
           trackName,
@@ -228,6 +236,8 @@ export function evaluateStudentEligibility(
         });
         continue;
       }
+
+      for (const entry of effectiveEntries) metadataEntries.add(entry);
 
       // Check Prerequisites for this track
       // Fetch rules for this track/course
@@ -425,7 +435,10 @@ export function evaluateStudentEligibility(
       }
     }
 
-    const firstCurrCourse = currCourseEntries[0];
+    const assignments = [...metadataEntries];
+    const classification = agreedChartField(assignments, row => row.classification);
+    const suggestedSemester = agreedChartField(assignments, row => row.suggestedSemester);
+    const category = agreedChartField(assignments, row => row.categoryOverride || course.category) ?? course.category;
     const canSelect = isEligible && overallStatus === 'AVAILABLE';
 
     if (canSelect) {
@@ -442,7 +455,7 @@ export function evaluateStudentEligibility(
       courseName: course.name,
       isExtraUnit: course.isExtraUnit === true,
       units: course.units,
-      category: firstCurrCourse?.categoryOverride || course.category,
+      category,
       groupCode: offering.groupCode,
       instructor: offering.instructor,
       dayOfWeek: offering.dayOfWeek,
@@ -459,14 +472,14 @@ export function evaluateStudentEligibility(
       allReasons,
       missingPrerequisites: allMissingPrereqs,
       missingCorequisites: allMissingCoreqs,
-      suggestedSemester: firstCurrCourse?.suggestedSemester,
-      classification: firstCurrCourse?.classification,
+      suggestedSemester,
+      classification,
       trackBreakdowns: !isTrackOfficiallySelected ? trackBreakdowns : undefined,
       curriculumContext: {
         curriculumId: curriculum.id,
         curriculumName: curriculum.name,
-        classification: firstCurrCourse?.classification,
-        suggestedSemester: firstCurrCourse?.suggestedSemester,
+        classification,
+        suggestedSemester,
       },
     });
   }
