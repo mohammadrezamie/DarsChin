@@ -116,8 +116,28 @@ try{
   await journey.getByRole('button',{name:'پرونده‌ام را بررسی و تأیید کردم',exact:true}).click();
   await journey.getByRole('button',{name:'سوابق ثبت‌شده را بررسی کردم',exact:true}).click();
   await journey.getByRole('button',{name:'انتخاب درس‌ها و پیشنهادها',exact:true}).click();
-  await page.waitForURL(/tab=registration/);
-  await page.goto(base+'#/demo/student?tab=offerings',{waitUntil:'domcontentloaded'});
+  // A URL change alone is not evidence that the confirmed step has rendered.
+  const currentStep=journey.locator('button[aria-current="step"]');
+  await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]||'').get('tab')==='registration');
+  await page.locator('[data-student-section="registration"]').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('.dc-stepper button[aria-current="step"]')?.getAttribute('aria-label')==='مرحلهٔ ۴: انتخاب درس‌ها');
+  assert.equal(await currentStep.getAttribute('aria-label'),'مرحلهٔ ۴: انتخاب درس‌ها');
+  const readDemoPlan=()=>page.evaluate(()=>{
+    const fixture=JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')||'null');
+    if(fixture?.profile?.userId!=='demo-student')throw Error('Expected only the isolated student demo');
+    return {journeyStep:fixture.plan.journeyStep,selectedOfferingIds:fixture.plan.selectedOfferingIds,wishlistCourseIds:fixture.plan.wishlistCourseIds};
+  });
+  const confirmedPlan=await readDemoPlan();
+  assert.equal(confirmedPlan.journeyStep,4,'The course step must be confirmed before leaving it');
+  // Exercise the product's actual navigation; fragment-only goto can race the
+  // just-completed HashRouter transition on Chromium and Firefox.
+  const catalogueNav=mobile
+    ? page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}).getByRole('button',{name:'دروس',exact:true})
+    : page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'}).getByRole('button',{name:'گروه‌های ارائه‌شده',exact:true});
+  await catalogueNav.click();
+  await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]||'').get('tab')==='offerings');
+  await page.locator('[data-student-section="offerings"]').waitFor({state:'visible'});
+  assert.equal(await catalogueNav.getAttribute('aria-current'),'page');
   const offerings=page.locator('[data-student-offerings]');
   await offerings.locator('[data-offering-course]').first().waitFor({state:'visible',timeout:30000});
   const courseCount=await offerings.locator('[data-offering-course]').count();
@@ -134,9 +154,18 @@ try{
   assert.equal(await offerings.locator('[data-offering-course]').count(),0);
   await offerings.getByRole('button',{name:'پاک کردن فیلترهای ارائه',exact:true}).click();
   assert.equal(await offerings.locator('[data-offering-course]').count(),courseCount);
+  const categories=offerings.getByRole('combobox',{name:'نوع درس',exact:true});
+  await categories.selectOption('ALL');
+  assert.equal(await offerings.locator('[data-offering-course]').count(),courseCount);
   await fit('student course catalogue');
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-offerings.png'),fullPage:true,animations:'disabled'});
-  record('course catalogue: first-click collapse, restore, search/reset and RTL fit');
+  assert.deepEqual(await readDemoPlan(),confirmedPlan,'Navigation and catalogue filters must not modify the confirmed plan');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('[data-student-section="offerings"]').waitFor({state:'visible'});
+  await offerings.locator('[data-offering-course]').first().waitFor({state:'visible',timeout:30000});
+  assert.equal(await offerings.locator('[data-offering-course]').count(),courseCount);
+  assert.deepEqual(await readDemoPlan(),confirmedPlan,'Reloading the catalogue must preserve the confirmed plan');
+  record('course catalogue: confirmed onboarding, real navigation, first-click collapse, restore, search/reset, reload and RTL fit');
   await page.goto(base+'#/demo/admin',{waitUntil:'domcontentloaded'});await page.locator('[data-product-workspace="management"]').waitFor({state:'visible',timeout:30000});
   assert.equal(await page.locator('.pasho-companion,.pasho-orbit,[data-student-motion],.vc-cockpit').count(),0);await fit('management shell');
   await page.getByRole('button',{name:'جست‌وجوی سریع بخش‌های مدیریت',exact:true}).click();
@@ -148,5 +177,19 @@ try{
   for(const route of ['/login','/register','/forgot-password']){await page.goto(base+'#'+route,{waitUntil:'domcontentloaded'});await page.locator('[data-product-auth]').waitFor();await page.locator('form').first().waitFor();await fit(route);assert.equal(await page.locator('.pasho-companion,.pasho-orbit').count(),0);await page.screenshot({path:path.join(artifacts,'vahedchi-product-'+route.slice(1)+'.png'),animations:'disabled'});}
   await page.goto(base+'#/help',{waitUntil:'domcontentloaded'});await page.locator('h1').first().waitFor();assert.equal(await page.locator('.pasho-companion,.pasho-orbit').count(),0);
   assert.deepEqual(report.pageErrors,[]);assert.deepEqual(report.unexpectedApiRequests,[]);record('shared identity and static boundary across access/help routes');
-}catch(error){report.failure=error instanceof Error?error.message:String(error);if(page)await page.screenshot({path:path.join(artifacts,'vahedchi-product-failure.png')}).catch(()=>{});throw error;}
+ }catch(error){
+  report.failure=error instanceof Error?error.message:String(error);
+  if(page){
+    report.failureContext=await page.evaluate(()=>({
+      // Static synthetic preview only: record route and stable markers, never form values or student records.
+      hash:location.hash,
+      section:document.querySelector('[data-student-section]')?.getAttribute('data-student-section')||null,
+      step:document.querySelector('.dc-stepper button[aria-current="step"]')?.getAttribute('aria-label')||null,
+      catalogueMounted:Boolean(document.querySelector('[data-student-offerings]')),
+      visibleCourseCount:document.querySelectorAll('[data-offering-course]').length,
+    })).catch(()=>null);
+    await page.screenshot({path:path.join(artifacts,'vahedchi-product-failure.png')}).catch(()=>{});
+  }
+  throw error;
+}
 finally{await writeFile(path.join(artifacts,'vahedchi-product-report.json'),JSON.stringify(report,null,2)+'\n');await context?.close().catch(()=>{});await browser?.close().catch(()=>{});server?.kill('SIGTERM');await rm(output,{recursive:true,force:true});}
