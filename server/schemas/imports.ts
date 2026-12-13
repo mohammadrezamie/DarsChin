@@ -4,7 +4,9 @@ export const processImportSchema = z.object({
   // Extension sends a structured JSON object; manual CSV/TSV is a string.
   // Both must be accepted and validated before attempting reconciliation.
   payload: z.union([
-    z.string().trim().min(1).max(1_900_000),
+    // Trimming is only a blank-input check. A leading tab can be an
+    // empty course-code cell, not whitespace surrounding the document.
+    z.string().max(1_900_000).refine(raw => raw.trim().length > 0),
     z.array(z.unknown()).min(1).max(2000),
     z.record(z.string(), z.unknown()),
   ]),

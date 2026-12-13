@@ -99,3 +99,15 @@ event. No staged input or published course offering is rewritten.
 - Pending raw chunks are retained in the snapshot store until completion. A timed cleanup policy still needed design and implementation.
 
 This report complements [Architecture](ARCHITECTURE.md) and [Academic rules intake](ACADEMIC_RULES_INTAKE_FA.md). The broader academic-policy research was still tracked in a separate research PR.
+
+## Preserve delimited text at the authenticated API boundary
+
+Validate the raw text's size and reject a whitespace-only upload without
+trimming the submitted payload. In a headerless TSV, a leading tab is the
+first, empty course-code cell. Removing it changes the identity of the row
+and shifts the group, instructor and time into different columns. The
+first row remains a review record with its exact fields and no guessed code;
+quoted delimiters, line breaks and later rows still use the same parser.
+JSON imports continue to use their existing object/array contract. These
+imports only stage review data. They do not update a student plan, create
+official offerings, or submit anything to Me'yar.

@@ -135,6 +135,33 @@ describe('authenticated import preview can never publish offerings', () => {
     expect(db.courseOfferings).toEqual(beforeOfferings);
   });
 
+  it.each(['', '\uFEFF', '\r\n'])('keeps a blank code in the first staged TSV row with prefix %j', async prefix => {
+    const beforeOfferings = [...db.courseOfferings];
+    const title = 'عنوان مصنوعی بدون کد';
+    const payload = prefix + [
+      ['',title,'07','مدرس نمونه','شنبه','۰۸:۰۰ - ۱۰:۰۰','30',''].join('\t'),
+      [code,courseName,'08','مدرس نمونه','یکشنبه','۰۹:۰۰ - ۱۱:۰۰','35','12'].join('\t'),
+    ].join('\r\n');
+    const response = await request(app).post('/api/imports/process')
+      .set('Authorization', authHeader).send({ payload, termId, campusId });
+    if (response.status === 200) madeBatchIds.push(response.body.data.batch.id);
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      createdOfferingsCount: 0, requiresReview: true, summary: { total: 2, review: 1, matched: 1, invalid: 0 },
+    });
+    const batch = response.body.data.batch.id;
+    const review = await request(app).get('/api/imports/batches/' + batch).set('Authorization', authHeader);
+    expect(review.status).toBe(200);
+    expect(review.body.data.records.map((record: { rawData: unknown; status: string }) =>
+      [record.status, record.rawData])).toEqual([
+      ['NEEDS_REVIEW', expect.objectContaining({ courseCode: '', courseName: title, group: '07',
+        day: 'شنبه', startTime: '۰۸:۰۰', endTime: '۱۰:۰۰', capacity: 30 })],
+      ['MATCHED', expect.objectContaining({ courseCode: code, courseName, group: '08',
+        capacity: 35, availableCapacity: 12 })],
+    ]);
+    expect(db.courseOfferings).toEqual(beforeOfferings);
+  });
+
   it('stages ambiguous timetable cells for review instead of matching the first session', async () => {
     const before = [...db.courseOfferings];
     const payload = [
