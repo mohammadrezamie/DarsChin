@@ -115,7 +115,9 @@ official offerings, or submit anything to Me'yar.
 ## Recover an import whose response was lost
 
 The student dialog keeps its submitted upload and a random operation identifier
-for the current signed-in workspace. If a reply is unavailable or does not
+for the current signed-in workspace. The initial request captures the verified
+term and campus; any repeat uses those same values and cannot silently move an
+upload to the new term if the profile changed. If a reply is unavailable or does not
 match the operation, it offers a read-only check of the signed-in uploader's
 review queue. It never automatically submits the payload a second time. A
 failed or inconsistent read does not show success or permit resending. If a

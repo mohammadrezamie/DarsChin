@@ -18,7 +18,7 @@ import {
   FileSpreadsheet,
   Layers,
 } from 'lucide-react';
-import { ExtensionExportPayload } from '../types';
+import { ExtensionExportPayload, type StudentAcademicProfile } from '../types';
 import {useAuth} from '../context/AuthContext';
 import {isImportReview,type ImportObservation,type ImportReview} from '../domain/import-operation';
 import { apiRequest } from '../utils/api';
@@ -28,15 +28,17 @@ interface ImportOfferingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onImportSuccess: () => void;
+  academicScope: Pick<StudentAcademicProfile,"userId"|"campusId"|"currentTermId"> | null;
 }
 
 export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = props => {
   const {user}=useAuth();
-  return <ImportOfferingsSession key={user?.id??'guest'} {...props}/>;
+  const scope=props.academicScope?.userId===user?.id?props.academicScope:null;
+  return <ImportOfferingsSession key={user?.id??'guest'} {...props} academicScope={scope}/>;
 };
 
 type UploadAttempt={requestId:string;body:string;previouslyAbsent:boolean};
-const ImportOfferingsSession: React.FC<ImportOfferingsModalProps> = ({isOpen,onClose}) => {
+const ImportOfferingsSession: React.FC<ImportOfferingsModalProps> = ({isOpen,onClose,academicScope}) => {
   const [jsonText, setJsonText] = useState('');
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -179,9 +181,13 @@ const ImportOfferingsSession: React.FC<ImportOfferingsModalProps> = ({isOpen,onC
       try{payload=JSON.parse(jsonText.trim());}
       catch{payload=jsonText;/* Preserve empty edge columns in CSV/TSV. */}
     }
+    const termId=academicScope?.currentTermId,campusId=academicScope?.campusId;
+    if(!termId||!campusId){
+      setError('قبل از ارسال فایل، واحد دانشگاهی و نیمسال را در پروندهٔ تحصیلی مشخص کنید.');return;
+    }
     const requestId=globalThis.crypto?.randomUUID?.();
     if(!requestId){setError('برای ثبت قابل پیگیری، درس‌چین را روی اتصال امن باز کنید.');return;}
-    void submitAttempt({requestId,body:JSON.stringify({payload,requestId}),previouslyAbsent:false});
+    void submitAttempt({requestId,body:JSON.stringify({payload,requestId,termId,campusId}),previouslyAbsent:false});
   };
 
   async function verifyAttempt(){

@@ -1060,6 +1060,8 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   if (path === '/api/imports/process' && method === 'POST') {
     const requestId=data.requestId;
     if(requestId!==undefined&&!isImportOperationId(requestId))return fail('شناسهٔ بررسی معتبر نیست.');
+    if(requestId&&(data.termId!==s.profile.currentTermId||data.campusId!==s.profile.campusId))
+      return fail('نیمسال یا واحد این فایل با پروندهٔ آزمایشی یکسان نیست.');
     const batchId = requestId?'batch-review-'+requestId:id();
     if(requestId&&(s.importBatches||[]).some(row=>row.id===batchId))return fail('این بارگذاری قبلاً در صف بررسی ثبت شده است.');
     const review = processImportPayload(data.payload, batchId, semester.id, campus.id, currentCourses(s));

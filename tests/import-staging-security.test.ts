@@ -83,6 +83,40 @@ describe('authenticated import preview can never publish offerings', () => {
     expect(db.importRecords.some(record => record.batchId === response.body.data.batch.id)).toBe(true);
   });
 
+  it('requires an explicit term and campus for a recoverable student upload', async () => {
+    const student:import('../src/types').User={id:'synthetic-import-scope',
+      name:'Synthetic student',mobile:'09000000773',roles:['student'],createdAt:new Date().toISOString()};
+    const previousUsers=db.users,previousProfiles=db.studentProfiles;
+    const before=db.importBatches.length;
+    const studentToken='Bearer '+generateToken(student);
+    const requestId=randomUUID();
+    db.data.users=[...previousUsers,student];
+    db.data.studentProfiles=[...previousProfiles,{userId:student.id,universityId:db.campuses[0].universityId,
+      campusId,degreeLevelId:'synthetic-degree',majorId:'synthetic-major',entryYearId:'synthetic-year',
+      isTrackSelected:false,desiredTrackIds:[],currentTermId:termId,updatedAt:new Date().toISOString()}];
+    try{
+      const payload={records:[{courseCode:code,courseName,group:'75'}]};
+      const implicit=await request(app).post('/api/imports/process').set('Authorization',studentToken)
+        .send({payload,requestId});
+      if(implicit.status===200)madeBatchIds.push(implicit.body.data.batch.id);
+      expect(implicit.status).toBe(400);
+      expect(db.importBatches).toHaveLength(before);
+      const studentProfile=db.studentProfiles.find(p=>p.userId===student.id)!;
+      studentProfile.currentTermId=null;
+      const lostContext=await request(app).post('/api/imports/process').set('Authorization',studentToken)
+        .send({payload,requestId,termId,campusId});
+      if(lostContext.status===200)madeBatchIds.push(lostContext.body.data.batch.id);
+      expect(lostContext.status).toBe(403);
+      expect(db.importBatches).toHaveLength(before);
+      studentProfile.currentTermId=termId;
+      const pinned=await request(app).post('/api/imports/process').set('Authorization',studentToken)
+        .send({payload,requestId,termId,campusId});
+      if(pinned.status===200)madeBatchIds.push(pinned.body.data.batch.id);
+      expect(pinned.status).toBe(200);
+      expect(pinned.body.data.batch.termId).toBe(termId);
+    }finally{db.data.users=previousUsers;db.data.studentProfiles=previousProfiles;}
+  });
+
   it('looks up only the signed-in uploader operation and refuses a duplicated stage', async () => {
     const requestId = randomUUID();
     const before = [...db.courseOfferings];

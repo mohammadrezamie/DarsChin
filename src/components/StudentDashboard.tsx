@@ -1374,6 +1374,7 @@ export const StudentDashboard: React.FC = () => {
 
             <ImportOfferingsModal
         isOpen={isImportModalOpen}
+        academicScope={profile}
         onClose={() => setImportModalOpen(false)}
         onImportSuccess={fetchDashboardData}
       />

@@ -85,8 +85,9 @@ describe('isolated browser-only Educationalyar import preview', () => {
   it('can read a staged demo operation without replay or duplicate rows', async () => {
     const requestId='516c068b-68a5-4bdd-809d-04f8a3548954';
     const route='/api/imports/operations/'+requestId;
+    const {profile}=(await browserDemoRequest<{profile:{currentTermId:string;campusId:string}}>('/api/student/profile')).data!;
     const post=()=>browserDemoRequest<ImportReview&{requestId:string}>('/api/imports/process',{
-      method:'POST',body:JSON.stringify({payload:data,requestId}),
+      method:'POST',body:JSON.stringify({payload:data,requestId,termId:profile.currentTermId,campusId:profile.campusId}),
     });
     expect((await browserDemoRequest<ImportObservation>(route)).data).toEqual({requestId,outcome:'NOT_OBSERVED'});
     const created=await post();

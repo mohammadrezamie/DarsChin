@@ -126,10 +126,12 @@ try{
   data.entryYears.push(preflightYear);data.curricula.push(preflightChart);
   data.curriculumCourses.push({id:'browser-demand-preflight-assignment',curriculumId:preflightChart.id,courseId,
     classification:'MAJOR_REQUIRED',suggestedSemester:1,active:true});
+  const importAlternateTermId='browser-import-alternate-term';
   const ambiguousTermId='browser-demand-ambiguous-term';
   const unavailableDraftId='browser-demand-unavailable-term';
   const unavailableTitle='Synthetic demand term repair';
   const termTemplate=data.academicTerms.find(row=>row.id===termId);
+  data.academicTerms.push({...termTemplate,id:importAlternateTermId,name:'Synthetic later import term',isCurrent:false});
   data.academicTerms.unshift(
     {...termTemplate,id:ambiguousTermId,name:'Synthetic duplicate active term',isCurrent:false},
     {...termTemplate,id:ambiguousTermId,name:'Synthetic duplicate inactive term',isCurrent:false,active:false},
@@ -449,6 +451,49 @@ try{
     importPage.off('request',countRepeat);
     await importDialog.getByRole('button',{name:'بستن پنجره واردکردن فایل',exact:true}).click();
     pass('An unobserved upload can be submitted only explicitly with the captured payload and same operation identifier');
+
+    stage='a pending upload cannot move to another academic term';
+    await importPage.getByRole('button',{name:'دریافت دروس',exact:true}).click();
+    await importDialog.getByRole('button',{name:'بارگذاری فایل دیگر',exact:true}).click();
+    const scopedRaw='SCOPED-SYNTH,Scoped upload sample,74';
+    await importDialog.locator('textarea').fill(scopedRaw);
+    const scopeBefore=await fixture();
+    let captured;
+    await importPage.route(writeMatcher,async route=>{
+      captured=route.request().postDataJSON();
+      await route.abort('failed');
+    },{times:1});
+    await importDialog.getByRole('button',{name:'شروع اعتبارسنجی و تطبیق دروس',exact:true}).click();
+    const scopeVerify=importDialog.getByRole('button',{name:'بررسی صف تطبیق',exact:true});
+    await scopeVerify.click();await resend.waitFor();
+    assert.equal(captured.payload,scopedRaw);
+    assert.equal(captured.termId,termId);
+    assert.equal(captured.campusId,scope.campusId);
+    await api(other.token,studentProfile,200,'PUT',{currentTermId:importAlternateTermId});
+    try{
+      assert.equal((await api(other.token,studentProfile)).profile.currentTermId,importAlternateTermId);
+      assert.equal((await api(other.token,reviewReads+firstBody.requestId)).outcome,'STAGED',
+        'The owner can still inspect an earlier committed upload after changing terms');
+      const scopeResponse=importPage.waitForResponse(r=>r.request().method()==='POST'&&writeMatcher(new URL(r.url())));
+      await resend.click();
+      const refused=await scopeResponse;
+      assert.deepEqual(refused.request().postDataJSON(),captured);
+      assert.equal(refused.status(),403);
+      await importDialog.getByRole('alert').getByText(/واحد و نیمسال پرونده/).waitFor();
+      assert.equal(await resend.count(),0);
+      assert.equal((await api(other.token,reviewReads+captured.requestId)).outcome,'NOT_OBSERVED');
+      const scopeAfter=await fixture();
+      assert.deepEqual(scopeAfter.importBatches,scopeBefore.importBatches);
+      assert.deepEqual(scopeAfter.importRecords,scopeBefore.importRecords);
+      assert.deepEqual(scopeAfter.courseOfferings,scopeBefore.courseOfferings);
+      assert.deepEqual(scopeAfter.studentPlans,scopeBefore.studentPlans);
+    }finally{
+      await api(other.token,studentProfile,200,'PUT',{currentTermId:termId});
+    }
+    await importDialog.getByRole('button',{name:'انصراف از پیگیری و بازگشت به ورودی',exact:true}).click();
+    assert.equal(await importDialog.locator('textarea').inputValue(),scopedRaw);
+    await importDialog.getByRole('button',{name:'بستن پنجره واردکردن فایل',exact:true}).click();
+    pass('An old upload cannot enter a newly selected term; prior stored receipts and the unsubmitted text remain available');
   }
   stage='a failed profile read cannot appear to be first-time setup';
   const profileRead=first.page.waitForResponse(r=>new URL(r.url()).pathname===studentProfile&&r.request().method()==='GET');

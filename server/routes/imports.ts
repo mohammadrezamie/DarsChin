@@ -46,6 +46,9 @@ importsRouter.post('/process', authenticate, validate(processImportSchema), (req
     const userId = req.user!.id;
     const { payload, termId, campusId, requestId } = req.body;
 
+    if(requestId&&(!termId||!campusId)){
+      return res.status(400).json({success:false,error:'برای پیگیری، نیمسال و واحد این بارگذاری باید مشخص باشد.'});
+    }
     const studentProfile = db.studentProfiles.find((p) => p.userId === userId);
     const isCatalogEditor = isRootOwner(req.user) ||
       Boolean(req.user!.roles?.includes('admin') && req.user!.permissions?.includes('offering.manage'));
@@ -60,7 +63,7 @@ importsRouter.post('/process', authenticate, validate(processImportSchema), (req
       return res.status(400).json({ success: false, error: 'نیمسال یا واحد دانشگاهی معتبر برای این فایل مشخص نشده است.' });
     }
     if (!isCatalogEditor && (activeCampusId !== studentProfile?.campusId ||
-        (studentProfile?.currentTermId && activeTermId !== studentProfile.currentTermId))) {
+        ((requestId || studentProfile?.currentTermId) && activeTermId !== studentProfile?.currentTermId))) {
       return res.status(403).json({ success: false, error: 'ورود داده فقط برای واحد و نیمسال پرونده تحصیلی خودتان مجاز است.' });
     }
 
