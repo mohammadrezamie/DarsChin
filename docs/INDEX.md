@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Student navigation continuity:** [current section, focus and native motion](VAHEDCHI_STUDENT_NAVIGATION_FINISH.md).
+
 **Phase-one rebrand:** [technology inventory, quality profiles and exit criteria](VAHEDCHI_PHASE_ONE_TECHNOLOGY.md).
 
 **Interactive student week:** [day inspector and VACHI feedback](VAHEDCHI_INTERACTIVE_WEEK.md).

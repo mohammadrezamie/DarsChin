@@ -306,13 +306,33 @@ try{
   const student=page.locator('.vc-cockpit[data-workspace="student"]');
   await student.waitFor({state:'visible',timeout:30000});
   await fit(page,'brand student cockpit');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.evaluate(()=>{
+    const original=Element.prototype.animate;
+    window.__vcSectionAnimations=[];
+    if(typeof original==='function')Element.prototype.animate=function(...args){
+      if(this.classList.contains('vc-section-accent'))window.__vcSectionAnimations.push(this.closest('[data-student-section]')?.getAttribute('data-student-section'));
+      return Reflect.apply(original,this,args);
+    };
+  });
   await student.locator('[data-cockpit-action="schedule"]').click();
   await page.waitForFunction(()=>location.hash.includes('tab=schedule'));
   await student.locator('[data-cockpit-action="schedule"][aria-pressed="true"]').waitFor({state:'visible',timeout:15000});
   assert.equal(await student.locator('[data-cockpit-action="schedule"]').getAttribute('aria-pressed'),'true');
+  await page.locator('[data-student-section="schedule"]').waitFor({state:'visible'});
+  await page.locator('[data-student-section="schedule"] .vc-section-return').click();
+  assert.equal(await student.evaluate(el=>document.activeElement===el),true);
+  assert(new URL(page.url()).hash.includes('tab=schedule'),'Return to cockpit must not change the workspace.');
+  const motionSupported=await page.evaluate(()=>typeof Element.prototype.animate==='function'&&!matchMedia('(forced-colors: active)').matches);
+  if(motionSupported)await page.waitForFunction(()=>window.__vcSectionAnimations.includes('schedule'));
+  await page.emulateMedia({reducedMotion:'reduce'});
   await student.locator('[data-cockpit-action="passed"]').click();
   await page.waitForFunction(()=>location.hash.includes('tab=passed'));
   await student.locator('[data-cockpit-action="passed"][aria-pressed="true"]').waitFor({state:'visible',timeout:15000});
+  await page.locator('[data-student-section="passed"]').waitFor({state:'visible'});
+  assert.equal(await page.evaluate(()=>window.__vcSectionAnimations.includes('passed')),false);
+  if(mobile)assert.equal(await page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}).getByRole('button',{name:'بخش‌های بیشتر میز کار'}).getAttribute('aria-current'),'page');
+  record('student section orientation, focus return and reduced-motion-safe native animation');
   await page.screenshot({path:path.join(artifacts,'vahedchi-student-cockpit.png'),animations:'disabled'});
   record('student cockpit uses existing workspace navigation');
   await page.goto(origin+'/#/demo/admin',{waitUntil:'domcontentloaded'});
@@ -322,6 +342,7 @@ try{
   assert.equal(await page.locator('.pasho-companion,.pasho-preview').count(),0,'Management must not reserve a mascot rail.');
   assert.equal(await admin.locator('[data-student-motion],.vc-cockpit-orbit').count(),0);
   assert.equal(await admin.getAttribute('data-design-audience'),'professional');
+  assert.equal(await page.locator('[data-student-section],.vc-section-accent').count(),0);
   record('professional admin layout excludes mascot and student pointer motion');
   await admin.locator('[data-cockpit-action="demand"]').click();
   await page.waitForFunction(()=>location.hash.includes('tab=demand'));

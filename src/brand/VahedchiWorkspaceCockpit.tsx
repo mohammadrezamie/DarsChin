@@ -15,7 +15,7 @@ function CockpitTitle({kicker,title,description,professional=false}:{kicker:stri
   return <div className="vc-cockpit-top"><div className="vc-cockpit-symbol"><VahedchiMark/></div><div className="vc-cockpit-title"><p>{kicker}</p><h2>{title}</h2><span>{description}</span></div>{!professional&&<div className="vc-cockpit-orbit" aria-hidden="true"><i/><i/><i/></div>}</div>;
 }
 export function VahedchiStudentCockpit({ready,selected,conflicts,unitLimit,active,demandAccessible,onSelect}:{ready:boolean;selected:number;conflicts:number;unitLimit:number|null|undefined;active:StudentWorkspaceId;demandAccessible:boolean;onSelect:(id:StudentWorkspaceId)=>void}){
-  return <section className="vc-cockpit" aria-label="پیشخوان دانشجویی واحدچی" data-workspace="student">
+  return <section className="vc-cockpit" id="vc-student-cockpit" tabIndex={-1} aria-label="پیشخوان دانشجویی واحدچی" data-workspace="student">
     <CockpitTitle kicker="واحدچی · میز کار نمونه" title="ترم من، مسیر من" description="از سوابق تا برنامه هفتگی و صف ثبت"/>
     <div className="vc-cockpit-metrics"><Metric label="گروه‌های منتخب" value={ready?selected:null}/><Metric label="تداخل‌های زمانی شناسایی‌شده" value={ready?conflicts:null}/><Metric label="سقف واحد گزارش‌شده" value={ready?unitLimit:null}/></div>
     <p className="vc-cockpit-note">{ready&&conflicts>0?<AlertTriangle size={17} aria-hidden="true"/>:<ShieldCheck size={17} aria-hidden="true"/>}<span>{!ready?'دریافت اطلاعات برنامه هنوز کامل نشده است.':conflicts>0?'برنامه را پیش از ثبت دستی از نظر تداخل بررسی کن.':'این آمار نمونه است و تأیید مجاز بودن انتخاب واحد نیست.'}</span></p>

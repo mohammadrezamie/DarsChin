@@ -1,5 +1,6 @@
 import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import { VahedchiStudentCockpit } from '../brand/VahedchiWorkspaceCockpit';
+import { VahedchiStudentSectionBar } from '../brand/VahedchiStudentSectionBar';
 import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
 import { matchesStudentEvaluationScope, readStudentEvaluationRows, readStudentPlanTerm, type StudentEvaluationScope } from '../domain/student-evaluation-context';
 import {workspaceTone} from '../domain/workspace-tone';
@@ -1220,6 +1221,7 @@ export const StudentDashboard: React.FC = () => {
 
       {/* Tab Content */}
       <section ref={workspaceRef} tabIndex={-1} className="min-h-[240px] min-w-0 scroll-mt-6 focus:outline-none sm:min-h-[400px] md:scroll-mt-36" aria-label={studentTabs.find(tab => tab.id === activeTab)?.label}>
+        {vahedchiLandingPreview&&isBrowserDemo&&<VahedchiStudentSectionBar active={activeTab} label={studentTabs.find(tab=>tab.id===activeTab)?.label??'میز کار دانشجو'} onReturn={()=>{const target=document.getElementById('vc-student-cockpit');target?.scrollIntoView({block:'start',behavior:'instant'});target?.focus({preventScroll:true});}}/>}
         <div className="mb-4"><ContextualHelp key={activeTab} audience="student" content={studentSectionHelp[activeTab]} /></div>
         {journeyReady && activeTab === 'offerings' && (journeyStep === 0 || journeyStep === 2) ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center dark:border-emerald-950 dark:bg-emerald-950/30">

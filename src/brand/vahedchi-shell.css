@@ -75,3 +75,20 @@
 .vc-app-shell .darschin-admin .vc-admin-search-summary{margin-block:-.6rem 0;padding-inline:.35rem}
 .vc-app-shell .darschin-admin .vc-admin-recent button{border-color:var(--darschin-stroke);color:var(--dc-ink);box-shadow:none;transform:none}
 .vc-app-shell .darschin-admin .vc-admin-recent button svg{flex-shrink:0;color:var(--darschin-muted)}
+
+/* Student-only navigation continuity; no transformed workspace container or
+   animated hit targets. Management remains completely outside this scope. */
+.vc-app-shell #vc-student-cockpit{scroll-margin-block-start:5rem;outline-offset:4px}
+.vc-student-sectionbar{container-type:inline-size;display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;min-width:0;margin-block-end:1rem;padding:.7rem;border:1px solid var(--darschin-stroke);border-radius:16px;background:var(--dc-paper);color:var(--dc-ink)}
+.vc-section-symbol{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:12px;background:var(--darschin-subtle);color:var(--darschin-brand)}
+.vc-section-heading{min-width:0;flex:1 1 155px;position:relative;padding-block-end:.35rem}
+.vc-section-kicker{display:block;color:var(--darschin-muted);font-size:.68rem;line-height:1.75}
+.vc-section-heading h2{margin:.15rem 0;font-size:clamp(.95rem,2vw,1.15rem);line-height:1.65;font-weight:850;overflow-wrap:anywhere}
+.vc-section-heading p{margin:0;color:var(--darschin-muted);font-size:.73rem;line-height:1.75}
+.vc-section-accent{position:absolute;inset-inline-start:0;bottom:0;width:42px;height:2px;border-radius:2px;background:var(--darschin-brand);transform-origin:right center;pointer-events:none}
+.vc-section-return{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:44px;padding:.3rem .6rem;border:1px solid var(--darschin-stroke);border-radius:10px;font-size:.73rem;font-weight:750;color:var(--darschin-brand);background:var(--dc-paper);cursor:pointer}
+.vc-section-return:hover{background:var(--darschin-subtle)}.vc-section-return:focus-visible{outline:2px solid var(--darschin-brand);outline-offset:2px}
+.vc-dock-current{font-size:.66rem;overflow-wrap:anywhere}
+@media(max-width:480px){.vc-student-sectionbar{gap:.4rem;padding:.55rem}.vc-section-return{margin-inline-start:auto}.vc-section-symbol{flex-basis:34px;height:34px}.vc-section-symbol svg{width:18px;height:18px}}
+@media(forced-colors:active){.vc-section-accent{background:Highlight}}
+@media print{.vc-student-sectionbar{display:none!important}}
