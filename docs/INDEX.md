@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**VACHI interactive camera studio:** [three real camera framings](VACHI_CAMERA_STUDIO.md).
+
 **Portrait studio and camera finish:** [VAHEDCHI shared studio lighting](VAHEDCHI_PORTRAIT_STUDIO.md).
 
 **Reference character finish and live timetable:** [VAHEDCHI portrait and synchronization](VAHEDCHI_REFERENCE_FINISH.md).

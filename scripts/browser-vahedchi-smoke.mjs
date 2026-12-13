@@ -183,6 +183,17 @@ try{
     assert(!rotated.equals(await canvas.screenshot({animations:'disabled'})),'Desktop drag did not orbit.');
   }
   record('pause freezes actual canvas; orbit controls render another view');
+  await character.getByRole('button',{name:'نمای کامل',exact:true}).click();
+  const fullView=await canvas.screenshot({animations:'disabled'});
+  for(const [label,preset] of [['نمای نزدیک','portrait'],['نمای بالا','elevated']]){
+    const control=character.getByRole('button',{name:label,exact:true});await control.click();
+    assert.equal(await control.getAttribute('aria-pressed'),'true');
+    assert.equal(await character.locator('.pasho-model').getAttribute('data-view'),preset);
+    assert(!fullView.equals(await canvas.screenshot({animations:'disabled'})),'Camera preset must change actual rendered pixels while paused.');
+  }
+  await character.getByRole('button',{name:'نمای کامل',exact:true}).click();
+  assert(fullView.equals(await canvas.screenshot({animations:'disabled'})),'Full view must restore the same paused frame.');
+  record('three real camera views and deterministic paused reset');
   await character.getByRole('button',{name:'پنهان کردن شخصیت',exact:true}).click();
   assert.equal(await character.locator('canvas').count(),0);
   await character.getByRole('button',{name:'نمایش شخصیت',exact:true}).click();
@@ -219,6 +230,13 @@ try{
     const beforeCpu=await cpuCanvas.screenshot({animations:'disabled'});
     await cpu.getByRole('button',{name:'چرخاندن مدل واچی به راست',exact:true}).click();
     assert(!beforeCpu.equals(await cpuCanvas.screenshot({animations:'disabled'})),'Software orbit must change the actual frame.');
+    await cpu.getByRole('button',{name:'توقف حرکت',exact:true}).click();
+    await cpu.getByRole('button',{name:'نمای کامل',exact:true}).click();
+    const fullCpu=await cpuCanvas.screenshot({animations:'disabled'});
+    await cpu.getByRole('button',{name:'نمای نزدیک',exact:true}).click();
+    assert(!fullCpu.equals(await cpuCanvas.screenshot({animations:'disabled'})),'CPU close-up must change actual pixels.');
+    await cpu.getByRole('button',{name:'نمای کامل',exact:true}).click();
+    assert(fullCpu.equals(await cpuCanvas.screenshot({animations:'disabled'})),'CPU reset must restore the same paused frame.');
     record('forced WebGL unavailability uses actual CPU renderer');
     record('software depth frame has bounded dimensions, tonal detail and responsive orbit');
   }

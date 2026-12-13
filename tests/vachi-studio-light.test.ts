@@ -41,6 +41,6 @@ describe('VACHI reference studio lighting and camera',()=>{
   it('connects the same camera and light semantics to both render paths',()=>{
     const gpu=readFileSync('src/brand/pasho-renderer.ts','utf8'),cpu=readFileSync('src/brand/pasho-software-renderer.ts','utf8');
     for(const token of ['uCameraPitch','uStudio','uEmission','vachiStageEmission(part.name,stage)'])expect(gpu).toContain(token);
-    for(const token of ['vachiCameraPoint([rx,ry,rz],yaw,stage)','vachiStageEmission(p.name,stage)','stage,emission'])expect(cpu).toContain(token);
+    for(const token of ['vachiCameraPoint([rx,ry,rz],yaw,stage,preset)','vachiStageEmission(p.name,stage)','stage,emission'])expect(cpu).toContain(token);
   });
 });
