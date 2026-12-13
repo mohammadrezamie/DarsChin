@@ -6,7 +6,7 @@
 
 | PR | Scope | Current treatment |
 |---|---|---|
-| #514 | Repository governance, licensed learning library, agent study gate | Rebased on current main; exact-head CI and review required |
+| #514 | Repository governance, licensed learning library, agent study gate | Current merge candidate includes main; exact-head CI and review required |
 | #506 | VAHEDCHI full-site redesign | Main product-design candidate; owner visual approval and exact-head QA remain open |
 | #503 | Owner design autonomy documentation | Unique autonomy charter, DEVELOPMENT, MASTER_PROMPT and historical landing supersession are included in #514; close after exact-head gates pass |
 | #482 | Next-generation university companion and multiple product capabilities | Preserve unique domain features; reconcile shared UI paths with #506 before integration |
@@ -31,7 +31,7 @@
 | #162 | Historical v1 integration candidate | Stale release candidate; reconcile unique changes before closure |
 | #149 | Parallel quality-gate contract | Review whether current workflows supersede or still need unique test coverage |
 | #161 | Stable release roadmap documentation | Reconcile with current release issue #150 |
-| #137 | TakinTech-derived skill toolkit | Skills and tests are being incorporated into #514; close only after #514 gates pass |
+| #137 | TakinTech-derived skill toolkit | All seven skills and the toolkit test are included in #514; close after its exact-head gates pass |
 
 ## Dependency updates
 
@@ -43,10 +43,6 @@
 
 ## Canonical issue map
 
-| Repository governance | #520 |
-|---|---|
-| Agent-study and exact-SHA branch protection | #520 |
-
 | Area | Issues |
 |---|---|
 | Brand and full-site design | #505, #481, #423, #294, #142, #31, #26 |
@@ -56,6 +52,7 @@
 | Authentication, security and API readiness | #484, #155, #40, #33, #16, #4, #2 |
 | Stable release and pilot acceptance | #150, #151, #156, #158, #159, #160, #11 |
 | Preview hosting and operational constraints | #24, #23 |
+| Repository governance and mandatory agent study | #520 |
 
 ## Closed overlapping navigation candidates
 
