@@ -65,6 +65,7 @@ async function startServer() {
 
   // Health check route with diagnostics
   app.get('/api/health', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const memoryUsage = process.memoryUsage();
     res.json({ 
       status: 'ok', 
@@ -159,6 +160,7 @@ app.use('/api/admin-management', adminManagementRouter);
 
   // Handle 404 for API routes explicitly to avoid Vite serving index.html
   app.use('/api', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.status(404).json({ success: false, error: 'مسیر مورد نظر یافت نشد' });
   });
 

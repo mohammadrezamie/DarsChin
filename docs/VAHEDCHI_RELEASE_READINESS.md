@@ -44,3 +44,15 @@ Populate each status only after independent evidence review, using canonical UTC
 No main merge, server action, domain purchase, automatic deployment, license change, or release tag.
 
 Verification update: exact workspace candidate 8f0b1da9984e01026a9682d951b3e25dbeb0c3a9 passed quality, authentication and multi-user gates. Browser preview run 49040671702 passed Firefox desktop and WebKit mobile; Chromium desktop and mobile failed an immediate assertion of admin demand shortcut aria-pressed after the hash changed (jobs 150846045199 and 150846045046). Likely async render timing, not yet proven. The urgent gate correction retains the hash and pressed assertions, waits for committed selected controls, and adds a real admin demand heading check. The new exact head must pass; no failure waived or production readiness inferred.
+
+## Public-origin qualification — December 13, 2026
+
+Port the useful operator diagnostic concept from #482 without importing its older UI or preview architecture. Run only on an explicitly authorized HTTPS origin, with the expected full deployed SHA, CAPTCHA mode and registration OTP policy:
+
+```bash
+node scripts/check-public-release.mjs --origin https://APPROVED-HOST --sha "$SHA" --mode local --registration-otp required
+````
+
+This default checks health fingerprint, actual JSON 404 and public challenge configuration without issuing a challenge or sending credentials. It rejects redirects, wrong MIME, missing no-store, oversized/invalid JSON, wrong SHA, unexpected config fields, test provider keys and incorrect OTP policy. On an authorized isolated staging origin, append `--issue-local-challenge` to request exactly one normal expiring login challenge; that GET does persist a challenge and count toward rate limits. It never submits an answer, logs in, sends an SMS or emits a challenge, key or response body. Turnstile mode checks configuration only. No fallback to a different mode. An owner-only installation may intentionally deny the fallback probe; this is a multiuser pilot public-origin diagnostic, not authorization to change access mode. No live call is made by CI. The tool does not qualify human verification, OTP/SMS delivery, proxy rate limiting, staging data durability, or a production launch. Keep those separate release evidence records pending until independently confirmed.
+
+Health and API fallback now explicitly return no-store. Nine synthetic regression cases cover the diagnostic and its failure boundaries, including the optional challenge and policy mismatch. Graphify 13280a3a matches current main; rank_files identified deploy-target gate, server challenge route and existing tests; exact candidate source and prior #482 diagnostic inspected. No dependency, data migration, authorization change, deployment, or real provider call. New exact-head checks required.
