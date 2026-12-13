@@ -327,7 +327,7 @@ otpRouter.post('/verify', (req, res) => {
             success: true,
             data: {
                 token,
-                user: { id: user.id, mobile: user.mobile, name: user.name, roles: user.roles, permissions: user.permissions, demandScopes: user.roles.includes('admin')?(user.demandScopes||[]):[] }
+                user: { id: user.id, mobile: user.mobile, name: user.name, roles: user.roles, mustChangePassword:!!user.mustChangePassword, permissions: user.permissions, demandScopes: user.roles.includes('admin')?(user.demandScopes||[]):[] }
             }
         });
     }

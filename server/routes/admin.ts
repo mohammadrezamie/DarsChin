@@ -183,7 +183,7 @@ adminRouter.put('/users/:id/role', authenticate, requireSuperAdmin, validate(upd
     if (u.id === 'usr-super' || u.roles?.includes('super-admin')) {
       return res.status(403).json({ success: false, error: 'تغییر نقش مدیر ارشد اصلی سامانه امکان‌پذیر نیست.' });
     }
-    if(u.staffAccessRequest)return res.status(409).json({success:false,error:'نقش حساب غیردانشجویی از مسیر بررسی دسترسی تعیین می‌شود.'});
+    if(u.staffAccessRequest||u.staffTitle)return res.status(409).json({success:false,error:'نقش حساب غیردانشجویی از مسیر بررسی دسترسی تعیین می‌شود.'});
     u.roles = role === 'admin' ? ['admin', 'student'] : ['student'];
     if (role === 'student') {
       // A demoted student must never retain administrative data grants.

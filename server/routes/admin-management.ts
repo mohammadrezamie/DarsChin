@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { db } from '../db/database';
 import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import bcrypt from 'bcryptjs';
-import { randomUUID } from 'node:crypto';
+import { randomUUID,randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { User, UserRole } from '../../src/types';
 import {staffAccessBlocked} from '../auth/staff-access';
@@ -155,6 +155,30 @@ adminManagementRouter.put('/:id/demand-scopes', authenticate, requireSuperAdmin,
   return res.json({ success: true, data: { id: target.id, demandScopes: target.demandScopes } });
 });
 
+
+// Owner-issued dedicated account; no public staff registration or plaintext stored password.
+const provisionSchema=z.object({
+ name:managerNameSchema,mobile:mobileSchema,
+ title:z.enum(['department-head','faculty','education','representative','other']),
+ access:z.enum(['panel','demand']),
+ scope:z.object({campusId:z.string().min(1).max(120),degreeLevelId:z.string().min(1).max(120),majorId:z.string().min(1).max(120)}).strict().optional()
+}).strict();
+adminManagementRouter.post('/provision-staff',authenticate,requireSuperAdmin,(req:any,res)=>{
+ res.setHeader('Cache-Control','private, no-store');
+ const parsed=provisionSchema.safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({success:false,error:'اطلاعات حساب معتبر نیست.'});
+ const {name,mobile,title,access,scope}=parsed.data;
+ if(mobileInUse(mobile))return res.status(409).json({success:false,error:'این شماره قبلاً ثبت شده است.'});
+ if(access==='demand'&&(!scope||!db.campuses.some(c=>c.id===scope.campusId&&c.active)||!db.degreeLevels.some(d=>d.id===scope.degreeLevelId&&d.active)||!db.majors.some(m=>m.id===scope.majorId&&m.degreeLevelId===scope.degreeLevelId&&m.active)))return res.status(400).json({success:false,error:'محدوده دسترسی معتبر نیست.'});
+ if(access==='panel'&&scope)return res.status(400).json({success:false,error:'محدوده با نوع دسترسی سازگار نیست.'});
+ const temporaryPassword=randomBytes(18).toString('base64url');
+ const user:User={id:'usr-'+randomUUID(),name,mobile,staffTitle:title,roles:['admin'],permissions:[access==='panel'?'admin.panel.access':'demand.manage'],demandScopes:scope?[scope]:[],password:bcrypt.hashSync(temporaryPassword,10),mustChangePassword:true,createdBy:req.user.id,createdAt:new Date().toISOString()};
+ const count=db.auditLogs.length;
+ db.users.push(user);db.auditLogs.push({id:'log-'+randomUUID(),adminId:req.user.id,action:'STAFF_PROVISIONED',entityType:'USER',entityId:user.id,details:JSON.stringify({access,title}),createdAt:new Date().toISOString()});
+ try{db.save();}catch{db.data.users=db.users.filter(u=>u.id!==user.id);db.auditLogs.splice(count);return res.status(503).json({success:false,error:'حساب ذخیره نشد.'});}
+ return res.status(201).json({success:true,data:{id:user.id,mobile:user.mobile,temporaryPassword}});
+});
+
 // Create new admin
 adminManagementRouter.post('/', authenticate, requireSuperAdmin, (req: any, res) => {
   if (Array.isArray(req.body?.roles) && req.body.roles.includes('super-admin')) {
@@ -225,7 +249,7 @@ adminManagementRouter.put('/:id', authenticate, requireSuperAdmin, (req: any, re
     return res.status(400).json({ success: false, error: 'داده‌های ویرایش مدیر معتبر نیست.' });
   }
   const { name, mobile, permissions, roles, password } = parsed.data;
-  if(target.staffAccessRequest&&(roles!==undefined||mobile!==undefined||password!==undefined))return res.status(400).json({success:false,error:'تغییر هویت یا نقش حساب تأییدشده از این مسیر مجاز نیست.'});
+  if((target.staffAccessRequest||target.staffTitle)&&(roles!==undefined||mobile!==undefined||password!==undefined))return res.status(400).json({success:false,error:'تغییر هویت یا نقش حساب تأییدشده از این مسیر مجاز نیست.'});
   // Refuse a mobile collision *before* mutating any user attribute.
   if (mobile !== undefined && mobileInUse(mobile, target.id)) {
     return res.status(409).json({ success: false, error: 'این شماره موبایل متعلق به حساب دیگری است.' });

@@ -33,7 +33,7 @@ export function generateToken(user: Partial<User>): string {
   );
 }
 
-export function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+function authenticateInternal(req: AuthenticatedRequest, res: Response, next: NextFunction,allowSetup=false) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, error: 'احراز هویت انجام نشده است.' });
@@ -64,6 +64,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
 
     
 
+    if(user.mustChangePassword&&!allowSetup)return res.status(403).json({success:false,error:'ابتدا رمز عبور موقت را تغییر دهید.',code:'PASSWORD_SETUP_REQUIRED'});
     req.user = user;
     next();
   } catch (err) {
@@ -142,3 +143,7 @@ export function requireStudent(req:AuthenticatedRequest,res:Response,next:NextFu
   if(!req.user?.roles?.includes('student')&&!isRootOwner(req.user))return res.status(403).json({success:false,error:'این بخش فقط برای حساب دانشجویی است.'});
   next();
 }
+
+export function authenticate(req:AuthenticatedRequest,res:Response,next:NextFunction){return authenticateInternal(req,res,next);}
+/** Only explicit authentication self-service routes may accept a setup-only session. */
+export function authenticatePasswordSetup(req:AuthenticatedRequest,res:Response,next:NextFunction){return authenticateInternal(req,res,next,true);}

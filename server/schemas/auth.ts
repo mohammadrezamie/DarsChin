@@ -10,7 +10,7 @@ const iranianMobileSchema = z
   .pipe(z.string().regex(/^09\d{9}$/, 'فرمت صحیح: 09123456789'));
 
 export const registerSchema = z.object({
-  accountKind: z.enum(['student','department-head','faculty','education','representative','other']).default('student'),
+  accountKind: z.literal('student').default('student'),
   mobile: iranianMobileSchema,
   password: z.string().min(6, 'رمز عبور باید حداقل ۶ کاراکتر باشد'),
   name: z.string().min(2, 'لطفاً نام و نام خانوادگی خود را وارد کنید'),

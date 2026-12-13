@@ -24,6 +24,8 @@ export interface User {
   recoveryKey?: string;
   roles: UserRole[];
   staffAccessRequest?: StaffAccessRequest;
+  mustChangePassword?: boolean;
+  staffTitle?: StaffRequestKind;
   permissions?: string[];
   /** Department-level access: the admin.panel.access permission alone grants no survey PII access. */
   demandScopes?: DemandManagerScope[];

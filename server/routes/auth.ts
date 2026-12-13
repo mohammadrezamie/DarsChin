@@ -6,7 +6,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { requireGuestChallenge } from '../security/turnstile';
 import bcrypt from 'bcryptjs';
 import { db } from '../db/database';
-import { generateToken, AuthenticatedRequest, authenticate } from '../middleware/auth';
+import { generateToken, AuthenticatedRequest, authenticate, authenticatePasswordSetup } from '../middleware/auth';
 import { User, UserRole } from '../../src/types';
 import { canRecoverPasswordWithChallenge, completePasswordRecovery } from '../auth/password-recovery';
 import { smsReadiness } from '../sms/service';
@@ -21,7 +21,7 @@ export const authRouter = Router();
 // metadata. Authorization itself continues to use persisted server state.
 function sessionIdentity(user:User){
   return {
-    id:user.id,mobile:user.mobile,name:user.name,roles:user.roles,
+    id:user.id,mobile:user.mobile,name:user.name,roles:user.roles,mustChangePassword:!!user.mustChangePassword,
     permissions:user.permissions||[],
     demandScopes:user.roles.includes('admin')?(user.demandScopes||[]).map(scope=>({
       campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId,
@@ -312,7 +312,7 @@ authRouter.post('/login', requireGuestChallenge('login'), validate(loginSchema),
 // ----------------------------------------------------------------------------
 // 3. CHANGE PASSWORD (Authenticated)
 // ----------------------------------------------------------------------------
-authRouter.post('/change-password', authenticate, validate(changePasswordSchema), (req: AuthenticatedRequest, res) => {
+authRouter.post('/change-password', authenticatePasswordSetup, validate(changePasswordSchema), (req: AuthenticatedRequest, res) => {
   const userId = req.user?.id;
   const { currentPassword, newPassword } = req.body;
 
@@ -338,12 +338,15 @@ authRouter.post('/change-password', authenticate, validate(changePasswordSchema)
     return res.status(400).json({ success: false, error: 'رمز عبور فعلی نادرست است.' });
   }
 
+  if(user.mustChangePassword&&(newPassword.trim().length<10||bcrypt.compareSync(newPassword.trim(),user.password)))return res.status(400).json({success:false,error:'رمز جدید باید متفاوت و حداقل ۱۰ کاراکتر باشد.'});
   // Invalidate every older JWT, including leaked tokens from other devices.
   // The current browser receives a newly signed JWT after persistence.
   const previousPassword = user.password;
+  const previousMustChange=user.mustChangePassword;
   const previousSessionVersion = user.sessionVersion;
   const auditCount = db.auditLogs.length;
   user.password = bcrypt.hashSync(newPassword.trim(), 10);
+  user.mustChangePassword=false;
   user.sessionVersion = (user.sessionVersion ?? 0) + 1;
 
   db.auditLogs.push({
@@ -360,6 +363,7 @@ authRouter.post('/change-password', authenticate, validate(changePasswordSchema)
     db.save();
   } catch {
     user.password = previousPassword;
+    user.mustChangePassword=previousMustChange;
     user.sessionVersion = previousSessionVersion;
     db.auditLogs.splice(auditCount);
     return res.status(500).json({ success: false, error: 'تغییر رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.' });
@@ -368,7 +372,7 @@ authRouter.post('/change-password', authenticate, validate(changePasswordSchema)
   res.json({
     success: true,
     message: 'رمز عبور با موفقیت تغییر یافت. نشست‌های قبلی بسته شدند.',
-    data: { token: generateToken(user) },
+    data: { token: generateToken(user), user:sessionIdentity(user) },
   });
 });
 
@@ -440,7 +444,7 @@ authRouter.post('/recover-password', validate(otpPasswordRecoverySchema), (req, 
 // ----------------------------------------------------------------------------
 // 6. GET CURRENT USER (/api/auth/me)
 // ----------------------------------------------------------------------------
-authRouter.get('/me', authenticate, (req: AuthenticatedRequest, res) => {
+authRouter.get('/me', authenticatePasswordSetup, (req: AuthenticatedRequest, res) => {
   const user = db.users.find((u) => u.id === req.user?.id);
   if (!user) {
     return res.status(404).json({ success: false, error: 'کاربر یافت نشد.' });
@@ -455,7 +459,7 @@ authRouter.get('/me', authenticate, (req: AuthenticatedRequest, res) => {
 // ----------------------------------------------------------------------------
 // 7. LOGOUT (/api/auth/logout)
 // ----------------------------------------------------------------------------
-authRouter.post('/logout', authenticate, (req: AuthenticatedRequest, res) => {
+authRouter.post('/logout', authenticatePasswordSetup, (req: AuthenticatedRequest, res) => {
   const user = db.users.find(row => row.id === req.user?.id);
   if (!user) return res.status(401).json({ success: false, error: 'نشست معتبر نیست.' });
   // Stateless JWTs have no individual server-side revocation list. Until a
