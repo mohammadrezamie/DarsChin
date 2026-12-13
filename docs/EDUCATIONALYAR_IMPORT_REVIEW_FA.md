@@ -136,3 +136,7 @@ review data, not filesystem durability, publication, enrollment, or a Me'yar
 integration. Closing the dialog retains current tracking in the same workspace;
 page reload does not. Abandoning tracking never deletes a previously staged
 batch.
+
+## Offering identity and mapping-review persistence
+
+An offering referenced by a current or historical saved student plan (selected group or priority list) cannot be hard-deleted or silently reassigned to another term, campus, course or group code. Timetable/instructor correction and explicit deactivation remain available; the student's stored choices are not silently rewritten. Create a new offering when its identity changes. All three live offering mutations and mapping-review decisions now share the visible-replacement persistence contract: roll back only before file replacement, retain visible changes after an uncertain directory flush, return a sanitized 503 and require a fresh read before retrying. Mapping review and its audit event are one synchronous mutation; it never publishes an offering. Manual offering create has no operation ID and is not safe to blindly replay after an uncertain response. Coercive boolean/null numeric and invalid flag inputs are rejected. The isolated browser demo's historical plan-cleanup behavior is unchanged and is not evidence of this live server guard. Six synthetic regressions; no live data or production operation. No new role or academic rule.
