@@ -46,7 +46,7 @@ describe('persistent revocable sessions and approved SMS',()=>{
    vi.spyOn(db,'save').mockImplementation(()=>{});
    const key='synthetic-provider-key';
    try{
-    const sealed=sealSmsKey(key);expect(sealed).not.toContain(key);expect(openSmsKey(sealed)).toBe(key);expect(openSmsKey(sealed+'x')).not.toBe(key);
+    const sealed=sealSmsKey(key);expect(sealed).not.toContain(key);expect(openSmsKey(sealed)).toBe(key);const pieces=sealed.split('.');pieces[2]=(pieces[2][0]==='A'?'B':'A')+pieces[2].slice(1);expect(openSmsKey(pieces.join('.'))).toBe('');
     const config={mode:'niazpardaz',senderLine:'5000249',otpTemplate:'کد ورود: {code}',otpApproved:true,announcementTemplate:'اطلاعیه آزمایشی دانشگاه',announcementApproved:true,inviteTemplate:'نام کاربری {mobile} رمز موقت {password}',inviteApproved:true,apiKey:key};
     const endpoint='/api/sms-center/settings',auth='Bearer '+generateToken(root);
     expect((await request(app).put(endpoint).set('Authorization','Bearer '+generateToken(delegate)).send(config)).status).toBe(403);

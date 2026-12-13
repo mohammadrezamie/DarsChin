@@ -14,7 +14,7 @@ export const SNAPSHOT_INVENTORY = {
   demandMultiCohortDrafts:'optional-array',demandResponses:'private-array',importBatches:'private-array',
   importRecords:'private-array',academicSettings:'object',supportTickets:'private-array',
   supportMessages:'private-array',bugReports:'private-array',auditLogs:'private-array',errorLogs:'private-array',
-  otpChallenges:'private-array',captchaChallenges:'private-array',smsSettings:'optional-object',smsHistory:'optional-array',
+  otpChallenges:'private-array',captchaChallenges:'private-array',smsSettings:'optional-object',smsHistory:'optional-array',refreshSessions:'optional-array',
 } as const satisfies Record<keyof DatabaseSchema,string>;
 
 type Row=Record<string,unknown>;
