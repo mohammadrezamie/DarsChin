@@ -49,6 +49,7 @@ export const Login: React.FC = () => {
       const result = await login(mobile, password, captchaToken);
       if (result.success) {
         // Route by the authenticated user's role; never treat a result object as a boolean.
+        if(result.user?.mustChangePassword){navigate('/first-login',{replace:true});return;}
         const isAdmin = result.user?.roles?.includes('super-admin') ||
           result.user?.roles?.includes('admin') ||
           result.user?.permissions?.includes('admin.panel.access');

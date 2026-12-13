@@ -13,8 +13,6 @@ import { isValidIranianMobileInput, normalizeIranianMobileInput } from '../../ut
 
 export const Register: React.FC = () => {
   const [name, setName] = useState('');
-  const [accountKind,setAccountKind]=useState<'student'|import('../../types').StaffRequestKind>('student');
-  const [pendingApproval,setPendingApproval]=useState(false);
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -98,9 +96,8 @@ export const Register: React.FC = () => {
     setIsLoading(true);
     try {
       const res = await register(mobile, password, name, undefined, captchaToken,
-        otpRequired ? otpChallengeId : undefined, otpRequired ? otpCode : undefined,accountKind);
+        otpRequired ? otpChallengeId : undefined, otpRequired ? otpCode : undefined);
 
-      if(res.success&&res.pendingApproval){setPassword('');setPendingApproval(true);return;}
       if (res.success) {
         // Registration returns an authenticated session; do not immediately
         // submit a second password login that would require a second captcha.
@@ -118,7 +115,6 @@ export const Register: React.FC = () => {
     }
   };
 
-  if(pendingApproval)return <AuthPageFrame><section dir="rtl" className="darschin-surface space-y-4 rounded-2xl p-6" role="status"><h2 className="text-2xl font-black">درخواست شما ثبت شد</h2><p>پس از بررسی هویت و تعیین دسترسی توسط مدیر ارشد، می‌توانید وارد پنل شوید. تا آن زمان حساب شما دسترسی به پنل ندارد.</p><Link className="dc-auth-link font-bold" to="/login">بازگشت به ورود</Link></section></AuthPageFrame>;
   return (
     <AuthPageFrame>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
@@ -126,7 +122,7 @@ export const Register: React.FC = () => {
           <BrandMark className="h-14 w-14" /><BrandWordmark className="text-xl" />
         </Link>
         <h2 className="mb-2 text-right text-2xl font-black leading-snug text-slate-900 dark:text-white sm:text-3xl">
-          ایجاد حساب کاربری
+          ایجاد حساب دانشجویی
         </h2>
         <p className="text-right text-sm leading-7 text-slate-600 dark:text-slate-400">
           قبلاً ثبت‌نام کرده‌اید؟{' '}
@@ -151,13 +147,6 @@ export const Register: React.FC = () => {
             onSubmit={otpRequired && !otpChallengeId ? requestRegistrationOtp : handleRegister} 
             className="space-y-6"
           >
-            <div>
-              <label htmlFor="register-kind" className="block text-sm font-bold mb-2">نوع حساب درخواستی</label>
-              <select id="register-kind" value={accountKind} onChange={e=>setAccountKind(e.target.value as typeof accountKind)} className="darschin-field dc-auth-field">
-                <option value="student">دانشجو</option><option value="department-head">مدیر گروه</option><option value="faculty">استاد</option><option value="education">کارشناس آموزش</option><option value="representative">نماینده</option><option value="other">سایر کاربران غیردانشجو</option>
-              </select>
-              {accountKind!=='student'&&<p className="mt-2 text-sm leading-7">ثبت‌نام فقط درخواست دسترسی است و فعال‌سازی پنل نیاز به تأیید مدیر ارشد دارد.</p>}
-            </div>
             <div>
               <label htmlFor="register-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 نام و نام خانوادگی

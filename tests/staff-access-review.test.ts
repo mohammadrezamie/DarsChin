@@ -33,34 +33,27 @@ describe('real accounts and Root-only staff review',()=>{
   expect(isPublicDemoEnabled(undefined,'true',false)).toBe(true);
   expect(isPublicDemoEnabled(undefined,'false',true)).toBe(false);
  });
- it('creates no student profile or token, rejects unauthorized decisions, rolls back disk failure and approves with explicit access',async()=>{
+ it('public staff signup is denied and Root creates a setup-only dedicated account',async()=>{
   const original=db.data;db.data={...original,users:[root,ordinary],studentProfiles:[],auditLogs:[],captchaChallenges:[],otpChallenges:[]};
   vi.stubEnv('ROOT_OWNER_MOBILE',rootMobile);vi.stubEnv('NODE_ENV','test');vi.stubEnv('TURNSTILE_ENABLED','false');vi.stubEnv('DARSCHYN_REGISTRATION_OTP_REQUIRED','false');
-  const save=vi.spyOn(db,'save').mockImplementation(()=>{});
+  vi.spyOn(db,'save').mockImplementation(()=>{});
   try{
-   const result=await request(app).post('/api/auth/register').send({mobile,password,name:'Synthetic applicant',accountKind:'faculty',roles:['super-admin'],permissions:['backup.manage'],captchaToken:await captcha('register')});
-   expect(result.status).toBe(201);expect(result.body.data).toEqual({pendingApproval:true});
+   const signup=await request(app).post('/api/auth/register').send({mobile,password,name:'Synthetic applicant',accountKind:'faculty',captchaToken:await captcha('register')});
+   expect(signup.status).toBe(400);expect(db.users).toHaveLength(2);
+   const endpoint='/api/admin-management/provision-staff',body={mobile,name:'Synthetic staff',title:'faculty',access:'panel'};
+   expect((await request(app).post(endpoint).set('Authorization','Bearer '+generateToken(ordinary)).send(body)).status).toBe(403);
+   const created=await request(app).post(endpoint).set('Authorization','Bearer '+generateToken(root)).send(body);
+   expect(created.status).toBe(201);
    const user=db.users.find(u=>u.mobile===mobile)!;
-   expect(user.roles).toEqual([]);expect(user.staffAccessRequest?.status).toBe('pending');expect(db.studentProfiles).toHaveLength(0);
-   expect(()=>generateToken(user)).toThrow();
-   expect((await login()).status).toBe(403);
-   const challenge={id:'synthetic-approval-otp',mobile,purpose:'login' as const,hashedOtp:bcrypt.hashSync('381625',10),createdAt:Date.now(),expiresAt:Date.now()+60000,attempts:0};
-   db.otpChallenges.push(challenge);
-   const verified=await request(app).post('/api/auth/otp/verify').send({challengeId:challenge.id,mobile,code:'381625',purpose:'login'});
-   expect(verified.status).toBe(403);expect(verified.body.data?.token).toBeUndefined();
-   expect(db.otpChallenges.find(c=>c.id===challenge.id)?.consumedAt).toBeDefined();
-   const endpoint='/api/admin-management/'+user.id+'/access-request',decision={decision:'approve',access:'panel'};
-   expect((await request(app).put(endpoint).set('Authorization','Bearer '+generateToken(ordinary)).send(decision)).status).toBe(403);
-   const auth='Bearer '+generateToken(root);
-   expect((await request(app).put(endpoint).set('Authorization',auth).send({...decision,roles:['super-admin']})).status).toBe(400);
-   const auditCount=db.auditLogs.length;save.mockImplementationOnce(()=>{throw Error('synthetic disk failure');});
-   expect((await request(app).put(endpoint).set('Authorization',auth).send(decision)).status).toBe(503);
-   expect(user.staffAccessRequest?.status).toBe('pending');expect(user.roles).toEqual([]);expect(db.auditLogs).toHaveLength(auditCount);
-   expect((await request(app).put(endpoint).set('Authorization',auth).send(decision)).status).toBe(200);
-   expect(user.roles).toEqual(['admin']);expect(user.permissions).toEqual(['admin.panel.access']);expect(user.sessionVersion).toBe(1);
-   expect((await request(app).put(endpoint).set('Authorization',auth).send(decision)).status).toBe(409);
-   const signed=await login();expect(signed.status).toBe(200);
-   expect((await request(app).get('/student').set('Authorization','Bearer '+signed.body.data.token)).status).toBe(403);
+   expect(user.roles).toEqual(['admin']);expect(user.mustChangePassword).toBe(true);expect(db.studentProfiles).toHaveLength(0);
+   const temp=created.body.data.temporaryPassword;expect(user.password).not.toBe(temp);
+   const signed=await request(app).post('/api/auth/login').send({mobile,password:temp,captchaToken:await captcha('login')});
+   expect(signed.status).toBe(200);expect(signed.body.data.user.mustChangePassword).toBe(true);
+   const token='Bearer '+signed.body.data.token;
+   expect((await request(app).get('/student').set('Authorization',token)).status).toBe(403);
+   const changed=await request(app).post('/api/auth/change-password').set('Authorization',token).send({currentPassword:temp,newPassword:password});
+   expect(changed.status).toBe(200);expect(user.mustChangePassword).toBe(false);expect(user.name).toBe(body.name);expect(user.mobile).toBe(mobile);
+   expect((await request(app).get('/api/auth/me').set('Authorization',token)).status).toBe(401);
   }finally{db.data=original;}
  });
  it('approves explicitly scoped demand access without opening the general administration panel',async()=>{

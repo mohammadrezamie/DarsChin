@@ -81,7 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   // A direct hosted admin-demo load must wait for the real session probe
   // before the route gate can redirect or mount the simulated workspace.
-  const [isLoading, setIsLoading] = useState(() => isHostedAdminDemoEntry() || !getStoredToken());
+  const [isLoading, setIsLoading] = useState(true);
   const [logoutWarning,setLogoutWarning]=useState('');
   const authEpoch=useRef(createRequestEpoch());
   const logoutPending=useRef(false);
@@ -103,7 +103,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(res.data);
     } else {
       setUser(null);
-      setStoredToken(null);
+      if(res.code==='AUTH_SESSION_REJECTED')setStoredToken(null);
     }
     setIsLoading(false);
   };
@@ -179,7 +179,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const changePassword = async (currentPassword: string, newPassword: string) => {
     if(logoutPending.current)return {success:false,error:'خروج از حساب هنوز تکمیل نشده است.'};
     const epoch=authEpoch.current.begin();
-    const res = await apiRequest<{ message: string; token: string }>('/api/auth/change-password', {
+    const res = await apiRequest<{ message: string; token: string; user?:User }>('/api/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     });
@@ -188,6 +188,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (res.success && typeof res.data?.token === 'string' && res.data.token) {
       // Keep this browser signed in; revoke the older token everywhere else.
       setStoredToken(res.data.token);
+      if(res.data.user)setUser(res.data.user);
       return { success: true, message: res.data.message || 'رمز عبور با موفقیت تغییر یافت.' };
     }
     if (res.success) {
