@@ -56,8 +56,28 @@ it('labels historical response totals separately from unique students in private
   const row={studentName:'Synthetic',studentNumber:'00123',cohortId:'y',cohortLabel:'Year',declaredTrackId:null,declaredTrackLabel:null,anticipatedGraduation:'UNKNOWN' as const,updatedAt:'2026-01-01',courses:[],majorLabel:'Synthetic major',degreeLabel:'Synthetic degree'};
   const zip=new AdmZip(Buffer.from(buildParticipantWorkbook('group',[row,row],undefined,1)));
   const overview=zip.readAsText('xl/worksheets/sheet1.xml');
-  const records=zip.readAsText('xl/worksheets/sheet2.xml');
+  const records=zip.readAsText('xl/worksheets/sheet3.xml');
   expect(overview).toContain('تعداد سوابق پاسخ');expect(overview).toContain('تعداد دانشجویان یکتا');
   expect(records).toContain('Synthetic major');expect(records).toContain('Synthetic degree');
   expect(records).toContain('autoFilter ref="A1:J3"');
+});
+
+it('separates zero-course submitted responses from actual course requests without exposing custom answers',()=>{
+ const zero={studentName:'Synthetic zero',studentNumber:'00001',cohortId:'y',cohortLabel:'Year',declaredTrackId:null,declaredTrackLabel:null,anticipatedGraduation:'UNKNOWN' as const,updatedAt:'2026-01-01',courses:[],questionAnswers:[{title:'Hidden question',values:['PRIVATE-ANSWER']}]};
+ const two={...zero,studentName:'Synthetic two',studentNumber:'00002',courses:[{id:'a',code:'001',name:'=literal course'},{id:'b',code:'002',name:'Second course'}]};
+ const zip=new AdmZip(Buffer.from(buildParticipantWorkbook('group',[zero,two],undefined,2)));
+ expect(zip.test()).toBe(true);
+ expect(zip.readAsText('[Content_Types].xml')).toContain('/xl/worksheets/sheet3.xml');
+ expect(zip.readAsText('xl/workbook.xml')).toContain('پاسخ بدون درس');
+ expect(zip.readAsText('xl/_rels/workbook.xml.rels')).toContain('Target="worksheets/sheet3.xml"');
+ const courses=zip.readAsText('xl/worksheets/sheet2.xml'),empty=zip.readAsText('xl/worksheets/sheet3.xml');
+ expect(courses).toContain('autoFilter ref="A1:J3"');expect(empty).toContain('autoFilter ref="A1:J2"');
+ expect(courses).toContain('00002');expect(courses).not.toContain('00001');expect(empty).toContain('00001');expect(empty).not.toContain('00002');
+ expect(courses).toContain('=literal course');expect(courses).not.toMatch(/<f(?:\s|>)/);
+ expect(zip.getEntries().map(e=>e.getData().toString('utf8')).join('')).not.toContain('PRIVATE-ANSWER');
+ const filtered=new AdmZip(Buffer.from(buildParticipantWorkbook('group',[two],'b',1)));
+ expect(filtered.readAsText('xl/worksheets/sheet2.xml')).toContain('Second course');
+ expect(filtered.readAsText('xl/worksheets/sheet2.xml')).not.toContain('=literal course');
+ expect(filtered.readAsText('xl/worksheets/sheet3.xml')).toContain('autoFilter ref="A1:J1"');
+ expect(()=>buildParticipantWorkbook('group',[zero],'b',1)).toThrow();
 });

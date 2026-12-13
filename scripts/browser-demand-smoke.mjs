@@ -2580,6 +2580,24 @@ try{
   const firstName=privateReport.getByText('Synthetic student one',{exact:false});
   const secondName=privateReport.getByText('Synthetic student two',{exact:false});
   await firstName.waitFor();await secondName.waitFor();
+  stage='private report rejects a foreign response before disclosure';
+  const privateRosterUrl=origin+endpoint+'/participants';
+  const foreignRoster=async route=>{
+    const response=await route.fetch();
+    const payload=await response.json();
+    await route.fulfill({status:200,json:{...payload,data:{...payload.data,surveyId:'synthetic-foreign-survey'}}});
+  };
+  await privatePage.route(privateRosterUrl,foreignRoster);
+  try{
+    await privateReport.getByRole('button',{name:'بستن گزارش خصوصی',exact:true}).click();
+    await showPrivate.click();
+    await privateReport.getByRole('alert').filter({hasText:'گزارش خصوصی با محدودهٔ انتخاب‌شده سازگار نیست'}).waitFor();
+    assert.equal(await firstName.count(),0);assert.equal(await secondName.count(),0);
+    assert.equal(await privateReport.getByRole('button',{name:'دریافت اکسل فیلترشده',exact:true}).count(),0);
+  }finally{await privatePage.unroute(privateRosterUrl,foreignRoster);}
+  await privateReport.getByRole('button',{name:'تلاش دوباره',exact:true}).click();
+  await firstName.waitFor();await secondName.waitFor();
+  pass('Foreign private report identity never renders rows or exposes export controls');
   stage='opt-in private custom-question details';
   const detailsPath=endpoint+'/participants';
   const defaultRoster=await api(exporter.token,detailsPath,200,'POST',{page:1});
@@ -2631,6 +2649,20 @@ try{
     await secondName.waitFor({state:'hidden'});
     assert.equal(await csvExport.isEnabled(),true);
     assert.equal(await excelExport.isEnabled(),true);
+    const foreignExport=async route=>{
+      const response=await route.fetch();const payload=await response.json();
+      await route.fulfill({status:200,json:{...payload,data:{...payload.data,surveyId:'synthetic-foreign-export'}}});
+    };
+    await privatePage.route(exportUrl,foreignExport);
+    let rejectedDownloads=0;
+    const countDownload=()=>{rejectedDownloads++;};
+    privatePage.on('download',countDownload);
+    try{
+      await excelExport.click();
+      await privateReport.getByRole('alert').filter({hasText:'فایل گزارش با محدودهٔ انتخاب‌شده سازگار نیست'}).waitFor();
+      assert.equal(rejectedDownloads,0);
+    }finally{privatePage.off('download',countDownload);await privatePage.unroute(exportUrl,foreignExport);}
+    assert.equal(exportFilters.length,1);exportFilters.length=0;
     const download=privatePage.waitForEvent('download');
     await csvExport.click();
     const file=await download;

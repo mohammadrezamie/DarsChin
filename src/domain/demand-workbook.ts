@@ -78,8 +78,14 @@ export function buildParticipantWorkbook(surveyId:string,rows:DemandParticipantP
     ['درس فیلترشده',courseId||'همه دروس'],['محرمانگی','حاوی اطلاعات دانشجویان؛ فقط برای استفاده مجاز مدیر گروه.'],
     ['توضیح','بر اساس مشخصات زمان ثبت پاسخ؛ نیازسنجی ثبت‌نام رسمی نیست.']];
   if(Number.isSafeInteger(uniqueStudentCount)&&uniqueStudentCount!>=0&&uniqueStudentCount!<=rows.length)overview.push(['تعداد دانشجویان یکتا',uniqueStudentCount!]);
-  const records:Cell[][]=[participantExportHeader,...participantExportRows(rows,courseId)];
-  return twoSheetWorkbook(overview,records,'درخواست دانشجویان',[32,23,14,24,23,34,18,28,30,24]);
+  if(courseId&&rows.some(row=>!row.courses.some(course=>course.id===courseId)))throw Error('Participant export does not match the selected course');
+  const withCourses=rows.filter(row=>row.courses.length>0),withoutCourses=rows.filter(row=>row.courses.length===0);
+  const records:Cell[][]=[participantExportHeader,...participantExportRows(withCourses,courseId)];
+  const noCourses:Cell[][]=[participantExportHeader,...participantExportRows(withoutCourses)];
+  overview.push(['سوابق دارای درس',withCourses.length],['سوابق بدون درس درخواستی',withoutCourses.length],
+    ['ردیف‌های درخواست درس',records.length-1],['توضیح پاسخ بدون درس','پاسخ ثبت شده است؛ به معنی عدم شرکت در نیازسنجی نیست.']);
+  const widths=[32,23,14,24,23,34,18,28,30,24];
+  return twoSheetWorkbook(overview,records,'درخواست دانشجویان',widths,-1,{name:'پاسخ بدون درس',rows:noCourses,widths});
 }
 
 export function buildTermAggregateWorkbook(report:DemandAggregate,termId:string,surveyLabel:(id:string)=>string,courseName:(id:string)=>string,yearLabel:(id:string)=>string,exportedAt:string):ArrayBuffer{
@@ -94,13 +100,15 @@ export function buildTermAggregateWorkbook(report:DemandAggregate,termId:string,
  return twoSheetWorkbook(overview,rows,'تقاضای یکتای دروس',[28,40,25,18]);
 }
 
-function twoSheetWorkbook(overview:Cell[][],records:Cell[][],secondName:string,widths:number[],percentColumn=-1):ArrayBuffer{
-  return storeWorkbookParts(new Map([
-    ['[Content_Types].xml',xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+function twoSheetWorkbook(overview:Cell[][],records:Cell[][],secondName:string,widths:number[],percentColumn=-1,third?:{name:string;rows:Cell[][];widths:number[]}):ArrayBuffer{
+  const parts=new Map<string,string>([
+    ['[Content_Types].xml',xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'+(third?'<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>':'')+'</Types>'],
     ['_rels/.rels',xml+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml',xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets><sheet name="مشخصات گزارش" sheetId="1" r:id="rId1"/><sheet name="'+escapeText(secondName)+'" sheetId="2" r:id="rId2"/></sheets></workbook>'],
-    ['xl/_rels/workbook.xml.rels',xml+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/workbook.xml',xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets><sheet name="مشخصات گزارش" sheetId="1" r:id="rId1"/><sheet name="'+escapeText(secondName)+'" sheetId="2" r:id="rId2"/>'+(third?'<sheet name="'+escapeText(third.name)+'" sheetId="3" r:id="rId4"/>':'')+'</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels',xml+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="'+rel+'/styles" Target="styles.xml"/>'+(third?'<Relationship Id="rId4" Type="'+rel+'/worksheet" Target="worksheets/sheet3.xml"/>':'')+'</Relationships>'],
     ['xl/styles.xml',styles],['xl/worksheets/sheet1.xml',sheet(overview,[30,88])],
     ['xl/worksheets/sheet2.xml',sheet(records,widths,true,percentColumn)],
-  ]));
+  ]);
+  if(third)parts.set('xl/worksheets/sheet3.xml',sheet(third.rows,third.widths,true));
+  return storeWorkbookParts(parts);
 }
