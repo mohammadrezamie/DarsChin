@@ -1,4 +1,5 @@
-import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
+import { vahedchiLandingPreview, vahedchiProduct } from '../brand/vahedchi-preview';
+import {VahedchiProductStudentHeader} from '../brand/VahedchiProductStudentHeader';
 import { VahedchiStudentCockpit } from '../brand/VahedchiWorkspaceCockpit';
 import { VahedchiStudentSectionBar } from '../brand/VahedchiStudentSectionBar';
 import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
@@ -1013,7 +1014,8 @@ export const StudentDashboard: React.FC = () => {
   }
 
   return (
-    <div dir="rtl" className="dc-student-workspace darschin-page space-y-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:space-y-6 md:pb-0">
+    <div dir="rtl" className={"dc-student-workspace darschin-page space-y-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:space-y-6 md:pb-0"+(vahedchiProduct?" vh-student-workspace":"")}>
+      {vahedchiProduct?<VahedchiProductStudentHeader name={user.name} demo={isBrowserDemo} ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} limits={academicLimits??null} onProfile={()=>setProfileModalOpen(true)} onImport={()=>setImportModalOpen(true)}/>:<>
       {/* Compact app home header: the desktop hero remains a separate layout. */}
       <section className="darschin-mobile-home dc-workspace-hero relative min-w-0 overflow-hidden rounded-2xl border px-3.5 py-3.5 md:hidden print:hidden" aria-label="ابزارهای سریع دانشجو">
         <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
@@ -1096,7 +1098,8 @@ export const StudentDashboard: React.FC = () => {
         </div>
       </div>
 
-      {vahedchiLandingPreview&&isBrowserDemo&&<VahedchiStudentCockpit ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} unitLimit={academicLimits?.effectiveMaxUnits} active={activeTab} demandAccessible={Boolean(demandHistoryAccessible)} onSelect={selectMobileWorkspace}/>}
+      </>}
+      {vahedchiLandingPreview&&!vahedchiProduct&&isBrowserDemo&&<VahedchiStudentCockpit ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} unitLimit={academicLimits?.effectiveMaxUnits} active={activeTab} demandAccessible={Boolean(demandHistoryAccessible)} onSelect={selectMobileWorkspace}/>}
 
       {journeyReady && (
         <StudentJourneyStepper step={journeyStep} busy={journeyBusy} blocked={planWritesBlocked} hasProfile={!!profile}
@@ -1158,7 +1161,7 @@ export const StudentDashboard: React.FC = () => {
       {/* Mobile-first student workspace navigation: no 4-tab overflow on phones. */}
       <nav aria-label="بخش‌های میز کار دانشجو" className={`dc-workspace-nav sticky top-[68px] z-30 hidden min-w-0 md:block rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 print:hidden ${isBrowserDemo ? 'md:top-0' : ''}`}>
         <div ref={tabStripRef} className="darschin-scroll-x flex flex-nowrap gap-1.5 pb-1" aria-label="جابجایی سریع بین بخش‌ها">
-          {studentTabs.filter(tab => tab.id !== 'wishlist' && tab.id !== 'recommendations').map(tab => {
+          {studentTabs.filter(tab => vahedchiProduct || (tab.id !== 'wishlist' && tab.id !== 'recommendations')).map(tab => {
             const TabIcon = tab.icon;
             const current = activeTab === tab.id;
             return (
@@ -1223,7 +1226,8 @@ export const StudentDashboard: React.FC = () => {
 
       {/* Tab Content */}
       <section ref={workspaceRef} tabIndex={-1} className="min-h-[240px] min-w-0 scroll-mt-6 focus:outline-none sm:min-h-[400px] md:scroll-mt-36" aria-label={studentTabs.find(tab => tab.id === activeTab)?.label}>
-        {vahedchiLandingPreview&&isBrowserDemo&&<VahedchiStudentSectionBar active={activeTab} label={studentTabs.find(tab=>tab.id===activeTab)?.label??'میز کار دانشجو'} onReturn={()=>{const target=document.getElementById('vc-student-cockpit');target?.scrollIntoView({block:'start',behavior:'instant'});target?.focus({preventScroll:true});}}/>}
+        {vahedchiProduct&&<header className="vh-section-title" data-student-section={activeTab}><h2>{studentTabs.find(tab=>tab.id===activeTab)?.label}</h2></header>}
+        {vahedchiLandingPreview&&!vahedchiProduct&&isBrowserDemo&&<VahedchiStudentSectionBar active={activeTab} label={studentTabs.find(tab=>tab.id===activeTab)?.label??'میز کار دانشجو'} onReturn={()=>{const target=document.getElementById('vc-student-cockpit');target?.scrollIntoView({block:'start',behavior:'instant'});target?.focus({preventScroll:true});}}/>}
         <div className="mb-4"><ContextualHelp key={activeTab} audience="student" content={studentSectionHelp[activeTab]} /></div>
         {journeyReady && activeTab === 'offerings' && (journeyStep === 0 || journeyStep === 2) ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center dark:border-emerald-950 dark:bg-emerald-950/30">

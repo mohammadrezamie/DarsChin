@@ -1,9 +1,16 @@
 import { brandIdentity, brandCopy } from '../brand/brand-identity';
 import React from 'react';
 import { ThemeToggle } from './ThemeToggle';
+import {vahedchiProduct} from '../brand/vahedchi-preview';
+import {VahedchiMark} from '../brand/VahedchiMark';
+import {VahedchiThemeControl} from '../brand/VahedchiThemeControl';
 
 /** Decorative course-grid artwork is language-independent. Forms stay native. */
 export function AuthPageFrame({children}:{children:React.ReactNode}){
+  if(vahedchiProduct)return <main dir="rtl" className="vh-auth" data-product-auth="true">
+    <div className="vh-auth-body"><div className="vh-auth-theme"><VahedchiThemeControl/></div>{children}</div>
+    <aside className="vh-auth-aside" aria-label="معرفی واحدچی"><VahedchiMark/><p className="vh-eyebrow">برنامه‌ریزی تحصیلی، یکپارچه</p><h2>برای تصمیم‌های بهتر<br/>در ترم بعد.</h2><p>چارت، سوابق، انتخاب درس و برنامه هفتگی در یک فضای منظم.</p></aside>
+  </main>;
   return <div dir="rtl" className="darschin-page dc-auth-page min-h-screen px-4 py-6 sm:px-6 sm:py-10">
     <div className="dc-auth-layout mx-auto max-w-6xl">
       <div className="dc-auth-form-column min-w-0">

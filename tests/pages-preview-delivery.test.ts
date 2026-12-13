@@ -17,8 +17,8 @@ function fixture(){
 }
 describe('main-only manual Pages preview delivery',()=>{
   it('only enables explicit static identity flags and rejects unknown modes',()=>{
-    const env={VITE_OTHER:'not-public',VITE_STATIC_PREVIEW:'false',VITE_VAHEDCHI_LANDING_PREVIEW:'true',VITE_TERMPA_COMPANION_PREVIEW:'true'};
-    expect(pagesPreviewEnvironment('legacy',env)).toEqual({NODE_ENV:'production',VITE_STATIC_PREVIEW:'true',VITE_VAHEDCHI_LANDING_PREVIEW:'false',VITE_PASHO_COMPANION_PREVIEW:'false'});
+    const env={VITE_OTHER:'not-public',VITE_STATIC_PREVIEW:'false',VITE_VAHEDCHI_LANDING_PREVIEW:'true',VITE_TERMPA_COMPANION_PREVIEW:'true',VITE_VAHEDCHI_RESEARCH_LAB:'true'};
+    expect(pagesPreviewEnvironment('legacy',env)).toEqual({NODE_ENV:'production',VITE_STATIC_PREVIEW:'true',VITE_VAHEDCHI_LANDING_PREVIEW:'false',VITE_PASHO_COMPANION_PREVIEW:'false',VITE_VAHEDCHI_RESEARCH_LAB:'false'});
     expect(pagesPreviewEnvironment('vahedchi',env).VITE_VAHEDCHI_LANDING_PREVIEW).toBe('true');
     expect(()=>pagesPreviewEnvironment('other',env)).toThrow();
   });

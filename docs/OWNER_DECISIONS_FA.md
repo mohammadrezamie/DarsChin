@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-PRODUCT-RESET-20261213: Full commercial redesign
+
+Owner explicitly rejects the current mixed visual design, mascot and excessive technical controls, estimates it at roughly 10% of the intended product, and directs a complete site-wide redesign under VAHEDCHI. Research current professional web-product design; preserve reusable design skills in the repository. Use modern technology where it materially serves UX, with no owner-imposed hardware limit. Remove mascot camera/orbit/pose/quality/pause controls and do not expose the rejected character as the customer experience. All routes, including real student and professional administration, must ultimately share one coherent design language. Status: first replacement implementation in development, not visual acceptance or release. See [product reset and migration inventory](VAHEDCHI_PRODUCT_RESET.md) and PR #506. Supersedes conflicting prior visual decisions; security and release gates unchanged.
+
 ## OWN-VAHEDCHI-PHASE-ONE-20261213: Complete the rebrand before preview troubleshooting
 
 Owner reports the separate Pages settings link returns 404 and requests deferring independent preview troubleshooting until phase one is integrated into main through the normal review path. Broad discretion to add useful technologies without unnecessary complexity or paid dependencies; prioritize quality. Keep security, exact-head gates, permissions and separate production authorization. See [technology inventory and phase-one exit criteria](VAHEDCHI_PHASE_ONE_TECHNOLOGY.md), PR #506. No release or live activation claimed.

@@ -15,6 +15,7 @@ on:
       - "scripts/build-pages-preview.mjs"
       - "scripts/browser-preview-smoke.mjs"
       - "scripts/browser-vahedchi-smoke.mjs"
+      - "scripts/browser-vahedchi-product-smoke.mjs"
       - ".github/workflows/pages-preview.yml"
       - "scripts/configure-browser-apt.sh"
       - ".github/workflows/browser-preview-gate.yml"

@@ -1,7 +1,8 @@
 import {landingChapters} from '../brand/landing-chapters';
 import {useLandingChapters} from '../brand/use-landing-chapters';
 import { scrollPreviewSection } from '../brand/preview-section-navigation';
-import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
+import { vahedchiLandingPreview, vahedchiProduct } from '../brand/vahedchi-preview';
+import {VahedchiProductLanding} from './VahedchiProductLanding';
 import { VahedchiLockup } from '../brand/VahedchiMark';
 import { VahedchiWelcome } from './landing-sections/VahedchiWelcome';
 import { BrandMark } from '../components/BrandMark';
@@ -19,7 +20,7 @@ import { SyncSection } from './landing-sections/SyncSection';
 import { DashboardShowcaseSection } from './landing-sections/DashboardShowcaseSection';
 import { DemandShowcaseSection } from './landing-sections/DemandShowcaseSection';
 
-const Landing: React.FC = () => {
+const LegacyLanding: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -194,4 +195,4 @@ const Landing: React.FC = () => {
   );
 };
 
-export { Landing };
+export const Landing: React.FC=()=>vahedchiProduct?<VahedchiProductLanding/>:<LegacyLanding/>;

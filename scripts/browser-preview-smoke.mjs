@@ -1036,3 +1036,6 @@ try{
 
 // Preserve every legacy check above; additionally build and exercise the real opt-in brand.
 execFileSync(process.execPath,['scripts/browser-vahedchi-smoke.mjs'],{stdio:'inherit'});
+
+// Qualify the actual default customer design independently of the archived research build.
+execFileSync(process.execPath,['scripts/browser-vahedchi-product-smoke.mjs'],{stdio:'inherit'});

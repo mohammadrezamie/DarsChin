@@ -1,4 +1,4 @@
-import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
+import { vahedchiLandingPreview, vahedchiProduct } from '../brand/vahedchi-preview';
 import { brandCopy } from '../brand/brand-identity';
 import { VahedchiAdminCockpit } from '../brand/VahedchiWorkspaceCockpit';
 import {workspaceTone} from '../domain/workspace-tone';
@@ -330,7 +330,7 @@ export const AdminDashboard: React.FC = () => {
   );
 
   return (
-    <div dir="rtl" className="darschin-page darschin-admin space-y-5">
+    <div dir="rtl" className={"darschin-page darschin-admin space-y-5"+(vahedchiProduct?" vh-admin-workspace":"")} data-product-workspace={vahedchiProduct?"management":undefined}>
       <header className="dc-workspace-hero relative overflow-hidden rounded-[1.25rem] border px-3.5 py-3.5 sm:px-6 sm:py-5">
 
         <div className="relative flex flex-col justify-between gap-3 sm:flex-row sm:items-end sm:gap-5">
@@ -368,7 +368,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </header>
 
-      {vahedchiLandingPreview&&isBrowserDemo&&<VahedchiAdminCockpit allowed={navGroups.flatMap(group=>group.items)} active={activeTab} demandOnly={demandOnly} stats={loadingStats||statsError?null:stats} onSelect={selectTab}/>}
+      {vahedchiLandingPreview&&!vahedchiProduct&&isBrowserDemo&&<VahedchiAdminCockpit allowed={navGroups.flatMap(group=>group.items)} active={activeTab} demandOnly={demandOnly} stats={loadingStats||statsError?null:stats} onSelect={selectTab}/>}
 
       {/* On a long admin table, the old header-only drawer trigger scrolled away.
           Keep workspace switching reachable, with the actual section labelled. */}

@@ -1,5 +1,5 @@
 import {workspaceTone} from '../domain/workspace-tone';
-import {vahedchiLandingPreview} from '../brand/vahedchi-preview';
+import {vahedchiLandingPreview,vahedchiProduct} from '../brand/vahedchi-preview';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, CalendarDays, Layers3, MoreHorizontal, MessageCircle, Zap } from 'lucide-react';
@@ -36,7 +36,11 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const secondaryItem=SECONDARY.find(item=>item.id===active);
+  const secondary=vahedchiProduct?[...SECONDARY,
+    {id:'recommendations' as const,label:'پیشنهاد درس',detail:'مرور پیشنهادهای آموزشی',icon:BookOpen},
+    {id:'wishlist' as const,label:'سبد علاقه‌مندی',detail:'درس‌های مورد نظر',icon:BookOpen},
+  ]:SECONDARY;
+  const secondaryItem=secondary.find(item=>item.id===active);
   const activeSecondary = Boolean(secondaryItem);
 
   useEffect(() => {
@@ -102,7 +106,7 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
             onClick={() => setExpanded(true)}
             className={`dc-dock-more flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 ${activeSecondary ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/65 dark:text-teal-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
             <MoreHorizontal aria-hidden="true" className="h-[19px] w-[19px]" />
-            <span>{vahedchiLandingPreview&&secondaryItem?<span className="vc-dock-current">{secondaryItem.id==='passed'?'پاس‌شده‌ها':secondaryItem.id==='demand'?'نیازسنجی':'پشتیبانی'}</span>:'بیشتر'}</span>
+            <span>{vahedchiLandingPreview&&secondaryItem?<span className="vc-dock-current">{secondaryItem.id==='passed'?'پاس‌شده‌ها':secondaryItem.id==='demand'?'نیازسنجی':secondaryItem.id==='recommendations'?'پیشنهادها':secondaryItem.id==='wishlist'?'سبد من':'پشتیبانی'}</span>:'بیشتر'}</span>
           </button>
         </div>
       </nav>
@@ -128,7 +132,7 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
               </button>
             </div>
             <div className="grid gap-2">
-              {SECONDARY.map(item => {
+              {secondary.map(item => {
                 const Icon = item.icon;
                 const disabled = item.id === 'demand' && !demandAvailable;
                 return (

@@ -3,7 +3,8 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import './brand/vahedchi-shell.css';
-import { vahedchiLandingPreview } from './brand/vahedchi-preview';
+import './brand/vahedchi-product.css';
+import { vahedchiLandingPreview, vahedchiProduct } from './brand/vahedchi-preview';
 import { brandIdentity,brandCopy } from './brand/brand-identity';
 
 // A synthetic preview is not an installable production app.
@@ -13,6 +14,7 @@ if(vahedchiLandingPreview){
   document.querySelector('link[rel="icon"]')?.setAttribute('href',import.meta.env.BASE_URL+brandIdentity.icon);
   document.querySelector('link[rel="manifest"]')?.remove();
   document.documentElement.dataset.brandPreview='vahedchi';
+  if(vahedchiProduct)document.documentElement.dataset.designSystem='vahedchi';
 }
 
 createRoot(document.getElementById('root')!).render(

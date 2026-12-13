@@ -4,7 +4,7 @@ import { mkdir,mkdtemp,rm,writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
-import {buildPagesPreview,pagesBase} from './build-pages-preview.mjs';
+import {finalizePagesPreview,pagesBase} from './build-pages-preview.mjs';
 
 const engine=process.env.BROWSER_ENGINE||'chromium',mobile=process.env.BROWSER_VIEWPORT==='mobile';
 assert(['chromium','firefox','webkit'].includes(engine));
@@ -19,7 +19,7 @@ const report={engine,viewport,checks:[],pageErrors:[],unexpectedApiRequests:[],b
 let server,browser,context,page,softwareContext;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const record=name=>{report.checks.push(name);console.log('VAHEDCHI PASS: '+name);};
-const env={...Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('VITE_'))),NODE_ENV:'production',VITE_STATIC_PREVIEW:'true',VITE_VAHEDCHI_LANDING_PREVIEW:'true',VITE_PASHO_COMPANION_PREVIEW:'true'};
+const env={...Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('VITE_'))),NODE_ENV:'production',VITE_STATIC_PREVIEW:'true',VITE_VAHEDCHI_LANDING_PREVIEW:'true',VITE_PASHO_COMPANION_PREVIEW:'true',VITE_VAHEDCHI_RESEARCH_LAB:'true'};
 const key='darschin_demo_planner_v1';
 async function newContext(){
   const c=await browser.newContext({viewport,deviceScaleFactor:1,hasTouch:mobile,locale:'fa-IR',reducedMotion:'reduce',serviceWorkers:'block',colorScheme:'light'});
@@ -43,8 +43,8 @@ async function waitHero(p){
 }
 try{
   // Build into an isolated temporary directory; never replace the legacy suite's dist or publish anything.
-  if(mobile)buildPagesPreview({brand:'vahedchi',output,env});
-  else execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build','--base=/','--outDir',output,'--emptyOutDir'],{env,stdio:'inherit'});
+  execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build','--base='+base,'--outDir',output,'--emptyOutDir'],{env,stdio:'inherit'});
+  if(mobile)finalizePagesPreview(output,'vahedchi',null);
   server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4174','--strictPort','--base='+base,'--outDir',output],{env,stdio:'inherit'});
   let ready=false;
   for(let i=0;i<60;i++){

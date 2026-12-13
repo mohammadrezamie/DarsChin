@@ -10,7 +10,7 @@ export function isBrandDeployment(env) {
 export function previewEnvironment(env) {
   // Do not forward arbitrary VITE_* configuration to the synthetic build.
   return { ...Object.fromEntries(Object.entries(env).filter(([key])=>!key.startsWith('VITE_'))),
-    NODE_ENV:'production', VITE_STATIC_PREVIEW:'true', VITE_VAHEDCHI_LANDING_PREVIEW:'true', VITE_PASHO_COMPANION_PREVIEW:'true' };
+    NODE_ENV:'production', VITE_STATIC_PREVIEW:'true', VITE_VAHEDCHI_LANDING_PREVIEW:'true', VITE_PASHO_COMPANION_PREVIEW:'true', VITE_VAHEDCHI_RESEARCH_LAB:'false' };
 }
 
 function main(){

@@ -9,7 +9,7 @@ export function pagesPreviewEnvironment(brand,env){
   return {...Object.fromEntries(Object.entries(env).filter(([key])=>!key.startsWith('VITE_'))),
     NODE_ENV:'production',VITE_STATIC_PREVIEW:'true',
     VITE_VAHEDCHI_LANDING_PREVIEW:brand==='vahedchi'?'true':'false',
-    VITE_PASHO_COMPANION_PREVIEW:brand==='vahedchi'?'true':'false'};
+    VITE_PASHO_COMPANION_PREVIEW:brand==='vahedchi'?'true':'false',VITE_VAHEDCHI_RESEARCH_LAB:'false'};
 }
 const rootEntries=new Set(['index.html','app-icon.svg','vahedchi-icon.svg','manifest.webmanifest','assets','art','.nojekyll']);
 const blocked=/(?:^\.env|\.(?:map|pem|key|p12|pfx|db|sqlite3?|zip|cjs|bak|backup|dump|json|log|csv|xlsx?)$)/i;

@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Current binding redesign:** [product reset, research and full-site migration](VAHEDCHI_PRODUCT_RESET.md). Previous VAHEDCHI design documents are historical experiments, not acceptance.
+
 **Phase-one visual review:** [real screenshot findings and mobile opening finish](VAHEDCHI_PHASE_ONE_VISUAL_REVIEW.md).
 
 **Phase-one preview handoff:** [main-only manual Pages integration](VAHEDCHI_MAIN_PREVIEW_HANDOFF.md).

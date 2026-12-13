@@ -1,4 +1,6 @@
 import { brandCopy } from '../../brand/brand-identity';
+import {vahedchiProduct} from '../../brand/vahedchi-preview';
+import {publicDemoEnabled} from '../../config/demo-availability';
 import { AuthPageFrame } from '../../components/AuthPageFrame';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { BrandMark } from '../../components/BrandMark';
@@ -81,7 +83,7 @@ export const Login: React.FC = () => {
         </p>
       </div>
 
-      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
+      {!vahedchiProduct&&(<div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="dc-auth-demo rounded-2xl border p-4">
           <h3 className="text-base font-black text-teal-950 dark:text-teal-100">فقط می‌خواهی سایت را امتحان کنی؟</h3>
           <p className="mt-1 text-xs leading-6 text-teal-900 dark:text-teal-200">بدون شماره موبایل یا رمز وارد محیط آزمایشی شو. این حساب واقعی نیست و به سرور اطلاعات ارسال نمی‌کند.</p>
@@ -90,7 +92,7 @@ export const Login: React.FC = () => {
             <Link to="/demo/admin" className="flex min-h-12 items-center justify-center rounded-xl dc-secondary-action px-2 text-center text-sm font-bold">ورود دمو مدیر</Link>
           </div>
         </div>
-      </div>
+      </div>)}
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="darschin-surface dc-auth-form bg-white px-4 py-6 sm:px-8 sm:py-8 dark:bg-slate-900">
           
@@ -181,6 +183,7 @@ export const Login: React.FC = () => {
 
         </div>
       </div>
+      {vahedchiProduct&&publicDemoEnabled&&<details className="vh-auth-demo"><summary>فقط می‌خواهی واحدچی را امتحان کنی؟</summary><p>بدون شماره یا رمز، با اطلاعات نمونه وارد محیط آزمایشی شو.</p><div><Link to="/demo/student">دموی دانشجو</Link><Link to="/demo/admin">دموی مدیریت</Link></div></details>}
     </AuthPageFrame>
   );
 };
