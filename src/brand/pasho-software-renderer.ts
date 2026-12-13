@@ -1,3 +1,4 @@
+import {withVachiFace} from './vachi-face';
 import {withVachiGarments} from './vachi-garment';
 import {vachiCoatColor,vachiCoatMode} from './vachi-coat';
 import {indexVachiMesh,type VachiIndexedMesh} from './vachi-indexed-mesh';
@@ -28,7 +29,7 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     raster??=createVachiRaster(w,h);frame??=ctx!.createImageData(w,h);
     raster.clear();
     const camera=vachiCameraFrame(stage,preset),aspect=w/h,travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
-    for(const p of withVachiGarments(withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage),stage&&mood==='welcome','low')){
+    for(const p of withVachiFace(withVachiGarments(withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage),stage&&mood==='welcome','low'),stage&&mood==='welcome')){
       const offset=isFixedVachiStagePart(p.name)?0:travel,{vertices:v,indices}=p.geometry??meshes[p.mesh];
       const material=surfaceFor(p.name),roughness=surfaceRoughness[material],emission=vachiStageEmission(p.name,stage);
       const coat=vachiCoatMode(p.name,stage&&mood==='welcome');

@@ -154,11 +154,13 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
   const headStart=parts.length;
   add('head',[0,.60,.025],[.66,.57,.48],orange,0,'fox-head');
   for(let i=0;i<5;i++){
-    const x=-.25+i*.105, length=[.18,.24,.28,.23,.17][i], y=1.06+length*.42, angle=secondary.hair*(.8+i*.1);
-    const anchor:Vec3=[x,y-length*.74,.29], lean=-.56+i*.13;
+    const x=portrait?[-.30,-.18,-.045,.105,.23][i]:-.25+i*.105;
+    const length=(portrait?[.17,.23,.32,.27,.15]:[.18,.24,.28,.23,.17])[i],y=1.06+length*.42,angle=secondary.hair*(.8+i*.1);
+    const depth=portrait?[.20,.26,.29,.26,.19][i]:.29;
+    const anchor:Vec3=[x,y-length*.74,depth],lean=portrait?[-.75,-.53,-.34,-.16,.22][i]:-.56+i*.13;
     const hairMesh=activity==='signature'?'swept-tuft':'tuft';
-    attached('forelock'+i,[x,y,.29],[.13,length,.12],orange,lean,anchor,angle,hairMesh,angle*.65);
-    attached('hair-highlight'+i,[x+.024,y+length*.22,.377],[.036,length*.47,.025],[1,.56,.19],lean,anchor,angle,hairMesh,angle*.65);
+    attached('forelock'+i,[x,y,depth],[portrait?[.11,.135,.15,.13,.10][i]:.13,length,.12],orange,lean,anchor,angle,hairMesh,angle*.65);
+    attached('hair-highlight'+i,[x+.024,y+length*.22,depth+.087],[.036,length*.47,.025],[1,.56,.19],lean,anchor,angle,hairMesh,angle*.65);
   }
   for(const s of [-1,1]){
     const earAnchor:Vec3=[s*.43,.78,0], earAngle=s*secondary.ear;
@@ -191,9 +193,9 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
   add('nose',[0,.465,.692],[.101,.062,.060],ink,0,'muzzle');
   add('nose-glint',[-.023,.486,.745],[.021,.011,.007],[.66,.72,.72]);
   if(activity==='signature'){
-    add('signature-mouth',[0,.335,.695],[.175,.075,.05],ink,0,'smile-arc');
-    add('signature-tongue',[0,.305,.736],[.073,.022,.012],[.85,.29,.26]);
-    add('signature-teeth',[0,.344,.736],[.103,.017,.011],ivory,0,'smile-arc');
+    add('signature-mouth',[0,.333,.710],[.178,.083,.05],ink,0,'smile-arc');
+    add('signature-tongue',[0,.302,.751],[.073,.024,.012],[.85,.29,.26]);
+    add('signature-teeth',[0,.346,.751],[.103,.017,.011],ivory,0,'smile-arc');
   }
   if(activity==='celebrate')add('cheer-smile',[0,.335,.674],[.12,.055,.022],ink);
   if(activity!=='signature')for(let i=0;i<7;i++){

@@ -1,0 +1,33 @@
+import type {Part,Vec3} from './pasho-model';
+const cross=(a:Vec3,b:Vec3):Vec3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const sub=(a:Vec3,b:Vec3):Vec3=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const unit=(v:Vec3):Vec3=>{const d=Math.hypot(...v)||1;return [v[0]/d,v[1]/d,v[2]/d];};
+const gaussian=(x:number,y:number)=>Math.exp(-x*x-y*y);
+/** Continuous closed head surface. Broad cheek volumes and a forward muzzle
+ * grow out of the same orange/cream surface, rather than stacked ellipsoids.
+ * The deformation is deterministic, and the back retains the fox-head shape. */
+export function vachiFacePoint(x:number,y:number,z:number):Vec3{
+  const front=Math.max(0,z),gate=front*front;
+  const cheek=gaussian((Math.abs(x)-.57)/.32,(y+.35)/.31);
+  const muzzle=gaussian(x/.48,(y+.32)/.32);
+  const lower=gaussian(x/.85,(y+.36)/.39);
+  return [x*(.93+.12*y+.16*gate*lower),y,
+    z*(.97+.035*y)+gate*(.55*muzzle+.19*cheek)];
+}
+/** Cofactor transform of the original radial normal. Finite differences
+ * evaluate the smooth deformation at mesh-build time, not per animation frame. */
+export function vachiFaceVertex(x:number,y:number,z:number):{p:Vec3;n:Vec3}{
+  const h=1e-4;
+  const dx=sub(vachiFacePoint(x+h,y,z),vachiFacePoint(x-h,y,z));
+  const dy=sub(vachiFacePoint(x,y+h,z),vachiFacePoint(x,y-h,z));
+  const dz=sub(vachiFacePoint(x,y,z+h),vachiFacePoint(x,y,z-h));
+  const a=cross(dy,dz),b=cross(dz,dx),c=cross(dx,dy);
+  return {p:vachiFacePoint(x,y,z),n:unit([a[0]*x+b[0]*y+c[0]*z,a[1]*x+b[1]*y+c[1]*z,a[2]*x+b[2]*y+c[2]*z])};
+}
+/** Keep canonical attachment names/pose for compatibility, but draw one head
+ * surface. Tufts, eyes, nose, lips and ear articulation remain independent. */
+export function withVachiFace<T extends Part>(parts:T[],portrait:boolean):T[]{
+  if(!portrait||!parts.some(p=>p.name==='head'))return parts;
+  return parts.filter(p=>!['cheek1','cheek-1','muzzle'].includes(p.name))
+    .map(p=>p.name==='head'?{...p,mesh:'portrait-face'}:p);
+}

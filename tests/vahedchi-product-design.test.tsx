@@ -16,7 +16,7 @@ describe('commercial product redesign boundary',()=>{
     expect(html).toContain('داده نمونه');for(const c of getSelectedCourses(DEMO_INITIAL_IDS))expect(html).toContain(c.name);
     expect(html).toContain('href="/demo/student?tab=schedule"');expect(html).toContain('href="/demo/admin"');
     expect(html).not.toContain('pasho-orbit');expect(html).not.toContain('pasho-studio-controls');expect(html).not.toContain('نمای بالا');
-    expect(html).not.toContain('vc-welcome');
+    expect(html).not.toContain('vc-welcome');expect(html).not.toContain('data-vachi-product-portrait');
   });
   it('keeps research opt-in out of public build configuration',()=>{
     const src=readFileSync('src/brand/vahedchi-preview.ts','utf8');

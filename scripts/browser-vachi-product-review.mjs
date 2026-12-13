@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
 import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
 const runtime=process.env.BROWSER_QA_ROOT;
 assert(runtime);
 const playwright=createRequire(path.join(path.resolve(runtime),'package.json'))('playwright');
+for(const name of ['.env','.env.local','.env.production','.env.production.local'])assert(!existsSync(name),'Remove private dotenv files before synthetic review');
 const output=await mkdtemp(path.join(os.tmpdir(),'vachi-product-review-'));
 const artifacts=path.resolve('browser-artifacts');
 await mkdir(artifacts,{recursive:true});
@@ -46,9 +48,13 @@ try{
     assert.equal(await page.locator('.pasho-orbit,.pasho-studio-controls,.vc-welcome').count(),0);
     assert.equal(await figure.locator('button').count(),0);
     assert.equal(await model.getAttribute('data-stage'),'true');
+    const dimensions=await model.locator('canvas:visible').evaluate(el=>({width:el.width,height:el.height}));
+    assert(dimensions.width>32&&dimensions.height>32,'Renderer did not size its canvas');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'Product portrait overflows viewport');
     const canvas=model.locator('canvas:visible');
     await figure.scrollIntoViewIfNeeded();
+    // Let visibility/resize callbacks finish; a blank initial paint is not evidence.
+    await page.waitForTimeout(150);
     const still=await canvas.screenshot({animations:'disabled'});
     await page.waitForTimeout(250);
     assert(still.equals(await canvas.screenshot({animations:'disabled'})),'Reduced motion portrait changes');
