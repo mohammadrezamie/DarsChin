@@ -5,6 +5,7 @@ import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
 import { processImportPayload } from '../domain/import-validator';
+import {importReview,isImportOperationId} from '../domain/import-operation';
 import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '../domain/teacher-ratings';
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
 import type { Curriculum, CurriculumCourse, EntryYear } from '../types';
@@ -19,7 +20,7 @@ import type { DemandSurvey, DemandResponse } from '../types';
 import type { AcademicRule } from '../types';
 import type {
   ApiResponse, AcademicLimitInfo, AcademicPolicySettings, Course, CourseEligibilityResult,
-  CourseOffering, StudentAcademicProfile,
+  CourseOffering, ImportBatch, ImportRecord, StudentAcademicProfile,
 } from '../types';
 
 /**
@@ -42,8 +43,8 @@ interface DemoStore {
   messages: Row[];
   bugs: Row[];
   teacherRatings: TeacherRating[];
-  importBatches: Row[];
-  importRecords: Row[];
+  importBatches: ImportBatch[];
+  importRecords: ImportRecord[];
   demandSurveys: DemandSurvey[];
   demandMultiCohortDrafts?: MultiCohortDraft[];
   demandResponses: DemandResponse[];
@@ -1049,11 +1050,23 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   if ((path === '/api/admin/audit-logs' || path === '/api/admin/error-logs') && method === 'GET') return good([]) as ApiResponse<T>;
   if (path === '/api/sync/jobs' && method === 'GET') return good([]) as ApiResponse<T>;
   // Browser-only upload preview: never modifies canonical offerings.
+  if(path.startsWith('/api/imports/operations/')&&method==='GET'){
+    const requestId=path.split('/').at(-1);
+    if(!isImportOperationId(requestId))return fail('شناسهٔ بررسی معتبر نیست.');
+    const batch=(s.importBatches||[]).find(row=>row.id==='batch-review-'+requestId&&row.userId==='demo-student');
+    return good(batch?{requestId,outcome:'STAGED',review:importReview(batch,
+      (s.importRecords||[]).filter(row=>row.batchId===batch.id))}:{requestId,outcome:'NOT_OBSERVED'}) as ApiResponse<T>;
+  }
   if (path === '/api/imports/process' && method === 'POST') {
-    const batchId = id();
+    const requestId=data.requestId;
+    if(requestId!==undefined&&!isImportOperationId(requestId))return fail('شناسهٔ بررسی معتبر نیست.');
+    if(requestId&&(data.termId!==s.profile.currentTermId||data.campusId!==s.profile.campusId))
+      return fail('نیمسال یا واحد این فایل با پروندهٔ آزمایشی یکسان نیست.');
+    const batchId = requestId?'batch-review-'+requestId:id();
+    if(requestId&&(s.importBatches||[]).some(row=>row.id===batchId))return fail('این بارگذاری قبلاً در صف بررسی ثبت شده است.');
     const review = processImportPayload(data.payload, batchId, semester.id, campus.id, currentCourses(s));
     if (!review.totalRecords) return fail(review.errors.join(' | ') || 'هیچ داده‌ای در فایل نمونه پیدا نشد.');
-    const batch = {
+    const batch:ImportBatch = {
       id: batchId, userId: 'demo-student', termId: semester.id, source: 'extension',
       schemaVersion: '1.0', totalRecords: review.totalRecords, matchedRecords: review.matchedCount,
       reviewRecords: review.reviewCount, invalidRecords: review.invalidCount, createdAt: now(),
@@ -1067,7 +1080,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       batch, records: review.importRecords,
       summary: { total: review.totalRecords, matched: review.matchedCount, review: review.reviewCount,
         invalid: review.invalidCount },
-      createdOfferingsCount: 0, requiresReview: true,
+      createdOfferingsCount: 0, requiresReview: true,...(requestId?{requestId}:{}),
       message: 'بسته نمونه ذخیره شد؛ هیچ گروه درسی واقعی یا ساختگی به فهرست ارائه‌های اصلی افزوده نشد.',
     }) as ApiResponse<T>;
   }
