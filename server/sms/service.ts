@@ -27,6 +27,8 @@ export interface SmsDelivery {
   createdAt: string;
   providerResultCode?: number;
   providerBatchId?: string;
+  deliveryStatus?: number;
+  deliveryCheckedAt?: string;
 }
 export const DEFAULT_SMS_CONFIGURATION: SmsConfiguration = {
   mode: 'log',
@@ -87,11 +89,9 @@ export function recordSmsDelivery(data: Omit<SmsDelivery,'id'|'createdAt'|'recip
     ...safe,id:'sms-'+crypto.randomUUID(),createdAt:new Date().toISOString(),
     recipientMasked:maskPhone(mobile),recipientHash:crypto.createHash('sha256').update(mobile).digest('hex'),
   };
-  db.data.smsHistory ||= [];
-  db.data.smsHistory.push(item);
-  // Single-process pilot guard: keep a bounded, metadata-only history.
-  if (db.data.smsHistory.length>5000) db.data.smsHistory.splice(0,db.data.smsHistory.length-5000);
-  db.save();
+  const previous=db.data.smsHistory;
+  db.data.smsHistory=[...(previous||[]),item].slice(-5000);
+  try{db.save();}catch(e){db.data.smsHistory=previous;throw e;}
   return item;
 }
 export async function sendOtpSms(mobile: string, code: string, purpose:'login'|'registration'|'password_recovery') {
@@ -115,22 +115,11 @@ export async function sendOtpSms(mobile: string, code: string, purpose:'login'|'
     throw new Error('SMS_NOT_CONFIGURED');
   }
   const message=template.replace('{code}',code);
-  try {
-    const client=new NiazpardazSmsClient(smsApiKey());
-    const result=await client.send(cfg.senderLine,normalized,message);
-    if (result.resultCode !== 0) {
-      recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,status:'FAILED',
-        providerResultCode:typeof result.resultCode==='number'?result.resultCode:undefined});
-      throw new Error('SMS_PROVIDER_REJECTED');
-    }
-    recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,status:'ACCEPTED'});
-    return {mode:'niazpardaz' as const};
-  } catch(error) {
-    // Unknown network outcome can mean delivered or not. Do not retry blindly.
-    if (error instanceof Error && error.message === 'SMS_PROVIDER_REJECTED') throw error;
-    recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,status:'UNCERTAIN'});
-    throw new Error('SMS_PROVIDER_UNAVAILABLE');
-  }
+  const result=await sendApprovedBatch([normalized],message);
+  recordSmsDelivery({recipient:normalized,purpose,provider:cfg.mode,...result});
+  if(result.status==='FAILED')throw new Error('SMS_PROVIDER_REJECTED');
+  if(result.status!=='ACCEPTED')throw new Error('SMS_PROVIDER_UNAVAILABLE');
+  return {mode:'niazpardaz' as const};
 }
 
 /** The fixed SendBatchSms contract was confirmed in Takin's provider contract tests.
@@ -138,7 +127,7 @@ export async function sendOtpSms(mobile: string, code: string, purpose:'login'|'
  * not proof of acceptance. Never auto-retry an unknown network outcome. */
 export async function sendApprovedBatch(numbers:string[],message:string){
  const cfg=smsConfiguration(),key=smsApiKey();
- if(cfg.mode!=='niazpardaz'||!key||!/^\+?\d{4,20}$/.test(cfg.senderLine)||!numbers.length||numbers.length>100||numbers.some(n=>!/^09\d{9}$/.test(n))||message.length>268)throw Error('SMS_NOT_READY');
+ if(cfg.mode!=='niazpardaz'||!key||!/^\+?\d{4,20}$/.test(cfg.senderLine)||!numbers.length||numbers.length>100||numbers.some(n=>!/^09\d{9}$/.test(n))||message.length<1||message.length>320)throw Error('SMS_NOT_READY');
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
   const response=await fetch('https://login.niazpardaz.ir/api/v2/RestWebApi/SendBatchSms',{method:'POST',redirect:'error',headers:{'X-API-Key':key,'Content-Type':'application/json'},body:JSON.stringify({fromNumber:cfg.senderLine,messageContent:message,toNumbers:numbers.join(','),isFlash:false,sendDelay:0}),signal:controller.signal});
@@ -149,4 +138,23 @@ export async function sendApprovedBatch(numbers:string[],message:string){
   if(typeof code==='number'&&code!==0)return {status:'FAILED' as const,providerResultCode:code};
   return {status:'UNCERTAIN' as const};
  }catch{return {status:'UNCERTAIN' as const};}finally{clearTimeout(timer);}
+}
+
+/** Provider report is read-only. Match only by canonical number hash, never by position.
+ * Official JS SDK: getBatchDelivery(batchSmsId,pageIndex,pageSize).
+ * Keep raw numeric delivery status separate from ACCEPTED transport state. */
+export async function lookupBatchDelivery(batchId:string){
+ const key=smsApiKey(),numeric=Number(batchId);
+ if(!key||!/^\d{1,15}$/.test(batchId)||!Number.isSafeInteger(numeric)||numeric<=0)throw Error('SMS_REPORT_NOT_READY');
+ const result=await new NiazpardazSmsClient(key).getBatchDelivery(numeric,1,100);
+ if(result.resultCode!==0||!Array.isArray(result.numbers)||!Array.isArray(result.deliveryStatus)||result.numbers.length!==result.deliveryStatus.length||result.numbers.length>100)throw Error('SMS_REPORT_UNAVAILABLE');
+ const mapped=new Map<string,number>(),ambiguous=new Set<string>();
+ for(let i=0;i<result.numbers.length;i++){
+  const mobile=normalizeIranianMobile(String(result.numbers[i])),status=result.deliveryStatus[i];
+  if(!/^09\d{9}$/.test(mobile)||!Number.isInteger(status))continue;
+  const digest=crypto.createHash('sha256').update(mobile).digest('hex');
+  if(mapped.has(digest)){ambiguous.add(digest);continue;}mapped.set(digest,status);
+ }
+ for(const digest of ambiguous)mapped.delete(digest);
+ return mapped;
 }

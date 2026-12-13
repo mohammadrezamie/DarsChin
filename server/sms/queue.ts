@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import {db} from '../db/database';
 import {normalizeIranianMobile} from '../auth/normalize-mobile';
-import {smsConfiguration,smsReadiness,smsApiKey,sendApprovedBatch} from './service';
+import {smsConfiguration,smsReadiness,smsApiKey,sendApprovedBatch,lookupBatchDelivery} from './service';
 type Audience='students'|'staff'|'all';
-type Recipient={userId:string;mobileHash:string;status:'PENDING'|'DISPATCHING'|'ACCEPTED'|'FAILED'|'UNCERTAIN'|'SKIPPED'|'CANCELLED';attemptedAt?:number;providerResultCode?:number;providerBatchId?:string};
-export type SmsCampaign={id:string;createdBy:string;createdAt:string;audience:Audience;fingerprint:string;revision:string;recipients:Recipient[]};
+type Recipient={userId:string;mobileHash:string;status:'PENDING'|'DISPATCHING'|'ACCEPTED'|'FAILED'|'UNCERTAIN'|'SKIPPED'|'CANCELLED';attemptedAt?:number;providerResultCode?:number;providerBatchId?:string;deliveryStatus?:number;deliveryCheckedAt?:string};
+export type SmsCampaign={id:string;createdBy:string;createdAt:string;audience:Audience;fingerprint:string;revision:string;pausedReason?:'provider-rejected'|'uncertain';recipients:Recipient[]};
 const hash=(v:string)=>crypto.createHash('sha256').update(v).digest('hex');
 const rows=()=>db.data.smsCampaigns??[];
 const DAY=86400000;
@@ -50,7 +50,7 @@ export function enqueueAnnouncement(audience:Audience,fingerprint:string,actor:s
 export function publicCampaigns(){
  return rows().slice(-100).reverse().map(c=>{
   const counts:Record<string,number>={};for(const r of c.recipients)counts[r.status]=(counts[r.status]??0)+1;
-  return {id:c.id,createdAt:c.createdAt,audience:c.audience,total:c.recipients.length,counts,configurationChanged:c.revision!==announcementRevision()};
+  return {id:c.id,createdAt:c.createdAt,audience:c.audience,total:c.recipients.length,counts,pausedReason:c.pausedReason,configurationChanged:c.revision!==announcementRevision(),reportBatches:[...new Set(c.recipients.filter(r=>r.status==='ACCEPTED'&&r.providerBatchId).map(r=>r.providerBatchId!))],deliveryCounts:c.recipients.reduce((out,r)=>{if(r.deliveryStatus!==undefined)out[String(r.deliveryStatus)]=(out[String(r.deliveryStatus)]??0)+1;return out;},{} as Record<string,number>)};
  });
 }
 export function cancelCampaign(id:string,actor:string):Refusal|{ok:true}{
@@ -67,13 +67,13 @@ export async function dispatchAnnouncementBatch(now=Date.now(),send=sendApproved
  try{
   // Any persisted in-flight claim left by a crashed process is ambiguous. Never retry.
   const interrupted=rows().flatMap(c=>c.recipients.filter(r=>r.status==='DISPATCHING'));
-  if(interrupted.length){for(const r of interrupted)r.status='UNCERTAIN';try{db.save();}catch(e){for(const r of interrupted)r.status='DISPATCHING';throw e;}}
+  if(interrupted.length){const affected=rows().filter(c=>c.recipients.some(r=>r.status==='DISPATCHING'));const prior=affected.map(c=>c.pausedReason);for(const c of affected)c.pausedReason='uncertain';for(const r of interrupted)r.status='UNCERTAIN';try{db.save();}catch(e){for(const r of interrupted)r.status='DISPATCHING';affected.forEach((c,i)=>c.pausedReason=prior[i]);throw e;}}
   if(!smsReadiness().announcementReady)return;
   const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tehran',hour:'2-digit',hourCycle:'h23'}).format(new Date(now)));
   if(hour>=22||hour<8)return;
   const attempted=rows().flatMap(c=>c.recipients).filter(r=>r.attemptedAt!==undefined&&now-r.attemptedAt<DAY).length;
   const limit=Math.min(40,1000-attempted);if(limit<=0)return;
-  const revision=announcementRevision(),c=rows().find(c=>c.revision===revision&&c.recipients.some(r=>r.status==='PENDING'));
+  const revision=announcementRevision(),c=rows().find(c=>!c.pausedReason&&c.revision===revision&&c.recipients.some(r=>r.status==='PENDING'));
   if(!c)return;
   const selected:Recipient[]=[],numbers:string[]=[],skipped:Recipient[]=[];
   for(const r of c.recipients){
@@ -88,6 +88,28 @@ export async function dispatchAnnouncementBatch(now=Date.now(),send=sendApproved
   let result:Awaited<ReturnType<typeof sendApprovedBatch>>;
   try{result=await send(numbers,smsConfiguration().announcementTemplate||'');}catch{result={status:'UNCERTAIN'};}
   for(const r of selected){r.status=result.status;r.providerResultCode='providerResultCode' in result?result.providerResultCode:undefined;if('providerBatchId' in result)r.providerBatchId=result.providerBatchId;}
+  if(result.status!=='ACCEPTED')c.pausedReason=result.status==='FAILED'?'provider-rejected':'uncertain';
   try{db.save();}catch(e){for(const r of selected)r.status='DISPATCHING';throw e;}
  }finally{running=false;}
+}
+
+const checking=new Set<string>();
+/** Explicit Root read-only reconciliation; never calls send. */
+export async function reconcileCampaignDelivery(id:string,batch:string,lookup=lookupBatchDelivery):Promise<Refusal|{ok:true;matched:number}>{
+ const c=rows().find(x=>x.id===id);
+ if(!c||!/^\d{1,15}$/.test(batch))return refuse(404,'گزارش یافت نشد.');
+ const targets=c.recipients.filter(r=>r.status==='ACCEPTED'&&r.providerBatchId===batch);
+ if(!targets.length)return refuse(404,'شناسه ارسال متعلق به این صف نیست.');
+ if(c.revision!==announcementRevision())return refuse(409,'تنظیمات ارسال تغییر کرده است؛ گزارش از حساب اولیه بررسی شود.');
+ if(checking.has(batch)||checking.size>=2)return refuse(409,'استعلام دیگری در جریان است.');
+ if(targets.some(r=>r.deliveryCheckedAt&&Date.now()-Date.parse(r.deliveryCheckedAt)<60000))return refuse(409,'استعلام مجدد پس از یک دقیقه ممکن است.');
+ checking.add(batch);
+ try{
+  const statuses=await lookup(batch);
+  if(!rows().includes(c)||c.revision!==announcementRevision())return refuse(409,'تنظیمات یا صف تغییر کرده است.');
+  const previous=targets.map(r=>({...r}));let matched=0;
+  for(const r of targets){const status=statuses.get(r.mobileHash);if(status!==undefined){r.deliveryStatus=status;matched++;}r.deliveryCheckedAt=new Date().toISOString();}
+  try{db.save();}catch{targets.forEach((r,i)=>{r.deliveryStatus=previous[i].deliveryStatus;r.deliveryCheckedAt=previous[i].deliveryCheckedAt;});return refuse(503,'گزارش ذخیره نشد.');}
+  return {ok:true,matched};
+ }catch{return refuse(503,'گزارش نیازپرداز فعلاً در دسترس نیست.');}finally{checking.delete(batch);}
 }

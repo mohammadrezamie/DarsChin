@@ -6,7 +6,7 @@ import { authenticate, requirePermission, requireSuperAdmin, type AuthenticatedR
 import bcrypt from 'bcryptjs';
 import {sealSmsKey} from '../sms/secret';
 import {normalizeIranianMobile} from '../auth/normalize-mobile';
-import {announcementAudience,announcementFingerprint,announcementRevision,enqueueAnnouncement,publicCampaigns,cancelCampaign} from '../sms/queue';
+import {announcementAudience,announcementFingerprint,announcementRevision,enqueueAnnouncement,publicCampaigns,cancelCampaign,reconcileCampaignDelivery} from '../sms/queue';
 import { smsConfiguration, smsReadiness, validateSmsTemplate, validateAnnouncementTemplate, validateInviteTemplate, sendApprovedBatch, recordSmsDelivery } from '../sms/service';
 
 export const smsCenterRouter = Router();
@@ -80,13 +80,19 @@ smsCenterRouter.post('/announcement/send',requireSuperAdmin,(req:AuthenticatedRe
  const parsed=z.object({audience:audienceSchema,fingerprint:z.string().regex(/^[a-f0-9]{64}$/),confirm:z.literal(true)}).strict().safeParse(req.body);
  if(!parsed.success)return res.status(400).json({success:false,error:'تأیید نهایی الزامی است.'});
  const result=enqueueAnnouncement(parsed.data.audience,parsed.data.fingerprint,req.user!.id);
- if(!result.ok)return res.status(result.status).json({success:false,error:result.error});
+ if(result.ok===false)return res.status(result.status).json({success:false,error:result.error});
  return res.status(202).json({success:true,data:{id:result.campaign.id,count:result.campaign.recipients.length,status:'QUEUED'}});
 });
 smsCenterRouter.get('/campaigns',requireSuperAdmin,(_req,res)=>res.json({success:true,data:publicCampaigns()}));
 smsCenterRouter.post('/campaigns/:id/cancel',requireSuperAdmin,(req:AuthenticatedRequest,res)=>{
  const result=cancelCampaign(req.params.id,req.user!.id);
- return result.ok?res.json({success:true}):res.status(result.status).json({success:false,error:result.error});
+ return result.ok===true?res.json({success:true}):res.status(result.status).json({success:false,error:result.error});
+});
+smsCenterRouter.post('/campaigns/:id/delivery',requireSuperAdmin,async(req,res)=>{
+ const parsed=z.object({batch:z.string().regex(/^\d{1,15}$/)}).strict().safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({success:false,error:'شناسه گزارش معتبر نیست.'});
+ const result=await reconcileCampaignDelivery(req.params.id,parsed.data.batch);
+ return result.ok===true?res.json({success:true,data:{matched:result.matched}}):res.status(result.status).json({success:false,error:result.error});
 });
 smsCenterRouter.post('/staff-invite',requireSuperAdmin,async(req:AuthenticatedRequest,res)=>{
  const parsed=z.object({mobile:z.string().max(32),temporaryPassword:z.string().min(12).max(128)}).strict().safeParse(req.body);

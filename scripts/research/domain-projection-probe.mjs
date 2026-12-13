@@ -140,7 +140,7 @@ test('verified envelope projects to real PostgreSQL domain tables, constraints a
         const forbidden=(await reader.query('SELECT user_id FROM '+qualified(table)+' WHERE user_id<>$1 OR term_id<>$2',[own??'unmapped','term'])).rows;
         assert.equal(forbidden.length,0);accessChecks+=2;
       }
-      for(const table of ['account','sms_settings','sms_delivery','otp_challenge','captcha_challenge','audit_log','error_log','sync_snapshot','support_message','demand_response']){
+      for(const table of ['account','sms_settings','sms_delivery','refresh_session','sms_campaign','otp_challenge','captcha_challenge','audit_log','error_log','sync_snapshot','support_message','demand_response']){
         await assert.rejects(reader.query('SELECT * FROM '+qualified(table)),{code:'42501'});accessChecks++;
       }
       await assert.rejects(reader.query('SELECT request_hash FROM '+qualified('plan_receipt')),{code:'42501'});accessChecks++;

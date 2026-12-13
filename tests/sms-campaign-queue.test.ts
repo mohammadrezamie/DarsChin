@@ -1,6 +1,7 @@
 import {beforeAll,beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
 import {db,type DatabaseSchema} from '../server/db/database';
-import {announcementAudience,announcementRevision,announcementFingerprint,enqueueAnnouncement,dispatchAnnouncementBatch,cancelCampaign,publicCampaigns} from '../server/sms/queue';
+import {announcementAudience,announcementRevision,announcementFingerprint,enqueueAnnouncement,dispatchAnnouncementBatch,cancelCampaign,publicCampaigns,reconcileCampaignDelivery} from '../server/sms/queue';
+import crypto from 'node:crypto';
 import {otpPattern,smsReadiness,sendApprovedBatch} from '../server/sms/service';
 import type {User} from '../src/types';
 let original:DatabaseSchema;
@@ -38,6 +39,8 @@ describe('durable SMS campaigns',()=>{
   await dispatchAnnouncementBatch(daytime,transport);expect(transport).toHaveBeenCalledTimes(1);
   expect(result.campaign.recipients[0].status).toBe('SKIPPED');
   expect(publicCampaigns()[0].counts.FAILED).toBe(40);
+  expect(publicCampaigns()[0].pausedReason).toBe('provider-rejected');
+  await dispatchAnnouncementBatch(daytime,transport);expect(transport).toHaveBeenCalledTimes(1);
  });
  it('does not contact provider after failed reservation or retry unknown outcomes',async()=>{
   const result=enqueue();if(!result.ok)throw Error('enqueue');
@@ -47,9 +50,24 @@ describe('durable SMS campaigns',()=>{
   expect(transport).not.toHaveBeenCalled();expect(publicCampaigns()[0].counts.PENDING).toBe(101);
   await dispatchAnnouncementBatch(daytime,transport);
   expect(publicCampaigns()[0].counts.UNCERTAIN).toBe(40);
+  expect(publicCampaigns()[0].pausedReason).toBe('uncertain');
+  await dispatchAnnouncementBatch(daytime,transport);expect(transport).toHaveBeenCalledTimes(1);
   result.campaign.recipients[40].status='DISPATCHING';result.campaign.recipients[40].attemptedAt=daytime;
   await dispatchAnnouncementBatch(Date.parse('2026-12-13T23:00:00Z'),transport);
   expect(result.campaign.recipients[40].status).toBe('UNCERTAIN');expect(transport).toHaveBeenCalledTimes(1);
+ });
+ it('reconciles an accepted batch by recipient hash, not array position, without sending again',async()=>{
+  const result=enqueue();if(!result.ok)throw Error('enqueue');
+  const transport=vi.fn<typeof sendApprovedBatch>().mockResolvedValue({status:'ACCEPTED',providerResultCode:0,providerBatchId:'42'});
+  await dispatchAnnouncementBatch(daytime,transport);
+  const first=result.campaign.recipients[0],second=result.campaign.recipients[1];
+  const lookup=vi.fn().mockResolvedValue(new Map([[second.mobileHash,1],[first.mobileHash,2],[crypto.createHash('sha256').update('unknown').digest('hex'),3]]));
+  expect(await reconcileCampaignDelivery(result.campaign.id,'999',lookup)).toMatchObject({ok:false,status:404});expect(lookup).not.toHaveBeenCalled();
+  expect(await reconcileCampaignDelivery(result.campaign.id,'42',lookup)).toEqual({ok:true,matched:2});
+  expect(first.deliveryStatus).toBe(2);expect(second.deliveryStatus).toBe(1);expect(first.status).toBe('ACCEPTED');
+  expect(publicCampaigns()[0].deliveryCounts).toEqual({'1':1,'2':1});
+  expect(await reconcileCampaignDelivery(result.campaign.id,'42',lookup)).toMatchObject({ok:false,status:409});
+  expect(transport).toHaveBeenCalledTimes(1);
  });
  it('keeps dedicated unapproved recovery template closed without disabling approved login',()=>{
   db.data.smsSettings!.purposeTemplates={password_recovery:{text:'کد بازیابی شما: {code}',approved:false}};
