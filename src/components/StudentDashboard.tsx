@@ -1389,6 +1389,7 @@ export const StudentDashboard: React.FC = () => {
         isOpen={isImportModalOpen}
         onClose={() => setImportModalOpen(false)}
         onImportSuccess={fetchDashboardData}
+        academicScope={profile}
       />
 
       {/* Destructive plan reset: keep focus and scroll inside this in-app dialog. */}
