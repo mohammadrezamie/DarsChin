@@ -14,6 +14,7 @@ import { detectPlanConflicts } from '../../src/domain/plan-conflicts';
 import { validate } from '../middleware/validate';
 import { resolveActiveStudentTerm } from '../utils/student-term';
 import { buildWishlistCatalog, sortedWishlistCatalog } from '../utils/student-wishlist';
+import { validStudentOfferingPriorities } from '../utils/student-offering-priorities';
 import { updateProfileSchema, addPassedCourseSchema, batchPassedCoursesSchema, updatePlanSchema, planSelectSchema, updateWishlistSchema, updateJourneySchema } from '../schemas/student';
 
 export const studentRouter = Router();
@@ -491,17 +492,16 @@ studentRouter.put('/plan', authenticate, requireStudent, validate(updatePlanSche
     }
   }
   if (offeringPriorities !== undefined) {
-    for (const [courseId, ids] of Object.entries(offeringPriorities) as [string, string[]][]) {
-      if (!chartCourseIds.has(courseId) || ids.some(offeringId => {
-        const offering = db.courseOfferings.find(row => row.id === offeringId);
-        return !offering || !offering.active || offering.courseId !== courseId ||
-          offering.termId !== termId || offering.campusId !== profile.campusId;
-      })) {
-        return res.status(400).json({
-          success: false,
-          error: 'اولویت گروه‌های جایگزین باید فقط به همان درس، واحد دانشگاهی و نیمسال معتبر تعلق داشته باشد.',
-        });
-      }
+    const current=studentPlans.read({userId,termId});
+    if(!validStudentOfferingPriorities({
+      next:offeringPriorities,previous:current.offeringPriorities||{},chartCourseIds,
+      offerings:db.courseOfferings,campusId:profile.campusId,termId,
+      guarded:req.get('X-Student-Plan-Version')!==undefined,
+    })){
+      return res.status(400).json({
+        success:false,
+        error:'اولویت گروه جدید باید متعلق به همین درس، واحد و نیمسال و فعال باشد؛ گروه‌های قدیمی را از برنامه بررسی کنید.',
+      });
     }
   }
 
