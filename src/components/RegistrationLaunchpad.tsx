@@ -286,13 +286,16 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
             </>}
           </div>
           </div>
-                    {step.ambiguousPrimary?<div role="status" data-ambiguous-primary className="space-y-2 px-3 pb-3 text-xs leading-6 text-amber-950 dark:text-amber-100">
-            <p>چند گروه برای این درس ذخیره شده است؛ کد یا گروه اول تا زمان انتخاب صریح نمایش داده نمی‌شود.</p>
-            {step.dependencyNames.length>0&&<p>ابتدا همنیاز: {step.dependencyNames.join('، ')}</p>}
-            {step.warnings.filter(warning=>!warning.includes('بیش از یک گروه')).map((warning,index)=><p key={index}>{warning}</p>)}
-            {onResolvePrimary&&<button type="button" disabled={planBusy} className="min-h-11 rounded-xl border border-amber-400 px-3 font-bold underline"
-              onClick={event=>onResolvePrimary(step.courseId,event.detail===0)}>مشخص‌کردن گروه اول</button>}
-          </div>:<>          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 px-3 pb-1.5 text-[11px] leading-5">
+                    {step.ambiguousPrimary ? (
+            <div role="status" data-ambiguous-primary className="space-y-2 px-3 pb-3 text-xs leading-6 text-amber-950 dark:text-amber-100">
+              <p>چند گروه برای این درس ذخیره شده است؛ کد یا گروه اول تا زمان انتخاب صریح نمایش داده نمی‌شود.</p>
+              {step.dependencyNames.length>0&&<p>ابتدا همنیاز: {step.dependencyNames.join('، ')}</p>}
+              {step.warnings.filter(warning=>!warning.includes('بیش از یک گروه')).map((warning,index)=><p key={index}>{warning}</p>)}
+              {onResolvePrimary&&<button type="button" disabled={planBusy} className="min-h-11 rounded-xl border border-amber-400 px-3 font-bold underline"
+                onClick={event=>onResolvePrimary(step.courseId,event.detail===0)}>مشخص‌کردن گروه اول</button>}
+            </div>
+          ) : (
+            <>          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 px-3 pb-1.5 text-[11px] leading-5">
             <span className="min-w-0 break-words text-slate-500 [overflow-wrap:anywhere] dark:text-slate-300">
               {offering?.instructor||'استاد نامشخص'} · {time||'ساعت نامشخص'} · گروه {step.groupCode||'؟'}
             </span>
@@ -349,7 +352,9 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
                 {step.dependencyNames.length>0&&<p>ابتدا همنیاز: {step.dependencyNames.join('، ')}</p>}
                 {step.warnings.map((text,i)=><p key={i}>{text}</p>)}
               </div>
-            </details>}</>}
+            </details>}</>
+          )}
+        </li>
       })}
     </ol>
   </section>;
