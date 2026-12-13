@@ -76,6 +76,11 @@ describe('real student mobile workspace dock', () => {
     expect(student).toContain('جزئیات پیشرفت تحصیلی');
     expect(demo).toContain('داده‌ها آزمایشی‌اند · توضیحات');
     expect(demo).toContain('md:pb-6');
-    expect(demo).toContain('darschin-scroll-x flex min-w-0 w-full max-w-full flex-nowrap');
+    const toolbar = demo.split('\n').find(line => line.includes('ابزارهای دموی درس‌چین') && line.includes('flex-wrap'));
+    expect(toolbar).toBeDefined();
+    for (const token of ['min-w-0', 'w-full', 'max-w-full', 'flex-wrap']) expect(toolbar).toContain(token);
+    expect(toolbar).not.toContain('flex-nowrap');
+    expect(toolbar).not.toContain('darschin-scroll-x');
+    expect(demo).toContain('onClick={() => setResetConfirm(true)}');
   });
 });

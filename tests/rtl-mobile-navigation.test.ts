@@ -51,10 +51,14 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(toggle).toContain('min-h-11');
   });
 
-  it('constrains the demo action scroller to the mobile viewport without widening the page',()=>{
+  it('wraps ordinary demo actions inside the mobile viewport without hiding reset',()=>{
     const demo=source('src/pages/DemoWorkspace.tsx');
-    expect(demo).toContain('darschin-scroll-x flex min-w-0 w-full max-w-full flex-nowrap');
-    expect(demo).toContain('md:w-auto md:flex-wrap');
+    const toolbar = demo.split('\n').find(line => line.includes('ابزارهای دموی درس‌چین') && line.includes('flex-wrap'));
+    expect(toolbar).toBeDefined();
+    for (const token of ['min-w-0', 'w-full', 'max-w-full', 'flex-wrap']) expect(toolbar).toContain(token);
+    expect(toolbar).not.toContain('flex-nowrap');
+    expect(toolbar).not.toContain('darschin-scroll-x');
+    expect(demo).toContain('onClick={() => setResetConfirm(true)}');
   });
 
 });
