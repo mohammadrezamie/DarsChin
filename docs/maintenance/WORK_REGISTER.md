@@ -125,3 +125,8 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 - Selectively reconcile #469 754f500e (35 commits behind main) into the current #506 student workflow; do not merge its older queue wholesale. Preserve the successor's partial eligibility-report and quick-copy state.
 - The queue must not invent a primary code or group. Known ambiguous-course marks are invalidated, unrelated unresolved marks remain preserved, and explicit eligible repair keeps displaced groups as ordered fallbacks. Weekly review shows all saved groups and warns when the primary is unresolved.
 - Current candidate requires all five exact-head gates and human review. Keep #469 open until its unique work is confirmed in the successor. See [integration notes](PRIMARY_SAFETY_INTEGRATION.md).
+
+## Release qualification evidence — December 13
+
+- Exact deployment candidate 86b8741 passed all six required gates (1,921 tests). Integrated SMS/OTP/session candidate eedf660 passed quality (1,932 tests), authentication and study at initial observation; remaining gates require exact completion.
+- The next staged release qualification package reconciles the six CI requirements and independently records operational and visual acceptance. It adds a fixed public GitHub PR/head/base observation, not a deployer or merge authority. See [release readiness](../VAHEDCHI_RELEASE_READINESS.md). Keep #506 as the sole integration PR and #150 plus its real-use blockers open until acceptance. No production authorization.

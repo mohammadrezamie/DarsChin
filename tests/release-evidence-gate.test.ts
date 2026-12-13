@@ -18,6 +18,13 @@ describe('release evidence inventory is separate from authorization',()=>{
     }
     expect(evaluateEvidence(doc,SHA,'announcement',now).required).toBe(checks.length);
   });
+  it('requires all six CI gates and independently recorded operational and visual acceptance',()=>{
+    const doc=pass();
+    const ids=['relational-research','agent-study','staging-live-sms-delivery','staging-public-origin','staging-systemd-stability','real-device-visual-review'];
+    doc.checks=doc.checks.filter((r:Row)=>!ids.includes(r.id));
+    expect(evaluateEvidence(doc,SHA,'staging',now).blockers.map((r:Row)=>r.id)).toEqual(ids.slice(0,2));
+    expect(evaluateEvidence(doc,SHA,'promotion',now).blockers.map((r:Row)=>r.id)).toEqual(ids);
+  });
   it('never equates a complete declared inventory with independent verification or approval',()=>{
     const r=evaluateEvidence(pass(),SHA,'announcement',now);
     expect(r.inventoryComplete).toBe(true);expect(r.verifiedExternally).toBe(false);expect(r.authorizationGranted).toBe(false);
