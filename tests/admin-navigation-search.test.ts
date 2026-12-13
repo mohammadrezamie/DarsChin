@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {filterAdminNavigation,normalizeAdminSearch,recentAdminItems,rememberAdminDestination,type AdminRecentNavigation} from '../src/utils/admin-navigation-search';
-const groups=[{title:'ساختار تحصیلی',items:[{id:'curricula' as const,label:'چارت‌های تحصیلی'}]},{title:'داده‌های آموزشی و قوانین',items:[{id:'academic-rules' as const,label:'قوانین آموزشی'},{id:'demand' as const,label:'نیازسنجی و گزارش مدیر گروه'},{id:'offerings' as const,label:'ارائه‌های ترمی'}]}];
+import type {AdminTab} from '../src/utils/admin-navigation';
+const groups:{title:string;items:{id:AdminTab;label:string}[]}[]=[{title:'ساختار تحصیلی',items:[{id:'curricula' as const,label:'چارت‌های تحصیلی'}]},{title:'داده‌های آموزشی و قوانین',items:[{id:'academic-rules' as const,label:'قوانین آموزشی'},{id:'demand' as const,label:'نیازسنجی و گزارش مدیر گروه'},{id:'offerings' as const,label:'ارائه‌های ترمی'}]}];
 const allowed=groups.flatMap(g=>g.items);
 const ids=(query:string)=>filterAdminNavigation(groups,query).flatMap(g=>g.items.map(i=>i.id));
 describe('professional admin destination search',()=>{
