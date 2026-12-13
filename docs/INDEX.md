@@ -36,6 +36,7 @@
 | Admin workspace: major, degree, track/intake, and curriculum, without exposed technical IDs | [ADMIN_MAJOR_WORKSPACE_FA.md](ADMIN_MAJOR_WORKSPACE_FA.md) |
 | Project footer and Persian centering/right-alignment rules | [BRAND_FOOTER_RTL_FA.md](BRAND_FOOTER_RTL_FA.md) |
 | Fast registration queue with course names, instructors, and times beside priorities | [REGISTRATION_QUEUE_UX_FA.md](REGISTRATION_QUEUE_UX_FA.md) |
+| Recovery of ambiguous legacy saved groups and explicit primary selection | [REGISTRATION_PRIMARY_SAFETY.md](REGISTRATION_PRIMARY_SAFETY.md) |
 | Plan quality: attendance days, instructors, and clash-free suggestions | [PLAN_QUALITY_SCORING_FA.md](PLAN_QUALITY_SCORING_FA.md) |
 | TakinTech read-only reference: NiyazPardaz, SMS center, and CAPTCHA | [TAKIN_REFERENCE_SMS_CAPTCHA_FA.md](TAKIN_REFERENCE_SMS_CAPTCHA_FA.md) |
 | Independent DarsChin domain on a shared VPS and Nginx | [VPS_SHARED_DOMAIN_FA.md](VPS_SHARED_DOMAIN_FA.md) |

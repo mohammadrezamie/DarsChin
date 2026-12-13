@@ -141,9 +141,9 @@ describe('compact manual Me’yar registration queue', () => {
     expect(component).toContain('},[academicContextKey]);');
     expect(component).toContain('const activeDoneTokens=progressReady?doneTokens:[];');
     expect(component).toContain('const completedCourses=completedRegistrationCourseIds(queue.steps,activeDoneTokens);');
-    expect(component).toContain('const done=activeDoneTokens.includes(registrationProgressToken(step));');
+    expect(component).toContain('const done=!step.ambiguousPrimary&&activeDoneTokens.includes(registrationProgressToken(step));');
     expect(component).toContain('const locked=step.dependencyCourseIds.some(id=>!completedCourses.has(id));');
-    expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy}');
+    expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy||step.ambiguousPrimary}');
     expect(component).toContain('!Array.isArray(history.data.passedCourses)');
     expect(component).toContain('parseStoredRegistrationTokens(window.sessionStorage.getItem(progressKey))');
     expect(component).toContain('if(!rulesReady||!progressReady||planBusy)return;');
@@ -178,4 +178,20 @@ describe('compact manual Me’yar registration queue', () => {
     expect(html).toContain('کد از کاتالوگ/تطبیق درس آمده');
     expect(html).toMatch(/<\/div><details class="w-full border-t/);
   });
+});
+
+
+it('hides guessed group details and disables copy and progress for an ambiguous saved course',()=>{
+  const second={...offering,offeringId:'test-off-2',groupCode:'03',rawCourseCode:'410101',courseCode:'410101',instructor:'استاد دوم'};
+  const html=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[offering,second]}
+    selectedOfferingIds={['test-off-1','test-off-2']} coursePriorities={['test-course']}
+    profile={profile} curriculumId="chart-example" onEditPriorities={()=>{}}
+    onResolvePrimary={()=>{}} onReorderCourses={()=>{}}/>);
+  expect(html).toContain('چند گروه در برنامهٔ این درس ذخیره شده است');
+  expect(html).toContain('مشخص‌کردن گروه اول');
+  expect(html).not.toContain('410100');
+  expect(html).not.toContain('410101');
+  expect(html).not.toContain('استاد نمونه');
+  expect(html).not.toContain('استاد دوم');
+  expect(html).toMatch(/disabled=""[^>]*aria-label="کپی کد مدارهای الکتریکی"/);
 });
