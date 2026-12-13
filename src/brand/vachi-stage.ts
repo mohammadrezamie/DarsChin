@@ -11,6 +11,15 @@ export function withVachiStage(actor:Part[],enabled:boolean):Part[]{
     disc('stage-deck',[0,VACHI_DECK_Y-.035,0],[1.07,.035,.68],[.55,.86,.84]),
     disc('stage-shadow',[0,VACHI_DECK_Y+.006,.12],[.50,.006,.30],[.13,.34,.36]),
   ];
+  // Contact patches follow the actual solved feet and soften when airborne.
+  for(const side of [-1,1]){
+    const sole=actor.find(part=>part.name==='shoe-sole'+side);
+    if(!sole)continue;
+    const clearance=Math.max(0,sole.center[1]-sole.scale[1]-VACHI_DECK_Y);
+    const contact=1-Math.min(1,clearance/.14);
+    const shade:Vec3=[.24+.29*(1-contact),.52+.28*(1-contact),.52+.27*(1-contact)];
+    scene.push(disc('stage-shadow-foot'+side,[sole.center[0],VACHI_DECK_Y+.012,sole.center[2]],[.19+.035*(1-contact),.003,.24+.025*(1-contact)],shade));
+  }
   return [...scene,...actor];
 }
 /** The floor stays still during entrance travel; the contact mark follows the actor. */
@@ -18,5 +27,5 @@ export function isFixedVachiStagePart(name:string):boolean{
   return name==='stage-base'||name==='stage-ring'||name==='stage-deck';
 }
 export function vachiSceneLayer(name:string):number{
-  return isFixedVachiStagePart(name)?0:name==='stage-shadow'?1:2;
+  return isFixedVachiStagePart(name)?0:name.startsWith('stage-shadow')?1:2;
 }

@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**VACHI grounded lower-body rig:** [leg articulation and contact patches](VACHI_GROUNDED_RIG.md).
+
 **VACHI character sculpture and arm rig:** [face and motion milestone](VACHI_CHARACTER_RIG.md).
 
 **VACHI choreographed performance:** [activity transitions and gaze](VACHI_CHOREOGRAPHED_PERFORMANCE.md).

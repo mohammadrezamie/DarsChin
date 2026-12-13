@@ -3,6 +3,7 @@ import {segmentPose} from './vachi-spatial';
 import type {Part} from './pasho-model';
 
 export const VACHI_ARM_LENGTHS={upper:.40,lower:.37} as const;
+export const VACHI_LEG_LENGTHS={upper:.29,lower:.27} as const;
 const add=(a:XYZ,b:XYZ):XYZ=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 const sub=(a:XYZ,b:XYZ):XYZ=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const mul=(a:XYZ,s:number):XYZ=>[a[0]*s,a[1]*s,a[2]*s];
@@ -10,13 +11,13 @@ const dot=(a:XYZ,b:XYZ)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const norm=(a:XYZ,fallback:XYZ):XYZ=>{const n=Math.hypot(...a);return n>1e-8?mul(a,1/n):fallback;};
 /** Analytic two-bone IK in model space. Clamp unreachable goals, use a stable
  * bend hint, preserve segment lengths, and avoid singular fully straight arms. */
-export function solveVachiArm(root:XYZ,goal:XYZ,side:number){
-  const upper=VACHI_ARM_LENGTHS.upper,lower=VACHI_ARM_LENGTHS.lower;
+function solveTwoBone(root:XYZ,goal:XYZ,upper:number,lower:number,hint:XYZ,fallbackDirection:XYZ){
   const delta=sub(goal,root),rawDistance=Math.hypot(...delta);
-  const direction=norm(delta,[side<0?-1:1,0,0]);
+  const direction=norm(delta,fallbackDirection);
   const distance=Math.max(Math.abs(upper-lower)+.015,Math.min(upper+lower-.015,rawDistance));
-  const hand=add(root,mul(direction,distance));
-  const hint:XYZ=[side<0?-1:1,-.8,-.25];
+  // Preserve exact reachable targets (especially a planted sole) rather than
+  // introducing floating-point drift by reconstructing them.
+  const hand=distance===rawDistance?goal:add(root,mul(direction,distance));
   const projected=sub(hint,mul(direction,dot(hint,direction)));
   const axis:XYZ=Math.abs(direction[1])<.9?[0,1,0]:[0,0,1];
   const fallback=norm(sub(axis,mul(direction,dot(axis,direction))),[0,0,1]);
@@ -24,6 +25,13 @@ export function solveVachiArm(root:XYZ,goal:XYZ,side:number){
   const along=(upper*upper-lower*lower+distance*distance)/(2*distance);
   const height=Math.sqrt(Math.max(0,upper*upper-along*along));
   return {root,elbow:add(add(root,mul(direction,along)),mul(bend,height)),hand};
+}
+export function solveVachiArm(root:XYZ,goal:XYZ,side:number){
+  return solveTwoBone(root,goal,VACHI_ARM_LENGTHS.upper,VACHI_ARM_LENGTHS.lower,[side<0?-1:1,-.8,-.25],[side<0?-1:1,0,0]);
+}
+export function solveVachiLeg(root:XYZ,goal:XYZ,side:number){
+  const p=solveTwoBone(root,goal,VACHI_LEG_LENGTHS.upper,VACHI_LEG_LENGTHS.lower,[side*.16,0,1],[0,-1,0]);
+  return {hip:p.root,knee:p.elbow,ankle:p.hand};
 }
 function midpoint(a:XYZ,b:XYZ,w:number):XYZ{return add(a,mul(sub(b,a),w));}
 function replaceSegment(part:Part,a:XYZ,b:XYZ,radius:number):Part{
@@ -53,6 +61,37 @@ export function enforceVachiArmRig(parts:Part[]):Part[]{
       for(const name of ['point-finger','coffee-cup','coffee-lid','coffee-sleeve','coffee-rim']){
         const prop=map.get(name);if(prop)map.set(name,{...prop,center:add(prop.center,shift)});
       }
+    }
+  }
+  return parts.map(p=>map.get(p.name)??p);
+}
+
+/** Resolve legs after activity blending. Shoes are authored as contact targets;
+ * the reachable gait envelope keeps their ankle goals within the rig range.
+ * The fallback for an out-of-range goal translates the entire shoe assembly. */
+export function enforceVachiLegRig(parts:Part[]):Part[]{
+  const torso=parts.find(p=>p.name==='hoodie');
+  if(!torso)return parts;
+  const map=new Map(parts.map(p=>[p.name,p]));
+  for(const side of [-1,1]){
+    const shoe=map.get('shoe'+side),knee=map.get('knee'+side),thigh=map.get('leg'+side),shin=map.get('shin'+side);
+    if(!shoe||!knee||!thigh||!shin)continue;
+    const hip:XYZ=[side*.23,torso.center[1]-.43,0];
+    const goal:XYZ=[shoe.center[0],shoe.center[1]+.13,shoe.center[2]-.055];
+    const p=solveVachiLeg(hip,goal,side);
+    const shift=sub(p.ankle,goal);
+    map.set(thigh.name,replaceSegment(thigh,hip,p.knee,.152));
+    map.set(knee.name,{...knee,center:p.knee});
+    map.set(shin.name,replaceSegment(shin,p.knee,p.ankle,.132));
+    const pocket=map.get('cargo-pocket'+side);
+    if(pocket){
+      const location=midpoint(hip,p.knee,.45),orient=segmentPose(hip,p.knee);
+      map.set(pocket.name,{...pocket,center:add(location,[side*.08,0,.09]),roll:orient.roll,pitch:orient.pitch});
+    }
+    const cuff=map.get('ankle-cuff'+side);
+    if(cuff)map.set(cuff.name,{...cuff,center:p.ankle});
+    for(const name of ['shoe','shoe-sole','shoe-panel','shoe-lace'].map(n=>n+side).concat([0,1,2].map(n=>'shoe-stitch'+side+'-'+n))){
+      const part=map.get(name);if(part)map.set(name,{...part,center:add(part.center,shift)});
     }
   }
   return parts.map(p=>map.get(p.name)??p);

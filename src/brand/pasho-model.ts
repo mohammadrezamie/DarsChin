@@ -1,7 +1,7 @@
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, clampGaze, type Gaze, type PashoActivity } from './pasho-life';
 import {activityTransition,blendVachiParts} from './vachi-performance';
-import {enforceVachiArmRig} from './vachi-rig';
+import {enforceVachiArmRig,enforceVachiLegRig} from './vachi-rig';
 import { walkCycle } from './pasho-motion';
 import { vachiHeadRoll,articulateVachiHead } from './vachi-expression';
 import { secondaryMotion } from './pasho-secondary-motion';
@@ -72,6 +72,7 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     add('shoe-sole'+s,[s*.24,footY-.09,footZ],[.21,.03,.28],forest,0,'box');
     add('shoe-panel'+s,[s*0.24,footY+0.07,footZ],[0.18,0.10,0.22],lime);
     add('shoe-lace'+s,[s*0.24,footY+0.15,footZ+0.08],[0.12,0.022,0.065],ivory);
+    add('ankle-cuff'+s,ankle,[.127,.035,.126],forest,0,'disc');
     for(let i=0;i<3;i++)add('shoe-stitch'+s+'-'+i,[s*.24,footY+.112,footZ+.02+i*.045],[.10,.012,.013],ivory,0,'box');
   }
   add('hoodie',[0,-0.30,0],[0.51,0.54,0.37],lime);
@@ -169,5 +170,5 @@ export function pashoPose(mood:PashoMood,time:number,reduced=false,gaze:Gaze=cen
   const transition=activityTransition(mood,t,reduced);
   const current=rawPashoPose(transition.to,t,reduced,gaze);
   const pose=transition.from===transition.to||transition.weight>=1?current:blendVachiParts(rawPashoPose(transition.from,t,reduced,gaze),current,transition.weight);
-  return enforceVachiArmRig(pose);
+  return enforceVachiLegRig(enforceVachiArmRig(pose));
 }

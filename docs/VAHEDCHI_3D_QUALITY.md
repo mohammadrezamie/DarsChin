@@ -31,3 +31,5 @@ Next: [smooth software rendering](VACHI_SMOOTH_RENDERING.md) replaces centroid o
 Next: [choreographed performance](VACHI_CHOREOGRAPHED_PERFORMANCE.md) adds eased activity transitions and local gaze filtering. The smooth-rendering baseline passed all four gates.
 
 Next: [character sculpture and arm rig](VACHI_CHARACTER_RIG.md) refines the face and adds a partial analytic two-bone arm rig. This is not a full skinned model.
+
+Next: [grounded lower-body rig](VACHI_GROUNDED_RIG.md) adds fixed leg lengths, coherent ankle/pocket details and contact-aware stage patches.

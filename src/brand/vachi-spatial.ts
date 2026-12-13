@@ -26,12 +26,12 @@ export function blinkOpenness(time:number,rest:boolean,reduced:boolean):number{
 }
 export type SurfaceKind='fur'|'cloth'|'rubber'|'plastic'|'paper'|'eye';
 export function surfaceFor(name:string):SurfaceKind{
-  if(name==='stage-shadow')return 'paper';
+  if(name.startsWith('stage-shadow'))return 'paper';
   if(name.startsWith('stage-'))return 'plastic';
   if(/^(eye|nose)/.test(name))return 'eye';
   if(/^(headphone|band|laptop|backpack-zip|coffee-lid|coffee-rim)/.test(name))return 'plastic';
   if(/^(shoe|shoe-panel)/.test(name))return 'rubber';
-  if(/^(hood|pocket|strap|sleeve|forearm|elbow|wrist|leg|shin|knee|cargo|drawstring|backpack|coffee-sleeve)/.test(name))return 'cloth';
+  if(/^(hood|pocket|strap|sleeve|forearm|elbow|wrist|leg|shin|knee|ankle-cuff|cargo|drawstring|backpack|coffee-sleeve)/.test(name))return 'cloth';
   if(/^(notebook|review|coffee-cup)/.test(name))return 'paper';
   return 'fur';
 }

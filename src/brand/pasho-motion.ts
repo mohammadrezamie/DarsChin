@@ -19,9 +19,10 @@ export function arrivalTravel(time:number,reduced=false):number {
 }
 export function walkCycle(time:number,reduced=false):{stride:number;lift:number;bob:number} {
   if(reduced||!Number.isFinite(time)||time<0||time>=0.85)return {stride:0,lift:0,bob:0};
-  const amplitude=Math.sin(Math.PI*time/0.85);
+  const amplitude=Math.pow(Math.sin(Math.PI*time/0.85),2);
   const phase=time*17;
-  return {stride:Math.sin(phase)*0.20*amplitude,lift:Math.cos(phase)*0.10*amplitude,bob:Math.abs(Math.sin(phase))*0.045*amplitude};
+  const swing=Math.cos(phase);
+  return {stride:Math.sin(phase)*.16*amplitude,lift:Math.sign(swing)*swing*swing*.085*amplitude,bob:Math.sin(phase)**2*.032*amplitude};
 }
 export function railProgress(scrollTop:number,scrollHeight:number,viewportHeight:number):number {
   const range=scrollHeight-viewportHeight;
