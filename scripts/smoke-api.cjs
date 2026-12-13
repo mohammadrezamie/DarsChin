@@ -65,7 +65,7 @@ async function startServer() {
       const response = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(1000) });
       if (response.ok) {
         const data = await response.json();
-        if (data.status !== 'ok') throw new Error('Unhealthy status returned');
+        if (data.status !== 'ok' || data.releaseSha !== testReleaseSha) throw new Error('Unhealthy or unexpected disposable listener');
         return;
       }
     } catch {
@@ -76,21 +76,22 @@ async function startServer() {
   throw new Error('The API did not become healthy on the loopback interface.');
 }
 
-async function stopServer() {
+async function stopServer({requireClean=true}={}) {
   const server = activeServer;
   activeServer = null;
-  if (!server || server.exitCode !== null) return;
-  await new Promise((resolve) => {
-    const timeout = setTimeout(() => {
-      server.kill('SIGKILL');
-      resolve();
-    }, 3000);
-    server.once('exit', () => {
-      clearTimeout(timeout);
-      resolve();
-    });
+  if (!server) return;
+  const alreadyExited=server.exitCode!==null||server.signalCode!==null;
+  const outcome=alreadyExited?{code:server.exitCode,signal:server.signalCode,forced:false}:await new Promise(resolve=>{
+    let forced=false;
+    const timeout=setTimeout(()=>{forced=true;server.kill('SIGKILL');},17000);
+    // Never start the replacement process or remove its fixture before the
+    // old child has actually exited, including after a forced signal.
+    server.once('exit',(code,signal)=>{clearTimeout(timeout);resolve({code,signal,forced});});
     server.kill('SIGTERM');
   });
+  if(requireClean&&(outcome.forced||(process.platform!=='win32'&&(outcome.code!==0||outcome.signal!==null))))
+    throw Error('Disposable server failed clean SIGTERM exit');
+  if(requireClean&&process.platform!=='win32')console.log('PASS: disposable production process drained and exited zero on SIGTERM.');
 }
 
 async function requestJson(route, options) {
@@ -541,6 +542,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await stopServer();
+    await stopServer({requireClean:false});
     fs.rmSync(temporary, { recursive: true, force: true });
   });

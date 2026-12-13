@@ -134,3 +134,5 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 - Security candidate eedf660: all six gates successful, 1,932 tests. Integrated release evidence candidate fc505ae; quality failed at TS8010 in the JavaScript test fixture, before execution. Correct the file syntax without changing assertions and extend the disposable API smoke with bounded parallel student/manager/guest read checks; no live load or production claim (#158). Keep the exact new gate pending until verified.
 
 - Parent 252b31c verified all six gates, 1,945 tests and 64/64 synthetic read assertions. Add same-version student write contention, independent peer commit, scoped receipts and durable restart/replay checks to the production API smoke; two new HTTP regression cases. No migration or policy change (#153/#157/#158). New exact-head evidence required.
+
+- Parent 709cb35 quality passed 1,947 tests, bundled concurrent guarded writes and restart/replay proof. Stage production listener/SMS dispatcher drain, explicit exit-status acceptance and six lifecycle regressions while remaining parent gates run (#40/#157/#158). No actual server stop or provider contact.

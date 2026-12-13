@@ -56,3 +56,7 @@ See the [owner checklist](OWNER_SECURITY_ACTION_CHECKLIST_FA.md) and [security i
 ## Release evidence inventory
 
 Before staging, promotion or announcement, use the [initial-release evidence gate](VAHEDCHI_RELEASE_READINESS.md). It checks local declarations for the same SHA and freshness; it is not independent verification or permission to deploy. The live loopback check rejects redirects and overlapping configured paths.
+
+## Production stop and restart boundary
+
+The direct production Node process handles SIGTERM/SIGINT, marks HTTP admission as draining, cancels the periodic SMS schedule and waits for the current admitted dispatch and HTTP listener closure. New requests that still reach the middleware receive a non-cacheable 503 with connection close. The application drain deadline is 15 seconds, inside the example systemd stop window of 20 seconds. A failed/deadline drain exits nonzero; a successful listener/dispatcher drain allows remaining Node handles to finish naturally rather than forcing exit zero. The external process manager still owns the final stop deadline. This is not a guarantee of all disconnected HTTP handlers completing, provider delivery or data survival through power loss/SIGKILL. An interrupted SMS claim remains ambiguous under the existing queue recovery rule; never automatically resend it. No explicit data flush or backup is substituted for existing durable writes. Verify restart and existing-store health in authorized staging before promotion; do not test shutdown against production without approval.
