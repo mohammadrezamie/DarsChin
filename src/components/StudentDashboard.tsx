@@ -44,7 +44,7 @@ import { CourseRegistrationFlow } from './CourseRegistrationFlow';
 import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks } from '../domain/student-flow-stage';
 import { StudentMobileDock } from './StudentMobileDock';
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
-import { StudentJourneyStepper } from './StudentJourneyStepper';
+import { StudentJourneyStepper, STUDENT_JOURNEY_STEPS } from './StudentJourneyStepper';
 import { ContextualHelp } from './ContextualHelp';
 import { studentSectionHelp } from '../help/student-sections';
 
@@ -1013,9 +1013,25 @@ export const StudentDashboard: React.FC = () => {
     );
   }
 
+  const guidedDestination = stageDestination[journeyStep];
+  const compactProductHeader = vahedchiProduct && (activeTab !== 'offerings' || journeyStep !== 0);
+  const auxiliaryTask = vahedchiProduct && activeTab !== guidedDestination && !reviewingWeek;
+  const currentJourneyTitle = STUDENT_JOURNEY_STEPS[Math.min(6, Math.max(0, journeyStep))].title;
+  const journeyPanel = journeyReady ? (
+        <StudentJourneyStepper step={journeyStep} busy={journeyBusy} blocked={planWritesBlocked} hasProfile={!!profile}
+          hasCurriculum={!!curriculumId} academicLimits={academicLimits} profile={profile}
+          wishlistCount={wishlistCourseIds.length}
+          selectedGroupCount={readyPrimaryCount} reviewingWeek={reviewingWeek} onReviewWeek={reviewWeeklyPlan}
+          displayedWorkspace={vahedchiLandingPreview&&isBrowserDemo?activeTab:undefined}
+          displayedRegistrationStage={registrationStage} editingConfirmedCourses={editingConfirmedCourses}
+          canReviewConfirmedWeek={activeTab === 'registration' && !editingConfirmedCourses && registrationStage === 'preferences' && readyPrimaryCount > 0}
+          headingRef={journeyHeadingRef} onOpenProfile={() => setProfileModalOpen(true)}
+          onStep={(step, restoreKeyboardFocus) => void updateJourney(step, restoreKeyboardFocus)} />
+  ) : null;
+
   return (
     <div dir="rtl" className={"dc-student-workspace darschin-page space-y-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:space-y-6 md:pb-0"+(vahedchiProduct?" vh-student-workspace":"")}>
-      {vahedchiProduct?<VahedchiProductStudentHeader name={user.name} demo={isBrowserDemo} ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} limits={academicLimits??null} onProfile={()=>setProfileModalOpen(true)} onImport={()=>setImportModalOpen(true)}/>:<>
+      {vahedchiProduct?<VahedchiProductStudentHeader name={user.name} demo={isBrowserDemo} ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} limits={academicLimits??null} compact={compactProductHeader} onProfile={()=>setProfileModalOpen(true)} onImport={()=>setImportModalOpen(true)}/>:<>
       {/* Compact app home header: the desktop hero remains a separate layout. */}
       <section className="darschin-mobile-home dc-workspace-hero relative min-w-0 overflow-hidden rounded-2xl border px-3.5 py-3.5 md:hidden print:hidden" aria-label="ابزارهای سریع دانشجو">
         <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
@@ -1101,17 +1117,10 @@ export const StudentDashboard: React.FC = () => {
       </>}
       {vahedchiLandingPreview&&!vahedchiProduct&&isBrowserDemo&&<VahedchiStudentCockpit ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} unitLimit={academicLimits?.effectiveMaxUnits} active={activeTab} demandAccessible={Boolean(demandHistoryAccessible)} onSelect={selectMobileWorkspace}/>}
 
-      {journeyReady && (
-        <StudentJourneyStepper step={journeyStep} busy={journeyBusy} blocked={planWritesBlocked} hasProfile={!!profile}
-          hasCurriculum={!!curriculumId} academicLimits={academicLimits} profile={profile}
-          wishlistCount={wishlistCourseIds.length}
-          selectedGroupCount={readyPrimaryCount} reviewingWeek={reviewingWeek} onReviewWeek={reviewWeeklyPlan}
-          displayedWorkspace={vahedchiLandingPreview&&isBrowserDemo?activeTab:undefined}
-          displayedRegistrationStage={registrationStage} editingConfirmedCourses={editingConfirmedCourses}
-          canReviewConfirmedWeek={activeTab === 'registration' && !editingConfirmedCourses && registrationStage === 'preferences' && readyPrimaryCount > 0}
-          headingRef={journeyHeadingRef} onOpenProfile={() => setProfileModalOpen(true)}
-          onStep={(step, restoreKeyboardFocus) => void updateJourney(step, restoreKeyboardFocus)} />
-      )}
+      {journeyPanel && (auxiliaryTask ? <details key={activeTab} className="vh-journey-disclosure" data-auxiliary-journey>
+        <summary><span>راهنمای انتخاب واحد</span><strong>{currentJourneyTitle}</strong></summary>
+        {journeyPanel}
+      </details> : journeyPanel)}
 
       {/* Global Conflict Warning Banner */}
       {timeConflicts.length > 0 && (

@@ -8,6 +8,7 @@ import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {getBrandIdentity} from '../src/brand/brand-identity';
 import {companionName} from '../src/brand/companion-name';
+import {VahedchiProductStudentHeader} from '../src/brand/VahedchiProductStudentHeader';
 describe('commercial product redesign boundary',()=>{
   it('renders actual sample data, one hero heading and real task links without research controls',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
@@ -48,4 +49,14 @@ describe('owner-approved identity and learning resources',()=>{
   it('keeps the approved study pack locally available with provenance',()=>{
     for(const p of [".agents/skills/frontend-design/SKILL.md",".agents/skills/frontend-design/LICENSE.txt",".agents/skills/vahedchi-web-interface-audit/SKILL.md",".agents/skills/vahedchi-web-interface-audit/LICENSE",".agents/skills/vahedchi-modern-web/SKILL.md",".agents/skills/vahedchi-modern-web/LICENSE.md","docs/design/LEARNING_SOURCES.md",".agents/skills/vahedchi-modern-web/references/css/design-token-reactivity.md",".agents/skills/vahedchi-modern-web/references/css/responsive-design.md",".agents/skills/vahedchi-modern-web/references/css/css-layout.md",".agents/skills/vahedchi-modern-web/references/css/size-aware-styling.md",".agents/skills/vahedchi-modern-web/references/css/fluid-scaling.md",".agents/skills/vahedchi-modern-web/references/visual-design/typography.md",".agents/skills/vahedchi-modern-web/references/visual-design/dark-mode.md",".agents/skills/vahedchi-modern-web/references/visual-design/contrast-color.md",".agents/skills/vahedchi-modern-web/references/accessibility/respect-os-text-scale.md",".agents/skills/vahedchi-modern-web/references/accessibility/accessible-error-announcement.md",".agents/skills/vahedchi-modern-web/references/ui-components/dialog.md",".agents/skills/vahedchi-modern-web/references/performance/defer-rendering-heavy-content.md",".agents/skills/vahedchi-modern-web/references/performance/faster-spa-view-transitions.md"])expect(existsSync(p),p).toBe(true);
   });
+});
+
+it('keeps task actions and verified metrics in a compact disclosure without inventing values',()=>{
+  const html=renderToStaticMarkup(<VahedchiProductStudentHeader name="Synthetic" demo ready={false} selected={2} conflicts={1} limits={null} onProfile={()=>{}} onImport={()=>{}} compact/>);
+  expect(html).toContain('data-header-density="compact"');
+  expect(html).toContain('data-student-summary');
+  expect(html).toContain('خلاصهٔ برنامه و پیشرفت تحصیلی');
+  expect(html).toContain('پروندهٔ تحصیلی');expect(html).toContain('دریافت دروس');
+  expect(html).toContain('مصوبه یا مجوز رسمی دانشگاه نیستند');
+  expect(html).not.toContain('برنامه ترمت را در یک مسیر منظم مدیریت کن');
 });

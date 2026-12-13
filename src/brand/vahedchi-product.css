@@ -177,3 +177,22 @@ html[data-design-system=vahedchi] .vh-planner-discover{background:var(--vh-accen
 html[data-design-system=vahedchi] .vh-planner-exams>.bg-liquid-glass{background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:var(--vh-radius);box-shadow:none}
 @media(max-width:639px){html[data-design-system=vahedchi] .vh-planner-tools button{flex:1 1 8rem;justify-content:center}html[data-design-system=vahedchi] .vh-planner-credit-labels>span:nth-child(2){flex-basis:100%;order:1}}
 }
+
+/* Task-first workspace chrome, based on actual 390px mobile evidence. */
+html[data-design-system=vahedchi] .vh-student-header-compact{padding:clamp(.75rem,2vw,1.15rem)}
+html[data-design-system=vahedchi] .vh-student-header-compact h1{font-size:clamp(1.05rem,2vw,1.3rem);overflow-wrap:anywhere}
+html[data-design-system=vahedchi] .vh-student-header-compact .vh-eyebrow{font-size:.72rem}
+html[data-design-system=vahedchi] .vh-student-greeting{min-width:0}
+html[data-design-system=vahedchi] .vh-student-header-compact .vh-student-details{margin-top:.65rem;border-top:1px solid var(--vh-border)}
+html[data-design-system=vahedchi] .vh-student-header-compact .vh-student-metrics{margin-top:.25rem;padding:.7rem 0}
+html[data-design-system=vahedchi] .vh-student-header-compact .vh-student-note{margin-top:.25rem}
+html[data-design-system=vahedchi] .vh-journey-disclosure{border:1px solid var(--vh-border);border-radius:var(--vh-radius);background:var(--vh-paper);min-width:0}
+html[data-design-system=vahedchi] .vh-journey-disclosure>summary{cursor:pointer;min-height:44px;padding:.65rem .875rem;color:var(--vh-accent);font-size:.83rem;font-weight:650;overflow-wrap:anywhere}
+html[data-design-system=vahedchi] .vh-journey-disclosure>summary>strong{margin-inline-start:.5rem;color:var(--vh-ink);font-weight:750}
+html[data-design-system=vahedchi] .vh-journey-disclosure[open]>summary{border-bottom:1px solid var(--vh-border)}
+html[data-design-system=vahedchi] .vh-journey-disclosure>.dc-stepper{border:0;border-radius:0 0 var(--vh-radius) var(--vh-radius);box-shadow:none;background:var(--vh-paper)}
+html[data-design-system=vahedchi] :is(.vh-student-workspace .dc-workspace-nav,.dc-student-dock) :is(.dc-workspace-tab,.dc-dock-more)[aria-current=page]{background:var(--vh-accent-soft);color:var(--vh-accent);box-shadow:none;border-color:var(--vh-border)}
+html[data-design-system=vahedchi] :is(.vh-student-details,.vh-journey-disclosure)>summary:focus-visible{outline:2px solid var(--vh-focus);outline-offset:-3px;border-radius:8px}
+html[data-design-system=vahedchi] .vh-student-workspace .dc-stepper button[aria-label^="مرحلهٔ"]{min-height:44px}
+@media(max-width:480px){html[data-design-system=vahedchi] .vh-student-header-compact .vh-student-top{gap:.65rem}html[data-design-system=vahedchi] .vh-student-header-compact .vh-student-actions{width:100%}}
+@media print{html[data-design-system=vahedchi] .vh-journey-disclosure{display:none!important}}

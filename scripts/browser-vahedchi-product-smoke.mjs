@@ -42,6 +42,19 @@ try{
   else await page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'}).getByRole('button',{name:'برنامه من',exact:true}).click();
   await page.locator('[data-student-section="schedule"]').waitFor({state:'visible'});assert(new URL(page.url()).hash.includes('tab=schedule'));
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-student.png'),animations:'disabled'});record('student task navigation retains working workspace without rejected mascot');
+  const compactHeader=page.locator('[data-product-workspace="student"]');
+  assert.equal(await compactHeader.getAttribute('data-header-density'),'compact');
+  const summary=compactHeader.locator('[data-student-summary]');
+  assert.equal(await summary.evaluate(el=>el.open),false);
+  await summary.locator('summary').click();
+  assert.equal(await summary.evaluate(el=>el.open),true);
+  await summary.locator('summary').click();
+  const auxiliaryGuide=page.locator('[data-auxiliary-journey]');
+  assert.equal(await auxiliaryGuide.evaluate(el=>el.open),false);
+  await auxiliaryGuide.locator('summary').click();
+  assert.equal(await auxiliaryGuide.evaluate(el=>el.open),true);
+  await auxiliaryGuide.locator('summary').click();
+  record('auxiliary student tasks open with compact header and accessible expandable guide');
   const planner=page.locator('#schedule-planner-container');
   await planner.waitFor({state:'visible',timeout:30000});
   assert.equal(await planner.getAttribute('data-planner-view'),'timetable');
@@ -97,6 +110,13 @@ try{
   await fit('student recommendations');
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-recommendations.png'),fullPage:true,animations:'disabled'});
   record('recommendations: selection filters, search, reset and no change to academic ranking');
+  await page.goto(base+'#/demo/student?tab=offerings',{waitUntil:'domcontentloaded'});
+  // Complete the real synthetic onboarding controls before expecting catalogue access.
+  const journey=page.locator('.dc-stepper');
+  await journey.getByRole('button',{name:'پرونده‌ام را بررسی و تأیید کردم',exact:true}).click();
+  await journey.getByRole('button',{name:'سوابق ثبت‌شده را بررسی کردم',exact:true}).click();
+  await journey.getByRole('button',{name:'انتخاب درس‌ها و پیشنهادها',exact:true}).click();
+  await page.waitForURL(/tab=registration/);
   await page.goto(base+'#/demo/student?tab=offerings',{waitUntil:'domcontentloaded'});
   const offerings=page.locator('[data-student-offerings]');
   await offerings.locator('[data-offering-course]').first().waitFor({state:'visible',timeout:30000});
