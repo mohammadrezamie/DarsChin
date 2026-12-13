@@ -152,7 +152,7 @@ describe('persistent revocable sessions and approved SMS',()=>{
 });
 
 
-describe('explicit logout after bearer expiry',()=>{
+describe('refresh identity binding and explicit logout after bearer expiry',()=>{
  function fixture(){
   const original=db.data,owner={...student,sessionVersion:0},peer={...delegate,sessionVersion:0};
   const raw=randomBytes(32).toString('base64url'),other=randomBytes(32).toString('base64url');
@@ -163,6 +163,34 @@ describe('explicit logout after bearer expiry',()=>{
   const save=vi.spyOn(db,'save').mockImplementation(()=>{});
   return {owner,peer,token,own:'vahedchi_refresh='+raw,other:'vahedchi_refresh='+other,save,restore:()=>{db.data=original;}};
  }
+ it('binds a supplied signed bearer to the refresh account and session version before any mutation',async()=>{
+  const f=fixture();
+  try{
+   const before=JSON.stringify(db.data.refreshSessions);
+   const endpoint='/api/auth/refresh';
+   for(const [token,cookieValue] of [[f.token(),f.other],[f.token(f.peer.id),f.own],[f.token(f.owner.id,1),f.own],[f.token(f.owner.id,0,'synthetic-wrong-signature'),f.own],['malformed',f.own],[generateToken(f.peer),f.own]]){
+    const denied=await request(app).post(endpoint).set('Authorization','Bearer '+token).set('Cookie',cookieValue);
+    expect(denied.status).toBe(401);expect(denied.headers['set-cookie']).toBeUndefined();expect(denied.body.data).toBeUndefined();
+   }
+   expect(f.save).not.toHaveBeenCalled();expect(JSON.stringify(db.data.refreshSessions)).toBe(before);
+   const renewed=await request(app).post(endpoint).set('Authorization','Bearer '+f.token()).set('Cookie',f.own);
+   expect(renewed.status).toBe(200);expect(renewed.body.data.user.id).toBe(f.owner.id);
+   expect((await request(app).post(endpoint).set('Authorization','Bearer '+f.token()).set('Cookie',f.own)).status).toBe(401);
+   const peer=await request(app).post(endpoint).set('Cookie',f.other);
+   expect(peer.status).toBe(200);expect(peer.body.data.user.id).toBe(f.peer.id);
+  }finally{f.restore();}
+ });
+ it('accepts a current signed matching bearer while refusing obsolete session versions after rotation',async()=>{
+  const f=fixture();
+  try{
+   f.owner.sessionVersion=2;db.data.refreshSessions![0].sessionVersion=2;
+   const invalid=await request(app).post('/api/auth/refresh').set('Authorization','Bearer '+f.token()).set('Cookie',f.own);
+   expect(invalid.status).toBe(401);expect(invalid.headers['set-cookie']).toBeUndefined();expect(f.save).not.toHaveBeenCalled();
+   const renewed=await request(app).post('/api/auth/refresh').set('Authorization','Bearer '+generateToken(f.owner)).set('Cookie',f.own);
+   expect(renewed.status).toBe(200);expect(renewed.body.data.user.id).toBe(f.owner.id);
+   expect(db.data.refreshSessions?.find(row=>row.userId===f.owner.id)?.sessionVersion).toBe(2);
+  }finally{f.restore();}
+ });
  it('revokes an expired signed bearer only with its matching live cookie, without issuing credentials',async()=>{
   const f=fixture();
   try{
@@ -225,6 +253,22 @@ describe('explicit logout after bearer expiry',()=>{
    expect(db.data.refreshSessions).toHaveLength(2);expect(db.data.refreshSessions?.find(row=>row.userId===f.owner.id)?.sessionVersion).toBe(1);
    expect((await request(app).post('/api/auth/refresh').set('Cookie',f.own)).status).toBe(401);
    expect((await request(app).post('/api/auth/refresh').set('Cookie',f.other)).status).toBe(200);
+  }finally{f.restore();}
+ });
+ it('verified password recovery removes only the affected refresh rows and keeps rollback atomic',async()=>{
+  const f=fixture();
+  try{
+   const originalChallenges=db.data.otpChallenges;
+   db.data.otpChallenges=[{id:'synthetic-refresh-recovery',mobile:f.owner.mobile,purpose:'password_recovery',hashedOtp:bcrypt.hashSync('000001',4),createdAt:Date.now()-1000,expiresAt:Date.now()+120000,attempts:0,consumedAt:Date.now()-500}];
+   const call=()=>request(app).post('/api/auth/recover-password').send({mobile:f.owner.mobile,newPassword:'synthetic-recovered-password',otpChallengeId:'synthetic-refresh-recovery'});
+   f.save.mockImplementationOnce(()=>{throw Error('synthetic recovery save failure');});
+   expect((await call()).status).toBe(500);expect(f.owner.sessionVersion).toBe(0);
+   expect(db.data.refreshSessions).toHaveLength(2);expect(db.data.otpChallenges[0].recoveredAt).toBeUndefined();
+   const saved=await call();expect(saved.status).toBe(200);expect(f.owner.sessionVersion).toBe(1);
+   expect(db.data.refreshSessions?.map(row=>row.userId)).toEqual([f.peer.id]);
+   expect((await request(app).post('/api/auth/refresh').set('Cookie',f.own)).status).toBe(401);
+   expect((await request(app).post('/api/auth/refresh').set('Cookie',f.other)).status).toBe(200);
+   db.data.otpChallenges=originalChallenges;
   }finally{f.restore();}
  });
 });

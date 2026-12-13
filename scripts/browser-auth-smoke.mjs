@@ -10,6 +10,7 @@ import path from 'node:path';
 const runtime=process.env.BROWSER_QA_ROOT;
 assert(runtime,'Set BROWSER_QA_ROOT to isolated browser tooling.');
 const {chromium}=createRequire(path.join(path.resolve(runtime),'package.json'))('playwright');
+const jwt=createRequire(import.meta.url)('jsonwebtoken');
 const mode=process.env.BROWSER_VIEWPORT||'desktop';
 assert(['desktop','mobile'].includes(mode),'Unsupported viewport');
 const mobile=mode==='mobile';
@@ -38,6 +39,9 @@ async function freePort(){
   return port;
 }
 const fixture=async()=>JSON.parse(await readFile(path.join(dataDir,'darschyn-db.json'),'utf8'));
+// Test-only expiry signed with the randomly generated disposable server key.
+// Never log or persist the raw token outside the isolated browser storage.
+const expiredAccessFor=user=>jwt.sign({id:user.id,sv:user.sessionVersion??0,mobile:user.mobile,name:user.name,roles:user.roles,permissions:user.permissions||[]},env.JWT_SECRET,{expiresIn:-1});
 try{
   const port=await freePort(),origin='http://127.0.0.1:'+port;
   server=spawn(process.execPath,['dist/server.cjs'],{env:{...env,PORT:String(port)},stdio:'ignore'});
@@ -176,17 +180,31 @@ try{
   await reconnected;
   await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
   pass('Transient session-check failure retains browser session and recovers on reconnect');
-  stage='expired-access recovery through real refresh endpoint';
-  // Simulate only the access-token rejection, not the refresh response.
-  // Actual expiry/revocation are separately verified by HTTP tests.
+  stage='real expired access and temporarily unavailable renewal';
+  const rootBeforeRenew=(await fixture()).users.find(user=>user.id==='usr-super');
+  assert(rootBeforeRenew);
+  const expired=expiredAccessFor(rootBeforeRenew);
   const beforeRenew=(await fixture()).refreshSessions.map(s=>s.digest);
-  await page.route('**/api/auth/me',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({success:false,error:'Synthetic expired access'})}),{times:1});
-  const renewed=postResponse('/api/auth/refresh');
+  await page.evaluate(token=>localStorage.setItem('darschyn_auth_token',token),expired);
+  await page.route('**/api/auth/refresh',route=>route.abort(),{times:1});
+  const expiredRejected=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/me'&&r.status()===401);
   await page.reload({waitUntil:'domcontentloaded'});
-  assert.equal((await renewed).status(),200);
+  await expiredRejected;
+  await page.getByText('ارتباط برای بررسی نشست برقرار نشد.',{exact:false}).waitFor({state:'visible'});
+  assert.equal(await page.evaluate(token=>localStorage.getItem('darschyn_auth_token')===token,expired),true);
+  assert.equal(await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).count(),0);
+  assert.deepEqual((await fixture()).refreshSessions.map(s=>s.digest),beforeRenew);
+  pass('Actual expired bearer and interrupted renewal retain local identity without displaying protected data');
+  stage='recover expired access through actual rotating refresh endpoint';
+  const renewed=postResponse('/api/auth/refresh');
+  await page.getByRole('button',{name:'تلاش مجدد',exact:true}).click();
+  const renewedResponse=await renewed;
+  assert.equal(renewedResponse.status(),200);
+  assert.equal((await renewedResponse.json()).data.user.id,rootBeforeRenew.id);
   await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
   assert((await fixture()).refreshSessions.some(s=>!beforeRenew.includes(s.digest)));
-  pass('Rejected access check renews the session through the real rotating refresh endpoint');
+  assert.equal(await page.evaluate(token=>localStorage.getItem('darschyn_auth_token')!==token,expired),true);
+  pass('Retry renews a genuinely expired access token through the real refresh endpoint');
   stage='draft chart rule respects common and track assignments';
   const adminToken=await page.evaluate(()=>localStorage.getItem('darschyn_auth_token'));
   const api=async(endpoint,body)=>{
@@ -372,6 +390,29 @@ try{
   await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
   assert.equal(await page.getByRole('button',{name:'ایجاد حساب و رمز موقت',exact:true}).count(),0);
   pass('First-login password setup survives reconnect, preserves identity, and opens only granted workspace');
+  stage='explicit logout with genuinely expired staff bearer';
+  const staffBearer=await page.evaluate(()=>localStorage.getItem('darschyn_auth_token'));
+  const expiredStaff=expiredAccessFor(finalStaff);
+  await page.evaluate(token=>localStorage.setItem('darschyn_auth_token',token),expiredStaff);
+  // Keep the genuine expiry in place instead of immediately renewing it.
+  await page.route('**/api/auth/me',route=>route.abort());
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByText('ارتباط برای بررسی نشست برقرار نشد.',{exact:false}).waitFor({state:'visible'});
+  const staffLogout=postResponse('/api/auth/logout');
+  await page.getByRole('button',{name:'خروج',exact:true}).click();
+  const staffLogoutResult=await staffLogout;
+  assert.equal(staffLogoutResult.status(),200);
+  assert.equal((await staffLogoutResult.json()).data?.token,undefined);
+  await page.waitForURL(origin+'/login');await checkNoToken();
+  const afterStaffLogout=await fixture();
+  assert.equal(afterStaffLogout.users.find(user=>user.id===staff.id).sessionVersion,(finalStaff.sessionVersion??0)+1);
+  assert(!afterStaffLogout.refreshSessions.some(row=>row.userId===staff.id));
+  assert(afterStaffLogout.refreshSessions.some(row=>row.userId==='usr-super'));
+  const staffRevoked=await fetch(origin+'/api/auth/me',{headers:{Authorization:'Bearer '+staffBearer},signal:AbortSignal.timeout(3000)});
+  assert.equal(staffRevoked.status,401);
+  const rootStillValid=await fetch(origin+'/api/auth/me',{headers:{Authorization:'Bearer '+adminToken},signal:AbortSignal.timeout(3000)});
+  assert.equal(rootStillValid.status,200);
+  pass('Expired staff logout removes its server sessions without changing the Root session');
   await staffContext.close();page=rootPage;
   stage='second tab and logout';
   const secondTab=await context.newPage();

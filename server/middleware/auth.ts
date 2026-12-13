@@ -33,18 +33,25 @@ export function generateToken(user: Partial<User>): string {
   );
 }
 
-/** Only for explicit logout with an independently valid, matching refresh
- * credential. Never use an expired bearer to admit ordinary API access. */
-export function expiredLogoutIdentity(req: Request): {id:string;sessionVersion:number}|null {
+/** Signed identity binding for refresh-cookie operations only. Expiry is
+ * intentionally ignored for the comparison, never for ordinary API access.
+ * The independently valid refresh credential remains mandatory. */
+export function refreshBearerIdentity(req: Request): {id:string;sessionVersion:number;expiresAt:number}|null {
   const match=/^Bearer ([^\s]+)$/.exec(req.headers.authorization||'');
   if(!match)return null;
   try {
     const claims=jwt.verify(match[1],JWT_SECRET,{algorithms:['HS256'],ignoreExpiration:true});
     if(typeof claims==='string'||typeof claims.id!=='string'||!claims.id||
-       typeof claims.exp!=='number'||!Number.isSafeInteger(claims.exp)||claims.exp>Math.floor(Date.now()/1000)||
+       typeof claims.exp!=='number'||!Number.isSafeInteger(claims.exp)||
        !Number.isSafeInteger(claims.sv)||claims.sv<0)return null;
-    return {id:claims.id,sessionVersion:claims.sv};
+    return {id:claims.id,sessionVersion:claims.sv,expiresAt:claims.exp};
   }catch{return null;}
+}
+
+/** Explicit logout may use an expired binding, but not a bearer alone. */
+export function expiredLogoutIdentity(req: Request): {id:string;sessionVersion:number}|null {
+  const identity=refreshBearerIdentity(req);
+  return identity&&identity.expiresAt<=Math.floor(Date.now()/1000)?identity:null;
 }
 
 function authenticateInternal(req: AuthenticatedRequest, res: Response, next: NextFunction,allowSetup=false) {

@@ -4,7 +4,7 @@ import type {User} from '../../src/types';
 import {db} from '../db/database';
 import {saveVisibleMutation} from '../db/persist-mutation';
 import {staffAccessBlocked} from './staff-access';
-import {isRootOwner} from '../middleware/auth';
+import {isRootOwner,refreshBearerIdentity} from '../middleware/auth';
 export type RefreshSession={digest:string;userId:string;sessionVersion:number;expiresAt:number};
 const COOKIE='vahedchi_refresh';
 const AGE=365*86400000;
@@ -52,6 +52,13 @@ export function rotateRefreshSession(req:Request,res:Response):{user?:User;unava
  const raw=readCookie(req);if(!raw)return {};
  const session=db.data.refreshSessions?.find(s=>s.digest===digest(raw));
  if(!session)return {};
+ // Browsers send their stored bearer even when expired. Refuse a different
+ // account or session version rather than silently switching identities.
+ // Preserve the established cookie-only refresh contract for other callers.
+ if(req.headers.authorization!==undefined){
+  const binding=refreshBearerIdentity(req);
+  if(!binding||binding.id!==session.userId||binding.sessionVersion!==session.sessionVersion)return {};
+ }
  const user=db.users.find(u=>u.id===session.userId);
  if(!valid(user,session)){clearRefreshCookie(res);return {};}
  if(!issueRefreshSession(req,res,user))return {unavailable:true};
