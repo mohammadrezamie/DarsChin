@@ -131,3 +131,15 @@ html[data-design-system=vahedchi] .vh-records-attempt :is(select,input){border-c
 html[data-design-system=vahedchi] .vh-records-attempt button[type=submit]{background:var(--vh-accent);color:var(--vh-on-accent)}
 @media(max-width:480px){html[data-design-system=vahedchi] .vh-records-selection{flex-direction:column;gap:.25rem}html[data-design-system=vahedchi] .vh-records-state{font-size:.7rem}html[data-design-system=vahedchi] .vh-records-views{width:100%}html[data-design-system=vahedchi] .vh-records-views button{flex:1;min-width:0}}
 @media(prefers-reduced-motion:reduce){html[data-design-system=vahedchi] .vh-records-course{transition:none}}
+
+/* Recommendations: engine order remains the information hierarchy. */
+html[data-design-system=vahedchi] .vh-recommendations{min-width:0}
+html[data-design-system=vahedchi] .vh-recommendation-intro,html[data-design-system=vahedchi] .vh-recommendation-tools,html[data-design-system=vahedchi] .vh-recommendation-row,html[data-design-system=vahedchi] .vh-recommendation-empty{background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:var(--vh-radius);box-shadow:none;color:var(--vh-ink)}
+html[data-design-system=vahedchi] .vh-recommendation-row{padding:clamp(.875rem,2vw,1.5rem);min-width:0;overflow-wrap:anywhere;transition:border-color .15s,background-color .15s}
+html[data-design-system=vahedchi] .vh-recommendation-row[data-selected=true]{border-color:var(--vh-accent);background:var(--vh-accent-soft);box-shadow:none}
+html[data-design-system=vahedchi] .vh-recommendation-name{font-size:1.1rem;line-height:1.75;margin-block-end:.5rem}
+html[data-design-system=vahedchi] .vh-recommendation-actions{min-width:0}
+html[data-design-system=vahedchi] .vh-recommendation-action{font-size:.875rem;max-width:100%;white-space:normal}
+html[data-design-system=vahedchi] .vh-recommendation-action[aria-pressed=false]{background:var(--vh-accent);color:var(--vh-on-accent)}
+@media(max-width:639px){html[data-design-system=vahedchi] .vh-recommendation-actions{border-block-start:1px solid var(--vh-border);padding-block-start:.875rem}html[data-design-system=vahedchi] .vh-recommendation-action{flex:1 1 9rem}}
+@media(prefers-reduced-motion:reduce){html[data-design-system=vahedchi] .vh-recommendation-row{transition:none}}
