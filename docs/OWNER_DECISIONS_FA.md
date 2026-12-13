@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-GITHUB-PREVIEW-20261213: GitHub-hosted rebrand preview
+
+Owner requests a preview directly on GitHub. Prepared a separate manual GitHub Pages branch pinned to the four-gate verified application source 5bdc2a8a4878dd11180190a6ea5b2df4a8c74f47. Keep synthetic data only, no production changes and no automatic publication. Deployment requires existing Pages configuration and owner manual dispatch. See [preview delivery](VAHEDCHI_GITHUB_PAGES.md). Development PR #506 remains independent.
+
 ## OWN-VAHEDCHI-AUDIENCE-DESIGN-20261213: Student engagement and professional operations
 
 Owner explicitly requests mouse-dependent animation for student experiences and rejects childish design for department heads, representatives, educational administration and academic specialists. Professional workspaces prioritize clean design, direct access to tasks and usability. This is binding design direction, not permission to invent roles or change authorization. Implemented in PR #506's isolated brand preview: scoped student pointer lighting and icon parallax; admin demo no longer mounts VACHI or a mascot rail; compact flat professional cockpit. See [audience design contract](VAHEDCHI_AUDIENCE_DESIGN.md). Pending exact-head CI and visual acceptance; separate role interfaces not claimed implemented.

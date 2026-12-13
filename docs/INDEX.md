@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**VAHEDCHI GitHub Pages:** [manual verified-source preview](VAHEDCHI_GITHUB_PAGES.md).
+
 **Professional navigation:** [fast Persian search and recent destinations](VAHEDCHI_PROFESSIONAL_NAVIGATION.md).
 
 **Audience-specific design:** [student engagement and professional operations](VAHEDCHI_AUDIENCE_DESIGN.md).
