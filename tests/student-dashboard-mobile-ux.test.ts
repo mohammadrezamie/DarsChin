@@ -116,7 +116,8 @@ describe('student-facing responsive dashboard and conflict UX',()=>{
     expect(begin).toBeGreaterThan(0);
     expect(end).toBeGreaterThan(begin);
     const update=dashboard.slice(begin,end);
-    expect(update).toContain('syncPlanToServer({ selectedOfferingIds:newSelected, offeringPriorities:newOfferingPriorities })');
+    expect(update).toContain('selectPrimaryGroup(courseId,offeringId,selectedOfferingIds,evaluations,offeringPriorities[courseId]||[])');
+    expect(update).toContain('syncPlanToServer({selectedOfferingIds:newSelected,offeringPriorities:newOfferingPriorities})');
     expect(update).toContain('setSelectedOfferingIds(newSelected)');
     expect(update).toContain('void refreshConfirmedPlanAnalysis(newSelected);');
     expect(update).not.toContain('fetchDashboardData()');
