@@ -130,3 +130,5 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 
 - Exact deployment candidate 86b8741 passed all six required gates (1,921 tests). Integrated SMS/OTP/session candidate eedf660 passed quality (1,932 tests), authentication and study at initial observation; remaining gates require exact completion.
 - The next staged release qualification package reconciles the six CI requirements and independently records operational and visual acceptance. It adds a fixed public GitHub PR/head/base observation, not a deployer or merge authority. See [release readiness](../VAHEDCHI_RELEASE_READINESS.md). Keep #506 as the sole integration PR and #150 plus its real-use blockers open until acceptance. No production authorization.
+
+- Security candidate eedf660: all six gates successful, 1,932 tests. Integrated release evidence candidate fc505ae; quality failed at TS8010 in the JavaScript test fixture, before execution. Correct the file syntax without changing assertions and extend the disposable API smoke with bounded parallel student/manager/guest read checks; no live load or production claim (#158). Keep the exact new gate pending until verified.

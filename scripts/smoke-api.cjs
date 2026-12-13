@@ -5,6 +5,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const {runReadProbe}=require('./synthetic-read-probe.cjs');
 
 const root = path.resolve(__dirname, '..');
 const binary = path.join(root, 'dist', 'server.cjs');
@@ -312,6 +313,27 @@ async function main() {
     if (own?.id!==first.data.id || own?.courseIds?.length!==0 || own?.answers?.preference!=='عصر' ||
         own?.answers?.detail!==undefined) throw new Error('Own response did not survive replacement or restart');
   }
+  await verifyDemandPersistence();
+  // Only the disposable process and existing synthetic accounts, no operator
+  // URL or credentials. Verify response ownership, denial and read-only state.
+  const snapshotBefore=crypto.createHash('sha256').update(fs.readFileSync(fixturePath)).digest('hex');
+  const cases=[
+    {label:'health',check:async()=>{const r=await requestJson('/api/health');return r.status===200&&r.body.status==='ok'&&r.body.releaseSha===testReleaseSha;}},
+    {label:'student-plan',check:async()=>{const r=await authenticated('/api/student/plan',studentToken);return r.status===200&&r.body.data?.userId===accounts[0].id&&r.body.data.termId===termId&&typeof r.body.planVersion==='string';}},
+    {label:'other-student-plan',check:async()=>{const r=await authenticated('/api/student/plan',otherToken);return r.status===200&&r.body.data?.userId===accounts[1].id&&r.body.data.termId===termId;}},
+    {label:'own-demand',check:async()=>{const r=await authenticated(demandPath+'/response',studentToken);return r.status===200&&r.body.data?.id===first.data.id&&r.body.data.answers?.preference==='عصر'&&r.body.data.answers?.detail===undefined;}},
+    {label:'other-cohort-list',check:async()=>{const r=await authenticated('/api/demand/surveys',otherToken);return r.status===200&&Array.isArray(r.body.data)&&!r.body.data.some(s=>s.id===demandId);}},
+    {label:'manager-aggregate',check:async()=>{const r=await authenticated(demandPath+'/report',managerToken);return r.status===200&&r.body.data?.participantCount===1&&!JSON.stringify(r.body.data).includes(studentNumber);}},
+    {label:'student-report-denial',check:async()=>{const r=await authenticated(demandPath+'/report',studentToken);return r.status===403&&r.body.data===undefined;}},
+    {label:'guest-demand-denial',check:async()=>{const r=await requestJson('/api/demand/surveys');return r.status===401&&r.body.data===undefined;}},
+  ];
+  for(const concurrency of [1,8]){
+    const report=await runReadProbe(cases,{rounds:4,concurrency});
+    console.log('SYNTHETIC READ PROBE '+JSON.stringify(report));
+    if(!report.passed)throw Error('Concurrent synthetic API read assertions failed');
+  }
+  if(crypto.createHash('sha256').update(fs.readFileSync(fixturePath)).digest('hex')!==snapshotBefore)
+    throw Error('Read-only probe unexpectedly changed disposable database bytes');
   await verifyDemandPersistence();
   expectStatus(await authenticated(demandPath+'/status',managerToken,'PUT',{status:'CLOSED'}),200,'Close demand');
   expectStatus(await authenticated(demandPath+'/response',studentToken,'PUT',{...baseAnswer,answers:{preference:'عصر'}}),409,'Closed survey submission');

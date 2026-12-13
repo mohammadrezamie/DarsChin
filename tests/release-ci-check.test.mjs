@@ -3,10 +3,10 @@ import {evaluateRunList,inspectReleaseCI,parseArgs,requiredWorkflows} from '../s
 const repo='mohammadrezamie/DarsChin',head='a'.repeat(40),base='b'.repeat(40);
 const expected={pr:506,head,base},now=Date.parse('2026-12-13T12:00:00Z');
 const pr={number:506,state:'open',head:{sha:head,ref:'release-test',repo:{full_name:repo}},base:{sha:base,ref:'main',repo:{full_name:repo}}};
-const run=(path:string,id:number,extra:Record<string,unknown>={})=>({id,path,event:'pull_request',head_sha:head,head_branch:'release-test',repository:{full_name:repo},head_repository:{full_name:repo},pull_requests:[{number:506,head:pr.head,base:pr.base}],status:'completed',conclusion:'success',run_attempt:1,created_at:'2026-12-13T10:00:00Z',updated_at:'2026-12-13T10:10:00Z',...extra});
+const run=(path,id,extra={})=>({id,path,event:'pull_request',head_sha:head,head_branch:'release-test',repository:{full_name:repo},head_repository:{full_name:repo},pull_requests:[{number:506,head:pr.head,base:pr.base}],status:'completed',conclusion:'success',run_attempt:1,created_at:'2026-12-13T10:00:00Z',updated_at:'2026-12-13T10:10:00Z',...extra});
 const runs=()=>Object.values(requiredWorkflows).map((path,i)=>run(path,100+i));
-const list=(workflow_runs:unknown[]=runs())=>({total_count:workflow_runs.length,workflow_runs});
-const json=(value:unknown)=>new Response(JSON.stringify(value),{status:200,headers:{'content-type':'application/json'}});
+const list=(workflow_runs=runs())=>({total_count:workflow_runs.length,workflow_runs});
+const json=(value)=>new Response(JSON.stringify(value),{status:200,headers:{'content-type':'application/json'}});
 describe('exact PR CI release evidence',()=>{
   it('requires all six named workflow paths and does not authorize release',()=>{
     const r=evaluateRunList(expected,pr,list(),now);
