@@ -12,12 +12,17 @@ export const landingChapters=[
   {id:'vc-next',label:'قدم بعدی'},
 ] as const;
 export type LandingChapterId=typeof landingChapters[number]['id'];
-type Position={id:LandingChapterId;top:number};
+type Position={id:LandingChapterId;top:number;scrollMargin?:number};
+const nonnegative=(value:number)=>Number.isFinite(value)?Math.max(0,value):0;
+/** scrollIntoView aligns the target margin edge with the root padding edge. */
+export function landingReadingLine(headerBottom:number,scrollPadding:number):number{
+  return Math.max(nonnegative(headerBottom),nonnegative(scrollPadding))+8;
+}
 export function landingChapterAt(positions:readonly Position[],readingLine:number):LandingChapterId{
   const valid=positions.filter(p=>Number.isFinite(p.top));
   if(!valid.length)return 'vc-intro';
   let active=valid[0].id;
-  for(const p of valid)if(p.top<=readingLine)active=p.id;
+  for(const p of valid)if(p.top-nonnegative(p.scrollMargin??0)<=readingLine)active=p.id;
   return active;
 }
 export function landingReadFraction(top:number,height:number,viewport:number):number{

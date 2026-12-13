@@ -1,5 +1,5 @@
 import {useEffect,useState,type RefObject} from 'react';
-import {landingChapters,landingChapterAt,landingReadFraction,type LandingChapterId} from './landing-chapters';
+import {landingChapters,landingChapterAt,landingReadFraction,landingReadingLine,type LandingChapterId} from './landing-chapters';
 
 /** Local presentation state only. The scroll event merely queues one frame;
  * there is no scroll history, tracking, network request or persistence. */
@@ -17,8 +17,11 @@ export function useLandingChapters(enabled:boolean,main:RefObject<HTMLElement|nu
       frame=null;
       const bounds=body.getBoundingClientRect();
       const fraction=landingReadFraction(bounds.top,bounds.height,window.innerHeight);
-      const line=bar.getBoundingClientRect().bottom+48;
-      const positions=sections.map(({id,node})=>({id,top:node.getBoundingClientRect().top}));
+      // Root scroll-padding and target scroll-margin are additive. Compare
+      // the target's margin edge with the same padded viewport used by anchors.
+      const root=document.scrollingElement??document.documentElement;
+      const line=landingReadingLine(bar.getBoundingClientRect().bottom,parseFloat(getComputedStyle(root).scrollPaddingTop));
+      const positions=sections.map(({id,node})=>({id,top:node.getBoundingClientRect().top,scrollMargin:parseFloat(getComputedStyle(node).scrollMarginTop)}));
       fill.style.transform='scaleX('+fraction.toFixed(4)+')';
       fill.dataset.readFraction=fraction.toFixed(4);
       setActive(landingChapterAt(positions,line));

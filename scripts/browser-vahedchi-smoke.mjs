@@ -122,7 +122,10 @@ try{
   assert.equal(await studio.evaluate(el=>document.activeElement===el),true);
   record('section link retains hash route and keyboard focus');
   const chapterHeader=page.locator('.dc-landing-header');
-  await page.waitForFunction(()=>document.querySelector('.dc-landing-header')?.getAttribute('data-active-chapter')==='vc-studio');
+  await page.waitForFunction(()=>document.querySelector('.dc-landing-header')?.getAttribute('data-active-chapter')==='vc-studio').catch(async error=>{
+    console.error('Chapter alignment diagnostic',await page.evaluate(()=>({active:document.querySelector('.dc-landing-header')?.getAttribute('data-active-chapter'),headerBottom:document.querySelector('.dc-landing-header')?.getBoundingClientRect().bottom,rootPadding:getComputedStyle(document.scrollingElement??document.documentElement).scrollPaddingTop,studioTop:document.getElementById('vc-studio')?.getBoundingClientRect().top,studioMargin:getComputedStyle(document.getElementById('vc-studio')).scrollMarginTop,scrollY:window.scrollY})));
+    throw error;
+  });
   assert(Number(await chapterHeader.locator('[data-read-fraction]').getAttribute('data-read-fraction'))>0);
   if(mobile){
     await chapterHeader.getByRole('button',{name:'بازکردن منوی اصلی'}).click();

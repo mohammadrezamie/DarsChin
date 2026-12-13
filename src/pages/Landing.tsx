@@ -131,7 +131,7 @@ const Landing: React.FC = () => {
                 { href: '#workspaces', label: 'امکانات سامانه' },
                 { href: '#demand-showcase', label: 'ابزار نیازسنجی' },
               ]).map(item => (
-                <a key={item.href} href={item.href} aria-current={vahedchiLandingPreview&&item.href==='#'+activeChapter?'location':undefined} onClick={event=>{scrollPreviewSection(event);closeMenu();}}
+                <a key={item.href} href={item.href} onClick={event=>{scrollPreviewSection(event);closeMenu();}} aria-current={vahedchiLandingPreview&&item.href==='#'+activeChapter?'location':undefined}
                   className="flex min-h-12 items-center rounded-xl px-4 text-slate-800 hover:bg-teal-50 dark:text-slate-100 dark:hover:bg-slate-800">
                   {item.label}
                 </a>
