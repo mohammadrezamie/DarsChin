@@ -16,14 +16,14 @@ The static preview does not offer a browser-extension ZIP. Its synthetic manual 
 ## Initial setup (repository owner access required)
 
 1. Under **Settings → Pages → Build and deployment → Source**, select **GitHub Actions**.
-2. On the **Actions** tab, open **Deploy DarsChin Pages preview manually** and run it on `main`.
+2. Once PR #506 is reviewed, merged and its landed SHA verified, open **Deploy DarsChin Pages preview manually** on the Actions tab, select `main`, and select `vahedchi` (default) or `legacy` for the previous design. The existing `github-pages` environment is unchanged; do not broaden deployment branch permissions.
 3. After successful deployment, check the student and simulated admin links on a mobile browser, including a direct reload. Hash routing keeps the route fragment out of the server request. A successful build alone does not establish user experience quality.
 4. Dispatch again manually only when the preview needs updating. This workflow does not run on push and does not replace TypeScript, unit, security, backend, or production deployment verification.
 
 ## Local build
 
-Run `bun install --frozen-lockfile`, then `node scripts/build-pages-preview.mjs`. Publish only the contents of `dist/`. Never upload the repository root, `data/`, `.env` files, `deploy/`, or `server/`.
+Run `bun install --frozen-lockfile`, then `node scripts/build-pages-preview.mjs` for the legacy preview or set `PAGES_PREVIEW_BRAND=vahedchi` for the rebrand. Use a clean checkout without dotenv files. The script filters inherited VITE variables, verifies the output tree, removes extension copies and suppresses installable manifest metadata for VAHEDCHI. The `preview-version.json` marker records the selected identity and clean source SHA (null on a dirty or archive checkout). Publish only the contents of `dist/`. Never upload the repository root, `data/`, `.env` files, `deploy/`, or `server/`.
 
 ## Rollback
 
-To stop public preview hosting, disable it under **Settings → Pages**. For a source rollback, revert the relevant PR. Leave production deployment and the existing VPS connection unchanged.
+To revert the public design after a successful integration, dispatch the main workflow with `legacy`. To stop public preview hosting, disable it under **Settings → Pages**. For a source rollback, revert the relevant PR. Leave production deployment and the existing VPS connection unchanged.

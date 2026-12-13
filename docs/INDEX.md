@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Phase-one preview handoff:** [main-only manual Pages integration](VAHEDCHI_MAIN_PREVIEW_HANDOFF.md).
+
 **Landing reading orientation:** [chapter navigation and local progress](VAHEDCHI_LANDING_ORIENTATION.md).
 
 **Student navigation continuity:** [current section, focus and native motion](VAHEDCHI_STUDENT_NAVIGATION_FINISH.md).

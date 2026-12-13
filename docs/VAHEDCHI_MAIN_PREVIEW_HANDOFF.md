@@ -1,0 +1,11 @@
+# Phase-one main integration and preview handoff
+
+Owner asked to defer separate Pages settings troubleshooting until phase one enters main. PR #506 prepares that future normal manual workflow now, not a deployment. The existing main-only GitHub Pages environment remains unchanged. The owner chooses vahedchi (default) or legacy when dispatching after the merged main SHA passes review and required gates. No push trigger. Build job has read-only repository permission; only the publish job has Pages/OIDC privileges. The separate preview branch is not used.
+
+Both identities build the static frontend only. Explicit VITE flags, filtered inherited VITE configuration, and rejection of dotenv files isolate the synthetic build. The output tree is checked before upload; known extension copies are removed and VAHEDCHI install metadata is removed before first load. The marker contains only identity, clean source SHA, and synthetic/API boundary. The checker is not a full secret scan; existing public source and security gates remain required. Dirty local builds cannot claim an exact SHA.
+
+The brand browser gate now exercises the actual Pages packaging and /DarsChin/ path for both mobile engines while preserving root-hosted desktop checks and every existing legacy preview check. New fixture tests cover environment isolation, both identities, manifest behavior, forbidden files and manual main-only boundary. Existing section-navigation candidate is included, with explicit scroll margins beneath the fixed header.
+
+Graphify d6e34d3 (2789 nodes, 7553 edges) is stale vs main a96d28fa; Landing impact consulted and exact staged b1be679f822ca0e75a3c31a14cea97d4f2c8a97a, build scripts, workflow and browser checks inspected directly. Baseline aca717a passed all four gates. New integrated-head tests, human visual acceptance and merge remain open. No environment permission change, workflow dispatch, deployment, release, domain purchase or production activation. Rollback: use legacy manual input after integration or revert candidate.
+
+Generated browser-artifacts are ignored by Git so mobile QA can use the same clean-source check after the existing legacy smoke run. Nested raw JSON, logs, CSV/Excel and source maps are rejected before the trusted metadata marker is written.

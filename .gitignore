@@ -26,3 +26,6 @@ data/**/*.db
 *.p12
 *.pfx
 *.key
+
+# Generated synthetic browser QA evidence, never part of a Pages source snapshot.
+/browser-artifacts/

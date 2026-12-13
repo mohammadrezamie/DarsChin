@@ -240,3 +240,6 @@
 .vc-landing #vc-next{scroll-margin-top:6rem}
 @media(forced-colors:active){.vc-reading-track>span{background:Highlight;forced-color-adjust:none}.vc-landing nav a[aria-current=location]{outline:1px solid Highlight;outline-offset:-1px}}
 @media print{.vc-reading-track{display:none}}
+
+/* Keep chapter targets below the existing fixed header, including the intro. */
+.vc-landing #vc-intro,.vc-landing #vc-studio,.vc-landing #workspaces,.vc-landing #schedule,.vc-landing #vc-next{scroll-margin-top:6rem}

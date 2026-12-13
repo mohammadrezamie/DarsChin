@@ -4,13 +4,14 @@ import { mkdir,mkdtemp,rm,writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
+import {buildPagesPreview,pagesBase} from './build-pages-preview.mjs';
 
 const engine=process.env.BROWSER_ENGINE||'chromium',mobile=process.env.BROWSER_VIEWPORT==='mobile';
 assert(['chromium','firefox','webkit'].includes(engine));
 assert(process.env.BROWSER_QA_ROOT,'Set BROWSER_QA_ROOT to an isolated Playwright installation.');
 const playwright=createRequire(path.join(path.resolve(process.env.BROWSER_QA_ROOT),'package.json'))('playwright');
 const viewport=mobile?{width:390,height:844}:{width:1440,height:900};
-const origin='http://127.0.0.1:4174',home=origin+'/#/';
+const origin='http://127.0.0.1:4174',base=mobile?pagesBase:'/',home=origin+base+'#/';
 const output=await mkdtemp(path.join(os.tmpdir(),'vahedchi-browser-'));
 const artifacts=path.resolve('browser-artifacts');
 await mkdir(artifacts,{recursive:true});
@@ -25,7 +26,7 @@ async function newContext(){
   await c.route('**/*',route=>{
     const url=new URL(route.request().url());
     if(url.origin!==origin){report.blockedExternalRequests.push(url.origin);return route.abort();}
-    if(/^\/api(?:\/|$)/.test(url.pathname)){report.unexpectedApiRequests.push(url.pathname);return route.abort();}
+    if(/^(?:\/DarsChin)?\/api(?:\/|$)/.test(url.pathname)){report.unexpectedApiRequests.push(url.pathname);return route.abort();}
     return route.continue();
   });
   c.on('page',p=>p.on('pageerror',e=>report.pageErrors.push(e.message)));
@@ -42,12 +43,13 @@ async function waitHero(p){
 }
 try{
   // Build into an isolated temporary directory; never replace the legacy suite's dist or publish anything.
-  execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build','--base=/','--outDir',output,'--emptyOutDir'],{env,stdio:'inherit'});
-  server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4174','--strictPort','--base=/','--outDir',output],{env,stdio:'inherit'});
+  if(mobile)buildPagesPreview({brand:'vahedchi',output,env});
+  else execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build','--base=/','--outDir',output,'--emptyOutDir'],{env,stdio:'inherit'});
+  server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4174','--strictPort','--base='+base,'--outDir',output],{env,stdio:'inherit'});
   let ready=false;
   for(let i=0;i<60;i++){
     if(server.exitCode!==null)throw Error('Brand preview exited early.');
-    try{if((await fetch(origin,{signal:AbortSignal.timeout(1000)})).ok){ready=true;break;}}catch{}
+    try{if((await fetch(origin+base,{signal:AbortSignal.timeout(1000)})).ok){ready=true;break;}}catch{}
     await wait(500);
   }
   assert(ready,'Brand preview did not start.');
@@ -60,6 +62,13 @@ try{
   assert.equal(await page.locator('html').getAttribute('data-brand-preview'),'vahedchi');
   assert.match(await page.locator('link[rel="icon"]').getAttribute('href'),/vahedchi-icon\.svg$/);
   assert.equal(await page.locator('link[rel="manifest"]').count(),0);
+  if(mobile){
+    const marker=await (await fetch(origin+base+'preview-version.json')).json();
+    assert.equal(marker.brand,'vahedchi');assert.equal(marker.synthetic,true);assert.equal(marker.api,'disabled');
+    assert.equal(new URL(page.url()).pathname,pagesBase);
+    assert((await fetch(origin+base+'vahedchi-icon.svg')).ok);
+    record('actual Pages build uses project subpath, safe metadata and synthetic preview marker');
+  }
   assert.equal(await page.locator('.vc-character').count(),1);
   assert.equal(await page.locator('.vc-feature-rail .vc-feature').count(),4);
   assert.equal(await page.locator('.vc-hero-week').count(),1);
@@ -315,7 +324,7 @@ try{
     assert.equal(await cpuCanvas.evaluate(el=>Math.max(el.width,el.height)),Math.max(stats.width,stats.height));
     record('forced software renderer honors the same explicit economy control');
   }
-  await page.goto(origin+'/#/demo/student',{waitUntil:'domcontentloaded'});
+  await page.goto(origin+base+'#/demo/student',{waitUntil:'domcontentloaded'});
   const student=page.locator('.vc-cockpit[data-workspace="student"]');
   await student.waitFor({state:'visible',timeout:30000});
   await fit(page,'brand student cockpit');
@@ -348,7 +357,7 @@ try{
   record('student section orientation, focus return and reduced-motion-safe native animation');
   await page.screenshot({path:path.join(artifacts,'vahedchi-student-cockpit.png'),animations:'disabled'});
   record('student cockpit uses existing workspace navigation');
-  await page.goto(origin+'/#/demo/admin',{waitUntil:'domcontentloaded'});
+  await page.goto(origin+base+'#/demo/admin',{waitUntil:'domcontentloaded'});
   const admin=page.locator('.vc-cockpit[data-workspace="admin"]');
   await admin.waitFor({state:'visible',timeout:30000});
   await fit(page,'brand admin cockpit');
