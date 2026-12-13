@@ -41,7 +41,7 @@ describe('course discovery preserves authoritative eligibility and candidate cre
 
 it('does not confirm a duplicate group or show a partial credit sum',()=>{
  const duplicate=[row('a'),{...row('a'),isEligible:false}];
- expect(discoverCourses(catalog,[],duplicate,[],'')[0].availability).toBe('unconfirmed');
+ expect(discoverCourses(catalog,[],duplicate,[],'').find(row=>row.course.id==='a')?.availability).toBe('unconfirmed');
  expect(candidateCreditSummary(catalog,['a','missing'],5)).toEqual({units:null,limit:5,delta:null});
  expect(candidateCreditSummary(null,['a'],5)).toEqual({units:null,limit:5,delta:null});
 });
