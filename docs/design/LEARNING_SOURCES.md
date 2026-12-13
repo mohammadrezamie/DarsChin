@@ -33,7 +33,7 @@ Five product-specific skills are adapted in English from the owner-authorized, r
 ## Research references (links and original application notes, not wholesale copies)
 
 - [W3C WCAG 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/) and [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) for accessible interaction.
-- [GOV.UK Design System](https://design-system.service.gov.uk/) and [Home Office form guidance](https://design.homeoffice.gov.uk/accessibility/interactivity/forms) for evidence-led service patterns.
+- [GOV.UK Design System](https://design-system.service.gov.uk/) and [Home Office accessibility guidance](https://design.homeoffice.gov.uk/accessibility/standard/) for evidence-led service patterns.
 - [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) for purposeful motion, consistency, and platform conventions.
 - [MDN logical CSS properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Logical_properties_and_values) and [container queries](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_size_and_style_queries) for responsive RTL-friendly implementation.
 - [React state management guidance](https://react.dev/learn/managing-state) and [web.dev Core Web Vitals](https://web.dev/articles/vitals) for implementation and performance decisions.

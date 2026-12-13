@@ -141,7 +141,7 @@ These sources were checked on December 13, 2026. They are references, not permis
 - [W3C Design and Develop for Accessibility](https://www.w3.org/WAI/design-develop/) — writing, design, development, and tutorials.
 - [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) — tested interaction patterns and keyboard models; use the specific [combobox](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/), [menu](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/), and [tabs](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) guidance where applicable.
 - [GOV.UK Design System](https://design-system.service.gov.uk/) — research-backed styles, components, and service patterns.
-- [Home Office User-Centred Design Manual: forms](https://design.homeoffice.gov.uk/accessibility/interactivity/forms) — labels, hints, autocomplete, and grouping.
+- [Home Office User-Centred Design Manual: accessibility standard](https://design.homeoffice.gov.uk/accessibility/standard/) — labels, hints, autocomplete, and grouping.
 - [UK Parliament Design System: designing forms](https://designsystem.parliament.uk/how-tos/designing-forms/) — form hierarchy, error timing, and progressive steps.
 
 ### Product design and motion

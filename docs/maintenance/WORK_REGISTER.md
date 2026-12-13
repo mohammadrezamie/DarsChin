@@ -12,7 +12,6 @@
 | #482 | Next-generation university companion and multiple product capabilities | Preserve unique domain features; reconcile shared UI paths with #506 before integration |
 | #469 | Explicit primary selection for ambiguous legacy saved groups | Independent academic-safety change; review exact API and regression gates |
 | #432 | Transactional persistence benchmark and architecture evidence | Independent persistence work; not production migration approval |
-| #519 | Preserve empty edge columns through authenticated imports | New data-integrity candidate; review its authorization and import contract |
 
 ## Product and academic PRs
 
