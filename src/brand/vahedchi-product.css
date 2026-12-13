@@ -219,3 +219,6 @@ html[data-design-system=vahedchi] .vh-department-preview :is(button,input,select
 html[data-design-system=vahedchi] .vh-department-preview button{max-width:100%;white-space:normal;line-height:1.65}
 html[data-design-system=vahedchi] .vh-department-preview input[type=time]{direction:ltr}
 @media print{.vh-department-preview{display:none!important}}
+
+html[data-design-system=vahedchi] .vh-cohort-course-details>summary{cursor:pointer;min-height:44px;padding:.65rem 0;color:var(--vh-accent);font-weight:650;font-size:.85rem}
+html[data-design-system=vahedchi] .vh-cohort-course-details>div{padding-block:.5rem}

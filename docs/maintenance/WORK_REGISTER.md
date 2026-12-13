@@ -100,3 +100,8 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 
 - Exact #482 source `dd1bf3d7` has 128 changed paths, 26 shared with the integrated design and 102 unique; 13 commits behind main `6ced4ad9`. Three #482 paths overlap intervening main (`browser-demand-smoke`, `browser-preview-smoke`, `ImportOfferingsModal`). Its quality and browser gates failed; do not merge wholesale.
 - First semantic extraction: department resource/draft planning, suggestions and synthetic management UI. Preserve #482's domain/test/docs provenance; no live grants, routes or academic rules. Other #482 capabilities remain independent, including cohort allocation, student workbench and verified teacher evaluation. See [integration notes](DEPARTMENT_PLANNING_INTEGRATION.md).
+
+## Cohort allocation extraction — December 13
+
+- Exact department parent `67eabc05` passed all five distinct gates, 1,800 tests and all four browser jobs. #514 closed as superseded, not merged to main; #506 retains governance ancestry.
+- Extract #482 intake allocation as the next coherent capability, retain original tests and historical milestone, add exam-complete proposal selection, bounded batch preview and revalidated local CSV handoff. No new API or real role grants. Remaining #482 student/teacher/registration work stays open. See [integration notes](COHORT_ALLOCATION_INTEGRATION.md).

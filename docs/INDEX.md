@@ -8,6 +8,10 @@ The repository remains `mohammadrezamie/DarsChin` during the approved brand tran
 
 [Integrated synthetic offering planning and review](maintenance/DEPARTMENT_PLANNING_INTEGRATION.md) — current scope and production boundaries. [Resource planning foundation](DEPARTMENT_OFFERING_PLANNING_FOUNDATION.md), [resource access proposal](DEPARTMENT_RESOURCE_AND_ACCESS_FOUNDATION.md), [bounded proposals](DEPARTMENT_OFFERING_SUGGESTION_MILESTONE.md), [multi-session proposal history](DEPARTMENT_MULTI_SESSION_AND_INTEGRATION.md), [draft review foundation](DEPARTMENT_DRAFT_WORKFLOW_MILESTONE.md) — historical prototype milestones.
 
+## New intake allocation
+
+[Integrated synthetic cohort allocation and handoff](maintenance/COHORT_ALLOCATION_INTEGRATION.md) · [historical prototype](COHORT_CAPACITY_ALLOCATION_MILESTONE.md).
+
 ## Product redesign and historical research
 
 The [current owner decisions](OWNER_DECISIONS.md), [approved identity](design/APPROVED_IDENTITY.md), and [product reset](VAHEDCHI_PRODUCT_RESET.md) supersede earlier experimental palettes, names, renders, camera tools, and deployment statements. The links below preserve research and milestone provenance; they do not imply approval, current preview availability, or live features.
