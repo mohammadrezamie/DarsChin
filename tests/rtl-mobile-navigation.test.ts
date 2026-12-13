@@ -51,10 +51,11 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(toggle).toContain('min-h-11');
   });
 
-  it('constrains the demo action scroller to the mobile viewport without widening the page',()=>{
+  it('wraps every ordinary demo action inside the narrow viewport',()=>{
     const demo=source('src/pages/DemoWorkspace.tsx');
-    expect(demo).toContain('darschin-scroll-x flex min-w-0 w-full max-w-full flex-nowrap');
-    expect(demo).toContain('md:w-auto md:flex-wrap');
+    expect(demo).toContain('flex min-w-0 w-full max-w-full flex-wrap');
+    expect(demo).toContain('md:w-auto');
+    expect(demo).not.toContain('darschin-scroll-x flex min-w-0 w-full max-w-full flex-nowrap');
   });
 
 });
