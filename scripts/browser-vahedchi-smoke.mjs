@@ -76,6 +76,7 @@ try{
   assert.equal(await page.locator('.vc-character .pasho-model').getAttribute('data-stage'),'true');
   assert.equal(await page.locator('.vc-platform').count(),0,'Do not cover scene controls with a CSS platform.');
   await page.screenshot({path:path.join(artifacts,'vahedchi-landing-light.png'),animations:'disabled'});
+  await page.locator('.vc-character .pasho-model').screenshot({path:path.join(artifacts,'vachi-studio-portrait-light.png'),animations:'disabled'});
   await page.getByRole('link',{name:'امکانات بیشتر',exact:true}).click();
   assert.equal(new URL(page.url()).hash,'#/');
   assert.equal(await page.locator('#hero').evaluate(el=>document.activeElement===el),true);
@@ -188,6 +189,7 @@ try{
   await waitHero(page);
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.screenshot({path:path.join(artifacts,'vahedchi-landing-dark.png'),animations:'disabled'});
+  await page.locator('.vc-character .pasho-model').screenshot({path:path.join(artifacts,'vachi-studio-portrait-dark.png'),animations:'disabled'});
   record('hide and restore companion');
   if(engine==='chromium'&&!mobile){
     softwareContext=await newContext();

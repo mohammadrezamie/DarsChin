@@ -5,6 +5,7 @@ import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
 import { arrivalTravel } from './pasho-motion';
 import { rotateModelPoint,surfaceFor,surfaceRoughness } from './vachi-spatial';
 import {vachiRenderSize,vachiVertexColor} from './vachi-lighting';
+import {vachiCameraPoint,vachiStageEmission} from './vachi-studio-light';
 import {createVachiRaster,type RasterVertex} from './vachi-raster';
 
 /** Bounded true software rendering: depth buffer + interpolated vertex lighting. */
@@ -17,17 +18,17 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;raster=null;frame=null;}
     raster??=createVachiRaster(w,h);frame??=ctx!.createImageData(w,h);
     raster.clear();
-    const aspect=w/h,cy=Math.cos(yaw),sy=Math.sin(yaw),travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
+    const aspect=w/h,travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
     for(const p of withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage)){
       const offset=isFixedVachiStagePart(p.name)?0:travel,v=meshes[p.mesh];
-      const material=surfaceFor(p.name),roughness=surfaceRoughness[material];
+      const material=surfaceFor(p.name),roughness=surfaceRoughness[material],emission=vachiStageEmission(p.name,stage);
       const transform=(i:number):RasterVertex=>{
         const rotated=rotateModelPoint([v[i]*p.scale[0],v[i+1]*p.scale[1],v[i+2]*p.scale[2]],p.pitch,p.roll);
         const rx=rotated[0]+p.center[0],ry=rotated[1]+p.center[1],rz=rotated[2]+p.center[2];
-        const x=cy*rx+sy*rz,z=-sy*rx+cy*rz,f=1/(1-z*.1);
+        const [x,y,z]=vachiCameraPoint([rx,ry,rz],yaw,stage),f=1/(1-z*.1);
         const [nx,ny,nz]=rotateModelPoint([v[i+3]/p.scale[0],v[i+4]/p.scale[1],v[i+5]/p.scale[2]],p.pitch,p.roll);
-        const [r,g,b]=vachiVertexColor([cy*nx+sy*nz,ny,-sy*nx+cy*nz],p.color,roughness,material,[v[i],v[i+1],v[i+2]]);
-        return {x:((x*f+offset)/(1.65*Math.max(1,aspect))+1)*w/2,y:(1-(ry*f-.1)*Math.min(1,aspect)/1.82)*h/2,z,r,g,b};
+        const [r,g,b]=vachiVertexColor(vachiCameraPoint([nx,ny,nz],yaw,stage),p.color,roughness,material,[v[i],v[i+1],v[i+2]],stage,emission);
+        return {x:((x*f+offset)/(1.65*Math.max(1,aspect))+1)*w/2,y:(1-(y*f-.1)*Math.min(1,aspect)/1.82)*h/2,z,r,g,b};
       };
       // No triangle centroid ordering or scene-layer occlusion overrides.
       // Depth selects the visible surface even for intersecting accessories.

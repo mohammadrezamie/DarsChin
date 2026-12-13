@@ -5,26 +5,27 @@ import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
 import { arrivalTravel } from './pasho-motion';
 import { surfaceFor,surfaceRoughness } from './vachi-spatial';
 import {vachiRenderSize} from './vachi-lighting';
+import {VACHI_STUDIO_PITCH,vachiStageEmission} from './vachi-studio-light';
 import {buildVachiTexture,VACHI_TILE_SIZE,vachiTextureKinds,vachiMaterials,type VachiTextureKind} from './vachi-materials';
 
 const vertexSource = `
 attribute vec3 aPosition; attribute vec3 aNormal;
-uniform vec3 uCenter; uniform vec3 uScale; uniform float uRoll; uniform float uPitch; uniform float uYaw; uniform float uAspect; uniform float uTravel;
+uniform vec3 uCenter; uniform vec3 uScale; uniform float uRoll; uniform float uPitch; uniform float uYaw; uniform float uAspect; uniform float uTravel; uniform float uCameraPitch;
 varying vec3 vNormal; varying vec3 vPoint; varying vec3 vLocal; varying vec3 vLocalNormal;
 vec3 pitch(vec3 p,float a){return vec3(p.x,cos(a)*p.y-sin(a)*p.z,sin(a)*p.y+cos(a)*p.z);}
 vec3 roll(vec3 p,float a){return vec3(cos(a)*p.x-sin(a)*p.y,sin(a)*p.x+cos(a)*p.y,p.z);}
 vec3 yaw(vec3 p,float a){return vec3(cos(a)*p.x+sin(a)*p.z,p.y,-sin(a)*p.x+cos(a)*p.z);}
 void main(){
  vec3 world=roll(pitch(aPosition*uScale,uPitch),uRoll)+uCenter;
- vec3 p=yaw(world,uYaw);
- vNormal=normalize(yaw(roll(pitch(aNormal/uScale,uPitch),uRoll),uYaw));
+ vec3 p=pitch(yaw(world,uYaw),uCameraPitch);
+ vNormal=normalize(pitch(yaw(roll(pitch(aNormal/uScale,uPitch),uRoll),uYaw),uCameraPitch));
  vPoint=p; vLocal=aPosition; vLocalNormal=aNormal;
  float perspective=1.0/(1.0-p.z*0.10);
  gl_Position=vec4((p.x*perspective+uTravel)/(1.65*max(1.0,uAspect)),(p.y*perspective-0.10)*min(1.0,uAspect)/1.82,-p.z*0.30,1.0);
 }`;
 const fragmentSource = `
 precision mediump float;
-uniform vec3 uColor; uniform float uRoughness; uniform sampler2D uMaterialTexture; uniform vec4 uMaterial; uniform float uBroadTone; varying vec3 vNormal; varying vec3 vPoint; varying vec3 vLocal; varying vec3 vLocalNormal;
+uniform vec3 uColor; uniform float uRoughness; uniform sampler2D uMaterialTexture; uniform vec4 uMaterial; uniform float uBroadTone; uniform float uStudio; uniform float uEmission; varying vec3 vNormal; varying vec3 vPoint; varying vec3 vLocal; varying vec3 vLocalNormal;
 vec2 materialSample(){
  vec3 w=pow(abs(normalize(vLocalNormal)),vec3(4.0)); w/=max(0.001,w.x+w.y+w.z);
  vec3 p=vLocal*uMaterial.x;
@@ -44,6 +45,14 @@ void main(){
  float sheen=pow(1.0-max(0.0,n.z),3.0)*uMaterial.z*(.5+.5*d);
  vec3 illumination=vec3(0.39+sky)+d*0.43*vec3(1.,.96,.90)+fill*0.13*vec3(.78,.91,1.);
  vec3 c=uColor*illumination*broad*tone+vec3(.65,.88,1.)*rim+mix(uColor,vec3(1.,.91,.80),.40)*sheen+vec3(spec);
+ // Match the software portrait finish: directional edge light, subtle
+ // deck bounce, and a brighter display-space ring. No postprocess pass.
+ float edge=pow(1.0-max(0.0,n.z),2.0);
+ float warm=edge*max(0.0,dot(n,normalize(vec3(-1.,.3,-.25))))*.20;
+ float cool=edge*max(0.0,dot(n,normalize(vec3(1.,.25,-.35))))*.19;
+ float bounce=max(0.0,-n.y)*.075;
+ vec3 tint=vec3(1.,.52,.19)*warm+vec3(.25,.95,1.)*cool+vec3(.26,.70,.74)*bounce;
+ c=mix(c,mix(c+tint*(.4+.6*uColor),uColor,uEmission),uStudio);
  c=clamp(c,0.0,1.0);
  gl_FragColor=vec4(c,1.0);
 }`;
@@ -65,7 +74,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link');
     gl.useProgram(p);
     const pos=gl.getAttribLocation(p,'aPosition'),normal=gl.getAttribLocation(p,'aNormal');
-    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone'].map(n=>[n,gl.getUniformLocation(p,n)]));
+    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone','uCameraPitch','uStudio','uEmission'].map(n=>[n,gl.getUniformLocation(p,n)]));
     if(pos<0||normal<0||Object.values(uniforms).some(v=>v===null))throw Error('locations');
     const meshes={} as Record<MeshKind,{buffer:WebGLBuffer; count:number}>;
     for(const kind of meshKinds){
@@ -92,6 +101,8 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);
+      gl!.uniform1f(uniforms.uCameraPitch,stage?VACHI_STUDIO_PITCH:0);
+      gl!.uniform1f(uniforms.uStudio,stage?1:0);
       const travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
       let active:MeshKind|undefined,previousTravel:number|undefined,activeTexture:VachiTextureKind|undefined;
       for(const part of withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage)){
@@ -108,6 +119,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
         gl!.uniform1f(uniforms.uRoughness,surfaceRoughness[material]);
         gl!.uniform4f(uniforms.uMaterial,profile.repeat,profile.strength,profile.sheen,profile.specular);
         gl!.uniform1f(uniforms.uBroadTone,material==='fur'?.035:material==='cloth'?.025:0);
+        gl!.uniform1f(uniforms.uEmission,vachiStageEmission(part.name,stage));
         gl!.drawArrays(gl!.TRIANGLES,0,meshes[part.mesh].count);
       }
     }

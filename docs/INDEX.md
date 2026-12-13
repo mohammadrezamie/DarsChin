@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Portrait studio and camera finish:** [VAHEDCHI shared studio lighting](VAHEDCHI_PORTRAIT_STUDIO.md).
+
 **Reference character finish and live timetable:** [VAHEDCHI portrait and synchronization](VAHEDCHI_REFERENCE_FINISH.md).
 
 **Owner-reference implementation:** [live hero and VACHI reference composition](VAHEDCHI_OWNER_REFERENCE.md).

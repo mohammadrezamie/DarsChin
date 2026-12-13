@@ -11,6 +11,10 @@ export function withVachiStage(actor:Part[],enabled:boolean):Part[]{
     disc('stage-deck',[0,VACHI_DECK_Y-.035,0],[1.07,.035,.68],[.55,.86,.84]),
     disc('stage-shadow',[0,VACHI_DECK_Y+.006,.12],[.50,.006,.30],[.13,.34,.36]),
   ];
+  // Narrow independent bands create a layered podium silhouette. Keep all
+  // bands under the deck surface so shoe contact and the books are unchanged.
+  scene.push(disc('stage-light-trim',[0,-1.419,0],[1.126,.008,.724],[.32,.96,.92]));
+  scene.push(disc('stage-gold-trim',[0,-1.481,0],[1.106,.010,.706],[.88,.47,.12]));
   // A small fixed stack of books on the deck, in the same camera as the fox.
   const bookColors:Vec3[]=[[0,.56,.52],[1,.43,.075],[.059,.122,.361]];
   for(let i=0;i<3;i++){
@@ -34,7 +38,7 @@ export function withVachiStage(actor:Part[],enabled:boolean):Part[]{
 }
 /** The floor stays still during entrance travel; the contact mark follows the actor. */
 export function isFixedVachiStagePart(name:string):boolean{
-  return name==='stage-base'||name==='stage-ring'||name==='stage-deck'||name.startsWith('stage-book-');
+  return name==='stage-base'||name==='stage-ring'||name==='stage-deck'||name==='stage-light-trim'||name==='stage-gold-trim'||name.startsWith('stage-book-');
 }
 export function vachiSceneLayer(name:string):number{
   return isFixedVachiStagePart(name)?0:name.startsWith('stage-shadow')?1:2;

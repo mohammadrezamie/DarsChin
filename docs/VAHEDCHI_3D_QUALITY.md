@@ -39,3 +39,5 @@ Next: [original material finish](VACHI_MATERIAL_FINISH.md) adds mipmapped proced
 Next: [owner-reference implementation](VAHEDCHI_OWNER_REFERENCE.md) adds the folded-arm portrait, neck headphones, fixed book stack and reference-inspired live layout.
 
 Next: [reference character finish](VAHEDCHI_REFERENCE_FINISH.md) adds a hero wink, swept tufts and silhouette details.
+
+Next: [portrait studio and camera finish](VAHEDCHI_PORTRAIT_STUDIO.md) refines the real podium scene and shared lighting without new images.
