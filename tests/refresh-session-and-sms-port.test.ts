@@ -66,6 +66,10 @@ describe('persistent revocable sessions and approved SMS',()=>{
     expect(db.data.smsHistory?.at(-1)).toMatchObject({purpose:'login',status:'ACCEPTED',providerBatchId:'43'});
     expect(JSON.stringify(db.data.smsHistory)).not.toContain('123456');
     expect(JSON.stringify(db.data.smsHistory)).not.toContain(mobile);
+    const history=await request(app).get('/api/sms-center/history').set('Authorization',auth);
+    expect(history.status).toBe(200);
+    expect(history.body.data[0]).toMatchObject({purpose:'login',status:'ACCEPTED'});
+    for(const field of ['recipientHash','providerBatchId'])expect(history.body.data[0]).not.toHaveProperty(field);
     mock.mockResolvedValue(new Response(JSON.stringify({success:true,result:{resultCode:18}}),{status:200}));
     expect(await sendApprovedBatch([mobile],config.announcementTemplate)).toMatchObject({status:'FAILED',providerResultCode:18});
    }finally{db.data=original;}

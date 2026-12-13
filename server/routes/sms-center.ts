@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs';
 import {sealSmsKey} from '../sms/secret';
 import {normalizeIranianMobile} from '../auth/normalize-mobile';
 import {announcementAudience,announcementFingerprint,announcementRevision,enqueueAnnouncement,publicCampaigns,cancelCampaign,reconcileCampaignDelivery} from '../sms/queue';
-import { smsConfiguration, smsReadiness, validateSmsTemplate, validateAnnouncementTemplate, validateInviteTemplate, sendApprovedBatch, recordSmsDelivery } from '../sms/service';
+import { smsConfiguration, smsReadiness, validateSmsTemplate, validateAnnouncementTemplate, validateInviteTemplate, sendApprovedBatch, recordSmsDelivery, publicSmsHistory } from '../sms/service';
 
 export const smsCenterRouter = Router();
 smsCenterRouter.use(authenticate);
@@ -65,7 +65,7 @@ smsCenterRouter.put('/settings', requireSuperAdmin,(req:AuthenticatedRequest,res
   return res.json({success:true,data:{...smsConfiguration(),readiness:smsReadiness()}});
 });
 smsCenterRouter.get('/history', (_req,res)=>{
-  return res.json({success:true,data:[...(db.data.smsHistory||[])].slice(-200).reverse()});
+  return res.json({success:true,data:publicSmsHistory()});
 });
 
 // Root-only durable campaigns: preview is bound to the exact recipient and configuration snapshot.

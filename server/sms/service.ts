@@ -158,3 +158,14 @@ export async function lookupBatchDelivery(batchId:string){
  for(const digest of ambiguous)mapped.delete(digest);
  return mapped;
 }
+
+/** Explicit public projection of operational history; internal matching metadata
+ * is not required by the operator interface. */
+export function publicSmsHistory(){
+ return (db.data.smsHistory||[]).slice(-200).reverse().map(row=>({
+  id:row.id,purpose:row.purpose,recipientMasked:row.recipientMasked,
+  provider:row.provider,status:row.status,createdAt:row.createdAt,
+  providerResultCode:row.providerResultCode,deliveryStatus:row.deliveryStatus,
+  deliveryCheckedAt:row.deliveryCheckedAt
+ }));
+}
