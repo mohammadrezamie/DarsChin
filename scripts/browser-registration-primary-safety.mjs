@@ -80,15 +80,42 @@ export async function verifyAmbiguousRegistration(page, base) {
   const originalCriterion=await criterion.inputValue();
   const reset=page.getByRole('button',{name:'بازنشانی دمو',exact:true});
   await reset.waitFor({state:'visible'});
-  const originalDark=await page.evaluate(()=>document.documentElement.classList.contains('dark'));
+  const themePicker=page.getByRole('combobox',{name:'انتخاب حالت نمایش',exact:true});
+  await themePicker.waitFor({state:'visible'});
+  const originalTheme=await themePicker.inputValue();
+  const assertNarrowControl=async(control,name,theme)=>{
+    const sample=()=>control.evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      return {left:rect.left,right:rect.right,width:rect.width,viewport:innerWidth,
+        scrollX:window.scrollX,documentWidth:document.documentElement.scrollWidth,
+        dark:document.documentElement.classList.contains('dark')};
+    });
+    try{
+      // Wait for painted layout after actual theme and native focus changes.
+      // No forced style, repeated action, or larger tolerance.
+      await control.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const element=await control.elementHandle();
+      if(!element)throw Error('Control missing: '+name);
+      try{
+        await page.waitForFunction(({el,dark})=>{
+          const rect=el.getBoundingClientRect();
+          return el.isConnected&&document.documentElement.classList.contains('dark')===dark&&rect.width>0&&rect.left>=-1&&rect.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1;
+        },{el:element,dark:theme==='dark'},{timeout:5000});
+      }finally{await element.dispose();}
+      const m=await sample();
+      assert.ok(m.width>0&&m.left>=-1&&m.right<=m.viewport+1&&m.documentWidth<=m.viewport+1,JSON.stringify(m));
+    }catch(error){
+      const metrics=await sample().catch(()=>null);
+      await page.screenshot({path:'browser-artifacts/registration-narrow-'+name+'-'+theme+'-failure.png',fullPage:true}).catch(()=>{});
+      throw Error('Narrow control '+name+' '+theme+': '+JSON.stringify(metrics),{cause:error});
+    }
+  };
   try{
-    for(const dark of [false,true]){
-      await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark);
-      for(const control of [criterion,reset]){
-        const bounds=await control.boundingBox();
-        assert.ok(bounds&&bounds.x>=-1&&bounds.x+bounds.width<=321,'Narrow control must be inside viewport in '+(dark?'dark':'light'));
-      }
-      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    for(const theme of ['light','dark']){
+      await themePicker.selectOption(theme);
+      await page.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,theme==='dark');
+      await assertNarrowControl(criterion,'criterion',theme);
+      await assertNarrowControl(reset,'reset',theme);
       await criterion.selectOption('my-teachers');
       assert.equal(await criterion.inputValue(),'my-teachers');
       await criterion.selectOption('fewest-days');
@@ -102,7 +129,7 @@ export async function verifyAmbiguousRegistration(page, base) {
     }
   }finally{
     await criterion.selectOption(originalCriterion);
-    await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),originalDark);
+    await themePicker.selectOption(originalTheme);
   }
   await page.setViewportSize(original);
 }
