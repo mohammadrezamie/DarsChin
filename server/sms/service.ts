@@ -145,7 +145,8 @@ export async function sendApprovedBatch(numbers:string[],message:string){
  try{
   const response=await fetch('https://login.niazpardaz.ir/api/v2/RestWebApi/SendBatchSms',{method:'POST',redirect:'error',headers:{'X-API-Key':key,'Content-Type':'application/json'},body:JSON.stringify({fromNumber:cfg.senderLine,messageContent:message,toNumbers:numbers.join(','),isFlash:false,sendDelay:0}),signal:controller.signal});
   const json=await readSmsSendResponse(response) as {success?:boolean;result?:{resultCode?:number;batchSmsId?:number|string}};
-  const code=json?.result?.resultCode,batch=String(json?.result?.batchSmsId??'');
+  const code=json?.result?.resultCode,rawBatch=json?.result?.batchSmsId;
+  const batch=typeof rawBatch==='string'||typeof rawBatch==='number'?String(rawBatch):'';
   if(json?.success===true&&code===0)return {status:'ACCEPTED' as const,providerResultCode:0,...(validReportBatch(batch)?{providerBatchId:batch}:{})};
   if(typeof code==='number'&&Number.isSafeInteger(code)&&code!==0)return {status:'FAILED' as const,providerResultCode:code};
   return {status:'UNCERTAIN' as const};

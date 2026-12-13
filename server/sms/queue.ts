@@ -52,8 +52,12 @@ export function enqueueAnnouncement(audience:Audience,fingerprint:string,actor:s
 export function publicCampaigns(){
  const revision=announcementRevision(),context=smsReportContext(),now=Date.now();
  return rows().slice(-100).reverse().map(c=>{
-  const counts:Record<string,number>={};for(const r of c.recipients)counts[r.status]=(counts[r.status]??0)+1;
-  return {id:c.id,createdAt:c.createdAt,audience:c.audience,total:c.recipients.length,counts,pausedReason:c.pausedReason,configurationChanged:c.revision!==revision,reportBatches:context.ready&&c.revision===revision?[...new Set(c.recipients.filter(r=>r.status==='ACCEPTED'&&validReportBatch(r.providerBatchId)&&withinReportWindow(r.attemptedAt??NaN,now)).map(r=>r.providerBatchId!))]:[],deliveryCounts:c.recipients.reduce((out,r)=>{if(r.deliveryStatus!==undefined)out[String(r.deliveryStatus)]=(out[String(r.deliveryStatus)]??0)+1;return out;},{} as Record<string,number>)};
+  const counts:Record<string,number>={},eligibleBatches=new Map<string,boolean>();
+  for(const r of c.recipients){
+   counts[r.status]=(counts[r.status]??0)+1;
+   if(r.status==='ACCEPTED'&&validReportBatch(r.providerBatchId))eligibleBatches.set(r.providerBatchId,(eligibleBatches.get(r.providerBatchId)??true)&&withinReportWindow(r.attemptedAt??NaN,now));
+  }
+  return {id:c.id,createdAt:c.createdAt,audience:c.audience,total:c.recipients.length,counts,pausedReason:c.pausedReason,configurationChanged:c.revision!==revision,reportBatches:context.ready&&c.revision===revision?[...eligibleBatches].filter(([,eligible])=>eligible).map(([batch])=>batch):[],deliveryCounts:c.recipients.reduce((out,r)=>{if(r.deliveryStatus!==undefined)out[String(r.deliveryStatus)]=(out[String(r.deliveryStatus)]??0)+1;return out;},{} as Record<string,number>)};
  });
 }
 export function cancelCampaign(id:string,actor:string):Refusal|{ok:true}{

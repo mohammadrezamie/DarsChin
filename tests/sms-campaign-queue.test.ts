@@ -10,6 +10,7 @@ const user=(n:number):User=>({id:'synthetic-user-'+String(n).padStart(4,'0'),mob
 const enqueue=()=>enqueueAnnouncement('students',announcementFingerprint(announcementAudience('students'),announcementRevision()),'usr-super');
 beforeAll(async()=>{await db.init(true)});
 beforeEach(()=>{
+ vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(daytime+3600000);
  original=db.data;db.data={...original,users:Array.from({length:101},(_,i)=>user(i+1)),auditLogs:[],smsCampaigns:[],smsSettings:{mode:'niazpardaz',senderLine:'50001234',otpTemplate:'کد ورود شما: {code}',otpApproved:true,announcementTemplate:'اطلاعیه آزمایشی دانشگاه',announcementApproved:true}};
  vi.stubEnv('NIAZPARDAZ_API_KEY','synthetic-key-for-queue');vi.spyOn(db,'save').mockImplementation(()=>{});
 });
@@ -129,6 +130,10 @@ describe('durable SMS campaigns',()=>{
    expect(publicCampaigns()[0].reportBatches).not.toContain(batch);
    expect(await reconcileCampaignDelivery(result.campaign.id,batch,lookup)).toMatchObject({ok:false,status:409});
   }
+  for(const row of targets)row.attemptedAt=daytime;
+  targets[0].attemptedAt=undefined;
+  expect(publicCampaigns()[0].reportBatches).not.toContain(batch);
+  expect(await reconcileCampaignDelivery(result.campaign.id,batch,lookup)).toMatchObject({ok:false,status:409});
   for(const invalid of ['0','00042','1234567890123456'])expect(await reconcileCampaignDelivery(result.campaign.id,invalid,lookup)).toMatchObject({ok:false,status:404});
   expect(lookup).not.toHaveBeenCalled();
  });
@@ -171,9 +176,11 @@ describe('durable SMS campaigns',()=>{
    expect(await sendApprovedBatch([db.users[0].mobile],'اطلاعیه آزمایشی')).toEqual({status:'UNCERTAIN'});
    expect(fetcher).toHaveBeenCalledTimes(1);
   }
-  const fetcher=vi.fn().mockResolvedValue(new Response(JSON.stringify({success:true,result:{resultCode:0,batchSmsId:'00042'}}),{status:200}));vi.stubGlobal('fetch',fetcher);
-  expect(await sendApprovedBatch([db.users[0].mobile],'اطلاعیه آزمایشی')).toEqual({status:'ACCEPTED',providerResultCode:0});
-  expect(fetcher).toHaveBeenCalledTimes(1);
+  for(const batchSmsId of ['00042',[42],{},0]){
+   const fetcher=vi.fn().mockResolvedValue(new Response(JSON.stringify({success:true,result:{resultCode:0,batchSmsId}}),{status:200}));vi.stubGlobal('fetch',fetcher);
+   expect(await sendApprovedBatch([db.users[0].mobile],'اطلاعیه آزمایشی')).toEqual({status:'ACCEPTED',providerResultCode:0});
+   expect(fetcher).toHaveBeenCalledTimes(1);
+  }
  });
  it('keeps dedicated unapproved recovery template closed without disabling approved login',()=>{
   db.data.smsSettings!.purposeTemplates={password_recovery:{text:'کد بازیابی شما: {code}',approved:false}};
