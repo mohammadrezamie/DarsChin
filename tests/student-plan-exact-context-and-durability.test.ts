@@ -105,6 +105,44 @@ describe('real student term/chart-scoped planning and durable writes',()=>{
     expect(JSON.stringify((await get('/plan')).body)).not.toContain('requestHash');
   });
 
+  it('allows exactly one of six same-version writes and one independent peer write',async()=>{
+    const initial=(await get('/plan')).body.planVersion;
+    const peerInitial=(await get('/plan',otherToken)).body.planVersion;
+    const spy=vi.spyOn(db,'save');
+    const replies=await Promise.all([
+      ...Array.from({length:6},(_,i)=>put('/journey').set(headers(initial,op(i+1))).send({step:i+1})),
+      put('/journey',otherToken).set(headers(peerInitial,op(1))).send({step:0}),
+    ]);
+    const winners=replies.slice(0,6).map((reply,i)=>({reply,i})).filter(x=>x.reply.status===200);
+    expect(winners).toHaveLength(1);
+    expect(replies[6].status).toBe(200);
+    const winner=winners[0];
+    for(let i=0;i<6;i++)if(i!==winner.i){
+      expect(replies[i].status).toBe(412);
+      expect(replies[i].body.code).toBe('PLAN_VERSION_CONFLICT');
+      expect((await get('/plan/receipts/'+op(i+1))).body.data.status).toBe('missing');
+    }
+    const own=await get('/plan'),peer=await get('/plan',otherToken);
+    expect(own.body.data).toMatchObject({userId:studentId,termId,journeyStep:winner.i+1});
+    expect(peer.body.data).toMatchObject({userId:otherId,termId,journeyStep:0});
+    expect(own.body.planVersion).toBe(winner.reply.body.planVersion);
+    expect(peer.body.planVersion).toBe(replies[6].body.planVersion);
+    expect(db.data.studentPlanReceipts).toHaveLength(2);
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('resolves simultaneous identical operation submissions without a second write',async()=>{
+    const version=(await get('/plan')).body.planVersion;
+    const spy=vi.spyOn(db,'save');
+    const send=()=>put('/journey').set(headers(version,op(1))).send({step:4});
+    const results=await Promise.all([send(),send()]);
+    expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+    expect(results.find(r=>r.status===409)?.body.code).toBe('PLAN_OPERATION_RECORDED');
+    expect((await get('/plan/receipts/'+op(1))).body.data.status).toBe('observed');
+    expect(db.data.studentPlanReceipts).toHaveLength(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects repeated or mismatched operation IDs without a write, even after newer commits',async()=>{
     const initial=(await get('/plan')).body.planVersion;
     const original=await put('/journey').set(headers(initial,op(1))).send({step:4});
