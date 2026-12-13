@@ -1,4 +1,4 @@
-import type { CourseEligibilityResult, CourseRecommendation } from '../types';
+import type { CourseEligibilityResult, CourseRecommendation, StudentAcademicProfile } from '../types';
 import { canPrioritizeOffering } from './student-flow-stage';
 import { catalogSearchKey } from '../utils/catalog-search';
 
@@ -44,4 +44,10 @@ export function candidateCreditSummary(catalog:readonly DiscoveryCourse[]|null,i
  const sum=complete?unique.reduce((total,id)=>total+byId.get(id)!.units,0):null;
  const units=sum!==null&&Number.isFinite(sum)?sum:null;
  return {units,limit:max,delta:units===null||max===null?null:max-units};
+}
+
+/** UI lifecycle identity only. The server still authorizes each catalog read.
+ * Include the profile revision and all chart-affecting fields, not just chart ID. */
+export function studentCatalogContextKey(profile:StudentAcademicProfile|null,curriculumId:string|null){
+ return JSON.stringify([curriculumId,profile?.userId,profile?.universityId,profile?.campusId,profile?.degreeLevelId,profile?.majorId,profile?.entryYearId,profile?.currentTermId,profile?.isTrackSelected,profile?.selectedTrackId,profile?.updatedAt]);
 }

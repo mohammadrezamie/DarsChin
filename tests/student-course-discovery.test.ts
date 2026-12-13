@@ -45,3 +45,13 @@ it('does not confirm a duplicate group or show a partial credit sum',()=>{
  expect(candidateCreditSummary(catalog,['a','missing'],5)).toEqual({units:null,limit:5,delta:null});
  expect(candidateCreditSummary(null,['a'],5)).toEqual({units:null,limit:5,delta:null});
 });
+
+it('scopes catalog identity to the student, academic context, track and profile revision',async()=>{
+ const {studentCatalogContextKey}=await import('../src/domain/student-course-discovery');
+ const profile={userId:'synthetic-a',universityId:'u',campusId:'c',degreeLevelId:'d',majorId:'m',entryYearId:'y',currentTermId:'t',isTrackSelected:false,selectedTrackId:null,desiredTrackIds:[],updatedAt:'v1'};
+ const key=studentCatalogContextKey(profile,'chart');
+ expect(studentCatalogContextKey({...profile},'chart')).toBe(key);
+ for(const patch of [{userId:'synthetic-b'},{universityId:'u2'},{campusId:'c2'},{degreeLevelId:'d2'},{majorId:'m2'},{entryYearId:'y2'},{currentTermId:'t2'},{isTrackSelected:true},{selectedTrackId:'track'},{updatedAt:'v2'}])expect(studentCatalogContextKey({...profile,...patch},'chart')).not.toBe(key);
+ expect(studentCatalogContextKey(profile,'chart2')).not.toBe(key);
+ expect(studentCatalogContextKey(null,'chart')).not.toBe(key);
+});

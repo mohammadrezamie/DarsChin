@@ -5,6 +5,7 @@ import { VahedchiStudentSectionBar } from '../brand/VahedchiStudentSectionBar';
 import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
 import { matchesStudentEvaluationScope, readStudentEvaluationRows, readStudentPlanTerm, type StudentEvaluationScope } from '../domain/student-evaluation-context';
 import {workspaceTone} from '../domain/workspace-tone';
+import {studentCatalogContextKey} from '../domain/student-course-discovery';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Student Dashboard
 // ============================================================================
@@ -1262,8 +1263,8 @@ export const StudentDashboard: React.FC = () => {
             )}
             
             {activeTab === 'wishlist' && (
-              <StudentWishlistBuilder curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
-                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} locked={planWritesBlocked} />
+              <StudentWishlistBuilder key={studentCatalogContextKey(profile,curriculumId)} curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
+                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} locked={planWritesBlocked} analysisRefreshing={refreshingPlanAnalysis} />
             )}
 
             {activeTab === 'recommendations' && (

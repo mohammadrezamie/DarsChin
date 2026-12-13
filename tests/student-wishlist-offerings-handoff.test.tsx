@@ -164,3 +164,13 @@ it('does not render a numeric credit comparison or discovery counts before the c
  const html=renderToStaticMarkup(<StudentWishlistBuilder curriculumId="test-chart" wishlistCourseIds={['saved-course']} evaluations={[]} recommendations={[]} onSave={async()=>true} courseFirst academicMaxUnits={20}/>);
  expect(html).not.toContain('data-candidate-credits');expect(html).not.toContain('data-discovery-count');expect(html).toContain('در حال دریافت درس‌های چارت');
 });
+
+it('does not expose a refresh action before a chart catalog is available',()=>{
+ const html=renderToStaticMarkup(<StudentWishlistBuilder curriculumId="test-chart" wishlistCourseIds={['saved-course']} evaluations={[]} recommendations={[]} onSave={async()=>true}/>);
+ expect(html).not.toContain('به‌روزرسانی فهرست چارت');
+ expect(html).not.toContain('data-discovery-empty');
+ expect(html).toContain('type="search"');
+ const dashboard=source('src/components/StudentDashboard.tsx');
+ const flow=source('src/components/CourseRegistrationFlow.tsx');
+ for(const component of [dashboard,flow])expect(component).toContain('key={studentCatalogContextKey(profile,curriculumId)}');
+});

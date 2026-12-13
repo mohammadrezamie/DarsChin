@@ -3,6 +3,7 @@ import {createTeacherChoiceReviewer,filterTeacherChoices,type TeacherChoiceFilte
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, ChevronDown, Search, CalendarDays, Clock, Sparkles, Zap } from 'lucide-react';
 import type { CourseEligibilityResult, CourseRecommendation, StudentAcademicProfile } from '../types';
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
+import {studentCatalogContextKey} from '../domain/student-course-discovery';
 import { RegistrationLaunchpad } from './RegistrationLaunchpad';
 import { SmartScheduleBuilder } from './SmartScheduleBuilder';
 import { canPrioritizeOffering, currentPrimaryCoverage, orderedChosenCourses, selectedGroupsByCourse } from '../domain/student-flow-stage';
@@ -130,7 +131,7 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
       </button>
     </div>}
     {stage === 'courses' ? <>
-      <StudentWishlistBuilder curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
+      <StudentWishlistBuilder key={studentCatalogContextKey(profile,curriculumId)} curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
         evaluations={evaluations} recommendations={recommendations} onSave={onSaveWishlist}
         onSavingChange={setSavingSelection} locked={planBusy} academicMaxUnits={academicMaxUnits} analysisRefreshing={analysisRefreshing} courseFirst/>
       <div className="dc-flow-next sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 sm:static">

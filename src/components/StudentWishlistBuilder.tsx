@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import { candidateCreditSummary, discoverCourses, matchesDiscoveryFilter, type CourseDiscoveryFilter } from '../domain/student-course-discovery';
@@ -58,6 +58,8 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const [search, setSearch] = useState('');
   const [filter,setFilter]=useState<CourseDiscoveryFilter>('all');
   const [saving, setSaving] = useState(false);
+  const headingId=useId();
+  const saveInFlight=useRef(false);
   useEffect(() => {
     let active = true;
     setCatalogResult(null);
@@ -103,7 +105,8 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const fa=(n:number)=>n.toLocaleString('fa-IR');
 
   const mutate = async (ids: string[]) => {
-    if (locked || saving || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
+    if (locked || saving || saveInFlight.current || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
+    saveInFlight.current=true;
     setSaveError('');
     setSaving(true);
     onSavingChange?.(true);
@@ -113,15 +116,16 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
     } catch {
       setSaveError('ارتباط هنگام ذخیرهٔ درس‌ها برقرار نشد؛ دوباره تلاش کن.');
     } finally {
+      saveInFlight.current=false;
       setSaving(false);
       onSavingChange?.(false);
     }
   };
 
   return (
-    <section dir="rtl" aria-labelledby="wishlist-heading" className="space-y-4">
+    <section dir="rtl" aria-labelledby={headingId} className="space-y-4">
       <header className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-950 dark:bg-emerald-950/30">
-        <h3 id="wishlist-heading" className="flex items-center gap-2 text-base font-extrabold text-emerald-950 dark:text-emerald-100">
+        <h3 id={headingId} className="flex items-center gap-2 text-base font-extrabold text-emerald-950 dark:text-emerald-100">
           <BookOpenCheck className="h-5 w-5" aria-hidden="true" /> {courseFirst ? 'انتخاب درس و پیشنهاد هوشمند' : 'سبد علاقه‌مندی به درس‌ها'}
         </h3>
         <p className="mt-1 text-xs leading-7 text-emerald-950 dark:text-emerald-200">
@@ -174,7 +178,11 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-          <h4 className="mb-3 text-sm font-bold">درس‌های قابل افزودن به سبد</h4>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-sm font-bold">درس‌های قابل افزودن به سبد</h4>
+            {currentCatalog?.courses&&<button type="button" disabled={saving||locked} onClick={retryCatalog}
+              className="min-h-11 rounded-lg border border-slate-200 px-3 text-xs font-bold hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-45 dark:border-slate-700 dark:hover:bg-slate-800">به‌روزرسانی فهرست چارت</button>}
+          </div>
           <label className="mb-3 flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 focus-within:ring-2 focus-within:ring-emerald-600 dark:border-slate-700">
             <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
             <input type="search" name="wishlist-search" autoComplete="off" value={search} onChange={e => setSearch(e.target.value)} aria-label="جست‌وجوی درس برای سبد"
@@ -239,7 +247,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
                   className="grid min-h-11 min-w-9 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950/40"><Trash2 size={17} /></button>
               </div>
             ))}
-            {currentCatalog?.courses && !selected.length && <p className="p-4 text-xs leading-7 text-slate-500">هنوز درسی اضافه نکرده‌ای. از فهرست کناری شروع کن؛ این کار هیچ درسی را در معیار ثبت نمی‌کند.</p>}
+            {currentCatalog?.courses && !wishlistCourseIds.length && <p className="p-4 text-xs leading-7 text-slate-500">هنوز درسی اضافه نکرده‌ای. از فهرست کناری شروع کن؛ این کار هیچ درسی را در معیار ثبت نمی‌کند.</p>}
           </div>
         </div>
       </div>

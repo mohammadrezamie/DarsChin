@@ -741,6 +741,10 @@ try{
   assert.equal(await addCircuits.count(),1,'Wishlist must match the equivalent Persian spelling');
   await wishlistSearch.fill('demo-۱۰۲');
   assert.equal(await addCircuits.count(),1,'Wishlist must match localized course code digits');
+  await wishlist.getByRole('button',{name:'به‌روزرسانی فهرست چارت',exact:true}).click();
+  await addCircuits.waitFor();
+  assert.equal(await wishlistSearch.inputValue(),'demo-۱۰۲','Read-only catalog refresh must retain the query');
+  assert.deepEqual(await readDemoPlan()??startingPlan,startingPlan,'Catalog refresh must not change the stored plan');
   await addCircuits.click();
   await visible(removeCircuits,'The demo can save a wishlist choice separately from the weekly plan');
   const savedDemoPlan=await readDemoPlan();
