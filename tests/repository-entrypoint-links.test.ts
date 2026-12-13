@@ -10,7 +10,6 @@ const maintained = [
   'docs/design/LEARNING_SOURCES.md',
   'docs/maintenance/REPOSITORY_MAP.md',
   'docs/maintenance/DOCUMENT_CATALOG.md',
-  'docs/maintenance/REPOSITORY_MAP.md',
   'docs/maintenance/WORK_REGISTER.md',
   'docs/maintenance/ROOT_FILE_AUDIT.md',
   'docs/INDEX.md',

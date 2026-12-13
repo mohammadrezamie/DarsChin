@@ -60,7 +60,7 @@ Use synthetic data and locked dependencies. Full QA includes typecheck, regressi
 
 ## Contributing and language
 
-Every contributor and agent must follow [AGENTS.md](AGENTS.md) and the [study protocol](docs/design/AGENT_STUDY_PROTOCOL.md). Read the [pinned learning library](docs/design/LEARNING_SOURCES.md), preserve [approved brand identity](docs/design/APPROVED_IDENTITY.md) and follow the [design autonomy charter](docs/DESIGN_AUTONOMY_20261212.md), and report applied guidance and real visual/task evidence. Test results are not visual approval. GitHub-facing documentation is English; product and fixtures are Persian-first.
+Every contributor and agent must follow [AGENTS.md](AGENTS.md) and the [study protocol](docs/design/AGENT_STUDY_PROTOCOL.md). Read the [pinned learning library](docs/design/LEARNING_SOURCES.md), preserve the [approved brand identity](docs/design/APPROVED_IDENTITY.md), and follow the [design autonomy charter](docs/DESIGN_AUTONOMY_20261212.md). PRs must report the guidance applied, Graphify evidence, and exact-head QA. Test results are not visual approval. GitHub-facing documentation is English; product and fixtures are Persian-first.
 
 ## Trust and deployment boundaries
 

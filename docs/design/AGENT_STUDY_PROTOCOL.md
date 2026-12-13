@@ -40,7 +40,7 @@ Font files, font-loading, or font-metric changes also require [Font Loading and 
 
 The PR template requires checked declarations, exact relevant skill paths, concrete lessons and where they were applied, Graphify indexed SHA and findings, exact-head test evidence, and actual browser evidence or explicit blocked/skipped reasons.
 
-The read-only GitHub Action has two stages. The pull_request stage checks baseline declarations without a token or checkout. The pull_request_target stage uses a read-only pull-requests token to inspect changed file paths and compare them with declared skills; it does not check out or execute PR code. The second stage only becomes active for future PRs after this workflow is merged into the base branch.
+The read-only GitHub Action runs both stages on the ordinary pull_request event. The first stage checks baseline declarations without a token or checkout. The second stage uses a read-only pull-requests token to inspect changed file paths and compare them with declared skills. Neither stage checks out or executes contributor code, and neither uses the privileged pull_request_target event.
 
 These checks prove only that declarations are present, not that an agent understood or applied the material. Human review must verify the content. Repository administrators must mark the relevant status checks as required in branch protection/rulesets before they can block every merge.
 
