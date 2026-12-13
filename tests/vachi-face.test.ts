@@ -44,11 +44,15 @@ describe('VACHI continuous facial sculpture',()=>{
   it('replaces only redundant cheek and muzzle shells, preserving attached expression and garment geometry',()=>{
     for(const time of [0,.5,1.3,4,5.15,8,12]){
       const raw=pashoHeroPose('welcome',time),garments=withVachiGarments(raw,true,'low'),draw=withVachiFace(garments,true);
-      expect(draw.length).toBe(garments.length-3);
+      expect(draw.length).toBe(garments.length-12);
       expect(draw.find(p=>p.name==='head')?.mesh).toBe('portrait-face');
       expect(raw.find(p=>p.name==='head')?.mesh).toBe('fox-head');
-      for(const name of ['eye1','eye-1','eye-white1','eye-iris1','nose','signature-mouth','signature-teeth','forelock2','ear1','signature-cheek-tuft1-0','sleeve1']){
+      for(const name of ['eye1','eye-1','eye-white1','eye-iris1','nose','signature-mouth','signature-teeth','sleeve1']){
         expect(draw.find(p=>p.name===name)).toBe(garments.find(p=>p.name===name));
+      }
+      for(const [name,mesh] of [['forelock2','groom-lock'],['ear1','groom-ear'],['signature-cheek-tuft1-0','groom-cheek']]){
+        const original=garments.find(p=>p.name===name)!;
+        expect(draw.find(p=>p.name===name)).toEqual({...original,mesh});
       }
       expect(draw.filter(p=>p.geometry)).toHaveLength(4);
       const ordinary=pashoPose('welcome',time);expect(withVachiFace(ordinary,false)).toBe(ordinary);

@@ -168,16 +168,16 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     attached('inner-ear'+s,[s*.49,1.10,.12],[.15,.36,.08],cream,-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
     attached('ear-inset'+s,[s*.49,1.04,.179],[.089,.21,.028],[.91,.54,.39],-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
     add('cheek'+s,[s*.235,.405,.345],portrait?[.325,.178,.177]:[.30,.202,.176],cream,s*.15,'cheek');
-    add('cheek-tuft'+s,[s*.465,.405,.255],[.105,.157,.090],cream,-s*.75,'tuft');
+    add('cheek-tuft'+s,[s*.465,.405,portrait?.22:.255],portrait?[.115,.159,.098]:[.105,.157,.090],cream,-s*(portrait?1.06:.75),'tuft');
     const eyeOpen=activity==='signature'&&s===1?Math.min(blink,vachiSignatureWink(t,reduced)):blink;
-    add('eye-white'+s,[s*.226,.665,.461],portrait?[.146,.146*eyeOpen,.073]:[.137,.172*eyeOpen,.083],ivory,0,portrait?'almond-eye':'sphere');
-    add('eye-iris'+s,[s*.226+gx*.022,.665+gy*.018*eyeOpen,.531],[.087,.119*eyeOpen,.038],portrait?[.55,.29,.09]:[.48,.24,.085]);
-    add('eye'+s,[s*.226+gx*.022,.665+gy*.018*eyeOpen,.560],[.052,.088*eyeOpen,.025],ink);
-    add('brow'+s,[s*.24,.84+secondary.brow*.15+(activity==='signature'&&s===-1?.027:0),.445],portrait?[.119,.021,.028]:[.12,.025,.035],ink,s*(.13+secondary.brow),activity==='signature'?'expression-arc':'sphere');
-    add('eye-glint'+s,[s*.226-.022+gx*.022,.665+.04*eyeOpen+gy*.018*eyeOpen,.584],[.021,.024*eyeOpen,.012],ivory);
+    add('eye-white'+s,[s*.226,.665,portrait?.485:.461],portrait?[.166,.152*eyeOpen,.073]:[.137,.172*eyeOpen,.083],ivory,portrait?s*.115:0,portrait?'almond-eye':'sphere');
+    add('eye-iris'+s,[s*.226+gx*.022, .665+gy*.018*eyeOpen,portrait?.553:.531],[portrait?.096:.087,.119*eyeOpen,.038],portrait?[.55,.29,.09]:[.48,.24,.085]);
+    add('eye'+s,[s*.226+gx*.022, .665+gy*.018*eyeOpen,portrait?.580:.560],[portrait?.047:.052,.088*eyeOpen,.025],ink);
+    add('brow'+s,[s*.24,.84+secondary.brow*.15+(activity==='signature'&&s===-1?.027:0),portrait?.464:.445],portrait?[.128,.021,.028]:[.12,.025,.035],ink,s*(.13+secondary.brow),activity==='signature'?'expression-arc':'sphere');
+    add('eye-glint'+s,[s*.226-.022+gx*.022, .665+.04*eyeOpen+gy*.018*eyeOpen,portrait?.604:.584],[.021,.024*eyeOpen,.012],ivory);
     if(activity==='signature'){
-      add('eye-lid'+s,[s*.226,.665+.15*eyeOpen,.535],[.132,.010,.014],ink,s*.08,'expression-arc');
-      for(let j=0;j<2;j++)add('signature-cheek-tuft'+s+'-'+j,[s*(.50+j*.035),.44-j*.069,.262],[.094,.147-j*.023,.081],cream,-s*(.91+j*.16),'swept-tuft');
+      add('eye-lid'+s,[s*.226,.665+.148*eyeOpen,.552],[.154,.013,.019],ink,s*.115,'expression-arc');
+      for(let j=0;j<2;j++)add('signature-cheek-tuft'+s+'-'+j,[s*(.485+j*.043),.43-j*.069,.235],[.111,.176-j*.035,.105],cream,-s*(1.07+j*.20),'swept-tuft');
     }
     if(activity!=='signature'){
     add('headphone'+s,[s*0.67,0.62,0],[0.115,0.24,0.21],forest);

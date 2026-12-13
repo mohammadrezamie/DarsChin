@@ -27,8 +27,12 @@ try{
   }
   assert(ready);
   browser=await playwright.chromium.launch({headless:true});
-  for(const [label,width,height] of [['desktop',1440,900],['mobile',390,844]]){
-    context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:'fa-IR',hasTouch:label==='mobile',reducedMotion:'reduce',serviceWorkers:'block',colorScheme:'light'});
+  for(const [label,width,height] of [['desktop',1440,900],['tablet',768,1024],['mobile',390,844],['narrow-software',320,700]]){
+    context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:'fa-IR',hasTouch:label!=='desktop',reducedMotion:'reduce',serviceWorkers:'block',colorScheme:'light'});
+    if(label==='narrow-software')await context.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'||type==='experimental-webgl'?null:get.call(this,type,...args);};
+    });
     await context.route('**/*',route=>{
       const url=new URL(route.request().url());
       if(url.origin!==origin||/^\/api(?:\/|$)/.test(url.pathname)){report.unexpectedRequests.push(url.origin+url.pathname);return route.abort();}
@@ -41,7 +45,11 @@ try{
     const model=figure.locator('[data-presentation="true"]');
     await model.locator('canvas:visible').waitFor({state:'visible',timeout:30000});
     await page.waitForFunction(()=>['webgl','software'].includes(document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')??''));
-    report.renderers.push({label,mode:await model.getAttribute('data-renderer')});
+    const mode=await model.getAttribute('data-renderer');
+    if(label==='narrow-software')assert.equal(mode,'software');
+    const sceneBox=await figure.locator('.vh-vachi-review-scene').boundingBox();
+    assert(sceneBox&&sceneBox.width>=Math.min(230,width*.65),'Portrait too small for the review viewport');
+    report.renderers.push({label,mode,sceneWidth:sceneBox.width,sceneHeight:sceneBox.height});
     assert.equal(await page.locator('h1').count(),1);
     assert.equal(await page.locator('.vh-hero .vh-primary').count(),1);
     assert.equal(await page.locator('.vh-preview-course').count(),3);
@@ -60,6 +68,7 @@ try{
     assert(still.equals(await canvas.screenshot({animations:'disabled'})),'Reduced motion portrait changes');
     await page.evaluate(()=>window.scrollTo(0,0));
     await page.screenshot({path:path.join(artifacts,'vachi-product-review-'+label+'-light.png'),fullPage:true,animations:'disabled'});
+    await canvas.screenshot({path:path.join(artifacts,'vachi-product-review-'+label+'-actor.png'),animations:'disabled'});
     await page.locator('select[aria-label="انتخاب حالت نمایش"]:visible').selectOption('dark');
     await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
     await page.screenshot({path:path.join(artifacts,'vachi-product-review-'+label+'-dark.png'),fullPage:true,animations:'disabled'});

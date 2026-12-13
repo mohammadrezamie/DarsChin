@@ -1,6 +1,7 @@
+import {vachiGroomVertex} from './vachi-groom';
 import {vachiFaceVertex} from './vachi-face';
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','almond-eye','fabric-limb','fox-paw','hoodie-body','portrait-face'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','almond-eye','fabric-limb','fox-paw','hoodie-body','portrait-face','groom-ear','groom-lock','groom-cheek'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
@@ -9,6 +10,7 @@ const signedPow=(x:number,e:number)=>Math.sign(x)*Math.pow(Math.abs(x),e);
 function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:number):Vertex{
   const x=Math.sin(theta)*Math.cos(phi),y=Math.cos(theta),z=Math.sin(theta)*Math.sin(phi);
   if(kind==='portrait-face')return vachiFaceVertex(x,y,z);
+  if(kind==='groom-ear'||kind==='groom-lock'||kind==='groom-cheek')return vachiGroomVertex(kind,x,y,z);
   if(kind==='box'){
     const p:V=[signedPow(x,.46),signedPow(y,.46),signedPow(z,.46)];
     return {p,n:unit(p.map(c=>signedPow(c,2/.46-1)) as V)};
