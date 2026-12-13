@@ -40,6 +40,7 @@ export function buildMesh(kind: MeshKind, quality:'full'|'low'='full'): Float32A
   return new Float32Array(values);
 }
 function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze):Part[]{
+  const portrait=activity==='signature';
   const [gx,gy]=reduced?centeredGaze:clampGaze(...gaze);
   const walking = activity==='arrival';
   const gait=walkCycle(t,reduced||!walking);
@@ -85,7 +86,7 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     }
     for(let i=0;i<3;i++)add('shoe-stitch'+s+'-'+i,[s*.24,footY+.112,footZ+.02+i*.045],[.10,.012,.013],ivory,0,'box');
   }
-  add('hoodie',[0,-0.30,0],[0.51,0.54,0.37],lime);
+  add('hoodie',[0,-0.30,0],portrait?[.46,.44,.34]:[0.51,0.54,0.37],lime);
   add('hood',[0,0.09,-0.14],[0.51,0.28,0.34],lime);
   add('hoodie-badge',[0,-0.28,0.365],[0.11,0.10,0.03],ivory,0,'box');
   add('hoodie-badge-top',[0,-0.225,.395],[.082,.022,.012],forest,0,'box');
@@ -99,8 +100,8 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
   for(const s of [-1,1]){
     add('strap'+s,[s*0.31,-0.21,0.29],[0.055,0.38,0.075],forest,-s*0.13);
   }
-  const left:Vec3=activity==='signature'?[.16,-.24,.39]:activity==='celebrate'?[-.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='inspect'?[-0.19,0.38,0.50]:activity==='study'?[-0.29,0.24,0.36]:activity==='laptop'?[-0.29,-0.46,0.61]:[-0.65,-0.65,0.13];
-  const right:Vec3=activity==='signature'?[-.14,-.33,.47]:activity==='celebrate'?[.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='point'?[0.93,0.12+Math.sin(t*2)*0.035,0.19]:activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
+  const left:Vec3=activity==='signature'?[.24,-.23,.52]:activity==='celebrate'?[-.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='inspect'?[-0.19,0.38,0.50]:activity==='study'?[-0.29,0.24,0.36]:activity==='laptop'?[-0.29,-0.46,0.61]:[-0.65,-0.65,0.13];
+  const right:Vec3=activity==='signature'?[-.22,-.36,.55]:activity==='celebrate'?[.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='point'?[0.93,0.12+Math.sin(t*2)*0.035,0.19]:activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
   for(const [side,end] of [[-1,left],[1,right]] as const){
     const shoulder:Vec3=[side*0.43,-0.10,0.01];
     const hand:Vec3=walking?[end[0],end[1],end[2]-side*walk]:end;
@@ -110,7 +111,7 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     limb('forearm'+side,elbow,hand,.125,lime);
     const wrist=segmentPose(elbow,hand);
     add('wrist'+side,[hand[0]-(hand[0]-elbow[0])*.13,hand[1]-(hand[1]-elbow[1])*.13,hand[2]-(hand[2]-elbow[2])*.13],[.138,.065,.138],forest,wrist.roll,'sphere',wrist.pitch);
-    add('paw'+side,hand,[0.15,0.16,0.15],cream,wrist.roll,'sphere',wrist.pitch);
+    add('paw'+side,hand,portrait?[.105,.145,.105]:[0.15,0.16,0.15],cream,wrist.roll,'sphere',wrist.pitch);
   }
   if(activity==='study'){
     add('notebook',[0.18,-0.43,0.48],[0.27,0.19,0.045],ivory,0.12,'box');
@@ -179,7 +180,7 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     add('headphone-cap'+s,[s*0.75,0.62,0],[0.065,0.16,0.15],lime);
     add('headphone-inlay'+s,[s*.805,.62,0],[.022,.083,.08],ivory);
     }
-    add('blush'+s,[s*0.39,0.45+secondary.cheek,0.54],[0.07,0.035,0.016],[0.9,0.44,0.31]);
+    if(!portrait)add('blush'+s,[s*0.39,0.45+secondary.cheek,0.54],[0.07,0.035,0.016],[0.9,0.44,0.31]);
   }
   // One continuous rounded 3D headband replaces disconnected beads.
   if(activity!=='signature')add('band0',[0,.65,-.035],[.64,.54,.75],forest,0,'arch');
@@ -187,14 +188,29 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
   add('nose',[0,.465,.692],[.101,.062,.060],ink,0,'muzzle');
   add('nose-glint',[-.023,.486,.745],[.021,.011,.007],[.66,.72,.72]);
   if(activity==='signature'){
-    add('signature-mouth',[0,.335,.707],[.128,.060,.025],ink,0,'expression-arc');
-    add('signature-tongue',[0,.313,.730],[.064,.019,.012],[.85,.29,.26]);
-    add('signature-teeth',[0,.365,.730],[.084,.018,.012],ivory,0,'box');
+    add('signature-mouth',[0,.335,.695],[.175,.075,.05],ink,0,'smile-arc');
+    add('signature-tongue',[0,.305,.736],[.073,.022,.012],[.85,.29,.26]);
+    add('signature-teeth',[0,.344,.736],[.103,.017,.011],ivory,0,'smile-arc');
   }
   if(activity==='celebrate')add('cheer-smile',[0,.335,.674],[.12,.055,.022],ink);
   if(activity!=='signature')for(let i=0;i<7;i++){
     const x=(i-3)*0.032;
     add('smile'+i,[x,.335+Math.abs(x)*.25,.67-Math.abs(x)*.16],[.024,.018,.016],ink);
+  }
+  if(portrait){
+    // Lift the waist, lengthen the visible legs and reduce the oversized head.
+    // Transform every head attachment together before the shared articulation.
+    for(let i=0;i<parts.length;i++){
+      const part=parts[i];
+      if(i>=headStart){
+        const anchorY=.60+breath+gait.bob+cheer;
+        part.center=[part.center[0]*.91,anchorY+(part.center[1]-anchorY)*.91+.08,.025+(part.center[2]-.025)*.91];
+        // Preserve the eye-iris vertical convention used by the catchlight layer.
+        part.scale=[part.scale[0]*.91,part.name.startsWith('eye-iris')?part.scale[1]:part.scale[1]*.91,part.scale[2]*.91];
+      }else if(!/^(tail|leg|shin|knee|shoe|cargo-pocket|ankle-cuff)/.test(part.name)){
+        part.center=[part.center[0],part.center[1]+.10,part.center[2]];
+      }
+    }
   }
   articulateVachiHead(parts,headStart,[0,.21+breath+gait.bob+cheer,.04],vachiHeadRoll(t,activity,[gx,gy],reduced));
   return parts;
@@ -214,5 +230,5 @@ export function pashoPose(mood:PashoMood,time:number,reduced=false,gaze:Gaze=cen
 export function pashoHeroPose(mood:PashoMood,time:number,reduced=false,gaze:Gaze=centeredGaze):Part[]{
   if(mood!=='welcome')return pashoPose(mood,time,reduced,gaze);
   const t=reduced||!Number.isFinite(time)?0:Math.max(0,time);
-  return withVachiPortraitDetail(enforceVachiLegRig(enforceVachiArmRig(rawPashoPose('signature',t,reduced,gaze))));
+  return withVachiPortraitDetail(enforceVachiLegRig(enforceVachiArmRig(rawPashoPose('signature',t,reduced,gaze),true),true));
 }

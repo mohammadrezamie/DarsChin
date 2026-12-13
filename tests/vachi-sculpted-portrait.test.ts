@@ -5,7 +5,7 @@ import {surfaceFor} from '../src/brand/vachi-spatial';
 
 describe('VACHI sculpted portrait and multiscale fur',()=>{
   it('builds finite closed rounded meshes with outward unit normals at both quality levels',()=>{
-    for(const kind of ['expression-arc','plush-tail'] as const)for(const quality of ['full','low'] as const){
+    for(const kind of ['expression-arc','plush-tail','smile-arc'] as const)for(const quality of ['full','low'] as const){
       const mesh=buildMesh(kind,quality);
       expect(mesh.length%18).toBe(0);
       expect(mesh.length).toBeLessThan(30000);
@@ -24,7 +24,8 @@ describe('VACHI sculpted portrait and multiscale fur',()=>{
     for(const time of [0,.5,2,7.8,12]){
       const pose=pashoHeroPose('welcome',time);
       for(const name of ['tail','tail-tip'])expect(pose.find(p=>p.name===name)?.mesh).toBe('plush-tail');
-      for(const name of ['brow1','brow-1','eye-lid1','eye-lid-1','signature-mouth'])expect(pose.find(p=>p.name===name)?.mesh).toBe('expression-arc');
+      for(const name of ['brow1','brow-1','eye-lid1','eye-lid-1'])expect(pose.find(p=>p.name===name)?.mesh).toBe('expression-arc');
+      expect(pose.find(p=>p.name==='signature-mouth')?.mesh).toBe('smile-arc');
       const tail=pose.find(p=>p.name==='tail')!,tip=pose.find(p=>p.name==='tail-tip')!;
       expect(tail.pitch).toBe(tip.pitch);
       expect(tail.roll).toBe(tip.roll);

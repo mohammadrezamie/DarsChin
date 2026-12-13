@@ -4,6 +4,8 @@ import type {Part} from './pasho-model';
 
 export const VACHI_ARM_LENGTHS={upper:.40,lower:.37} as const;
 export const VACHI_LEG_LENGTHS={upper:.29,lower:.27} as const;
+export const VACHI_PORTRAIT_ARM_LENGTHS={upper:.46,lower:.42} as const;
+export const VACHI_PORTRAIT_LEG_LENGTHS={upper:.34,lower:.32} as const;
 const add=(a:XYZ,b:XYZ):XYZ=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 const sub=(a:XYZ,b:XYZ):XYZ=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const mul=(a:XYZ,s:number):XYZ=>[a[0]*s,a[1]*s,a[2]*s];
@@ -40,20 +42,20 @@ function replaceSegment(part:Part,a:XYZ,b:XYZ,radius:number):Part{
 }
 /** Re-solve after pose blending, so interpolating independent mesh transforms
  * cannot shorten the arm or disconnect its shoulder/elbow/wrist. */
-export function enforceVachiArmRig(parts:Part[]):Part[]{
+export function enforceVachiArmRig(parts:Part[],portrait=false):Part[]{
   const torso=parts.find(p=>p.name==='hoodie');
   if(!torso)return parts;
   const map=new Map(parts.map(p=>[p.name,p]));
   for(const side of [-1,1]){
     const hand=map.get('paw'+side),elbow=map.get('elbow'+side),upper=map.get('sleeve'+side),lower=map.get('forearm'+side),wrist=map.get('wrist'+side);
     if(!hand||!elbow||!upper||!lower||!wrist)continue;
-    const root:XYZ=[side*.43,torso.center[1]+.20,.01];
-    const solved=solveVachiArm(root,hand.center,side);
+    const root:XYZ=portrait?[side*.39,torso.center[1]+.20,.085]:[side*.43,torso.center[1]+.20,.01];
+    const solved=portrait?solveTwoBone(root,hand.center,VACHI_PORTRAIT_ARM_LENGTHS.upper,VACHI_PORTRAIT_ARM_LENGTHS.lower,[side*.6,-.9,1.5],[side,0,0]):solveVachiArm(root,hand.center,side);
     const orient=segmentPose(solved.elbow,solved.hand);
     const shift=sub(solved.hand,hand.center);
-    map.set(upper.name,replaceSegment(upper,root,solved.elbow,.145));
+    map.set(upper.name,replaceSegment(upper,root,solved.elbow,portrait?.16:.145));
     map.set(elbow.name,{...elbow,center:solved.elbow});
-    map.set(lower.name,replaceSegment(lower,solved.elbow,solved.hand,.125));
+    map.set(lower.name,replaceSegment(lower,solved.elbow,solved.hand,portrait?.15:.125));
     map.set(wrist.name,{...wrist,center:midpoint(solved.elbow,solved.hand,.87),roll:orient.roll,pitch:orient.pitch});
     map.set(hand.name,{...hand,center:solved.hand,roll:orient.roll,pitch:orient.pitch});
     if(side===1){
@@ -69,20 +71,21 @@ export function enforceVachiArmRig(parts:Part[]):Part[]{
 /** Resolve legs after activity blending. Shoes are authored as contact targets;
  * the reachable gait envelope keeps their ankle goals within the rig range.
  * The fallback for an out-of-range goal translates the entire shoe assembly. */
-export function enforceVachiLegRig(parts:Part[]):Part[]{
+export function enforceVachiLegRig(parts:Part[],portrait=false):Part[]{
   const torso=parts.find(p=>p.name==='hoodie');
   if(!torso)return parts;
   const map=new Map(parts.map(p=>[p.name,p]));
   for(const side of [-1,1]){
     const shoe=map.get('shoe'+side),knee=map.get('knee'+side),thigh=map.get('leg'+side),shin=map.get('shin'+side);
     if(!shoe||!knee||!thigh||!shin)continue;
-    const hip:XYZ=[side*.23,torso.center[1]-.43,0];
+    const hip:XYZ=[side*.23,torso.center[1]-(portrait?.35:.43),0];
     const goal:XYZ=[shoe.center[0],shoe.center[1]+.13,shoe.center[2]-.055];
-    const p=solveVachiLeg(hip,goal,side);
+    const solved=portrait?solveTwoBone(hip,goal,VACHI_PORTRAIT_LEG_LENGTHS.upper,VACHI_PORTRAIT_LEG_LENGTHS.lower,[side*.16,0,1],[0,-1,0]):null;
+    const p=solved?{hip:solved.root,knee:solved.elbow,ankle:solved.hand}:solveVachiLeg(hip,goal,side);
     const shift=sub(p.ankle,goal);
-    map.set(thigh.name,replaceSegment(thigh,hip,p.knee,.152));
+    map.set(thigh.name,replaceSegment(thigh,hip,p.knee,portrait?.167:.152));
     map.set(knee.name,{...knee,center:p.knee});
-    map.set(shin.name,replaceSegment(shin,p.knee,p.ankle,.132));
+    map.set(shin.name,replaceSegment(shin,p.knee,p.ankle,portrait?.146:.132));
     const pocket=map.get('cargo-pocket'+side);
     if(pocket){
       const location=midpoint(hip,p.knee,.45),orient=segmentPose(hip,p.knee);

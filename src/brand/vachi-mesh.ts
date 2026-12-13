@@ -1,5 +1,5 @@
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
@@ -25,6 +25,10 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:numb
   if(kind==='expression-arc'){
     const bend=.34*(1-x*x);
     return {p:[x,y+bend,z],n:unit([x+.68*x*y,y,z])};
+  }
+  // Smile with raised corners and a depth curve around the muzzle.
+  if(kind==='smile-arc'){
+    return {p:[x,y-.50*(1-x*x),z-.90*x*x],n:unit([x-x*y+1.8*x*z,y,z])};
   }
   // Fuller tail with a continuous swept centerline and an anchored root.
   // x runs from tip (-1) to root (+1). Keep the end positions unchanged so
