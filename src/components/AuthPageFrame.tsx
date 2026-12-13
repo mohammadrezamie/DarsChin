@@ -4,12 +4,14 @@ import { ThemeToggle } from './ThemeToggle';
 import {vahedchiProduct} from '../brand/vahedchi-preview';
 import {VahedchiMark} from '../brand/VahedchiMark';
 import {VahedchiThemeControl} from '../brand/VahedchiThemeControl';
+import {Link} from 'react-router-dom';
+import {ShieldCheck,ArrowUpRight,BookOpen,CalendarDays} from 'lucide-react';
 
 /** Decorative course-grid artwork is language-independent. Forms stay native. */
 export function AuthPageFrame({children}:{children:React.ReactNode}){
   if(vahedchiProduct)return <main dir="rtl" className="vh-auth" data-product-auth="true">
-    <div className="vh-auth-body"><div className="vh-auth-theme"><VahedchiThemeControl/></div>{children}</div>
-    <aside className="vh-auth-aside" aria-label="معرفی واحدچی"><VahedchiMark/><p className="vh-eyebrow">برنامه‌ریزی تحصیلی، یکپارچه</p><h2>برای تصمیم‌های بهتر<br/>در ترم بعد.</h2><p>چارت، سوابق، انتخاب درس و برنامه هفتگی در یک فضای منظم.</p></aside>
+    <div className="vh-auth-body"><div className="vh-auth-theme"><Link to="/" className="vh-auth-home"><ArrowUpRight size={17} aria-hidden="true"/> صفحه اصلی</Link><VahedchiThemeControl segmented/></div>{children}<div className="vh-auth-footer"><span><ShieldCheck size={17} aria-hidden="true"/> اطلاعات حساب را محرمانه نگه دار.</span><Link to="/help">راهنما و پشتیبانی</Link></div></div>
+    <aside className="vh-auth-aside" aria-label="معرفی واحدچی"><VahedchiMark/><p className="vh-eyebrow">برنامه‌ریزی تحصیلی، یکپارچه</p><h2>برای تصمیم‌های بهتر<br/>در ترم بعد.</h2><p>چارت، سوابق، انتخاب درس و برنامه هفتگی در یک فضای منظم.</p><div className="vh-auth-aside-steps"><span><BookOpen size={22} aria-hidden="true"/> پرونده و سوابق تحصیلی</span><span><CalendarDays size={22} aria-hidden="true"/> برنامه هفتگی و اولویت‌ها</span></div></aside>
   </main>;
   return <div dir="rtl" className="darschin-page dc-auth-page min-h-screen px-4 py-6 sm:px-6 sm:py-10">
     <div className="dc-auth-layout mx-auto max-w-6xl">

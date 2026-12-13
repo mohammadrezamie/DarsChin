@@ -39,7 +39,8 @@ export const GuestHumanCheck: React.FC<{
   action: 'login' | 'register' | 'otp';
   token: string;
   onToken: (token: string) => void;
-}> = ({ action, token, onToken }) => {
+  disabled?:boolean;
+}> = ({ action, token, onToken, disabled=false }) => {
   const container = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState<{ enabled:boolean; siteKey:string } | null>(null);
   const [configError, setConfigError] = useState(false);
@@ -109,7 +110,7 @@ export const GuestHumanCheck: React.FC<{
 
   if (!settings) return <div role={configError ? 'alert' : 'status'} className="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700">
     {configError ? 'دریافت تنظیمات تأیید انسان ناموفق بود؛ بدون تأیید ثبت‌نام و ورود امکان‌پذیر نیست.' : 'در حال بارگذاری تأیید امنیتی…'}
-    {configError && <button type="button" className="mr-3 underline" onClick={() => setConfigRetry(n => n + 1)}>تلاش مجدد</button>}
+    {configError && <button type="button" disabled={disabled} className="mr-3 underline" onClick={() => setConfigRetry(n => n + 1)}>تلاش مجدد</button>}
   </div>;
 
   const localMode = !settings.enabled;
@@ -125,14 +126,14 @@ export const GuestHumanCheck: React.FC<{
               alt="تصویر کد امنیتی؛ حروف تصویر را در کادر زیر وارد کنید" draggable={false}
               className="h-[65px] max-w-full object-contain" />
           </div>
-          <button type="button" onClick={() => setRetry(n => n + 1)}
+          <button type="button" disabled={disabled} onClick={() => setRetry(n => n + 1)}
             className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-300 px-3 text-xs dark:border-slate-600">
             <RefreshCw className="h-4 w-4" /> تصویر جدید
           </button>
         </div>
         <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
           کد داخل تصویر را بنویس
-          <input dir="ltr" type="text" autoComplete="off" maxLength={12} value={localAnswer}
+          <input dir="ltr" type="text" autoComplete="off" maxLength={12} disabled={disabled} value={localAnswer}
             onChange={event => {
               const value = event.target.value.replace(/\s/g, '');
               setLocalAnswer(value);
@@ -144,7 +145,7 @@ export const GuestHumanCheck: React.FC<{
     </> : <div ref={container} className="min-h-[65px] min-w-0 max-w-full" />}
     {status === 'error' && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-200">
       <span>بارگذاری تأیید انسان ناموفق بود. اتصال این سرویس را بررسی کن.</span>
-      <button type="button" onClick={() => setRetry(n => n + 1)} className="flex min-h-11 items-center gap-2 rounded-lg border border-rose-200 px-3">
+      <button type="button" disabled={disabled} onClick={() => setRetry(n => n + 1)} className="flex min-h-11 items-center gap-2 rounded-lg border border-rose-200 px-3">
         <RefreshCw className="h-4 w-4" /> تلاش مجدد
       </button>
     </div>}

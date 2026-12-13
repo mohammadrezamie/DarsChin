@@ -1,3 +1,6 @@
+import {AuthProgress,AuthPasswordInput,AuthError,useAuthSubmission,useAuthStepFocus} from '../../components/AuthEntryControls';
+import {isValidIranianMobileInput,normalizeIranianMobileInput} from '../../utils/iranian-mobile';
+import {adminWorkspaceAccess} from '../../utils/admin-navigation';
 import { brandCopy } from '../../brand/brand-identity';
 import {vahedchiProduct} from '../../brand/vahedchi-preview';
 import {publicDemoEnabled} from '../../config/demo-availability';
@@ -20,7 +23,8 @@ export const Login: React.FC = () => {
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
+  const {busy:isLoading,begin,finish,lock}=useAuthSubmission();
+  useAuthStepFocus(step,step===1?'login-mobile':'login-password');
   const { login,logoutWarning } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -28,15 +32,15 @@ export const Login: React.FC = () => {
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!/^09\d{9}$/.test(mobile)) {
+    if (!isValidIranianMobileInput(mobile)) {
       setError('شماره موبایل نامعتبر است. (مثال: 09123456789)');
       return;
     }
-    setStep(2);
+    setMobile(normalizeIranianMobileInput(mobile));setStep(2);
   };
 
   const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault();if(lock.current.pending)return;
     setError('');
     
     if (password.length < 6) {
@@ -44,15 +48,13 @@ export const Login: React.FC = () => {
       return;
     }
 
-    setIsLoading(true);
+    if(!begin())return;
     try {
       const result = await login(mobile, password, captchaToken);
       if (result.success) {
         // Route by the authenticated user's role; never treat a result object as a boolean.
         if(result.user?.mustChangePassword){navigate('/first-login',{replace:true});return;}
-        const isAdmin = result.user?.roles?.includes('super-admin') ||
-          result.user?.roles?.includes('admin') ||
-          result.user?.permissions?.includes('admin.panel.access');
+        const isAdmin = adminWorkspaceAccess(result.user).isAdmin;
         navigate(isAdmin ? '/admin' : (demandSurveyPathAfterLogin(location.state) ?? '/dashboard'), { replace: true });
       } else {
         setError(result.error || 'شماره موبایل یا رمز عبور اشتباه است.');
@@ -60,22 +62,23 @@ export const Login: React.FC = () => {
     } catch (err: any) {
       setError(err.message || 'خطایی رخ داد.');
     } finally {
-      setIsLoading(false);
+      finish();
       // Provider tokens are one-use; a failed password attempt needs a new challenge.
       setCaptchaToken('');
       setCaptchaAttempt(value => value + 1);
     }
   };
 
+  const changeNumber=()=>{if(lock.current.pending)return;setError('');setPassword('');setCaptchaToken('');setCaptchaAttempt(n=>n+1);setStep(1);};
   return (
     <AuthPageFrame>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <Link to="/" aria-label={brandCopy("صفحهٔ اصلی درس‌چین")} className="mb-5 inline-flex items-center gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
           <BrandMark className="h-14 w-14" /><BrandWordmark className="text-xl" />
         </Link>
-        <h2 className="mb-2 text-right text-2xl font-black leading-snug text-slate-900 dark:text-white sm:text-3xl">
+        <h1 className="mb-2 text-right text-2xl font-black leading-snug text-slate-900 dark:text-white sm:text-3xl">
           ورود به حساب کاربری
-        </h2>
+        </h1>
         <p className="text-right text-sm leading-7 text-slate-600 dark:text-slate-400">
           حساب کاربری ندارید؟{' '}
           <Link to="/register" className="dc-auth-link font-bold">
@@ -98,15 +101,12 @@ export const Login: React.FC = () => {
         <div className="darschin-surface dc-auth-form bg-white px-4 py-6 sm:px-8 sm:py-8 dark:bg-slate-900">
           
           {logoutWarning&&<p role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">{logoutWarning}</p>}
-          {error && (
-            <div role="alert" className="mb-6 p-4 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-xl text-red-600 dark:text-red-400 text-sm font-medium">
-              {error}
-            </div>
-          )}
+          <AuthProgress steps={['شماره موبایل','رمز و تأیید امنیتی']} current={step-1}/>
+          <AuthError message={error}/>
 
           {step === 1 ? (
             <motion.form 
-              initial={{ opacity: 0, x: -20 }}
+              initial={false}
               animate={{ opacity: 1, x: 0 }}
               onSubmit={handleNext} 
               className="space-y-6"
@@ -120,10 +120,9 @@ export const Login: React.FC = () => {
                     id="login-mobile" type="tel" autoComplete="tel" inputMode="tel"
                     dir="ltr"
                     value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
+                    onChange={(e) => {setMobile(normalizeIranianMobileInput(e.target.value));setError('');}}
                     className="darschin-field dc-auth-field"
                     placeholder="09123456789"
-                    autoFocus
                   />
                 </div>
               </div>
@@ -136,7 +135,7 @@ export const Login: React.FC = () => {
             </motion.form>
           ) : (
             <motion.form 
-              initial={{ opacity: 0, x: 20 }}
+              initial={false}
               animate={{ opacity: 1, x: 0 }}
               onSubmit={handleLogin} 
               className="space-y-6"
@@ -148,20 +147,19 @@ export const Login: React.FC = () => {
                   </label>
                   <button 
                     type="button" 
-                    onClick={() => setStep(1)}
-                    className="dc-auth-link text-xs font-medium"
+                    onClick={changeNumber} disabled={isLoading}
+                    className="dc-auth-link min-h-11 text-xs font-medium"
                   >
                     تغییر شماره
                   </button>
                 </div>
-                <input
-                  id="login-password" type="password" autoComplete="current-password"
+                <p className="vh-auth-account-number mb-3 text-xs leading-6 text-slate-600 dark:text-slate-300">ورود با شمارهٔ <bdi dir="ltr">{mobile}</bdi></p>
+                <AuthPasswordInput label="رمز عبور" id="login-password" autoComplete="current-password" disabled={isLoading}
                   dir="ltr"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="darschin-field dc-auth-field"
                   placeholder="••••••••"
-                  autoFocus
                 />
               </div>
 
@@ -171,13 +169,13 @@ export const Login: React.FC = () => {
                 </Link>
               </div>
 
-              <GuestHumanCheck key={captchaAttempt} action="login" token={captchaToken} onToken={setCaptchaToken} />
+              <GuestHumanCheck key={captchaAttempt} action="login" token={captchaToken} onToken={setCaptchaToken} disabled={isLoading} />
               <button
                 type="submit"
                 disabled={isLoading}
                 className="w-full flex min-h-12 items-center justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white dc-primary-action focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-600 transition-colors disabled:opacity-70"
               >
-                {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'ورود'}
+                {isLoading ? <><Loader2 className="w-5 h-5 animate-spin inline-block" aria-hidden="true"/> در حال بررسی…</> : 'ورود'}
               </button>
             </motion.form>
           )}
