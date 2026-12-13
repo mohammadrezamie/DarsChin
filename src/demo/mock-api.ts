@@ -20,7 +20,7 @@ import type { DemandSurvey, DemandResponse } from '../types';
 import type { AcademicRule } from '../types';
 import type {
   ApiResponse, AcademicLimitInfo, AcademicPolicySettings, Course, CourseEligibilityResult,
-  CourseOffering, StudentAcademicProfile,
+  CourseOffering, ImportBatch, ImportRecord, StudentAcademicProfile,
 } from '../types';
 
 /**
@@ -43,8 +43,8 @@ interface DemoStore {
   messages: Row[];
   bugs: Row[];
   teacherRatings: TeacherRating[];
-  importBatches: Row[];
-  importRecords: Row[];
+  importBatches: ImportBatch[];
+  importRecords: ImportRecord[];
   demandSurveys: DemandSurvey[];
   demandMultiCohortDrafts?: MultiCohortDraft[];
   demandResponses: DemandResponse[];
@@ -1064,7 +1064,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     if(requestId&&(s.importBatches||[]).some(row=>row.id===batchId))return fail('این بارگذاری قبلاً در صف بررسی ثبت شده است.');
     const review = processImportPayload(data.payload, batchId, semester.id, campus.id, currentCourses(s));
     if (!review.totalRecords) return fail(review.errors.join(' | ') || 'هیچ داده‌ای در فایل نمونه پیدا نشد.');
-    const batch = {
+    const batch:ImportBatch = {
       id: batchId, userId: 'demo-student', termId: semester.id, source: 'extension',
       schemaVersion: '1.0', totalRecords: review.totalRecords, matchedRecords: review.matchedCount,
       reviewRecords: review.reviewCount, invalidRecords: review.invalidCount, createdAt: now(),
