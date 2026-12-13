@@ -17,6 +17,7 @@ import { importsRouter } from './server/routes/imports';
 import { syncRouter } from './server/routes/sync';
 import { eligibilityRouter } from './server/routes/eligibility';
 import { demandRouter } from './server/routes/demand';
+import {dispatchAnnouncementBatch} from './server/sms/queue';
 import { smsCenterRouter } from './server/routes/sms-center';
 import { assertTurnstileConfiguration, turnstilePublicConfiguration } from './server/security/turnstile';
 import { adminRouter } from './server/routes/admin';
@@ -183,6 +184,10 @@ app.use('/api/admin-management', adminManagementRouter);
     console.log(`[درس‌چین] Server running on http://${HOST}:${PORT}`);
   });
 
+  // One dispatcher per single-process installation. No provider call without a queued Root-confirmed campaign.
+  const smsTimer=setInterval(()=>{void dispatchAnnouncementBatch().catch(()=>logger.warn('SMS dispatch paused after storage failure',{code:'SMS_DISPATCH_ERROR'}));},60000);
+  smsTimer.unref();
+  server.once('close',()=>clearInterval(smsTimer));
   server.on('error', (err) => {
     logger.error('Server listener failed', {
       error: err.message,

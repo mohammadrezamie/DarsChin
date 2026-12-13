@@ -43,7 +43,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const isDark=theme==='dark';
     setResolvedTheme(theme);
     document.documentElement.classList.toggle('dark',isDark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',isDark?brandIdentity.dark:brandIdentity.light);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',isDark ? brandIdentity.dark : brandIdentity.light);
     try{window.localStorage.setItem(THEME_STORAGE_KEY,theme);}catch{}
   }, [theme]);
 

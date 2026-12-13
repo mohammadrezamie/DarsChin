@@ -6,6 +6,7 @@ import { authenticate, requirePermission, requireSuperAdmin, type AuthenticatedR
 import bcrypt from 'bcryptjs';
 import {sealSmsKey} from '../sms/secret';
 import {normalizeIranianMobile} from '../auth/normalize-mobile';
+import {announcementAudience,announcementFingerprint,announcementRevision,enqueueAnnouncement,publicCampaigns,cancelCampaign} from '../sms/queue';
 import { smsConfiguration, smsReadiness, validateSmsTemplate, validateAnnouncementTemplate, validateInviteTemplate, sendApprovedBatch, recordSmsDelivery } from '../sms/service';
 
 export const smsCenterRouter = Router();
@@ -24,6 +25,7 @@ const settingsSchema=z.object({
   senderLine:z.string().trim().max(32).regex(/^[0-9+]*$/),
   otpTemplate:z.string().max(320),
   otpApproved:z.boolean().default(false),
+  purposeTemplates:z.object({login:z.object({text:z.string().max(320),approved:z.boolean()}).strict().optional(),registration:z.object({text:z.string().max(320),approved:z.boolean()}).strict().optional(),password_recovery:z.object({text:z.string().max(320),approved:z.boolean()}).strict().optional()}).strict().optional(),
   announcementTemplate:z.string().max(268).default(''),announcementApproved:z.boolean().default(false),
   inviteTemplate:z.string().max(220).default(''),inviteApproved:z.boolean().default(false),
   apiKey:z.string().trim().min(8).max(512).optional(),clearApiKey:z.boolean().optional(),
@@ -37,6 +39,7 @@ smsCenterRouter.put('/settings', requireSuperAdmin,(req:AuthenticatedRequest,res
   if (!parsed.success || (parsed.data.otpTemplate&&!validateSmsTemplate(parsed.data.otpTemplate)) || (parsed.data.otpApproved&&!validateSmsTemplate(parsed.data.otpTemplate)) || (parsed.data.announcementApproved&&!validateAnnouncementTemplate(parsed.data.announcementTemplate)) || (parsed.data.inviteApproved&&!validateInviteTemplate(parsed.data.inviteTemplate)) || (parsed.data.apiKey&&parsed.data.clearApiKey)) {
     return res.status(400).json({success:false,error:'تنظیمات پیامک معتبر نیست؛ قالب باید دقیقاً یک {code} داشته باشد.'});
   }
+  if(Object.values(parsed.data.purposeTemplates??{}).some(t=>t&&(t.text||t.approved)&&!validateSmsTemplate(t.text)))return res.status(400).json({success:false,error:'الگوی اختصاصی کد معتبر نیست.'});
   const before=smsConfiguration(), {apiKey,clearApiKey,...after}=parsed.data;
   if(after.mode==='niazpardaz'&&!/^\+?\d{4,20}$/.test(after.senderLine))return res.status(400).json({success:false,error:'شماره فرستنده معتبر الزامی است.'});
   const previousStored = db.data.smsSettings;
@@ -65,36 +68,25 @@ smsCenterRouter.get('/history', (_req,res)=>{
   return res.json({success:true,data:[...(db.data.smsHistory||[])].slice(-200).reverse()});
 });
 
-// Root-only bounded announcement batches, with a stale-preview guard and
-// durable reservation before contacting the provider. No blind resend.
+// Root-only durable campaigns: preview is bound to the exact recipient and configuration snapshot.
 const audienceSchema=z.enum(['students','staff','all']);
-function audience(value:'students'|'staff'|'all'){
- return [...new Set(db.users.filter(u=>u.mobileVerifiedAt&&!u.deactivatedAt&&!u.mustChangePassword&&(!u.staffAccessRequest||u.staffAccessRequest.status==='approved')&&u.id!=='usr-super'&&(value==='all'||(value==='students'?u.roles.includes('student'):u.roles.includes('admin')))).map(u=>normalizeIranianMobile(u.mobile)).filter(n=>/^09\d{9}$/.test(n)))].sort();
-}
-function fingerprint(numbers:string[],text:string){
- return crypto.createHash('sha256').update(JSON.stringify([numbers,text])).digest('hex');
-}
 smsCenterRouter.post('/announcement/preview',requireSuperAdmin,(req,res)=>{
  const parsed=audienceSchema.safeParse(req.body?.audience);
  if(!parsed.success)return res.status(400).json({success:false,error:'گروه گیرنده نامعتبر است.'});
- const numbers=audience(parsed.data),text=smsConfiguration().announcementTemplate||'';
- return res.json({success:true,data:{count:numbers.length,text,fingerprint:fingerprint(numbers,text),ready:smsReadiness().announcementReady&&numbers.length>0&&numbers.length<=100}});
+ const recipients=announcementAudience(parsed.data),text=smsConfiguration().announcementTemplate||'';
+ return res.json({success:true,data:{count:recipients.length,text,fingerprint:announcementFingerprint(recipients,announcementRevision()),ready:smsReadiness().announcementReady&&recipients.length>0&&recipients.length<=2000}});
 });
-smsCenterRouter.post('/announcement/send',requireSuperAdmin,async(req:AuthenticatedRequest,res)=>{
+smsCenterRouter.post('/announcement/send',requireSuperAdmin,(req:AuthenticatedRequest,res)=>{
  const parsed=z.object({audience:audienceSchema,fingerprint:z.string().regex(/^[a-f0-9]{64}$/),confirm:z.literal(true)}).strict().safeParse(req.body);
  if(!parsed.success)return res.status(400).json({success:false,error:'تأیید نهایی الزامی است.'});
- const numbers=audience(parsed.data.audience),text=smsConfiguration().announcementTemplate||'';
- if(!smsReadiness().announcementReady||!numbers.length||numbers.length>100||fingerprint(numbers,text)!==parsed.data.fingerprint)return res.status(409).json({success:false,error:'الگو یا فهرست گیرندگان تغییر کرده یا آماده نیست؛ دوباره پیش‌نمایش بگیرید. سقف آزمایشی ۱۰۰ گیرنده است.'});
- const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tehran',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
- if(hour>=22||hour<8)return res.status(409).json({success:false,error:'ارسال گروهی در ساعت سکوت غیرفعال است.'});
- const now=Date.now(),recent=db.auditLogs.filter(x=>x.action==='SMS_ANNOUNCEMENT_RESERVED'&&now-Date.parse(x.createdAt)<86400000);
- if(recent.some(x=>x.entityId===parsed.data.fingerprint&&now-Date.parse(x.createdAt)<600000)||recent.reduce((n,x)=>n+(Number(x.details)||0),0)+numbers.length>1000)return res.status(409).json({success:false,error:'ارسال تکراری یا بیش از سقف روزانه مجاز نیست.'});
- const audit={id:'sms-batch-'+crypto.randomUUID(),adminId:req.user!.id,action:'SMS_ANNOUNCEMENT_RESERVED',entityType:'SMS',entityId:parsed.data.fingerprint,details:String(numbers.length),createdAt:new Date().toISOString()};
- db.auditLogs.push(audit);
- try{db.save();}catch{db.auditLogs.pop();return res.status(503).json({success:false,error:'رزرو ارسال ذخیره نشد.'});}
- const result=await sendApprovedBatch(numbers,text);
- try{for(const recipient of numbers)recordSmsDelivery({recipient,purpose:'announcement',provider:'niazpardaz',...result});}catch{return res.status(503).json({success:false,error:'نتیجه ارسال ثبت نشد؛ بدون بررسی تکرار نکنید.'});}
- return res.json({success:true,data:{count:numbers.length,...result}});
+ const result=enqueueAnnouncement(parsed.data.audience,parsed.data.fingerprint,req.user!.id);
+ if(!result.ok)return res.status(result.status).json({success:false,error:result.error});
+ return res.status(202).json({success:true,data:{id:result.campaign.id,count:result.campaign.recipients.length,status:'QUEUED'}});
+});
+smsCenterRouter.get('/campaigns',requireSuperAdmin,(_req,res)=>res.json({success:true,data:publicCampaigns()}));
+smsCenterRouter.post('/campaigns/:id/cancel',requireSuperAdmin,(req:AuthenticatedRequest,res)=>{
+ const result=cancelCampaign(req.params.id,req.user!.id);
+ return result.ok?res.json({success:true}):res.status(result.status).json({success:false,error:result.error});
 });
 smsCenterRouter.post('/staff-invite',requireSuperAdmin,async(req:AuthenticatedRequest,res)=>{
  const parsed=z.object({mobile:z.string().max(32),temporaryPassword:z.string().min(12).max(128)}).strict().safeParse(req.body);

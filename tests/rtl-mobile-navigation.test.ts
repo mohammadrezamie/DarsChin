@@ -40,10 +40,10 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(admin).toContain("event.key === 'Escape'");
   });
 
-  it('shows a usable day / automatic / night switch on mobile and desktop', () => {
+  it('shows a usable manual day / night switch on mobile and desktop', () => {
     const toggle = source('src/components/ThemeToggle.tsx');
     expect(toggle).toContain("mode: 'light', label: 'روز'");
-    expect(toggle).toContain("mode: 'system', label: 'خودکار'");
+    expect(toggle).not.toContain("mode: 'system'");
     expect(toggle).toContain("mode: 'dark', label: 'شب'");
     expect(toggle).toContain('aria-label="انتخاب حالت نمایش"');
     expect(toggle).toContain('sm:hidden');
