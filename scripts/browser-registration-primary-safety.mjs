@@ -148,8 +148,10 @@ export async function verifyAmbiguousRegistration(page, base) {
   await missing.waitFor({state:'visible'});
   const beforeReorder=await plan();
   const third=page.locator('[data-teacher-offering="off-math2-third-fixture"]');
-  await third.getByRole('button',{name:/اولویت بالاتر/}).click();
+  await third.getByRole('button',{name:/اولویت بالاتر/}).focus();
+  await page.keyboard.press('Enter');
   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).plan.offeringPriorities.math2[1]==='off-math2-third-fixture',key);
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-controls')),'course-teachers-math2');
   const reordered=await plan();
   assert.deepEqual(reordered.offeringPriorities.math2,['off-math2-alt','off-math2-third-fixture','off-math2-missing-fixture','off-math2']);
   assert.deepEqual(reordered.selectedOfferingIds,beforeReorder.selectedOfferingIds);
@@ -167,4 +169,18 @@ export async function verifyAmbiguousRegistration(page, base) {
   await page.reload();
   await third.waitFor();
   assert.deepEqual(await plan(),removed);
+  const assertTeacherFocus = async () => {
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-controls')),'course-teachers-math2');
+  };
+  await third.getByRole('button',{name:/اولویت پایین‌تر/}).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).plan.offeringPriorities.math2[2]==='off-math2-third-fixture',key);
+  await assertTeacherFocus();
+  await third.getByRole('button',{name:'حذف',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(k=>!JSON.parse(localStorage.getItem(k)).plan.offeringPriorities.math2.includes('off-math2-third-fixture'),key);
+  await assertTeacherFocus();
+  assert.deepEqual((await plan()).offeringPriorities.math2,['off-math2-alt','off-math2']);
+  assert.deepEqual((await plan()).selectedOfferingIds,beforeReorder.selectedOfferingIds);
+  assert.deepEqual((await plan()).offeringPriorities.physics,beforeReorder.offeringPriorities.physics);
 }

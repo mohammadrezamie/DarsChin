@@ -508,3 +508,6 @@ html.dark .vh-hero[data-character-review=true] .vh-vachi-review-scene{background
 .vh-auth .vh-auth-preview-note{max-width:448px;margin:.25rem auto 1rem;padding:.65rem .8rem;border:1px solid var(--vh-border);border-radius:12px;background:var(--vh-canvas);color:var(--vh-muted);font-size:.77rem;line-height:1.9}
 .vh-product-shell .vh-profile-review{background:var(--vh-canvas);color:var(--vh-ink);border-color:var(--vh-border);display:grid;gap:.2rem}
 .vh-product-shell .vh-profile-review p:last-child{color:var(--vh-muted)}
+
+.vh-auth .vh-auth-brand{gap:.55rem;color:var(--vh-ink)}.vh-auth-brand img{width:44px;height:44px;flex:none}.vh-auth-brand>span{display:grid;gap:.12rem;line-height:1.15}.vh-auth-brand strong{font-size:1.25rem;font-weight:850}.vh-auth-brand small{font-size:.52rem;font-weight:750;color:var(--vh-muted);letter-spacing:.08em}
+@media(max-width:350px){.vh-auth-brand img{width:32px;height:32px}.vh-auth-brand strong{font-size:1rem}.vh-auth-brand small{font-size:.46rem}}

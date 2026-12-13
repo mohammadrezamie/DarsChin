@@ -146,17 +146,19 @@ try{
   let releaseLogin,observeLogin,loginRequests=0;
   const heldLogin=new Promise(resolve=>{releaseLogin=resolve;});
   const observedLogin=new Promise(resolve=>{observeLogin=resolve;});
+  let observationTimer;
+  const observationTimeout=new Promise((_,reject)=>{observationTimer=setTimeout(()=>reject(Error('Pending login request was not observed')),10000);});
   const delayLogin=async route=>{loginRequests++;observeLogin();await heldLogin;await route.continue();};
   await page.route('**/api/auth/login',delayLogin);
   try{
-    await submit().click();await observedLogin;
+    await submit().click();await Promise.race([observedLogin,observationTimeout]);
     await page.waitForFunction(()=>document.querySelector('#login-password')?.disabled===true);
     assert(await page.getByRole('button',{name:'تغییر شماره',exact:true}).isDisabled());
     await page.locator('form').evaluate(form=>{
       form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
       form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
     });
-  }finally{releaseLogin();}
+  }finally{clearTimeout(observationTimer);releaseLogin();}
   assert.equal((await posted).status(),401);
   await page.unroute('**/api/auth/login',delayLogin);
   assert.equal(loginRequests,1);

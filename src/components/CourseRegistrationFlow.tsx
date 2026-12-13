@@ -62,6 +62,10 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
   // Verification failures still lock actions but are not an active save.
   const busy = saving || planBusy;
   const courseHeaders = useRef(new Map<string, HTMLButtonElement>());
+  // The card can move and its focused action can become disabled during save.
+  function preserveTeacherActionFocus(event: React.MouseEvent<HTMLButtonElement>, courseId: string) {
+    if (event.detail === 0) courseHeaders.current.get(courseId)?.focus();
+  }
   const courseNames = new Map(recommendations.map(course => [course.courseId, course.courseName]));
   for (const row of evaluations) if (row.courseName) courseNames.set(row.courseId, row.courseName);
   function reviewCourse(courseId: string) {
@@ -257,14 +261,23 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
                         className="min-h-11 rounded-lg border border-amber-400 bg-amber-50 px-2 text-[11px] font-black text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">+ جایگزین</button>}
                     {isAlt && <>
                       <button type="button" disabled={busy || altRank === 0} aria-label={'اولویت بالاتر ' + (item.instructor||'استاد نامشخص') + '، گروه ' + (item.groupCode||'نامشخص')}
-                        onClick={() => onReorderAlternatives(courseId, [
-                          ...(primary ? [primary.offeringId] : []), ...moveAlternative(alternativeIds, item.offeringId, -1)
-                        ])} className="grid min-h-11 min-w-11 place-items-center rounded-lg disabled:opacity-30"><ArrowUp size={16}/></button>
+                        onClick={event => {
+                          preserveTeacherActionFocus(event, courseId);
+                          onReorderAlternatives(courseId, [
+                            ...(primary ? [primary.offeringId] : []), ...moveAlternative(alternativeIds, item.offeringId, -1)
+                          ]);
+                        }} className="grid min-h-11 min-w-11 place-items-center rounded-lg disabled:opacity-30"><ArrowUp size={16}/></button>
                       <button type="button" disabled={busy || altRank === alternativeIds.length - 1}
-                        aria-label={'اولویت پایین‌تر ' + (item.instructor||'استاد نامشخص') + '، گروه ' + (item.groupCode||'نامشخص')} onClick={() => onReorderAlternatives(courseId, [
-                          ...(primary ? [primary.offeringId] : []), ...moveAlternative(alternativeIds, item.offeringId, 1)
-                        ])} className="grid min-h-11 min-w-11 place-items-center rounded-lg disabled:opacity-30"><ArrowDown size={16}/></button>
-                      <button type="button" disabled={busy} onClick={() => onRemoveFallback(courseId, item.offeringId)}
+                        aria-label={'اولویت پایین‌تر ' + (item.instructor||'استاد نامشخص') + '، گروه ' + (item.groupCode||'نامشخص')} onClick={event => {
+                          preserveTeacherActionFocus(event, courseId);
+                          onReorderAlternatives(courseId, [
+                            ...(primary ? [primary.offeringId] : []), ...moveAlternative(alternativeIds, item.offeringId, 1)
+                          ]);
+                        }} className="grid min-h-11 min-w-11 place-items-center rounded-lg disabled:opacity-30"><ArrowDown size={16}/></button>
+                      <button type="button" disabled={busy} onClick={event => {
+                        preserveTeacherActionFocus(event, courseId);
+                        onRemoveFallback(courseId, item.offeringId);
+                      }}
                         className="min-h-11 px-2 text-[11px] font-black text-rose-700 dark:text-rose-300">حذف</button>
                     </>}
                     {isPrimary && <span className="text-[11px] font-black text-emerald-800 dark:text-emerald-200">اولویت ۱</span>}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, RefreshCw } from 'lucide-react';
 import { apiRequest } from '../utils/api';
+import {useTheme} from '../context/ThemeContext';
 
 type TurnstileAPI = {
   render: (element: HTMLElement, options: {
@@ -42,6 +43,7 @@ export const GuestHumanCheck: React.FC<{
   disabled?:boolean;
 }> = ({ action, token, onToken, disabled=false }) => {
   const container = useRef<HTMLDivElement>(null);
+  const {theme}=useTheme();
   const [settings, setSettings] = useState<{ enabled:boolean; siteKey:string } | null>(null);
   const [configError, setConfigError] = useState(false);
   const [configRetry, setConfigRetry] = useState(0);
@@ -95,7 +97,7 @@ export const GuestHumanCheck: React.FC<{
     void loadTurnstile().then(() => {
       if (!active || !container.current || !window.turnstile) return;
       widget = window.turnstile.render(container.current, {
-        sitekey: settings.siteKey, action, theme: 'auto', size: 'flexible',
+        sitekey: settings.siteKey, action, theme, size: 'flexible',
         callback: value => { if (active) { onToken(value); setStatus('ready'); } },
         'expired-callback': () => { if (active) { onToken(''); setStatus('ready'); } },
         'error-callback': () => { if (active) { onToken(''); setStatus('error'); } },
@@ -106,7 +108,7 @@ export const GuestHumanCheck: React.FC<{
       active = false;
       if (widget !== null) window.turnstile?.remove(widget);
     };
-  }, [settings?.enabled, settings?.siteKey, action, retry]);
+  }, [settings?.enabled, settings?.siteKey, action, retry,theme]);
 
   if (!settings) return <div role={configError ? 'alert' : 'status'} className="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700">
     {configError ? 'دریافت تنظیمات تأیید انسان ناموفق بود؛ بدون تأیید ثبت‌نام و ورود امکان‌پذیر نیست.' : 'در حال بارگذاری تأیید امنیتی…'}

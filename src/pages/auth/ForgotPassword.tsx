@@ -1,3 +1,4 @@
+import {vahedchiProduct} from '../../brand/vahedchi-preview';
 import {AuthProgress,AuthPasswordInput,AuthError,useAuthSubmission,useAuthStepFocus} from '../../components/AuthEntryControls';
 import {normalizeAuthOtp} from '../../utils/auth-entry-input';
 import { brandCopy } from '../../brand/brand-identity';
@@ -121,9 +122,9 @@ export const ForgotPassword: React.FC = () => {
   return (
     <AuthPageFrame>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <Link to="/" aria-label={brandCopy("صفحهٔ اصلی درس‌چین")} className="mb-5 inline-flex items-center gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
+        {!vahedchiProduct&&<Link to="/" aria-label={brandCopy("صفحهٔ اصلی درس‌چین")} className="mb-5 inline-flex items-center gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
           <BrandMark className="h-14 w-14" /><BrandWordmark className="text-xl" />
-        </Link>
+        </Link>}
         <h1 className="mb-2 text-right text-2xl font-black leading-snug text-slate-900 dark:text-white sm:text-3xl">
           بازیابی رمز عبور
         </h1>
