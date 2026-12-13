@@ -214,3 +214,17 @@
 @media(prefers-reduced-motion:no-preference){.vc-hero-day-detail[data-open=true] .vc-hero-day-courses{animation:vc-day-appear .2s ease-out both}@keyframes vc-day-appear{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:none}}}
 @media(forced-colors:active){.vc-hero-day-button[aria-pressed=true]{border-color:Highlight}.vc-hero-week-cell[data-day-focus=true]{outline-color:Highlight}}
 @media(max-width:360px){.vc-hero-week-grid{grid-template-columns:19px repeat(6,minmax(0,1fr));gap:3px}.vc-hero-day-courses>div{grid-template-columns:14px minmax(0,1fr)}.vc-hero-day-courses small{grid-column:2;justify-self:start}}
+
+/* Container-aware studio controls: the card adapts to its own width, not
+   the whole screen. Native layout fallback is a stacked control group. */
+.pasho-studio-controls{width:100%;min-width:0;display:grid;gap:.45rem;container-type:inline-size}
+.pasho-studio-controls .pasho-view-controls{width:100%;min-width:0}
+.pasho-quality-controls{display:grid;gap:.3rem;min-width:0;padding:.4rem;border:1px solid var(--vc-border);border-radius:13px;background:var(--vc-surface);text-align:center}
+.pasho-quality-caption{font-size:.72rem;font-weight:800;color:var(--vc-ink)}
+.pasho-quality-controls>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem}
+.pasho-quality-controls button{min-height:44px;min-width:0;border:1px solid var(--vc-border);border-radius:9px;padding:.3rem .15rem;font:inherit;font-weight:750;font-size:.72rem;color:var(--vc-ink);background:transparent;overflow-wrap:anywhere;cursor:pointer}
+.pasho-quality-controls button[aria-pressed=true]{background:#0f1f5c;color:white;border-color:#00b3a6}
+.dark .pasho-quality-controls button[aria-pressed=true]{background:#a7e9e1;color:#0f1f5c}
+.pasho-quality-controls small{font-size:.64rem;line-height:1.75;color:var(--vc-muted)}
+@container(min-width:420px){.pasho-quality-controls{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:start;padding:.45rem .6rem}.pasho-quality-controls small{grid-column:1/-1;text-align:center}}
+@media(forced-colors:active){.pasho-quality-controls button[aria-pressed=true]{background:Highlight;color:HighlightText;border-color:HighlightText}}

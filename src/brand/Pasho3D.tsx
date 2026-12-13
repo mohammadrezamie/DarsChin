@@ -1,3 +1,4 @@
+import {vachiQualityKeys,vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
 import {vachiCameraKeys,type VachiCameraPreset} from './vachi-camera';
 import { smoothVachiGaze } from './vachi-performance';
 import { normalizeOrbit,orbitFromDrag } from './vachi-orbit';
@@ -21,6 +22,10 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
   const setYaw=(next:number|((old:number)=>number))=>{yaw.current=normalizeOrbit(typeof next==='function'?next(yaw.current):next);redraw.current?.();};
   const camera=useRef<VachiCameraPreset>('full');
   const [view,setView]=useState<VachiCameraPreset>('full');
+  const quality=useRef<VachiQuality>('balanced');
+  const [qualityChoice,setQualityChoice]=useState<VachiQuality>('balanced');
+  const chooseQuality=(next:VachiQuality)=>{quality.current=next;setQualityChoice(next);redraw.current?.();};
+  const qualityLabels:Record<VachiQuality,string>={balanced:'متعادل',detail:'جزئیات بیشتر',economy:'سبک'};
   const chooseView=(next:VachiCameraPreset)=>{camera.current=next;setView(next);yaw.current=.20;redraw.current?.();};
   const viewLabels:Record<VachiCameraPreset,string>={full:'نمای کامل',portrait:'نمای نزدیک',elevated:'نمای بالا'};
   const playhead=useRef({key:'',elapsed:0});
@@ -47,15 +52,16 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     let frame=0, start=performance.now(), last=-Infinity, visible=true, running=false, cost=0;
     const phase=()=>playhead.current.elapsed+(running?Math.max(0,(performance.now()-start)/1000):0);
     const stop=()=>{if(running)playhead.current.elapsed=phase();running=false;cancelAnimationFrame(frame);frame=0;};
-    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,interactive,camera.current);
+    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,interactive,camera.current,quality.current);
     const tick=(now:number)=>{
       frame=0;
       if(paused||preference.matches||!visible||document.hidden||mood==='idle'){stop();return;}
-      const interval=Math.max(1000/(mode==='software'?12:30),cost*2.5);
+      const budget=vachiRenderBudget(mode==='software'?'software':'webgl',interactive,quality.current);
+      const interval=Math.max(1000/budget.fps,cost*2.5);
       if(now-last>=interval){
         const dt=Number.isFinite(last)?Math.max(0,(now-last)/1000):1/30;
         renderedGaze.current=smoothVachiGaze(renderedGaze.current,gaze.current,dt);
-        const before=performance.now();engine.draw(mood,phase(),yaw.current,false,renderedGaze.current,interactive,camera.current);
+        const before=performance.now();engine.draw(mood,phase(),yaw.current,false,renderedGaze.current,interactive,camera.current,quality.current);
         cost=.8*cost+.2*Math.min(500,performance.now()-before);last=now;
       }
       frame=requestAnimationFrame(tick);
@@ -72,7 +78,7 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
   const pointerDown=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(!interactive||event.button!==0||!event.isPrimary)return;drag.current={id:event.pointerId,x:event.clientX,yaw:yaw.current};event.currentTarget.setPointerCapture?.(event.pointerId);};
   const pointerMove=(event:React.PointerEvent<HTMLCanvasElement>)=>{const rect=event.currentTarget.getBoundingClientRect();gaze.current=clampGaze((event.clientX-rect.left)/Math.max(1,rect.width)*2-1,1-(event.clientY-rect.top)/Math.max(1,rect.height)*2);const active=drag.current;if(interactive&&active?.id===event.pointerId)setYaw(orbitFromDrag(active.yaw,event.clientX-active.x,rect.width));};
   const pointerEnd=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(drag.current?.id===event.pointerId)drag.current=null;};
-  return <><div className="pasho-model" data-view={interactive?view:undefined} data-renderer={mode} data-interactive={interactive?'true':undefined} data-stage={interactive?'true':undefined}>
+  return <><div className="pasho-model" data-view={interactive?view:undefined} data-quality={interactive?qualityChoice:undefined} data-renderer={mode} data-interactive={interactive?'true':undefined} data-stage={interactive?'true':undefined}>
     <canvas ref={canvas} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:mode==='webgl'?'visible':'hidden'}}/>
     <canvas ref={softwareCanvas} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd} onPointerLeave={()=>{gaze.current=centeredGaze;}} className="pasho-canvas" aria-hidden="true" style={{visibility:mode==='software'?'visible':'hidden'}}/>
     {!ready&&<div className="pasho-model-fallback">{fallback}</div>}
@@ -81,7 +87,14 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
       <button type="button" onClick={()=>setYaw(0.20)} aria-label={"نمای روبه‌روی "+companionName.fa}>•</button>
       <button type="button" onClick={()=>setYaw(y=>normalizeOrbit(y+Math.PI/4))} aria-label={"چرخاندن مدل "+companionName.fa+" به راست"}>↷</button>
     </div>}
-  </div>{ready&&interactive&&<div className="pasho-view-controls" role="group" aria-label="زاویه دید سه‌بعدی">
-    {vachiCameraKeys.map(key=><button type="button" key={key} aria-pressed={view===key} onClick={()=>chooseView(key)}>{viewLabels[key]}</button>)}
+  </div>{ready&&interactive&&<div className="pasho-studio-controls">
+    <div className="pasho-view-controls" role="group" aria-label="زاویه دید سه‌بعدی">
+      {vachiCameraKeys.map(key=><button type="button" key={key} aria-pressed={view===key} onClick={()=>chooseView(key)}>{viewLabels[key]}</button>)}
+    </div>
+    <div className="pasho-quality-controls" role="group" aria-label="کیفیت نمایش سه‌بعدی">
+      <span className="pasho-quality-caption">کیفیت رندر</span>
+      <div>{vachiQualityKeys.map(key=><button type="button" key={key} aria-pressed={qualityChoice===key} onClick={()=>chooseQuality(key)}>{qualityLabels[key]}</button>)}</div>
+      <small>{mode==='software'?'رندر پردازنده · حالت جزئیات بیشتر سقف امن پردازنده را حفظ می‌کند.':'رندر گرافیکی · حالت سبک مصرف رندر را کاهش می‌دهد.'}</small>
+    </div>
   </div>}</>;
 }

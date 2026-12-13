@@ -1,3 +1,4 @@
+import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
 import { buildMesh,pashoPose,pashoHeroPose,meshKinds,type MeshKind } from './pasho-model';
 import { centeredGaze,type Gaze } from './pasho-life';
 import type { PashoMood } from './pasho-state';
@@ -14,8 +15,9 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
   const ctx=canvas.getContext('2d');if(!ctx)return null;
   const meshes=Object.fromEntries(meshKinds.map(kind=>[kind,buildMesh(kind,'low')])) as Record<MeshKind,Float32Array>;
   let raster:ReturnType<typeof createVachiRaster>|null=null,frame:ImageData|null=null;
-  function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false,preset:VachiCameraPreset='full'){
-    const {width:w,height:h}=vachiRenderSize(canvas.clientWidth,canvas.clientHeight,1,360);
+  function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false,preset:VachiCameraPreset='full',quality:VachiQuality='balanced'){
+    const budget=vachiRenderBudget('software',stage,quality);
+    const {width:w,height:h}=vachiRenderSize(canvas.clientWidth,canvas.clientHeight,budget.dprCap,budget.pixelCap);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;raster=null;frame=null;}
     raster??=createVachiRaster(w,h);frame??=ctx!.createImageData(w,h);
     raster.clear();

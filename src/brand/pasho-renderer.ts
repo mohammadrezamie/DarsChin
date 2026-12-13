@@ -1,3 +1,4 @@
+import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
 import { buildMesh, pashoPose,pashoHeroPose, meshKinds, type MeshKind } from './pasho-model';
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, type Gaze } from './pasho-life';
@@ -97,8 +98,9 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     }
     gl.uniform1i(uniforms.uMaterialTexture,0);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
-    function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false,preset:VachiCameraPreset='full'){
-      const {width:w,height:h}=vachiRenderSize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio||1,stage?720:360);
+    function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false,preset:VachiCameraPreset='full',quality:VachiQuality='balanced'){
+      const budget=vachiRenderBudget('webgl',stage,quality);
+      const {width:w,height:h}=vachiRenderSize(canvas.clientWidth,canvas.clientHeight,Math.min(devicePixelRatio||1,budget.dprCap),budget.pixelCap);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);

@@ -1,0 +1,19 @@
+# VAHEDCHI phase one: technology and product finish
+
+Owner direction December 13, 2026: defer independent Pages environment troubleshooting (the owner reports a 404); finish phase-one rebrand and integrate through the normal main review path, then evaluate the Pages preview. Broad discretion to adopt useful free technology. No production authorization, paid service, security exception or mandate to inflate dependency count.
+
+## Actual implementation inventory
+- React 19, TypeScript, Vite, Tailwind CSS 4 and Motion are existing stack capabilities, not new dependencies from this batch.
+- WebGL/GLSL original procedural mesh, UV/material textures, lighting, articulated rig/IK, camera presets; independent CPU rasterizer with depth buffer and interpolated lighting. Renderer fallback and restoration, local gaze, orbit and bounded frame scheduling.
+- Pointer Events, IntersectionObserver, ResizeObserver and requestAnimationFrame: local interaction and visibility-aware performance; no analytics or global cursor tracking.
+- Student synthetic exact bounded combination search, constraints and conflict feedback. Professional navigation uses normalized Persian search, actual role-filtered shortcuts and in-memory recent destinations.
+- New in this batch: explicit quality profiles shared by WebGL and Canvas 2D software renderer, changing actual canvas pixel caps, DPR cap and maximum animation frame rate. Balanced retains existing limits; economy reduces WebGL cap 720→280 and fps ceiling 30→18, CPU 360→220 and 12→8. Detail raises GPU cap to 960 but preserves CPU safe cap. The existing measured draw-cost throttle, pause, reduced motion and offscreen behavior remain authoritative. No persistence or hardware fingerprinting. CSS container queries adapt the local controls with a stacked fallback. These are maximum budgets, not benchmarked FPS or battery claims.
+- The staged interactive week inspector is included in this coherent candidate: day-specific VACHI feedback, exact times, conflict and keyboard focus return.
+
+## Phase-one exit criteria
+1. The integrated brand identity and student discovery flow render with no dead ends, real synthetic data, honest guidance, responsive RTL, light/dark, keyboard and reduced motion.
+2. VACHI's actual GPU and CPU rendering, explicit controls and fallback work in the existing Chromium/Firefox/WebKit gates. Management remains calm and task-oriented.
+3. All exact candidate gates pass; resolve review and integration conflicts, retain main protection and inspect actual mobile and desktop screenshots. Keep feature flags until reviewed; merging source is not equivalent to activating production branding.
+4. After main integration, update the normal manual Pages build to explicitly opt in to the verified brand preview; owner may dispatch the main Pages workflow. The separate preview branch remains unmerged; previous Pages build succeeded but publish failed. Do not remove environment protection or touch production server.
+
+Graphify d6e34d3fdde79d3d81d838c43605e8f4bc86c3e4 (2789 nodes, 7553 edges), stale vs main a96d28fa5028c4af9f1d9fd4783f8000f95654ba: Landing impact inspected. Exact staged 9fba0059c43ef9b9aa8c757cb15d5e92c9cd580d and renderers, UI, tests and CSS read. No graph-based verification of branch-only modules. Unit and browser tests cover actual quality bounds and reset, including forced software; exact-head results and owner visual acceptance pending. Rollback by reverting the atomic phase-one milestone. No new dependencies.

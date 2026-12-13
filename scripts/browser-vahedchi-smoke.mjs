@@ -232,6 +232,24 @@ try{
   await character.getByRole('button',{name:'نمای کامل',exact:true}).click();
   assert(fullView.equals(await canvas.screenshot({animations:'disabled'})),'Full view must restore the same paused frame.');
   record('three real camera views and deterministic paused reset');
+  const studioQuality=character.getByRole('group',{name:'کیفیت نمایش سه‌بعدی'});
+  const model=character.locator('.pasho-model');
+  const activeCanvas=character.locator('canvas:visible').first();
+  const qualitySize=()=>activeCanvas.evaluate(el=>Math.max(el.width,el.height));
+  const baselineQualitySize=await qualitySize();
+  await studioQuality.getByRole('button',{name:'سبک',exact:true}).click();
+  assert.equal(await model.getAttribute('data-quality'),'economy');
+  const renderMode=await model.getAttribute('data-renderer');
+  assert(await qualitySize()<=(renderMode==='software'?220:280));
+  assert(await qualitySize()<=baselineQualitySize);
+  await studioQuality.getByRole('button',{name:'جزئیات بیشتر',exact:true}).click();
+  assert.equal(await model.getAttribute('data-quality'),'detail');
+  assert(await qualitySize()<= (renderMode==='software'?360:960));
+  assert(await qualitySize()>=Math.min(baselineQualitySize,renderMode==='software'?360:960));
+  await studioQuality.getByRole('button',{name:'متعادل',exact:true}).click();
+  assert.equal(await qualitySize(),baselineQualitySize);
+  await fit(page,'responsive render quality controls');
+  record('real canvas quality budgets switch and restore without recreating the studio');
   await character.getByRole('button',{name:'پنهان کردن شخصیت',exact:true}).click();
   assert.equal(await character.locator('canvas').count(),0);
   await character.getByRole('button',{name:'نمایش شخصیت',exact:true}).click();
@@ -277,6 +295,12 @@ try{
     assert(fullCpu.equals(await cpuCanvas.screenshot({animations:'disabled'})),'CPU reset must restore the same paused frame.');
     record('forced WebGL unavailability uses actual CPU renderer');
     record('software depth frame has bounded dimensions, tonal detail and responsive orbit');
+    const cpuQuality=cpu.getByRole('group',{name:'کیفیت نمایش سه‌بعدی'});
+    await cpuQuality.getByRole('button',{name:'سبک',exact:true}).click();
+    assert(await cpuCanvas.evaluate(el=>Math.max(el.width,el.height))<=220);
+    await cpuQuality.getByRole('button',{name:'متعادل',exact:true}).click();
+    assert.equal(await cpuCanvas.evaluate(el=>Math.max(el.width,el.height)),Math.max(stats.width,stats.height));
+    record('forced software renderer honors the same explicit economy control');
   }
   await page.goto(origin+'/#/demo/student',{waitUntil:'domcontentloaded'});
   const student=page.locator('.vc-cockpit[data-workspace="student"]');

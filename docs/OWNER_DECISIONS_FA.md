@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-PHASE-ONE-20261213: Complete the rebrand before preview troubleshooting
+
+Owner reports the separate Pages settings link returns 404 and requests deferring independent preview troubleshooting until phase one is integrated into main through the normal review path. Broad discretion to add useful technologies without unnecessary complexity or paid dependencies; prioritize quality. Keep security, exact-head gates, permissions and separate production authorization. See [technology inventory and phase-one exit criteria](VAHEDCHI_PHASE_ONE_TECHNOLOGY.md), PR #506. No release or live activation claimed.
+
 ## OWN-VAHEDCHI-AUDIENCE-DESIGN-20261213: Student engagement and professional operations
 
 Owner explicitly requests mouse-dependent animation for student experiences and rejects childish design for department heads, representatives, educational administration and academic specialists. Professional workspaces prioritize clean design, direct access to tasks and usability. This is binding design direction, not permission to invent roles or change authorization. Implemented in PR #506's isolated brand preview: scoped student pointer lighting and icon parallax; admin demo no longer mounts VACHI or a mascot rail; compact flat professional cockpit. See [audience design contract](VAHEDCHI_AUDIENCE_DESIGN.md). Pending exact-head CI and visual acceptance; separate role interfaces not claimed implemented.
