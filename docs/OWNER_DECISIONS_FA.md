@@ -1,3 +1,5 @@
+> **Legacy Persian-language historical ledger.** Current binding owner decisions are indexed in [OWNER_DECISIONS.md](OWNER_DECISIONS.md). Do not add new Persian prose here; new GitHub decision records must be written in English under [the publication policy](GITHUB_PUBLICATION_LANGUAGE.md).
+
 # دفتر دائمی درخواست‌ها و تصمیمات مالک درس‌چین
 
 ## OWN-DESIGN-AUTONOMY-20261212 — Full visual and frontend design autonomy

@@ -103,6 +103,8 @@ Existing URLs are preserved. The following catalog groups the current main docum
 
 ## Project governance and historical records
 
+- [Current owner decisions](../OWNER_DECISIONS.md) — canonical English index of binding owner instructions; the Persian ledger remains a historical archive.
+
 - [Root-file audit](ROOT_FILE_AUDIT.md) — root entrypoint inventory, generated archive handling and the root allowlist.
 
 - [ARCHITECTURE](../ARCHITECTURE.md)

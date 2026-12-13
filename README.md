@@ -2,7 +2,7 @@
 
 **Persian-first academic planning for students and education teams.**
 
-[Documentation](docs/START_HERE.md) · [Roadmap & active work](docs/maintenance/WORK_REGISTER.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Documentation](docs/START_HERE.md) · [Owner decisions](docs/OWNER_DECISIONS.md) · [Roadmap & active work](docs/maintenance/WORK_REGISTER.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 > **Development status:** VAHEDCHI is the approved identity of the ongoing DarsChin redesign. The existing repository, MIT license and deployed product remain unchanged until their respective approvals and verification. [Commercial redesign #506](https://github.com/mohammadrezamie/DarsChin/pull/506) is not a released design.
 

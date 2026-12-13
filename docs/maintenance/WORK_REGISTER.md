@@ -1,6 +1,6 @@
 # Active work register — December 13, 2026
 
-**Live snapshot:** 25 open pull requests and 39 open issues at the time of this update. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
+**Live snapshot:** 23 open pull requests and 39 open issues at the time of this update. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
 
 ## Active integration candidates
 

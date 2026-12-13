@@ -13,6 +13,7 @@ const maintained = [
   'docs/maintenance/WORK_REGISTER.md',
   'docs/maintenance/ROOT_FILE_AUDIT.md',
   'docs/INDEX.md',
+  'docs/OWNER_DECISIONS.md',
   'extension/README.md',
   'SECURITY.md',
   'docs/SECURITY_INCIDENT_RUNBOOK_20261101_FA.md',

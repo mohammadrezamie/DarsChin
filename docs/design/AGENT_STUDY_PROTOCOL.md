@@ -4,7 +4,7 @@ Read before doing any work, not after implementation. This policy applies to hum
 
 ## Required for every contribution
 
-1. Read AGENTS.md, the [design autonomy charter](../DESIGN_AUTONOMY_20261212.md), the current owner decision ledger, SECURITY.md, the permanent security policy, repository map, active work register, and the approved identity.
+1. Read AGENTS.md, the [design autonomy charter](../DESIGN_AUTONOMY_20261212.md), the [current owner decision ledger](../OWNER_DECISIONS.md), SECURITY.md, the permanent security policy, repository map, active work register, and the approved identity.
 2. Read this protocol, the [skill toolkit](AGENT_SKILLS_TOOLKIT.md), the [learning-source register](LEARNING_SOURCES.md), and relevant sections of the [web product design handbook](WEB_PRODUCT_DESIGN_HANDBOOK.md).
 3. Use Graphify before editing. Compare its indexed SHA to current main, inspect relevant files, dependencies, impact, and linked tests. Confirm graph results against exact source.
 4. Select and read the mandatory local skills below. For every PR, list exact skill paths, concrete lessons applied, Graphify evidence, and exact-head test evidence. Do not claim a skill was used merely because it exists.
