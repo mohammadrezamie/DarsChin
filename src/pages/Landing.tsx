@@ -1,3 +1,5 @@
+import {landingChapters} from '../brand/landing-chapters';
+import {useLandingChapters} from '../brand/use-landing-chapters';
 import { scrollPreviewSection } from '../brand/preview-section-navigation';
 import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import { VahedchiLockup } from '../brand/VahedchiMark';
@@ -22,6 +24,11 @@ const Landing: React.FC = () => {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLElement>(null);
+  const mainRef=useRef<HTMLElement>(null);
+  const headerRef=useRef<HTMLElement>(null);
+  const readingRef=useRef<HTMLSpanElement>(null);
+  const activeChapter=useLandingChapters(vahedchiLandingPreview,mainRef,headerRef,readingRef);
+  const chapterLabel=landingChapters.find(chapter=>chapter.id===activeChapter)?.label;
   const closeMenu = () => setMenuOpen(false);
   useEffect(() => {
     if (!menuOpen) return;
@@ -54,7 +61,7 @@ const Landing: React.FC = () => {
 
   return (
     <div dir="rtl" className={"darschin-page dc-landing min-h-screen bg-slate-50 font-[Vazirmatn] text-slate-900 dark:bg-slate-950 dark:text-slate-100"+(vahedchiLandingPreview?" vc-landing":"")}>
-      <header className="dc-landing-header fixed inset-x-0 top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/85">
+      <header ref={headerRef} data-active-chapter={vahedchiLandingPreview?activeChapter:undefined} className="dc-landing-header fixed inset-x-0 top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/85">
         <div className="mx-auto flex h-[4.25rem] max-w-7xl min-w-0 items-center justify-between gap-1.5 px-2.5 min-[380px]:px-3 sm:gap-2 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -75,12 +82,13 @@ const Landing: React.FC = () => {
           </div>
 
           <nav aria-label="ناوبری صفحه" className="hidden items-center gap-1 xl:flex">
+            {vahedchiLandingPreview&&<a href="#vc-studio" aria-current={activeChapter==='vc-studio'?'location':undefined} onClick={scrollPreviewSection} className="rounded-lg px-2 py-2 text-sm font-semibold">آزمایشگاه</a>}
             <Link to="/help" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">راهنمای استفاده</Link>
-            <a href="#eligibility" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">قوانین آموزشی</a>
-            <a href="#recommendations" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">پیشنهاد درس</a>
-            <a href="#schedule" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">برنامه هفتگی</a>
-            <a href="#data-flow" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">ورود داده</a>
-            <a href="#workspaces" onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">امکانات سامانه</a>
+            <a href="#eligibility" aria-current={vahedchiLandingPreview&&activeChapter==='eligibility'?'location':undefined} onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">قوانین آموزشی</a>
+            <a href="#recommendations" aria-current={vahedchiLandingPreview&&activeChapter==='recommendations'?'location':undefined} onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">پیشنهاد درس</a>
+            <a href="#schedule" aria-current={vahedchiLandingPreview&&activeChapter==='schedule'?'location':undefined} onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">برنامه هفتگی</a>
+            <a href="#data-flow" aria-current={vahedchiLandingPreview&&activeChapter==='data-flow'?'location':undefined} onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">ورود داده</a>
+            <a href="#workspaces" aria-current={vahedchiLandingPreview&&activeChapter==='workspaces'?'location':undefined} onClick={scrollPreviewSection} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-teal-300">امکانات سامانه</a>
           </nav>
 
           <div className="flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-2">
@@ -92,6 +100,7 @@ const Landing: React.FC = () => {
             </Link>
           </div>
         </div>
+        {vahedchiLandingPreview&&<div className="vc-reading-track" aria-hidden="true"><span ref={readingRef} data-read-fraction="0"/></div>}
       </header>
       {menuOpen && (
         <div className="fixed inset-0 z-[80] xl:hidden" dir="rtl">
@@ -113,15 +122,16 @@ const Landing: React.FC = () => {
               </button>
             </div>
             <div className="space-y-1 text-sm font-bold">
-              {[
+              {vahedchiLandingPreview&&<p className="vc-drawer-chapter">بخش فعلی: <strong>{chapterLabel}</strong></p>}
+              {(vahedchiLandingPreview?landingChapters.map(chapter=>({href:'#'+chapter.id,label:chapter.label})) : [
                 { href: '#eligibility', label: 'قوانین آموزشی' },
                 { href: '#recommendations', label: 'پیشنهاد درس' },
                 { href: '#schedule', label: 'برنامه هفتگی' },
                 { href: '#data-flow', label: 'ورود داده' },
                 { href: '#workspaces', label: 'امکانات سامانه' },
                 { href: '#demand-showcase', label: 'ابزار نیازسنجی' },
-              ].map(item => (
-                <a key={item.href} href={item.href} onClick={event=>{scrollPreviewSection(event);closeMenu();}}
+              ]).map(item => (
+                <a key={item.href} href={item.href} aria-current={vahedchiLandingPreview&&item.href==='#'+activeChapter?'location':undefined} onClick={event=>{scrollPreviewSection(event);closeMenu();}}
                   className="flex min-h-12 items-center rounded-xl px-4 text-slate-800 hover:bg-teal-50 dark:text-slate-100 dark:hover:bg-slate-800">
                   {item.label}
                 </a>
@@ -140,7 +150,7 @@ const Landing: React.FC = () => {
         </div>
       )}
 
-      <main className={vahedchiLandingPreview?'vc-main':undefined}>
+      <main ref={mainRef} className={vahedchiLandingPreview?'vc-main':undefined}>
         {vahedchiLandingPreview&&<VahedchiWelcome/>}
         {!vahedchiLandingPreview&&<HeroSection brandPreview={vahedchiLandingPreview} />}
         {publicDemoEnabled && !vahedchiLandingPreview && <section aria-label="انتخاب دسترسی دمو" className="darschin-demo-entry relative mx-auto -mt-3 mb-10 max-w-7xl px-3 sm:px-6 lg:px-8">
@@ -165,7 +175,7 @@ const Landing: React.FC = () => {
         <SyncSection />
         <DemandShowcaseSection />
 
-        <section className="dc-final-cta relative overflow-hidden bg-slate-950 px-4 py-20 text-center text-white sm:px-6 sm:py-28 lg:px-8">
+        <section id={vahedchiLandingPreview?'vc-next':undefined} className="dc-final-cta relative overflow-hidden bg-slate-950 px-4 py-20 text-center text-white sm:px-6 sm:py-28 lg:px-8">
           <div className="relative mx-auto max-w-4xl">
             <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-teal-200">قدم بعدی، برنامه‌ریزی دقیق‌تر</span>
             <h2 className="mb-6 text-3xl font-black leading-tight sm:text-4xl md:text-5xl">مسیر تحصیلی‌ات را یک‌جا ببین</h2>

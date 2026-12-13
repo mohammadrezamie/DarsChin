@@ -112,6 +112,19 @@ try{
   assert.equal(new URL(page.url()).hash,'#/');
   assert.equal(await studio.evaluate(el=>document.activeElement===el),true);
   record('section link retains hash route and keyboard focus');
+  const chapterHeader=page.locator('.dc-landing-header');
+  await page.waitForFunction(()=>document.querySelector('.dc-landing-header')?.getAttribute('data-active-chapter')==='vc-studio');
+  assert(Number(await chapterHeader.locator('[data-read-fraction]').getAttribute('data-read-fraction'))>0);
+  if(mobile){
+    await chapterHeader.getByRole('button',{name:'بازکردن منوی اصلی'}).click();
+    const drawer=page.getByRole('dialog',{name:'منوی اصلی صفحه'});
+    assert.equal(await drawer.getByRole('link',{name:'آزمایشگاه ترم',exact:true}).getAttribute('aria-current'),'location');
+    await drawer.getByRole('button',{name:'بستن منوی اصلی'}).click();
+  }else{
+    assert.equal(await chapterHeader.getByRole('link',{name:'آزمایشگاه',exact:true}).getAttribute('aria-current'),'location');
+  }
+  assert.equal(new URL(page.url()).hash,'#/');
+  record('reading location follows real section and remains independent of hash routing');
   await studio.locator('[data-demo-course="circuits"]').click();
   assert.equal(await studio.locator('.vc-quick-status').getAttribute('data-conflict'),'true');
   assert.equal(await studio.locator('.vc-studio-vachi').getAttribute('data-reaction'),'conflict');

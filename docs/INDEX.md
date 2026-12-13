@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Landing reading orientation:** [chapter navigation and local progress](VAHEDCHI_LANDING_ORIENTATION.md).
+
 **Student navigation continuity:** [current section, focus and native motion](VAHEDCHI_STUDENT_NAVIGATION_FINISH.md).
 
 **Phase-one rebrand:** [technology inventory, quality profiles and exit criteria](VAHEDCHI_PHASE_ONE_TECHNOLOGY.md).

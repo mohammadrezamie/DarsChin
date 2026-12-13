@@ -19,3 +19,5 @@ Owner direction December 13, 2026: defer independent Pages environment troublesh
 Graphify d6e34d3fdde79d3d81d838c43605e8f4bc86c3e4 (2789 nodes, 7553 edges), stale vs main a96d28fa5028c4af9f1d9fd4783f8000f95654ba: Landing impact inspected. Exact staged 9fba0059c43ef9b9aa8c757cb15d5e92c9cd580d and renderers, UI, tests and CSS read. No graph-based verification of branch-only modules. Unit and browser tests cover actual quality bounds and reset, including forced software; exact-head results and owner visual acceptance pending. Rollback by reverting the atomic phase-one milestone. No new dependencies.
 
 Verification: cc536b7d0400bd73cb86940b93e5faeef039ca55 passed all four gates (49048799749, 49048799751, 49048799742, 49048799753). Follow-up: [student navigation continuity and native Web Animations API](VAHEDCHI_STUDENT_NAVIGATION_FINISH.md). Exact-head follow-up verification pending.
+
+Follow-up [landing reading orientation](VAHEDCHI_LANDING_ORIENTATION.md): frame-coalesced local scroll geometry, current chapter in existing header/drawer, and direct studio access. Pending exact-head verification.

@@ -41,7 +41,7 @@ export function VahedchiWelcome(){
   const mood:PashoMood=active.mood;
   const reactToPlan=(next:DemoPlanReaction)=>{setReviewDay(null);setReaction(next);setRevision(n=>n+1);};
   const reviewWeekDay=(day:DemoDay|null)=>{setReviewDay(day);setRevision(n=>n+1);};
-  return <section className="vc-welcome" aria-labelledby="vc-heading" dir="rtl">
+  return <section id="vc-intro" className="vc-welcome" aria-labelledby="vc-heading" dir="rtl">
     <div className="vc-orbit-art" aria-hidden="true"/>
     <div className="vc-hero-grid" data-student-motion="ambient" {...studentPointerHandlers}>
       <div className="vc-copy">
