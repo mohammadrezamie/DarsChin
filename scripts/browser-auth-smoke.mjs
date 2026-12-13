@@ -143,6 +143,50 @@ try{
   await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
   assert.equal(await tokenPresent(),true);
   pass('Authenticated workspace survives reload');
+  stage='persistent cookie and browser reopen';
+  const refreshCookie=(await context.cookies()).find(c=>c.name==='vahedchi_refresh');
+  assert(refreshCookie&&refreshCookie.httpOnly&&refreshCookie.secure&&refreshCookie.sameSite==='Strict');
+  assert(refreshCookie.expires>Date.now()/1000+86400);
+  assert((await fixture()).refreshSessions.some(s=>s.expiresAt>Date.now()));
+  // Restore only the disposable browser context in memory. Never save its
+  // storage state, cookies or token values as a QA artifact.
+  const browserState=await context.storageState();
+  await context.close();
+  context=await browser.newContext({storageState:browserState,viewport:mobile?{width:390,height:844}:{width:1440,height:900},
+    deviceScaleFactor:1,hasTouch:mobile,locale:'fa-IR',serviceWorkers:'block',reducedMotion:'reduce'});
+  await context.route('**/*',route=>{
+    if(new URL(route.request().url()).origin!==origin){report.blockedExternalRequestCount++;return route.abort();}
+    return route.continue();
+  });
+  page=await context.newPage();page.setDefaultTimeout(20000);
+  page.on('pageerror',()=>{report.pageErrorCount++;});
+  await page.goto(origin+'/admin');
+  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  assert.equal(await tokenPresent(),true);
+  pass('Reopened browser context retains verified session and secure persistent cookie');
+  stage='transient identity probe failure';
+  await page.route('**/api/auth/me',route=>route.abort());
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByText('ارتباط برای بررسی نشست برقرار نشد.',{exact:false}).waitFor({state:'visible'});
+  assert.equal(await tokenPresent(),true);
+  assert.equal(await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).count(),0);
+  await page.unroute('**/api/auth/me');
+  const reconnected=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/me'&&r.status()===200);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await reconnected;
+  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  pass('Transient session-check failure retains browser session and recovers on reconnect');
+  stage='expired-access recovery through real refresh endpoint';
+  // Simulate only the access-token rejection, not the refresh response.
+  // Actual expiry/revocation are separately verified by HTTP tests.
+  const beforeRenew=(await fixture()).refreshSessions.map(s=>s.digest);
+  await page.route('**/api/auth/me',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({success:false,error:'Synthetic expired access'})}),{times:1});
+  const renewed=postResponse('/api/auth/refresh');
+  await page.reload({waitUntil:'domcontentloaded'});
+  assert.equal((await renewed).status(),200);
+  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  assert((await fixture()).refreshSessions.some(s=>!beforeRenew.includes(s.digest)));
+  pass('Rejected access check renews the session through the real rotating refresh endpoint');
   stage='draft chart rule respects common and track assignments';
   const adminToken=await page.evaluate(()=>localStorage.getItem('darschyn_auth_token'));
   const api=async(endpoint,body)=>{
@@ -233,7 +277,11 @@ try{
   await page.getByRole('region',{name:'قوانین درس',exact:true})
     .getByText('فقط گرایش: '+trackB.name,{exact:true}).waitFor();
   pass('Chart rules persist common and track identities without offering unrelated courses');
-  stage='logout';
+  stage='second tab and logout';
+  const secondTab=await context.newPage();
+  secondTab.on('pageerror',()=>{report.pageErrorCount++;});
+  await secondTab.goto(origin+'/admin');
+  await secondTab.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
   const previousToken=await page.evaluate(()=>localStorage.getItem('darschyn_auth_token'));
   if(!previousToken)throw Error('Missing test session');
   const logoutResponse=postResponse('/api/auth/logout');
@@ -247,6 +295,10 @@ try{
   const revoked=await fetch(origin+'/api/auth/me',{headers:{Authorization:'Bearer '+previousToken},signal:AbortSignal.timeout(3000)});
   assert.equal(revoked.status,401);
   pass('Logout revokes the previous server-side token');
+  await secondTab.waitForURL(origin+'/login');
+  assert.equal(await secondTab.evaluate(()=>!!localStorage.getItem('darschyn_auth_token')),false);
+  await secondTab.close();
+  pass('Explicit logout also closes the protected workspace in another tab');
   await page.goto(origin+'/admin');
   await page.waitForURL(origin+'/login');
   pass('Logout clears browser session and protects direct admin navigation');

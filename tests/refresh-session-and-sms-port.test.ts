@@ -32,9 +32,17 @@ describe('persistent revocable sessions and approved SMS',()=>{
     expect(String(login.headers['set-cookie'][0])).toContain('SameSite=Strict');
     expect(db.data.refreshSessions).toHaveLength(1);
     expect(JSON.stringify(db.data.refreshSessions)).not.toContain(first.split('=')[1]);
+    vi.mocked(db.save).mockImplementationOnce(()=>{throw Error('synthetic refresh storage failure')});
+    const unavailable=await request(app).post('/api/auth/refresh').set('Cookie',first);
+    expect(unavailable.status).toBe(503);expect(unavailable.headers['set-cookie']).toBeUndefined();
+    expect(db.data.refreshSessions).toHaveLength(1);
     const renewed=await request(app).post('/api/auth/refresh').set('Cookie',first);
     expect(renewed.status).toBe(200);const second=cookie(renewed);expect(second).not.toBe(first);
     expect((await request(app).post('/api/auth/refresh').set('Cookie',first)).status).toBe(401);
+    const current=db.data.refreshSessions![0];const previousExpiry=current.expiresAt;
+    current.expiresAt=Date.now()-1;
+    expect((await request(app).post('/api/auth/refresh').set('Cookie',second)).status).toBe(401);
+    current.expiresAt=previousExpiry;
     expect((await request(app).post('/api/auth/logout').set('Authorization','Bearer '+renewed.body.data.token).set('Cookie',second)).status).toBe(200);
     expect((await request(app).post('/api/auth/refresh').set('Cookie',second)).status).toBe(401);
    }finally{db.data=original;}

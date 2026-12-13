@@ -85,12 +85,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [logoutWarning,setLogoutWarning]=useState('');
   const authEpoch=useRef(createRequestEpoch());
   const logoutPending=useRef(false);
+  const reconnectNeeded=useRef(false);
+  const backgroundProbe=useRef(false);
 
   const fetchCurrentUser = async ():Promise<void> => {
     if(logoutPending.current)return;
     const epoch=authEpoch.current.begin();
     const token=getStoredToken();
-    if(!token){setUser(null);setIsLoading(false);return;}
+    if(!token){reconnectNeeded.current=false;setUser(null);setIsLoading(false);return;}
+    reconnectNeeded.current=false;
     setIsLoading(true);
     let res = await (isHostedAdminDemoEntry()
       ? refreshHostedAdminDemoSession<User & { token?: string }>()
@@ -120,6 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } else {
       setUser(null);
       if(res.code==='AUTH_SESSION_REJECTED')setStoredToken(null);
+      else reconnectNeeded.current=true;
     }
     setIsLoading(false);
   };
@@ -144,14 +148,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(()=>{
     const check=()=>{
-      if(document.visibilityState!=='visible'||logoutPending.current)return;
+      if(document.visibilityState!=='visible'||logoutPending.current||backgroundProbe.current)return;
+      if(window.location.pathname==='/demo'||window.location.pathname.startsWith('/demo/')||import.meta.env.VITE_STATIC_PREVIEW==='true')return;
       const token=getStoredToken();if(!token)return;
       const claims=decodeJwt(token);
-      if(typeof claims?.exp==='number'&&claims.exp*1000-Date.now()<86400000)void fetchCurrentUser();
+      if(reconnectNeeded.current||(typeof claims?.exp==='number'&&claims.exp*1000-Date.now()<86400000)){
+        backgroundProbe.current=true;
+        void fetchCurrentUser().finally(()=>{backgroundProbe.current=false;});
+      }
     };
-    const onStorage=(event:StorageEvent)=>{if(event.key===TOKEN_STORAGE_KEY&&!event.newValue){authEpoch.current.invalidate();setUser(null);setIsLoading(false);}};
-    const timer=window.setInterval(check,30*60*1000);document.addEventListener('visibilitychange',check);window.addEventListener('storage',onStorage);
-    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('storage',onStorage);};
+    const onStorage=(event:StorageEvent)=>{
+      if(event.key!==TOKEN_STORAGE_KEY)return;
+      if(!event.newValue){reconnectNeeded.current=false;authEpoch.current.invalidate();setUser(null);setIsLoading(false);return;}
+      // Another tab may switch accounts. Never continue displaying the old
+      // account's workspace while using a different browser bearer identity.
+      const previous=event.oldValue?decodeJwt(event.oldValue):null,next=decodeJwt(event.newValue);
+      if(previous?.id!==next?.id){
+        setUser(null);setIsLoading(true);
+        void fetchCurrentUser();
+      }
+    };
+    const timer=window.setInterval(check,30*60*1000);
+    document.addEventListener('visibilitychange',check);
+    window.addEventListener('online',check);
+    window.addEventListener('storage',onStorage);
+    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('online',check);window.removeEventListener('storage',onStorage);};
   },[]);
 
   const login = async (mobile: string, password: string, captchaToken?: string) => {
@@ -165,6 +186,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(false);
     if (res.success && res.data) {
       setLogoutWarning('');
+      reconnectNeeded.current=false;
       setStoredToken(res.data.token);
       setUser(res.data.user);
       return { success: true, user: res.data.user };
@@ -249,6 +271,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Local logout must still complete offline. Do not claim server
       // revocation unless the authenticated endpoint acknowledged it.
       authEpoch.current.invalidate();
+      reconnectNeeded.current=false;
       setStoredToken(null);
       setUser(null);
       setLogoutWarning(revoked?'':'خروج از این مرورگر انجام شد؛ ابطال نشست‌های قبلی روی سرور تأیید نشد. در اولین فرصت با اتصال امن دوباره وارد و خارج شوید.');
