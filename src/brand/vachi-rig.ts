@@ -53,9 +53,11 @@ export function enforceVachiArmRig(parts:Part[],portrait=false):Part[]{
     const solved=portrait?solveTwoBone(root,hand.center,VACHI_PORTRAIT_ARM_LENGTHS.upper,VACHI_PORTRAIT_ARM_LENGTHS.lower,[side*.6,-.9,1.5],[side,0,0]):solveVachiArm(root,hand.center,side);
     const orient=segmentPose(solved.elbow,solved.hand);
     const shift=sub(solved.hand,hand.center);
-    map.set(upper.name,replaceSegment(upper,root,solved.elbow,portrait?.16:.145));
-    map.set(elbow.name,{...elbow,center:solved.elbow});
-    map.set(lower.name,replaceSegment(lower,solved.elbow,solved.hand,portrait?.15:.125));
+    const sleeve=replaceSegment(upper,root,solved.elbow,portrait?.16:.145);
+    const forearm=replaceSegment(lower,solved.elbow,solved.hand,portrait?.15:.125);
+    map.set(upper.name,portrait?{...sleeve,mesh:'fabric-limb'}:sleeve);
+    map.set(elbow.name,{...elbow,center:solved.elbow,scale:portrait?[.125,.125,.125]:elbow.scale});
+    map.set(lower.name,portrait?{...forearm,mesh:'fabric-limb'}:forearm);
     map.set(wrist.name,{...wrist,center:midpoint(solved.elbow,solved.hand,.87),roll:orient.roll,pitch:orient.pitch});
     map.set(hand.name,{...hand,center:solved.hand,roll:orient.roll,pitch:orient.pitch});
     if(side===1){
@@ -83,9 +85,16 @@ export function enforceVachiLegRig(parts:Part[],portrait=false):Part[]{
     const solved=portrait?solveTwoBone(hip,goal,VACHI_PORTRAIT_LEG_LENGTHS.upper,VACHI_PORTRAIT_LEG_LENGTHS.lower,[side*.16,0,1],[0,-1,0]):null;
     const p=solved?{hip:solved.root,knee:solved.elbow,ankle:solved.hand}:solveVachiLeg(hip,goal,side);
     const shift=sub(p.ankle,goal);
-    map.set(thigh.name,replaceSegment(thigh,hip,p.knee,portrait?.167:.152));
-    map.set(knee.name,{...knee,center:p.knee});
-    map.set(shin.name,replaceSegment(shin,p.knee,p.ankle,portrait?.146:.132));
+    const upper=replaceSegment(thigh,hip,p.knee,portrait?.167:.152);
+    const lower=replaceSegment(shin,p.knee,p.ankle,portrait?.146:.132);
+    map.set(thigh.name,portrait?{...upper,mesh:'fabric-limb'}:upper);
+    // Keep the solved joint as a compact connector, not an exposed ball.
+    map.set(knee.name,{...knee,center:p.knee,scale:portrait?[.106,.108,.106]:knee.scale});
+    map.set(shin.name,portrait?{...lower,mesh:'fabric-limb'}:lower);
+    if(portrait){
+      const waist=map.get('leg-waist');
+      if(waist)map.set(waist.name,{...waist,center:[0,hip[1]+.025,0]});
+    }
     const pocket=map.get('cargo-pocket'+side);
     if(pocket){
       const location=midpoint(hip,p.knee,.45),orient=segmentPose(hip,p.knee);

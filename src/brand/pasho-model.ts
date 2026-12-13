@@ -75,18 +75,19 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     add('knee'+s,knee,[.145,.145,.145],forest);
     limb('shin'+s,knee,ankle,.132,forest);
     add('cargo-pocket'+s,[s*.31,-.85+lift*.12,knee[2]*.5+.09],[.10,.12,.065],forest,0,'box');
-    add('shoe'+s,[s*0.24,footY,footZ],[0.20,0.11,0.27],ivory,0,'box');
+    add('shoe'+s,[s*0.24,footY,footZ],[0.20,0.11,0.27],ivory,0,portrait?'sneaker':'box');
     add('shoe-sole'+s,[s*.24,footY-.09,footZ],[.21,.03,.28],forest,0,'box');
-    add('shoe-panel'+s,[s*0.24,footY+0.07,footZ],[0.18,0.10,0.22],lime);
+    add('shoe-panel'+s,[s*0.24,footY+0.07,footZ],portrait?[.165,.085,.205]:[0.18,0.10,0.22],lime,0,portrait?'sneaker':'sphere');
     add('shoe-lace'+s,[s*0.24,footY+0.15,footZ+0.08],[0.12,0.022,0.065],ivory);
     add('ankle-cuff'+s,ankle,[.127,.035,.126],forest,0,'disc');
     if(activity==='signature'){
-      add('shoe-toecap'+s,[s*.24,footY+.018,footZ+.185],[.185,.071,.105],ivory,0,'box');
+      add('shoe-toecap'+s,[s*.24,footY+.018,footZ+.185],[.185,.058,.105],ivory,0,'sneaker');
       add('shoe-accent'+s,[s*.24,footY+.055,footZ-.18],[.177,.066,.059],orange,0,'box');
     }
     for(let i=0;i<3;i++)add('shoe-stitch'+s+'-'+i,[s*.24,footY+.112,footZ+.02+i*.045],[.10,.012,.013],ivory,0,'box');
   }
   add('hoodie',[0,-0.30,0],portrait?[.46,.44,.34]:[0.51,0.54,0.37],lime);
+  if(portrait)add('leg-waist',[0,-.685,.015],[.345,.145,.225],forest,0,'box');
   add('hood',[0,0.09,-0.14],[0.51,0.28,0.34],lime);
   add('hoodie-badge',[0,-0.28,0.365],[0.11,0.10,0.03],ivory,0,'box');
   add('hoodie-badge-top',[0,-0.225,.395],[.082,.022,.012],forest,0,'box');
@@ -165,8 +166,8 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze)
     add('cheek'+s,[s*.235,.405,.345],[.30,.202,.176],cream,s*.15,'cheek');
     add('cheek-tuft'+s,[s*.465,.405,.255],[.105,.157,.090],cream,-s*.75,'tuft');
     const eyeOpen=activity==='signature'&&s===1?Math.min(blink,vachiSignatureWink(t,reduced)):blink;
-    add('eye-white'+s,[s*.226,.665,.461],[.137,.172*eyeOpen,.083],ivory);
-    add('eye-iris'+s,[s*.226+gx*.022,.665+gy*.018*eyeOpen,.531],[.087,.119*eyeOpen,.038],[.48,.24,.085]);
+    add('eye-white'+s,[s*.226,.665,.461],portrait?[.146,.146*eyeOpen,.073]:[.137,.172*eyeOpen,.083],ivory,0,portrait?'almond-eye':'sphere');
+    add('eye-iris'+s,[s*.226+gx*.022,.665+gy*.018*eyeOpen,.531],[.087,.119*eyeOpen,.038],portrait?[.55,.29,.09]:[.48,.24,.085]);
     add('eye'+s,[s*.226+gx*.022,.665+gy*.018*eyeOpen,.560],[.052,.088*eyeOpen,.025],ink);
     add('brow'+s,[s*.24,.84+secondary.brow*.15+(activity==='signature'&&s===-1?.027:0),.445],[.12,.025,.035],ink,s*(.13+secondary.brow),activity==='signature'?'expression-arc':'sphere');
     add('eye-glint'+s,[s*.226-.022+gx*.022,.665+.04*eyeOpen+gy*.018*eyeOpen,.584],[.021,.024*eyeOpen,.012],ivory);

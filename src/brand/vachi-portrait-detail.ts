@@ -18,7 +18,7 @@ export function withVachiPortraitDetail(parts:Part[]):Part[]{
       const open=iris.scale[1]/.119;
       attach(iris.name,'eye-secondary-glint'+s,[.028,-.035*open,.044],[.011,.012*open,.008],light,'sphere');
     }
-    attach('shoe'+s,'shoe-welt'+s,[0,-.055,0],[.202,.018,.273],light);
+    attach('shoe'+s,'shoe-welt'+s,[0,-.055,0],[.202,.018,.273],light,'sneaker');
     attach('shoe'+s,'shoe-heel-tab'+s,[0,.105,-.18],[.068,.064,.035],amber);
     attach('shoe-panel'+s,'shoe-tongue'+s,[0,.075,.015],[.075,.035,.092],navy);
     attach('shoe-panel'+s,'shoe-stitch-cross'+s,[0,.101,.063],[.09,.009,.012],light);
@@ -33,6 +33,6 @@ export function withVachiPortraitDetail(parts:Part[]):Part[]{
   attach('backpack-pocket','backpack-pocket-flap',[0,.14,-.095],[.25,.04,.026],teal);
   attach('backpack-zip','backpack-zip-pull',[.16,-.036,-.018],[.027,.058,.018],amber);
   attach('pocket','pocket-welt',[0,.085,.047],[.23,.019,.016],teal);
-  for(let i=0;i<3;i++)attach('hoodie','hoodie-hem-seam'+i,[0,-.43-i*.021,.17],[.31-i*.012,.008,.036],teal);
+  for(let i=0;i<3;i++)attach('hoodie','hoodie-hem-seam'+i,[0,-.35-i*.021,.17],[.28-i*.012,.008,.036],teal);
   return [...parts,...extra];
 }

@@ -1,5 +1,5 @@
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','almond-eye','fabric-limb'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
@@ -10,6 +10,27 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'>,theta:number,phi:numb
   if(kind==='box'){
     const p:V=[signedPow(x,.46),signedPow(y,.46),signedPow(z,.46)];
     return {p,n:unit(p.map(c=>signedPow(c,2/.46-1)) as V)};
+  }
+  // Rounded sneaker upper: a soft superellipsoid with the toe lower than
+  // the heel. The inverse-transpose normal preserves the sculpted profile.
+  if(kind==='sneaker'){
+    const e=.65,q:V=[signedPow(x,e),signedPow(y,e),signedPow(z,e)];
+    const n=q.map(c=>signedPow(c,2/e-1)) as V;
+    const fy=.88-.18*q[2],fx=.94-.08*q[2],drop=-.12*q[2];
+    return {p:[q[0]*fx,q[1]*fy+drop,q[2]],n:unit([n[0]/fx,n[1]/fy,n[2]+.08*q[0]*n[0]/fx+(.18*q[1]+.12)*n[1]/fy])};
+  }
+  // Eye silhouette pinches gently at the outer corners. The pupil remains
+  // a separate optical surface; this is a closed mesh, not a flat decal.
+  if(kind==='almond-eye'){
+    const fy=1-.32*x*x;
+    return {p:[x,y*fy,z],n:unit([x+.64*x*y*y/fy,y/fy,z])};
+  }
+  // Broad fabric cross section with a subtle two-lobe drape along the limb.
+  // Endpoints and rig joints remain identical to the existing sphere.
+  if(kind==='fabric-limb'){
+    const f=1.04+.10*y+.055*Math.cos(2*Math.PI*y);
+    const df=.10-.11*Math.PI*Math.sin(2*Math.PI*y);
+    return {p:[x*f,y,z*f],n:unit([x/f,y-(x*x+z*z)*df/f,z/f])};
   }
   // Face-specific closed surfaces: broad forehead, tapered lower head and
   // flattened cheek/muzzle profiles. Normals follow the inverse transpose.
