@@ -1,4 +1,4 @@
-import { buildMesh,pashoPose,meshKinds,type MeshKind } from './pasho-model';
+import { buildMesh,pashoPose,pashoHeroPose,meshKinds,type MeshKind } from './pasho-model';
 import { centeredGaze,type Gaze } from './pasho-life';
 import type { PashoMood } from './pasho-state';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
@@ -17,8 +17,8 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;raster=null;frame=null;}
     raster??=createVachiRaster(w,h);frame??=ctx!.createImageData(w,h);
     raster.clear();
-    const aspect=w/h,cy=Math.cos(yaw),sy=Math.sin(yaw),travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate');
-    for(const p of withVachiStage(pashoPose(mood,time,reduced,gaze),stage)){
+    const aspect=w/h,cy=Math.cos(yaw),sy=Math.sin(yaw),travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
+    for(const p of withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage)){
       const offset=isFixedVachiStagePart(p.name)?0:travel,v=meshes[p.mesh];
       const material=surfaceFor(p.name),roughness=surfaceRoughness[material];
       const transform=(i:number):RasterVertex=>{

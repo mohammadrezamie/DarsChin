@@ -1,5 +1,7 @@
 # DarsChin documentation index
 
+**Owner-reference implementation:** [live hero and VACHI reference composition](VAHEDCHI_OWNER_REFERENCE.md).
+
 **VACHI original material finish:** [procedural fur, cloth and rubber](VACHI_MATERIAL_FINISH.md).
 
 **VACHI grounded lower-body rig:** [leg articulation and contact patches](VACHI_GROUNDED_RIG.md).

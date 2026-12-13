@@ -35,3 +35,5 @@ Next: [character sculpture and arm rig](VACHI_CHARACTER_RIG.md) refines the face
 Next: [grounded lower-body rig](VACHI_GROUNDED_RIG.md) adds fixed leg lengths, coherent ankle/pocket details and contact-aware stage patches.
 
 Next: [original material finish](VACHI_MATERIAL_FINISH.md) adds mipmapped procedural material tiles and differentiated sheen.
+
+Next: [owner-reference implementation](VAHEDCHI_OWNER_REFERENCE.md) adds the folded-arm portrait, neck headphones, fixed book stack and reference-inspired live layout.

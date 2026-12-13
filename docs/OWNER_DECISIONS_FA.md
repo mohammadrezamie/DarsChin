@@ -2,6 +2,10 @@
 
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
+## OWN-VAHEDCHI-REFERENCE-CODE-20261213: Implement the supplied reference, do not generate more concepts
+
+Owner requires the supplied VAHEDCHI mascot/landing illustration as the visual benchmark and explicitly rejects further concept image generation as a substitute for development. Implement actual live UI and original 3D assets, use images only when genuinely needed for the product, and distinguish visual similarity from passing functional tests. See [owner-reference implementation](VAHEDCHI_OWNER_REFERENCE.md), PR #506. Draft implementation; visual acceptance pending.
+
 ## OWN-VAHEDCHI-QUALITY-FIRST-20261213: Rebrand before release acceleration
 
 Owner clarifies that the current task is the rebrand and exceptional site quality, not rushing initial launch or expanding infrastructure work. Supersedes the suggested infrastructure-heavy allocation in the prior discussion, but does not waive security or release gates. Preserve approved brand and VACHI, prioritize visual excellence, usability and free technology. See [signature visual finish](VAHEDCHI_SIGNATURE_FINISH.md).

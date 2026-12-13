@@ -11,6 +11,16 @@ export function withVachiStage(actor:Part[],enabled:boolean):Part[]{
     disc('stage-deck',[0,VACHI_DECK_Y-.035,0],[1.07,.035,.68],[.55,.86,.84]),
     disc('stage-shadow',[0,VACHI_DECK_Y+.006,.12],[.50,.006,.30],[.13,.34,.36]),
   ];
+  // A small fixed stack of books on the deck, in the same camera as the fox.
+  const bookColors:Vec3[]=[[0,.56,.52],[1,.43,.075],[.059,.122,.361]];
+  for(let i=0;i<3;i++){
+    const y=VACHI_DECK_Y+.044+i*.09,x=.76-i*.018,z=-.10;
+    const book=(name:string,center:Vec3,scale:Vec3,color:Vec3):Part=>({name,center,scale,color,mesh:'box',roll:0,pitch:0});
+    scene.push(book('stage-book-cover-bottom'+i,[x,y-.034,z],[.205,.008,.16],bookColors[i]));
+    scene.push(book('stage-book-pages'+i,[x+.008,y,z],[.18,.026,.148],[.95,.93,.87]));
+    scene.push(book('stage-book-spine'+i,[x-.181,y,z],[.024,.033,.16],bookColors[i]));
+    scene.push(book('stage-book-cover-top'+i,[x,y+.034,z],[.205,.008,.16],bookColors[i]));
+  }
   // Contact patches follow the actual solved feet and soften when airborne.
   for(const side of [-1,1]){
     const sole=actor.find(part=>part.name==='shoe-sole'+side);
@@ -24,7 +34,7 @@ export function withVachiStage(actor:Part[],enabled:boolean):Part[]{
 }
 /** The floor stays still during entrance travel; the contact mark follows the actor. */
 export function isFixedVachiStagePart(name:string):boolean{
-  return name==='stage-base'||name==='stage-ring'||name==='stage-deck';
+  return name==='stage-base'||name==='stage-ring'||name==='stage-deck'||name.startsWith('stage-book-');
 }
 export function vachiSceneLayer(name:string):number{
   return isFixedVachiStagePart(name)?0:name.startsWith('stage-shadow')?1:2;

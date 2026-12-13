@@ -1,4 +1,4 @@
-import { buildMesh, pashoPose, meshKinds, type MeshKind } from './pasho-model';
+import { buildMesh, pashoPose,pashoHeroPose, meshKinds, type MeshKind } from './pasho-model';
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, type Gaze } from './pasho-life';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
@@ -92,9 +92,9 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);
-      const travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate');
+      const travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
       let active:MeshKind|undefined,previousTravel:number|undefined,activeTexture:VachiTextureKind|undefined;
-      for(const part of withVachiStage(pashoPose(mood,time,reduced,gaze),stage)){
+      for(const part of withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage)){
         const offset=isFixedVachiStagePart(part.name)?0:travel;
         if(offset!==previousTravel){gl!.uniform1f(uniforms.uTravel,offset);previousTravel=offset;}
         if(active!==part.mesh){

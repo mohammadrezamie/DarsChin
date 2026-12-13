@@ -61,6 +61,12 @@ try{
   assert.match(await page.locator('link[rel="icon"]').getAttribute('href'),/vahedchi-icon\.svg$/);
   assert.equal(await page.locator('link[rel="manifest"]').count(),0);
   assert.equal(await page.locator('.vc-character').count(),1);
+  assert.equal(await page.locator('.vc-feature-rail .vc-feature').count(),4);
+  assert.equal(await page.locator('.vc-hero-week').count(),1);
+  assert(await page.locator('.vc-hero-week-cell[data-occupied=true]').count()>0);
+  const layout=await page.locator('.vc-hero-grid').evaluate(el=>getComputedStyle(el).gridTemplateAreas);
+  assert(layout.includes('copy')&&layout.includes('character')&&layout.includes('features'));
+  record('reference composition uses live hero, four feature routes and synthetic schedule');
   assert.equal(await page.locator('.vc-studio').count(),1);
   assert.equal(await page.locator('.vc-demo-only').count(),0,'The brand studio replaces the duplicate legacy mini-planner.');
   assert.equal(await page.locator('#hero #workspaces').count(),1);

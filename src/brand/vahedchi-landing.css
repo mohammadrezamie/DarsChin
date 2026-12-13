@@ -129,3 +129,32 @@
 @media(max-width:480px){.vc-landing .dc-landing-header .vc-lockup>img{width:2.55rem;height:2.55rem}.vc-landing .dc-landing-header .vc-word strong{font-size:1.12rem}.vc-landing .dc-landing-header .vc-word small{font-size:.40rem}.vc-welcome{padding-inline:.85rem}.vc-copy h1{font-size:clamp(1.9rem,7vw,2.55rem);line-height:1.55}.vc-hero-lockup>img{width:4.7rem;height:4.7rem}.vc-hero-lockup .vc-word strong{font-size:2rem}.vc-character{padding:.75rem;border-radius:24px}.vc-character-model{min-height:250px}.vc-character .pasho-model{width:min(100%,290px)}.vc-feature{min-height:96px}.vc-studio{border-radius:22px}.vc-landing .dc-feature-tile{border-radius:16px}.vc-landing .dc-landing-band h2{line-height:1.65}}
 @media(prefers-reduced-motion:reduce){.vc-landing .vc-feature,.vc-landing .vc-journey-card,.vc-landing .vc-feature span{transform:none!important;transition:none!important}}
 @media(forced-colors:active){.vc-landing .vc-feature span,.vc-landing .vc-journey-icon,.vc-landing .vc-primary,.vc-landing .vc-secondary{border:1px solid ButtonText;box-shadow:none}.vc-scene-light{display:none}}
+
+/* Owner reference composition: live DOM, original meshes, no screenshot background. */
+.vc-welcome{padding-inline:max(1rem,calc((100vw - 1440px)/2));background:radial-gradient(ellipse at 50% 24%,#b4e9f0b0,transparent 37%),radial-gradient(ellipse at 5% 8%,#fff,transparent 30%)}
+.dark .vc-welcome{background:radial-gradient(ellipse at 50% 24%,#15516a55,transparent 40%)}
+.vc-orbit-art:before{inset:2% -22% 55%;border:clamp(12px,2.1vw,36px) solid #d5faff80;box-shadow:0 0 24px #70cfcf55,inset 0 0 18px #fff9;opacity:.7}
+.vc-orbit-art:after{inset:14% -13% 48%;border:2px solid #fff9;box-shadow:0 0 16px #68e0db99;opacity:.65}
+.dark .vc-orbit-art:before,.dark .vc-orbit-art:after{opacity:.13}
+.vc-hero-grid{max-width:1440px;grid-template-areas:"copy character" "features features";align-items:center;gap:clamp(.8rem,2vw,2rem)}
+.vc-copy{grid-area:copy}.vc-character{grid-area:character}.vc-feature-rail{grid-area:features;min-width:0}
+.vc-copy h1{font-size:clamp(1.95rem,3.35vw,3.5rem);line-height:1.55}.vc-copy h1 em:after{background:#00b3a6}
+.vc-landing .vc-primary{color:#fff;background:linear-gradient(145deg,#b34b00,#a23900);border-color:#f6b35a;box-shadow:0 4px 0 #763100,0 8px 26px #ff8a0066}
+.vc-landing .vc-primary svg{background:white;color:#a23900;border-radius:50%;padding:3px;width:28px;height:28px}
+.vc-character{background:radial-gradient(ellipse at 48% 43%,#e8ffffed,#a4e7e35c 55%,#c6def23d 85%);border:1px solid #fff9;box-shadow:0 15px 44px #0f1f5c13,inset 0 1px 3px #fff}
+.dark .vc-character{background:radial-gradient(ellipse at 48% 43%,#235a66,#152e47 55%,#142438);border-color:#34516a;box-shadow:0 15px 44px #0003}
+.vc-character-model{width:min(100%,520px);min-height:0}.vc-character .pasho-model{width:min(100%,520px);aspect-ratio:1/1.1}
+.vc-feature-rail{padding:1rem;border:1px solid #fff9;border-radius:28px;background:linear-gradient(145deg,#ffffffb3,#bfeef077);box-shadow:0 14px 40px #0f1f5c14,inset 0 1px 1px white}
+.dark .vc-feature-rail{background:#142c45;border-color:#34516a;box-shadow:0 14px 40px #0003}
+.vc-feature-rail>p{font-size:.77rem;line-height:1.8;font-weight:800;color:var(--vc-muted);margin:0 0 .65rem}
+.vc-feature-rail .vc-feature{min-height:70px;flex-direction:row;justify-content:flex-start;padding:.6rem;gap:.65rem;text-align:right;border-radius:17px}
+.vc-feature-rail .vc-feature>span{flex:none}.vc-feature-rail .vc-feature strong{flex:1;font-size:.84rem}.vc-feature-arrow{flex:none;color:var(--vc-teal)}
+.vc-hero-week{max-width:340px;margin-top:1.1rem;padding:.75rem;border-radius:20px;border:1px solid var(--vc-border);background:var(--vc-surface);box-shadow:0 9px 24px #0f1f5c12}
+.vc-hero-week-title{display:flex;align-items:center;gap:.45rem;color:var(--vc-ink);font-size:.8rem}.vc-hero-week-title>svg{color:var(--vc-teal)}.vc-hero-week-title a{margin-inline-start:auto;display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:12px;color:var(--vc-teal)}
+.vc-hero-week-grid{display:grid;grid-template-columns:24px repeat(6,minmax(0,1fr));gap:4px;align-items:center}.vc-hero-week-time,.vc-hero-week-day{font-size:.63rem;text-align:center;color:var(--vc-muted)}.vc-hero-week-cell{height:13px;border-radius:4px;background:#a7e9e133;border:1px solid var(--vc-border)}.vc-hero-week-cell[data-occupied=true]{background:#007d78;border-color:#007d78}.dark .vc-hero-week-cell[data-occupied=true]{background:#a7e9e1}.vc-hero-week>p{font-size:.66rem;color:var(--vc-muted);margin:.55rem 0 0;line-height:1.7}
+@media(min-width:1120px){.vc-hero-grid{grid-template-columns:minmax(0,.82fr) minmax(0,1.42fr) minmax(0,1fr);grid-template-areas:"features character copy";gap:clamp(.75rem,2vw,1.8rem)}.vc-feature-rail .vc-features{grid-template-columns:1fr}.vc-feature-rail .vc-feature{min-height:74px}.vc-character{padding:.75rem;min-height:0}.vc-copy h1{font-size:clamp(1.8rem,2.85vw,3.1rem)}.vc-hero-lockup>img{width:clamp(4rem,5vw,6.5rem);height:clamp(4rem,5vw,6.5rem)}.vc-hero-lockup .vc-word strong{font-size:clamp(1.7rem,2.2vw,2.6rem)}}
+@media(min-width:851px) and (max-width:1119px){.vc-feature-rail .vc-features{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.vc-hero-grid{grid-template-columns:1fr;grid-template-areas:"copy" "character" "features"}.vc-character .pasho-model{width:min(100%,390px)}.vc-feature-rail .vc-features{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-hero-week{max-width:none}}
+@media(max-width:480px){.vc-feature-rail{padding:.65rem;border-radius:20px}.vc-feature-rail .vc-feature{min-height:68px;gap:.35rem;padding:.45rem}.vc-feature-rail .vc-feature>span{width:34px;height:34px;border-radius:10px}.vc-feature-rail .vc-feature>span svg{width:21px;height:21px}.vc-feature-rail .vc-feature strong{font-size:.73rem}.vc-feature-arrow{display:none}.vc-character .pasho-model{width:min(100%,310px)}}
+@media print{.vc-hero-grid{display:block}.vc-feature-rail{box-shadow:none}}
+@media(forced-colors:active){.vc-hero-week-cell[data-occupied=true]{background:Highlight;forced-color-adjust:none}.vc-landing .vc-primary{background:ButtonFace;color:ButtonText}}

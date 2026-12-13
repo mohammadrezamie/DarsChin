@@ -1,6 +1,6 @@
 import type { PashoMood } from './pasho-state';
 
-export type PashoActivity = 'arrival' | 'wave' | 'study' | 'coffee' | 'laptop' | 'rest' | 'idle' | 'point' | 'inspect' | 'celebrate';
+export type PashoActivity = 'arrival' | 'wave' | 'study' | 'coffee' | 'laptop' | 'rest' | 'idle' | 'point' | 'inspect' | 'celebrate' | 'signature';
 export type Gaze = readonly [number, number];
 export const centeredGaze: Gaze = [0,0];
 export function clampGaze(x:number,y:number): Gaze {

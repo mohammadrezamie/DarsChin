@@ -1,3 +1,4 @@
+import {VahedchiHeroWeek} from './VahedchiHeroWeek';
 import { vachiPlanReactions } from '../../brand/vachi-plan-reaction';
 import { VahedchiJourneyMap } from './VahedchiJourneyMap';
 import type { DemoPlanReaction } from '../../demo/vahedchi-plan-studio';
@@ -15,8 +16,8 @@ import '../../brand/vahedchi-landing.css';
 
 const actions = [
   { icon:BookOpen, label:'برنامه‌ریزی درس‌ها', href:'#eligibility', tone:'teal' },
-  { icon:CalendarDays, label:'برنامه هفتگی', href:'#schedule', tone:'aqua' },
-  { icon:Sparkles, label:'پیشنهاد درس', href:'#recommendations', tone:'orange' },
+  { icon:CalendarDays, label:'برنامه هفتگی', href:'#schedule', tone:'orange' },
+  { icon:Sparkles, label:'پیشنهاد هوشمند', href:'#recommendations', tone:'teal' },
   { icon:Layers, label:'مدیریت کلاس‌ها', href:'#workspaces', tone:'navy' },
 ] as const;
 const scenes:Record<'welcome'|'thinking'|'guide', {label:string;message:string}>={
@@ -39,7 +40,7 @@ export function VahedchiWelcome(){
       <div className="vc-copy">
         <p className="vc-kicker"><span/> همراه هوشمند دانشجو</p>
         <VahedchiLockup className="vc-hero-lockup"/>
-        <h1 id="vc-heading">ترمت رو بچین،<br/><em>با خیال راحت‌تر.</em></h1>
+        <h1 id="vc-heading">انتخاب واحد،<br/><em>هوشمندتر و ساده‌تر</em></h1>
         <p className="vc-lead">چارت، سوابق، پیشنهاد درس و برنامه هفتگی؛ همه در یک مسیر روشن.</p>
         <div className="vc-cta-row">
           <Link className="vc-primary" to={publicDemoEnabled?'/demo/student':'/register'}>شروع با واحدچی <ArrowLeft aria-hidden="true" size={20}/></Link>
@@ -47,7 +48,7 @@ export function VahedchiWelcome(){
           <a className="vc-secondary vc-explore-link" href="#hero" onClick={scrollPreviewSection}>امکانات بیشتر</a>
         </div>
         <p className="vc-trust"><ShieldCheck aria-hidden="true" size={16}/> دادهٔ نمونه · بدون ثبت رسمی دانشگاه</p>
-        <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} onClick={scrollPreviewSection} className="vc-glass vc-feature" data-tone={tone}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong></a>)}</div>
+        <VahedchiHeroWeek/>
 
       </div>
       <div className="vc-character" data-paused={paused}>
@@ -65,6 +66,10 @@ export function VahedchiWelcome(){
           </div>
         </>}
       </div>
+      <nav className="vc-feature-rail" aria-label="مسیرهای اصلی واحدچی">
+        <p>با واحدچی چه کارهایی می‌تونی انجام بدی؟</p>
+        <div className="vc-features">{actions.map(({icon:Icon,label,href,tone})=><a key={href} href={href} onClick={scrollPreviewSection} className="vc-glass vc-feature" data-tone={tone}><span><Icon size={27} aria-hidden="true"/></span><strong>{label}</strong><ArrowLeft className="vc-feature-arrow" size={16} aria-hidden="true"/></a>)}</div>
+      </nav>
     </div>
     <VahedchiQuickPlan onReaction={reactToPlan}/>
     <VahedchiJourneyMap/>
