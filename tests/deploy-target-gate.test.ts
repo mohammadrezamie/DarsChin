@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, symlinkSync, unlinkSync, linkSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -10,10 +11,10 @@ const gate = require('../scripts/deploy-target-gate.cjs');
 const SHA = 'f'.repeat(40);
 const cloned = () => JSON.parse(JSON.stringify(gate.targets));
 const ok = (sha = SHA) => new Response(JSON.stringify({status:'ok',product:'درس‌چین',releaseSha:sha}),{
-  status:200,headers:{'content-type':'application/json; charset=utf-8'},
+  status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'},
 });
-const missing = () => new Response(JSON.stringify({error:'Not Found'}),{
-  status:404,headers:{'content-type':'application/json'},
+const missing = () => new Response(JSON.stringify({success:false,error:'Not Found'}),{
+  status:404,headers:{'content-type':'application/json','cache-control':'no-store'},
 });
 
 describe('isolated staging and production deployment gate', () => {
@@ -115,7 +116,7 @@ describe('isolated staging and production deployment gate', () => {
   it('rejects an invalid 404 body even if Content-Type pretends to be JSON',async()=>{
     await expect(gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{
       fetchImpl:async(url:string)=>url.endsWith('/api/health')?ok():new Response('<html>not JSON</html>',{
-        status:404,headers:{'content-type':'application/json'},
+        status:404,headers:{'content-type':'application/json','cache-control':'no-store'},
       }),
       sleep:async()=>{},
     })).rejects.toThrow(/valid JSON/);
@@ -133,7 +134,7 @@ describe('isolated staging and production deployment gate', () => {
       sleep:async()=>{},
     })).rejects.toThrow(/HTTP 200 JSON/);
     await expect(gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{
-      fetchImpl:async()=>new Response(JSON.stringify({status:'ok',product:'درس‌چین',releaseSha:123}),{status:200,headers:{'content-type':'application/json'}}),
+      fetchImpl:async()=>new Response(JSON.stringify({status:'ok',product:'درس‌چین',releaseSha:123}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}}),
       sleep:async()=>{},
     })).rejects.toThrow(/release SHA/);
   });
@@ -142,7 +143,7 @@ describe('isolated staging and production deployment gate', () => {
     await expect(gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{
       fetchImpl:async()=>{throw new Error('connection refused');},
       sleep:async()=>{},
-    })).rejects.toThrow(/connection refused/);
+    })).rejects.toThrow(/loopback probe unavailable/);
   });
 
   it('uses real ephemeral HTTP listeners for stage-then-production verification and fail-closed mismatch',async()=>{
@@ -153,10 +154,10 @@ describe('isolated staging and production deployment gate', () => {
       const server=createServer((req,res)=>{
         if(kind==='production')productionRequests+=1;
         const health=req.url==='/api/health';
-        res.writeHead(health?200:404,{'content-type':'application/json'});
+        res.writeHead(health?200:404,{'content-type':'application/json','cache-control':'no-store'});
         res.end(JSON.stringify(health
           ? {status:'ok',product:'درس‌چین',releaseSha:kind==='staging'&&wrongStage?'0'.repeat(40):SHA}
-          : {error:'not found'}));
+          : {success:false,error:'not found'}));
       });
       await new Promise<void>((resolve,reject)=>{
         server.once('error',reject);
@@ -262,5 +263,78 @@ describe('direct systemd stability is an opt-in read-only release gate',()=>{
     expect(unit).toContain('StartLimitBurst=4');
     expect(proxy.match(/proxy_pass http:\/\/127\.0\.0\.1:3001/g)).toHaveLength(2);
     expect(readFileSync(resolve(process.cwd(),'deploy/Caddyfile'),'utf8')).toContain('reverse_proxy darschin:3000');
+  });
+});
+
+describe('read-only filesystem and bounded HTTP release evidence',()=>{
+  function fixture(){
+    const root=mkdtempSync(resolve(tmpdir(),'vahedchi-layout-'));
+    const settings=cloned();
+    for(const name of ['staging','production']){
+      const base=resolve(root,name);
+      const target=settings[name];
+      Object.assign(target,{releaseRoot:resolve(base,'releases'),dataDir:resolve(base,'data'),envFile:resolve(base,'config'),currentLink:resolve(base,'current')});
+      mkdirSync(resolve(target.releaseRoot,SHA),{recursive:true});
+      mkdirSync(target.dataDir);
+      writeFileSync(target.envFile,'synthetic-only');
+      symlinkSync(resolve(target.releaseRoot,SHA),target.currentLink,'dir');
+    }
+    return {settings,cleanup:()=>rmSync(root,{recursive:true,force:true})};
+  }
+  const input={target:'production',sha:SHA,samples:2,check:true,filesystem:true};
+  const fetchImpl=async(url:string)=>url.endsWith('/api/health')?ok():missing();
+  const sleep=async()=>{};
+  it('requires explicit --check for filesystem metadata and never inspects layout by default',async()=>{
+    expect(()=>gate.parseArgs(['--target','staging','--sha',SHA,'--filesystem'])).toThrow();
+    expect(gate.parseArgs(['--target','staging','--sha',SHA,'--check','--filesystem']).filesystem).toBe(true);
+    const results=await gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{fetchImpl,sleep,observeLayout:()=>{throw Error('must not inspect');}});
+    expect(results[0].filesystemVerified).toBe(false);
+  });
+  it('qualifies real isolated disposable directories and direct exact-SHA links',async()=>{
+    const f=fixture();
+    try{
+      const results=await gate.verifyDeployment(input,{settings:f.settings,fetchImpl,sleep});
+      expect(results.map((x:any)=>[x.target,x.filesystemVerified])).toEqual([['staging',true],['production',true]]);
+    }finally{f.cleanup();}
+  });
+  it('refuses wrong release links, directory symlinks, and hard-linked configuration before any staging HTTP request',async()=>{
+    for(const mutate of [
+      (s:any)=>{unlinkSync(s.staging.currentLink);symlinkSync(s.production.releaseRoot,s.staging.currentLink,'dir');},
+      (s:any)=>{rmSync(s.staging.dataDir,{recursive:true});symlinkSync(s.production.dataDir,s.staging.dataDir,'dir');},
+      (s:any)=>{unlinkSync(s.staging.envFile);linkSync(s.production.envFile,s.staging.envFile);},
+      (s:any)=>{rmSync(s.staging.dataDir,{recursive:true});const parent=resolve(s.staging.dataDir,'..','alias');symlinkSync(resolve(s.production.dataDir,'..'),parent,'dir');s.staging.dataDir=resolve(parent,'data');},
+    ]){
+      const f=fixture();let calls=0;
+      try{
+        mutate(f.settings);
+        await expect(gate.verifyDeployment(input,{settings:f.settings,sleep,fetchImpl:async(url:string)=>{calls++;return fetchImpl(url);}})).rejects.toThrow(/filesystem layout/);
+        expect(calls).toBe(0);
+      }finally{f.cleanup();}
+    }
+  });
+  it('blocks production probing on observed staging layout changes or cross-target inode aliases',async()=>{
+    for(const alias of [false,true]){
+      let reads=0;const urls:string[]=[];
+      await expect(gate.verifyDeployment(input,{sleep,fetchImpl:async(url:string)=>{urls.push(url);return fetchImpl(url);},
+        observeLayout:(name:string)=>({identities:[name==='staging'?(alias||++reads===1?'1:1':'1:2'):'1:1'],linkIdentity:'stable'}),
+      })).rejects.toThrow(alias?/aliases overlap/:/layout changed/);
+      expect(urls.length).toBeGreaterThan(0);
+      expect(urls.every(u=>u.includes(':3002/'))).toBe(true);
+    }
+  });
+  it('rejects cacheable health, malformed failure envelopes, oversized declared or streamed JSON and invalid UTF-8',async()=>{
+    const headers={'content-type':'application/json','cache-control':'no-store'};
+    for(const response of [
+      ()=>new Response(JSON.stringify({status:'ok',product:'درس‌چین',releaseSha:SHA}),{headers:{'content-type':'application/json'}}),
+      ()=>new Response('{}',{headers:{...headers,'content-length':'65537'}}),
+      ()=>new Response(' '.repeat(65537),{headers}),
+      ()=>new Response(new Uint8Array([0xff]),{headers}),
+    ]){
+      await expect(gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{sleep,fetchImpl:async()=>response()})).rejects.toThrow(/non-cacheable|bounded valid JSON/);
+    }
+    await expect(gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{sleep,fetchImpl:async(url:string)=>url.endsWith('/api/health')?ok():new Response('{}',{status:404,headers})})).rejects.toThrow(/failure envelope/);
+  });
+  it('does not disclose fetch exception details',async()=>{
+    await expect(gate.verifyDeployment({target:'staging',sha:SHA,samples:2},{sleep,fetchImpl:async()=>{throw Error('synthetic private response');}})).rejects.toThrow(/^staging: loopback probe unavailable$/);
   });
 });
