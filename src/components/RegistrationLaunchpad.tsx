@@ -7,6 +7,7 @@ import { activeRegistrationOfferingIds, canPrioritizeOffering } from '../domain/
 import type { RegistrationStep } from '../domain/registration-queue';
 import { completedRegistrationCourseIds, parseStoredRegistrationTokens, reconcileRegistrationTokens, registrationProgressToken } from '../domain/registration-progress';
 import { copyTextWithFallback } from '../utils/clipboard';
+import { registrationReadiness } from '../domain/registration-readiness';
 
 interface ChartRules {
   curriculum: { id: string; name: string; version: string };
@@ -158,7 +159,8 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   // A checked item is valid only for its exact currently selected group and
   // course code. Changing a group's offering invalidates its old check mark.
   const completedCourses=completedRegistrationCourseIds(queue.steps,activeDoneTokens);
-  const next=rulesReady&&progressReady?queue.steps.find(s=>s.ready&&!completedCourses.has(s.courseId)&&s.copyCode&&!s.dependencyCourseIds.some(id=>!completedCourses.has(id))):undefined;
+  const readiness=registrationReadiness(queue.steps,chosenCourseIds,completedCourses,rulesReady&&progressReady&&!analysisRefreshing&&!planBusy&&!sortMode);
+  const next=readiness.next;
   const quickCopyState=registrationQueueCopyState({
     total:queue.steps.length,marked:completedCourses.size,unverifiedCount:unverifiedOfferingIds.size,
     ambiguousCount:queue.steps.filter(step=>step.ambiguousPrimary).length,
@@ -227,6 +229,16 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
         <button type="button" disabled={planBusy} onClick={onEditPriorities} className="min-h-11 rounded-full dc-secondary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-600">ویرایش درس‌ها</button>
       </div>
     </div>
+    {readiness.chosen>0&&<section aria-label="پوشش صف ثبت" className="rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700">
+      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+        {[{label:'درس منتخب',value:readiness.chosen},{label:'درس در صف',value:readiness.queued},{label:'بدون گروه در صف',value:readiness.missing.length},{label:'آمادهٔ کپی بعدی',value:readiness.actionable}].map(item=><div key={item.label} className="min-w-0">
+          <span className="block text-slate-600 dark:text-slate-300">{item.label}</span>
+          <strong className="text-base tabular-nums">{item.value===null?'—':item.value.toLocaleString('fa-IR')}</strong>
+        </div>)}
+      </div>
+      {readiness.missing.length>0&&<p className="mt-1 text-xs leading-6 text-amber-900 dark:text-amber-200">بعضی درس‌های منتخب هنوز در صف گروه ندارند؛ در بخش استاد و ساعت بررسی کن.</p>}
+      <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">تیک‌های مرورگر، تأیید ثبت در معیار نیستند.</p>
+    </section>}
     <p className="flex items-start gap-2 px-1 text-xs leading-6 text-slate-600 dark:text-slate-300">
       <LockKeyhole className="mt-1 h-4 w-4 shrink-0"/>
       این فهرست فقط راهنمای ثبت دستی در سامانهٔ معیار است؛ فقط بعد از ثبت واقعی همان گروه، تیکش را بزن. با تغییر گروه یا کد ارائه، تیک قبلی معتبر نیست. کدهای ساختگی دمو هم معتبر نیستند.

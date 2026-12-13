@@ -192,6 +192,21 @@ try{
   const registration=page.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
   const courseNext=registration.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
   await courseNext.waitFor();
+  const discovery=registration.getByRole('group',{name:'فیلتر درس‌های پیشنهادی',exact:true});
+  await discovery.waitFor();
+  const beforeDiscovery=await readDemoPlan();
+  await discovery.getByRole('button',{name:/^بدون گروه در گزارش/}).click();
+  assert.equal(await registration.locator('[data-discovery-course]:not([data-discovery-availability="not-offered"])').count(),0);
+  const courseSearch=registration.getByRole('searchbox',{name:'جست‌وجوی درس برای سبد',exact:true});
+  await courseSearch.fill('VAHEDCHI-NO-COURSE-TEST');
+  await registration.getByText('درسی با جست‌وجو و فیلتر فعلی پیدا نشد. فیلترها را پاک کن.',{exact:true}).waitFor();
+  await registration.getByRole('button',{name:'پاک‌کردن فیلتر درس‌ها',exact:true}).click();
+  assert.equal(await courseSearch.inputValue(),'');
+  assert.equal(await discovery.getByRole('button',{name:/^همه/}).getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await readDemoPlan(),beforeDiscovery,'Discovery filters must never alter saved choices');
+  await fit('student course discovery');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-product-course-discovery.png'),fullPage:true,animations:'disabled'});
+  record('course discovery: status filter, empty search, reset, unchanged plan and RTL fit');
   if(!(await readDemoPlan()).wishlistCourseIds?.includes('math2')){
     await registration.getByRole('button',{name:'افزودن ریاضی عمومی ۲ به سبد',exact:true}).click();
     await registration.getByRole('button',{name:'حذف ریاضی عمومی ۲ از سبد',exact:true}).waitFor();

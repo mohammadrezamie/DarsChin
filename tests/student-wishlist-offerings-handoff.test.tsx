@@ -159,3 +159,8 @@ it('exposes labelled catalogue filters and accurately names expanded and selecte
   expect(html).not.toContain('انتخاب اول (فعال در برنامه)');
   expect(html).toContain('data-offerings-count');
 });
+
+it('does not render a numeric credit comparison or discovery counts before the chart loads',()=>{
+ const html=renderToStaticMarkup(<StudentWishlistBuilder curriculumId="test-chart" wishlistCourseIds={['saved-course']} evaluations={[]} recommendations={[]} onSave={async()=>true} courseFirst academicMaxUnits={20}/>);
+ expect(html).not.toContain('data-candidate-credits');expect(html).not.toContain('data-discovery-count');expect(html).toContain('در حال دریافت درس‌های چارت');
+});
