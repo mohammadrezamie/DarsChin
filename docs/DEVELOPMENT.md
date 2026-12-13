@@ -76,3 +76,8 @@ New repository documentation and PR descriptions are English. The application an
 
 Every development task must use Graphify for the DarsChin repository before editing. Check graph statistics and indexed commit against current GitHub HEAD; inspect affected files/symbols, dependencies, impact and linked tests as appropriate. Confirm graph findings against exact source, especially when the index is behind or edges are inferred. Record indexed SHA, queries, findings, limitations and verification in the PR; consult Graphify PR review when available. Graphify is not a substitute for exact-head tests, security checks, or human review. If unavailable, record the blocker and restore access before proceeding with code changes; do not silently bypass this requirement. Do not query or change unrelated repositories or publish private data. GitHub remains the authoritative decision log.
 
+
+
+## Mandatory agent learning
+
+Before any work, read the [mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md), [skill toolkit](design/AGENT_SKILLS_TOOLKIT.md), and [web product design handbook](design/WEB_PRODUCT_DESIGN_HANDBOOK.md). The latest owner design authority is the [autonomy charter](DESIGN_AUTONOMY_20261212.md); preserve the separately approved brand identity. Every PR must record relevant skill paths, Graphify evidence and exact-head verification.

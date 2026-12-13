@@ -128,3 +128,8 @@ Prioritize active security risk, correct course selection, the path to graduatio
 Record the change scope, whether academic rules changed and were approved, server authorization, positive and negative tests, security/privacy review, actual test results, English documentation, PR/commit references, remaining risks, and deployment status.
 
 Continue technical work by priority; do not substitute planning or documentation for visible progress. When an academic decision requires approval, separate that question and continue independent safe work.
+
+
+## Mandatory agent study and design authority
+
+Before implementation, follow the [mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md), read the [local skill toolkit](design/AGENT_SKILLS_TOOLKIT.md), and apply the relevant skills. The [design autonomy charter](DESIGN_AUTONOMY_20261212.md) supersedes historical fixed visual preferences; the approved VAHEDCHI name, logo and VACHI character remain locked. Record exact skill paths, concrete lessons, Graphify evidence and exact-head QA in each PR.

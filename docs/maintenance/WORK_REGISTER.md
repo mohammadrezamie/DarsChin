@@ -1,6 +1,6 @@
 # Active work register — December 13, 2026
 
-**Live snapshot:** 24 open pull requests and 38 open issues at the time of this update. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
+**Live snapshot:** 24 open pull requests and 39 open issues at the time of this update. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
 
 ## Active integration candidates
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | #514 | Repository governance, licensed learning library, agent study gate | Rebased on current main; exact-head CI and review required |
 | #506 | VAHEDCHI full-site redesign | Main product-design candidate; owner visual approval and exact-head QA remain open |
-| #503 | Owner design autonomy documentation | Unique autonomy charter, DEVELOPMENT, MASTER_PROMPT and historical landing supersession are being incorporated into #514; close after exact-head gates pass |
+| #503 | Owner design autonomy documentation | Unique autonomy charter, DEVELOPMENT, MASTER_PROMPT and historical landing supersession are included in #514; close after exact-head gates pass |
 | #482 | Next-generation university companion and multiple product capabilities | Preserve unique domain features; reconcile shared UI paths with #506 before integration |
 | #469 | Explicit primary selection for ambiguous legacy saved groups | Independent academic-safety change; review exact API and regression gates |
 | #432 | Transactional persistence benchmark and architecture evidence | Independent persistence work; not production migration approval |
@@ -42,6 +42,10 @@
 | #100 | Vite React plugin major update | Separate compatibility review; do not merge based on version number alone |
 
 ## Canonical issue map
+
+| Repository governance | #520 |
+|---|---|
+| Agent-study and exact-SHA branch protection | #520 |
 
 | Area | Issues |
 |---|---|
