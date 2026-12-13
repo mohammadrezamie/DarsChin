@@ -63,7 +63,15 @@ export async function verifyAmbiguousRegistration(page, base) {
   const original=page.viewportSize()??{width:390,height:844};
   for(const width of [320,360,390,430,768,1024,1280,1440]){
     await page.setViewportSize({width,height:width<768?844:900});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Ambiguous repair overflows at '+width+'px');
+    const layout=await page.evaluate(()=>{
+      const width=window.innerWidth;
+      const offenders=[...document.querySelectorAll('body *')].map(el=>{
+        const rect=el.getBoundingClientRect();
+        return {tag:el.tagName,id:el.id,className:typeof el.className==='string'?el.className.slice(0,90):'',left:Math.round(rect.left),right:Math.round(rect.right),width:Math.round(rect.width),scrollWidth:el.scrollWidth,clientWidth:el.clientWidth};
+      }).filter(item=>item.right>width+1||item.left< -1).sort((a,b)=>Math.max(b.right-width,-b.left)-Math.max(a.right-width,-a.left)).slice(0,12);
+      return {viewportWidth:width,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,offenders};
+    });
+    assert.equal(layout.documentWidth<=layout.viewportWidth+1,true,'Ambiguous repair overflows at '+width+'px: '+JSON.stringify(layout));
   }
   await page.setViewportSize(original);
 }
