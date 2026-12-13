@@ -1,5 +1,7 @@
 # Repository ownership map
 
+The root currently contains 22 audited files; see [root-file audit](ROOT_FILE_AUDIT.md). Root-level files are limited to repository policy, build/runtime entrypoints, toolchain and deployment configuration, and the documented legacy extension archive. New files require an explicit audit and allowlist update.
+
 | Path | Purpose | Rule |
 | --- | --- | --- |
 | src/ | UI and domain | Coherent design, feature boundaries; no server secrets |

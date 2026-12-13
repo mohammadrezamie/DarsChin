@@ -103,6 +103,8 @@ Existing URLs are preserved. The following catalog groups the current main docum
 
 ## Project governance and historical records
 
+- [Root-file audit](ROOT_FILE_AUDIT.md) — root entrypoint inventory, generated archive handling and the root allowlist.
+
 - [ARCHITECTURE](../ARCHITECTURE.md)
 - [CHANGELOG](../CHANGELOG.md)
 - [DEVELOPMENT](../DEVELOPMENT.md)

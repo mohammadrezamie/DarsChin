@@ -34,4 +34,6 @@ Follow the [deployment and rollback guide](DEPLOYMENT.md): verify the exact SHA,
 
 ## Current stewardship
 
+See the [repository ownership map](maintenance/REPOSITORY_MAP.md), [root-file audit](maintenance/ROOT_FILE_AUDIT.md), [active work register](maintenance/WORK_REGISTER.md), and [mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md).
+
 See [repository ownership map](maintenance/REPOSITORY_MAP.md), [active work register](maintenance/WORK_REGISTER.md), and [mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md). Consolidate overlapping work after inspecting actual diffs, and archive history without breaking links. Do not close an issue merely because a draft exists.

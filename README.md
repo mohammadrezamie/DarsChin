@@ -56,11 +56,11 @@ Use synthetic data and locked dependencies. Full QA includes typecheck, regressi
 | `docs/design/`, `docs/maintenance/` | Design guidance and repository stewardship |
 | `docs/`, `deploy/` | Product, operations and authorized deployment |
 
-[Detailed folder map](docs/maintenance/REPOSITORY_MAP.md) · [Documentation index](docs/INDEX.md)
+[Detailed folder map](docs/maintenance/REPOSITORY_MAP.md) · [Root-file audit](docs/maintenance/ROOT_FILE_AUDIT.md) · [Documentation index](docs/INDEX.md)
 
 ## Contributing and language
 
-Every contributor and agent must follow [AGENTS.md](AGENTS.md) and the [study protocol](docs/design/AGENT_STUDY_PROTOCOL.md). Read the [pinned learning library](docs/design/LEARNING_SOURCES.md), preserve [approved brand identity](docs/design/APPROVED_IDENTITY.md), and report applied guidance and real visual/task evidence. Test results are not visual approval. GitHub-facing documentation is English; product and fixtures are Persian-first.
+Every contributor and agent must follow [AGENTS.md](AGENTS.md) and the [study protocol](docs/design/AGENT_STUDY_PROTOCOL.md). Read the [pinned learning library](docs/design/LEARNING_SOURCES.md), preserve [approved brand identity](docs/design/APPROVED_IDENTITY.md) and follow the [design autonomy charter](docs/DESIGN_AUTONOMY_20261212.md), and report applied guidance and real visual/task evidence. Test results are not visual approval. GitHub-facing documentation is English; product and fixtures are Persian-first.
 
 ## Trust and deployment boundaries
 
@@ -69,11 +69,3 @@ Every contributor and agent must follow [AGENTS.md](AGENTS.md) and the [study pr
 The API enforces authorization and scope. Turnstile or local one-time server-generated challenges require live verification before real onboarding. The current JSON database is not suitable for multiple writing processes. Owner-only API mode does not hide public static pages. Read [deployment](docs/DEPLOYMENT.md), [self-hosting](docs/SELF_HOSTING_OPEN_SOURCE_FA.md), and [shared VPS rules](docs/VPS_SHARED_DOMAIN_FA.md). Separate authorization is required for server actions. A static preview is not a live API.
 
 [MIT License](LICENSE) · [Contribution guide](CONTRIBUTING.md)
-
-
-## Mandatory agent learning
-
-Every contributor and agent must follow [AGENTS.md](AGENTS.md), the [mandatory study protocol](docs/design/AGENT_STUDY_PROTOCOL.md), the [local skill toolkit](docs/design/AGENT_SKILLS_TOOLKIT.md), and the [web product design handbook](docs/design/WEB_PRODUCT_DESIGN_HANDBOOK.md). The pinned learning library includes licensed frontend, responsive CSS, accessibility, RTL typography, browser QA, security, and quality-engineering references. Relevant skills and concrete evidence are required in every PR.
-
-
-The current [design autonomy charter](docs/DESIGN_AUTONOMY_20261212.md) delegates visual and frontend decisions while the [approved VAHEDCHI identity](docs/design/APPROVED_IDENTITY.md) remains fixed.

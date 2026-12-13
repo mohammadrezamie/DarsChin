@@ -1,6 +1,6 @@
 # Active work register — December 13, 2026
 
-**Live snapshot:** 24 open pull requests and 39 open issues at the time of this update. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
+**Live snapshot:** 25 open pull requests and 39 open issues at the time of this update. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
 
 ## Active integration candidates
 
@@ -53,6 +53,10 @@
 | Stable release and pilot acceptance | #150, #151, #156, #158, #159, #160, #11 |
 | Preview hosting and operational constraints | #24, #23 |
 | Repository governance and mandatory agent study | #520 |
+
+## Repository structure audit
+
+The current root inventory contains 22 files, primarily required toolchain, runtime and deployment entrypoints. See [root-file audit](ROOT_FILE_AUDIT.md). Keep generated extension output and unresolved metadata in place until their consumers are verified; no blind moves or deletions.
 
 ## Closed overlapping navigation candidates
 
