@@ -11,6 +11,10 @@ Read before doing any work, not after implementation. This policy applies to hum
 5. Keep changes coherent and reviewable. Write regression tests alongside implementation, then run one coordinated quality batch after the work is complete.
 6. No merge before required exact-head gates and human review. No production deployment or academic policy change without separate authorization.
 
+## Sustained execution rule
+
+Apply OWN-CONTINUATION-TRANSFORMATION-20261213 from the [canonical owner ledger](../OWNER_DECISIONS.md) to each continuation. Do not equate a single isolated edit or a passing test with milestone completion. Continue independent safe work while gates run, record the real state and preserve the exact-head review boundary. Study and apply the relevant skills before each distinct scope; no retrospective claim of compliance.
+
 ## Mandatory baseline skills
 
 | Skill | Required for |

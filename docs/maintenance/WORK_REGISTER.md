@@ -83,3 +83,9 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 - Keep the current owner-approved identity fixed. Historical palette, mascot, and technology proposals are subordinate to current owner decisions.
 - No repository rename, branch-history rewrite, production deployment, DNS change, live data migration, or academic-rule change is authorized by this register.
 - New GitHub-facing documents are English. Existing Persian records remain historical where policy permits; new decision entries are English.
+
+## December 13 continuation clarification
+
+- OWN-CONTINUATION-TRANSFORMATION-20261213: sustained milestone execution, no micro-edit/status-report loop. Canonical source: [owner ledger](../OWNER_DECISIONS.md), [agent contract](../../AGENTS.md#sustained-transformation-on-every-continuation).
+- #506 candidate `af0be92`: main quality (1,740 tests), authentication, multi-user demand and browser preview all successful at this exact head; staged catalogue successor `93ab9aa` remains unverified. #522 was integrated into #506 only, not main.
+- #514 prior `f723d27` all five observed workflow runs successful; this policy update requires new exact-head evidence and human review. Keep #506 and #514 distinct until conflicts are reconciled; do not silently close unique work or deploy.
