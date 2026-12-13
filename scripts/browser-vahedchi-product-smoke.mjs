@@ -34,8 +34,8 @@ try{
   assert.equal(new URL(page.url()).hash,'#/');assert.equal(await page.locator('#product').evaluate(el=>document.activeElement===el),true);
   record('default Pages product: coherent identity, real sample, one primary action, no engineering controls, hash-safe anchor');
   const theme=page.locator('.vh-header .vh-theme-switch');
-  assert.equal(await theme.getByRole('radio').count(),3);
-  assert(await theme.getByRole('radio',{name:'خودکار',exact:true}).isChecked());
+  assert.equal(await theme.getByRole('radio').count(),2);
+  assert(await theme.getByRole('radio',{name:'روز',exact:true}).isChecked());
   await theme.getByRole('radio',{name:'شب',exact:true}).check();
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
   await page.reload({waitUntil:'domcontentloaded'});
@@ -43,13 +43,11 @@ try{
   assert(await theme.getByRole('radio',{name:'شب',exact:true}).isChecked());
   await theme.getByRole('radio',{name:'روز',exact:true}).check();
   await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
-  await theme.getByRole('radio',{name:'خودکار',exact:true}).check();
   await page.emulateMedia({colorScheme:'dark'});
-  await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),false);
   await page.emulateMedia({colorScheme:'light'});
-  await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
   await theme.getByRole('radio',{name:'شب',exact:true}).check();
-  record('landing theme: three native choices, persisted reload and live system preference');
+  record('landing theme: two manual choices, persisted reload and independent system preference');
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));await page.evaluate(()=>window.scrollTo(0,0));await fit('dark product');await page.screenshot({path:path.join(artifacts,'vahedchi-product-home-dark.png'),fullPage:true,animations:'disabled'});
   await page.locator('.vh-hero .vh-primary').click();await page.locator('[data-product-workspace="student"]').waitFor({state:'visible',timeout:30000});
   assert.equal(await page.locator('.pasho-companion,.pasho-orbit,.vc-cockpit-orbit').count(),0);await fit('student shell');

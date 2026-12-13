@@ -52,7 +52,7 @@ try{
     report.renderers.push({label,mode,sceneWidth:sceneBox.width,sceneHeight:sceneBox.height});
     assert.equal(await page.locator('h1').count(),1);
     const theme=page.locator('.vh-header .vh-theme-switch');
-    assert.equal(await theme.getByRole('radio').count(),3);
+    assert.equal(await theme.getByRole('radio').count(),2);
     for(const choice of await theme.getByRole('radio').all()){
       const bounds=await choice.boundingBox();assert(bounds&&bounds.width>=44&&bounds.height>=44,'Theme target too small');
     }

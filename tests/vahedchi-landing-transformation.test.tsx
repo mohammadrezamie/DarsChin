@@ -8,18 +8,18 @@ import {VahedchiProductLanding} from '../src/pages/VahedchiProductLanding';
 import {readFileSync} from 'node:fs';
 
 describe('VAHEDCHI coherent landing and theme system',()=>{
-  it('renders one approved brand header, one navigation and three native theme choices',()=>{
+  it('renders one approved brand header, one navigation and two native theme choices',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiLandingHeader/></MemoryRouter>);
     expect(html.match(/<nav/g)).toHaveLength(1);
-    expect(html.match(/type="radio"/g)).toHaveLength(3);
-    expect(html).toContain('role="radiogroup"');expect(html.match(/<input\b[^>]*>/g)?.find(tag=>tag.includes('value="system"'))).toMatch(/\bchecked=""/);
-    for(const label of ['روز','خودکار','شب'])expect(html).toContain('aria-label="'+label+'"');
+    expect(html.match(/type="radio"/g)).toHaveLength(2);
+    expect(html).toContain('role="radiogroup"');expect(html.match(/<input\b[^>]*>/g)?.find(tag=>tag.includes('value="light"'))).toMatch(/\bchecked=""/);
+    for(const label of ['روز','شب'])expect(html).toContain('aria-label="'+label+'"');
     expect(html).toContain('vahedchi-icon.svg');expect(html).toContain('VAHEDCHI');expect(html).toContain('href="/login"');
     expect(html).not.toContain('<select');
   });
   it('preserves the shared native select for the non-landing surfaces',()=>{
     const html=renderToStaticMarkup(<VahedchiThemeControl/>);
-    expect(html).toContain('<select');expect(html.match(/<option/g)).toHaveLength(3);
+    expect(html).toContain('<select');expect(html.match(/<option/g)).toHaveLength(2);
     expect(html).not.toContain('radiogroup');
   });
   it('retains the task journey and public/research boundary in the redesigned composition',()=>{
@@ -34,6 +34,6 @@ describe('VAHEDCHI coherent landing and theme system',()=>{
     const css=readFileSync('src/brand/vahedchi-product.css','utf8');
     for(const key of ['--vh-landing-hero','--vh-landing-panel','--vh-landing-ink','--vh-review-ink:var(--vh-landing-ink)','html.dark .vh-home','input:checked+.vh-theme-face','input:focus-visible+.vh-theme-face','prefers-reduced-motion','forced-colors:active'])expect(css).toContain(key);
     const smoke=readFileSync('scripts/browser-vahedchi-product-smoke.mjs','utf8');
-    for(const key of ['page.reload','page.emulateMedia','landing theme: three native choices'])expect(smoke).toContain(key);
+    for(const key of ['page.reload','page.emulateMedia','landing theme: two manual choices'])expect(smoke).toContain(key);
   });
 });

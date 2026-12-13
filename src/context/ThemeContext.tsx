@@ -5,7 +5,7 @@
 import { brandIdentity } from '../brand/brand-identity';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dark';
 
 interface ThemeContextType {
   theme: ThemeMode;
@@ -18,7 +18,7 @@ interface ThemeContextType {
 const THEME_STORAGE_KEY = 'darschyn_theme_mode';
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: 'system',
+  theme: 'light',
   resolvedTheme: 'light',
   isDark: false,
   setTheme: () => {},
@@ -29,9 +29,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [theme, setThemeState] = useState<ThemeMode>(() => {
     try {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode;
-      return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+      return saved === 'dark' ? 'dark' : 'light';
     } catch {
-      return 'system';
+      return 'light';
     }
   });
 
@@ -40,27 +40,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-    const updateResolvedTheme = () => {
-      let isDark = false;
-      if (theme === 'system') {
-        isDark = mediaQuery.matches;
-      } else {
-        isDark = theme === 'dark';
-      }
-
-      setResolvedTheme(isDark ? 'dark' : 'light');
-      const root = document.documentElement;
-      root.classList.toggle('dark', isDark);
-      document.querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', isDark ? brandIdentity.dark : brandIdentity.light);
-    };
-
-    updateResolvedTheme();
-    mediaQuery.addEventListener('change', updateResolvedTheme);
-
-    return () => mediaQuery.removeEventListener('change', updateResolvedTheme);
+    const isDark=theme==='dark';
+    setResolvedTheme(theme);
+    document.documentElement.classList.toggle('dark',isDark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',isDark?brandIdentity.dark:brandIdentity.light);
+    try{window.localStorage.setItem(THEME_STORAGE_KEY,theme);}catch{}
   }, [theme]);
 
   const setTheme = (newTheme: ThemeMode) => {

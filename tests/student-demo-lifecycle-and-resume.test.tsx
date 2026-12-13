@@ -29,8 +29,7 @@ describe('موقت‌بودن دمو و بازیابی تجربهٔ دانشجو
     expect(dashboard).toContain('registrationStageOwnerRef.current = null');
   });
   it('قابلیت بستن دمو از انتشار نهایی موجود است اما نسخهٔ Pages همچنان آزمایشی می‌ماند', () => {
-    expect(src('src/config/demo-availability.ts')).toContain("VITE_PUBLIC_DEMO !== 'false'");
-    expect(src('src/config/demo-availability.ts')).toContain("VITE_STATIC_PREVIEW === 'true'");
+    expect(src('src/config/demo-availability.ts')).toContain("isPublicDemoEnabled(import.meta.env.VITE_STATIC_PREVIEW,import.meta.env.VITE_PUBLIC_DEMO,import.meta.env.DEV)");
     expect(src('src/App.tsx')).toContain('{publicDemoEnabled && <>');
     const landing=src('src/pages/Landing.tsx');
     expect(landing).toContain('{publicDemoEnabled && !vahedchiLandingPreview && <section');
