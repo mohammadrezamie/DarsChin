@@ -157,3 +157,23 @@ html[data-design-system=vahedchi] .vh-offering-group[data-group-selected=true]{b
 html[data-design-system=vahedchi] .vh-offering-actions button{white-space:normal;max-width:100%;font-size:.875rem}
 @media(max-width:639px){html[data-design-system=vahedchi] .vh-offering-actions{align-self:stretch;border-block-start:1px solid var(--vh-border);padding-block-start:.65rem}html[data-design-system=vahedchi] .vh-offering-actions button{flex:1}}
 @media(prefers-reduced-motion:reduce){html[data-design-system=vahedchi] :is(.vh-offering-course,.vh-offering-group){transition:none}}
+
+/* Planning and exam outputs: distinct verified facts and task navigation. */
+@media screen{
+html[data-design-system=vahedchi] .vh-planner{min-width:0}
+html[data-design-system=vahedchi] .vh-planner-summary,html[data-design-system=vahedchi] :is(.vh-planner-view-intro,.vh-planner-empty){background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:var(--vh-radius);box-shadow:none;color:var(--vh-ink)}
+html[data-design-system=vahedchi] .vh-planner-header{min-width:0;gap:1rem}
+html[data-design-system=vahedchi] .vh-planner-header h3{font-size:1.15rem;line-height:1.75}
+html[data-design-system=vahedchi] .vh-planner-tools{justify-content:flex-start}
+html[data-design-system=vahedchi] .vh-planner-tools button{border-color:var(--vh-border);background:var(--vh-paper);font-size:.8rem;white-space:normal}
+html[data-design-system=vahedchi] .vh-planner-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.625rem;border-color:var(--vh-border);padding-block-start:1rem}
+html[data-design-system=vahedchi] .vh-planner-metrics>div{background:var(--vh-canvas);border:1px solid var(--vh-border);border-radius:12px;min-width:0;overflow-wrap:anywhere;box-shadow:none}
+html[data-design-system=vahedchi] .vh-planner-metrics>div>span:first-child{font-size:.78rem;color:var(--vh-muted);line-height:1.6}
+html[data-design-system=vahedchi] .vh-planner-credit-labels{color:var(--vh-muted)}
+html[data-design-system=vahedchi] .vh-planner-nav{background:var(--vh-paper);border-color:var(--vh-border);border-radius:var(--vh-radius)}
+html[data-design-system=vahedchi] .vh-planner-nav>button{flex:1 1 8rem;font-size:.875rem;line-height:1.7;color:var(--vh-muted);white-space:normal}
+html[data-design-system=vahedchi] .vh-planner-nav>button[aria-pressed=true]{color:var(--vh-accent);background:var(--vh-accent-soft);box-shadow:none;outline:1px solid var(--vh-border)}
+html[data-design-system=vahedchi] .vh-planner-discover{background:var(--vh-accent);color:var(--vh-on-accent)}
+html[data-design-system=vahedchi] .vh-planner-exams>.bg-liquid-glass{background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:var(--vh-radius);box-shadow:none}
+@media(max-width:639px){html[data-design-system=vahedchi] .vh-planner-tools button{flex:1 1 8rem;justify-content:center}html[data-design-system=vahedchi] .vh-planner-credit-labels>span:nth-child(2){flex-basis:100%;order:1}}
+}

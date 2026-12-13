@@ -75,6 +75,8 @@ interface SchedulePlannerProps {
   onRemoveFallbackOffering?: (courseId: string, offeringId: string) => void;
   onReorderCourses?: (newCourseOrder: string[]) => void;
   onClearSchedule: () => void;
+  onOpenOfferings?: () => void;
+  productName?: string;
   hidePriorityTab?: boolean;
   planBusy?: boolean;
   analysisRefreshing?: boolean;
@@ -92,6 +94,8 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
   onRemoveFallbackOffering,
   onReorderCourses,
   onClearSchedule,
+  onOpenOfferings,
+  productName = 'درس‌چین',
   academicLimits,
   hidePriorityTab = false,
   planBusy = false,
@@ -404,9 +408,9 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
     : activePlannerTab === 'timetable' ? 'جدول هفتگی' : 'اولویت دروس';
 
   return (
-    <div className="space-y-5" id="schedule-planner-container">
+    <div className="space-y-5 vh-planner" id="schedule-planner-container" data-planner-view={activePlannerTab}>
       <header className="mb-6 hidden border-b pb-4 text-center text-black print:block">
-        <h1 className="mb-1 text-2xl font-black">سامانه تصمیم‌یار انتخاب واحد درس‌چین</h1>
+        <h1 className="mb-1 text-2xl font-black">سامانه تصمیم‌یار انتخاب واحد {productName}</h1>
         <h2 className="text-base font-bold">{printViewLabel}</h2>
         <p className="mt-1 text-xs">این برگه برای برنامه‌ریزی است؛ رسید ثبت‌نام در سامانهٔ معیار نیست.</p>
         {isDemo && <p className="mt-1 text-xs font-bold">داده‌های این نسخه نمونه‌اند و به ثبت‌نام واقعی مربوط نیستند.</p>}
@@ -416,9 +420,9 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
       </header>
 
       {/* Top Academic Status & Capacity Hub */}
-      <div className="p-5 sm:p-6 bg-liquid-glass rounded-3xl shadow-xs space-y-4">
+      <div className="vh-planner-summary p-5 sm:p-6 bg-liquid-glass rounded-3xl shadow-xs space-y-4">
         {/* Banner Title & Actions */}
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+        <div className="vh-planner-header flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0 shadow-xs border border-teal-100 dark:border-teal-950/60">
               <CalendarIcon className="w-6 h-6" />
@@ -444,13 +448,13 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
                 )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                اولویت‌بندی دروس، تعیین گروه‌های جایگزین (Fallback)، بررسی هوشمند تداخل ساعات کلاسی و امتحانی
+                واحدهای انتخابی، جدول کلاس‌ها و بررسی تداخل امتحان‌ها؛ این برنامه رسید ثبت‌نام رسمی نیست.
               </p>
             </div>
           </div>
 
           {/* Action Tools */}
-          <div className="flex flex-wrap items-center gap-2 self-stretch lg:self-auto justify-end print:hidden">
+          <div className="vh-planner-tools flex flex-wrap items-center gap-2 self-stretch lg:self-auto justify-end print:hidden">
             
 
             <button
@@ -458,12 +462,12 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
               type="button"
               disabled={printableCount === 0}
               onClick={() => { if (printableCount > 0) window.print(); }}
-              className="px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-xl transition-colors text-xs flex items-center gap-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-xl transition-colors text-xs flex items-center gap-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               aria-label={`چاپ ${printViewLabel}`}
               title={`چاپ ${printViewLabel} (PDF)`}
             >
               <Printer className="w-4 h-4" aria-hidden="true" />
-              <span className="hidden sm:inline">چاپ {printViewLabel}</span>
+              <span>چاپ {printViewLabel}</span>
             </button>
 
             <button
@@ -471,12 +475,13 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
               type="button"
               disabled={exportableExamCount === 0}
               aria-describedby={exportCoverageDescription}
+              aria-label="دانلود تقویم امتحانات (ICS)"
               onClick={handleExportExams}
-              className="px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-xl transition-colors text-xs flex items-center gap-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-xl transition-colors text-xs flex items-center gap-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               title="دانلود تقویم امتحانات (ICS)"
             >
               <Download className="w-4 h-4" />
-              <span className="hidden sm:inline">تقویم ICS</span>
+              <span>تقویم ICS</span>
             </button>
 
             {plannedCourses.length > 0 && (
@@ -485,10 +490,12 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
                 type="button"
                 disabled={planBusy}
                 onClick={onClearSchedule}
-                className="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 inline-flex items-center gap-1.5 px-3 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-900 transition-colors text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="پاکسازی کل برنامه"
                 title="پاکسازی کل برنامه"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                <span>پاکسازی برنامه</span>
               </button>
             )}
           </div>
@@ -510,7 +517,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
 
         {/* Units Capacity Status & Progress Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800">
+        <div className="vh-planner-metrics grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800">
           <div className="p-3 bg-slate-50/80 dark:bg-slate-850/60 rounded-2xl border border-slate-200/80 dark:border-slate-800">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-0.5">{hasPartialCoverage ? 'واحد گروه‌های قابل مشاهده' : 'مجموع واحدهای انتخابی'}</span>
             <div className="flex items-baseline gap-1.5">
@@ -585,7 +592,9 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
         {/* Visual Progress Bar */}
         {creditLimits && !hasPartialCoverage && <div className="space-y-1">
-          <div className="w-full bg-slate-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden flex">
+          <div role="progressbar" aria-label="واحدهای انتخابی نسبت به سقف مجاز" aria-valuemin={0} aria-valuemax={creditLimits.max}
+            aria-valuenow={Math.max(0, Math.min(totalUnits, creditLimits.max))} aria-valuetext={`${totalUnits} واحد از سقف ${creditLimits.max} واحد`}
+            className="w-full bg-slate-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden flex">
             <div
               className={`h-full transition-all duration-300 ${
                 totalUnits < creditLimits.min
@@ -597,7 +606,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
               style={{ width: `${Math.min(100, (totalUnits / creditLimits.max) * 100)}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 px-1">
+          <div className="vh-planner-credit-labels flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 px-1">
             <span>حداقل مجاز: {creditLimits.min} واحد</span>
             <span>
               {totalUnits < creditLimits.min
@@ -645,12 +654,13 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
       )}
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 p-1.5 bg-slate-200/70 dark:bg-slate-800/70 rounded-2xl border border-slate-300/60 dark:border-slate-700/60 print:hidden">
+      <div className="vh-planner-nav flex flex-wrap items-center gap-2 p-1.5 bg-slate-200/70 dark:bg-slate-800/70 rounded-2xl border border-slate-300/60 dark:border-slate-700/60 print:hidden" role="group" aria-label="نمای برنامهٔ درسی">
         {!hidePriorityTab && <button
           id="tabPlannerPriorities"
+          type="button"
           aria-pressed={activePlannerTab === 'priorities'}
           onClick={() => setActivePlannerTab('priorities')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
+          className={`min-h-11 min-w-0 flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
             activePlannerTab === 'priorities'
               ? 'bg-white dark:bg-slate-700 text-teal-700 dark:text-teal-400 shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -662,9 +672,10 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
         <button
           id="tabPlannerTimetable"
+          type="button"
           aria-pressed={activePlannerTab === 'timetable'}
           onClick={() => setActivePlannerTab('timetable')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
+          className={`min-h-11 min-w-0 flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
             activePlannerTab === 'timetable'
               ? 'bg-white dark:bg-slate-700 text-teal-700 dark:text-teal-400 shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -681,9 +692,10 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
         <button
           id="tabPlannerExams"
+          type="button"
           aria-pressed={activePlannerTab === 'exams'}
           onClick={() => setActivePlannerTab('exams')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
+          className={`min-h-11 min-w-0 flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
             activePlannerTab === 'exams'
               ? 'bg-white dark:bg-slate-700 text-teal-700 dark:text-teal-400 shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1001,16 +1013,19 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
         <div ref={timetableView} className="space-y-4" onBlurCapture={event => {
           if (event.relatedTarget) focusedLastRemoval.current = null;
         }}>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 print:hidden">
+          <div className="vh-planner-view-intro rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 print:hidden">
             <h3 className="text-lg font-black text-slate-900 dark:text-white">جدول پیوسته هفتگی</h3>
             <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
               ساعت کلاس‌ها دقیقه‌ای و آزاد است. در موبایل روز موردنظر را انتخاب کن؛ در نمایشگر بزرگ همهٔ روزهای هفته را یک‌جا می‌بینی.
             </p>
           </div>
           {selectedOfferings.length === 0 ? (
-            <p ref={timetableEmpty} tabIndex={-1} className="rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-7 text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
-              هنوز گروهی به برنامه اضافه نشده است. برای دیدن جدول هفتگی، ابتدا گروه‌های موردنظر را به برنامه اضافه کن.
-            </p>
+            <div className="vh-planner-empty rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <p ref={timetableEmpty} tabIndex={-1} className="text-sm leading-7 text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-slate-200">
+                هنوز گروهی به برنامه اضافه نشده است. برای دیدن جدول هفتگی، ابتدا گروه‌های موردنظر را به برنامه اضافه کن.
+              </p>
+              {onOpenOfferings && <button type="button" onClick={onOpenOfferings} className="vh-planner-discover mt-3 min-h-11 rounded-xl bg-teal-700 px-4 font-bold text-white print:hidden">مشاهدهٔ درس‌های ارائه‌شده</button>}
+            </div>
           ) : (
             <FluidWeekTimetable
               entries={selectedOfferings.map(item => ({
@@ -1031,7 +1046,10 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
       {/* VIEW 3: EXAM CALENDAR */}
       {activePlannerTab === 'exams' && (
-        <ExamCalendar selectedItems={selectedOfferings} />
+        <div className="vh-planner-exams">
+          <ExamCalendar selectedItems={selectedOfferings} />
+          {selectedOfferings.length === 0 && onOpenOfferings && <button type="button" onClick={onOpenOfferings} className="vh-planner-discover mt-3 min-h-11 rounded-xl bg-teal-700 px-4 font-bold text-white print:hidden">مشاهدهٔ درس‌های ارائه‌شده</button>}
+        </div>
       )}
 
       {/* Educationalyar Copy Modal */}

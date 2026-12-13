@@ -1292,6 +1292,8 @@ export const StudentDashboard: React.FC = () => {
                 onRemoveFallbackOffering={handleRemoveFallbackOffering}
                 onReorderCourses={handleReorderCourses}
                 onClearSchedule={handleClearSchedule}
+                onOpenOfferings={() => navigateWorkspace('offerings')}
+                productName={vahedchiProduct ? 'واحدچی' : 'درس‌چین'}
                 planBusy={planWritesBlocked}
                 analysisRefreshing={refreshingPlanAnalysis}
                 isDemo={isBrowserDemo}

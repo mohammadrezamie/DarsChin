@@ -32,3 +32,15 @@ describe('student schedule with no selected groups', () => {
     expect(html).toContain('برای نمایش تقویم امتحانات، ابتدا گروه‌های موردنظر را به برنامه اضافه کن.');
   });
 });
+
+it('offers a nonmutating route to course discovery in empty planner views and uses the selected print brand', () => {
+  for (const plannerView of ['timetable', 'exams'] as const) {
+    const html = renderToStaticMarkup(<SchedulePlanner evaluations={[]} selectedOfferingIds={[]} plannerView={plannerView}
+      onToggleScheduleOffering={() => { throw Error('unexpected mutation'); }} onClearSchedule={() => { throw Error('unexpected clear'); }}
+      onOpenOfferings={() => {}} productName="VAHEDCHI" hidePriorityTab />);
+    expect(html).toContain('مشاهدهٔ درس‌های ارائه‌شده');
+    expect(html).toContain('سامانه تصمیم‌یار انتخاب واحد VAHEDCHI');
+    expect(html).toContain('data-planner-view="' + plannerView + '"');
+    expect(html).toContain('aria-label="دانلود تقویم امتحانات (ICS)"');
+  }
+});
