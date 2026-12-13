@@ -54,8 +54,28 @@ export async function verifyAmbiguousRegistration(page, base) {
   const originalViewport=page.viewportSize()||{width:390,height:844};
   for(const width of [320,390,430,1440]){
     await page.setViewportSize({width,height:originalViewport.height});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,
-      "Ambiguous registration recovery must fit "+width+"px");
+    const metrics=await page.evaluate(()=>({
+      innerWidth,clientWidth:document.documentElement.clientWidth,
+      documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,
+      visualWidth:window.visualViewport?.width??null,
+      candidates:[...document.querySelectorAll('body *')].flatMap(el=>{
+        const rect=el.getBoundingClientRect();
+        if(!rect.width||!rect.height)return [];
+        const style=getComputedStyle(el);
+        const outside=Math.max(0,-rect.left,rect.right-innerWidth);
+        const extra=style.overflowX==='visible'?el.scrollWidth-el.clientWidth:0;
+        const score=Math.max(outside,extra);
+        if(score<=2)return [];
+        return [{tag:el.tagName,id:el.id,classes:[...el.classList].slice(0,10),
+          left:Math.round(rect.left),right:Math.round(rect.right),width:Math.round(rect.width),
+          clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,overflowX:style.overflowX,
+          score:Math.round(score)}];
+      }).sort((a,b)=>b.score-a.score).slice(0,20),
+    }));
+    if(metrics.documentWidth>metrics.innerWidth+1){
+      await page.screenshot({path:'browser-artifacts/registration-ambiguous-'+width+'px-overflow.png',fullPage:true}).catch(()=>{});
+      assert.fail("Ambiguous registration recovery must fit "+width+"px: "+JSON.stringify(metrics));
+    }
   }
   await page.setViewportSize(originalViewport);
   for(const dark of [false,true]){
