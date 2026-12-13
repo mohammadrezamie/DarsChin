@@ -1,3 +1,4 @@
+import {indexVachiMesh,type VachiIndexedMesh} from './vachi-indexed-mesh';
 import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
 import { buildMesh,pashoPose,pashoHeroPose,meshKinds,type MeshKind } from './pasho-model';
 import { centeredGaze,type Gaze } from './pasho-life';
@@ -13,7 +14,10 @@ import {createVachiRaster,type RasterVertex} from './vachi-raster';
 /** Bounded true software rendering: depth buffer + interpolated vertex lighting. */
 export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
   const ctx=canvas.getContext('2d');if(!ctx)return null;
-  const meshes=Object.fromEntries(meshKinds.map(kind=>[kind,buildMesh(kind,'low')])) as Record<MeshKind,Float32Array>;
+  const meshes=Object.fromEntries(meshKinds.map(kind=>[kind,indexVachiMesh(buildMesh(kind,'low'))])) as Record<MeshKind,VachiIndexedMesh>;
+  // Reuse a single scratch array of projected vertices. Every instance still
+  // receives its own pose, normal transform and lighting before rasterizing.
+  const projected:RasterVertex[]=[];
   let raster:ReturnType<typeof createVachiRaster>|null=null,frame:ImageData|null=null;
   function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false,preset:VachiCameraPreset='full',quality:VachiQuality='balanced'){
     const budget=vachiRenderBudget('software',stage,quality);
@@ -23,7 +27,7 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     raster.clear();
     const camera=vachiCameraFrame(stage,preset),aspect=w/h,travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
     for(const p of withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage)){
-      const offset=isFixedVachiStagePart(p.name)?0:travel,v=meshes[p.mesh];
+      const offset=isFixedVachiStagePart(p.name)?0:travel,{vertices:v,indices}=meshes[p.mesh];
       const material=surfaceFor(p.name),roughness=surfaceRoughness[material],emission=vachiStageEmission(p.name,stage);
       const transform=(i:number):RasterVertex=>{
         const rotated=rotateModelPoint([v[i]*p.scale[0],v[i+1]*p.scale[1],v[i+2]*p.scale[2]],p.pitch,p.roll);
@@ -32,13 +36,17 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
         const [screenX,screenY]=vachiProjectPoint(point,offset,aspect,camera);
         const [nx,ny,nz]=rotateModelPoint([v[i+3]/p.scale[0],v[i+4]/p.scale[1],v[i+5]/p.scale[2]],p.pitch,p.roll);
         const [r,g,b]=vachiVertexColor(vachiCameraPoint([nx,ny,nz],yaw,stage,preset),p.color,roughness,material,[v[i],v[i+1],v[i+2]],stage,emission);
-        return {x:(screenX+1)*w/2,y:(1-screenY)*h/2,z,r,g,b};
+        const target=projected[i/6]??(projected[i/6]={x:0,y:0,z:0,r:0,g:0,b:0});
+        target.x=(screenX+1)*w/2;target.y=(1-screenY)*h/2;target.z=z;
+        target.r=r;target.g=g;target.b=b;
+        return target;
       };
       // No triangle centroid ordering or scene-layer occlusion overrides.
       // Depth selects the visible surface even for intersecting accessories.
-      for(let i=0;i<v.length;i+=18)raster.triangle(transform(i),transform(i+6),transform(i+12));
+      for(let i=0;i<v.length;i+=6)transform(i);
+      for(let i=0;i<indices.length;i+=3)raster.triangle(projected[indices[i]],projected[indices[i+1]],projected[indices[i+2]]);
     }
     frame.data.set(raster.pixels);ctx!.putImageData(frame,0,0);
   }
-  return {draw,dispose:()=>{raster=null;frame=null;ctx.clearRect(0,0,canvas.width,canvas.height);}};
+  return {draw,dispose:()=>{raster=null;frame=null;projected.length=0;ctx.clearRect(0,0,canvas.width,canvas.height);}};
 }

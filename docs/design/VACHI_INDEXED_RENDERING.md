@@ -1,0 +1,9 @@
+# VACHI rendering efficiency — exact indexed geometry
+
+December 13, 2026. Preserve the actual interactive fox identity and increase the room for richer geometry without unbounded CPU/GPU work. No generated image, dependency, new controls, or release activation.
+
+Both render paths now use exact position-and-normal indexed meshes. The WebGL 1 path uploads compact vertex and Uint16 element buffers and retains original triangle submission order, material, transforms, winding, lighting, and depth behavior. The CPU path computes lighting and screen projection once per unique vertex per part, reuses a bounded projected-vertex scratch array, then rasterizes the original indexed triangle stream. Hard edges and Float32 bit patterns (including signed zero) are preserved; no approximate vertex welding. Existing resource disposal includes both GPU buffers. No pixel or animation budget is relaxed.
+
+Tests reconstruct every source mesh bit-for-bit at both resolutions, protect distinct normals, reject invalid input, compare scene transform counts and upload byte estimates, compare CPU raster pixel/depth equivalence, and assert wiring of both render paths. The target assertions represent operation counts and buffer bytes, not measured FPS or battery performance. Real browser and physical-device profiling remain outstanding.
+
+Parent 52f9793 quality and study checks passed at inspection; browser, authentication and demand checks were still running. Keep this continuation staged while those gates complete; do not cancel them by pushing the main PR. New exact-head CI and screenshots required. Rollback by retaining the parent. Graphify 6ced4ad9 matched current main but exposed browser infrastructure, not branch geometry; exact mesh, raster, render paths, budgets and source assertions were reviewed. Applied local quality engineering and visual QA rules, and retained prior VACHI design constraints. Full upstream study not newly claimed.

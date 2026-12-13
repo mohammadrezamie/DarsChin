@@ -1,3 +1,4 @@
+import {indexVachiMesh} from './vachi-indexed-mesh';
 import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
 import { buildMesh, pashoPose,pashoHeroPose, meshKinds, type MeshKind } from './pasho-model';
 import type { PashoMood } from './pasho-state';
@@ -95,10 +96,14 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     const pos=gl.getAttribLocation(p,'aPosition'),normal=gl.getAttribLocation(p,'aNormal');
     const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone','uRelief','uCameraPitch','uZoom','uFocusY','uStudio','uEmission'].map(n=>[n,gl.getUniformLocation(p,n)]));
     if(pos<0||normal<0||Object.values(uniforms).some(v=>v===null))throw Error('locations');
-    const meshes={} as Record<MeshKind,{buffer:WebGLBuffer; count:number}>;
+    const meshes={} as Record<MeshKind,{buffer:WebGLBuffer; elements:WebGLBuffer; count:number}>;
     for(const kind of meshKinds){
-      const data=buildMesh(kind),buffer=gl.createBuffer();if(!buffer)throw Error('buffer');buffers.push(buffer);
-      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);meshes[kind]={buffer,count:data.length/6};
+      const {vertices,indices}=indexVachiMesh(buildMesh(kind));
+      const buffer=gl.createBuffer();if(!buffer)throw Error('buffer');buffers.push(buffer);
+      const elements=gl.createBuffer();if(!elements)throw Error('element buffer');buffers.push(elements);
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+      meshes[kind]={buffer,elements,count:indices.length};
     }
     const materialTextures={} as Record<VachiTextureKind,WebGLTexture>;
     gl.activeTexture(gl.TEXTURE0);
@@ -133,6 +138,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
         if(offset!==previousTravel){gl!.uniform1f(uniforms.uTravel,offset);previousTravel=offset;}
         if(active!==part.mesh){
           active=part.mesh;gl!.bindBuffer(gl!.ARRAY_BUFFER,meshes[active].buffer);
+          gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER,meshes[active].elements);
           gl!.enableVertexAttribArray(pos);gl!.vertexAttribPointer(pos,3,gl!.FLOAT,false,24,0);
           gl!.enableVertexAttribArray(normal);gl!.vertexAttribPointer(normal,3,gl!.FLOAT,false,24,12);
         }
@@ -144,7 +150,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
         gl!.uniform1f(uniforms.uRelief,profile.relief);
         gl!.uniform1f(uniforms.uBroadTone,material==='fur'?.035:material==='cloth'?.025:0);
         gl!.uniform1f(uniforms.uEmission,vachiStageEmission(part.name,stage));
-        gl!.drawArrays(gl!.TRIANGLES,0,meshes[part.mesh].count);
+        gl!.drawElements(gl!.TRIANGLES,meshes[part.mesh].count,gl!.UNSIGNED_SHORT,0);
       }
     }
     return {draw,dispose};
