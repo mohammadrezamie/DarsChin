@@ -112,7 +112,24 @@ try{
   assert.equal(await page.locator('.vc-demo-only').count(),0,'The brand studio replaces the duplicate legacy mini-planner.');
   assert.equal(await page.locator('#hero #workspaces').count(),1);
   assert.equal(await page.locator('h1').count(),1);
-  report.renderers.push(await page.locator('.vc-character .pasho-model').getAttribute('data-renderer'));
+  const heroRenderer=await page.locator('.vc-character .pasho-model').getAttribute('data-renderer');
+  report.renderers.push(heroRenderer);
+  // A fallback alone must not silently certify the changed GPU shader.
+  // Probe the same context attributes only when the hero chose CPU.
+  if(heroRenderer==='software'){
+    const available=await page.evaluate(()=>{
+      const probe=document.createElement('canvas');
+      const gl=probe.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false});
+      if(!gl)return false;
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return true;
+    });
+    assert(!available,'WebGL context available but VACHI fell back: investigate shader or resource initialization.');
+    record('GPU unavailable; actual software renderer used');
+  }else{
+    assert.equal(heroRenderer,'webgl');
+    record('actual GPU shader initialized');
+  }
   await fit(page,'brand landing');
   assert.equal(await page.locator('.vc-character .pasho-model').getAttribute('data-stage'),'true');
   assert.equal(await page.locator('.vc-platform').count(),0,'Do not cover scene controls with a CSS platform.');

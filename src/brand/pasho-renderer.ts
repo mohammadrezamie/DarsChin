@@ -13,7 +13,7 @@ import {buildVachiTexture,VACHI_TILE_SIZE,vachiTextureKinds,vachiMaterials,type 
 const vertexSource = `
 attribute vec3 aPosition; attribute vec3 aNormal;
 uniform vec3 uCenter; uniform vec3 uScale; uniform float uRoll; uniform float uPitch; uniform float uYaw; uniform float uAspect; uniform float uTravel; uniform float uCameraPitch; uniform float uZoom; uniform float uFocusY;
-varying vec3 vNormal; varying vec3 vPoint; varying vec3 vLocal; varying vec3 vLocalNormal;
+varying vec3 vNormal; varying vec3 vLocalX; varying vec3 vLocalZ; varying vec3 vLocal; varying vec3 vLocalNormal;
 vec3 pitch(vec3 p,float a){return vec3(p.x,cos(a)*p.y-sin(a)*p.z,sin(a)*p.y+cos(a)*p.z);}
 vec3 roll(vec3 p,float a){return vec3(cos(a)*p.x-sin(a)*p.y,sin(a)*p.x+cos(a)*p.y,p.z);}
 vec3 yaw(vec3 p,float a){return vec3(cos(a)*p.x+sin(a)*p.z,p.y,-sin(a)*p.x+cos(a)*p.z);}
@@ -21,25 +21,42 @@ void main(){
  vec3 world=roll(pitch(aPosition*uScale,uPitch),uRoll)+uCenter;
  vec3 p=pitch(yaw(world,uYaw),uCameraPitch);
  vNormal=normalize(pitch(yaw(roll(pitch(aNormal/uScale,uPitch),uRoll),uYaw),uCameraPitch));
- vPoint=p; vLocal=aPosition; vLocalNormal=aNormal;
+ vLocalX=pitch(yaw(roll(pitch(vec3(1.,0.,0.),uPitch),uRoll),uYaw),uCameraPitch);
+ vLocalZ=pitch(yaw(roll(pitch(vec3(0.,0.,1.),uPitch),uRoll),uYaw),uCameraPitch);
+ vLocal=aPosition; vLocalNormal=aNormal;
  float perspective=1.0/(1.0-p.z*0.10);
  gl_Position=vec4((p.x*perspective+uTravel)*uZoom/(1.65*max(1.0,uAspect)),(p.y*perspective-0.10-uFocusY)*uZoom*min(1.0,uAspect)/1.82,-p.z*0.30,1.0);
 }`;
 const fragmentSource = `
 precision mediump float;
-uniform vec3 uColor; uniform float uRoughness; uniform sampler2D uMaterialTexture; uniform vec4 uMaterial; uniform float uBroadTone; uniform float uStudio; uniform float uEmission; varying vec3 vNormal; varying vec3 vPoint; varying vec3 vLocal; varying vec3 vLocalNormal;
-vec2 materialSample(){
+uniform vec3 uColor; uniform float uRoughness; uniform sampler2D uMaterialTexture; uniform vec4 uMaterial; uniform float uBroadTone; uniform float uRelief; uniform float uStudio; uniform float uEmission; varying vec3 vNormal; varying vec3 vLocalX; varying vec3 vLocalZ; varying vec3 vLocal; varying vec3 vLocalNormal;
+struct MaterialSample { vec2 toneRoughness; vec2 slope; };
+float decodeSlope(float b){return clamp((255.0*b-128.0)/127.0,-1.0,1.0);}
+MaterialSample materialSample(){
  vec3 w=pow(abs(normalize(vLocalNormal)),vec3(4.0)); w/=max(0.001,w.x+w.y+w.z);
  vec3 p=vLocal*uMaterial.x;
- return texture2D(uMaterialTexture,p.zy).rg*w.x+texture2D(uMaterialTexture,p.xz).rg*w.y+texture2D(uMaterialTexture,p.xy).rg*w.z;
+ vec3 tx=texture2D(uMaterialTexture,p.zy).rgb,ty=texture2D(uMaterialTexture,p.xz).rgb,tz=texture2D(uMaterialTexture,p.xy).rgb;
+ // U follows local Z on the YZ projection and local X on the others.
+ return MaterialSample(tx.rg*w.x+ty.rg*w.y+tz.rg*w.z,
+   vec2(decodeSlope(ty.b)*w.y+decodeSlope(tz.b)*w.z,decodeSlope(tx.b)*w.x));
+}
+vec3 softHighlight(vec3 color){
+ float peak=max(color.r,max(color.g,color.b));
+ if(peak<=.82)return color;
+ float mapped=.82+.18*(1.0-exp(-(peak-.82)/.18));
+ return color*(mapped/peak);
 }
 void main(){
  vec3 n=normalize(vNormal); vec3 light=normalize(vec3(-0.55,0.8,1.0));
+ MaterialSample sampled=materialSample();
+ vec3 grain=vLocalX*sampled.slope.x+vLocalZ*sampled.slope.y;
+ // Tangent-plane perturbation, deliberately bounded and portrait-only.
+ n=normalize(n-uStudio*uRelief*(grain-n*dot(n,grain)));
  float d=max(dot(n,light),0.0);
  float fill=max(dot(n,normalize(vec3(0.75,0.35,0.6))),0.0);
  float rim=pow(1.0-max(n.z,0.0),2.4)*0.11;
  float sky=0.08*(n.y*0.5+0.5);
- vec2 material=materialSample();
+ vec2 material=sampled.toneRoughness;
  float rough=clamp(uRoughness+(material.g-.5)*uMaterial.y*.5,.08,.98);
  float spec=pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),mix(85.0,12.0,rough))*(1.0-rough)*0.32*uMaterial.w;
  float broad=1.0+clamp(vLocal.y,-1.0,1.0)*uBroadTone;
@@ -54,7 +71,7 @@ void main(){
  float cool=edge*max(0.0,dot(n,normalize(vec3(1.,.25,-.35))))*.19;
  float bounce=max(0.0,-n.y)*.075;
  vec3 tint=vec3(1.,.52,.19)*warm+vec3(.25,.95,1.)*cool+vec3(.26,.70,.74)*bounce;
- c=mix(c,mix(c+tint*(.4+.6*uColor),uColor,uEmission),uStudio);
+ c=mix(c,mix(softHighlight(c+tint*(.4+.6*uColor)),uColor,uEmission),uStudio);
  c=clamp(c,0.0,1.0);
  gl_FragColor=vec4(c,1.0);
 }`;
@@ -76,7 +93,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link');
     gl.useProgram(p);
     const pos=gl.getAttribLocation(p,'aPosition'),normal=gl.getAttribLocation(p,'aNormal');
-    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone','uCameraPitch','uZoom','uFocusY','uStudio','uEmission'].map(n=>[n,gl.getUniformLocation(p,n)]));
+    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone','uRelief','uCameraPitch','uZoom','uFocusY','uStudio','uEmission'].map(n=>[n,gl.getUniformLocation(p,n)]));
     if(pos<0||normal<0||Object.values(uniforms).some(v=>v===null))throw Error('locations');
     const meshes={} as Record<MeshKind,{buffer:WebGLBuffer; count:number}>;
     for(const kind of meshKinds){
@@ -124,6 +141,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
         if(activeTexture!==profile.texture){activeTexture=profile.texture;gl!.bindTexture(gl!.TEXTURE_2D,materialTextures[activeTexture]);}
         gl!.uniform1f(uniforms.uRoughness,surfaceRoughness[material]);
         gl!.uniform4f(uniforms.uMaterial,profile.repeat,profile.strength,profile.sheen,profile.specular);
+        gl!.uniform1f(uniforms.uRelief,profile.relief);
         gl!.uniform1f(uniforms.uBroadTone,material==='fur'?.035:material==='cloth'?.025:0);
         gl!.uniform1f(uniforms.uEmission,vachiStageEmission(part.name,stage));
         gl!.drawArrays(gl!.TRIANGLES,0,meshes[part.mesh].count);

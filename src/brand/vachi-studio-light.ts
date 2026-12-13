@@ -19,6 +19,14 @@ export function vachiStageEmission(name:string,studio:boolean){
 const normalize=(p:Vec3):Vec3=>{const n=Math.hypot(...p)||1;return [p[0]/n,p[1]/n,p[2]/n];};
 const warm=normalize([-1,.3,-.25]),cool=normalize([1,.25,-.35]);
 const dot=(a:Vec3,b:Vec3)=>Math.max(0,a[0]*b[0]+a[1]*b[1]+a[2]*b[2]);
+/** Hue-preserving shoulder for bright studio materials. Keep ordinary lighting
+ * and fully emissive brand colors independent of this display-space finish. */
+export function vachiSoftHighlight(color:Vec3):Vec3{
+  const peak=Math.max(...color);
+  if(peak<=.82)return color;
+  const mapped=.82+.18*(1-Math.exp(-(peak-.82)/.18));
+  return color.map(v=>v*mapped/peak) as Vec3;
+}
 /** Artist-directed edge lights and ground bounce. Values are in the same
  * normalized display-space approximation as the existing renderer.
  * This is not a physically based light transport or bloom implementation. */
@@ -28,9 +36,10 @@ export function vachiStudioFinish(normal:Vec3,base:Vec3,lit:Vec3,studio:boolean,
   const w=edge*dot(n,warm)*.20,c=edge*dot(n,cool)*.19;
   const bounce=Math.max(0,-n[1])*.075;
   const e=Number.isFinite(emission)?Math.max(0,Math.min(1,emission)):0;
-  return lit.map((value,i)=>{
+  const illuminated=lit.map((value,i)=>{
     const tint=[1,.52,.19][i]*w+[.25,.95,1][i]*c+[.26,.70,.74][i]*bounce;
-    const illuminated=value+tint*(.4+.6*base[i]);
-    return Math.max(0,Math.min(1,illuminated*(1-e)+base[i]*e));
+    return value+tint*(.4+.6*base[i]);
   }) as Vec3;
+  const mapped=vachiSoftHighlight(illuminated);
+  return mapped.map((v,i)=>Math.max(0,Math.min(1,v*(1-e)+base[i]*e))) as Vec3;
 }

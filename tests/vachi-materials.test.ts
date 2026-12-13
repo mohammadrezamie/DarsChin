@@ -3,6 +3,7 @@ import {buildVachiTexture,sampleVachiTexture,VACHI_TILE_SIZE,vachiTextureKinds,v
 import {surfaceFor,surfaceRoughness} from '../src/brand/vachi-spatial';
 import {vachiVertexColor} from '../src/brand/vachi-lighting';
 import {readFileSync} from 'node:fs';
+import {vachiSoftHighlight,vachiStudioFinish} from '../src/brand/vachi-studio-light';
 describe('VACHI original material finish',()=>{
   it('generates deterministic bounded power-of-two mipmap-ready textures',()=>{
     expect(VACHI_TILE_SIZE&(VACHI_TILE_SIZE-1)).toBe(0);
@@ -33,8 +34,38 @@ describe('VACHI original material finish',()=>{
       expect(c.every(x=>Number.isFinite(x)&&x>=0&&x<=255)).toBe(true);
     }
   });
+  it('packs exactly the periodic signed tone derivative into the existing blue channel',()=>{
+    for(const kind of vachiTextureKinds){
+      const size=VACHI_TILE_SIZE,data=buildVachiTexture(kind),slopes=new Set<number>();
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const i=(y*size+x)*4,left=data[(y*size+(x+size-1)%size)*4],right=data[(y*size+(x+1)%size)*4];
+        const expected=128+Math.round(127*Math.max(-1,Math.min(1,3*(right-left)/255)));
+        if(data[i+2]!==expected)throw Error('Incorrect wrapped slope at '+x+','+y);
+        slopes.add(data[i+2]);
+      }
+      if(kind==='smooth')expect([...slopes]).toEqual([128]);else expect(slopes.size).toBeGreaterThan(10);
+    }
+    expect(vachiMaterials.fur.relief).toBeGreaterThan(vachiMaterials.cloth.relief);
+    expect(vachiMaterials.eye.relief).toBe(0);
+  });
+  it('compresses bright studio highlights without clipping individual channels or shifting ratios',()=>{
+    const low:[number,number,number]=[.7,.3,.2];
+    expect(vachiSoftHighlight(low)).toBe(low);
+    let last=.82;
+    for(const x of [.82,.83,.9,1,1.2,2,4]){
+      const out=vachiSoftHighlight([x,x*.55,x*.25]);
+      expect(out[0]).toBeGreaterThanOrEqual(last);
+      expect(out[0]).toBeLessThanOrEqual(1);
+      expect(out[1]/out[0]).toBeCloseTo(.55,10);
+      expect(out[2]/out[0]).toBeCloseTo(.25,10);
+      last=out[0];
+    }
+    const base:[number,number,number]=[1,.4,.2],lit:[number,number,number]=[1.2,.7,.4];
+    expect(vachiStudioFinish([0,0,1],base,lit,false)).toBe(lit);
+    expect(vachiStudioFinish([0,0,1],base,lit,true,1)).toEqual(base);
+  });
   it('uses mipmapped repeating textures and disposes resources with the renderer',()=>{
     const source=readFileSync('src/brand/pasho-renderer.ts','utf8');
-    for(const s of ['gl.generateMipmap(gl.TEXTURE_2D)','gl.LINEAR_MIPMAP_LINEAR','gl.TEXTURE_WRAP_S,gl.REPEAT','gl!.deleteTexture(t)','materialSample()','vLocalNormal'])expect(source).toContain(s);
+    for(const s of ['gl.generateMipmap(gl.TEXTURE_2D)','gl.LINEAR_MIPMAP_LINEAR','gl.TEXTURE_WRAP_S,gl.REPEAT','gl!.deleteTexture(t)','materialSample()','vLocalNormal','uRelief','decodeSlope','softHighlight','grain-n*dot(n,grain)'])expect(source).toContain(s);
   });
 });

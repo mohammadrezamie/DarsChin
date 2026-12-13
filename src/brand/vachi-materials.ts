@@ -2,14 +2,14 @@ import type {SurfaceKind,XYZ} from './vachi-spatial';
 export const VACHI_TILE_SIZE=128;
 export const vachiTextureKinds=['smooth','fur','weave','rubber'] as const;
 export type VachiTextureKind=typeof vachiTextureKinds[number];
-export type VachiMaterial={texture:VachiTextureKind;repeat:number;strength:number;sheen:number;specular:number};
+export type VachiMaterial={texture:VachiTextureKind;repeat:number;strength:number;sheen:number;specular:number;relief:number};
 export const vachiMaterials:Readonly<Record<SurfaceKind,VachiMaterial>>={
-  fur:{texture:'fur',repeat:1.75,strength:.17,sheen:.14,specular:.40},
-  cloth:{texture:'weave',repeat:2.6,strength:.13,sheen:.035,specular:.45},
-  rubber:{texture:'rubber',repeat:2.1,strength:.085,sheen:.015,specular:.62},
-  plastic:{texture:'smooth',repeat:1,strength:0,sheen:0,specular:1},
-  paper:{texture:'smooth',repeat:1,strength:0,sheen:.015,specular:.35},
-  eye:{texture:'smooth',repeat:1,strength:0,sheen:0,specular:1.15},
+  fur:{texture:'fur',repeat:1.75,strength:.17,sheen:.14,specular:.40,relief:0.48},
+  cloth:{texture:'weave',repeat:2.6,strength:.13,sheen:.035,specular:.45,relief:0.3},
+  rubber:{texture:'rubber',repeat:2.1,strength:.085,sheen:.015,specular:.62,relief:0.16},
+  plastic:{texture:'smooth',repeat:1,strength:0,sheen:0,specular:1,relief:0},
+  paper:{texture:'smooth',repeat:1,strength:0,sheen:.015,specular:.35,relief:0},
+  eye:{texture:'smooth',repeat:1,strength:0,sheen:0,specular:1.15,relief:0},
 };
 const tau=2*Math.PI;
 const fract=(x:number)=>x-Math.floor(x);
@@ -54,6 +54,13 @@ export function buildVachiTexture(kind:VachiTextureKind):Uint8Array{
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const [tone,rough]=sampleVachiTexture(kind,(x+.5)/size,(y+.5)/size),i=(y*size+x)*4;
     data[i]=Math.round(tone*255);data[i+1]=Math.round(rough*255);data[i+2]=128;data[i+3]=255;
+  }
+  // Pack a signed, wrapped U slope into the existing blue channel. Alpha
+  // stays opaque; no new textures or shader fetches are required.
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const left=data[(y*size+wrap(x-1,size))*4],right=data[(y*size+wrap(x+1,size))*4];
+    const slope=Math.max(-1,Math.min(1,3*(right-left)/255));
+    data[(y*size+x)*4+2]=128+Math.round(127*slope);
   }
   return data;
 }
