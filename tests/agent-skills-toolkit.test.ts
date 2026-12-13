@@ -72,9 +72,11 @@ describe('mandatory agent learning library', () => {
 
   it('keeps the study workflow read-only and free of PR checkout execution', () => {
     const workflow = read('.github/workflows/agent-study-evidence.yml');
-    expect(workflow).toContain('pull_request_target');
+    expect(workflow).not.toContain('pull_request_target');
+    expect(workflow.match(/if: github.event_name == 'pull_request'/g)).toHaveLength(2);
     expect(workflow).toContain('pull_request:');
     expect(workflow).toContain('pull-requests: read');
+    expect(workflow).toContain('contents: none');
     expect(workflow).not.toContain('actions/checkout');
     expect(workflow).toContain('GH_TOKEN');
   });
