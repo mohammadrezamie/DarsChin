@@ -12,3 +12,4 @@ description: Real-browser verification of student and management journeys, respo
 5. Use Chromium, Firefox, and WebKit when the available browser infrastructure supports them. State unavailable browsers and devices explicitly.
 6. Capture clean screenshots without personal data and attach them to the PR with viewport, theme, role, route, and SHA. A build or static preview is not proof of end-to-end behavior.
 7. Separate pass, fail, skipped, and blocked results. Re-run affected journeys after fixes on the new exact SHA. Never weaken a regression assertion simply to obtain a pass.
+8. Reuse the repository's existing browser runner and pinned tooling; do not install Playwright or a new runner merely because a guide mentions it. If a change adds purposeful motion, inspect frame pacing and measure performance at representative viewports. Never expose frame-rate or animation-engineering controls to customers.

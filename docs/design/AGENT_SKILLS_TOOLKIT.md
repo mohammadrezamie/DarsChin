@@ -23,7 +23,17 @@
 
 ## Owner-authorized internal adaptations
 
-The five DarsChin-specific skills (visual design, mobile accessibility, browser QA, security review, and quality gate) were adapted for this repository from the owner's read-only authorized review of the TakinTech repository at source commit `382891f72ed0c86fd8519a20f88feea553fe5113`. The source review did not authorize writes to TakinTech, transfer of private data or secrets, infrastructure changes, or installation of unrelated tools. These local English guides are adapted project instructions, not a claim that the source repository's unrelated Laravel, Filament, or deployment skills apply here.
+The five DarsChin-specific skills were adapted for this repository from the owner's read-only authorized review of TakinTech at source commit `382891f72ed0c86fd8519a20f88feea553fe5113`. The historical inventory counted 54 distinct skill names across three source directories (162 `SKILL.md` files); this was a directory inventory, not a claim that every skill's content was audited. Only the relevant families below were selected and adapted:
+
+| Local skill | TakinTech source skills reviewed |
+|---|---|
+| Visual design | `frontend-design`, `tna-theme-day-night`, `tna-ux-journeys` |
+| Mobile and accessibility | `tna-accessibility-audit`, `tna-mobile-brand-app-shell`, `tna-persian-english-typography` |
+| Browser QA | `tna-e2e-browser-qa`, `tna-playwright-cli-exploration`, `tna-motion-gpu-performance-qa` |
+| Security review | `tna-static-security-audit`, `tna-safe-dependencies-update` |
+| Quality gate | `tna-free-local-ci`, `tna-safe-dependencies-update` |
+
+The source review did not authorize writes to TakinTech, transfer of private data or secrets, infrastructure changes, or installation of unrelated tools. These local English guides are adapted project instructions, not a claim that the source repository's unrelated Laravel, Filament, or deployment skills apply here.
 
 ## Licensed upstream material
 
