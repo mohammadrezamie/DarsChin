@@ -22,6 +22,22 @@ function valid(user:User|undefined,session:RefreshSession):user is User{
  return !!user&&!user.deactivatedAt&&!staffAccessBlocked(user)&&(user.sessionVersion??0)===session.sessionVersion&&session.expiresAt>Date.now()&&
   (process.env.DARSCHYN_ACCESS_MODE!=='owner_only'||isRootOwner(user));
 }
+/** Resolve an existing credential without rotating it or granting a token.
+ * The caller must independently verify a matching signed logout identity. */
+export function matchingLogoutRefreshUser(req:Request,identity:{id:string;sessionVersion:number}):User|undefined{
+ const raw=readCookie(req);if(!raw)return;
+ const session=db.data.refreshSessions?.find(s=>s.digest===digest(raw));
+ if(!session||session.userId!==identity.id||session.sessionVersion!==identity.sessionVersion)return;
+ const user=db.users.find(u=>u.id===identity.id);
+ if(valid(user,session))return user;
+}
+
+/** Remove only the affected account's refresh rows as part of the caller's
+ * synchronous credential/version mutation. Caller owns persistence/rollback. */
+export function removeAccountRefreshSessions(userId:string):void{
+ if(db.data.refreshSessions)db.data.refreshSessions=db.data.refreshSessions.filter(row=>row.userId!==userId);
+}
+
 /** Atomic rotating server-side refresh credential; the raw cookie is never persisted. */
 export function issueRefreshSession(req:Request,res:Response,user:User){
  const old=db.data.refreshSessions,now=Date.now(),raw=crypto.randomBytes(32).toString('base64url'),oldDigest=digest(readCookie(req));

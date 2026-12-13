@@ -2,6 +2,8 @@ import {afterEach,beforeAll,describe,expect,it,vi} from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import {createHash,randomBytes} from 'node:crypto';
 import {db} from '../server/db/database';
 import {authRouter} from '../server/routes/auth';
 import {otpRouter} from '../server/routes/otp';
@@ -146,5 +148,83 @@ describe('persistent revocable sessions and approved SMS',()=>{
     mock.mockResolvedValue(new Response(JSON.stringify({success:true,result:{resultCode:18}}),{status:200}));
     expect(await sendApprovedBatch([mobile],config.announcementTemplate)).toMatchObject({status:'FAILED',providerResultCode:18});
    }finally{db.data=original;}
+ });
+});
+
+
+describe('explicit logout after bearer expiry',()=>{
+ function fixture(){
+  const original=db.data,owner={...student,sessionVersion:0},peer={...delegate,sessionVersion:0};
+  const raw=randomBytes(32).toString('base64url'),other=randomBytes(32).toString('base64url');
+  const row=(userId:string,token:string)=>({digest:createHash('sha256').update(token).digest('hex'),userId,sessionVersion:0,expiresAt:Date.now()+86400000});
+  db.data={...original,users:[owner,peer],refreshSessions:[row(owner.id,raw),row(peer.id,other)],auditLogs:[]};
+  const token=(id=owner.id,sv=0,secret=process.env.JWT_SECRET!)=>jwt.sign({id,sv},secret,{expiresIn:-1});
+  vi.stubEnv('DARSCHYN_ACCESS_MODE','multiuser');
+  const save=vi.spyOn(db,'save').mockImplementation(()=>{});
+  return {owner,peer,token,own:'vahedchi_refresh='+raw,other:'vahedchi_refresh='+other,save,restore:()=>{db.data=original;}};
+ }
+ it('revokes an expired signed bearer only with its matching live cookie, without issuing credentials',async()=>{
+  const f=fixture();
+  try{
+   const stale=f.token(),auth='Bearer '+stale;
+   expect((await request(app).get('/api/auth/me').set('Authorization',auth).set('Cookie',f.own)).status).toBe(401);
+   const live=generateToken(f.owner);
+   const out=await request(app).post('/api/auth/logout').set('Authorization',auth).set('Cookie',f.own);
+   expect(out.status).toBe(200);expect(out.headers['cache-control']).toContain('no-store');
+   expect(out.body.data?.token).toBeUndefined();expect(cookie(out)).toBe('vahedchi_refresh=');
+   expect(f.owner.sessionVersion).toBe(1);expect(db.data.refreshSessions?.map(s=>s.userId)).toEqual([f.peer.id]);
+   expect((await request(app).post('/api/auth/refresh').set('Cookie',f.own)).status).toBe(401);
+   expect((await request(app).get('/api/auth/me').set('Authorization','Bearer '+live)).status).toBe(401);
+   expect((await request(app).post('/api/auth/refresh').set('Cookie',f.other)).status).toBe(200);
+  }finally{f.restore();}
+ });
+ it('rejects foreign, missing, duplicate, stale and forged credentials without mutating either account',async()=>{
+  const f=fixture();
+  try{
+   for(const [token,cookieValue] of [[f.token(),f.other],[f.token(),''],[f.token(),f.own+'; '+f.own],[f.token(f.owner.id,1),f.own],[f.token(f.owner.id,0,'synthetic-wrong-signature'),f.own]]){
+    const res=await request(app).post('/api/auth/logout').set('Authorization','Bearer '+token).set('Cookie',cookieValue);
+    expect(res.status).toBe(401);expect(res.headers['set-cookie']).toBeUndefined();
+   }
+   expect((await request(app).post('/api/auth/logout').set('Cookie',f.own)).status).toBe(401);
+   expect(f.save).not.toHaveBeenCalled();expect(f.owner.sessionVersion).toBe(0);expect(f.peer.sessionVersion).toBe(0);expect(db.data.refreshSessions).toHaveLength(2);
+  }finally{f.restore();}
+ });
+ it('denies expired, revoked or inactive refresh identities and owner-only violations',async()=>{
+  const f=fixture();
+  try{
+   const row=db.data.refreshSessions![0],expiry=row.expiresAt;
+   const call=()=>request(app).post('/api/auth/logout').set('Authorization','Bearer '+f.token()).set('Cookie',f.own);
+   row.expiresAt=Date.now()-1;expect((await call()).status).toBe(401);row.expiresAt=expiry;
+   f.owner.sessionVersion=1;expect((await call()).status).toBe(401);f.owner.sessionVersion=0;
+   f.owner.deactivatedAt=new Date().toISOString();expect((await call()).status).toBe(401);delete f.owner.deactivatedAt;
+   vi.stubEnv('DARSCHYN_ACCESS_MODE','owner_only');expect((await call()).status).toBe(401);
+   expect(f.save).not.toHaveBeenCalled();expect(db.data.auditLogs).toHaveLength(0);
+  }finally{f.restore();}
+ });
+ it('restores refresh rows and session version only before replacement and reports uncertain late saves',async()=>{
+  const f=fixture();
+  try{
+   const call=()=>request(app).post('/api/auth/logout').set('Authorization','Bearer '+f.token()).set('Cookie',f.own);
+   f.save.mockImplementationOnce(()=>{throw Error('synthetic private storage failure');});
+   const failed=await call();expect(failed.status).toBe(503);expect(failed.headers['set-cookie']).toBeUndefined();
+   expect(f.owner.sessionVersion).toBe(0);expect(db.data.refreshSessions).toHaveLength(2);expect(db.auditLogs).toHaveLength(0);
+   f.save.mockImplementationOnce(callback=>{callback?.();throw Error('synthetic late flush');});
+   const uncertain=await call();expect(uncertain.status).toBe(503);expect(uncertain.headers['set-cookie']).toBeUndefined();
+   expect(f.owner.sessionVersion).toBe(1);expect(db.data.refreshSessions?.map(s=>s.userId)).toEqual([f.peer.id]);expect(db.auditLogs).toHaveLength(1);
+   expect((await call()).status).toBe(401);
+  }finally{f.restore();}
+ });
+ it('password change removes old refresh rows and preserves another account on success or failure',async()=>{
+  const f=fixture();
+  try{
+   const auth='Bearer '+generateToken(f.owner);
+   const call=()=>request(app).post('/api/auth/change-password').set('Authorization',auth).set('Cookie',f.own).send({currentPassword:password,newPassword:'synthetic-changed-password'});
+   f.save.mockImplementationOnce(()=>{throw Error('synthetic save failure');});
+   expect((await call()).status).toBe(500);expect(db.data.refreshSessions).toHaveLength(2);expect(f.owner.sessionVersion).toBe(0);
+   const changed=await call();expect(changed.status).toBe(200);expect(f.owner.sessionVersion).toBe(1);
+   expect(db.data.refreshSessions).toHaveLength(2);expect(db.data.refreshSessions?.find(row=>row.userId===f.owner.id)?.sessionVersion).toBe(1);
+   expect((await request(app).post('/api/auth/refresh').set('Cookie',f.own)).status).toBe(401);
+   expect((await request(app).post('/api/auth/refresh').set('Cookie',f.other)).status).toBe(200);
+  }finally{f.restore();}
  });
 });

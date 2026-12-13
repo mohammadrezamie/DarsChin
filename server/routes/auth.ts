@@ -6,7 +6,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { requireGuestChallenge } from '../security/turnstile';
 import bcrypt from 'bcryptjs';
 import { db } from '../db/database';
-import { generateToken, AuthenticatedRequest, authenticate, authenticatePasswordSetup } from '../middleware/auth';
+import { generateToken, AuthenticatedRequest, authenticate, authenticatePasswordSetup, expiredLogoutIdentity } from '../middleware/auth';
 import { User, UserRole } from '../../src/types';
 import { canRecoverPasswordWithChallenge, completePasswordRecovery } from '../auth/password-recovery';
 import {saveVisibleMutation} from '../db/persist-mutation';
@@ -15,7 +15,7 @@ import { smsReadiness } from '../sms/service';
 import { validate } from '../middleware/validate';
 import { registerSchema, loginSchema, changePasswordSchema, otpPasswordRecoverySchema } from '../schemas/auth';
 import {staffAccessBlocked,staffAccessMessage} from '../auth/staff-access';
-import {issueRefreshSession,rotateRefreshSession,clearRefreshCookie,renewRefreshIfDue} from '../auth/refresh-session';
+import {issueRefreshSession,rotateRefreshSession,clearRefreshCookie,renewRefreshIfDue,matchingLogoutRefreshUser,removeAccountRefreshSessions} from '../auth/refresh-session';
 import { FailedLoginTracker } from '../security/login-attempts';
 
 export const authRouter = Router();
@@ -342,11 +342,13 @@ authRouter.post('/change-password', authenticatePasswordSetup, validate(changePa
   // The current browser receives a newly signed JWT after persistence.
   const previousPassword = user.password;
   const previousMustChange=user.mustChangePassword;
+  const previousRefreshSessions=db.data.refreshSessions;
   const previousSessionVersion = user.sessionVersion;
   const auditCount = db.auditLogs.length;
   user.password = bcrypt.hashSync(newPassword.trim(), 10);
   user.mustChangePassword=false;
   user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+  removeAccountRefreshSessions(user.id);
 
   db.auditLogs.push({
     id: `log-${randomUUID()}`,
@@ -360,7 +362,7 @@ authRouter.post('/change-password', authenticatePasswordSetup, validate(changePa
 
   const passwordSave=saveVisibleMutation(()=>{
     user.password=previousPassword;user.mustChangePassword=previousMustChange;
-    user.sessionVersion=previousSessionVersion;db.auditLogs.splice(auditCount);
+    user.sessionVersion=previousSessionVersion;db.data.refreshSessions=previousRefreshSessions;db.auditLogs.splice(auditCount);
   });
   if(passwordSave!=='committed')return res.status(500).json({success:false,error:passwordSave==='unconfirmed'?'تغییر رمز هنوز قطعی نیست؛ وضعیت ورود را بررسی کنید.':'تغییر رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.'});
 
@@ -406,10 +408,12 @@ authRouter.post('/recover-password', validate(otpPasswordRecoverySchema), (req, 
   const previousPassword = user.password;
   const previousSessionVersion = user.sessionVersion;
   const previousRecoveredAt = challenge.recoveredAt;
+  const previousRefreshSessions=db.data.refreshSessions;
   const auditCount = db.auditLogs.length;
   user.password = bcrypt.hashSync(newPassword.trim(), 10);
   // OTP recovery must revoke JWTs issued before the reset, not just passwords.
   user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+  removeAccountRefreshSessions(user.id);
   // Consume OTP, credential and audit together in one durable JSON write.
   completePasswordRecovery(challenge);
 
@@ -424,7 +428,7 @@ authRouter.post('/recover-password', validate(otpPasswordRecoverySchema), (req, 
   });
   const recoverySave=saveVisibleMutation(()=>{
     user.password=previousPassword;user.sessionVersion=previousSessionVersion;
-    challenge.recoveredAt=previousRecoveredAt;db.auditLogs.splice(auditCount);
+    challenge.recoveredAt=previousRecoveredAt;db.data.refreshSessions=previousRefreshSessions;db.auditLogs.splice(auditCount);
   });
   if(recoverySave!=='committed')return res.status(500).json({success:false,error:recoverySave==='unconfirmed'?'بازیابی هنوز قطعی نیست؛ وضعیت ورود را بررسی کنید.':'بازیابی رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.'});
   // A failed save must not unlock guessed passwords or consume the OTP in memory.
@@ -460,20 +464,33 @@ authRouter.get('/me', authenticatePasswordSetup, (req: AuthenticatedRequest, res
 // ----------------------------------------------------------------------------
 // 7. LOGOUT (/api/auth/logout)
 // ----------------------------------------------------------------------------
-authRouter.post('/logout', authenticatePasswordSetup, (req: AuthenticatedRequest, res) => {
+authRouter.post('/logout', (req: AuthenticatedRequest,res,next)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  // Expiry recovery is confined to this revocation endpoint. An expired signed
+  // bearer and the current refresh cookie must identify the same active account
+  // and session version; no new bearer or cookie is issued here.
+  const identity=expiredLogoutIdentity(req);
+  if(!identity)return authenticatePasswordSetup(req,res,next);
+  const user=matchingLogoutRefreshUser(req,identity);
+  if(!user)return res.status(401).json({success:false,error:'نشست معتبر نیست.'});
+  req.user=user;
+  next();
+}, (req: AuthenticatedRequest, res) => {
   const user = db.users.find(row => row.id === req.user?.id);
   if (!user) return res.status(401).json({ success: false, error: 'نشست معتبر نیست.' });
   // Stateless JWTs have no individual server-side revocation list. Until a
   // per-device session store exists, logout revokes *all* prior user tokens.
   const previousVersion = user.sessionVersion;
+  const previousRefreshSessions=db.data.refreshSessions;
   const auditCount = db.auditLogs.length;
   user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+  removeAccountRefreshSessions(user.id);
   db.auditLogs.push({
     id: `log-${randomUUID()}`, adminId: user.id, action: 'USER_LOGOUT_ALL_SESSIONS',
     entityType: 'USER', entityId: user.id,
     details: 'خروج ایمن و ابطال همهٔ نشست‌های قبلی.', createdAt: new Date().toISOString(),
   });
-  const logoutSave=saveVisibleMutation(()=>{user.sessionVersion=previousVersion;db.auditLogs.splice(auditCount);});
+  const logoutSave=saveVisibleMutation(()=>{user.sessionVersion=previousVersion;db.data.refreshSessions=previousRefreshSessions;db.auditLogs.splice(auditCount);});
   if(logoutSave!=='committed')return res.status(503).json({success:false,error:logoutSave==='unconfirmed'?'ابطال نشست هنوز قطعی نیست؛ وضعیت نشست را بررسی کنید.':'ابطال نشست ذخیره نشد؛ دوباره تلاش کنید.'});
   clearRefreshCookie(res);
   return res.json({ success: true, message: 'از حساب خارج شدید؛ نشست‌های قبلی نیز باطل شدند.' });
