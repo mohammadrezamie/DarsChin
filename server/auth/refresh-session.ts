@@ -1,0 +1,41 @@
+import crypto from 'node:crypto';
+import type {Request,Response} from 'express';
+import type {User} from '../../src/types';
+import {db} from '../db/database';
+import {staffAccessBlocked} from './staff-access';
+import {isRootOwner} from '../middleware/auth';
+export type RefreshSession={digest:string;userId:string;sessionVersion:number;expiresAt:number};
+const COOKIE='vahedchi_refresh';
+const AGE=365*86400000;
+const digest=(token:string)=>crypto.createHash('sha256').update(token).digest('hex');
+const cookieOptions=()=>({httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict' as const,path:'/api/auth'});
+function readCookie(req:Request){
+ const matches=(req.headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(COOKIE+'='));
+ if(matches.length!==1)return '';
+ const token=matches[0].slice(COOKIE.length+1);
+ return /^[A-Za-z0-9_-]{43}$/.test(token)?token:'';
+}
+export function clearRefreshCookie(res:Response){res.clearCookie(COOKIE,cookieOptions());}
+function valid(user:User|undefined,session:RefreshSession):user is User{
+ return !!user&&!user.deactivatedAt&&!staffAccessBlocked(user)&&(user.sessionVersion??0)===session.sessionVersion&&session.expiresAt>Date.now()&&
+  (process.env.DARSCHYN_ACCESS_MODE!=='owner_only'||isRootOwner(user));
+}
+/** Atomic rotating server-side refresh credential; the raw cookie is never persisted. */
+export function issueRefreshSession(req:Request,res:Response,user:User){
+ const old=db.data.refreshSessions,now=Date.now(),raw=crypto.randomBytes(32).toString('base64url'),oldDigest=digest(readCookie(req));
+ const existing=(old||[]).filter(s=>s.expiresAt>now&&s.digest!==oldDigest&&db.users.some(u=>u.id===s.userId&&(u.sessionVersion??0)===s.sessionVersion&&!u.deactivatedAt));
+ const mine=existing.filter(s=>s.userId===user.id).sort((a,b)=>b.expiresAt-a.expiresAt).slice(0,9);
+ db.data.refreshSessions=[...existing.filter(s=>s.userId!==user.id),...mine,{digest:digest(raw),userId:user.id,sessionVersion:user.sessionVersion??0,expiresAt:now+AGE}];
+ try{db.save();}catch{db.data.refreshSessions=old;return false;}
+ res.cookie(COOKIE,raw,{...cookieOptions(),maxAge:AGE});
+ return true;
+}
+export function rotateRefreshSession(req:Request,res:Response):{user?:User;unavailable?:true}{
+ const raw=readCookie(req);if(!raw)return {};
+ const session=db.data.refreshSessions?.find(s=>s.digest===digest(raw));
+ if(!session)return {};
+ const user=db.users.find(u=>u.id===session.userId);
+ if(!valid(user,session)){clearRefreshCookie(res);return {};}
+ if(!issueRefreshSession(req,res,user))return {unavailable:true};
+ return {user};
+}

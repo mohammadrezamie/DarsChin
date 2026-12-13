@@ -31,7 +31,8 @@ export const DEFAULT_SMS_CONFIGURATION: SmsConfiguration = {
   otpTemplate: 'کد تأیید درس‌چین: {code}\nاعتبار: ۲ دقیقه',
 };
 export function validateSmsTemplate(template: string): boolean {
-  return template.length >= 12 && template.length <= 320 &&
+  const minutes=template.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).match(/(\d+)\s*دقیقه/);
+  return (!minutes||Number(minutes[1])===2)&& template.length >= 12 && template.length <= 320 &&
     (template.match(/\{code\}/g) || []).length === 1 &&
     !/\{(?!code\})[^}]+\}/.test(template) &&
     !/(https?:\/\/|www\.)/i.test(template);

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db/database';
 import {staffAccessBlocked,staffAccessMessage} from '../auth/staff-access';
+import {issueRefreshSession} from '../auth/refresh-session';
 import { generateToken } from '../middleware/auth';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -322,6 +323,7 @@ otpRouter.post('/verify', (req, res) => {
 
     if (user) {
         res.setHeader('Cache-Control','private, no-store');
+        issueRefreshSession(req,res,user);
         const token = generateToken({ id: user.id, roles: user.roles, permissions: user.permissions });
         return res.json({
             success: true,

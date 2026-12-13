@@ -13,6 +13,7 @@ import { smsReadiness } from '../sms/service';
 import { validate } from '../middleware/validate';
 import { registerSchema, loginSchema, changePasswordSchema, otpPasswordRecoverySchema } from '../schemas/auth';
 import {staffAccessBlocked,staffAccessMessage} from '../auth/staff-access';
+import {issueRefreshSession,rotateRefreshSession,clearRefreshCookie} from '../auth/refresh-session';
 import { FailedLoginTracker } from '../security/login-attempts';
 
 export const authRouter = Router();
@@ -210,6 +211,8 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
 
   res.setHeader('Cache-Control','private, no-store');
   if(!student)return res.status(201).json({success:true,message:'درخواست شما ثبت شد و در انتظار بررسی مدیر ارشد است.',data:{pendingApproval:true}});
+  // Refresh storage is optional for compatibility, but never claim persistence when it fails.
+  issueRefreshSession(req,res,newUser);
   // Issue JWT Token
   const token = generateToken({ id: newUser.id, roles: newUser.roles });
 
@@ -295,6 +298,7 @@ authRouter.post('/login', requireGuestChallenge('login'), validate(loginSchema),
   }
   failedLogins.delete(mobile);
 
+  issueRefreshSession(req,res,user);
   // Generate JWT Token
   const token = generateToken(user);
   res.setHeader('Cache-Control','private, no-store');
@@ -369,6 +373,7 @@ authRouter.post('/change-password', authenticatePasswordSetup, validate(changePa
     return res.status(500).json({ success: false, error: 'تغییر رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.' });
   }
 
+  issueRefreshSession(req,res,user);
   res.json({
     success: true,
     message: 'رمز عبور با موفقیت تغییر یافت. نشست‌های قبلی بسته شدند.',
@@ -444,6 +449,14 @@ authRouter.post('/recover-password', validate(otpPasswordRecoverySchema), (req, 
 // ----------------------------------------------------------------------------
 // 6. GET CURRENT USER (/api/auth/me)
 // ----------------------------------------------------------------------------
+authRouter.post('/refresh', (req,res)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  const result=rotateRefreshSession(req,res);
+  if(result.unavailable)return res.status(503).json({success:false,error:'تمدید نشست فعلاً ممکن نیست.'});
+  if(!result.user)return res.status(401).json({success:false,error:'نشست قابل تمدید نیست.'});
+  return res.json({success:true,data:{token:generateToken(result.user),user:sessionIdentity(result.user)}});
+});
+
 authRouter.get('/me', authenticatePasswordSetup, (req: AuthenticatedRequest, res) => {
   const user = db.users.find((u) => u.id === req.user?.id);
   if (!user) {
@@ -479,6 +492,7 @@ authRouter.post('/logout', authenticatePasswordSetup, (req: AuthenticatedRequest
     db.auditLogs.splice(auditCount);
     return res.status(503).json({ success: false, error: 'ابطال نشست ذخیره نشد؛ دوباره تلاش کنید.' });
   }
+  clearRefreshCookie(res);
   return res.json({ success: true, message: 'از حساب خارج شدید؛ نشست‌های قبلی نیز باطل شدند.' });
 });
 

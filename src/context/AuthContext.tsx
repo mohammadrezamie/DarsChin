@@ -92,10 +92,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const token=getStoredToken();
     if(!token){setUser(null);setIsLoading(false);return;}
     setIsLoading(true);
-    const res = await (isHostedAdminDemoEntry()
+    let res = await (isHostedAdminDemoEntry()
       ? refreshHostedAdminDemoSession<User & { token?: string }>()
       : apiRequest<User & { token?: string }>('/api/auth/me'));
     if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return;
+    if(!res.success&&res.code==='AUTH_SESSION_REJECTED'&&!isHostedAdminDemoEntry()){
+      const refreshed=await apiRequest<{token:string;user:User}>('/api/auth/refresh',{method:'POST'});
+      if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return;
+      if(refreshed.success&&refreshed.data){res={success:true,data:{...refreshed.data.user,token:refreshed.data.token}};}
+      else res={success:false,error:refreshed.error,code:refreshed.code};
+    }
     if (res.success && res.data) {
       if (res.data.token) {
         setStoredToken(res.data.token);
@@ -125,6 +131,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsLoading(false);
     }
   }, []);
+
+  useEffect(()=>{
+    const check=()=>{
+      if(document.visibilityState!=='visible'||logoutPending.current)return;
+      const token=getStoredToken();if(!token)return;
+      const claims=decodeJwt(token);
+      if(typeof claims?.exp==='number'&&claims.exp*1000-Date.now()<86400000)void fetchCurrentUser();
+    };
+    const timer=window.setInterval(check,30*60*1000);document.addEventListener('visibilitychange',check);
+    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',check);};
+  },[]);
 
   const login = async (mobile: string, password: string, captchaToken?: string) => {
     if(logoutPending.current)return {success:false,error:'خروج از حساب هنوز تکمیل نشده است.'};

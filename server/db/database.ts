@@ -3,6 +3,7 @@
 // ============================================================================
 
 import fs from 'fs';
+import type {RefreshSession} from '../auth/refresh-session';
 import type { SmsConfiguration, SmsDelivery } from '../sms/service';
 import bcrypt from 'bcryptjs';
 import { getInitialSeedData } from './seed';
@@ -89,6 +90,7 @@ export interface DatabaseSchema {
   otpChallenges: OtpChallenge[];
   captchaChallenges: CaptchaChallenge[];
   smsSettings?: SmsConfiguration;
+  refreshSessions?: RefreshSession[];
   smsHistory?: SmsDelivery[];
 }
 
@@ -354,6 +356,7 @@ this.isInitialized = true;
     // SMS delivery history is personally identifying and is not required to
     // restore the academic catalogue.
     delete safeData.smsSettings;
+    delete safeData.refreshSessions;
     safeData.smsHistory = [];
     return safeData;
   }
