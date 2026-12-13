@@ -3,11 +3,16 @@ import { MessageSquare, RefreshCw, ShieldCheck, Send, ClipboardList } from 'luci
 import { apiRequest } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 
+type Purpose='login'|'registration'|'password_recovery';
+const purposeNames:Record<Purpose,string>={login:'ورود',registration:'ثبت‌نام',password_recovery:'بازیابی رمز'};
+type Pattern={text:string;approved:boolean};
+type Campaign={id:string;createdAt:string;audience:string;total:number;counts:Record<string,number>;configurationChanged:boolean};
+const statusNames:Record<string,string>={PENDING:'در صف',DISPATCHING:'در حال ارسال',ACCEPTED:'پذیرفته‌شده توسط نیازپرداز',FAILED:'رد شده',UNCERTAIN:'نامشخص',SKIPPED:'گیرنده دیگر واجد شرایط نیست',CANCELLED:'لغو شده',LOGGED:'آزمایشی',NOT_CONFIGURED:'تنظیم نشده'};
 type SmsStatus = {
-  mode:'log'|'niazpardaz';senderLine:string;otpTemplate:string;otpApproved?:boolean;announcementTemplate?:string;announcementApproved?:boolean;inviteTemplate?:string;inviteApproved?:boolean;
+  mode:'log'|'niazpardaz';senderLine:string;otpTemplate:string;otpApproved?:boolean;purposeTemplates?:Partial<Record<Purpose,Pattern>>;announcementTemplate?:string;announcementApproved?:boolean;inviteTemplate?:string;inviteApproved?:boolean;
   readiness: {
     senderConfigured:boolean;apiKeyConfigured:boolean;providerTemplateApproved:boolean;
-    canDeliver:boolean;logMode:boolean;announcementReady?:boolean;inviteReady?:boolean;
+    canDeliver:boolean;purposes?:Record<Purpose,boolean>;logMode:boolean;announcementReady?:boolean;inviteReady?:boolean;
   };
 };
 type SmsHistoryRow={
@@ -21,6 +26,10 @@ export const AdminSmsCenter: React.FC = () => {
     (user?.roles.includes('admin') && user.permissions?.includes('sms.manage')));
   const isRoot=user?.roles.includes('super-admin')===true;
   const [apiKey,setApiKey]=useState(''),[otpApproved,setOtpApproved]=useState(false),[announcement,setAnnouncement]=useState(''),[announcementApproved,setAnnouncementApproved]=useState(false),[invite,setInvite]=useState(''),[inviteApproved,setInviteApproved]=useState(false);
+  const [purposeTemplates,setPurposeTemplates]=useState<Partial<Record<Purpose,Pattern>>>({});
+  const [campaigns,setCampaigns]=useState<Campaign[]>([]);
+  const [campaignError,setCampaignError]=useState('');
+  const loadCampaigns=async()=>{const r=await apiRequest<Campaign[]>('/api/sms-center/campaigns');if(r.success&&Array.isArray(r.data)){setCampaigns(r.data);setCampaignError('')}else setCampaignError(r.error||'صف ارسال در دسترس نیست.');};
   const [audience,setAudience]=useState<'students'|'staff'|'all'>('students');
   const [preview,setPreview]=useState<{count:number;text:string;fingerprint:string;ready:boolean}|null>(null);
   const [settings,setSettings]=useState<SmsStatus|null>(null);
@@ -38,6 +47,8 @@ export const AdminSmsCenter: React.FC = () => {
       apiRequest<SmsHistoryRow[]>('/api/sms-center/history'),
     ]);
     if(!cfg.success || !cfg.data){setError(cfg.error||'اتصال به مرکز پیامک برقرار نشد.');return}
+    setPurposeTemplates(cfg.data.purposeTemplates||{});
+    if(isRoot)void loadCampaigns();
     setSettings(cfg.data);setMode(cfg.data.mode);setLine(cfg.data.senderLine);
     setTemplate(cfg.data.otpTemplate);setOtpApproved(!!cfg.data.otpApproved);setAnnouncement(cfg.data.announcementTemplate||'');setAnnouncementApproved(!!cfg.data.announcementApproved);setInvite(cfg.data.inviteTemplate||'');setInviteApproved(!!cfg.data.inviteApproved);
     if(log.success) setHistory(log.data||[]);
@@ -48,7 +59,7 @@ export const AdminSmsCenter: React.FC = () => {
     setBusy(true);setError('');setMessage('');
     try{
       const result=await apiRequest<SmsStatus>('/api/sms-center/settings',{
-        method:'PUT',body:JSON.stringify({mode,senderLine:line,otpTemplate:template,otpApproved,announcementTemplate:announcement,announcementApproved,inviteTemplate:invite,inviteApproved,...(apiKey.trim()?{apiKey:apiKey.trim()}:{})}),
+        method:'PUT',body:JSON.stringify({mode,senderLine:line,otpTemplate:template,otpApproved,purposeTemplates,announcementTemplate:announcement,announcementApproved,inviteTemplate:invite,inviteApproved,...(apiKey.trim()?{apiKey:apiKey.trim()}:{})}),
       });
       if(!result.success){setError(result.error||'ثبت تنظیمات ناموفق بود.');return}
       setApiKey('');setPreview(null);
@@ -60,7 +71,7 @@ export const AdminSmsCenter: React.FC = () => {
   return <div dir="rtl" className="darschin-page space-y-5">
     <header className="darschin-surface p-4 sm:p-6">
       <h2 className="flex items-center gap-2 text-xl font-black text-slate-950 dark:text-white">
-        <MessageSquare className="h-6 w-6 text-blue-700 dark:text-blue-300"/> مرکز یکپارچهٔ پیامک درس‌چین
+        <MessageSquare className="h-6 w-6 text-blue-700 dark:text-blue-300"/> مرکز یکپارچهٔ پیامک واحدچی
       </h2>
       <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">
         تنظیم الگوی پیامک ورود و بازیابی، وضعیت اتصال نیازپرداز و سابقهٔ ارسالها بدون نمایش کد OTP یا کلید محرمانه.
@@ -110,11 +121,13 @@ export const AdminSmsCenter: React.FC = () => {
         فقط یک متغیر <code dir="ltr">{'{code}'}</code> مجاز است. متنِ ارسال واقعی باید قبلاً در پنل ارائه‌دهنده تأیید شده باشد.
       </p>
       <label className="flex gap-2"><input type="checkbox" checked={otpApproved} onChange={e=>setOtpApproved(e.target.checked)}/> متن کد در نیازپرداز تأیید شده است</label>
+      <div className="grid gap-3 md:grid-cols-3">{(Object.keys(purposeNames) as Purpose[]).map(p=>{const pattern=purposeTemplates[p];return <div key={p} className="space-y-2 rounded-xl border p-3"><h4 className="font-bold">{purposeNames[p]}</h4><label className="flex gap-2"><input type="checkbox" checked={!!pattern} onChange={e=>setPurposeTemplates(old=>{const next={...old};if(e.target.checked)next[p]={text:'',approved:false};else delete next[p];return next})}/> الگوی مستقل</label>{pattern?<><label className="block text-sm">متن تأییدشده<textarea className="darschin-field mt-1" value={pattern.text} onChange={e=>setPurposeTemplates(old=>({...old,[p]:{text:e.target.value,approved:false}}))}/></label><label className="flex gap-2"><input type="checkbox" checked={pattern.approved} onChange={e=>setPurposeTemplates(old=>({...old,[p]:{...pattern,approved:e.target.checked}}))}/> تأیید نیازپرداز ثبت شد</label></>:<p className="text-xs">از الگوی مشترک کد استفاده می‌شود.</p>}<p className="text-xs">وضعیت ذخیره‌شده: {settings?.readiness.purposes?.[p]?'آماده':'آماده نیست'}</p></div>})}</div>
       <label className="block text-sm font-bold">الگوی اطلاع‌رسانی همگانی<textarea className="darschin-field mt-2" value={announcement} onChange={e=>{setAnnouncement(e.target.value);setAnnouncementApproved(false)}}/></label><label className="flex gap-2"><input type="checkbox" checked={announcementApproved} onChange={e=>setAnnouncementApproved(e.target.checked)}/> متن اطلاع‌رسانی در نیازپرداز تأیید شده است</label>
       <label className="block text-sm font-bold">الگوی دعوت حساب جدید (متغیرهای {'{mobile}'} و {'{password}'})<textarea className="darschin-field mt-2" value={invite} onChange={e=>{setInvite(e.target.value);setInviteApproved(false)}}/></label><label className="flex gap-2"><input type="checkbox" checked={inviteApproved} onChange={e=>setInviteApproved(e.target.checked)}/> متن دعوت در نیازپرداز تأیید شده است</label>
       <button disabled={busy||!settings} type="button" onClick={()=>void save()} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-black text-white disabled:opacity-60"><Send className="h-4 w-4"/> ذخیره تنظیمات</button>
     </section>}
-    {isRoot&&<section className="darschin-surface space-y-3 p-4 sm:p-6"><h3 className="font-black">ارسال گروهی</h3><p className="text-sm">فقط حساب‌های فعال با شماره تأییدشده؛ سقف فعلی ۱۰۰ گیرنده. ابتدا متن و تعداد را بررسی کنید.</p><label>گیرندگان<select className="darschin-field" value={audience} onChange={e=>{setAudience(e.target.value as typeof audience);setPreview(null)}}><option value="students">دانشجویان</option><option value="staff">کارکنان</option><option value="all">همه حساب‌های واجد شرایط</option></select></label><button type="button" className="dc-secondary-action min-h-11 rounded-xl px-4" disabled={busy} onClick={async()=>{setPreview(null);const r=await apiRequest<typeof preview>('/api/sms-center/announcement/preview',{method:'POST',body:JSON.stringify({audience})});if(r.success&&r.data)setPreview(r.data);else setError(r.error||'پیش‌نمایش دریافت نشد.')}}>پیش‌نمایش ارسال</button>{preview&&<div className="space-y-2"><p>تعداد گیرنده: {preview.count.toLocaleString('fa-IR')}</p><p className="whitespace-pre-wrap">{preview.text}</p><button type="button" disabled={busy||!preview.ready} className="dc-primary-action min-h-11 rounded-xl px-4" onClick={async()=>{if(!window.confirm('پیامک واقعی برای این گروه ارسال شود؟'))return;setBusy(true);try{const r=await apiRequest<{count:number;status:string}>('/api/sms-center/announcement/send',{method:'POST',body:JSON.stringify({audience,fingerprint:preview.fingerprint,confirm:true})});setPreview(null);if(r.success&&r.data)setMessage('نتیجه درخواست: '+r.data.status+'؛ این وضعیت به معنی تحویل قطعی نیست.');else setError(r.error||'نتیجه مشخص نیست؛ ارسال را تکرار نکنید.');}finally{setBusy(false);}}}>تأیید و ارسال واقعی</button></div>}</section>}
+    {isRoot&&<section className="darschin-surface space-y-3 p-4 sm:p-6"><h3 className="font-black">ارسال گروهی</h3><p className="text-sm">فقط حساب‌های فعال با شماره تأییدشده؛ حداکثر ۲۰۰۰ گیرنده در هر درخواست؛ ارسال مرحله‌ای، روزانه حداکثر ۱۰۰۰ شماره و خارج از ساعت سکوت تهران. ابتدا متن و تعداد را بررسی کنید.</p><label>گیرندگان<select className="darschin-field" value={audience} onChange={e=>{setAudience(e.target.value as typeof audience);setPreview(null)}}><option value="students">دانشجویان</option><option value="staff">کارکنان</option><option value="all">همه حساب‌های واجد شرایط</option></select></label><button type="button" className="dc-secondary-action min-h-11 rounded-xl px-4" disabled={busy} onClick={async()=>{setPreview(null);const r=await apiRequest<typeof preview>('/api/sms-center/announcement/preview',{method:'POST',body:JSON.stringify({audience})});if(r.success&&r.data)setPreview(r.data);else setError(r.error||'پیش‌نمایش دریافت نشد.')}}>پیش‌نمایش ارسال</button>{preview&&<div className="space-y-2"><p>تعداد گیرنده: {preview.count.toLocaleString('fa-IR')}</p><p className="whitespace-pre-wrap">{preview.text}</p><button type="button" disabled={busy||!preview.ready} className="dc-primary-action min-h-11 rounded-xl px-4" onClick={async()=>{if(!window.confirm('ارسال پیامک برای این گروه در صف قرار گیرد؟'))return;setBusy(true);try{const r=await apiRequest<{count:number;status:string}>('/api/sms-center/announcement/send',{method:'POST',body:JSON.stringify({audience,fingerprint:preview.fingerprint,confirm:true})});setPreview(null);if(r.success&&r.data){setMessage('ارسال در صف ثبت شد؛ پذیرش یا تحویل هنوز تأیید نشده است.');void loadCampaigns();}else setError(r.error||'نتیجه مشخص نیست؛ ارسال را تکرار نکنید.');}finally{setBusy(false);}}}>تأیید و ثبت در صف</button></div>}</section>}
+    {isRoot&&<section className="darschin-surface space-y-3 p-4 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-black">صف و گزارش ارسال گروهی</h3><button type="button" className="dc-secondary-action min-h-11 rounded-xl px-4" onClick={()=>void loadCampaigns()}>به‌روزرسانی صف</button></div>{campaignError&&<p role="alert">{campaignError}</p>}{!campaigns.length&&!campaignError&&<p className="text-sm">ارسال گروهی ثبت نشده است.</p>}{campaigns.map(c=><article key={c.id} className="space-y-2 rounded-xl border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{c.total.toLocaleString('fa-IR')} گیرنده</strong><time className="text-xs">{new Date(c.createdAt).toLocaleString('fa-IR')}</time></div><div className="flex flex-wrap gap-2">{Object.entries(c.counts).map(([k,v])=><span key={k} className="rounded-lg border px-2 py-1 text-xs">{statusNames[k]||k}: {v.toLocaleString('fa-IR')}</span>)}</div>{c.configurationChanged&&!!c.counts.PENDING&&<p className="text-sm">تنظیمات تغییر کرده؛ صف متوقف است. موارد باقی‌مانده را لغو کنید و با پیش‌نمایش جدید تصمیم بگیرید.</p>}{!!c.counts.PENDING&&<button type="button" disabled={busy} className="dc-secondary-action min-h-11 rounded-xl px-4" onClick={async()=>{if(!window.confirm('موارد ارسال‌نشده لغو شوند؟'))return;setBusy(true);try{const r=await apiRequest('/api/sms-center/campaigns/'+encodeURIComponent(c.id)+'/cancel',{method:'POST'});if(!r.success)setCampaignError(r.error||'لغو انجام نشد.');else await loadCampaigns();}finally{setBusy(false);}}}>لغو موارد باقی‌مانده</button>}</article>)}</section>}
     <section className="darschin-surface space-y-3 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-base font-black"><ClipboardList className="h-5 w-5"/> تاریخچهٔ ۲۰۰ ارسال اخیر</h3>
@@ -130,7 +143,7 @@ export const AdminSmsCenter: React.FC = () => {
               <td className="p-3">{new Date(item.createdAt).toLocaleString('fa-IR')}</td>
               <td dir="ltr" className="p-3">{item.recipientMasked}</td>
               <td className="p-3">{({login:'ورود',registration:'ثبت‌نام',password_recovery:'بازیابی رمز',announcement:'همگانی',staff_invite:'دعوت حساب'} as Record<string,string>)[item.purpose]||item.purpose}</td>
-              <td className="p-3">{item.status}</td><td className="p-3">{item.provider}</td>
+              <td className="p-3">{statusNames[item.status]||item.status}{item.providerResultCode===18&&<span className="block text-xs">متن با الگوی تأییدشده یکسان نیست</span>}</td><td className="p-3">{item.provider}</td>
             </tr>)}</tbody>
           </table>
         </div>

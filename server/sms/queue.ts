@@ -87,7 +87,7 @@ export async function dispatchAnnouncementBatch(now=Date.now(),send=sendApproved
   // Reserve before network access. Even if persistence of the outcome fails, do not resend.
   let result:Awaited<ReturnType<typeof sendApprovedBatch>>;
   try{result=await send(numbers,smsConfiguration().announcementTemplate||'');}catch{result={status:'UNCERTAIN'};}
-  for(const r of selected){r.status=result.status;r.providerResultCode=result.providerResultCode;if('providerBatchId' in result)r.providerBatchId=result.providerBatchId;}
+  for(const r of selected){r.status=result.status;r.providerResultCode='providerResultCode' in result?result.providerResultCode:undefined;if('providerBatchId' in result)r.providerBatchId=result.providerBatchId;}
   try{db.save();}catch(e){for(const r of selected)r.status='DISPATCHING';throw e;}
  }finally{running=false;}
 }
