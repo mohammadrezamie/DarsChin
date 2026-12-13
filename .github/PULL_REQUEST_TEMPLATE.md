@@ -1,34 +1,25 @@
-## Security and privacy
+## Required study declarations
 
-- [ ] I read the [security charter](../docs/PERMANENT_SECURITY_POLICY_FA.md), [security policy](../SECURITY.md), and [GitHub publication policy](../docs/GITHUB_PUBLICATION_LANGUAGE.md).
-- [ ] I reviewed public-history implications, hidden files, old code, and potential exposure of real user records or secrets.
-- [ ] I checked server authorization, record ownership, cohort scope, and cross-user access.
-- [ ] I reviewed rollback on failed writes, log and response redaction, synthetic fixtures, and dependency risks.
-- [ ] For sensitive changes, negative HTTP, failed-write, and regression tests cover this exact SHA.
-- [ ] The existing VPS, Takin services, credentials, and real data were not changed without separate authorization.
+- [ ] Read AGENTS.md
+- [ ] Read the mandatory agent study protocol
+- [ ] Read the approved identity and owner decision ledger
 
-## Summary and scope
+- Relevant local SKILL.md paths and guide paths:
+- Concrete lessons applied (include changed files or design decisions):
+- Graphify indexed SHA, queries, findings, limitations:
+- Exact-head tests and actual browser artifacts (or explicit blocked/skipped reasons):
 
-Explain the problem, user-visible behavior, scope, and relevant owner decision or issue in English.
+## Change summary
 
-- [ ] No academic rule changed without explicit owner approval.
-- [ ] No private data, credentials, generated archive, or accidental binary is included.
-- [ ] Relevant documentation and owner decisions are updated; new GitHub-facing prose is in English and the Persian application is unchanged unless explicitly in scope.
+- User problem and intended outcome:
+- Changed routes, APIs, roles, and data scopes:
+- Security, privacy, academic-rule, and migration impact:
+- Rollback strategy:
 
-## Evidence for this exact commit
+## Verification
 
-**Commit SHA:**
-
-| Check | Command | Observed result |
-| --- | --- | --- |
-| Types | `bun run lint` | Not run |
-| Tests | `bun run test` | Not run |
-| Production build | `bun run build` | Not run |
-| Full verification | `bun run verify` | Not run |
-| API smoke | `bun run smoke:api` in isolation | Not run |
-
-Record only observed results. If CI is unavailable, use an isolated environment with synthetic data. A code review or frontend preview does not verify the API.
-
-## Risks, rollback, and remaining work
-
-Describe effects on persistence, access, external services, and deployment. Specify rollback and unrun checks. Link explicit owner approval for any academic policy change; do not infer prerequisites, unit caps, or general education rules.
+- [ ] Focused regression tests
+- [ ] Full relevant exact-head CI
+- [ ] Browser, responsive, keyboard, and theme evidence when UI changes
+- [ ] No secrets, real student data, private imports, or generated artifacts
+- [ ] No production deployment or academic-policy change without separate authorization

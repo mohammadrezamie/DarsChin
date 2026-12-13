@@ -1,0 +1,68 @@
+# Active work register — December 13, 2026
+
+**Live snapshot:** 24 open pull requests and 39 open issues at the time of this update. Recheck GitHub before changing any status; this register is a triage map, not a substitute for live issue state.
+
+## Active integration candidates
+
+| PR | Scope | Current treatment |
+|---|---|---|
+| #514 | Repository governance, licensed learning library, agent study gate | Current merge candidate includes main; exact-head CI and review required |
+| #506 | VAHEDCHI full-site redesign | Main product-design candidate; owner visual approval and exact-head QA remain open |
+| #503 | Owner design autonomy documentation | Unique autonomy charter, DEVELOPMENT, MASTER_PROMPT and historical landing supersession are included in #514; close after exact-head gates pass |
+| #482 | Next-generation university companion and multiple product capabilities | Preserve unique domain features; reconcile shared UI paths with #506 before integration |
+| #469 | Explicit primary selection for ambiguous legacy saved groups | Independent academic-safety change; review exact API and regression gates |
+| #432 | Transactional persistence benchmark and architecture evidence | Independent persistence work; not production migration approval |
+
+## Product and academic PRs
+
+| PR | Scope | Triage |
+|---|---|---|
+| #417 | Distinguish zero-course responses in private demand workbooks | Compare with #416, #414, #289, and #286; preserve unique report behavior |
+| #416 | Stable private student roster ordering and export parity | Compare with #417/#414 and demand roster parent |
+| #414 | Reject mismatched private roster responses before rendering/export | Security/data contract; do not close without merged regression coverage |
+| #289 | Private student demand roster and combined filters | Parent capability; compare downstream #414/#416/#417 |
+| #286 | Aggregate demand workbook with participation, question, and dependency sheets | Preserve distinct aggregate report scope |
+| #163 | Protect suggested-plan references during catalog/chart changes | Academic data-integrity review |
+| #145 | Me'yar provider adapter and centralized portal configuration | Verify no false claim of live Me'yar integration |
+| #164 | Public backup/key exposure security gate | Security-critical; verify source, ZIP, and historical exposure |
+| #146 | CAPTCHA availability and login behavior | Verify current implementation and production prerequisites |
+| #147 | Public API origin and CAPTCHA readiness | Verify live API separately; no production inference from preview |
+| #148 | Historical integrated visual/auth/Me'yar candidate | Compare with current #506 and #145; do not merge blindly |
+| #162 | Historical v1 integration candidate | Stale release candidate; reconcile unique changes before closure |
+| #149 | Parallel quality-gate contract | Review whether current workflows supersede or still need unique test coverage |
+| #161 | Stable release roadmap documentation | Reconcile with current release issue #150 |
+| #137 | TakinTech-derived skill toolkit | All seven skills and the toolkit test are included in #514; close after its exact-head gates pass |
+
+## Dependency updates
+
+| PR | Scope | Triage |
+|---|---|---|
+| #333 | GitHub Actions dependency updates | Review action versions, SHA pinning, and workflow compatibility |
+| #165 | Routine Bun patch/minor updates | Review lockfile and full verification |
+| #100 | Vite React plugin major update | Separate compatibility review; do not merge based on version number alone |
+
+## Canonical issue map
+
+| Area | Issues |
+|---|---|
+| Brand and full-site design | #505, #481, #423, #294, #142, #31, #26 |
+| Student journey and registration | #421, #153, #152, #141, #32 |
+| Department planning and demand | #502, #501, #418, #287, #154, #138, #30 |
+| Persistence and schedule correctness | #431, #433, #157 |
+| Authentication, security and API readiness | #484, #155, #40, #33, #16, #4, #2 |
+| Stable release and pilot acceptance | #150, #151, #156, #158, #159, #160, #11 |
+| Preview hosting and operational constraints | #24, #23 |
+| Repository governance and mandatory agent study | #520 |
+
+## Closed overlapping navigation candidates
+
+PRs #475–#478 were closed as independent integration paths after their consolidation into #482. Their branches and history were retained. This is not a claim that #482 has passed its current combined gates or is ready to merge.
+
+## Triage rules
+
+- Maintain one active integration PR per overlapping scope. Preserve unique code, tests, and decisions before closing duplicates.
+- Compare exact changed files and blobs, not titles alone. A path appearing in a successor does not prove its behavior was preserved.
+- Keep security, academic integrity, persistence, and real-use blockers open until their acceptance evidence is verified.
+- Keep the current owner-approved identity fixed. Historical palette, mascot, and technology proposals are subordinate to current owner decisions.
+- No repository rename, branch-history rewrite, production deployment, DNS change, live data migration, or academic-rule change is authorized by this register.
+- New GitHub-facing documents are English. Existing Persian records remain historical where policy permits; new decision entries are English.

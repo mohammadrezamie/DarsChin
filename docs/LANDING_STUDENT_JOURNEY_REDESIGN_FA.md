@@ -1,5 +1,7 @@
 # Landing redesign and a clearer student journey — November 27, 2026
 
+**Current authority:** [OWN-DESIGN-AUTONOMY-20261212](DESIGN_AUTONOMY_20261212.md) supersedes every fixed color, material and visual style preference in this historical record. The product and verified usability requirements remain applicable.
+
 **OWN-LANDING-024 · P0 · Design and acceptance criteria; awaiting owner visual review.** Tracking: [Issue #142](https://github.com/mohammadrezamie/DarsChin/issues/142).
 
 ## Problem reported by the owner
@@ -71,3 +73,8 @@ The owner prefers the second brand concept: layered course/term tiles topped wit
 ### Product positioning correction and tactile glass controls
 
 Owner clarification: demand is an urgent departmental delivery milestone, not the main product story. The public landing now leads with the academic planning suite (curriculum, rules, recommendations, schedule, records and registration preparation) and places demand as a compact supporting module after the main showcases. Demand functionality and access control are unchanged. Shared action controls use tinted translucent fills, capsule geometry, rim reflection, depth and restrained press feedback, with solid contrast fallbacks. This is an optical CSS web approximation rather than Apple's native refraction engine. No new raster art or typeface in this change. Exact-head CI and live visual review remain pending; do not promote to production.
+
+
+## December 13, 2026 — approved identity clarification
+
+The approved VAHEDCHI / واحدچی product name, original logo, and VACHI / واچی character are final and must not be replaced or reinterpreted as a new brand. The visual autonomy charter delegates the wider product visual language and frontend architecture, not the approved brand identity. All color, Liquid Glass, Apple-style, and artwork proposals in this document are historical proposals superseded by the current owner decisions. See [the current design autonomy charter](DESIGN_AUTONOMY_20261212.md) and [approved identity](design/APPROVED_IDENTITY.md).

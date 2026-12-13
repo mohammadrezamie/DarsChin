@@ -26,6 +26,10 @@ The default experience must be clear, simple, mobile-first, and RTL in standard 
 
 ## 2. Development authority and approval boundaries
 
+**OWN-DESIGN-AUTONOMY-20261212 — Binding, repository-wide, December 12, 2026.** The owner delegates the entire visual design, UI/UX, usability and frontend architecture to the development team and its agents. No prescribed visual style, palette, typography, component appearance, layout, motion language or frontend framework is binding. Liquid Glass and Apple-inspired styling are optional references, not requirements. Full redesign or frontend replacement is allowed when justified by evidence, with no arbitrary deadline. Optimize for distinctive, world-class quality, real task success, accessibility, speed, maintainability and security, not novelty for its own sake. This supersedes conflicting historical visual requirements, including OWN-LIQUID-GLASS-20261206. Preserve the academic companion mission, Persian-first RTL, pilot scope, access controls, saved data, academic rules, license obligations, Graphify, exact-head verification and separate deployment authorization. See the [design autonomy charter](DESIGN_AUTONOMY_20261212.md).
+
+Design choices need no per-decision owner approval; product safety and release verification remain unchanged.
+
 The owner authorizes coherent technical, security, accessibility, UX, testing, and architecture work. Do not change academic regulations, prerequisite or corequisite semantics, failure exceptions, final-term rules, minimum credits, GPA thresholds, track selection, or special course exemptions without approval.
 
 For an ambiguous academic rule, preserve the current valid behavior without expanding it. Record the curriculum identifier, impact, and official source. Obtain the owner's explicit approval before changing the meaning and continue independent work in the meantime. Preventing a bypass or rejecting invalid data does not authorize inventing a rule.
@@ -124,3 +128,8 @@ Prioritize active security risk, correct course selection, the path to graduatio
 Record the change scope, whether academic rules changed and were approved, server authorization, positive and negative tests, security/privacy review, actual test results, English documentation, PR/commit references, remaining risks, and deployment status.
 
 Continue technical work by priority; do not substitute planning or documentation for visible progress. When an academic decision requires approval, separate that question and continue independent safe work.
+
+
+## Mandatory agent study and design authority
+
+Before implementation, follow the [mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md), read the [local skill toolkit](design/AGENT_SKILLS_TOOLKIT.md), and apply the relevant skills. The [design autonomy charter](DESIGN_AUTONOMY_20261212.md) supersedes historical fixed visual preferences; the approved VAHEDCHI name, logo and VACHI character remain locked. Record exact skill paths, concrete lessons, Graphify evidence and exact-head QA in each PR.

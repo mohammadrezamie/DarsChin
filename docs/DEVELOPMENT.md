@@ -4,6 +4,10 @@ DarsChin is a Persian-first product with a demo still under development. The `ma
 
 ## Before each work session
 
+**OWN-DESIGN-AUTONOMY-20261212 — Binding, repository-wide, December 12, 2026.** The owner delegates the entire visual design, UI/UX, usability and frontend architecture to the development team and its agents. No prescribed visual style, palette, typography, component appearance, layout, motion language or frontend framework is binding. Liquid Glass and Apple-inspired styling are optional references, not requirements. Full redesign or frontend replacement is allowed when justified by evidence, with no arbitrary deadline. Optimize for distinctive, world-class quality, real task success, accessibility, speed, maintainability and security, not novelty for its own sake. This supersedes conflicting historical visual requirements, including OWN-LIQUID-GLASS-20261206. Preserve the academic companion mission, Persian-first RTL, pilot scope, access controls, saved data, academic rules, license obligations, Graphify, exact-head verification and separate deployment authorization. See the [design autonomy charter](DESIGN_AUTONOMY_20261212.md).
+
+Record the rationale of major design or dependency choices, compare measurable alternatives where appropriate, and verify representative real workflows rather than equating a trend or version number with quality.
+
 Read the [repository agent guide](../AGENTS.md), [owner decision log](OWNER_DECISIONS_FA.md), [GitHub publication policy](GITHUB_PUBLICATION_LANGUAGE.md), and [security charter](PERMANENT_SECURITY_POLICY_FA.md). Record each new owner decision with its date, stable identifier, actual status, priority, dependencies and related PR or issue, even if implementation is deferred. A plan in chat or on an unmerged branch is not a decision recorded on `main`.
 
 ## Cohesive development batches
@@ -72,3 +76,8 @@ New repository documentation and PR descriptions are English. The application an
 
 Every development task must use Graphify for the DarsChin repository before editing. Check graph statistics and indexed commit against current GitHub HEAD; inspect affected files/symbols, dependencies, impact and linked tests as appropriate. Confirm graph findings against exact source, especially when the index is behind or edges are inferred. Record indexed SHA, queries, findings, limitations and verification in the PR; consult Graphify PR review when available. Graphify is not a substitute for exact-head tests, security checks, or human review. If unavailable, record the blocker and restore access before proceeding with code changes; do not silently bypass this requirement. Do not query or change unrelated repositories or publish private data. GitHub remains the authoritative decision log.
 
+
+
+## Mandatory agent learning
+
+Before any work, read the [mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md), [skill toolkit](design/AGENT_SKILLS_TOOLKIT.md), and [web product design handbook](design/WEB_PRODUCT_DESIGN_HANDBOOK.md). The latest owner design authority is the [autonomy charter](DESIGN_AUTONOMY_20261212.md); preserve the separately approved brand identity. Every PR must record relevant skill paths, Graphify evidence and exact-head verification.

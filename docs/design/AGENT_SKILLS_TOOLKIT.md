@@ -1,0 +1,38 @@
+# Agent skill library and provenance
+
+**Owner directive:** no agent or contributor may start project work without the study protocol and the skills relevant to that work. The approved VAHEDCHI identity and all security, academic, and deployment boundaries remain authoritative.
+
+## Local skills
+
+| Skill | When it is mandatory |
+|---|---|
+| [Frontend Design](../../.agents/skills/frontend-design/SKILL.md) | Every UI, layout, visual-system, or interaction change |
+| [VAHEDCHI Product Design](../../.agents/skills/vahedchi-product-design/SKILL.md) | Every product journey or UI change |
+| [Modern Web Guidance](../../.agents/skills/vahedchi-modern-web/SKILL.md) | Every frontend implementation decision |
+| [Web Interface Audit](../../.agents/skills/vahedchi-web-interface-audit/SKILL.md) | Every UI or interaction change |
+| [Visual QA](../../.agents/skills/vahedchi-visual-qa/SKILL.md) | Every rendered UI change |
+| [Quality Engineering](../../.agents/skills/vahedchi-quality-engineering/SKILL.md) | Every contribution and test strategy |
+| [Secure Engineering](../../.agents/skills/vahedchi-secure-engineering/SKILL.md) | Every contribution; especially auth, data, CI and dependencies |
+| [DarsChin Visual Design](../../.agents/skills/darschin-visual-design/SKILL.md) | Every brand, landing, navigation, theme, or workspace change |
+| [Mobile and Accessibility](../../.agents/skills/darschin-mobile-accessibility/SKILL.md) | Every user-facing or responsive UI change |
+| [Browser QA](../../.agents/skills/darschin-browser-qa/SKILL.md) | Every UI change and release candidate |
+| [Security Review](../../.agents/skills/darschin-security-review/SKILL.md) | Every API, authorization, student-data, import/export, or security change |
+| [Quality Gate](../../.agents/skills/darschin-quality-gate/SKILL.md) | Every contribution and merge decision |
+| [Font Loading](../../.agents/skills/font-loading-and-performance/SKILL.md) | Any font, typography asset, or font-loading change |
+| [International Typography](../../.agents/skills/international-typography/SKILL.md) | Every Persian, RTL, localization, or mixed-script UI change |
+
+## Owner-authorized internal adaptations
+
+The five DarsChin-specific skills (visual design, mobile accessibility, browser QA, security review, and quality gate) were adapted for this repository from the owner's read-only authorized review of the TakinTech repository at source commit `382891f72ed0c86fd8519a20f88feea553fe5113`. The source review did not authorize writes to TakinTech, transfer of private data or secrets, infrastructure changes, or installation of unrelated tools. These local English guides are adapted project instructions, not a claim that the source repository's unrelated Laravel, Filament, or deployment skills apply here.
+
+## Licensed upstream material
+
+- `font-loading-and-performance` and `international-typography` are adapted local entrypoints. Their original upstream references are retained unchanged in each `UPSTREAM.md`, with the original MIT license alongside.
+- `frontend-design` retains its Apache-2.0 license.
+- `vahedchi-web-interface-audit` retains the upstream MIT license and attribution.
+- The 13 selected GoogleChrome Modern Web Guidance documents are distributed under CC BY 4.0, with source repository, pinned revision, and per-file provenance recorded in [LEARNING_SOURCES.md](LEARNING_SOURCES.md). The remote CLI is not installed or executed.
+- The VAHEDCHI product-design, visual-QA, quality-engineering, and secure-engineering wrappers are local project guidance. They do not claim to relicense third-party material.
+
+## Installation versus execution
+
+Skills are version-controlled instruction files, not npm packages, browser extensions, or background agents. An agent must open and apply the relevant files. No third-party install script is run. Automated checks can verify declarations and file presence, but only a reviewer can judge whether an agent applied the guidance honestly and correctly.
