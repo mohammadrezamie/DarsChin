@@ -18,7 +18,9 @@ import {
   FileSpreadsheet,
   Layers,
 } from 'lucide-react';
-import { ExtensionExportPayload, ImportBatch, ImportRecord } from '../types';
+import { ExtensionExportPayload } from '../types';
+import {useAuth} from '../context/AuthContext';
+import {isImportReview,type ImportObservation,type ImportReview} from '../domain/import-operation';
 import { apiRequest } from '../utils/api';
 import { ExtensionDownload } from './ExtensionDownload';
 
@@ -28,11 +30,13 @@ interface ImportOfferingsModalProps {
   onImportSuccess: () => void;
 }
 
-export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
-  isOpen,
-  onClose,
-  onImportSuccess,
-}) => {
+export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = props => {
+  const {user}=useAuth();
+  return <ImportOfferingsSession key={user?.id??'guest'} {...props}/>;
+};
+
+type UploadAttempt={requestId:string;body:string;previouslyAbsent:boolean};
+const ImportOfferingsSession: React.FC<ImportOfferingsModalProps> = ({isOpen,onClose}) => {
   const [jsonText, setJsonText] = useState('');
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -43,12 +47,10 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
   const sourceGeneration = useRef(0);
   const pendingSource = useRef<number | null>(null);
 
-  const [importResult, setImportResult] = useState<{
-    batch: ImportBatch;
-    summary: { total: number; matched: number; review: number; invalid: number };
-    records: ImportRecord[];
-    createdOfferingsCount: number;
-  } | null>(null);
+  const [importResult,setImportResult]=useState<ImportReview|null>(null);
+  const [attempt,setAttempt]=useState<UploadAttempt|null>(null);
+  const [lookupError,setLookupError]=useState(false);
+  const operationBusy=useRef(false);
 
   if (!isOpen) return null;
 
@@ -148,46 +150,56 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
     }
   };
 
-  // Submit and process payload
-  const handleProcessImport = async (payloadToProcess?: any) => {
-    if (pendingSource.current !== null || isProcessing) return;
-    setIsProcessing(true);
-    setError(null);
-
-    let contentToSend = payloadToProcess;
-    if (!contentToSend) {
-      const raw = jsonText;
-      const trimmed = raw.trim();
-      if (!trimmed) {
-        setError('لطفاً ابتدا فایلی را انتخاب یا متن داده‌ها را وارد کنید.');
-        setIsProcessing(false);
-        return;
+  async function submitAttempt(next:UploadAttempt) {
+    if(operationBusy.current)return;
+    operationBusy.current=true;
+    setAttempt({...next,previouslyAbsent:false});
+    setIsProcessing(true);setError(null);setLookupError(false);
+    try{
+      const response=await apiRequest<ImportReview&{requestId?:string}>('/api/imports/process',{method:'POST',body:next.body});
+      if(response.success===true&&response.data?.requestId===next.requestId&&isImportReview(response.data)){
+        setImportResult(response.data);setAttempt(null);
+      }else if(response.success===false&&typeof response.error==='string'){
+        setError(response.error);
       }
-      try {
-        contentToSend = JSON.parse(trimmed);
-      } catch (err) {
-        // Preserve edge delimiters in raw text, including an empty first TSV column.
-        contentToSend = raw;
-      }
+    }catch{
+      // The server might already have staged the upload. Verify it by reading.
+    }finally{
+      operationBusy.current=false;setIsProcessing(false);
     }
+  }
 
-    try {
-      const res = await apiRequest('/api/imports/process', {
-        method: 'POST',
-        body: JSON.stringify({ payload: contentToSend }),
-      });
-      if (res.success && res.data) {
-        setImportResult(res.data);
-        if (res.data.createdOfferingsCount > 0) onImportSuccess();
-      } else {
-        setError(res.error || 'خطا در پردازش و تطبیق فایل دروس ارائه‌شده.');
+  const handleProcessImport = (payloadToProcess?: unknown) => {
+    if(pendingSource.current!==null||operationBusy.current||attempt)return;
+    let payload=payloadToProcess;
+    if(payload===undefined){
+      if(!jsonText.trim()){
+        setError('لطفاً ابتدا فایلی را انتخاب یا متن داده‌ها را وارد کنید.');return;
       }
-    } catch {
-      setError('ارتباط با سامانه برقرار نشد؛ فایل منتشر نشده است. دوباره تلاش کنید.');
-    } finally {
-      setIsProcessing(false);
+      try{payload=JSON.parse(jsonText.trim());}
+      catch{payload=jsonText;/* Preserve empty edge columns in CSV/TSV. */}
     }
+    const requestId=globalThis.crypto?.randomUUID?.();
+    if(!requestId){setError('برای ثبت قابل پیگیری، درس‌چین را روی اتصال امن باز کنید.');return;}
+    void submitAttempt({requestId,body:JSON.stringify({payload,requestId}),previouslyAbsent:false});
   };
+
+  async function verifyAttempt(){
+    if(!attempt||operationBusy.current)return;
+    const current=attempt;
+    operationBusy.current=true;setIsProcessing(true);setLookupError(false);
+    setAttempt({...current,previouslyAbsent:false});
+    try{
+      const response=await apiRequest<ImportObservation>('/api/imports/operations/'+encodeURIComponent(current.requestId));
+      if(response.success!==true||response.data?.requestId!==current.requestId){setLookupError(true);return;}
+      if(response.data.outcome==='STAGED'&&isImportReview(response.data.review)){
+        setImportResult(response.data.review);setAttempt(null);setError(null);
+      }else if(response.data.outcome==='NOT_OBSERVED'){
+        setAttempt({...current,previouslyAbsent:true});
+      }else setLookupError(true);
+    }catch{setLookupError(true);}
+    finally{operationBusy.current=false;setIsProcessing(false);}
+  }
 
   // Demo 1-Click Simulation with realistic test payload
   const handleTestDemoData = () => {
@@ -244,7 +256,7 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
+          <div role="alert" className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
             <XCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -369,6 +381,23 @@ export const ImportOfferingsModal: React.FC<ImportOfferingsModalProps> = ({
               </button>
             </div>
           </div>
+        ) : attempt ? (
+          <section aria-label="پیگیری بارگذاری" className="space-y-3 rounded-xl border border-amber-300 p-4 text-sm dark:border-amber-800">
+            <p role="status">{isProcessing?'در حال بررسی وضعیت بارگذاری…':lookupError
+              ?'وضعیت صف هنوز قابل بررسی نیست. هیچ ارسال دوباره‌ای انجام نشد.'
+              :attempt.previouslyAbsent
+                ?'این بارگذاری هنوز در صف دیده نشد. اگر دوباره می‌فرستی، همین فایل با همان شناسه ارسال می‌شود.'
+                :'ثبت فایل هنوز تأیید نشده است. ابتدا وضعیت صف را بخوانید؛ این بررسی چیزی ثبت نمی‌کند.'}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={isProcessing} onClick={()=>void verifyAttempt()}
+                className="dc-primary-action min-h-11 px-4 font-bold disabled:opacity-50">بررسی صف تطبیق</button>
+              {attempt.previouslyAbsent&&<button type="button" disabled={isProcessing}
+                onClick={()=>void submitAttempt(attempt)} className="dc-secondary-action min-h-11 px-4 font-bold">ارسال دوبارهٔ همین فایل</button>}
+              <button type="button" disabled={isProcessing} onClick={()=>{setAttempt(null);setError(null);setLookupError(false);}}
+                className="dc-secondary-action min-h-11 px-4 font-bold">انصراف از پیگیری و بازگشت به ورودی</button>
+            </div>
+            <p className="text-xs">انصراف فقط پیگیری را می‌بندد؛ فایل احتمالیِ ثبت‌شده حذف نمی‌شود.</p>
+          </section>
         ) : (
           /* FORM VIEW */
           <div className="space-y-4">

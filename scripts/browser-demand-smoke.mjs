@@ -361,6 +361,95 @@ try{
   await importDialog.getByRole('button',{name:'بستن پنجره واردکردن فایل',exact:true}).click();
   await importDialog.waitFor({state:'hidden'});
   pass('Authenticated upload stages both TSV rows with their exact identity columns and changes no official offering or plan');
+  {
+    stage='student recovers one staged upload by reading the queue after its response is lost';
+    await importPage.getByRole('button',{name:'دریافت دروس',exact:true}).click();
+    await importDialog.getByRole('button',{name:'بارگذاری فایل دیگر',exact:true}).click();
+    const raw='RECOVERY-SYNTH,Recovery sample,73';
+    await importDialog.locator('textarea').fill(raw);
+    const reviewWrites='/api/imports/process',reviewReads='/api/imports/operations/';
+    let operationId='',writes=0,reads=0,mode='unavailable';
+    const writeMatcher=url=>url.origin===origin&&url.pathname===reviewWrites;
+    const readMatcher=url=>url.origin===origin&&url.pathname.startsWith(reviewReads);
+    const lostReview=async route=>{
+      operationId=route.request().postDataJSON().requestId;
+      assert.equal(route.request().postDataJSON().payload,raw);
+      const committed=await route.fetch();
+      assert.equal(committed.status(),200);
+      await route.abort('failed');
+    };
+    const lookup=async route=>{
+      reads++;
+      assert.equal(new URL(route.request().url()).pathname,reviewReads+operationId);
+      if(mode==='unavailable')await route.fulfill({status:503,json:{success:false}});
+      else if(mode==='wrong')await route.fulfill({status:200,json:{success:true,data:{outcome:'NOT_OBSERVED',requestId:'another'}}});
+      else await route.continue();
+    };
+    const countUpload=request=>{if(request.method()==='POST'&&writeMatcher(new URL(request.url())))writes++;};
+    importPage.on('request',countUpload);
+    const reviewBaseline=await fixture();
+    await importPage.route(writeMatcher,lostReview,{times:1});
+    await importPage.route(readMatcher,lookup);
+    try{
+      await importDialog.getByRole('button',{name:'شروع اعتبارسنجی و تطبیق دروس',exact:true}).click();
+      const verify=importDialog.getByRole('button',{name:'بررسی صف تطبیق',exact:true});
+      const retry=importDialog.getByRole('button',{name:'ارسال دوبارهٔ همین فایل',exact:true});
+      await verify.waitFor();assert.equal(await retry.count(),0);
+      for(const result of ['unavailable','wrong']){
+        mode=result;
+        const read=importPage.waitForResponse(r=>readMatcher(new URL(r.url())));
+        await verify.click();await read;await importDialog.getByText('وضعیت صف هنوز قابل بررسی نیست.',{exact:false}).waitFor();
+        assert.equal(await retry.count(),0);
+        assert.equal(writes,1);
+      }
+      await importDialog.getByRole('button',{name:'بستن پنجره واردکردن فایل',exact:true}).click();
+      await importPage.getByRole('button',{name:'دریافت دروس',exact:true}).click();
+      await verify.waitFor();
+      mode='real';
+      await verify.click();
+      await importDialog.getByText('کل رکوردهای شناسایی‌شده',{exact:true}).waitFor();
+      assert.equal(reads,3);
+      assert.equal(writes,1);
+      assert.match(await importDialog.locator('tbody').innerText(),/RECOVERY-SYNTH/);
+      const recovered=await fixture();
+      assert.equal(recovered.importBatches.length,reviewBaseline.importBatches.length+1);
+      assert.deepEqual(recovered.courseOfferings,reviewBaseline.courseOfferings);
+      assert.deepEqual(recovered.studentPlans,reviewBaseline.studentPlans);
+    }finally{await importPage.unroute(readMatcher,lookup);importPage.off('request',countUpload);}
+    await importDialog.getByRole('button',{name:'بستن پنجره واردکردن فایل',exact:true}).click();
+    pass('Lost import acknowledgment recovers the single saved batch through an exact owner read without resending');
+
+    stage='absent review can be resubmitted only by explicit action with its same operation';
+    await importPage.getByRole('button',{name:'دریافت دروس',exact:true}).click();
+    await importDialog.getByRole('button',{name:'بارگذاری فایل دیگر',exact:true}).click();
+    await importDialog.locator('textarea').fill(raw);
+    const freshBefore=await fixture();
+    let firstBody,retryBody,submitCount=0;
+    const countRepeat=request=>{if(request.method()==='POST'&&writeMatcher(new URL(request.url())))submitCount++;};
+    importPage.on('request',countRepeat);
+    await importPage.route(writeMatcher,async route=>{
+      firstBody=route.request().postDataJSON();
+      await route.abort('failed');
+    },{times:1});
+    await importDialog.getByRole('button',{name:'شروع اعتبارسنجی و تطبیق دروس',exact:true}).click();
+    await importDialog.getByRole('button',{name:'بررسی صف تطبیق',exact:true}).click();
+    const resend=importDialog.getByRole('button',{name:'ارسال دوبارهٔ همین فایل',exact:true});
+    await resend.waitFor();
+    assert.equal(submitCount,1);
+    assert.equal((await fixture()).importBatches.length,freshBefore.importBatches.length);
+    await importPage.route(writeMatcher,async route=>{
+      retryBody=route.request().postDataJSON();
+      await route.continue();
+    },{times:1});
+    await resend.click();
+    await importDialog.getByText('کل رکوردهای شناسایی‌شده',{exact:true}).waitFor();
+    assert.deepEqual(retryBody,firstBody);
+    assert.equal(submitCount,2);
+    assert.equal((await fixture()).importBatches.length,freshBefore.importBatches.length+1);
+    importPage.off('request',countRepeat);
+    await importDialog.getByRole('button',{name:'بستن پنجره واردکردن فایل',exact:true}).click();
+    pass('An unobserved upload can be submitted only explicitly with the captured payload and same operation identifier');
+  }
   stage='a failed profile read cannot appear to be first-time setup';
   const profileRead=first.page.waitForResponse(r=>new URL(r.url()).pathname===studentProfile&&r.request().method()==='GET');
   await first.page.goto(origin+'/dashboard?tab=demand');

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type {ImportObservation,ImportReview} from '../src/domain/import-operation';
 import { browserDemoRequest, resetBrowserDemo } from '../src/demo/mock-api';
 
 beforeEach(() => resetBrowserDemo());
@@ -79,6 +80,22 @@ describe('isolated browser-only Educationalyar import preview', () => {
         reason: 'درس انتخاب‌شده در کاتالوگ وجود ندارد.' }),
     });
     expect(invalid.success).toBe(false);
+  });
+
+  it('can read a staged demo operation without replay or duplicate rows', async () => {
+    const requestId='516c068b-68a5-4bdd-809d-04f8a3548954';
+    const route='/api/imports/operations/'+requestId;
+    const post=()=>browserDemoRequest<ImportReview&{requestId:string}>('/api/imports/process',{
+      method:'POST',body:JSON.stringify({payload:data,requestId}),
+    });
+    expect((await browserDemoRequest<ImportObservation>(route)).data).toEqual({requestId,outcome:'NOT_OBSERVED'});
+    const created=await post();
+    expect(created.data?.requestId).toBe(requestId);
+    expect((await post()).success).toBe(false);
+    expect((await browserDemoRequest<ImportObservation>(route)).data).toMatchObject({
+      requestId,outcome:'STAGED',review:{batch:{id:created.data?.batch.id},requiresReview:true,createdOfferingsCount:0},
+    });
+    expect((await browserDemoRequest<unknown[]>('/api/imports/batches')).data).toHaveLength(1);
   });
 
   it('keeps the display contract explicitly pending approval', async () => {

@@ -111,3 +111,26 @@ quoted delimiters, line breaks and later rows still use the same parser.
 JSON imports continue to use their existing object/array contract. These
 imports only stage review data. They do not update a student plan, create
 official offerings, or submit anything to Me'yar.
+
+## Recover an import whose response was lost
+
+The student dialog keeps its submitted upload and a random operation identifier
+for the current signed-in workspace. If a reply is unavailable or does not
+match the operation, it offers a read-only check of the signed-in uploader's
+review queue. It never automatically submits the payload a second time. A
+failed or inconsistent read does not show success or permit resending. If a
+fresh read does not observe the upload, the student can explicitly send the
+same captured payload with the same identifier. If an earlier submission
+already committed, the server refuses a duplicate without changing the saved
+batch. Legacy extension submissions without an operation ID still work.
+
+The signed-in owner and operation bind the batch key; a different account
+cannot use observation to see that batch. The observation strips legacy raw
+source data and is not cached. Within the single-process JSON store, batch and
+rows become visible together. A failure before replacement keeps the old
+snapshot; a late directory flush failure returns unconfirmed and retains the
+candidate visible on disk. A later successful observation confirms visible
+review data, not filesystem durability, publication, enrollment, or a Me'yar
+integration. Closing the dialog retains current tracking in the same workspace;
+page reload does not. Abandoning tracking never deletes a previously staged
+batch.

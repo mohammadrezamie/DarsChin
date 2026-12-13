@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {isImportOperationId} from '../../src/domain/import-operation';
 
 export const processImportSchema = z.object({
   // Extension sends a structured JSON object; manual CSV/TSV is a string.
@@ -12,6 +13,7 @@ export const processImportSchema = z.object({
   ]),
   termId: z.string().optional(),
   campusId: z.string().optional(),
+  requestId: z.string().refine(isImportOperationId).optional(),
 });
 
 export const reviewImportRecordSchema = z.discriminatedUnion('action', [

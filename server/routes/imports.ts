@@ -3,10 +3,11 @@
 // ============================================================================
 
 import { Router } from 'express';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { db } from '../db/database';
 import { authenticate, AuthenticatedRequest, requirePermission, isRootOwner } from '../middleware/auth';
 import { processImportPayload } from '../../src/domain/import-validator';
+import {importReview,isImportOperationId,type ImportObservation} from '../../src/domain/import-operation';
 import { ImportBatch } from '../../src/types';
 import { validate } from '../middleware/validate';
 import { processImportSchema, reviewImportRecordSchema } from '../schemas/imports';
@@ -21,11 +22,29 @@ function publicImportBatch(batch: ImportBatch): ImportBatch {
   return safe;
 }
 
+function operationBatchId(userId:string,requestId:string) {
+  return 'batch-review-' + createHash('sha256').update(JSON.stringify([userId,requestId])).digest('hex');
+}
+
+// Read-only observation can recover a lost response but does not publish an offering.
+importsRouter.get('/operations/:requestId', authenticate, (req: AuthenticatedRequest,res) => {
+  const requestId=req.params.requestId;
+  res.setHeader('Cache-Control', 'private, no-store');
+  if(!isImportOperationId(requestId))return res.status(400).json({success:false,error:'شناسهٔ بررسی معتبر نیست.'});
+  const owner=req.user!.id;
+  const id=operationBatchId(owner,requestId);
+  const matches=db.importBatches.filter(row=>row.id===id&&row.userId===owner);
+  const outcome:ImportObservation=matches.length===1
+    ? {requestId,outcome:'STAGED',review:importReview(publicImportBatch(matches[0]),db.importRecords.filter(row=>row.batchId===id))}
+    : {requestId,outcome:'NOT_OBSERVED'};
+  return res.json({success:true,data:outcome});
+});
+
 // Process uploaded JSON from Chrome Extension
 importsRouter.post('/process', authenticate, validate(processImportSchema), (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.user!.id;
-    const { payload, termId, campusId } = req.body;
+    const { payload, termId, campusId, requestId } = req.body;
 
     const studentProfile = db.studentProfiles.find((p) => p.userId === userId);
     const isCatalogEditor = isRootOwner(req.user) ||
@@ -45,7 +64,10 @@ importsRouter.post('/process', authenticate, validate(processImportSchema), (req
       return res.status(403).json({ success: false, error: 'ورود داده فقط برای واحد و نیمسال پرونده تحصیلی خودتان مجاز است.' });
     }
 
-    const batchId = `batch-${randomUUID()}`;
+    const batchId = requestId ? operationBatchId(userId,requestId) : `batch-${randomUUID()}`;
+    if (requestId && db.importBatches.some(row=>row.id===batchId)) {
+      return res.status(409).json({success:false,error:'این بارگذاری قبلاً در صف بررسی ثبت شده است؛ وضعیت را بررسی کنید.'});
+    }
 
     // Execute matching engine
     const validationResult = processImportPayload(
@@ -80,34 +102,25 @@ importsRouter.post('/process', authenticate, validate(processImportSchema), (req
       createdAt: new Date().toISOString(),
     };
 
-    // Persist the complete import transaction or restore the previous
-    // in-memory collections. A disk failure must not leave review-only rows
-    // visible to API callers when they were never actually saved.
-    const previousBatches = db.importBatches;
-    const previousRecords = db.importRecords;
-    db.data.importBatches = [newBatch, ...previousBatches];
-    db.data.importRecords = [...previousRecords, ...validationResult.importRecords];
+    const previous=db.data;
+    const candidate={...previous,importBatches:[newBatch,...db.importBatches],
+      importRecords:[...db.importRecords,...validationResult.importRecords]};
+    let replaced=false;
     try {
-      db.save();
+      db.data=candidate;
+      db.save(()=>{replaced=true;});
     } catch {
-      db.data.importBatches = previousBatches;
-      db.data.importRecords = previousRecords;
-      throw new Error('Import persistence failed');
+      if(!replaced){db.data=previous;throw Error('Import persistence failed');}
+      return res.status(503).json({
+        success:false,error:'ثبت فایل هنوز قابل تأیید نیست؛ پیش از ارسال دوباره، صف بررسی را بخوانید.',
+      });
     }
 
     return res.json({
-      success: true,
-      data: {
-        batch: newBatch,
-        summary: {
-          total: validationResult.totalRecords,
-          matched: validationResult.matchedCount,
-          review: validationResult.reviewCount,
-          invalid: validationResult.invalidCount,
-        },
-        records: validationResult.importRecords,
-        createdOfferingsCount: 0,
-        requiresReview: true,
+      success:true,
+      data:{
+        ...importReview(newBatch,validationResult.importRecords),
+        ...(requestId ? {requestId} : {}),
         message: 'فایل تنها در صف تطبیق ثبت شد. هیچ گروهی بدون تأیید مدیر به بانک ارائه‌های اصلی اضافه نشده است.',
       },
     });
