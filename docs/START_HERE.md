@@ -1,4 +1,6 @@
-# DarsChin documentation
+# VAHEDCHI documentation
+
+**Start here for every contribution:** [Mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md) · [Approved identity](design/APPROVED_IDENTITY.md) · [Learning library](design/LEARNING_SOURCES.md) · [Repository map](maintenance/REPOSITORY_MAP.md) · [Active work](maintenance/WORK_REGISTER.md).
 
 Use this English guide for current repository navigation. The [historical document index](INDEX.md), dated reports, and [owner decision log](OWNER_DECISIONS_FA.md) remain available at their existing paths. A successful old test or preview does not qualify a newer commit.
 

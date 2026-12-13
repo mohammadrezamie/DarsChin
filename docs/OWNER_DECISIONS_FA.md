@@ -1,5 +1,9 @@
 # دفتر دائمی درخواست‌ها و تصمیمات مالک درس‌چین
 
+## OWN-VAHEDCHI-LEARNING-AND-HYGIENE-20261213
+
+Owner directs mandatory study and use of relevant design skills for all agents, licensed learning material kept in repository, and cleanup of PRs, issues, README, files and directories. Approved name, logo and character remain unchanged. Hosted GitHub Actions allowed without owner-imposed budget on this public repository. Preserve security, unique work and existing links; no forced history rewrite, deployment or unverified merge. See [study protocol](design/AGENT_STUDY_PROTOCOL.md) and [work register](maintenance/WORK_REGISTER.md).
+
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
 
 ## OWN-BATCH-DEVELOPMENT-20261210: Cohesive development batches

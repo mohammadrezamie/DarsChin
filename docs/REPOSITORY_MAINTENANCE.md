@@ -31,3 +31,7 @@ Follow the [deployment and rollback guide](DEPLOYMENT.md): verify the exact SHA,
 - The intended ruleset prevents direct or destructive force-pushes and requires a real test gate before merging. Do not interpret that requirement as evidence of current enforcement.
 - Keep deploy keys and confidential environment variables in the service's official secret store.
 - The September 2026 Graphify index was for `61837f9`; verify freshness before using it again.
+
+## Current stewardship
+
+See [repository ownership map](maintenance/REPOSITORY_MAP.md), [active work register](maintenance/WORK_REGISTER.md), and [mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md). Consolidate overlapping work after inspecting actual diffs, and archive history without breaking links. Do not close an issue merely because a draft exists.

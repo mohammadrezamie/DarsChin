@@ -1,69 +1,71 @@
-# DarsChin
+# VAHEDCHI · واحدچی
 
-DarsChin is a Persian-first Iranian course-planning app, released under the [MIT License](LICENSE). The source is public; accounts, student data, credentials, backups, and every installation's server remain private. See the [self-hosting guide](docs/SELF_HOSTING_OPEN_SOURCE_FA.md).
+**Persian-first academic planning for students and education teams.**
 
-[Try the student demo](https://dars-chin.vercel.app/demo/student) · [Browse documentation](docs/START_HERE.md) · [Contribute](CONTRIBUTING.md)
+[Documentation](docs/START_HERE.md) · [Roadmap & active work](docs/maintenance/WORK_REGISTER.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-**Security notice:** Older Git history and some pull request references contained sensitive material. The affected files are no longer in the current tree. Historical cleanup and any necessary credential rotation still require action from the owner and GitHub Support. Do not reuse old credentials. See [the open security incident](https://github.com/mohammadrezamie/DarsChin/issues/4).
+> **Development status:** VAHEDCHI is the approved identity of the ongoing DarsChin redesign. The existing repository, MIT license and deployed product remain unchanged until their respective approvals and verification. [Commercial redesign #506](https://github.com/mohammadrezamie/DarsChin/pull/506) is not a released design.
 
-## What DarsChin does
+## Product
 
-Students can find their curriculum, review passed courses and requirements, rank courses and sections, build a weekly schedule, and prepare a manual registration queue. Authorized administrators can maintain curricula and run course-demand surveys. **DarsChin does not submit official course registrations or guarantee that requested courses will be offered.**
+| For students | For education teams |
+| --- | --- |
+| Review curricula and passed courses | Maintain curricula and academic structures |
+| Evaluate eligible courses and preferences | Plan next-term offerings and review demand |
+| Compare schedules and conflicts | Review authorized reports and requests |
+| Prepare a manual registration queue | Manage scoped workflows and data quality |
 
-The frontend uses React, TypeScript, and Vite. The API uses Node.js and Express; tests use Vitest. The optional browser extension is an intake tool, not a dependency of the academic rules engine. Its legacy Educationalyar workflow is not evidence of live Me'yar support. Intake must use authorized sources, and submitted data is subject to validation and administrator review before it becomes an official offering.
+VAHEDCHI does not submit official enrollment or guarantee an offering. Eligibility depends on verified curriculum and academic rules. Me'yar connectivity is not yet verified.
 
 ## Frontend demo
 
-The [frontend demo](https://dars-chin.vercel.app) depends on preview availability. The initial prototype uses synthetic examples for undergraduate Electrical Engineering at Islamic Azad University's Science and Research Branch. Demo records, accounts, instructors, seat counts, and eligibility results are not official.
+[Current student demo](https://dars-chin.vercel.app/demo/student) · [Sample planner](https://dars-chin.vercel.app/demo) · [Build a local static preview](docs/GITHUB_PAGES_PREVIEW_FA.md#local-build)
 
-- [Sample planner](https://dars-chin.vercel.app/demo): try an interactive course plan.
-- [Student workspace](https://dars-chin.vercel.app/demo/student): work with synthetic data.
-
-The hosted administrator demo requires an authorized administrator session. To explore simulated administrator tools without a server account, use the [isolated static preview build](docs/GITHUB_PAGES_PREVIEW_FA.md#local-build). The simulated workspace grants no server privileges.
-
-The demo illustrates the right-to-left interface, the weekly timetable, missing or out-of-range class times, and light, dark, and system themes. See the [pilot guide](docs/PILOT_LAUNCH_FA.md). A successful frontend preview does not demonstrate a working or tested Express API.
+Hosted preview availability can vary. Demo information is synthetic. The hosted admin demo requires authorization; an isolated static build permits simulated admin tasks, not real server access.
 
 ## Local development
 
-Use Node.js 22 or later and [Bun](https://bun.sh). Install from the committed `bun.lock`:
+React · TypeScript · Vite · Node.js / Express · Bun · Vitest
 
 ```bash
 bun install --frozen-lockfile
 cp .env.example .env
-# Put a fresh JWT secret into the private local .env file.
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+# Configure private local credentials; never commit them.
 bun run dev
 ```
 
-Keep these values out of Git, issues, and public messages. Configure separate owner, recovery, SMS, and CAPTCHA credentials for each installation. Never use test keys in production.
+Use Node.js 22 or later. Generate a fresh JWT secret locally (`node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`), and configure independent SMS, recovery and CAPTCHA credentials. See [environment setup](docs/ENV_CONFIGURATION_FA.md).
 
 ```bash
 bun run qa:full
 bun run repo:check
 ```
 
-`qa:full` runs the documentation and public-source checks, frozen installation, TypeScript, Vitest, production build, and the isolated API smoke test. The build produces web, extension, and server artifacts. Tests use synthetic data and throwaway credentials. See [development and QA](docs/DEVELOPMENT.md).
+Use synthetic data and locked dependencies. Full QA includes typecheck, regression tests, build and isolated API checks. Verify exact SHA before merge and again after landing.
 
 ## Repository layout
 
-| Path | Purpose |
+| Directory | Responsibility |
 | --- | --- |
-| `src/` | Application UI and academic domain logic |
-| `server/` | API, authentication, security, validation, and persistence |
-| `extension/` | Optional browser intake extension and public asset allowlist |
-| `public/` and `assets/` | Public assets |
-| `scripts/` and `tests/` | Build and QA tooling and regression tests |
-| `docs/` | Documentation and historical decisions |
-| `deploy/` | Deployment examples, not evidence of a live deployment |
+| `src/` | UI, student and management workflows, academic domain |
+| `server/` | API, access control, security, persistence |
+| `extension/` | Optional browser intake |
+| `public/`, `assets/` | Public assets |
+| `scripts/`, `tests/` | Build and QA |
+| `.agents/skills/` | Mandatory development knowledge, not runtime assets |
+| `docs/design/`, `docs/maintenance/` | Design guidance and repository stewardship |
+| `docs/`, `deploy/` | Product, operations and authorized deployment |
 
-## Trust and deployment boundaries
-
-Demand surveys are not enrollment. Section selection and conflicts are checked by the server, within the student's campus, cohort, and curriculum scope. Turnstile, where configured, must be verified server-side; otherwise the application uses a one-time server-generated SVG challenge. A client-side checkbox alone is not protection. Verify challenge delivery and SMS behavior in an authorized staging environment before onboarding students.
-
-The `DARSCHYN_ACCESS_MODE=owner_only` option can restrict an installation's API but does not hide static pages or the public demo. The current JSON database is not suitable for multiple writing processes. Follow the [deployment and rollback guide](docs/DEPLOYMENT.md), [shared VPS rules](docs/VPS_SHARED_DOMAIN_FA.md), and [security policy](SECURITY.md). Do not change an existing shared server or start a second reverse proxy without separate authorization. A frontend-only GitHub Pages preview is available only after the owner enables it and its manual workflow succeeds; see the [Pages preview guide](docs/GITHUB_PAGES_PREVIEW_FA.md).
-
-Do not commit real student information, completed environment files, private imports, credentials, backups, logs, or generated archives. Test the exact PR commit and verify the resulting `main` commit after merge. Report what actually ran and what remains unverified.
+[Detailed folder map](docs/maintenance/REPOSITORY_MAP.md) · [Documentation index](docs/INDEX.md)
 
 ## Contributing and language
 
-The application and its help content remain Persian-first and right-to-left. Write new GitHub documentation, issues, pull request descriptions, and development records in English. Preserve Persian UI strings, test fixtures, and historical source material. See the [publication policy](docs/GITHUB_PUBLICATION_LANGUAGE.md), [contribution guide](CONTRIBUTING.md), [documentation guide](docs/START_HERE.md), and [owner decision log](docs/OWNER_DECISIONS_FA.md).
+Every contributor and agent must follow [AGENTS.md](AGENTS.md) and the [study protocol](docs/design/AGENT_STUDY_PROTOCOL.md). Read the [pinned learning library](docs/design/LEARNING_SOURCES.md), preserve [approved brand identity](docs/design/APPROVED_IDENTITY.md), and report applied guidance and real visual/task evidence. Test results are not visual approval. GitHub-facing documentation is English; product and fixtures are Persian-first.
+
+## Trust and deployment boundaries
+
+**Historical security incident:** affected files are absent from the current source tree; historical cleanup and credential rotation require owner and GitHub Support action. See [issue #4](https://github.com/mohammadrezamie/DarsChin/issues/4). Do not reuse historical credentials or commit real student data, private imports, secrets, backups or generated archives.
+
+The API enforces authorization and scope. Turnstile or local one-time server-generated challenges require live verification before real onboarding. The current JSON database is not suitable for multiple writing processes. Owner-only API mode does not hide public static pages. Read [deployment](docs/DEPLOYMENT.md), [self-hosting](docs/SELF_HOSTING_OPEN_SOURCE_FA.md), and [shared VPS rules](docs/VPS_SHARED_DOMAIN_FA.md). Separate authorization is required for server actions. A static preview is not a live API.
+
+[MIT License](LICENSE) · [Contribution guide](CONTRIBUTING.md)

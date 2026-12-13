@@ -1,0 +1,32 @@
+name: Agent study evidence
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  study-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check study declaration without executing contributor code
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
+              body = json.load(handle).get("pull_request", {}).get("body") or ""
+          required = ["Relevant local SKILL.md paths and guide paths", "Concrete lessons applied", "Graphify indexed SHA, queries, limitations", "Exact-head tests and actual browser artifacts"]
+          missing = []
+          for field in required:
+              if not re.search(r"(?m)^\s*-\s*" + re.escape(field) + r"[^:\n]*:\s*\S[^\n]*", body):
+                  missing.append(field)
+          if not re.search(r"(?mi)^\s*-\s*\[x\]\s*Read AGENTS\.md", body):
+              missing.append("checked study declaration")
+          if missing:
+              print("Missing required study evidence: " + "; ".join(missing))
+              sys.exit(1)
+          print("Study declaration fields present; reviewer must verify content and actual QA.")
+          PY

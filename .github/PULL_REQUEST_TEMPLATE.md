@@ -32,3 +32,12 @@ Record only observed results. If CI is unavailable, use an isolated environment 
 ## Risks, rollback, and remaining work
 
 Describe effects on persistence, access, external services, and deployment. Specify rollback and unrun checks. Link explicit owner approval for any academic policy change; do not infer prerequisites, unit caps, or general education rules.
+
+## Required study evidence
+
+- [ ] Read AGENTS.md, owner decisions, security policy and docs/design/AGENT_STUDY_PROTOCOL.md.
+- Relevant local SKILL.md paths and guide paths:
+- Concrete lessons applied (file/line or design decision):
+- Graphify indexed SHA, queries, limitations:
+- Exact-head tests and actual browser artifacts (if UI):
+- [ ] Identity locked; no unnecessary engineering controls, new unlicensed material, or duplicate work.

@@ -2,6 +2,8 @@
 
 Read the [development guide](docs/DEVELOPMENT.md), [agent instructions](AGENTS.md), [owner decision log](docs/OWNER_DECISIONS_FA.md), [security charter](docs/PERMANENT_SECURITY_POLICY_FA.md), and [GitHub publication policy](docs/GITHUB_PUBLICATION_LANGUAGE.md) before changing the project.
 
+Before any change, follow the [mandatory agent study protocol](docs/design/AGENT_STUDY_PROTOCOL.md) and [repository map](docs/maintenance/REPOSITORY_MAP.md). Every PR must record relevant local skill paths, concrete applied lessons and exact-head evidence. Reviewers must reject missing study evidence. Do not create overlapping PRs or copy unlicensed material.
+
 Record each new owner request, priority change, defect, or decision in the decision log with a date, actual status, and a relevant issue or PR link. Do not erase superseded decisions or treat a review branch as merged. Quality, privacy, and testability take precedence over merge speed.
 
 1. Check `main` and open PRs for overlap. Use a short-lived review branch for meaningful work.

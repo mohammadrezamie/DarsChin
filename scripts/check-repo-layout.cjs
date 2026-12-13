@@ -8,6 +8,19 @@ const unsafe = names.filter(name =>
   /^(?:fix_|test_|update_|mount_sync\.cjs$|generate_report\.py$)/.test(name)
 );
 const required = [
+  'docs/design/AGENT_STUDY_PROTOCOL.md',
+  'docs/design/APPROVED_IDENTITY.md',
+  'docs/design/LEARNING_SOURCES.md',
+  'docs/maintenance/REPOSITORY_MAP.md',
+  'docs/maintenance/WORK_REGISTER.md',
+  'docs/maintenance/DOCUMENT_CATALOG.md',
+  '.agents/skills/frontend-design/SKILL.md',
+  '.agents/skills/vahedchi-product-design/SKILL.md',
+  '.agents/skills/vahedchi-modern-web/SKILL.md',
+  '.agents/skills/vahedchi-web-interface-audit/SKILL.md',
+  '.agents/skills/vahedchi-visual-qa/SKILL.md',
+  '.agents/skills/vahedchi-quality-engineering/SKILL.md',
+  '.agents/skills/vahedchi-secure-engineering/SKILL.md',
   'src/components/GuestHumanCheck.tsx',
   'src/components/AdminSmsCenter.tsx',
   'server/security/turnstile.ts',
