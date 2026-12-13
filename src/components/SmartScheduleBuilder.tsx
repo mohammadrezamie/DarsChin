@@ -19,6 +19,7 @@ interface Props {
 }
 const presenceDayOptions = [1, 2, 3, 4, 5] as const satisfies readonly PresenceDays[];
 const maxSupportedDays = presenceDayOptions[presenceDayOptions.length - 1];
+const unconfirmedApplyMessage = 'نتیجهٔ ذخیرهٔ این ترکیب تأیید نشد. پیام برنامه را بررسی کن و قبل از تلاش دوباره، از وضعیت برنامه مطمئن شو.';
 const retainedEligibilityLabels = {
   ALREADY_PASSED: 'قبلاً پاس شده',
   NOT_IN_CURRICULUM: 'در چارت فعلی نیست',
@@ -43,10 +44,14 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
   const [maxDays,setMaxDays]=useState<PresenceDays>(3);
   const [criterion,setCriterion]=useState<ScheduleCriterion>('fewest-days');
   const [applying,setApplying]=useState(false);
-  const [feedback,setFeedback]=useState('');
   const wishlistScope=JSON.stringify(chosenCourseIds);
   const scope=JSON.stringify([chosenCourseIds,selectedOfferingIds]);
   const snapshot=useMemo(()=>({scope,evaluations}),[scope,evaluations]);
+  type ApplyFeedback = { kind: 'saved' } | { kind: 'unconfirmed'; snapshot: typeof snapshot };
+  const [feedback,setFeedback]=useState<ApplyFeedback|null>(null);
+  const applyMessage = feedback?.kind === 'saved'
+    ? 'ترکیب پیشنهادی با بررسی سرور در برنامه ذخیره شد.'
+    : feedback?.kind === 'unconfirmed' && feedback.snapshot === snapshot ? unconfirmedApplyMessage : '';
   type ServerGeneration={snapshot:typeof snapshot}&(
     | {kind:'pending'|'failed'}
     | {kind:'confirmed';rows:CourseEligibilityResult[]}
@@ -105,7 +110,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
 
   async function generate(){
     if(!chosenCourseIds.length||busy||applying||inFlight.current===snapshot)return;
-    setFeedback('');
+    setFeedback(null);
     if(!confirmedPreview||!onPreview){setGeneration({wishlistScope,kind:'local'});return;}
     inFlight.current=snapshot;
     const pending:ServerGeneration={snapshot,kind:'pending'};
@@ -124,11 +129,11 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
 
   const apply=async(ids:string[])=>{
     if(busy||applying||checking||!scheduleRows)return;
-    setFeedback('');setApplying(true);
+    setFeedback(null);setApplying(true);
     try {
       const ok=await onApply(ids,previewRows??undefined);
-      setFeedback(ok?'ترکیب پیشنهادی با بررسی سرور در برنامه ذخیره شد.':'ترکیب ذخیره نشد؛ دلیل را در پیام خطای برنامه بررسی کن.');
-    } catch {setFeedback('ذخیره انجام نشد؛ برنامهٔ قبلی حفظ شده است.');}
+      setFeedback(ok?{kind:'saved'}:{kind:'unconfirmed',snapshot});
+    } catch {setFeedback({kind:'unconfirmed',snapshot});}
     finally {setApplying(false);}
   };
   return <section dir="rtl" aria-label="ساخت برنامهٔ پیشنهادی" className="dc-workspace-hero rounded-2xl border p-3 sm:p-4" data-tone="violet">
@@ -145,7 +150,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     </div>
     <fieldset className="mt-3 flex flex-wrap gap-1.5" aria-label="حداکثر روز حضور برای درس‌های فهرست" aria-describedby={attendanceScopeId}>
       {presenceDayOptions.map(n=><button key={n} type="button" disabled={busy||applying}
-        aria-pressed={maxDays===n} onClick={()=>{setMaxDays(n);setFeedback('');}}
+        aria-pressed={maxDays===n} onClick={()=>{setMaxDays(n);setFeedback(null);}}
         className="dc-glass-choice min-h-11 rounded-full border px-3 text-xs font-bold disabled:opacity-50">
         حداکثر {n.toLocaleString('fa-IR')} روز
       </button>)}
@@ -156,7 +161,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     <label className="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
       شیوهٔ اولویت‌بندی
       <select value={criterion} disabled={busy||applying}
-        onChange={e=>{setCriterion(e.target.value as ScheduleCriterion);setFeedback('');}}
+        onChange={e=>{setCriterion(e.target.value as ScheduleCriterion);setFeedback(null);}}
         className="min-h-11 min-w-0 flex-1 rounded-xl border border-teal-300 bg-white px-3 text-xs text-slate-900 dark:border-teal-800 dark:bg-slate-900 dark:text-white">
         <option value="fewest-days">کمترین روز و فاصلهٔ بین کلاس‌ها</option>
         <option value="my-teachers">اولویت استادهایی که خودم تعیین کردم</option>
@@ -347,6 +352,8 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         </button>
       </article>;})}
     </div>}
-    {feedback&&<p role="status" className="mt-2 rounded-lg bg-white p-2 text-xs font-bold text-teal-900 dark:bg-slate-900 dark:text-teal-100">{feedback}</p>}
+    {(applying||applyMessage)&&<p role="status" className="mt-2 rounded-lg bg-white p-2 text-xs font-bold text-teal-900 dark:bg-slate-900 dark:text-teal-100">
+      {applying?'در انتظار تأیید سرور برای ذخیرهٔ این ترکیب…':applyMessage}
+    </p>}
   </section>;
 };
