@@ -106,3 +106,16 @@ The first save sends one POST after the scoped plan list is available. To select
 ### Confirm the selected report before rendering statistics
 
 A manager report must identify the selected form and account for its exact courses and thresholds. Missing or contradictory statistics are not zero demand. An incorrect or incomplete response hides the figures and gives the manager a read-only retry for the same form. No demand response, survey, or academic record changes during that retry.
+
+## Verify a standalone manager draft after a missing save acknowledgement
+
+If an edit has no trustworthy acknowledgement, the existing draft editor retains
+its fields and blocks another save or publication. The check button issues one
+read of the authorized manager list, not another mutation. The exact standalone
+record must match the captured form identity, scope, revision and canonical
+edited values. A match confirms what is stored, not operation identity or
+filesystem durability. If the read sees the exact previous revision and values,
+the editor re-enables manual Save without losing any typed changes. Missing,
+ambiguous, older or different data keeps the edit visible without replacing it;
+the manager can check again or explicitly discard the edit and reload. There
+is no change to the API, authorization, demand status or Me'yar.

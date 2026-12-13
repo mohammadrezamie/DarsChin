@@ -1528,10 +1528,11 @@ try{
   assert.equal(cleared.saved.endsAt,changed.saved.endsAt);
   pass('Draft editor preserves exact untouched bounds, updates one bound and explicitly clears a bound');
   stage='manager cannot reset or open an actively edited draft';
-  let activeDraftWrites=0,activeStatusWrites=0;
+  let activeDraftWrites=0,activeStatusWrites=0,draftLookupReads=0;
   const countActiveWrites=request=>{
+    const url=new URL(request.url()),pathname=url.pathname;
+    if(pathname==='/api/demand/surveys'&&!url.search&&request.method()==='GET')draftLookupReads++;
     if(request.method()!=='PUT')return;
-    const pathname=new URL(request.url()).pathname;
     if(pathname===endpoint+'/draft')activeDraftWrites++;
     if(pathname===endpoint+'/status')activeStatusWrites++;
   };
@@ -1553,9 +1554,23 @@ try{
   assert.equal(activeStatusWrites,0);
   const attemptSave=activeEditor.getByRole('button',{name:'ذخیره تغییرات پیش‌نویس',exact:true});
   const matchDraftWrite=url=>url.origin===origin&&url.pathname===endpoint+'/draft';
+  const verifyDraft=activeEditor.getByRole('button',{name:'بررسی نسخهٔ ذخیره‌شده',exact:true});
+  const matchDraftList=url=>url.origin===origin&&url.pathname==='/api/demand/surveys'&&!url.search;
+  const checkDraftWithoutWriting=async()=>{
+    assert(await attemptSave.isDisabled(),'An unresolved save must not be sent again');
+    assert(await openDraftButton.isDisabled(),'An unresolved draft must not be published');
+    const before=activeDraftWrites,readsBefore=draftLookupReads;
+    const read=admin.waitForResponse(r=>matchDraftList(new URL(r.url()))&&r.request().method()==='GET');
+    await verifyDraft.click();
+    await read;
+    assert.equal(activeDraftWrites,before);
+    assert.equal(draftLookupReads,readsBefore+1);
+  };
   await admin.route(matchDraftWrite,route=>route.fulfill({status:503,json:{success:false,error:'Synthetic draft save unavailable'}}),{times:1});
   await attemptSave.click();
   await admin.getByText('Synthetic draft save unavailable',{exact:true}).waitFor();
+  await verifyDraft.waitFor({timeout:3000});
+  await checkDraftWithoutWriting();
   assert.equal(await activeDescription.inputValue(),finalDraftDescription);
   assert.equal(await openDraftButton.isDisabled(),true);
   assert.equal(activeDraftWrites,1);
@@ -1573,6 +1588,8 @@ try{
     await admin.route(matchDraftWrite,route=>route.fulfill({status:200,json:{success:true,data:variant}}),{times:1});
     await attemptSave.click();
     await badReceipt.waitFor({timeout:3000});
+    await checkDraftWithoutWriting();
+    await verifyDraft.waitFor({state:'hidden'});
     assert.equal(await activeDescription.inputValue(),finalDraftDescription);
     assert.equal(await openDraftButton.isDisabled(),true);
     assert.deepEqual((await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id),beforeReceipt);
@@ -1582,6 +1599,8 @@ try{
   }}),{times:1});
   await attemptSave.click();
   await badReceipt.waitFor({timeout:3000});
+  await checkDraftWithoutWriting();
+  await verifyDraft.waitFor({state:'hidden'});
   assert.equal(await activeDescription.inputValue(),finalDraftDescription);
   assert.equal(await openDraftButton.isDisabled(),true);
   assert.equal(activeDraftWrites,7);
@@ -1597,7 +1616,42 @@ try{
   const reviewedDraft=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
   assert.equal(reviewedDraft.description,finalDraftDescription);
   assert.equal(reviewedDraft.status,'DRAFT');
+  stage='manager recovers the actual committed draft after a lost response using one read per check';
+  const afterLostDescription='Synthetic instructions recovered after lost acknowledgement';
+  await editDraftButton.click();
+  await activeDescription.fill(afterLostDescription);
+  const oldManagedRow=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
+  await admin.route(matchDraftWrite,async route=>{
+    const committed=await route.fetch();
+    assert.equal(committed.status(),200);
+    await route.abort('failed');
+  },{times:1});
+  await attemptSave.click();
+  await verifyDraft.waitFor({timeout:5000});
+  assert.equal(await activeDescription.inputValue(),afterLostDescription);
+  const actualManagedRow=(await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id);
+  assert.equal(actualManagedRow.description,afterLostDescription);
+  for(const syntheticList of [
+    {status:503,json:{success:false}},
+    {status:200,json:{success:true,data:[actualManagedRow,actualManagedRow]}},
+    {status:200,json:{success:true,data:[{...actualManagedRow,campusId:'wrong-campus'}]}},
+    {status:200,json:{success:true,data:[{...actualManagedRow,description:'A newer competing edit'}]}},
+  ]){
+    await admin.route(matchDraftList,route=>route.fulfill(syntheticList),{times:1});
+    await checkDraftWithoutWriting();
+    await admin.getByText('نسخهٔ فعلی با تغییرات شما مطابقت ندارد یا در دسترس نیست.',{exact:false}).waitFor();
+    assert.equal(await activeDescription.inputValue(),afterLostDescription);
+    assert(await attemptSave.isDisabled());
+  }
+  await checkDraftWithoutWriting();
+  await activeEditor.waitFor({state:'hidden'});
+  assert.equal(activeDraftWrites,9);
+  assert.equal(activeStatusWrites,0);
+  assert.equal(await openDraftButton.isEnabled(),true);
+  assert.notEqual(actualManagedRow.updatedAt,oldManagedRow.updatedAt);
+  assert.equal((await api(manager.token,'/api/demand/surveys')).find(s=>s.id===draft.id)?.status,'DRAFT');
   admin.off('request',countActiveWrites);
+  pass('A lost draft acknowledgment is reconciled without resending the edit or publishing; failed, duplicate, wrong-scope, and different reads retain the editor');
   pass('An open editor preserves unsaved draft instructions and requires an explicit save before publication');
   stage='manager opens draft';
   await admin.getByRole('button',{name:'بازکردن برای دانشجویان',exact:true}).click();
@@ -1703,7 +1757,7 @@ try{
     await replaceTemplate.waitFor({state:'hidden'});
     assert.equal(await createTitle.inputValue(),title+' (نسخه جدید)');
     assert.equal(await createTitle.evaluate(el=>document.activeElement===el),true);
-    assert.equal(await createDescription.inputValue(),finalDraftDescription);
+    assert.equal(await createDescription.inputValue(),afterLostDescription);
     assert.equal(await createStarts.inputValue(),'');
     assert.equal(templateWrites,0);
     admin.off('request',onTemplateWrite);

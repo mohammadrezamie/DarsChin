@@ -167,12 +167,12 @@ describe('demand UI account/survey guards', () => {
     expect(s).toContain("if(verifyOnly ? unconfirmedResponseKey !== currentDetailKey : !studentDemandEditable(survey)) return;");
     expect(s).toContain("survey?.canRespond===true&&demandWindowPhase(survey,now)==='active'");
     expect(s).toContain("survey?.canRespond===true");
-    expect(s).toContain("disabled={busy||listState!=='ready'||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||");
+    expect(s).toContain("disabled={busy||!!draftEditCheck||listState!=='ready'||!curriculum||!chartReady||!newTermValid||newTitle.trim().length<5||");
     expect(s).toContain("newCourseIds.some(id=>!availableDemandCourseIds.includes(id))");
-    expect(s).toContain("disabled={busy||listState!=='ready'} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)}");
+    expect(s).toContain("disabled={busy||!!draftEditCheck||listState!=='ready'} onClick={e=>requestSurveyNavigation({kind:'select',surveyId:s.id},e.currentTarget)}");
     expect(s).toContain("currentDetailError&&detailIssue");
     expect(s).toContain("setDetailIssue('');");
-    expect(s).toContain('if(busy||pendingNavigation||');
+    expect(s).toContain('if(busy||draftEditCheck||pendingNavigation||');
     expect(s).toContain('pending.key===currentDetailKey&&!busy');
     expect(s).toContain("currentDetailError");
     expect(s).toContain("setDetailRevision(value=>value+1)");
@@ -206,6 +206,6 @@ it('preserves the audience editor only on refreshes following confirmed group ac
   const s = source();
   expect(s).toContain('if (!options.keepAudienceOpen) setAudienceRevision(value => value + 1);');
   expect(s).toContain('key={JSON.stringify([user.id,user.demandScopes,audienceRevision,newScope.universityId,');
-  expect(s).toContain('onCreated={()=>void refresh(false,{keepAudienceOpen:true})}');
+  expect(s).toContain('onCreated={()=>{if(!draftEditCheck)void refresh(false,{keepAudienceOpen:true});}}');
   expect(s).toContain('setDetailRevision(value => value + 1);');
 });

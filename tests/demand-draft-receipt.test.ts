@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesDemandDraftFields, matchesNewStandaloneDraft, type StandaloneDemandDraft } from '../src/domain/demand-draft-receipt';
+import { matchesDemandDraftFields, matchesNewStandaloneDraft, observeDemandDraftEdit, type StandaloneDemandDraft } from '../src/domain/demand-draft-receipt';
 import type { DemandSurvey } from '../src/types';
 
 const expected: StandaloneDemandDraft = {
@@ -33,5 +33,32 @@ describe('standalone demand creation receipt',()=>{
     expect(matchesDemandDraftFields({...receipt,universityId:'not-used'},expected)).toBe(true);
     expect(matchesDemandDraftFields({...receipt,curriculumId:'chart-B'},expected)).toBe(false);
     expect(matchesDemandDraftFields({...receipt,updatedAt:'not-a-date'},expected)).toBe(false);
+  });
+});
+
+
+describe('observed manager draft edit',()=>{
+  const edited={...expected,description:'Edited instructions',startsAt:'2026-12-10T12:05:12Z'};
+  const saved={...receipt,...edited,updatedAt:'2026-12-08T09:00:02Z'};
+
+  it('distinguishes an exact current draft from the exact previous revision',()=>{
+    expect(observeDemandDraftEdit([saved],receipt,edited)).toEqual({kind:'saved',row:saved});
+    expect(observeDemandDraftEdit([receipt],receipt,edited)).toEqual({kind:'unchanged'});
+    expect(observeDemandDraftEdit([null,saved],receipt,edited)).toEqual({kind:'saved',row:saved});
+    expect(observeDemandDraftEdit([{...receipt,questions:undefined}],
+      {...receipt,questions:undefined},edited)).toEqual({kind:'unchanged'});
+  });
+
+  it.each([
+    null, {}, [], [saved,saved], [{...saved,id:'another'}],
+    [{...saved,campusId:'wrong'}], [{...saved,entryYearIds:['wrong']}],
+    [{...saved,trackIds:['wrong']}], [{...saved,multiCohortGroupId:'group'}],
+    [{...saved,createdBy:'another'}], [{...saved,createdAt:'another'}],
+    [{...saved,updatedAt:'2026-12-08T08:00:00Z'}],
+    [{...saved,description:'Competing update'}], [{...saved,startsAt:'2026-12-10T12:05:00Z'}],
+    [{...receipt,updatedAt:saved.updatedAt}], [{...saved,status:'OPEN'}],
+    [{...saved,recommendedMinimumByCourse:{'course-A':7}}],
+  ].map(rows=>({rows})))('does not confirm inconsistent, stale, or ambiguous observations: $rows',({rows})=>{
+    expect(observeDemandDraftEdit(rows,receipt,edited)).toEqual({kind:'unconfirmed'});
   });
 });
