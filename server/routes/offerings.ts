@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/database';
 import {saveVisibleMutation} from '../db/persist-mutation';
+import {hasSavedOfferingReference,offeringIdentityChanged,validOfferingNumericInput} from '../../src/domain/offering-reference';
 import { authenticate, requirePermission } from '../middleware/auth';
 import type { CourseOffering } from '../../src/types';
 
@@ -10,11 +11,7 @@ export const offeringsRouter = Router();
 const latinDigits = (value: string) => value.replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
   .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
 const asText = (value: unknown): string => typeof value === 'string' ? value.trim() : '';
-const numericInput=(value:unknown)=>typeof value==='number'||(typeof value==='string'&&value.trim()!==''&&/^\d+$/.test(value.trim()));
-// A saved group ID must never silently become another course, cohort or group.
-function referencedOffering(id:string){
- return (db.data.studentPlans||[]).some(plan=>plan.selectedOfferingIds?.includes(id)||Object.values(plan.offeringPriorities||{}).some(ids=>Array.isArray(ids)&&ids.includes(id)));
-}
+const referencedOffering=(id:string)=>hasSavedOfferingReference(db.data.studentPlans||[],id);
 const saveUnconfirmed=(res:import('express').Response)=>res.status(503).json({success:false,error:'تأیید ذخیرهٔ گروه درسی ممکن نبود؛ ابتدا فهرست ارائه‌ها را دوباره دریافت کنید.'});
 function optionalClock(value: unknown): string | null {
   if (value === undefined || value === null || value === '') return '';
@@ -57,7 +54,7 @@ function prepareOffering(input: Record<string, unknown>, existing?: CourseOfferi
     return { error: 'ساعت شروع و پایان باید هر دو معتبر باشند یا هر دو خالی؛ پایان باید بعد از شروع باشد.' };
   }
 
-  if((input.capacity!==undefined&&!numericInput(input.capacity))||(input.enrolledCount!==undefined&&!numericInput(input.enrolledCount))||
+  if((input.capacity!==undefined&&!validOfferingNumericInput(input.capacity))||(input.enrolledCount!==undefined&&!validOfferingNumericInput(input.enrolledCount))||
     (input.active!==undefined&&typeof input.active!=='boolean')||(input.enrolledCountKnown!==undefined&&typeof input.enrolledCountKnown!=='boolean'))return {error:'نوع ظرفیت، تعداد ثبت‌نامی یا وضعیت گروه معتبر نیست.'};
   const capacity = input.capacity === undefined ? existing?.capacity ?? 30 : Number(input.capacity);
   const enrolledCount = input.enrolledCount === undefined ? existing?.enrolledCount ?? 0 : Number(input.enrolledCount);
@@ -112,7 +109,7 @@ offeringsRouter.put('/:id', authenticate, requirePermission('offering.manage'), 
   const result = prepareOffering(req.body || {}, db.courseOfferings[index]);
   if (!result.offering) return res.status(400).json({ success: false, error: result.error });
   const previous = db.courseOfferings[index];
-  if(referencedOffering(previous.id)&&(['termId','campusId','courseId','groupCode'] as const).some(key=>previous[key]!==result.offering![key])){
+  if(referencedOffering(previous.id)&&offeringIdentityChanged(previous,result.offering)){
     return res.status(409).json({success:false,error:'این گروه در برنامهٔ دانشجو استفاده شده است؛ برای تغییر هویت گروه، ارائهٔ جدید بسازید و گروه قبلی را غیرفعال کنید.'});
   }
   db.courseOfferings[index] = result.offering;

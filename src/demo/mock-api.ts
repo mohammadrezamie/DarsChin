@@ -4,6 +4,7 @@ import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/dem
 import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, DEMAND_PARTICIPANT_SORTS, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
+import {hasSavedOfferingReference,offeringIdentityChanged,validOfferingNumericInput} from '../domain/offering-reference';
 import { processImportPayload } from '../domain/import-validator';
 import {importReview,isImportOperationId} from '../domain/import-operation';
 import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '../domain/teacher-ratings';
@@ -303,22 +304,6 @@ function isUsableOffering(s: DemoStore, offeringId: unknown): boolean {
   if (typeof offeringId !== 'string') return false;
   const offering = currentOfferings(s).find(o => o.id === offeringId && o.active !== false);
   return Boolean(offering && currentCourses(s).some(c => c.id === offering.courseId && c.active !== false));
-}
-
-/** Keep the local student plan coherent after demo admin disables/deletes offerings. */
-function cleanDemoPlan(s: DemoStore): void {
-  const valid = (ids: unknown): string[] =>
-    Array.isArray(ids) ? [...new Set(ids.filter(id => isUsableOffering(s, id)))] : [];
-
-  s.plan.selectedOfferingIds = valid(s.plan.selectedOfferingIds);
-  s.plan.offeringPriorities = Object.fromEntries(
-    Object.entries(s.plan.offeringPriorities || {})
-      .map(([courseId, ids]) => [courseId, valid(ids)] as const)
-      .filter(([courseId, ids]) => ids.length > 0 && currentCourses(s).some(c => c.id === courseId && c.active !== false)),
-  );
-  s.plan.coursePriorities = (s.plan.coursePriorities || []).filter(
-    courseId => currentCourses(s).some(c => c.id === courseId && c.active !== false),
-  );
 }
 
 function demoPassedIds(s:DemoStore):Set<string>{
@@ -910,7 +895,6 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   }
   if (path === '/api/student/plan') {
     if (method === 'GET') {
-      cleanDemoPlan(s);
       cleanDemoWishlist(s);
       return good({ ...s.plan, userId: s.profile.userId, termId: semester.id }) as ApiResponse<T>;
     }
@@ -923,7 +907,6 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         ...s.plan, ...data,
         selectedOfferingIds: Array.isArray(data.selectedOfferingIds) ? [...new Set(data.selectedOfferingIds)] : s.plan.selectedOfferingIds,
       };
-      cleanDemoPlan(s);
       saveStore(s);
       return good(s.plan) as ApiResponse<T>;
     }
@@ -938,7 +921,6 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const old = s.plan.selectedOfferingIds;
     s.plan.selectedOfferingIds = data.action === 'remove' ? old.filter(x=>x !== data.offeringId)
       : [...new Set([...old, data.offeringId])];
-    cleanDemoPlan(s);
     saveStore(s);
     return good(s.plan) as ApiResponse<T>;
   }
@@ -1305,6 +1287,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         const previous = route.id ? rows.find(row => row.id === route.id) : null;
         const draft = { ...(previous || {}), ...data };
         const linkedCourseId = draft.courseId;
+        if(previous&&hasSavedOfferingReference([s.plan],previous.id)&&offeringIdentityChanged(previous as CourseOffering,draft as CourseOffering))return fail('این گروه در برنامهٔ دانشجو استفاده شده است؛ برای تغییر هویت گروه، ارائهٔ جدید بسازید و گروه قبلی را غیرفعال کنید.');
         if (!currentCourses(s).some(course => course.id === linkedCourseId && course.active !== false) ||
             !(s.collections['/api/academic/terms'] || []).some(term => term.id === (draft.termId || semester.id)) ||
             !(s.collections['/api/academic/campuses'] || []).some(c => c.id === (draft.campusId || campus.id))) {
@@ -1325,9 +1308,11 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
               toMinute(start)! >= toMinute(end)!))) {
           return fail('ساعت شروع و پایان را هر دو معتبر وارد کنید، یا هر دو خالی بگذارید.');
         }
-        const capacity = Number(draft.capacity === '' || draft.capacity === undefined ? 40 : draft.capacity);
-        const enrolled = Number(draft.enrolledCount === '' || draft.enrolledCount === undefined ? 0 : draft.enrolledCount);
-        if (!Number.isSafeInteger(capacity) || capacity < 1 ||
+        if((data.capacity!==undefined&&!validOfferingNumericInput(data.capacity))||(data.enrolledCount!==undefined&&!validOfferingNumericInput(data.enrolledCount))||
+          (data.active!==undefined&&typeof data.active!=='boolean')||(data.enrolledCountKnown!==undefined&&typeof data.enrolledCountKnown!=='boolean'))return fail('نوع ظرفیت، تعداد ثبت‌نامی یا وضعیت گروه معتبر نیست.');
+        const capacity = Number(draft.capacity ?? 40);
+        const enrolled = Number(draft.enrolledCount ?? 0);
+        if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 10000 ||
             !Number.isSafeInteger(enrolled) || enrolled < 0 || enrolled > capacity) {
           return fail('ظرفیت گروه در دمو باید مثبت و تعداد ثبت‌نامی بین صفر و ظرفیت باشد.');
         }
@@ -1342,9 +1327,9 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         data.endTime = end ? formatted(end) : '';
         data.dayOfWeek = typeof draft.dayOfWeek === 'string' ? draft.dayOfWeek : '';
         data.capacity = capacity;
+        const enrollmentKnown=data.enrolledCountKnown===false?false:data.enrolledCount!==undefined?true:previous?.enrolledCountKnown??false;
         data.enrolledCount = enrolled;
-        data.enrolledCountKnown = draft.enrolledCountKnown === false ? false :
-          draft.enrolledCountKnown === true || (draft.enrolledCount !== undefined && draft.enrolledCount !== '');
+        data.enrolledCountKnown = enrollmentKnown;
       }
     }
     if(method==='POST'){
@@ -1365,17 +1350,16 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       const updated: Row={...rows[idx],...data,id:route.id};
 
       rows[idx]=updated;
-      if (isCourse || isOffering) cleanDemoPlan(s);
       saveStore(s);
       return good(rows[idx]) as ApiResponse<T>;
     }
     if(method==='DELETE' && route.id){
       if (!rows.some(row => row.id === route.id)) return fail('رکورد دمو برای حذف پیدا نشد.');
-      if (isCourse && (currentOfferings(s).some(o => o.courseId === route.id) || s.passed.some(p => p.courseId === route.id))) {
+      if(isOffering&&hasSavedOfferingReference([s.plan],route.id))return fail('این گروه در برنامهٔ دانشجو استفاده شده است؛ برای حفظ سوابق، آن را غیرفعال کنید.');
+      if (isCourse && (currentOfferings(s).some(o => o.courseId === route.id) || s.passed.some(p => p.courseId === route.id)||s.plan.wishlistCourseIds?.includes(route.id)||s.plan.coursePriorities?.includes(route.id)||Object.hasOwn(s.plan.offeringPriorities||{},route.id))) {
         return fail('این درس در گروه‌های ارائه یا سوابق نمونه استفاده شده است؛ ابتدا وابستگی‌ها را بررسی کن.');
       }
       s.collections[route.key]=rows.filter(row=>row.id!==route.id);
-      if (isCourse || isOffering) cleanDemoPlan(s);
       saveStore(s);
       return good({}) as ApiResponse<T>;
     }

@@ -64,26 +64,38 @@ describe('coherent synthetic academic workflows across the student and admin dem
     })).success).toBe(false);
   });
 
-  it('cleans removed and disabled offering IDs from the saved student plan', async () => {
-    expect((await browserDemoRequest<any>('/api/student/plan')).data.selectedOfferingIds)
-      .toContain('off-math2');
+  it('preserves selected group identities and requires an explicit student removal', async () => {
+    const before=(await browserDemoRequest<any>('/api/student/plan')).data;
+    expect(before.selectedOfferingIds).toContain('off-math2');
+    expect((await remove('/api/offerings/off-math2')).success).toBe(false);
+    expect((await put('/api/offerings/off-math2',{groupCode:'99'})).success).toBe(false);
+    expect((await put('/api/offerings/off-math2',{active:false})).success).toBe(true);
+    expect((await browserDemoRequest<any>('/api/student/plan')).data).toEqual(before);
+    expect((await add('/api/student/plan/select',{offeringId:'off-math2',action:'add'})).success).toBe(false);
+    expect((await evaluations()).some(x=>x.offeringId==='off-math2')).toBe(false);
+    expect((await add('/api/student/plan/select',{offeringId:'off-math2',action:'remove'})).success).toBe(true);
     expect((await remove('/api/offerings/off-math2')).success).toBe(true);
-    expect((await browserDemoRequest<any>('/api/student/plan')).data.selectedOfferingIds)
-      .not.toContain('off-math2');
-    expect((await add('/api/student/plan/select', {
-      offeringId: 'off-math2', action: 'add',
-    })).success).toBe(false);
-    expect((await evaluations()).some(x => x.offeringId === 'off-math2')).toBe(false);
+    expect((await browserDemoRequest<any>('/api/student/plan')).data.selectedOfferingIds).not.toContain('off-math2');
+    expect((await put('/api/academic/courses/physics',{active:false})).success).toBe(true);
+    expect((await browserDemoRequest<any>('/api/student/plan')).data.selectedOfferingIds).toContain('off-physics');
+    expect((await evaluations()).some(x=>x.courseId==='physics')).toBe(false);
+  });
 
-    expect((await put('/api/academic/courses/physics', { active: false })).success).toBe(true);
-    expect((await browserDemoRequest<any>('/api/student/plan')).data.selectedOfferingIds)
-      .not.toContain('off-physics');
-    expect((await evaluations()).some(x => x.courseId === 'physics')).toBe(false);
+  it('protects priority-only group references and preserves them across deactivation',async()=>{
+    expect((await put('/api/student/plan',{selectedOfferingIds:[],offeringPriorities:{math2:['off-math2']}})).success).toBe(true);
+    const before=(await browserDemoRequest<any>('/api/student/plan')).data;
+    expect((await remove('/api/offerings/off-math2')).success).toBe(false);
+    expect((await put('/api/offerings/off-math2',{courseId:'physics'})).success).toBe(false);
+    expect((await put('/api/offerings/off-math2',{instructor:'Synthetic correction',active:false})).success).toBe(true);
+    expect((await browserDemoRequest<any>('/api/student/plan')).data).toEqual(before);
+    expect((await put('/api/student/plan',{offeringPriorities:{}})).success).toBe(true);
+    expect((await remove('/api/offerings/off-math2')).success).toBe(true);
   });
 
   it('does not let an academic course with offerings or passed records vanish', async () => {
     expect((await remove('/api/academic/courses/math2')).success).toBe(false);
-    await remove('/api/offerings/off-math2');
+    expect((await add('/api/student/plan/select',{offeringId:'off-math2',action:'remove'})).success).toBe(true);
+    expect((await remove('/api/offerings/off-math2')).success).toBe(true);
     expect((await add('/api/student/passed-courses', { courseId: 'math2' })).success).toBe(true);
     expect((await remove('/api/academic/courses/math2')).success).toBe(false);
   });
