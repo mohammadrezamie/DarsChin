@@ -326,6 +326,41 @@ try{
   assert.equal(persistedProfile.entryYearId,preflightYear.id);
   assert.equal(persistedProfile.currentTermId,termId);
   pass('A new student can complete onboarding using the university of the selected campus');
+  stage='authenticated student upload preserves leading tab through the real review API';
+  const importPage=other.page;
+  const importTitle='Synthetic first row without a course code';
+  const importPayload='\uFEFF\t'+importTitle+'\t71\tSynthetic teacher\tشنبه\t۰۸:۰۰ - ۱۰:۰۰\t30\t\r\n'+
+    'QA-UNKNOWN\tSynthetic second row\t72\tSynthetic teacher\tیکشنبه\t۰۹:۰۰ - ۱۱:۰۰\t24';
+  const importBefore=await fixture();
+  await importPage.getByRole('button',{name:'دریافت دروس',exact:true}).click();
+  const importDialog=importPage.getByRole('dialog',{name:'ورود دروس ارائه‌شده',exact:true});
+  await importDialog.locator('input[type=file]').setInputFiles({
+    name:'headerless-real-api.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(importPayload),
+  });
+  const uploaded=importPage.waitForResponse(r=>new URL(r.url()).pathname==='/api/imports/process'&&r.request().method()==='POST');
+  await importDialog.getByRole('button',{name:'شروع اعتبارسنجی و تطبیق دروس',exact:true}).click();
+  const uploadResponse=await uploaded;
+  assert.equal(uploadResponse.status(),200);
+  const reviewResult=(await uploadResponse.json()).data;
+  assert.equal(reviewResult.createdOfferingsCount,0);
+  assert.equal(reviewResult.requiresReview,true);
+  await importDialog.getByText('کل رکوردهای شناسایی‌شده',{exact:true}).waitFor();
+  const importRows=importDialog.locator('tbody tr');
+  assert.equal(await importRows.count(),2);
+  assert.deepEqual((await importRows.first().getByRole('cell').allTextContents()).slice(0,3),['---',importTitle,'71']);
+  assert.deepEqual((await importRows.last().getByRole('cell').allTextContents()).slice(0,3),['QA-UNKNOWN','Synthetic second row','72']);
+  const reopened=await api(other.token,'/api/imports/batches/'+reviewResult.batch.id);
+  assert.deepEqual(reopened.records.map(({rawData,status})=>[rawData.courseCode,rawData.group,status]),[
+    ['', '71', 'NEEDS_REVIEW'], ['QA-UNKNOWN','72','NEEDS_REVIEW'],
+  ]);
+  assert.equal(reopened.records[0].rawData.startTime,'۰۸:۰۰');
+  const importAfter=await fixture();
+  assert.equal(importAfter.importBatches.length,importBefore.importBatches.length+1);
+  assert.deepEqual(importAfter.courseOfferings,importBefore.courseOfferings);
+  assert.deepEqual(importAfter.studentPlans,importBefore.studentPlans);
+  await importDialog.getByRole('button',{name:'بستن پنجره واردکردن فایل',exact:true}).click();
+  await importDialog.waitFor({state:'hidden'});
+  pass('Authenticated upload stages both TSV rows with their exact identity columns and changes no official offering or plan');
   stage='a failed profile read cannot appear to be first-time setup';
   const profileRead=first.page.waitForResponse(r=>new URL(r.url()).pathname===studentProfile&&r.request().method()==='GET');
   await first.page.goto(origin+'/dashboard?tab=demand');
