@@ -1,11 +1,10 @@
 import crypto from 'node:crypto';
-import { NiazpardazSmsClient } from 'niazpardazsms';
 import {openSmsKey} from './secret';
 import {persistSmsMutation,smsMutationVisible} from './persistence';
 import { db } from '../db/database';
 import { normalizeIranianMobile } from '../auth/normalize-mobile';
 import {admitDeliveryReport,validReportBatch,validDeliveryStatus,withinReportWindow,reportRecentlyChecked} from './report-policy';
-import {readSmsSendResponse} from './provider-response';
+import {postSmsProvider} from './provider-response';
 
 export type OtpPurpose='login'|'registration'|'password_recovery';
 export interface SmsConfiguration {
@@ -141,34 +140,40 @@ export async function sendOtpSms(mobile: string, code: string, purpose:'login'|'
 export async function sendApprovedBatch(numbers:string[],message:string){
  const cfg=smsConfiguration(),key=smsApiKey();
  if(cfg.mode!=='niazpardaz'||!key||!/^\+?\d{4,20}$/.test(cfg.senderLine)||!numbers.length||numbers.length>100||numbers.some(n=>!/^09\d{9}$/.test(n))||message.length<1||message.length>320)throw Error('SMS_NOT_READY');
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
-  const response=await fetch('https://login.niazpardaz.ir/api/v2/RestWebApi/SendBatchSms',{method:'POST',redirect:'error',headers:{'X-API-Key':key,'Content-Type':'application/json'},body:JSON.stringify({fromNumber:cfg.senderLine,messageContent:message,toNumbers:numbers.join(','),isFlash:false,sendDelay:0}),signal:controller.signal});
-  const json=await readSmsSendResponse(response) as {success?:boolean;result?:{resultCode?:number;batchSmsId?:number|string}};
+  const json=await postSmsProvider('SendBatchSms',key,{fromNumber:cfg.senderLine,messageContent:message,toNumbers:numbers.join(','),isFlash:false,sendDelay:0}) as {success?:boolean;result?:{resultCode?:number;batchSmsId?:number|string}};
   const code=json?.result?.resultCode,rawBatch=json?.result?.batchSmsId;
   const batch=typeof rawBatch==='string'||typeof rawBatch==='number'?String(rawBatch):'';
   if(json?.success===true&&code===0)return {status:'ACCEPTED' as const,providerResultCode:0,...(validReportBatch(batch)?{providerBatchId:batch}:{})};
   if(typeof code==='number'&&Number.isSafeInteger(code)&&code!==0)return {status:'FAILED' as const,providerResultCode:code};
   return {status:'UNCERTAIN' as const};
- }catch{return {status:'UNCERTAIN' as const};}finally{clearTimeout(timer);}
+ }catch{return {status:'UNCERTAIN' as const};}
 }
 
 /** Provider report is read-only. Match only by canonical number hash, never by position.
  * Official JS SDK: getBatchDelivery(batchSmsId,pageIndex,pageSize).
  * Keep raw numeric delivery status separate from ACCEPTED transport state. */
 export async function lookupBatchDelivery(batchId:string){
- const key=smsApiKey(),numeric=Number(batchId);
- if(!key||!validReportBatch(batchId))throw Error('SMS_REPORT_NOT_READY');
- const result=await new NiazpardazSmsClient(key,{timeout:12000}).getBatchDelivery(numeric,1,100);
- if(result.resultCode!==0||!Array.isArray(result.numbers)||!Array.isArray(result.deliveryStatus)||result.numbers.length!==result.deliveryStatus.length||result.numbers.length>100)throw Error('SMS_REPORT_UNAVAILABLE');
- const mapped=new Map<string,number>(),ambiguous=new Set<string>();
+ const cfg=smsConfiguration(),key=smsApiKey();
+ if(cfg.mode!=='niazpardaz'||!key||!validReportBatch(batchId))throw Error('SMS_REPORT_NOT_READY');
+ // Official SDK 1.0.2 uses POST GetBatchDelivery with numeric batchSmsId,
+ // index and count. Do not copy its unbounded response.text() behavior.
+ const json=await postSmsProvider('GetBatchDelivery',key,{batchSmsId:Number(batchId),index:1,count:100}) as {success?:boolean;result?:{resultCode?:number;numbers?:unknown;deliveryStatus?:unknown}};
+ const result=json?.result;
+ if(json?.success!==true||result?.resultCode!==0||!Array.isArray(result.numbers)||!Array.isArray(result.deliveryStatus)||result.numbers.length!==result.deliveryStatus.length||result.numbers.length>100)throw Error('SMS_REPORT_UNAVAILABLE');
+ const mapped=new Map<string,number>(),seen=new Set<string>();
  for(let i=0;i<result.numbers.length;i++){
-  const mobile=normalizeIranianMobile(String(result.numbers[i])),status=result.deliveryStatus[i];
-  if(!/^09\d{9}$/.test(mobile)||!validDeliveryStatus(status))continue;
+  const raw:unknown=result.numbers[i],status:unknown=result.deliveryStatus[i];
+  if(typeof raw!=='string'&&(typeof raw!=='number'||!Number.isSafeInteger(raw)||raw<=0))continue;
+  if(String(raw).length>32)continue;
+  const mobile=normalizeIranianMobile(String(raw));
+  if(!/^09\d{9}$/.test(mobile))continue;
   const digest=crypto.createHash('sha256').update(mobile).digest('hex');
-  if(mapped.has(digest)){ambiguous.add(digest);continue;}mapped.set(digest,status);
+  // Ambiguous even if one of the duplicate entries has an invalid status.
+  if(seen.has(digest)){mapped.delete(digest);continue;}
+  seen.add(digest);
+  if(validDeliveryStatus(status))mapped.set(digest,status);
  }
- for(const digest of ambiguous)mapped.delete(digest);
  return mapped;
 }
 
@@ -198,13 +203,14 @@ export async function reconcileIndividualDelivery(id:string,lookup=lookupBatchDe
  const context=smsReportContext(),now=Date.now();
  if(!canReadIndividualReport(row,context,now))return reportFailure(409,'گزارش با تنظیمات فعلی یا در بازه مجاز قابل استعلام نیست.');
  if(reportRecentlyChecked(row.deliveryCheckedAt,now))return reportFailure(429,'استعلام مجدد پس از یک دقیقه ممکن است.');
- const release=admitDeliveryReport(context.revision,row.providerBatchId!,now);
+ const batch=row.providerBatchId!,recipientHash=row.recipientHash;
+ const release=admitDeliveryReport(context.revision,batch,now);
  if(!release)return reportFailure(429,'استعلام مجدد پس از یک دقیقه ممکن است.');
  try{
-  const statuses=await lookup(row.providerBatchId!);
+  const statuses=await lookup(batch);
   const current=smsReportContext();
-  if(!db.data.smsHistory?.includes(row)||current.revision!==context.revision||!canReadIndividualReport(row,current,Date.now()))return reportFailure(409,'گزارش یا تنظیمات تغییر کرده است.');
-  const previous={status:row.deliveryStatus,checked:row.deliveryCheckedAt},matched=statuses.get(row.recipientHash);
+  if(!db.data.smsHistory?.includes(row)||row.providerBatchId!==batch||row.recipientHash!==recipientHash||current.revision!==context.revision||!canReadIndividualReport(row,current,Date.now()))return reportFailure(409,'گزارش یا تنظیمات تغییر کرده است.');
+  const previous={status:row.deliveryStatus,checked:row.deliveryCheckedAt},matched=statuses.get(recipientHash);
   if(validDeliveryStatus(matched))row.deliveryStatus=matched;
   row.deliveryCheckedAt=new Date().toISOString();
   try{persistSmsMutation(()=>{row.deliveryStatus=previous.status;row.deliveryCheckedAt=previous.checked;});}catch(e){return reportFailure(503,smsMutationVisible(e)?'ذخیره گزارش هنوز قطعی نیست؛ وضعیت را دوباره بررسی کنید.':'گزارش ذخیره نشد.');}

@@ -136,3 +136,5 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 - Parent 252b31c verified all six gates, 1,945 tests and 64/64 synthetic read assertions. Add same-version student write contention, independent peer commit, scoped receipts and durable restart/replay checks to the production API smoke; two new HTTP regression cases. No migration or policy change (#153/#157/#158). New exact-head evidence required.
 
 - Parent 709cb35 quality passed 1,947 tests, bundled concurrent guarded writes and restart/replay proof. Stage production listener/SMS dispatcher drain, explicit exit-status acceptance and six lifecycle regressions while remaining parent gates run (#40/#157/#158). No actual server stop or provider contact.
+
+- Parent 66b1311 verified six gates and 1,961 tests. Review locked public SMS SDK 1.0.2 contract; replace unbounded report HTTP reader with shared fixed-origin transport and eight synthetic regression tests. No provider traffic or dependency update; #33/#155 remain open.

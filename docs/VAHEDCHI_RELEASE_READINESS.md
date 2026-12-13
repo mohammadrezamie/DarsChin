@@ -94,3 +94,7 @@ The new production lifecycle owns the periodic dispatcher and stops admission sy
 ## Shutdown verification and SMS report qualification — December 13, 2026
 
 Parent 71d01a2 passed all six independent gates, quality 49158020066 with 1,953/1,953 tests in 263 files; three bundled disposable process exits were confirmed zero after SIGTERM. This is not VPS evidence. The next candidate unifies provider delivery-report admission, expiry, response validity and bounded direct-send metadata parsing; see [SMS port](ROOT_PROVISION_AND_SMS_PORT.md). No actual SMS or operational acceptance. Fresh CI required.
+
+## Provider transport qualification — December 13, 2026
+
+Parent 66b1311 passed all six independent gates: quality 49158688616, 1,961/1,961 tests in 264 files and bundled API smoke. New candidate removes the unbounded production SDK report read path, preserving its documented wire contract and adding a mock parity test plus bounded shared send/report transport. See [SMS port](ROOT_PROVISION_AND_SMS_PORT.md). Live provider acceptance, real credentials and staging remain open; no actual send or report lookup.
