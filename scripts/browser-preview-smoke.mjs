@@ -161,12 +161,18 @@ try{
           localStorage.setItem(key, JSON.stringify(demo));
         }, step);
         await seedCoursePicker(4);
-        await view.goto(base+'#/demo/student?tab=registration');
-        await view.reload({waitUntil:'domcontentloaded'});
+        // The previous journey transition changes the hash asynchronously.
+        // Navigate to a fresh document, rather than racing a fragment-only
+        // navigation and reload. The query marks only this synthetic QA page.
+        await view.goto(base+'?qa-fixture=guided-course#/demo/student?tab=registration',{waitUntil:'domcontentloaded'});
+        await view.waitForURL(url=>url.hash==='#/demo/student?tab=registration');
+        await view.waitForFunction(()=>document.querySelector('.dc-stepper button[aria-current="step"]')?.getAttribute('aria-label')==='مرحلهٔ ۴: انتخاب درس‌ها');
         const flow = view.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
         const stages = flow.getByRole('group',{name:'مراحل انتخاب واحد',exact:true});
         const nextTeacher = flow.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
         const editCourses = flow.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first();
+        await nextTeacher.waitFor({state:'visible'});
+        await view.waitForFunction(()=>[...document.querySelectorAll('.dc-registration-flow button')].some(b=>b.textContent?.includes('مرحله بعد: اولویت استاد')&&!b.disabled));
         assert.equal(await stages.count(),0,'The guided course picker must not render a second progress strip');
         await nextTeacher.focus();
         await view.keyboard.press('Enter');
@@ -189,8 +195,10 @@ try{
         await editCourses.waitFor();
         assert.deepEqual(await demoPlan(),saved,'Returning to the confirmed teacher step must not save again');
         await seedCoursePicker(0);
-        await view.reload({waitUntil:'domcontentloaded'});
+        await view.goto(base+'?qa-fixture=direct-course#/demo/student?tab=registration',{waitUntil:'domcontentloaded'});
+        await view.waitForURL(url=>url.hash==='#/demo/student?tab=registration');
         await stages.waitFor();
+        await view.waitForFunction(()=>[...document.querySelectorAll('.dc-registration-flow button')].some(b=>b.textContent?.includes('مرحله بعد: اولویت استاد')&&!b.disabled));
         await nextTeacher.click();
         await editCourses.waitFor();
         assert.equal((await demoPlan()).journeyStep,0,'Direct registration access must not skip the academic profile review');

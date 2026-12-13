@@ -110,3 +110,7 @@ PRs #475–#478 were closed as independent integration paths after their consoli
 
 - Exact cohort head `1e90a429` all five distinct gates green, 1,814 tests in 241 files; four browser environments including synthetic 400-entrant batch and CSV workflow. Continue #482 extraction separately.
 - Visual inspection of department parent artifact 16663431278 motivates compact management header and accessible demo disclosure; drawer resize/keyboard ownership correction staged with its own regressions. No new permissions or production deployment.
+
+## Management gate recovery — December 13
+
+- Exact `ea293194` failed legacy inline-source shortcut guard and one Firefox cold student route; study/auth/demand and three browser jobs passed. Repair follows the actual extracted helper and uses a fresh synthetic document for fixture transitions; no runtime changes or dropped behavioral assertions. Teacher comparison staged separately while recovery gates run.
