@@ -27,7 +27,6 @@ export interface RegistrationStep {
   dependencyCourseIds: string[];
   warnings: string[];
   ready: boolean;
-  /** More than one distinct saved offering exists; no primary may be inferred. */
   ambiguousPrimary?: true;
 }
 export interface RegistrationQueue {
@@ -41,6 +40,7 @@ export function registrationQueueCopyState(input: {
   total: number;
   marked: number;
   unverifiedCount?: number;
+  ambiguousCount?: number;
   refreshing?: boolean;
   saving: boolean;
   sorting: boolean;
@@ -48,7 +48,7 @@ export function registrationQueueCopyState(input: {
   rulesReady: boolean;
   next: Pick<RegistrationStep, 'codeFromOffering'> | undefined;
 }) {
-  const partial = (input.unverifiedCount ?? 0) > 0;
+  const partial = (input.unverifiedCount ?? 0) > 0 || (input.ambiguousCount ?? 0) > 0;
   if (input.refreshing) return 'checking';
   if (input.saving) return 'saving';
   if (!input.total && !partial) return 'empty';
@@ -118,7 +118,7 @@ export function buildRegistrationQueue(input: {
   profile: Pick<StudentAcademicProfile, 'majorId' | 'entryYearId' | 'selectedTrackId'>;
 }): RegistrationQueue {
   const { evaluations, selectedOfferingIds, preferredCourseIds, rules, passedCourses, profile } = input;
-  const selected = selectedGroupsByCourse(selectedOfferingIds, evaluations);
+  const selected=selectedGroupsByCourse(selectedOfferingIds,evaluations);
   const ranks = new Map(preferredCourseIds.map((id, i) => [id, i]));
   const requested = [...selected.keys()].sort((a,b) =>
     (ranks.get(a) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(b) ?? Number.MAX_SAFE_INTEGER));
@@ -182,14 +182,16 @@ export function buildRegistrationQueue(input: {
     for (const id of remaining) warnings.get(id)?.push('چرخه در وابستگی همنیازها وجود دارد؛ ترتیب ایمن قابل محاسبه نیست.');
     ordered.push(...requested.filter(id => remaining.has(id))); // no silent loss
   }
+  const ambiguousCourses=new Set([...selected.entries()].filter(([,groups])=>groups.length>1).map(([id])=>id));
   const steps = ordered.map((id, index): RegistrationStep => {
-    const groups = selected.get(id)!;
-    const o = groups[0]!;
-    const ambiguous = groups.length > 1;
+    const groups=selected.get(id)!;
+    const o=groups[0],ambiguous=groups.length>1;
     const explicit = typeof o.rawCourseCode === 'string' ? o.rawCourseCode.trim() : '';
     const catalog = typeof o.courseCode === 'string' ? o.courseCode.trim() : '';
     const code = explicit || (catalog && catalog !== '---' ? catalog : '');
     const problems = [...(warnings.get(id) || [])];
+    const unresolvedPrimaryDependency=[...(dependencies.get(id)||[])].some(dep=>ambiguousCourses.has(dep));
+    if(unresolvedPrimaryDependency){unresolved.value=true;problems.push('گروه اول یکی از همنیازهای این درس مشخص نشده است.');}
     // A code is not permission to select an ineligible offering. Honor the
     // evaluated eligibility report rather than inventing academic exceptions.
     const blocked = !o.canSelect || !o.isEligible || o.overallStatus !== 'AVAILABLE';
@@ -215,19 +217,15 @@ export function buildRegistrationQueue(input: {
     const requestedRank = requested.indexOf(id) + 1;
     return {
       courseId: id, courseName: o.courseName,
-      copyCode: ambiguous ? null : code || null,
-      codeFromOffering: !ambiguous && Boolean(explicit),
-      groupCode: ambiguous ? '' : o.groupCode,
-      offeringId: ambiguous ? '' : o.offeringId,
-      requestedRank,
+      copyCode: ambiguous ? null : code || null, codeFromOffering: !ambiguous && Boolean(explicit),
+      groupCode: ambiguous ? '' : o.groupCode, offeringId: ambiguous ? '' : o.offeringId, requestedRank,
       ...(ambiguous ? { ambiguousPrimary: true as const } : {}),
       effectiveRank: index + 1, advancedForCorequisite: index + 1 !== requestedRank,
       dependencyNames: [...(dependencies.get(id) || [])].map(dep => names.get(dep) || dep),
       dependencyCourseIds: [...(dependencies.get(id) || [])],
       warnings: [...new Set(problems)],
-      // Ambiguous groups have no confirmed registration action. Their dependent
-      // corequisites remain locked, while independent courses stay usable.
-      ready: !ambiguous && !remaining.has(id) && !blocked && !problems.some(text =>
+      // Only the unresolved cycle and courses that depend on it stay locked.
+      ready: !ambiguous && !unresolvedPrimaryDependency && !remaining.has(id) && !blocked && !problems.some(text =>
         !text.startsWith('کد از کاتالوگ/تطبیق')),
     };
   });

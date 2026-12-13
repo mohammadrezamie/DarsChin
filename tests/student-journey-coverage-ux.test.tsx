@@ -74,6 +74,7 @@ it('repairs only the requested course and retains every displaced group as an or
     offeringPriority:['a-second','a','a-third'],
   });
   expect(selectPrimaryGroup('math','b',chosen,values,[])).toBeNull();
+  expect(selectPrimaryGroup('math','a-second',chosen,[alternative,alternative,b,a],[])).toBeNull();
   expect(selectPrimaryGroup('math','a-second',chosen,[{...alternative,canSelect:false},b,a],[])).toBeNull();
   expect(chosen).toEqual(['a','b','a-second','unknown-saved']);
 });
