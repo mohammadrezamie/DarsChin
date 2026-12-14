@@ -3,6 +3,7 @@ import {ArrowDownToLine,UserRound,Layers3,AlertTriangle,GraduationCap} from 'luc
 import type {AcademicLimitInfo} from '../types';
 import {displayCockpitCount} from './workspace-cockpit-model';
 import {vahedchiDraftActor} from './vahedchi-preview';
+import {StudentChartProgress} from '../components/StudentChartProgress';
 const StudentVachi=React.lazy(()=>import('./VachiProductPortrait'));
 
 interface Props {
@@ -16,11 +17,7 @@ export function VahedchiProductStudentHeader({name,demo,ready,selected,conflicts
     <div><span><AlertTriangle size={16} aria-hidden="true"/> تداخل‌های شناسایی‌شده</span><strong>{displayCockpitCount(ready?conflicts:null)}</strong></div>
     <div><span><GraduationCap size={16} aria-hidden="true"/> سقف واحد گزارش‌شده</span><strong>{displayCockpitCount(ready?limits?.effectiveMaxUnits:null)}</strong></div>
   </div>;
-  const academicDetails=limits&&<div className="vh-student-academic-details">
-    <p>رشته‌ای اجباری: {limits.majorRequiredPassed} گذرانده · {limits.majorRequiredRemaining} باقی‌مانده</p>
-    <p>گرایشی اجباری: {limits.trackRequiredPassed} گذرانده · {limits.trackRequiredRemaining} باقی‌مانده</p>
-    <p>اختیاری گذرانده: {limits.electivesPassed}</p>
-  </div>;
+  const academicDetails=<StudentChartProgress progress={limits?.chartProgress} ready={ready} compact/>;
   return <header className={'vh-student-header'+(compact?' vh-student-header-compact':'')} data-product-workspace="student" data-header-density={compact?'compact':'full'} id="vc-student-cockpit" tabIndex={-1}>
     <div className="vh-student-top"><div className="vh-student-greeting"><p className="vh-eyebrow">میز کار دانشجو</p><h1>سلام، {name}</h1>{!compact&&<p>برنامه ترمت را در یک مسیر منظم مدیریت کن.</p>}</div>
       <div className="vh-student-actions"><button type="button" className="vh-secondary" onClick={onProfile}><UserRound size={17} aria-hidden="true"/> پروندهٔ تحصیلی</button><button type="button" className="vh-primary" onClick={onImport}><ArrowDownToLine size={17} aria-hidden="true"/> دریافت دروس</button></div>

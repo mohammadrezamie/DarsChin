@@ -316,6 +316,10 @@ try{
   const records=page.locator('[data-student-records]');
   await records.locator('[data-record-course-id]').first().waitFor({state:'visible',timeout:30000});
   const allCount=await records.locator('[data-record-course-id]').count();assert(allCount>0);
+  const chartProgress=page.locator('[data-student-section=passed] [data-chart-progress]');
+  await chartProgress.waitFor({state:'visible'});
+  assert((await chartProgress.locator('[data-chart-category]').count())>0);
+  await chartProgress.getByText('این نمای پوشش فهرست چارت است، نه درصد قطعی فارغ‌التحصیلی.',{exact:false}).waitFor();
   const completion=records.getByRole('combobox',{name:'وضعیت ثبت قبولی',exact:true});
   await completion.selectOption('passed');
   assert.equal(await records.locator('[data-record-course-id][aria-pressed=false]').count(),0);
@@ -468,16 +472,19 @@ try{
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-course-discovery.png'),fullPage:true,animations:'disabled'});
   const beforeBatch=await readDemoPlan();
   await registration.getByRole('button',{name:'انتخاب چند درس',exact:true}).click();
-  const batch=registration.locator('[data-wishlist-batch]');
+  const wishlistBatch=registration.locator('[data-wishlist-batch]');
   const choices=registration.locator('input[aria-label^="انتخاب چندتایی "]');
-  if(await choices.count()>0){await choices.first().check();assert.equal(await batch.getByRole('button',{name:'تأیید افزودن درس‌های منتخب'}).isEnabled(),true);}
+  if(await choices.count()>0){await choices.first().check();assert.equal(await wishlistBatch.getByRole('button',{name:'تأیید افزودن درس‌های منتخب'}).isEnabled(),true);}
   assert.deepEqual(await readDemoPlan(),beforeBatch,'Batch selection is local until explicitly saved');
-  await batch.getByRole('button',{name:'انصراف از انتخاب چندتایی'}).click();
+  await wishlistBatch.getByRole('button',{name:'انصراف از انتخاب چندتایی'}).click();
   assert.deepEqual(await readDemoPlan(),beforeBatch,'Cancelling batch must not change saved plan');
   record('course discovery: status filter, empty search, reset, unchanged plan, local batch cancellation and RTL fit');
   if(!(await readDemoPlan()).wishlistCourseIds?.includes('math2')){
-    await registration.getByRole('button',{name:'افزودن ریاضی عمومی ۲ به سبد',exact:true}).click();
+    await registration.getByRole('button',{name:'انتخاب چند درس',exact:true}).click();
+    await registration.getByRole('checkbox',{name:'انتخاب چندتایی ریاضی عمومی ۲',exact:true}).check();
+    await wishlistBatch.getByRole('button',{name:'تأیید افزودن درس‌های منتخب',exact:true}).click();
     await registration.getByRole('button',{name:'حذف ریاضی عمومی ۲ از سبد',exact:true}).waitFor();
+    assert((await readDemoPlan()).wishlistCourseIds.includes('math2'));
   }
   await courseNext.click();
   const mathTeachers=registration.locator('[data-teacher-course="math2"]');

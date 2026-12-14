@@ -252,7 +252,20 @@ export interface AcademicPolicySettings {
   finalSemesterRuleEnabled: boolean; // default: true
 }
 
+/** Informational chart coverage, not a degree audit or enrollment permission. */
+export interface StudentChartProgress {
+  curriculumId:string;
+  curriculumName:string;
+  curriculumVersion:string;
+  scope:'common-only'|'selected-track'|'common';
+  rows:{classification:CourseClassification;courseCount:number;passedCount:number;units:number;passedUnits:number}[];
+  courseCount:number;
+  passedCount:number;
+  units:number;
+  passedUnits:number;
+}
 export interface AcademicLimitInfo {
+  chartProgress?:StudentChartProgress|null;
   normalMinUnits: number;
   normalMaxUnits: number;
   effectiveMinUnits: number;

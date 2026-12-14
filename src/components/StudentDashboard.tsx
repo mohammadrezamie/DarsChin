@@ -1,5 +1,6 @@
 import { vahedchiLandingPreview, vahedchiProduct } from '../brand/vahedchi-preview';
 import {VahedchiProductStudentHeader} from '../brand/VahedchiProductStudentHeader';
+import {StudentChartProgress} from './StudentChartProgress';
 import { VahedchiStudentCockpit } from '../brand/VahedchiWorkspaceCockpit';
 import { VahedchiStudentSectionBar } from '../brand/VahedchiStudentSectionBar';
 import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
@@ -1354,7 +1355,10 @@ export const StudentDashboard: React.FC = () => {
 
             {activeTab === 'demand' && <DemandWorkspace role="student" />}
             {activeTab === 'passed' && (
-              <PassedCoursesManager key={user?.id} onPassedCoursesChanged={fetchDashboardData} />
+              <>
+                {vahedchiProduct&&<StudentChartProgress progress={academicLimits?.chartProgress} ready={journeyReady&&!planWritesBlocked}/>}
+                <PassedCoursesManager key={user?.id} onPassedCoursesChanged={fetchDashboardData} />
+              </>
             )}
             {activeTab === 'support' && <StudentHelpCenter />}
           </>

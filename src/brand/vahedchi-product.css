@@ -926,3 +926,18 @@ html[data-design-system=vahedchi] .vh-student-desktop-nav{padding:.5rem;min-widt
 .vh-wishlist-workspace input[type=checkbox]{width:20px;height:20px;accent-color:var(--vh-accent)}
 .vh-wishlist-workspace [data-saved-wishlist-course]{background:var(--vh-canvas);border:1px solid var(--vh-border)}
 @media(max-width:640px){.vh-wishlist-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Academic progress describes the actual chart list, never a graduation promise. */
+.vh-chart-progress{display:grid;gap:.8rem;padding:1rem;border:1px solid var(--vh-border);border-radius:var(--vh-radius);background:var(--vh-paper);color:var(--vh-ink);min-width:0}
+.vh-chart-progress-compact{border:0;border-top:1px solid var(--vh-border);border-radius:0}
+.vh-chart-progress header{display:flex;align-items:flex-start;gap:.6rem}
+.vh-chart-progress header svg{color:var(--vh-accent);flex:none}
+.vh-chart-progress h3{font-size:1rem;font-weight:800}
+.vh-chart-progress header p,.vh-chart-progress-note{font-size:.77rem;line-height:1.9;color:var(--vh-muted);overflow-wrap:anywhere}
+.vh-chart-progress-totals,.vh-chart-progress-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.vh-chart-progress-totals>div,.vh-chart-progress-categories>div{display:grid;gap:.35rem;border:1px solid var(--vh-border);border-radius:9px;padding:.65rem;background:var(--vh-canvas);min-width:0}
+.vh-chart-progress-totals strong{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.vh-chart-progress-categories strong{font-size:.85rem}
+.vh-chart-progress :is(span){font-size:.75rem;line-height:1.6;color:var(--vh-muted)}
+.vh-chart-progress-bar{display:flex;align-items:center;gap:.5rem}
+.vh-chart-progress progress{width:100%;height:.55rem;accent-color:var(--vh-accent)}
