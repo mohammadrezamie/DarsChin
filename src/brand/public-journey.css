@@ -1,0 +1,28 @@
+/* One editorial journey, built from real task names. The map is information,
+   not an interactive duplicate or a synthetic academic outcome. */
+.vh-clean-home .vh-hero-art .vh-term-board{margin:0;gap:1.15rem;max-inline-size:460px;min-inline-size:0;padding:clamp(.15rem,1vw,.65rem)}
+.vh-clean-home .vh-term-board-title{margin:0;font-size:clamp(1rem,2.2vw,1.4rem);line-height:1.7}
+.vh-term-sequence{display:grid;gap:.8rem;margin:0;padding:0;list-style:none;min-inline-size:0}
+.vh-clean-home .vh-term-sequence .vh-term-sheet{grid-template-columns:clamp(34px,4vw,48px) minmax(0,1fr) auto;gap:clamp(.35rem,1.2vw,.85rem);padding:clamp(.65rem,1.8vw,1rem);min-inline-size:0;border-radius:14px;box-shadow:0 4px 0 #0002}
+.vh-clean-home .vh-term-sequence .vh-term-sheet:nth-child(1){background:var(--vh-editorial-peach);color:var(--vh-editorial-peach-ink)}
+.vh-clean-home .vh-term-sequence .vh-term-sheet:nth-child(2){background:var(--vh-editorial-blue);color:var(--vh-editorial-blue-ink)}
+.vh-clean-home .vh-term-sequence .vh-term-sheet:nth-child(3){background:var(--vh-editorial-teal);color:var(--vh-editorial-teal-ink)}
+.vh-clean-home .vh-term-sequence .vh-term-symbol{inline-size:100%;block-size:auto;aspect-ratio:1;background:transparent;border:1px solid currentColor;color:inherit}
+.vh-clean-home .vh-term-sequence .vh-term-sheet :is(small,b){color:inherit;line-height:1.8;overflow-wrap:anywhere}
+.vh-clean-home .vh-term-sheet-copy{display:grid;gap:.2rem;min-inline-size:0}
+.vh-clean-home .vh-term-sheet-copy strong{font-size:clamp(.9rem,1.7vw,1.1rem);line-height:1.65}
+.vh-clean-home .vh-term-sheet-copy small{font-size:.76rem}
+.vh-clean-home .vh-term-board-note{margin:0;color:var(--vh-stage-muted);font-size:.76rem;line-height:1.9;max-inline-size:45ch}
+.vh-clean-public .vh-journey-list{list-style:none;padding:0;margin:0}
+.vh-clean-public .vh-journey-list li{min-inline-size:0}
+.vh-clean-public .vh-clean-tools article{min-inline-size:0}
+.vh-clean-public .vh-clean-tools .vh-tool-copy{min-inline-size:0;overflow-wrap:anywhere}
+.vh-clean-public .vh-tool-step{display:block;color:var(--vh-accent);font-size:.72rem;font-weight:750;margin-block-end:.25rem}
+.vh-clean-public .vh-public-access-note{margin:0;max-inline-size:65ch;color:var(--vh-muted);font-size:.88rem;line-height:1.9}
+.vh-clean-public .vh-clean-tools [data-task-available=false] .vh-public-tool-static{cursor:default}
+.vh-product-shell .vh-product-footer-column a[aria-current=page]{font-weight:850;text-decoration:underline;text-underline-offset:.35em;color:#a7e9e1}
+.vh-product-shell .vh-public-footer .vh-product-footer-main{padding-block-end:clamp(1rem,2.5vw,2rem)}
+.vh-product-shell .vh-public-footer .vh-product-footer-column a{justify-self:start;max-inline-size:100%}
+@media(min-width:1001px){.vh-clean-home .vh-hero-art[data-hero-character=none]{align-self:stretch;min-block-size:360px}}
+@media(max-width:370px){.vh-clean-home .vh-term-sequence .vh-term-sheet{padding:.55rem;gap:.4rem}.vh-clean-home .vh-term-sheet-copy small{font-size:.71rem}}
+@media(forced-colors:active){.vh-clean-home .vh-term-sequence .vh-term-sheet{border:1px solid CanvasText;box-shadow:none}.vh-product-shell .vh-product-footer-column a[aria-current=page]{color:LinkText}}

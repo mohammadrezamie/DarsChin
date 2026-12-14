@@ -1,5 +1,6 @@
 import type {Part,Vec3,MeshKind} from './pasho-model';
 import {rotateModelPoint} from './vachi-spatial';
+import {VACHI_PORTRAIT_EYE} from './vachi-eye-frame';
 
 /** Original portrait-only details in the solved parent frame. */
 export const VACHI_PORTRAIT_DETAIL_LIMIT=32;
@@ -15,13 +16,14 @@ export function withVachiPortraitDetail(parts:Part[]):Part[]{
   for(const s of [-1,1]){
     const iris=byName.get('eye-iris'+s);
     if(iris){
-      const open=iris.scale[1]/.119;
+      const open=iris.scale[1]/VACHI_PORTRAIT_EYE.irisHalfHeight;
       attach(iris.name,'eye-secondary-glint'+s,[.028,-.035*open,.040],[.011,.012*open,.005],light,'sphere');
     }
-    attach('shoe'+s,'shoe-welt'+s,[0,-.055,0],[.202,.018,.273],light,'sneaker');
-    attach('shoe'+s,'shoe-heel-tab'+s,[0,.105,-.18],[.068,.064,.035],amber);
-    attach('shoe-panel'+s,'shoe-tongue'+s,[0,.075,.015],[.075,.035,.092],navy);
-    attach('shoe-panel'+s,'shoe-stitch-cross'+s,[0,.101,.063],[.09,.009,.012],light);
+    attach('shoe'+s,'shoe-welt'+s,[0,-.055,0],[.202,.018,.273],light,'sneaker-sole');
+    attach('shoe'+s,'shoe-heel-tab'+s,[0,.105,-.18],[.062,.056,.031],amber);
+    attach('shoe-panel'+s,'shoe-tongue'+s,[0,.062,-.018],[.073,.028,.083],navy);
+    attach('shoe-panel'+s,'shoe-stitch-cross'+s,[0,.078,-.027],[.083,.009,.012],light);
+    attach('wrist'+s,'wrist-rib'+s,[0,.019,0],[.128,.009,.128],teal,'disc');
     attach('cargo-pocket'+s,'cargo-flap'+s,[0,.067,.042],[.102,.031,.045],navy);
     attach('cargo-pocket'+s,'cargo-zipper'+s,[s*.059,.003,.069],[.012,.041,.013],amber);
     attach('headphone-cap'+s,'headphone-edge'+s,[0,0,.022],[.112,.122,.014],teal,'sphere');

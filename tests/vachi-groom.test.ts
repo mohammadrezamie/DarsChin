@@ -62,3 +62,15 @@ describe('VACHI coherent portrait grooming and optical finish',()=>{
     for(const file of ['scripts/build-pages-preview.mjs','scripts/build-vercel-brand-preview.mjs'])expect(readFileSync(file,'utf8')).toContain("VITE_VAHEDCHI_CHARACTER_REVIEW:'false'");
   });
 });
+
+it('sweeps the closed forelock from a rooted base into a narrow tip, without increasing the mesh budget',()=>{
+ const root=vachiGroomPoint('groom-lock',0,-1,0),tip=vachiGroomPoint('groom-lock',0,1,0);
+ expect(root).toEqual([0,-1,0]);expect(tip[0]).toBeGreaterThan(.38);expect(tip[2]).toBeLessThan(-.3);
+ const w=(y:number)=>{const x=Math.sqrt(1-y*y);return vachiGroomPoint('groom-lock',x,y,0)[0]-vachiGroomPoint('groom-lock',-x,y,0)[0];};
+ expect(w(.65)).toBeLessThan(w(-.65)*.5);
+ for(const t of [0,.5,1.3,4]){
+  const pose=pashoHeroPose('welcome',t);
+  const locks=pose.filter(p=>/^forelock[0-4]$/.test(p.name));
+  expect(locks).toHaveLength(5);expect(locks.every(p=>p.roll<0)).toBe(true);
+ }
+});

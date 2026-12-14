@@ -10,6 +10,8 @@ import {getSelectedCourses,DEMO_INITIAL_IDS} from '../src/demo/course-planner';
 import type {User} from '../src/types';
 import {VahedchiProductLanding} from '../src/pages/VahedchiProductLanding';
 import {readFileSync} from 'node:fs';
+import {SemesterJourneyBoard} from '../src/brand/SemesterJourneyBoard';
+import {studentTools,semesterStages} from '../src/brand/public-student-journey';
 
 describe('VAHEDCHI coherent landing and theme system',()=>{
   it('renders one approved brand header, one visible navigation, closed menu and two native theme choices',()=>{
@@ -107,4 +109,27 @@ it('renders each selected fixture once in the canonical weekly view',()=>{
  expect(html).not.toContain('vh-preview-list');
  expect(html).toContain('vh-public-week-axis');
  expect(html).toContain('08:00');expect(html).toContain('16:00');
+});
+
+it('renders a meaningful operational hero map with the same five real tasks and no duplicate controls or academic values',()=>{
+ const html=renderToStaticMarkup(<SemesterJourneyBoard/>);
+ expect(html).toContain('data-semester-journey="workflow"');
+ expect(html.match(/data-semester-stage=/g)).toHaveLength(3);
+ expect(new Set(semesterStages.map(stage=>stage.id)).size).toBe(3);
+ expect(new Set(studentTools.map(tool=>tool.tab)).size).toBe(5);
+ for(const tool of studentTools)expect(html).toContain(tool.title);
+ expect(html).not.toContain('data-planner-presentation');
+ expect(html).not.toMatch(/<(a|button|input|canvas)\b/);
+});
+it('exposes direct student task links only in a demo or with a verified student role',()=>{
+ const student:User={id:'synthetic',mobile:'09900000000',name:'Synthetic',roles:['student'],createdAt:new Date(0).toISOString()};
+ const staff:User={...student,roles:['admin'],permissions:['admin.panel.access']};
+ for(const {tab} of studentTools){
+  expect(landingEntry(true,null,false).studentTask(tab)).toBe('/demo/student?tab='+tab);
+  expect(landingEntry(false,student,false).studentTask(tab)).toBe('/dashboard?tab='+tab);
+  expect(landingEntry(false,student,true).studentTask(tab)).toBeNull();
+  expect(landingEntry(false,{...student,mustChangePassword:true},false).studentTask(tab)).toBeNull();
+  expect(landingEntry(false,staff,false).studentTask(tab)).toBeNull();
+  expect(landingEntry(false,null,false).studentTask(tab)).toBeNull();
+ }
 });

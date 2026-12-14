@@ -1,14 +1,15 @@
 import {buildVachiFur,vachiTailVertex} from './vachi-fur';
 import {vachiGroomVertex} from './vachi-groom';
 import {vachiFaceVertex} from './vachi-face';
+import {vachiWearVertex,vachiSoleVertex} from './vachi-wear-shape';
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','almond-eye','fabric-limb','fox-paw','hoodie-body','portrait-face','groom-ear','groom-lock','groom-cheek','tail-fur','face-fur'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','sneaker-sole','almond-eye','fabric-limb','fox-paw','hoodie-body','portrait-face','groom-ear','groom-lock','groom-cheek','tail-fur','face-fur'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
 const unit=(v:V):V=>{const d=Math.hypot(...v)||1;return [v[0]/d,v[1]/d,v[2]/d]};
 const signedPow=(x:number,e:number)=>Math.sign(x)*Math.pow(Math.abs(x),e);
-function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'|'tail-fur'|'face-fur'>,theta:number,phi:number):Vertex{
+function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'|'sneaker-sole'|'tail-fur'|'face-fur'>,theta:number,phi:number):Vertex{
   const x=Math.sin(theta)*Math.cos(phi),y=Math.cos(theta),z=Math.sin(theta)*Math.sin(phi);
   if(kind==='portrait-face')return vachiFaceVertex(x,y,z);
   if(kind==='groom-ear'||kind==='groom-lock'||kind==='groom-cheek')return vachiGroomVertex(kind,x,y,z);
@@ -16,19 +17,12 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'|'tail-fur'|'face-fur'>
     const p:V=[signedPow(x,.46),signedPow(y,.46),signedPow(z,.46)];
     return {p,n:unit(p.map(c=>signedPow(c,2/.46-1)) as V)};
   }
-  // Rounded sneaker upper: a soft superellipsoid with the toe lower than
-  // the heel. The inverse-transpose normal preserves the sculpted profile.
-  if(kind==='sneaker'){
-    const e=.65,q:V=[signedPow(x,e),signedPow(y,e),signedPow(z,e)];
-    const n=q.map(c=>signedPow(c,2/e-1)) as V;
-    const fy=.88-.18*q[2],fx=.94-.08*q[2],drop=-.12*q[2];
-    return {p:[q[0]*fx,q[1]*fy+drop,q[2]],n:unit([n[0]/fx,n[1]/fy,n[2]+.08*q[0]*n[0]/fx+(.18*q[1]+.12)*n[1]/fy])};
-  }
+  if(kind==='sneaker'||kind==='fox-paw'||kind==='hoodie-body')return vachiWearVertex(kind,x,y,z);
   // Eye silhouette pinches gently at the outer corners. The pupil remains
   // a separate optical surface; this is a closed mesh, not a flat decal.
   if(kind==='almond-eye'){
-    const fy=1-.32*x*x;
-    return {p:[x,y*fy,z],n:unit([x+.64*x*y*y/fy,y/fy,z])};
+    const fy=1-.55*x*x;
+    return {p:[x,y*fy,z],n:unit([x+1.10*x*y*y/fy,y/fy,z])};
   }
   // Broad fabric cross section with a subtle two-lobe drape along the limb.
   // Endpoints and rig joints remain identical to the existing sphere.
@@ -36,18 +30,6 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'|'tail-fur'|'face-fur'>
     const f=1.04+.10*y+.055*Math.cos(2*Math.PI*y);
     const df=.10-.11*Math.PI*Math.sin(2*Math.PI*y);
     return {p:[x*f,y,z*f],n:unit([x/f,y-(x*x+z*z)*df/f,z/f])};
-  }
-  // A compact mitten-like fox paw, slightly wider near the fingers.
-  if(kind==='fox-paw'){
-    const e=.76,q:V=[signedPow(x,e),signedPow(y,e),signedPow(z,e)],n=q.map(k=>signedPow(k,2/e-1)) as V;
-    const f=.86+.13*q[1];
-    return {p:[q[0]*f,q[1],q[2]*.83],n:unit([n[0]/f,n[1]-.13*q[0]*n[0]/f,n[2]/.83])};
-  }
-  // Structured sweatshirt: round shoulders, straighter sides and tapered hem.
-  if(kind==='hoodie-body'){
-    const e=.79,q:V=[signedPow(x,e),signedPow(y,e),signedPow(z,e)],n=q.map(k=>signedPow(k,2/e-1)) as V;
-    const f=.91+.08*q[1],d=.93+.04*q[1];
-    return {p:[q[0]*f,q[1],q[2]*d],n:unit([n[0]/f,n[1]-.08*q[0]*n[0]/f-.04*q[2]*n[2]/d,n[2]/d])};
   }
   // Face-specific closed surfaces: broad forehead, tapered lower head and
   // flattened cheek/muzzle profiles. Normals follow the inverse transpose.
@@ -91,7 +73,7 @@ function arch(theta:number,phi:number):Vertex{
   return {p:[a*(1+.12*c),b*(1+.12*c),.12*d],n:[a*c,b*c,d]};
 }
 /** Closed bevelled cylinder, with flat caps and explicit unit normals. */
-function buildDisc(quality:'full'|'low'):Float32Array{
+function buildDisc(quality:'full'|'low',shoe=false):Float32Array{
   const count=quality==='full'?48:16,out:number[]=[];
   const h=Math.SQRT1_2;
   const profile=[
@@ -100,7 +82,7 @@ function buildDisc(quality:'full'|'low'):Float32Array{
   ];
   const point=(i:number,j:number):Vertex=>{
     const [r,y,nr,ny]=profile[i],a=2*Math.PI*j/count,c=Math.cos(a),s=Math.sin(a);
-    return {p:[r*c,y,r*s],n:[nr*c,ny,nr*s]};
+    return shoe?vachiSoleVertex(r,y,nr,ny,a):{p:[r*c,y,r*s],n:[nr*c,ny,nr*s]};
   };
   const emit=(a:Vertex,b:Vertex,c:Vertex)=>out.push(...a.p,...a.n,...b.p,...b.n,...c.p,...c.n);
   for(let i=0;i<profile.length-1;i++)for(let j=0;j<count;j++){
@@ -112,7 +94,7 @@ function buildDisc(quality:'full'|'low'):Float32Array{
 }
 export function buildCustomMesh(kind:CustomMeshKind,quality:'full'|'low'='full'):Float32Array{
   if(kind==='tail-fur'||kind==='face-fur')return buildVachiFur(kind,quality);
-  if(kind==='disc')return buildDisc(quality);
+  if(kind==='disc'||kind==='sneaker-sole')return buildDisc(quality,kind==='sneaker-sole');
   const rings=quality==='full'?24:9,segments=quality==='full'?32:12;
   const out:number[]=[];
   const point=(i:number,j:number)=>kind==='arch'?arch(Math.PI*i/rings,Math.PI*2*j/segments):sculpt(kind,Math.PI*i/rings,Math.PI*2*j/segments);
