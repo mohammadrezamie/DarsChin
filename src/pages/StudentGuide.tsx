@@ -1,7 +1,8 @@
 import {publicDemoEnabled} from '../config/demo-availability';
 import { brandIdentity, brandCopy } from '../brand/brand-identity';
 import { BrandMark } from '../components/BrandMark';
-import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
+import {VahedchiLandingHeader} from '../brand/VahedchiLandingHeader';
+import { vahedchiProduct, vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpenText, HelpCircle, Search, ShieldCheck } from 'lucide-react';
@@ -37,7 +38,7 @@ export const StudentGuide: React.FC = () => {
     !normalized || (item.q + item.a).toLocaleLowerCase('fa-IR').includes(normalized)), [normalized]);
 
   return <div dir="rtl" className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-    <header className="border-b border-slate-200 bg-white/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/90">
+    {vahedchiProduct?<div className="vh-home vh-rebuild"><VahedchiLandingHeader/></div>:<header className="border-b border-slate-200 bg-white/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/90">
       <nav aria-label="ناوبری راهنمای دانشجو" className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
         <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-base font-black text-teal-800 dark:text-teal-300">{vahedchiLandingPreview?<BrandMark className="h-8 w-8"/>:<BookOpenText className="h-5 w-5" />} {brandIdentity.name}</Link>
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold sm:text-sm">
@@ -45,8 +46,9 @@ export const StudentGuide: React.FC = () => {
           <Link to="/dashboard" className="inline-flex min-h-11 items-center rounded-xl bg-teal-800 px-4 text-white">میز کار من <ArrowLeft className="mr-2 h-4 w-4" /></Link>
         </div>
       </nav>
-    </header>
+    </header>}
     <main id="help-main" className="mx-auto max-w-5xl space-y-10 px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
+      {vahedchiProduct&&<div className="flex flex-wrap gap-2">{publicDemoEnabled&&<Link to="/demo/student" className="vh-secondary">دموی دانشجو</Link>}<Link to="/dashboard" className="vh-primary">میز کار من <ArrowLeft size={18} aria-hidden="true"/></Link></div>}
       <section className="rounded-3xl border border-teal-200 bg-gradient-to-bl from-teal-50 via-white to-emerald-50 p-5 sm:p-9 dark:border-teal-950 dark:from-slate-900 dark:via-slate-950 dark:to-emerald-950/30">
         <span className="text-xs font-black text-teal-800 dark:text-teal-300">راهنمای جامع دانشجو</span>
         <h1 className="mt-2 text-[clamp(1.7rem,5vw,2.7rem)] font-black leading-[1.65]">از اولین ورود تا آماده‌شدن برای انتخاب واحد</h1>

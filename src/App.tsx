@@ -14,12 +14,14 @@ import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet, useLocation
 import { publicDemoEnabled } from './config/demo-availability';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { SiteFooter } from './components/SiteFooter';
+import { publicProductPages,publicFeatureAliases } from './brand/public-product-pages';
 import { adminWorkspaceAccess } from './utils/admin-navigation';
 import { getStoredToken } from './utils/api';
 import { demandSurveyIdFromSearch } from './utils/demand-survey-link';
 import { PashoPreviewFrame } from './brand/PashoPreviewFrame';
 import { isPashoPreviewEnabled } from './brand/pasho-state';
 const Landing = lazy(() => import('./pages/Landing').then((module) => ({ default: module.Landing })));
+const VahedchiPublicPage = lazy(() => import('./pages/VahedchiPublicPage').then(module=>({default:module.VahedchiPublicPage})));
 const PlannerDemo = lazy(() => import('./pages/PlannerDemo').then((module) => ({ default: module.PlannerDemo })));
 const StudentDemoWorkspace = lazy(() => import('./pages/StudentDemoWorkspace').then((module) => ({ default: module.StudentDemoWorkspace })));
 const AdminDemoWorkspace = lazy(() => import('./pages/AdminDemoWorkspace').then((module) => ({ default: module.AdminDemoWorkspace })));
@@ -145,6 +147,8 @@ export default function App() {
           <AppRouteShell>
             <Routes>
               <Route path="/" element={<Landing />} />
+              {vahedchiProduct&&publicProductPages.map(p=><Route key={p.path} path={p.path} element={<VahedchiPublicPage/>}/>)}
+              {vahedchiProduct&&publicFeatureAliases.map(path=><Route key={path} path={path} element={<Navigate to="/features" replace/>}/>)}
               {/* حالت بازبینی موقت؛ با خاموش‌شدن پرچم، این مسیرها نیز غیرفعال می‌شوند. */}
               {publicDemoEnabled && <>
                 <Route path="/demo" element={<PlannerDemo />} />

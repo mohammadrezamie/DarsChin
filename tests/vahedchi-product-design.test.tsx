@@ -2,6 +2,8 @@ import React from 'react';
 import {describe,it,expect} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {MemoryRouter} from 'react-router-dom';
+import {VahedchiPublicPage} from '../src/pages/VahedchiPublicPage';
+import {publicProductPages} from '../src/brand/public-product-pages';
 import {VahedchiProductLanding} from '../src/pages/VahedchiProductLanding';
 import {getSelectedCourses,DEMO_INITIAL_IDS} from '../src/demo/course-planner';
 import {readFileSync,existsSync} from 'node:fs';
@@ -15,7 +17,7 @@ describe('commercial product redesign boundary',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
     expect(html).toContain('data-product-design="vahedchi"');expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain('داده نمونه');for(const c of getSelectedCourses(DEMO_INITIAL_IDS))expect(html).toContain(c.name);
-    expect(html).toContain('href="/demo/student?tab=schedule"');expect(html).toContain('href="/demo/admin"');
+    expect(html).toContain('href="/demo/student?tab=schedule"');expect(html).toContain('href="/for-universities"');
     expect(html).not.toContain('pasho-orbit');expect(html).not.toContain('pasho-studio-controls');expect(html).not.toContain('نمای بالا');
     expect(html).not.toContain('vc-welcome');expect(html).not.toContain('data-vachi-product-portrait');
   });
@@ -64,4 +66,28 @@ it('keeps task actions and verified metrics in a compact disclosure without inve
   expect(html).toContain('پروندهٔ تحصیلی');expect(html).toContain('دریافت دروس');
   expect(html).toContain('مصوبه یا مجوز رسمی دانشگاه نیستند');
   expect(html).not.toContain('برنامه ترمت را در یک مسیر منظم مدیریت کن');
+});
+
+
+describe('public product information architecture',()=>{
+  it('renders three distinct public information destinations with one heading and a native menu',()=>{
+    expect(new Set(publicProductPages.map(p=>p.path)).size).toBe(3);
+    for(const p of publicProductPages){
+      const html=renderToStaticMarkup(<MemoryRouter initialEntries={[p.path]}><VahedchiPublicPage/></MemoryRouter>);
+      expect(html).toContain('data-public-product-page="'+p.path+'"');
+      expect(html.match(/<h1/g)).toHaveLength(1);
+      expect(html).toContain('<dialog');expect(html).toContain('aria-controls="vh-public-menu"');
+      expect(html).not.toContain('pasho-studio-controls');
+    }
+  });
+  it('labels examples as fictional and the company attribution as a public source',()=>{
+    const render=(path:string)=>renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><VahedchiPublicPage/></MemoryRouter>);
+    const home=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
+    expect(home).toContain('مثال آموزشی فرضی');
+    expect(home).toContain('data-planner-presentation="synthetic"');
+    expect(render('/features')).not.toContain('data-public-tour=');
+    expect(render('/features')).toContain('صف ثبت در معیار');
+    expect(render('/about')).toContain('https://tnacompany.ir/');
+    expect(render('/about')).toContain('تکین‌پرو');
+  });
 });

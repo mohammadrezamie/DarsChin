@@ -12,13 +12,18 @@ import {VahedchiProductLanding} from '../src/pages/VahedchiProductLanding';
 import {readFileSync} from 'node:fs';
 
 describe('VAHEDCHI coherent landing and theme system',()=>{
-  it('renders one approved brand header, one navigation and two native theme choices',()=>{
+  it('renders one approved brand header, one visible navigation, closed menu and two native theme choices',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiLandingHeader/></MemoryRouter>);
-    expect(html.match(/<nav/g)).toHaveLength(1);
+    expect(html.match(/<header/g)).toHaveLength(1);
+    expect(html.match(/<nav/g)).toHaveLength(2);
+    expect(html).toMatch(/<dialog\b[^>]*id="vh-public-menu"/);
+    expect(html.match(/<dialog\b[^>]*>/)?.[0]).not.toMatch(/\sopen(?:=|\s|>)/);
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('data-public-menu-navigation');
     expect(html.match(/type="radio"/g)).toHaveLength(2);
     expect(html).toContain('role="radiogroup"');expect(html.match(/<input\b[^>]*>/g)?.find(tag=>tag.includes('value="light"'))).toMatch(/\bchecked=""/);
     for(const label of ['روز','شب'])expect(html).toContain('aria-label="'+label+'"');
-    expect(html).toContain('vahedchi-icon.svg');expect(html).toContain('VAHEDCHI');expect(html).toContain('href="/login"');
+    expect(html).toContain('vahedchi-icon.svg');expect(html).not.toContain('>VAHEDCHI<');expect(html).toContain('href="/login"');
     expect(html).not.toContain('<select');
   });
   it('preserves the shared native select for the non-landing surfaces',()=>{
@@ -30,7 +35,7 @@ describe('VAHEDCHI coherent landing and theme system',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
     expect(html.match(/<h1/g)).toHaveLength(1);expect(html.match(/<header/g)).toHaveLength(1);
     for(const id of ['try-plan','product','education'])expect(html).toContain('id="'+id+'"');
-    expect(html).not.toContain('<footer');expect(html).toContain('راهنما و پشتیبانی');expect(html).toContain('vh-step-number');expect(html.match(/<details/g)).toHaveLength(4);expect(html).toContain('vh-sample-editor');
+    expect(html).not.toContain('<footer');expect(html).toContain('راهنما');expect(html).not.toContain('vh-step-number');expect(html.match(/<details/g)).toHaveLength(1);expect(html).toContain('vh-sample-editor');
     expect(html).toContain('داده نمونه');expect(html).not.toContain('data-vachi-product-portrait');
     expect(html).not.toContain('pasho-studio-controls');
   });
@@ -66,8 +71,8 @@ it('provides actual sample controls and course-stage and education links without
  expect(html.match(/data-sample-selected=/g)).toHaveLength(3);
  expect(html).toContain('data-sample-status="clear"');
  expect(html).toContain('data-sample-conflict-count="0"');
- expect(html).toContain('href="/demo/student?tab=registration"');
- for(const tab of ['demand','curricula','offerings'])expect(html).toContain('href="/demo/admin?tab='+tab+'"');
+ expect(html).toContain('href="/features"');
+ expect(html).toContain('href="/for-universities"');
  expect(html).toContain('تغییرات موقتی‌اند');expect(html).not.toContain('data-vachi-product-portrait');
 });
 it('does not expose education task links to an unauthorized or unresolved identity',()=>{
@@ -88,7 +93,7 @@ it('uses an independent semester-studio composition, ordered product proof and o
  const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
  expect(html).toContain('data-visual-rebuild="semester-studio"');expect(html).toContain('data-brand-navigation="editorial"');
  expect(html.indexOf('id="vh-intro"')).toBeLessThan(html.indexOf('id="try-plan"'));
- expect(html.indexOf('id="try-plan"')).toBeLessThan(html.indexOf('id="product"'));
+ expect(html.indexOf('id="product"')).toBeLessThan(html.indexOf('id="try-plan"'));
  expect(html.match(/data-planner-presentation=/g)).toHaveLength(1);
- expect(html).toContain('vh-editorial-grid');expect(html).toContain('vh-term-board');
+ expect(html).not.toContain('vh-editorial-grid');expect(html).toContain('vh-term-board');
 });
