@@ -31,3 +31,9 @@ it('displays independent section shortages in the actual preview',()=>{
  for(const label of ['گروه موردنیاز','گروه معتبر','کسری گروه','مازاد گروه'])expect(html).toContain(label);
  expect(html).toContain('data-remaining-sections="1"');expect(html).toContain('data-remaining-sections="unknown"');
 });
+
+it('renders the seven-day timeline and independent provisional credit-rule preview',()=>{
+ const html=renderToStaticMarkup(<DepartmentPlanningDemo/>);
+ expect(html.match(/data-week-day=/g)).toHaveLength(7);expect(html).toContain('data-week-lanes="2"');expect(html.match(/data-department-session=/g)).toHaveLength(2);
+ expect(html).toContain('data-department-slot-preview');expect(html.match(/data-theory-slot=/g)).toHaveLength(4);expect(html).toContain('data-provisional="true"');
+});
