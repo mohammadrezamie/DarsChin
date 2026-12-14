@@ -12,3 +12,6 @@ description: Qualify real VAHEDCHI product UI in browsers; distinguish visual re
 - Record artifact IDs, exact commit, browser matrix and findings. Review screenshots visually, not just automated geometry. State what is untested. Request actual human visual acceptance before calling design finished; do not self-certify taste from test counts.
 
 - Check exact approved SVG and stable VACHI name against docs/design/APPROVED_IDENTITY.md. Read local Vercel interface guidelines and relevant modern web guides first. Public GitHub Actions are owner-authorized for full multi-browser coverage; report failures and preserve original assertions.
+
+
+Owner's December 14 rebuild rejects the previous visual baseline even though it passed CI. Explicitly labelled synthetic owner-review candidates may show the developing VACHI without research controls; do not publish that render operationally until accepted. Compare actual route screenshots to the rejected baseline, not just the preceding commit.

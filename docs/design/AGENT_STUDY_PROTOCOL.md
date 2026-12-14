@@ -51,3 +51,8 @@ These checks prove only that declarations are present, not that an agent underst
 ## Research and licensing rules
 
 Prefer current primary sources and pinned revisions. Read licenses before copying; retain attribution and license files. Link to material that cannot be redistributed. Never execute upstream skill installers or scripts without separate review. Skills are instruction files, not permission to install packages, change infrastructure, or access private data.
+
+
+## Cross-project complementary skills
+
+For major visual redesign read art-direction and design-debt; for a mascot or WebGL change read character-craft and performance-review; for timetable/dashboard/management visualization read data-presentation; for public discovery changes read discovery-quality. Use exact local skill paths listed in the [toolkit](AGENT_SKILLS_TOOLKIT.md). Preserve all baseline requirements. No external repository write or inherited permissions.

@@ -46,3 +46,15 @@ The source review did not authorize writes to TakinTech, transfer of private dat
 ## Installation versus execution
 
 Skills are version-controlled instruction files, not npm packages, browser extensions, or background agents. An agent must open and apply the relevant files. No third-party install script is run. Automated checks can verify declarations and file presence, but only a reviewer can judge whether an agent applied the guidance honestly and correctly.
+
+
+## Complementary cross-project adaptations — December 14
+
+- [vahedchi-art-direction](../../.agents/skills/vahedchi-art-direction/SKILL.md): Develop a distinctive, coherent visual direction and critique real student and education-product interfaces before a redesign.
+- [vahedchi-character-craft](../../.agents/skills/vahedchi-character-craft/SKILL.md): Integrate and qualify the existing VACHI character, rig, rendering, materials and meaningful reactions without research controls.
+- [vahedchi-data-presentation](../../.agents/skills/vahedchi-data-presentation/SKILL.md): Design meaningful student timetable and education-management data views, accessible visual encodings and safe operator workflows.
+- [vahedchi-performance-review](../../.agents/skills/vahedchi-performance-review/SKILL.md): Measure real route responsiveness, animation cost, bundle and rendering regressions with reversible improvements.
+- [vahedchi-discovery-quality](../../.agents/skills/vahedchi-discovery-quality/SKILL.md): Review public landing and help routes for accurate search metadata, crawlability and source-grounded AI discoverability.
+- [vahedchi-design-debt](../../.agents/skills/vahedchi-design-debt/SKILL.md): Prioritize visual and architectural debt by user impact, evidence, dependency and effort rather than indiscriminate rewrites.
+
+See [source and overlap audit](CROSS_PROJECT_SKILL_AUDIT_20261214.md). These add distinct scope, not parallel baseline quality or security gates.

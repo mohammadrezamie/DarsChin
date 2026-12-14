@@ -16,6 +16,10 @@ The owner delegates all ordinary visual, UI/UX, usability, and frontend-architec
 
 <!-- Product-specific rules complement the mandatory study and security contract above. -->
 
+## Current rebuild priority — OWN-VAHEDCHI-REBUILD-20261214
+
+The owner rejected the verified December 14 preview as approximately 10–15 percent of the intended rebrand. Do not equate its green CI with visual acceptance; no production promotion of this rejected design. Rebuild the product composition, expressive yet accessible palette, header, footer, and role-specific internal pages with actual VACHI integrated in an explicitly synthetic owner-review draft. Preserve identity, all functional contracts and task-first professional management. Read-only owner-repository learning is authorized; adapt only distinct useful skills with source revisions and overlap analysis, never import private data or unrelated project permissions. Read the new art-direction, character-craft, data-presentation, performance-review, discovery-quality and design-debt skills when their scope applies. See [owner ledger](docs/OWNER_DECISIONS.md) and [cross-project learning audit](docs/design/CROSS_PROJECT_SKILL_AUDIT_20261214.md).
+
 ## Binding approved identity and design-learning workflow (owner clarification, December 13, 2026)
 
 **OWN-VAHEDCHI-IDENTITY-LOCK-20261213.** Owner confirms the product name, approved logo and character are final: VAHEDCHI / واحدچی and VACHI / واچی. Do not replace or rename them. Improve visual execution of the same character, not its identity, and remove engineering controls from customer experience. Refer to [approved identity](docs/design/APPROVED_IDENTITY.md). This supersedes any instruction below that could be interpreted as permission to change brand assets.
