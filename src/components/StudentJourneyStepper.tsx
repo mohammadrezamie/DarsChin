@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { usePashoJourney } from '../brand/pasho-journey-context';
 import { getPashoJourneyStage, getPashoDisplayedStage } from '../brand/pasho-state';
 import type { StudentWorkspaceId } from '../utils/student-workspace-navigation';
-import { ArrowLeft, BookOpen, CheckCircle2, GraduationCap } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, GraduationCap, Check, LockKeyhole, UserRound, ClipboardCheck, ListChecks, Clock3, ListOrdered } from 'lucide-react';
 import type { AcademicLimitInfo, StudentAcademicProfile } from '../types';
 
 export const STUDENT_JOURNEY_STEPS = [
@@ -17,6 +17,7 @@ export const STUDENT_JOURNEY_STEPS = [
 
 interface Props {
   step: number;
+  productPresentation?: boolean;
   busy: boolean;
   blocked?: boolean;
   hasProfile: boolean;
@@ -37,7 +38,7 @@ interface Props {
 }
 
 export const StudentJourneyStepper: React.FC<Props> = ({
-  step, busy, blocked = busy, hasProfile, hasCurriculum, academicLimits, profile, wishlistCount, selectedGroupCount = 0,
+  step, productPresentation = false, busy, blocked = busy, hasProfile, hasCurriculum, academicLimits, profile, wishlistCount, selectedGroupCount = 0,
   headingRef, onOpenProfile, onStep, reviewingWeek = false, canReviewConfirmedWeek = false, onReviewWeek,
   displayedWorkspace, displayedRegistrationStage = 'courses', editingConfirmedCourses = false,
 }) => {
@@ -53,6 +54,8 @@ export const StudentJourneyStepper: React.FC<Props> = ({
   },[reportPashoStage,pashoStage]);
   const visibleSteps=[0,1,2,4,5,6];
   const position=visibleSteps.indexOf(step);
+  const stageIcons=[UserRound,BookOpen,ClipboardCheck,ListChecks,Clock3,ListOrdered] as const;
+  const stageLabels=['پرونده','سوابق','شرایط ترم','انتخاب درس','استاد و ساعت','صف ثبت'] as const;
   const current = reviewingWeek ? {
     title: 'مرور جدول هفتگی',
     description: step === 6 ? 'ساعت کلاس‌ها و امتحان‌ها را بدون تغییر صف ثبت بررسی کن.'
@@ -61,8 +64,8 @@ export const StudentJourneyStepper: React.FC<Props> = ({
   const limit = academicLimits?.effectiveMaxUnits;
   return (
     <section aria-label="مسیر گام‌به‌گام آماده‌سازی انتخاب واحد" dir="rtl"
-      className="dc-stepper dc-workspace-hero overflow-hidden rounded-[1.35rem] border border-emerald-200 bg-white p-3.5 shadow-sm dark:border-emerald-950 dark:bg-slate-900 sm:p-5">
-      <div className="flex min-w-0 items-center justify-between gap-3">
+      className={"dc-stepper dc-workspace-hero overflow-hidden rounded-[1.35rem] border border-emerald-200 bg-white p-3.5 shadow-sm dark:border-emerald-950 dark:bg-slate-900 sm:p-5"+(productPresentation?" vh-journey-panel":"")} data-product-journey={productPresentation? "true":undefined}>
+      <div className={"flex min-w-0 items-center justify-between gap-3"+(productPresentation?" vh-journey-heading":"")}>
         <div className="min-w-0">
           <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
             راهنمای انتخاب واحد · مرحلهٔ {(position + 1).toLocaleString('fa-IR')} از ۶
@@ -73,19 +76,20 @@ export const StudentJourneyStepper: React.FC<Props> = ({
           <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">{current.description}</p>
         </div>
         <span className="shrink-0 rounded-xl bg-emerald-50 px-2.5 py-2 text-xs font-extrabold text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-          {Math.round((position / 5) * 100).toLocaleString('fa-IR')}٪
+          {productPresentation?<span className="vh-journey-counter">{Math.max(1,position+1).toLocaleString('fa-IR')} / ۶</span>:<>{Math.round((position / 5) * 100).toLocaleString('fa-IR')}٪</>}
         </span>
       </div>
-      <div className="mt-3 grid grid-cols-6 gap-1.5" aria-label="پیشرفت مراحل">
-        {visibleSteps.map((index, ordinal) => {const item=STUDENT_JOURNEY_STEPS[index];return (
+      <div className={productPresentation?"vh-journey-track":"mt-3 grid grid-cols-6 gap-1.5"} aria-label="پیشرفت مراحل">
+        {visibleSteps.map((index, ordinal) => {const item=STUDENT_JOURNEY_STEPS[index],Icon=stageIcons[ordinal],state=index===step?"current":index<step?"complete":"upcoming";return (
           <button key={item.title} type="button" disabled={blocked || index > step}
             onClick={event => reviewingWeek && index === step ? onReviewWeek?.(false, event.detail === 0) : onStep(index, event.detail === 0)} title={item.title}
             aria-label={'مرحلهٔ ' + (ordinal + 1).toLocaleString('fa-IR') + ': ' + item.title}
             aria-current={index === step ? 'step' : undefined}
-            className="flex min-h-7 min-w-0 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-emerald-600">
-            <span aria-hidden="true" className={'h-4 w-full rounded-lg transition-colors motion-reduce:transition-none ' +
+            data-journey-state={productPresentation?state:undefined}
+            className={productPresentation?"vh-journey-stage":"flex min-h-7 min-w-0 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-emerald-600"}>
+            {productPresentation?<><span className="vh-journey-stage-icon" aria-hidden="true"><Icon size={18}/></span><span className="vh-journey-stage-label" aria-hidden="true">{stageLabels[ordinal]}</span><span className="vh-journey-stage-state" aria-hidden="true">{state==="complete"?<Check size={14}/>:state==="upcoming"?<LockKeyhole size={13}/>:<span className="vh-journey-stage-dot"/>}</span></>:<><span aria-hidden="true" className={'h-4 w-full rounded-lg transition-colors motion-reduce:transition-none ' +
               (index <= step ? 'bg-emerald-700 dark:bg-emerald-400' : 'bg-slate-200 opacity-70 dark:bg-slate-700')}/>
-            <span className="sr-only">{item.title}</span>
+            <span className="sr-only">{item.title}</span></>}
           </button>
         );})}
       </div>
@@ -111,7 +115,7 @@ export const StudentJourneyStepper: React.FC<Props> = ({
       </p>}
       {step === 4 && wishlistCount === 0 && <p role="status" className="mt-2 text-xs font-bold text-amber-700 dark:text-amber-300">حداقل یک درس را انتخاب کن تا سراغ استاد و گروه بروی.</p>}
       {step === 5 && selectedGroupCount === 0 && <p role="status" className="mt-2 text-xs font-bold text-amber-700 dark:text-amber-300">برای ادامه، دست‌کم یک استاد اول مجاز برای درس‌های منتخب تعیین کن؛ گروه‌های قدیمی حساب نمی‌شوند.</p>}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className={"mt-4 flex flex-wrap items-center gap-2"+(productPresentation?" vh-journey-actions":"")}>
         {(step === 0 || step === 2) && <button type="button" onClick={onOpenProfile}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
           <BookOpen className="h-4 w-4" aria-hidden="true" /> {hasProfile ? 'اصلاح پرونده' : 'تکمیل پروندهٔ تحصیلی'}

@@ -1003,7 +1003,7 @@ export const StudentDashboard: React.FC = () => {
   const auxiliaryTask = vahedchiProduct && activeTab !== guidedDestination && !reviewingWeek;
   const currentJourneyTitle = STUDENT_JOURNEY_STEPS[Math.min(6, Math.max(0, journeyStep))].title;
   const journeyPanel = journeyReady ? (
-        <StudentJourneyStepper step={journeyStep} busy={journeyBusy} blocked={planWritesBlocked} hasProfile={!!profile}
+        <StudentJourneyStepper step={journeyStep} productPresentation={vahedchiProduct} busy={journeyBusy} blocked={planWritesBlocked} hasProfile={!!profile}
           hasCurriculum={!!curriculumId} academicLimits={academicLimits} profile={profile}
           wishlistCount={wishlistCourseIds.length}
           selectedGroupCount={readyPrimaryCount} reviewingWeek={reviewingWeek} onReviewWeek={reviewWeeklyPlan}

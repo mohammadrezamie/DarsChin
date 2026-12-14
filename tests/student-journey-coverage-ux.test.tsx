@@ -86,3 +86,17 @@ it('offers a clear explicit repair action for an ambiguous saved course in the m
   expect(html).toContain('مشخص‌کردن گروه اول');
   expect(html).toContain('data-ambiguous-primary');
 });
+
+it('renders six labelled product milestones with explicit state, legacy alias and write blocking',()=>{
+ const base={step:3,busy:false,hasProfile:true,hasCurriculum:true,academicLimits:null,profile,wishlistCount:1,onOpenProfile:()=>{},onStep:()=>{}};
+ const html=renderToStaticMarkup(<StudentJourneyStepper {...base} productPresentation/>);
+ expect(html).toContain('data-product-journey="true"');
+ expect(html.match(/data-journey-state="complete"/g)).toHaveLength(3);
+ expect(html.match(/data-journey-state="current"/g)).toHaveLength(1);
+ expect(html.match(/data-journey-state="upcoming"/g)).toHaveLength(2);
+ expect(html).toContain('مرحلهٔ ۴: انتخاب درس‌ها');
+ for(const chunk of html.split('<button').filter(s=>s.split('>')[0].includes('data-journey-state="upcoming"')))expect(chunk.split('>')[0]).toContain('disabled=""');
+ const blocked=renderToStaticMarkup(<StudentJourneyStepper {...base} productPresentation blocked/>);
+ for(const chunk of blocked.split('<button').filter(s=>s.split('>')[0].includes('data-journey-state=')))expect(chunk.split('>')[0]).toContain('disabled=""');
+ expect(renderToStaticMarkup(<StudentJourneyStepper {...base}/>)).not.toContain('data-journey-state');
+});

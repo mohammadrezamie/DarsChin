@@ -322,6 +322,12 @@ try{
   await page.goto(base+'#/demo/student?tab=offerings',{waitUntil:'domcontentloaded'});
   // Complete the real synthetic onboarding controls before expecting catalogue access.
   const journey=page.locator('.dc-stepper');
+  await journey.locator('[data-journey-state=current]').waitFor({state:'visible'});
+  assert.equal(await journey.locator('[data-journey-state]').count(),6);
+  assert.equal(await journey.locator('[data-journey-state=upcoming]:disabled').count(),5);
+  assert.equal(await journey.locator('[data-journey-state=current]').getAttribute('aria-current'),'step');
+  await fit('guided student milestone track');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-product-journey-start.png'),animations:'disabled'});
   await journey.getByRole('button',{name:'پرونده‌ام را بررسی و تأیید کردم',exact:true}).click();
   await journey.getByRole('button',{name:'سوابق ثبت‌شده را بررسی کردم',exact:true}).click();
   await journey.getByRole('button',{name:'انتخاب درس‌ها و پیشنهادها',exact:true}).click();
@@ -331,6 +337,12 @@ try{
   await page.locator('[data-student-section="registration"]').waitFor({state:'visible'});
   await page.waitForFunction(()=>document.querySelector('.dc-stepper button[aria-current="step"]')?.getAttribute('aria-label')==='مرحلهٔ ۴: انتخاب درس‌ها');
   assert.equal(await currentStep.getAttribute('aria-label'),'مرحلهٔ ۴: انتخاب درس‌ها');
+  assert.equal(await journey.locator('[data-journey-state=complete]').count(),3);
+  assert.equal(await journey.locator('[data-journey-state=upcoming]:disabled').count(),2);
+  assert.equal(await journey.locator('[data-journey-state=current]').count(),1);
+  await fit('guided student course-selection milestone');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-product-journey-selection.png'),animations:'disabled'});
+  record('guided milestone track reflects saved step and disables future milestones');
   const readDemoPlan=()=>page.evaluate(()=>{
     const fixture=JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')||'null');
     if(fixture?.profile?.userId!=='demo-student')throw Error('Expected only the isolated student demo');
