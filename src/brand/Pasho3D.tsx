@@ -54,7 +54,7 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     let frame=0, start=performance.now(), last=-Infinity, visible=true, running=false, cost=0;
     const phase=()=>vachiPresentationTime(playhead.current.elapsed+(running?Math.max(0,(performance.now()-start)/1000):0),presentation);
     const stop=()=>{if(running)playhead.current.elapsed=phase();running=false;cancelAnimationFrame(frame);frame=0;};
-    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,stage,camera.current,quality.current);
+    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,stage,camera.current,quality.current,presentation);
     const tick=(now:number)=>{
       frame=0;
       if(paused||preference.matches||!visible||document.hidden||mood==='idle'){stop();return;}
@@ -64,7 +64,7 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
       if(now-last>=interval){
         const dt=Number.isFinite(last)?Math.max(0,(now-last)/1000):1/30;
         renderedGaze.current=smoothVachiGaze(renderedGaze.current,gaze.current,dt);
-        const before=performance.now();engine.draw(mood,phase(),yaw.current,false,renderedGaze.current,stage,camera.current,quality.current);
+        const before=performance.now();engine.draw(mood,phase(),yaw.current,false,renderedGaze.current,stage,camera.current,quality.current,presentation);
         cost=.8*cost+.2*Math.min(500,performance.now()-before);last=now;
       }
       frame=requestAnimationFrame(tick);

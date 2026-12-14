@@ -28,3 +28,18 @@ describe('phase-one release boundary',()=>{
   }finally{rmSync(dir,{recursive:true,force:true});}
  });
 });
+
+
+import {pashoProductPose} from '../src/brand/pasho-model';
+import {VACHI_DECK_Y} from '../src/brand/vachi-stage';
+it('keeps the same portrait body, accessories and ground contact across product cues',()=>{
+ const reference=pashoProductPose('welcome',0,true);
+ for(const cue of ['thinking','review','guide','celebrate','idle'] as const){
+  const pose=pashoProductPose(cue,0,true);
+  expect(pose.map(p=>[p.name,p.mesh])).toEqual(reference.map(p=>[p.name,p.mesh]));
+  expect(pose.find(p=>p.name==='head')?.scale).toEqual(reference.find(p=>p.name==='head')?.scale);
+  for(const side of [-1,1]){const sole=pose.find(p=>p.name==='shoe-sole'+side)!;expect(sole.center[1]-sole.scale[1]).toBeCloseTo(VACHI_DECK_Y,7);}
+  expect(pose).toEqual(pashoProductPose(cue,100,true));
+ }
+ expect(pashoProductPose('review',0,true).find(p=>p.name==='signature-mouth')?.scale[1]).toBeLessThan(reference.find(p=>p.name==='signature-mouth')!.scale[1]);
+});

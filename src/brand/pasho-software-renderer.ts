@@ -4,7 +4,7 @@ import {withVachiGarments} from './vachi-garment';
 import {vachiCoatColor,vachiCoatMode} from './vachi-coat';
 import {indexVachiMesh,type VachiIndexedMesh} from './vachi-indexed-mesh';
 import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
-import { buildMesh,pashoPose,pashoHeroPose,meshKinds,type MeshKind } from './pasho-model';
+import { buildMesh,pashoPose,pashoHeroPose,pashoProductPose,meshKinds,type MeshKind } from './pasho-model';
 import { centeredGaze,type Gaze } from './pasho-life';
 import type { PashoMood } from './pasho-state';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
@@ -23,17 +23,18 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
   // receives its own pose, normal transform and lighting before rasterizing.
   const projected:RasterVertex[]=[];
   let raster:ReturnType<typeof createVachiRaster>|null=null,frame:ImageData|null=null;
-  function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false,preset:VachiCameraPreset='full',quality:VachiQuality='balanced'){
+  function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false,preset:VachiCameraPreset='full',quality:VachiQuality='balanced',productPresentation=false){
     const budget=vachiRenderBudget('software',stage,quality);
     const {width:w,height:h}=vachiRenderSize(canvas.clientWidth,canvas.clientHeight,budget.dprCap,budget.pixelCap);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;raster=null;frame=null;}
     raster??=createVachiRaster(w,h);frame??=ctx!.createImageData(w,h);
     raster.clear();
-    const camera=vachiCameraFrame(stage,preset),aspect=w/h,travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(stage&&mood==='welcome'));
-    for(const p of withVachiFur(withVachiFace(withVachiGarments(withVachiStage((stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage),stage&&mood==='welcome','low'),stage&&mood==='welcome'),stage&&mood==='welcome')){
+    const portrait=stage&&(mood==='welcome'||productPresentation);
+    const camera=vachiCameraFrame(stage,preset),aspect=w/h,travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(portrait));
+    for(const p of withVachiFur(withVachiFace(withVachiGarments(withVachiStage((productPresentation?pashoProductPose:stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage),portrait,'low'),portrait),portrait)){
       const offset=isFixedVachiStagePart(p.name)?0:travel,{vertices:v,indices}=p.geometry??meshes[p.mesh];
       const material=surfaceFor(p.name),roughness=surfaceRoughness[material],emission=vachiStageEmission(p.name,stage);
-      const coat=vachiCoatMode(p.name,stage&&mood==='welcome');
+      const coat=vachiCoatMode(p.name,portrait);
       const transform=(i:number):RasterVertex=>{
         const rotated=rotateModelPoint([v[i]*p.scale[0],v[i+1]*p.scale[1],v[i+2]*p.scale[2]],p.pitch,p.roll);
         const rx=rotated[0]+p.center[0],ry=rotated[1]+p.center[1],rz=rotated[2]+p.center[2];
