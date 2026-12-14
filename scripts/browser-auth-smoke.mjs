@@ -14,6 +14,8 @@ const jwt=createRequire(import.meta.url)('jsonwebtoken');
 const mode=process.env.BROWSER_VIEWPORT||'desktop';
 assert(['desktop','mobile'].includes(mode),'Unsupported viewport');
 const mobile=mode==='mobile';
+const phaseOne=process.env.BROWSER_VAHEDCHI_PHASE_ONE==='true';
+const adminHeading=phaseOne?'مرکز مدیریت واحدچی':'مرکز مدیریت درس‌چین';
 const temporary=await mkdtemp(path.join(tmpdir(),'darschin-auth-browser-'));
 const dataDir=path.join(temporary,'data');
 const output=path.resolve('browser-auth-artifacts');
@@ -88,6 +90,22 @@ try{
   await page.waitForURL(origin+'/login');
   await checkNoToken();
   pass('Anonymous admin route requires login');
+  if(phaseOne){
+    stage='operational branded landing and real route boundary';
+    await page.goto(origin+'/');
+    await page.locator('[data-product-design=vahedchi]').waitFor();
+    assert.equal(await page.locator('[data-planner-presentation=workflow]').count(),1);
+    assert.equal(await page.locator('[data-landing-sample-choice], [data-vachi-product-portrait]').count(),0);
+    assert.equal(await page.locator('a[href^="/demo"]').count(),0);
+    assert.match(await page.title(),/واحدچی/);
+    const manifest=await (await fetch(origin+'/manifest.webmanifest')).json();
+    assert.equal(manifest.id,'/');assert.equal(manifest.short_name,'واحدچی');
+    assert.equal(manifest.icons[0].src,'/vahedchi-icon.svg');
+    await page.goto(origin+'/demo/student');await page.waitForURL(origin+'/');
+    assert.equal(await page.locator('[data-product-workspace=student]').count(),0);
+    await page.goto(origin+'/login');await page.locator('[data-product-auth]').waitFor();
+    pass('Operational phase-one brand, installed identity, no synthetic routes or records');
+  }
   stage='render real login challenge';
   await page.getByPlaceholder('09123456789',{exact:true}).fill(rootMobile.replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
   assert.equal(await page.getByPlaceholder('09123456789',{exact:true}).inputValue(),rootMobile);
@@ -174,12 +192,12 @@ try{
   await submit().click();
   assert.equal((await posted).status(),200);
   await page.waitForURL(origin+'/admin');
-  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  await page.getByRole('heading',{name:adminHeading}).waitFor({state:'visible'});
   assert.equal(await tokenPresent(),true);
   pass('Valid CAPTCHA and password open protected administrator workspace');
   stage='session refresh';
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  await page.getByRole('heading',{name:adminHeading}).waitFor({state:'visible'});
   assert.equal(await tokenPresent(),true);
   pass('Authenticated workspace survives reload');
   stage='persistent cookie and browser reopen';
@@ -200,7 +218,7 @@ try{
   page=await context.newPage();page.setDefaultTimeout(20000);
   page.on('pageerror',()=>{report.pageErrorCount++;});
   await page.goto(origin+'/admin');
-  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  await page.getByRole('heading',{name:adminHeading}).waitFor({state:'visible'});
   assert.equal(await tokenPresent(),true);
   pass('Reopened browser context retains verified session and secure persistent cookie');
   stage='transient identity probe failure';
@@ -208,12 +226,12 @@ try{
   await page.reload({waitUntil:'domcontentloaded'});
   await page.getByText('ارتباط برای بررسی نشست برقرار نشد.',{exact:false}).waitFor({state:'visible'});
   assert.equal(await tokenPresent(),true);
-  assert.equal(await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).count(),0);
+  assert.equal(await page.getByRole('heading',{name:adminHeading}).count(),0);
   await page.unroute('**/api/auth/me');
   const reconnected=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/me'&&r.status()===200);
   await page.evaluate(()=>window.dispatchEvent(new Event('online')));
   await reconnected;
-  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  await page.getByRole('heading',{name:adminHeading}).waitFor({state:'visible'});
   pass('Transient session-check failure retains browser session and recovers on reconnect');
   stage='real expired access and temporarily unavailable renewal';
   const rootBeforeRenew=(await fixture()).users.find(user=>user.id==='usr-super');
@@ -227,7 +245,7 @@ try{
   await expiredRejected;
   await page.getByText('ارتباط برای بررسی نشست برقرار نشد.',{exact:false}).waitFor({state:'visible'});
   assert.equal(await page.evaluate(token=>localStorage.getItem('darschyn_auth_token')===token,expired),true);
-  assert.equal(await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).count(),0);
+  assert.equal(await page.getByRole('heading',{name:adminHeading}).count(),0);
   assert.deepEqual((await fixture()).refreshSessions.map(s=>s.digest),beforeRenew);
   pass('Actual expired bearer and interrupted renewal retain local identity without displaying protected data');
   stage='recover expired access through actual rotating refresh endpoint';
@@ -236,7 +254,7 @@ try{
   const renewedResponse=await renewed;
   assert.equal(renewedResponse.status(),200);
   assert.equal((await renewedResponse.json()).data.user.id,rootBeforeRenew.id);
-  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  await page.getByRole('heading',{name:adminHeading}).waitFor({state:'visible'});
   assert((await fixture()).refreshSessions.some(s=>!beforeRenew.includes(s.digest)));
   assert.equal(await page.evaluate(token=>localStorage.getItem('darschyn_auth_token')!==token,expired),true);
   pass('Retry renews a genuinely expired access token through the real refresh endpoint');
@@ -416,13 +434,13 @@ try{
   await page.getByRole('button',{name:'ذخیره رمز و ورود',exact:true}).click();
   assert.equal((await changed).status(),200);
   await page.waitForURL(origin+'/admin');
-  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  await page.getByRole('heading',{name:adminHeading}).waitFor({state:'visible'});
   const finalStaff=(await fixture()).users.find(u=>u.id===staff.id);
   assert.equal(finalStaff.mustChangePassword,false);
   for(const key of ['name','mobile','roles','permissions','staffTitle','demandScopes'])assert.deepEqual(finalStaff[key],initialStaff[key]);
   assert.notEqual(finalStaff.password,initialStaff.password);
   await page.goto(origin+'/admin?tab=users');
-  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  await page.getByRole('heading',{name:adminHeading}).waitFor({state:'visible'});
   assert.equal(await page.getByRole('button',{name:'ایجاد حساب و رمز موقت',exact:true}).count(),0);
   pass('First-login password setup survives reconnect, preserves identity, and opens only granted workspace');
   stage='explicit logout with genuinely expired staff bearer';
@@ -453,7 +471,7 @@ try{
   const secondTab=await context.newPage();
   secondTab.on('pageerror',()=>{report.pageErrorCount++;});
   await secondTab.goto(origin+'/admin');
-  await secondTab.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  await secondTab.getByRole('heading',{name:adminHeading}).waitFor({state:'visible'});
   const previousToken=await page.evaluate(()=>localStorage.getItem('darschyn_auth_token'));
   if(!previousToken)throw Error('Missing test session');
   const logoutResponse=postResponse('/api/auth/logout');
@@ -485,7 +503,7 @@ try{
   await submit().click();
   assert.equal((await posted).status(),200);
   await page.waitForURL(origin+'/admin');
-  await page.getByRole('heading',{name:'مرکز مدیریت درس‌چین'}).waitFor({state:'visible'});
+  await page.getByRole('heading',{name:adminHeading}).waitFor({state:'visible'});
   await page.route('**/api/auth/logout',route=>route.abort());
   if(mobile){
     await page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true}).click();
@@ -567,5 +585,5 @@ try{
     if(server.exitCode===null)server.kill('SIGKILL');
   }
   await rm(temporary,{recursive:true,force:true});
-  await writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
+  await writeFile(path.join(output,phaseOne?'report-phase-one.json':'report.json'),JSON.stringify(report,null,2)+'\n');
 }

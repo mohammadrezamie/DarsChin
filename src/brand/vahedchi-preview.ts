@@ -5,7 +5,13 @@ export function isVahedchiLandingPreview(staticPreview:unknown,brandPreview:unkn
 export const vahedchiLandingPreview=isVahedchiLandingPreview(import.meta.env.VITE_STATIC_PREVIEW,import.meta.env.VITE_VAHEDCHI_LANDING_PREVIEW);
 /** Internal build-only regression mode; public Pages and Vercel builders never set it. */
 export const vahedchiResearchLab=vahedchiLandingPreview&&import.meta.env.VITE_VAHEDCHI_RESEARCH_LAB==='true';
-export const vahedchiProduct=vahedchiLandingPreview&&!vahedchiResearchLab;
+/** Real-service presentation is an explicit build choice, not a synthetic route or authentication switch. */
+export function isVahedchiOperationalPhaseOne(staticPreview:unknown,phaseOne:unknown,demo:unknown,production:boolean):boolean{
+ return production===true&&staticPreview!=='true'&&phaseOne==='true'&&demo!=='true';
+}
+export const vahedchiOperationalPhaseOne=isVahedchiOperationalPhaseOne(import.meta.env.VITE_STATIC_PREVIEW,import.meta.env.VITE_VAHEDCHI_PHASE_ONE,import.meta.env.VITE_PUBLIC_DEMO,import.meta.env.PROD);
+export const vahedchiBrandActive=vahedchiLandingPreview||vahedchiOperationalPhaseOne;
+export const vahedchiProduct=(vahedchiLandingPreview&&!vahedchiResearchLab)||vahedchiOperationalPhaseOne;
 
 /** Private, build-only product composition review; never a route or customer setting. */
 export function isVahedchiCharacterReview(staticPreview:unknown,brandPreview:unknown,research:unknown,review:unknown):boolean{

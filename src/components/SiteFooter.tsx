@@ -1,6 +1,6 @@
 import { brandIdentity, brandCopy } from '../brand/brand-identity';
 import React from 'react';
-import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
+import { vahedchiBrandActive } from '../brand/vahedchi-preview';
 import { BrandMark } from './BrandMark';
 import { ExternalLink, GraduationCap } from 'lucide-react';
 
@@ -23,7 +23,7 @@ export const SiteFooter: React.FC<{ withMobileDock?: boolean }> = ({ withMobileD
     <div className={`mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-center md:flex-row md:gap-8 md:px-6 ${withMobileDock ? 'pb-28 md:pb-6' : ''}`}>
       <div className="min-w-0 shrink-0 text-center md:text-right">
         <p className="inline-flex items-center justify-center gap-2 text-base font-black text-white md:justify-start">
-          {vahedchiLandingPreview?<BrandMark className="h-8 w-8"/>:<GraduationCap aria-hidden="true" className="h-5 w-5 text-teal-400" />}
+          {vahedchiBrandActive?<BrandMark className="h-8 w-8"/>:<GraduationCap aria-hidden="true" className="h-5 w-5 text-teal-400" />}
           {brandIdentity.name}
         </p>
         <p className="mt-1 text-xs leading-6 text-slate-400">

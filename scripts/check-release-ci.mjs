@@ -36,13 +36,13 @@ const researchSteps=Object.freeze([
   'Verify atomic SQL group creation and whole-group publication',
   'Compare concurrent transactions and verify every audit record',
 ]);
-const browserJobs=(prefix,task)=>Object.fromEntries(['desktop','mobile'].map(viewport=>[
-  prefix+' / Chromium / '+viewport,['Checkout reviewed source','Install Bun','Build locked production bundle','Configure the hosted Ubuntu archive','Install isolated pinned browser tooling',task,'Upload non-sensitive check summary only']
+const browserJobs=(prefix,task,extra=[])=>Object.fromEntries(['desktop','mobile'].map(viewport=>[
+  prefix+' / Chromium / '+viewport,['Checkout reviewed source','Install Bun','Build locked production bundle','Configure the hosted Ubuntu archive','Install isolated pinned browser tooling',task,...extra,'Upload non-sensitive check summary only']
 ]));
 const previewSteps=['Checkout synthetic preview source','Install Bun','Install locked application dependencies','Build the static Pages preview without deployment','Configure the hosted Ubuntu archive','Install isolated pinned browser tooling','Run real browser smoke and responsive checks','Preserve synthetic screenshots and diagnostics'];
 const jobContract={
   quality:{'Typecheck / Tests / Build':['Checkout main commit','Install Bun','Verify isolated synthetic test database and production bundle','Exercise bundled API lifecycle in isolated production mode','Report verified commit']},
-  'auth-browser':browserJobs('Authentication','Exercise actual login and CAPTCHA on disposable backend'),
+  'auth-browser':browserJobs('Authentication','Exercise actual login and CAPTCHA on disposable backend',['Exercise operational VAHEDCHI phase-one bundle']),
   'multi-user-demand':browserJobs('Demand','Exercise real scoped demand and historical access on disposable backend'),
   'preview-browser':Object.fromEntries(['chromium / desktop','chromium / mobile','firefox / desktop','webkit / mobile'].map(entry=>['Browser preview / '+entry,previewSteps])),
   'relational-research':{compare:researchSteps},

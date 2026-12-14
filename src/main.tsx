@@ -4,16 +4,18 @@ import App from './App.tsx';
 import './index.css';
 import './brand/vahedchi-shell.css';
 import './brand/vahedchi-product.css';
-import { vahedchiLandingPreview, vahedchiProduct } from './brand/vahedchi-preview';
+import { vahedchiLandingPreview, vahedchiBrandActive, vahedchiProduct } from './brand/vahedchi-preview';
 import { brandIdentity,brandCopy } from './brand/brand-identity';
 
 // A synthetic preview is not an installable production app.
-if(vahedchiLandingPreview){
+if(vahedchiBrandActive){
   document.title=brandCopy(document.title);
   for(const name of ['application-name','apple-mobile-web-app-title'])document.querySelector('meta[name="'+name+'"]')?.setAttribute('content',brandIdentity.name);
   document.querySelector('link[rel="icon"]')?.setAttribute('href',import.meta.env.BASE_URL+brandIdentity.icon);
-  document.querySelector('link[rel="manifest"]')?.remove();
-  document.documentElement.dataset.brandPreview='vahedchi';
+  if(vahedchiLandingPreview){
+    document.querySelector('link[rel="manifest"]')?.remove();
+    document.documentElement.dataset.brandPreview='vahedchi';
+  }
   if(vahedchiProduct)document.documentElement.dataset.designSystem='vahedchi';
 }
 

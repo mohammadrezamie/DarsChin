@@ -20,7 +20,8 @@
     "release:public-check": "node scripts/check-public-release.mjs",
     "release:evidence": "node scripts/release-evidence-gate.cjs",
     "release:ci": "node scripts/check-release-ci.mjs",
-    "repo:public-check": "node scripts/check-public-source.cjs"
+    "repo:public-check": "node scripts/check-public-source.cjs",
+    "build:vahedchi-phase-one": "node scripts/build-operational-phase-one.mjs"
   },
   "dependencies": {
     "adm-zip": "^0.6.0",
