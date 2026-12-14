@@ -62,7 +62,8 @@ describe('Liquid Glass visual identity', () => {
     expect(theme).toContain('isDark ? brandIdentity.dark : brandIdentity.light');
     expect(getBrandIdentity(false)).toMatchObject({dark:'#171c24',light:'#f5f7fa'});
     expect(getBrandIdentity(true)).toMatchObject({dark:'#081426',light:'#f2fafb'});
-    expect(html).toContain("dark ? '#171c24' : '#f5f7fa'");
+    expect(html).toContain('data-dark="#171c24"');
+    expect(html).toContain("themeColor.content = themeColor.dataset.dark");
     expect(html).toContain('name="theme-color" content="#f5f7fa"');
   });
 
