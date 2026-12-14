@@ -1,3 +1,4 @@
+import {assertStudentDockFocusIsolation} from './check-student-dock-modal.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
@@ -252,6 +253,7 @@ try{
     const beforeOverflow=await page.evaluate(()=>document.body.style.overflow);
     await more.click();await sheet.waitFor({state:'visible'});
     assert.equal(await sheet.locator('[data-student-destination]').count(),5);
+    await assertStudentDockFocusIsolation(page,sheet);
     await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});
     assert.equal(await more.evaluate(el=>document.activeElement===el),true);
     assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);

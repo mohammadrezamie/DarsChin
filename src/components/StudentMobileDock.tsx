@@ -1,6 +1,6 @@
 import {workspaceTone} from '../domain/workspace-tone';
 import {vahedchiLandingPreview,vahedchiProduct} from '../brand/vahedchi-preview';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, MoreHorizontal } from 'lucide-react';
 import {studentDockItems} from './student-workspace-items';
@@ -21,8 +21,7 @@ interface Props {
  */
 export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, onSelect }) => {
   const [expanded, setExpanded] = useState(false);
-  const moreRef = useRef<HTMLButtonElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const closeReason=useRef<'dismiss'|'navigate'|'desktop'>('dismiss');
@@ -30,56 +29,64 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
   const secondaryItem=secondary.find(item=>item.id===active);
   const activeSecondary = Boolean(secondaryItem);
 
-  useEffect(() => {
+  function closeSheet(reason: 'dismiss' | 'navigate' | 'desktop') {
+    closeReason.current = reason;
+    // Unblock the destination before navigation tries to focus it.
+    if (sheetRef.current?.open) sheetRef.current.close();
+    setExpanded(false);
+  }
+
+  useLayoutEffect(() => {
     if (!expanded) return;
-    const desktop=window.matchMedia('(min-width: 768px)');
-    if(desktop.matches){setExpanded(false);return;}
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const sheet = sheetRef.current;
+    const desktop = window.matchMedia('(min-width: 768px)');
+    if (!sheet) return;
+    if (desktop.matches) { closeSheet('desktop'); return; }
     const oldOverflow = document.body.style.overflow;
+    sheet.showModal();
     document.body.style.overflow = 'hidden';
-    closeRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setExpanded(false);
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const buttons = Array.from(sheetRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), a[href]',
-      ) ?? []);
-      if (!buttons.length) return;
-      const first = buttons[0], last = buttons[buttons.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+    closeRef.current?.focus({ preventScroll: true });
+    const onResize = () => {
+      if (desktop.matches || window.innerWidth >= 768) closeSheet('desktop');
     };
-    const onResize=()=>{if(desktop.matches||window.innerWidth>=768){closeReason.current='desktop';setExpanded(false);}};
-    desktop.addEventListener('change',onResize);
-    window.addEventListener('resize',onResize);
-    window.addEventListener('keydown', onKeyDown);
+    desktop.addEventListener('change', onResize);
+    window.addEventListener('resize', onResize);
     return () => {
+      if (sheet.open) sheet.close();
       document.body.style.overflow = oldOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-      desktop.removeEventListener('change',onResize);
-      window.removeEventListener('resize',onResize);
-      if(closeReason.current==='desktop'){
-        const nav=document.querySelector<HTMLElement>('.dc-workspace-nav[aria-label="بخش‌های میز کار دانشجو"]');
-        const selected=nav?.querySelector<HTMLButtonElement>('button[aria-current="page"]:not([disabled])')??nav?.querySelector<HTMLButtonElement>('button:not([disabled])');
-        selected?.focus({preventScroll:true});
-      }else if(closeReason.current==='dismiss'&&previousFocusRef.current?.isConnected) previousFocusRef.current.focus({ preventScroll: true });
+      desktop.removeEventListener('change', onResize);
+      window.removeEventListener('resize', onResize);
+      if (closeReason.current === 'desktop') {
+        const nav = document.querySelector<HTMLElement>('.dc-workspace-nav[aria-label="بخش‌های میز کار دانشجو"]');
+        const selected = nav?.querySelector<HTMLButtonElement>('button[aria-current="page"]:not([disabled])') ??
+          nav?.querySelector<HTMLButtonElement>('button:not([disabled])');
+        selected?.focus({ preventScroll: true });
+      } else if (closeReason.current === 'dismiss' && previousFocusRef.current?.isConnected) {
+        previousFocusRef.current.focus({ preventScroll: true });
+      }
     };
   }, [expanded]);
 
   const navigate = (destination: StudentDestination) => {
-    closeReason.current='navigate';
-    setExpanded(false);
+    if (expanded) closeSheet('navigate');
     onSelect(destination);
   };
+
+  function wrapTab(event: React.KeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== 'Tab') return;
+    const stops = event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"])',
+    );
+    if (!stops.length) return;
+    const first = stops[0], last = stops[stops.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   return (
     <>
@@ -98,11 +105,11 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
               </button>
             );
           })}
-          <button ref={moreRef} type="button"
+          <button type="button"
             aria-label="بخش‌های بیشتر میز کار"
             aria-current={(vahedchiLandingPreview||vahedchiProduct)&&activeSecondary?'page':undefined}
             aria-haspopup="dialog" aria-expanded={expanded}
-            onClick={() => {closeReason.current='dismiss';setExpanded(true);}}
+            onClick={event => { previousFocusRef.current = event.currentTarget; closeReason.current = 'dismiss'; setExpanded(true); }}
             className={`dc-dock-more flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 ${activeSecondary ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/65 dark:text-teal-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
             <MoreHorizontal aria-hidden="true" className="h-[19px] w-[19px]" />
             <span>{(vahedchiLandingPreview||vahedchiProduct)&&secondaryItem?<span className="vc-dock-current">{secondaryItem.dockLabel}</span>:'بیشتر'}</span>
@@ -111,11 +118,12 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
       </nav>
 
       {expanded && (
-        <div className="fixed inset-0 z-[90] md:hidden print:hidden" dir="rtl">
-          <button type="button" aria-label="بستن فهرست بخش‌ها" tabIndex={-1}
-            onClick={() => setExpanded(false)}
-            className="absolute inset-0 h-full w-full bg-slate-950/55 backdrop-blur-[2px]" />
-          <div ref={sheetRef} role="dialog" aria-modal="true" aria-label="سایر بخش‌های میز کار دانشجو"
+        <dialog ref={sheetRef} aria-modal="true" aria-label="سایر بخش‌های میز کار دانشجو"
+          className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-0 md:hidden print:hidden" dir="rtl"
+          onKeyDown={wrapTab} onCancel={event => { event.preventDefault(); closeSheet('dismiss'); }}>
+          <div aria-hidden="true" className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px]"
+            onClick={() => closeSheet('dismiss')} />
+          <div
             className={"absolute inset-x-0 bottom-0 mx-auto flex max-h-[min(85dvh,560px)] max-w-lg flex-col overflow-y-auto rounded-t-[1.65rem] border border-slate-200 bg-white px-4 pt-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900"+(vahedchiProduct?" vh-student-dock-sheet":"")}
             style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}>
             <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
@@ -125,7 +133,7 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
                 <p className="text-xs text-slate-500 dark:text-slate-400">دسترسی سریع، بدون جابه‌جایی در صفحه‌های بلند</p>
               </div>
               <button ref={closeRef} type="button" aria-label="بستن فهرست بخش‌ها"
-                onClick={() => setExpanded(false)}
+                onClick={() => closeSheet('dismiss')}
                 className="min-h-11 min-w-11 rounded-xl bg-slate-100 text-sm font-bold text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600 dark:bg-slate-800 dark:text-slate-100">
                 بستن
               </button>
@@ -150,14 +158,14 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
                   </button>
                 );
               })}
-              <Link to="/help" onClick={() => {closeReason.current='navigate';setExpanded(false);}}
+              <Link to="/help" onClick={() => closeSheet('navigate')}
                 className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-2 text-right text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-teal-900 dark:bg-teal-950/30 dark:text-teal-200">
                 <BookOpen aria-hidden="true" className="h-5 w-5 shrink-0" />
                 <span className="min-w-0"><span className="block text-sm font-extrabold">راهنمای استفاده</span><span className="block text-xs leading-6">آموزش همهٔ بخش‌ها و پاسخ سؤال‌های متداول</span></span>
               </Link>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
     </>
   );
