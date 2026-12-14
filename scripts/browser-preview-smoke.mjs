@@ -825,7 +825,9 @@ try{
       Object.assign(offerings.find(row => row.id === 'off-physics'), {
         examDate: '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ یا ۱۴۰۵/۰۱/۲۲، ۱۰:۰۰', dayOfWeek: '', startTime: '', endTime: '',
       });
-      Object.assign(fixture.plan, { wishlistCourseIds: ['physics', 'math2'], journeyStep: 6, selectedOfferingIds: ['off-math2', 'off-physics'] });
+      Object.assign(offerings.find(row => row.id === 'off-logic'), { examDate: '۲۰۲۶-۰۴-۱۱ ۰۸:۱۵' });
+      Object.assign(offerings.find(row => row.id === 'off-circuits'), { examDate: '۲۰۲۶-۰۴-۱۲' });
+      Object.assign(fixture.plan, { wishlistCourseIds: ['physics', 'math2', 'logic', 'circuits'], journeyStep: 6, selectedOfferingIds: ['off-math2', 'off-physics', 'off-logic', 'off-circuits'] });
       localStorage.setItem('darschin_browser_mock_pilot_v4', JSON.stringify(fixture));
     }, priorDemo);
     await page.goto(base+'?examDateReview=1#/demo/student?tab=schedule', {waitUntil:'domcontentloaded'});
@@ -840,15 +842,30 @@ try{
     assert.match(await dateReview.innerText(),/فیزیک/);
     assert.doesNotMatch(await dateReview.innerText(),/ریاضی/);
     assert.equal(await page.getByText('فشرده (2 امتحان)',{exact:true}).count(),0);
+    await visible(page.getByTestId('exam-calendar-start-only'),'The calendar identifies the known start with an unannounced end');
+    const coverage=await page.locator('#exam-export-coverage').innerText();
+    for(const text of ['۱ امتحان با شروع و پایان','۱ یادآور ساعت شروع','۱ یادآور فقط تاریخ','۱ درس بدون تاریخ معتبر'])assert(coverage.includes(text),coverage);
+    assert.match(await page.locator('#btnExportICS').getAttribute('aria-describedby'),/exam-export-coverage/);
     const download=page.waitForEvent('download');
     await page.locator('#btnExportICS').click();
     const contents=await readFile(await (await download).path(),'utf8');
-    assert.equal(contents.match(/BEGIN:VEVENT/g)?.length,1);
-    assert.match(contents,/DTSTART:20260410T053000Z/);
-    assert.match(contents,/DTEND:20260410T063000Z/);
+    const events=contents.split('BEGIN:VEVENT').slice(1);
+    assert.equal(events.length,3);
+    const window=events.find(event=>event.includes('UID:off-math2-'));
+    const start=events.find(event=>event.includes('UID:off-logic-'));
+    const day=events.find(event=>event.includes('UID:off-circuits-'));
+    assert.match(window||'',/DTSTART:20260410T053000Z/);
+    assert.match(window||'',/DTEND:20260410T063000Z/);
+    assert.doesNotMatch(window||'',/TRANSP:TRANSPARENT/);
+    assert.match(start||'',/DTSTART:20260411T044500Z/);
+    assert.match(day||'',/DTSTART;VALUE=DATE:20260412/);
+    for(const reminder of [start,day]){
+      assert.match(reminder||'',/TRANSP:TRANSPARENT/);
+      assert.doesNotMatch(reminder||'',/DTEND:/);
+    }
     assert.doesNotMatch(contents,/off-physics/);
-    assert.deepEqual((await readDemoPlan()).selected,['off-math2','off-physics']);
-    await layout('Ambiguous exam dates and the verified calendar download');
+    assert.deepEqual((await readDemoPlan()).selected,['off-math2','off-physics','off-logic','off-circuits']);
+    await layout('Exact calendar intervals, transparent reminders and omitted dates match the downloaded file');
 
     await page.evaluate(prior => {
       const fixture = JSON.parse(prior);
