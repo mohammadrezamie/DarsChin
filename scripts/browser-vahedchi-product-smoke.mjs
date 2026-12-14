@@ -108,6 +108,14 @@ try{
   assert.match(await sample.locator('[data-sample-units]').innerText(),/۱۲/);
   assert.equal(await sample.locator('.vh-preview-course[data-conflict=true]').count(),2);
   assert.equal(await sample.locator('.vh-week-strip li[data-state=conflict]').count(),1);
+  assert.equal(await sample.locator('[data-week-course]').count(),4);
+  assert.equal(await sample.locator('[data-week-course=math2]').getAttribute('data-lanes'),'2');
+  assert.equal(await sample.locator('[data-week-course=circuits]').getAttribute('data-lane'),'1');
+  assert.equal(await sample.locator('.vh-preview-list').count(),0);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await circuits.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+  assert.equal(await sample.locator('[data-week-course=circuits]').evaluate(el=>getComputedStyle(el).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
   assert.equal(await circuits.evaluate(el=>document.activeElement===el),true);
   await fit('interactive sample conflict');
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-sample-conflict.png'),animations:'disabled'});
@@ -124,6 +132,8 @@ try{
   const originalSize=page.viewportSize();
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:844});await fit('landing '+width);
+    assert.equal(await sample.locator('.vh-public-week-axis').isVisible(),width>=1120);
+    assert.equal(await sample.locator('[data-week-course]').count(),3);
     await sampleEditor.locator('summary').click();await fit('expanded sample '+width);
     await sampleEditor.locator('summary').click();
   }

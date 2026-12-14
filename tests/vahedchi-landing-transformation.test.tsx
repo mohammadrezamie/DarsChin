@@ -97,3 +97,13 @@ it('uses an independent semester-studio composition, ordered product proof and o
  expect(html.match(/data-planner-presentation=/g)).toHaveLength(1);
  expect(html).not.toContain('vh-editorial-grid');expect(html).toContain('vh-term-board');
 });
+
+
+it('renders each selected fixture once in the canonical weekly view',()=>{
+ const html=renderToStaticMarkup(<MemoryRouter><VahedchiLandingPlanner demo scheduleTarget="/demo/student?tab=schedule" showWeekGrid/></MemoryRouter>);
+ expect(html.match(/data-week-course=/g)).toHaveLength(3);
+ expect(html.match(/data-sample-selected=/g)).toHaveLength(3);
+ expect(html).not.toContain('vh-preview-list');
+ expect(html).toContain('vh-public-week-axis');
+ expect(html).toContain('08:00');expect(html).toContain('16:00');
+});

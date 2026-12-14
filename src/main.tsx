@@ -4,6 +4,7 @@ import App from './App.tsx';
 import './index.css';
 import './brand/vahedchi-shell.css';
 import './brand/vahedchi-product.css';
+import './brand/public-experience.css';
 import { vahedchiLandingPreview, vahedchiBrandActive, vahedchiProduct } from './brand/vahedchi-preview';
 import { brandIdentity,brandCopy } from './brand/brand-identity';
 
