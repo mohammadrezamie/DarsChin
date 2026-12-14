@@ -2,6 +2,8 @@ import React,{useMemo,useState} from 'react';
 import {CalendarDays,Users,Plus,Trash2,RotateCcw,Sparkles} from 'lucide-react';
 import {TeachingResourcesEditor} from './TeachingResourcesEditor';
 import {DepartmentDraftWorkflowDemo} from './DepartmentDraftWorkflowDemo';
+import {DepartmentWeekGrid} from './DepartmentWeekGrid';
+import {DepartmentSlotRulePreview} from './DepartmentSlotRulePreview';
 import {cloneTeachingResources,updateTeachingResource,removeTeachingResource,newTeachingResource} from '../domain/teaching-resource-editor';
 import {compareDepartmentProposals,type SuggestionReason} from '../domain/department-offering-suggestions';
 import {CLASS_WEEKDAYS} from '../domain/plan-conflicts';
@@ -11,7 +13,6 @@ import {demoScope,demoDepartmentCourses,demoTeachingResources,demoSections,demoS
 const labels:Record<PlanIssueCode,string>={'duplicate-section':'شناسه گروه تکراری','course-outside-scope':'درس خارج از مالکیت گروه','unknown-instructor':'استاد نامشخص','instructor-not-authorized':'مجوز تدریس این درس یا نقش تأیید نشده','capacity-invalid':'ظرفیت نامعتبر','missing-session':'جلسه تعریف نشده','invalid-time':'زمان جلسه نامعتبر','outside-availability':'خارج از زمان حضور استاد','instructor-overlap':'هم‌پوشانی زمان تدریس استاد','workload-unknown':'سقف یا تعهد تدریس نامشخص','workload-exceeded':'بیش از سقف تدریس','resource-data-invalid':'اطلاعات حضور یا تعهد ناقص'};
 const reasons:Record<SuggestionReason,string>={'unknown-demand':'تقاضا نامشخص','unknown-capacity':'ظرفیت فعلی نامشخص','missing-template':'الگوی معتبر جلسه یا ظرفیت موجود نیست','no-slot-found':'در جست‌وجوی فعلی زمان سازگار پیدا نشد','search-limit':'سقف جست‌وجو رسیده؛ گزینه‌های دیگر ممکن است','draft-invalid':'ابتدا هشدارهای پیش‌نویس را برطرف کنید'};
 const fa=(n:number)=>n.toLocaleString('fa-IR');
-const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const field='vh-department-field min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-900';
 const courseList=departmentCourses(demoScope,demoDepartmentCourses);
 export function DepartmentPlanningDemo(){
@@ -53,6 +54,7 @@ export function DepartmentPlanningDemo(){
   <div><button type="button" aria-expanded={showResources} aria-controls="teaching-resources-editor" onClick={()=>setShowResources(v=>!v)} className="dc-secondary-action min-h-11 rounded-xl px-3 text-sm font-bold">{showResources?'بستن مدیریت منابع تدریس':'بازکردن مدیریت منابع تدریس'}</button>
    <div id="teaching-resources-editor" hidden={!showResources} className="mt-2">{showResources&&<TeachingResourcesEditor resources={resources} courses={courseList} sections={sections} onUpdate={(id,patch)=>{setResources(old=>updateTeachingResource(old,id,patch));setProposal(null);}} onAdd={()=>{setResources(old=>[...old,newTeachingResource('resource-'+resourceSerial)]);setResourceSerial(n=>n+1);setProposal(null);}} onRemove={id=>{setResources(old=>removeTeachingResource(old,sections,id));setProposal(null);}}/>}</div>
   </div>
+  <DepartmentSlotRulePreview key={workflowGeneration}/>
   <section aria-label="پیشنهاد گروه‌های جدید" className="vh-department-panel space-y-3">
    <h4 className="flex items-center gap-2 font-bold"><Sparkles aria-hidden="true" size={18}/> پیشنهاد گروه برای کسری ظرفیت و تعداد گروه</h4>
    <p className="text-xs leading-7">با الگوهای یک یا چندجلسه‌ای نمونه، زمان حضور و بار تدریس استادان بررسی می‌شود. هیچ گروه قبلی تغییر نمی‌کند؛ جست‌وجو محدود است و بهترین پاسخ قطعی را تضمین نمی‌کند.</p>
@@ -85,11 +87,7 @@ export function DepartmentPlanningDemo(){
    <button type="button" className="dc-secondary-action min-h-11 px-3 text-xs" disabled={s.sessions.length>=5} onClick={()=>update(s.id,{sessions:[...s.sessions,{day:'دوشنبه',start:'08:00',end:'10:00'}]})}>افزودن جلسه</button>
    {review.issues.filter(issue=>issue.sectionId===s.id).map((issue,i)=><p key={i} className="text-xs font-bold text-amber-900 dark:text-amber-200">{labels[issue.code]}</p>)}
   </article>)}
-  <section aria-label="برنامه هفتگی گروه" className="vh-department-panel space-y-2"><h4 className="font-bold">برنامه هفتگی گروه</h4><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-   {review.timetable.map(day=><article key={day.day} className="min-w-0 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><strong className="text-sm">{day.day}</strong>
-    {day.sessions.length?day.sessions.map(session=><div key={session.sectionId+':'+session.index} className={'mt-2 rounded-lg p-2 text-xs leading-6 '+(session.valid?'bg-teal-50 dark:bg-teal-950':'bg-amber-50 dark:bg-amber-950')}><p className="font-bold">{name(session.courseId)}</p><p>{teacher(session.instructorId)}</p><bdi>{clock(session.start)}–{clock(session.end)}</bdi></div>):<p className="text-xs text-slate-500">بدون کلاس</p>}
-   </article>)}
-  </div></section>
+  <DepartmentWeekGrid days={review.timetable} courseName={name} instructorName={teacher}/>
   <section aria-label="بار تدریس نمونه" className="vh-department-panel space-y-2"><h4 className="flex items-center gap-2 font-bold"><Users aria-hidden="true" size={18}/> بار تدریس هفتگی (دقیقه)</h4>
    {review.workloads.map(row=><div key={row.resourceId} className="rounded-xl border border-slate-200 p-3 text-xs leading-7 dark:border-slate-700"><strong>{teacher(row.resourceId)}</strong> · پیش‌نویس {fa(row.planned)} · تعهد قبلی {row.committed===null?'نامشخص':fa(row.committed)} · سقف نمونه {row.limit===null?'نامشخص':fa(row.limit)}</div>)}
   </section>

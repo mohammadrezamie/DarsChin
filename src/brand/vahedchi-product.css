@@ -876,3 +876,18 @@ html[data-design-system=vahedchi] .vh-student-desktop-nav{padding:.5rem;min-widt
 .vh-student-dock-sheet [data-student-destination][aria-current=page]{background:var(--vh-accent-soft);border-color:var(--vh-accent)}
 .vh-student-dock-sheet [data-student-destination]:focus-visible{outline:2px solid var(--vh-focus);outline-offset:1px}
 @media(forced-colors:active){.vh-student-desktop-grid .dc-workspace-tab[aria-current=page],.vh-student-dock-sheet [data-student-destination][aria-current=page]{border:2px solid Highlight}}
+
+/* Continuous department timetable: contained overflow, true minute positions. */
+.vh-department-week-scroll{max-width:100%;overflow:auto;max-height:720px;border:1px solid var(--vh-border);border-radius:10px;background:var(--vh-paper);overscroll-behavior:contain}
+.vh-department-week-grid{display:flex;width:max-content;min-width:100%;direction:rtl}
+.vh-department-time-axis{width:62px;flex:none;position:sticky;inset-inline-start:0;z-index:3;background:var(--vh-paper);border-inline-end:1px solid var(--vh-border)}
+.vh-department-week-day{flex:none;border-inline-end:1px solid var(--vh-border);background:var(--vh-paper)}
+.vh-department-day-title{height:44px;position:sticky;top:0;z-index:2;background:var(--vh-canvas);border-block-end:1px solid var(--vh-border);display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:750;color:var(--vh-ink)}
+.vh-department-time-track{position:relative}
+.vh-department-time-axis .vh-department-time-track>span{position:absolute;inset-inline-start:8px;font-size:.72rem;color:var(--vh-muted);transform:translateY(-50%)}
+.vh-department-hour-line{position:absolute;inset-inline:0;border-top:1px solid var(--vh-border)}
+.vh-department-week-block{position:absolute;padding:2px;box-sizing:border-box;overflow:hidden}
+.vh-department-week-block>div{height:100%;overflow:auto;background:var(--vh-accent-soft);color:var(--vh-ink);border:1px solid var(--vh-accent);border-radius:7px;padding:.3rem;display:flex;flex-direction:column;gap:.12rem;font-size:.72rem;line-height:1.55}
+.vh-department-week-block[data-resource-valid=false]>div{border:2px dashed var(--vh-muted);background:var(--vh-canvas)}
+.vh-department-week-block strong{font-size:.77rem;overflow-wrap:anywhere}
+.vh-department-week-block bdi{direction:ltr;text-align:start;font-variant-numeric:tabular-nums;color:var(--vh-accent)}
