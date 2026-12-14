@@ -3,6 +3,8 @@ import { AlertTriangle, ChevronDown, ChevronUp, Clock3 } from 'lucide-react';
 import type { PlacedClass } from './FluidWeekTimetable';
 import { TimetableClockRange } from './TimetableClockRange';
 import { CLASS_BLOCK_LABEL_HEIGHT, timetableBlock } from './timetable-block';
+import {vahedchiProduct} from '../brand/vahedchi-preview';
+import {weekCourseTone} from '../brand/weekly-overview-model';
 
 type DayAgenda = { day: string; entries: PlacedClass[] };
 
@@ -16,7 +18,8 @@ export const CompactMobileTimetable: React.FC<{
   hourHeight: number;
   onRemove?: (id: string) => void;
   removeDisabled?: boolean;
-}> = ({ days, canvasHeight, hourHeight, onRemove, removeDisabled = false }) => {
+  desktop?:boolean;
+}> = ({ days, canvasHeight, hourHeight, onRemove, removeDisabled = false,desktop=false }) => {
   const [chosenDay, setChosenDay] = useState<string | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
   const id = useId();
@@ -42,7 +45,7 @@ export const CompactMobileTimetable: React.FC<{
   };
 
   return (
-    <section className="space-y-2.5 md:hidden" aria-label="برنامهٔ فشردهٔ هفتگی">
+    <section className={"vh-day-agenda space-y-2.5"+(desktop?"":" md:hidden")} aria-label="برنامهٔ فشردهٔ هفتگی">
       <div className="flex min-w-0 items-center justify-between gap-2">
         <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">برنامهٔ روزانه</h3>
         <span className="text-xs text-slate-600 dark:text-slate-300">برای دیدن روز دیگر، آن را انتخاب کن</span>
@@ -89,7 +92,7 @@ export const CompactMobileTimetable: React.FC<{
         ) : (
           <ol className="divide-y divide-slate-100 dark:divide-slate-800">
             {selectedDay.entries.map(item => (
-              <li key={item.id} className="flex min-w-0 items-center gap-2.5 px-3 py-2.5">
+              <li key={item.id} data-course-tone={vahedchiProduct?weekCourseTone(item.title):undefined} data-class-conflict={vahedchiProduct?!!item.conflict:undefined} className="vh-day-row flex min-w-0 items-center gap-2.5 px-3 py-2.5">
                 <TimetableClockRange start={item.start} end={item.end} stacked
                   className="flex w-[4.25rem] shrink-0 flex-col items-center rounded-lg bg-slate-100 px-1 py-1.5 font-mono text-[11px] font-semibold leading-5 tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-200" />
                 <div className="min-w-0 flex-1">
@@ -138,7 +141,7 @@ export const CompactMobileTimetable: React.FC<{
                   {selectedDay.entries.map(item => {
                     const block = timetableBlock(item);
                     return (
-                      <div key={item.id} data-timetable-block={item.id} title={`${item.title} · ${item.start} تا ${item.end}`}
+                      <div key={item.id} data-timetable-block={item.id} data-course-tone={vahedchiProduct?weekCourseTone(item.title):undefined} data-class-conflict={vahedchiProduct?!!item.conflict:undefined} title={`${item.title} · ${item.start} تا ${item.end}`}
                         className={`absolute box-border overflow-hidden rounded-lg text-right text-[11px] ${block.className} ${item.conflict
                           ? 'border-rose-400 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-100'
                           : 'border-teal-300 bg-teal-100 text-teal-950 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100'}`}
@@ -148,7 +151,7 @@ export const CompactMobileTimetable: React.FC<{
                           right: `calc(${item.lane / item.lanes * 100}% + 2px)`,
                           width: `calc(${100 / item.lanes}% - 4px)`,
                         }}>
-                        <strong className="block truncate">{item.title}</strong>
+                        <strong className="block truncate">{vahedchiProduct&&item.conflict&&<><AlertTriangle size={12} className="inline-block" aria-hidden="true"/><span className="sr-only">دارای تداخل کلاسی: </span></>}{item.title}</strong>
                         <TimetableClockRange start={item.start} end={item.end} className={item.height > CLASS_BLOCK_LABEL_HEIGHT ? "block text-right font-mono text-[10px]" : "sr-only"} />
                       </div>
                     );

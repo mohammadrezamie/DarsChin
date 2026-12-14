@@ -145,6 +145,49 @@ try{
   await planner.locator('#tabPlannerTimetable').click();
   assert.equal(await planner.getAttribute('data-planner-view'),'timetable');
   record('weekly and exam navigation retains correct print/export scope and accessible controls');
+  // Independent synthetic week fixture; restore the original pilot state.
+  const priorWeek=await page.evaluate(()=>localStorage.getItem('darschin_browser_mock_pilot_v4'));
+  assert(priorWeek);
+  try{
+    await page.evaluate(prior=>{
+      const fixture=JSON.parse(prior),offerings=fixture.collections['/api/offerings'];
+      Object.assign(offerings.find(row=>row.id==='off-math2'),{dayOfWeek:'شنبه',startTime:'۰۹:۰۰',endTime:'۱۰:۰۰'});
+      Object.assign(offerings.find(row=>row.id==='off-physics'),{dayOfWeek:'شنبه',startTime:'09:30',endTime:'10:30'});
+      Object.assign(offerings.find(row=>row.id==='off-logic'),{dayOfWeek:'یکشنبه',startTime:'10:00',endTime:'11:00'});
+      Object.assign(offerings.find(row=>row.id==='off-english'),{dayOfWeek:'',startTime:'',endTime:''});
+      Object.assign(fixture.plan,{wishlistCourseIds:['math2','physics','english','logic'],journeyStep:6,selectedOfferingIds:['off-math2','off-physics','off-english','off-logic']});
+      localStorage.setItem('darschin_browser_mock_pilot_v4',JSON.stringify(fixture));
+    },priorWeek);
+    await page.goto(base+'?plannerPrint=1#/demo/student?tab=schedule',{waitUntil:'domcontentloaded'});
+    const overview=page.getByRole('region',{name:'نمای کلی هفته',exact:true});
+    await overview.waitFor();
+    assert.equal(await overview.getAttribute('data-visible-count'),'3');
+    assert.equal(await overview.getAttribute('data-outside-count'),'1');
+    assert.equal(await overview.getAttribute('data-occupied-minutes'),'150');
+    assert.equal(await overview.locator('[data-week-day="شنبه"]').getAttribute('data-day-minutes'),'90');
+    assert.equal(await overview.locator('[data-week-day="شنبه"]').getAttribute('data-conflict'),'true');
+    const beforeView=await page.evaluate(()=>JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')).plan);
+    if(!mobile){
+      await page.getByRole('button',{name:'نمای روزانه',exact:true}).click();
+      assert.equal(await page.getByRole('region',{name:'برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰',exact:true}).isVisible(),false);
+    }
+    const daily=page.getByRole('region',{name:'برنامهٔ فشردهٔ هفتگی',exact:true});
+    await daily.waitFor();
+    const dayTab=daily.getByRole('tab',{name:/شنبه/}).first();
+    await dayTab.focus();await page.keyboard.press('ArrowLeft');
+    assert.match(await daily.locator('[role=tab][aria-selected=true]').innerText(),/یکشنبه/);
+    await fit('daily timetable');
+    await page.screenshot({path:path.join(artifacts,'vahedchi-week-agenda.png'),fullPage:true,animations:'disabled'});
+    if(!mobile){
+      await page.getByRole('button',{name:'نمای هفتگی',exact:true}).click();
+      await page.getByRole('region',{name:'برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰',exact:true}).waitFor();
+      assert.equal(await daily.isVisible(),false);
+    }
+    await fit('week overview');
+    await page.screenshot({path:path.join(artifacts,'vahedchi-week-overview.png'),fullPage:true,animations:'disabled'});
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')).plan),beforeView);
+    record('Weekly overview uses union of real fixture intervals, reports off-grid classes; day/week navigation never writes plan');
+  }finally{await page.evaluate(prior=>localStorage.setItem('darschin_browser_mock_pilot_v4',prior),priorWeek);}
   await page.goto(base+'#/demo/student?tab=passed',{waitUntil:'domcontentloaded'});
   const records=page.locator('[data-student-records]');
   await records.locator('[data-record-course-id]').first().waitFor({state:'visible',timeout:30000});

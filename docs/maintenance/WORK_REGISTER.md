@@ -197,3 +197,6 @@ Integrate the two apply-ready, locally reviewed patches from [private roster foc
 
 
 - December 14: extend SSR/preview boundary, original skill provenance and browser acceptance for Semester Studio, preserving all prior academic and authorization tests. Draft VACHI renders on the student overview only, not compact task routes or management; footer has one safe-area-aware mobile-dock clearance. Actual cue, footer links, both themes, four widths and prior task checks retained. No completed fresh CI or visual approval claim.
+
+
+- December 14: after the initial Semester Studio rebuild head 34e941d completed all six gates, extended the internal weekly planner with actual visible-interval union, seven-day time bars and independent daily/weekly viewing on desktop. Reused the accessible day agenda and exact-minute ruler, preserved off-grid and print coverage, and added meaningful conflict text and scoped per-course tones. Four unit/SSR cases and browser fixture cover overlap, omitted times, keyboard navigation and unchanged plan. Graphify 13280a3 linked SchedulePlanner to shared conflict domain and exports; exact candidate source reviewed. Applied new data-presentation/art-direction/design-debt skills. No new dependency, permissions, academic rules or production changes. Full CI and rendered review pending.
