@@ -12,7 +12,7 @@ function fixture(){
   writeFileSync(join(dir,'app-icon.svg'),'<svg/>');
   writeFileSync(join(dir,'vahedchi-icon.svg'),'<svg/>');
   writeFileSync(join(dir,'manifest.webmanifest'),JSON.stringify({icons:[{src:'/app-icon.svg'}],shortcuts:[{name:'fixture'}]}));
-  writeFileSync(join(dir,'index.html'),'<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/app-icon.svg"><script src="/DarsChin/assets/index.js"></script>');
+  writeFileSync(join(dir,'index.html'),'<meta name="theme-color" content="#f5f7fa" data-dark="#171c24"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/app-icon.svg"><script src="/DarsChin/assets/index.js"></script>');
   return dir;
 }
 describe('main-only manual Pages preview delivery',()=>{
@@ -29,6 +29,10 @@ describe('main-only manual Pages preview delivery',()=>{
         finalizePagesPreview(dir,brand,'a'.repeat(40));
         const html=readFileSync(join(dir,'index.html'),'utf8');
         expect(html).toContain('/DarsChin/assets/');
+        expect(html).toContain(brand==='legacy'
+          ? 'name="theme-color" content="#f5f7fa" data-dark="#171c24"'
+          : 'name="theme-color" content="#f3f8fa" data-dark="#101b2c"');
+
         expect(existsSync(join(dir,'extension'))).toBe(false);
         expect(existsSync(join(dir,'darschyn-extension-v1.zip'))).toBe(false);
         expect(existsSync(join(dir,'manifest.webmanifest'))).toBe(brand==='legacy');

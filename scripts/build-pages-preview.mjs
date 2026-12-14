@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, readdirSync, rmSync, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { applyProductCanvasMetadata } from '../src/brand/theme-palette-values.mjs';
 
 export const pagesBase='/DarsChin/';
 export function pagesPreviewEnvironment(brand,env){
@@ -42,7 +43,7 @@ export function finalizePagesPreview(directory,brand,source){
     .replace('href="/app-icon.svg"','href="'+pagesBase+'app-icon.svg"');
   if(!html.includes(pagesBase+'assets/'))throw Error('Static preview path validation failed.');
   if(brand==='vahedchi'){
-    html=html.replace(/<link\b[^>]*rel="manifest"[^>]*>/g,'')
+    html=applyProductCanvasMetadata(html).replace(/<link\b[^>]*rel="manifest"[^>]*>/g,'')
       .replace(/href="(?:\/DarsChin\/|\/)app-icon\.svg"/g,'href="'+pagesBase+icon+'"');
     rmSync(at('manifest.webmanifest'),{force:true});
     if(!html.includes(pagesBase+icon)||/rel="manifest"/.test(html))throw Error('Brand preview metadata isolation failed.');
