@@ -1,5 +1,7 @@
 import type {Part,Vec3} from './pasho-model';
 import {isRedundantVachiGroomLayer,vachiGroomMesh} from './vachi-groom';
+import {buildVachiFacialArc} from './vachi-facial-arc';
+import type {VachiRenderPart} from './vachi-garment';
 const cross=(a:Vec3,b:Vec3):Vec3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const sub=(a:Vec3,b:Vec3):Vec3=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const unit=(v:Vec3):Vec3=>{const d=Math.hypot(...v)||1;return [v[0]/d,v[1]/d,v[2]/d];};
@@ -40,10 +42,16 @@ export function vachiFaceVertex(x:number,y:number,z:number):{p:Vec3;n:Vec3}{
 }
 /** Keep canonical attachment names/pose for compatibility, but draw one head
  * surface. Tufts, eyes, nose, lips and ear articulation remain independent. */
-export function withVachiFace<T extends Part>(parts:T[],portrait:boolean):T[]{
-  if(!portrait||!parts.some(p=>p.name==='head'))return parts;
+export function withVachiFace<T extends Part>(parts:T[],portrait:boolean):(T & VachiRenderPart)[]{
+  const head=parts.find(p=>p.name==='head');
+  if(!portrait||!head)return parts;
+  const byName=new Map(parts.map(p=>[p.name,p]));
   return parts.filter(p=>!['cheek1','cheek-1','muzzle'].includes(p.name)&&!isRedundantVachiGroomLayer(p.name))
     .map(p=>{
+      if(/^(brow|eye-lid)-?1$/.test(p.name)){
+        const eye=p.name.startsWith('eye-lid')?byName.get(p.name.replace('eye-lid','eye-white')):undefined;
+        return {...p,center:head.center,scale:[1,1,1] as Vec3,roll:head.roll,pitch:head.pitch,geometry:buildVachiFacialArc(head,p,eye,vachiFaceFrontDepth)};
+      }
       const mesh=p.name==='head'?'portrait-face':vachiGroomMesh(p.name);
       return mesh?{...p,mesh}:p;
     });

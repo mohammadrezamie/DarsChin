@@ -192,16 +192,16 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze,
     const eyeOpen=activity==='signature'&&s===1&&(!product||productCue==='welcome')?Math.min(blink,vachiSignatureWink(t,reduced)):blink;
     if(portrait){
       const optical=vachiPortraitEyeFrame(s,eyeOpen,[gx,gy]),{open,roll,iris,lid,glint}=optical;
-      const browY=.829+secondary.brow*.15+(s===-1?.015:0)+(productCue==='review'?.018:0);
+      const browY=.844+secondary.brow*.10+(s===-1?.010:0)+(productCue==='review'?.009:0);
       const browDepth=portraitFaceDepth(s*.24,browY);
-      add('eye-white'+s,[s*VACHI_PORTRAIT_EYE.x,VACHI_PORTRAIT_EYE.y,eyeSocket-.018],[VACHI_PORTRAIT_EYE.halfWidth,VACHI_PORTRAIT_EYE.halfHeight*open,.060],ivory,roll,'almond-eye');
-      add('eye-iris'+s,[iris[0],iris[1],eyeSocket+.027],[.096,VACHI_PORTRAIT_EYE.irisHalfHeight*open,.036],[.55,.29,.09],roll);
-      add('eye'+s,[iris[0],iris[1],eyeSocket+.044],[.050,.088*open,.025],ink,roll);
-      add('brow'+s,[s*.24,browY,browDepth+.001],[.146,.035,.029],[.23,.12,.075],s*(.22+secondary.brow),'expression-arc');
-      add('eye-glint'+s,[glint[0],glint[1],eyeSocket+.064],[.019,.022*open,.007],ivory,roll);
+      add('eye-white'+s,[s*VACHI_PORTRAIT_EYE.x,VACHI_PORTRAIT_EYE.y,eyeSocket-.018],[VACHI_PORTRAIT_EYE.halfWidth,VACHI_PORTRAIT_EYE.halfHeight*open,.054],ivory,roll,'almond-eye');
+      add('eye-iris'+s,[iris[0],iris[1],eyeSocket+.022],[.096,VACHI_PORTRAIT_EYE.irisHalfHeight*open,.028],[.55,.29,.09],roll);
+      add('eye'+s,[iris[0],iris[1],eyeSocket+.037],[.050,.088*open,.019],ink,roll);
+      add('brow'+s,[s*.24,browY,browDepth+.001],[.135,.018,.016],[.23,.12,.075],s*(.08+secondary.brow*.5),'expression-arc');
+      add('eye-glint'+s,[glint[0],glint[1],eyeSocket+.051],[.019,.022*open,.005],ivory,roll);
       // The upper lid follows the same tilted aperture throughout blinking.
       // Keep its depth behind the forward iris and pupil.
-      add('eye-lid'+s,[lid[0],lid[1],eyeSocket+.008+.017*(1-open)],[.174,.025,.018],ink,roll,'expression-arc');
+      add('eye-lid'+s,[lid[0],lid[1],eyeSocket+.005+.013*(1-open)],[.174,.012,.012],ink,roll,'expression-arc');
     }else{
       add('eye-white'+s,[s*.226,.665,.461],[.137,.172*eyeOpen,.083],ivory);
       add('eye-iris'+s,[s*.226+gx*.022,.665+gy*.018*eyeOpen,.531],[.087,.119*eyeOpen,.038],[.48,.24,.085]);

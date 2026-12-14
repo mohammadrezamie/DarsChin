@@ -55,7 +55,7 @@ describe('VACHI continuous facial sculpture',()=>{
         const original=garments.find(p=>p.name===name)!;
         expect(draw.find(p=>p.name===name)).toEqual({...original,mesh});
       }
-      expect(draw.filter(p=>p.geometry)).toHaveLength(4);
+      expect(draw.filter(p=>p.geometry)).toHaveLength(8);
       const ordinary=pashoPose('welcome',time);expect(withVachiFace(ordinary,false)).toBe(ordinary);
     }
   });
@@ -103,8 +103,9 @@ describe('VACHI continuous facial sculpture',()=>{
         expect(iris.center[2]-iris.scale[2]).toBeLessThan(forward(sclera)-.02);
         expect(pupil.center[2]-pupil.scale[2]).toBeLessThan(forward(iris)-.01);
         expect(forward(pupil)).toBeGreaterThan(forward(iris));
-        expect(forward(pupil)-faceDepth(sclera)).toBeLessThan(.065);
+        expect(forward(pupil)-faceDepth(sclera)).toBeLessThan(.052);
         expect(Math.abs(brow.center[2]-faceDepth(brow))).toBeLessThan(.022);
+        expect(brow.scale[1]).toBeLessThan(.018);
       }
     }
   });

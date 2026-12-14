@@ -4,7 +4,7 @@ import {rotateModelPoint} from './vachi-spatial';
 /** One local optical frame for both sides, all cues and both renderers.
  * Positive outer-corner elevation is intentional; the eye remains a volume
  * seated in the continuous muzzle/head surface, not a floating sticker. */
-export const VACHI_PORTRAIT_EYE={x:.226,y:.665,halfWidth:.190,halfHeight:.147,tilt:.24,irisHalfHeight:.119} as const;
+export const VACHI_PORTRAIT_EYE={x:.226,y:.665,halfWidth:.190,halfHeight:.147,tilt:.15,irisHalfHeight:.119} as const;
 export function vachiPortraitEyeFrame(side:number,openness:number,gaze:readonly [number,number]){
  const open=Number.isFinite(openness)?Math.max(.13,Math.min(1,openness)):1;
  const roll=Math.sign(side)*VACHI_PORTRAIT_EYE.tilt;

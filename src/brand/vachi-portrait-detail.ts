@@ -17,7 +17,7 @@ export function withVachiPortraitDetail(parts:Part[]):Part[]{
     const iris=byName.get('eye-iris'+s);
     if(iris){
       const open=iris.scale[1]/VACHI_PORTRAIT_EYE.irisHalfHeight;
-      attach(iris.name,'eye-secondary-glint'+s,[.028,-.035*open,.040],[.011,.012*open,.005],light,'sphere');
+      attach(iris.name,'eye-secondary-glint'+s,[.028,-.035*open,.031],[.011,.012*open,.004],light,'sphere');
     }
     attach('shoe'+s,'shoe-welt'+s,[0,-.055,0],[.202,.018,.273],light,'sneaker-sole');
     attach('shoe'+s,'shoe-heel-tab'+s,[0,.105,-.18],[.062,.056,.031],amber);

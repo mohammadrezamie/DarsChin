@@ -1,5 +1,6 @@
 import {withVachiFur} from './vachi-fur';
 import {withVachiFace} from './vachi-face';
+import {vachiFacialArcIndices} from './vachi-facial-arc';
 import {withVachiGarments,vachiGarmentIndices} from './vachi-garment';
 import {vachiCoatGLSL,vachiCoatMode} from './vachi-coat';
 import {indexVachiMesh} from './vachi-indexed-mesh';
@@ -114,6 +115,8 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     const garmentBuffer=gl.createBuffer();if(!garmentBuffer)throw Error('garment buffer');buffers.push(garmentBuffer);
     const garmentElements=gl.createBuffer();if(!garmentElements)throw Error('garment elements');buffers.push(garmentElements);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,garmentElements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,vachiGarmentIndices('full'),gl.STATIC_DRAW);
+    const facialElements=gl.createBuffer();if(!facialElements)throw Error('facial arc elements');buffers.push(facialElements);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,facialElements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,vachiFacialArcIndices(),gl.STATIC_DRAW);
     const materialTextures={} as Record<VachiTextureKind,WebGLTexture>;
     gl.activeTexture(gl.TEXTURE0);
     for(const kind of vachiTextureKinds){
@@ -148,7 +151,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
         if(part.geometry){
           active=undefined;
           gl!.bindBuffer(gl!.ARRAY_BUFFER,garmentBuffer);gl!.bufferData(gl!.ARRAY_BUFFER,part.geometry.vertices,gl!.DYNAMIC_DRAW);
-          gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER,garmentElements);
+          gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER,part.geometry.indices===vachiFacialArcIndices()?facialElements:garmentElements);
           gl!.enableVertexAttribArray(pos);gl!.vertexAttribPointer(pos,3,gl!.FLOAT,false,24,0);
           gl!.enableVertexAttribArray(normal);gl!.vertexAttribPointer(normal,3,gl!.FLOAT,false,24,12);
         }else if(active!==part.mesh){
