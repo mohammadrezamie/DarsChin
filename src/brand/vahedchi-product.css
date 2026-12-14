@@ -632,3 +632,5 @@ html.dark .vh-rebuild{--vh-stage:#30234f;--vh-stage-ink:#fff7e9;--vh-stage-accen
 @media(prefers-reduced-motion:reduce){.vh-rebuild .vh-hero .vh-primary:hover{transform:none}.vh-rebuild :is(a,button){transition:none}}
 @media(forced-colors:active){.vh-stage-grid,.vh-auth-aside::before{display:none}.vh-rebuild .vh-hero-art,.vh-rebuild .vh-editorial-grid article,.vh-rebuild .vh-studio,.vh-product-footer{border:1px solid CanvasText}.vh-rebuild .vh-nav a[aria-current=location]{border-bottom:2px solid Highlight}}
 @media print{.vh-student-companion,.vh-product-footer{display:none!important}}
+
+@media(max-width:767px){.vh-product-footer[data-mobile-dock=true] .vh-product-footer-inner{padding-block-end:calc(6.5rem + env(safe-area-inset-bottom,0px))}}

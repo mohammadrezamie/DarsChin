@@ -29,7 +29,7 @@ describe('VAHEDCHI coherent landing and theme system',()=>{
   it('retains the task journey and public/research boundary in the redesigned composition',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
     expect(html.match(/<h1/g)).toHaveLength(1);expect(html.match(/<header/g)).toHaveLength(1);
-    for(const id of ['product','education'])expect(html).toContain('id="'+id+'"');
+    for(const id of ['try-plan','product','education'])expect(html).toContain('id="'+id+'"');
     expect(html).not.toContain('<footer');expect(html).toContain('راهنما و پشتیبانی');expect(html).toContain('vh-step-number');expect(html.match(/<details/g)).toHaveLength(4);expect(html).toContain('vh-sample-editor');
     expect(html).toContain('داده نمونه');expect(html).not.toContain('data-vachi-product-portrait');
     expect(html).not.toContain('pasho-studio-controls');
@@ -81,4 +81,14 @@ it('does not expose education task links to an unauthorized or unresolved identi
  expect(landingEntry(false,scoped,false).educationTask('demand')).toBe('/admin?tab=demand');
  expect(landingEntry(false,scoped,false).educationTask('curricula')).toBeNull();
  expect(landingEntry(false,scoped,false).education).toBe('/admin?tab=demand');
+});
+
+
+it('uses an independent semester-studio composition, ordered product proof and one real planner',()=>{
+ const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
+ expect(html).toContain('data-visual-rebuild="semester-studio"');expect(html).toContain('data-brand-navigation="editorial"');
+ expect(html.indexOf('id="vh-intro"')).toBeLessThan(html.indexOf('id="try-plan"'));
+ expect(html.indexOf('id="try-plan"')).toBeLessThan(html.indexOf('id="product"'));
+ expect(html.match(/data-planner-presentation=/g)).toHaveLength(1);
+ expect(html).toContain('vh-editorial-grid');expect(html).toContain('vh-term-board');
 });

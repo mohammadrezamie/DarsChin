@@ -194,3 +194,6 @@ Integrate the two apply-ready, locally reviewed patches from [private roster foc
 
 
 - December 14: first replacement Semester Studio composition: warm paper/violet day and plum night tokens; new hero layout with the existing coded VACHI visible in explicit synthetic draft, separate interactive timetable with live cue, editorial capabilities, revised header and single global footer, shared auth and workspace surfaces and bounded student guide. Operational build excludes draft actor; no permission/data/academic change. Exact palette pairs measured; new browser and SSR regressions required. This is an initial replacement candidate, not rebrand completion; prior rejected tested preview retained. No production promotion.
+
+
+- December 14: extend SSR/preview boundary, original skill provenance and browser acceptance for Semester Studio, preserving all prior academic and authorization tests. Draft VACHI renders on the student overview only, not compact task routes or management; footer has one safe-area-aware mobile-dock clearance. Actual cue, footer links, both themes, four widths and prior task checks retained. No completed fresh CI or visual approval claim.

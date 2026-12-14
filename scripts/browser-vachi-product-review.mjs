@@ -97,6 +97,7 @@ try{
       await page.waitForFunction(()=>document.querySelector('[data-vachi-product-portrait]')?.getAttribute('data-vachi-cue')==='review');
       assert.equal(await figure.locator('button').count(),0);
       await page.emulateMedia({reducedMotion:'reduce'});
+      await figure.scrollIntoViewIfNeeded();
       await canvas.screenshot({path:path.join(artifacts,'vachi-product-review-desktop-conflict-actor.png'),animations:'disabled'});
       await editor.getByRole('button',{name:'بازگردانی نمونه',exact:true}).click();
       await page.waitForFunction(()=>document.querySelector('[data-vachi-product-portrait]')?.getAttribute('data-vachi-cue')==='thinking');

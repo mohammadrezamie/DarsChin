@@ -1,8 +1,9 @@
 import React from 'react';
+import {MemoryRouter} from 'react-router-dom';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { COMPANY_NAME_FA, COMPANY_WEBSITE, SiteFooter } from '../src/components/SiteFooter';
+import { COMPANY_NAME_FA, COMPANY_WEBSITE, SiteFooter,ProductFooter } from '../src/components/SiteFooter';
 
 describe('canonical company footer', () => {
   it('clearly names the owner, links the canonical corporate site and works in RTL', () => {
@@ -60,4 +61,13 @@ describe('Persian alignment and footer integration contract', () => {
     const demo = readFileSync(new URL('../src/pages/DemoWorkspace.tsx', import.meta.url), 'utf8');
     expect(demo).toContain('محدودیت محیط آزمایشی');
   });
+});
+
+
+it('retains one branded footer with real help and account routes, owner attribution and mobile-dock spacing',()=>{
+ const html=renderToStaticMarkup(<MemoryRouter><ProductFooter withMobileDock/></MemoryRouter>);
+ expect(html.match(/<footer/g)).toHaveLength(1);expect(html).toContain('data-product-footer="editorial"');
+ expect(html).toContain('data-mobile-dock="true"');expect(html).toContain('vahedchi-icon.svg');
+ for(const route of ['/','/help','/login',COMPANY_WEBSITE])expect(html).toContain('href="'+route+'"');
+ expect(html).toContain(COMPANY_NAME_FA);expect(html).not.toContain('href="/admin');expect(html).not.toContain('pasho-orbit');
 });

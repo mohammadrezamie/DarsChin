@@ -18,8 +18,9 @@ function fixture(){
 describe('main-only manual Pages preview delivery',()=>{
   it('only enables explicit static identity flags and rejects unknown modes',()=>{
     const env={VITE_OTHER:'not-public',VITE_STATIC_PREVIEW:'false',VITE_VAHEDCHI_LANDING_PREVIEW:'true',VITE_TERMPA_COMPANION_PREVIEW:'true',VITE_VAHEDCHI_RESEARCH_LAB:'true',VITE_VAHEDCHI_CHARACTER_REVIEW:'true'};
-    expect(pagesPreviewEnvironment('legacy',env)).toEqual({NODE_ENV:'production',VITE_STATIC_PREVIEW:'true',VITE_VAHEDCHI_LANDING_PREVIEW:'false',VITE_PASHO_COMPANION_PREVIEW:'false',VITE_VAHEDCHI_RESEARCH_LAB:'false',VITE_VAHEDCHI_CHARACTER_REVIEW:'false'});
+    expect(pagesPreviewEnvironment('legacy',env)).toEqual({NODE_ENV:'production',VITE_STATIC_PREVIEW:'true',VITE_VAHEDCHI_LANDING_PREVIEW:'false',VITE_PASHO_COMPANION_PREVIEW:'false',VITE_VAHEDCHI_RESEARCH_LAB:'false',VITE_VAHEDCHI_CHARACTER_REVIEW:'false',VITE_VAHEDCHI_PRODUCT_DRAFT:'false'});
     expect(pagesPreviewEnvironment('vahedchi',env).VITE_VAHEDCHI_LANDING_PREVIEW).toBe('true');
+    expect(pagesPreviewEnvironment('vahedchi',env).VITE_VAHEDCHI_PRODUCT_DRAFT).toBe('true');
     expect(()=>pagesPreviewEnvironment('other',env)).toThrow();
   });
   it('produces distinct legacy and brand metadata and removes extension copies',()=>{

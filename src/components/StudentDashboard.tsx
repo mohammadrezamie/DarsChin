@@ -1016,7 +1016,7 @@ export const StudentDashboard: React.FC = () => {
 
   return (
     <div dir="rtl" className={"dc-student-workspace darschin-page space-y-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:space-y-6 md:pb-0"+(vahedchiProduct?" vh-student-workspace":"")}>
-      {vahedchiProduct?<VahedchiProductStudentHeader name={user.name} demo={isBrowserDemo} ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} limits={academicLimits??null} compact={compactProductHeader} onProfile={()=>setProfileModalOpen(true)} onImport={()=>setImportModalOpen(true)}/>:<>
+      {vahedchiProduct?<VahedchiProductStudentHeader name={user.name} demo={isBrowserDemo} ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} limits={academicLimits??null} compact={compactProductHeader} showCompanion={activeTab==='offerings'} onProfile={()=>setProfileModalOpen(true)} onImport={()=>setImportModalOpen(true)}/>:<>
       {/* Compact app home header: the desktop hero remains a separate layout. */}
       <section className="darschin-mobile-home dc-workspace-hero relative min-w-0 overflow-hidden rounded-2xl border px-3.5 py-3.5 md:hidden print:hidden" aria-label="ابزارهای سریع دانشجو">
         <div className="mb-3 flex min-w-0 items-center justify-between gap-3">

@@ -19,7 +19,13 @@ const required = [
   "darschin-security-review",
   "darschin-quality-gate",
   "font-loading-and-performance",
-  "international-typography"
+  "international-typography",
+  "vahedchi-art-direction",
+  "vahedchi-character-craft",
+  "vahedchi-data-presentation",
+  "vahedchi-performance-review",
+  "vahedchi-discovery-quality",
+  "vahedchi-design-debt"
 ];
 
 describe('mandatory agent learning library', () => {
@@ -84,4 +90,14 @@ describe('mandatory agent learning library', () => {
     expect(workflow).not.toContain('actions/checkout');
     expect(workflow).toContain('GH_TOKEN');
   });
+});
+
+
+it('records exact source and distinct scope for each complementary adaptation',()=>{
+ const audit=read('docs/design/CROSS_PROJECT_SKILL_AUDIT_20261214.md');
+ for(const name of required.slice(-6)){
+  const skill=read('.agents/skills/'+name+'/SKILL.md');expect(skill).toContain('## Provenance');expect(skill).toMatch(/github\.com\/mohammadrezamie\/[^/]+\/blob\/[0-9a-f]{40}\//);
+ }
+ for(const name of ['tnacompany','mano-studio','cleanmind-ai-lab','takin-qa','takin-ui','takin-toolkit','takin-docs-tools'])expect(audit).toContain(name);
+ expect(audit).toContain('No other repository was modified');
 });

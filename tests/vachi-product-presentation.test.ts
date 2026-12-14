@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {isVahedchiCharacterReview} from '../src/brand/vahedchi-preview';
+import {isVahedchiCharacterReview,isVahedchiDraftActor} from '../src/brand/vahedchi-preview';
 import {VACHI_PRESENTATION_SECONDS,vachiPresentationCanRun,vachiPresentationTime} from '../src/brand/vachi-presentation';
 import {readFileSync} from 'node:fs';
 describe('VACHI private product composition and finite greeting',()=>{
@@ -19,8 +19,15 @@ describe('VACHI private product composition and finite greeting',()=>{
   it('separates rendering the portrait from research-only controls and local pointer input',()=>{
     const ui=readFileSync('src/brand/Pasho3D.tsx','utf8'),landing=readFileSync('src/pages/VahedchiProductLanding.tsx','utf8'),portrait=readFileSync('src/brand/VachiProductPortrait.tsx','utf8');
     for(const token of ['const stage=interactive||presentation','ready&&!presentation','ready&&interactive&&!presentation','if(presentation)return','vachiPresentationCanRun(phase(),presentation)'])expect(ui).toContain(token);
-    expect(landing).toContain('React.lazy');expect(landing).toContain('vahedchiCharacterReview&&');
+    expect(landing).toContain('React.lazy');expect(landing).toContain('publicDemoEnabled&&(vahedchiDraftActor||vahedchiCharacterReview)');
     expect(portrait).toContain('Pasho3D presentation');expect(portrait).not.toContain('interactive');
     expect(portrait).not.toContain('<button');
   });
+});
+
+
+it('keeps the developing actor confined to explicitly synthetic product drafts',()=>{
+ for(const a of ['true','false',undefined])for(const b of ['true','false',undefined])for(const c of ['true','false',undefined])for(const d of ['true','false',undefined])expect(isVahedchiDraftActor(a,b,c,d)).toBe(a==='true'&&b==='true'&&c!=='true'&&d==='true');
+ expect(readFileSync('scripts/build-operational-phase-one.mjs','utf8')).toContain("VITE_VAHEDCHI_PRODUCT_DRAFT:'false'");
+ expect(readFileSync('scripts/build-vercel-brand-preview.mjs','utf8')).toContain("VITE_VAHEDCHI_PRODUCT_DRAFT:'true'");
 });
