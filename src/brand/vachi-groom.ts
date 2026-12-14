@@ -15,13 +15,13 @@ export function vachiGroomPoint(kind:VachiGroomKind,x:number,y:number,z:number):
     return [x*(.79-.45*y)+.055*t*t,y,z*(.85-.24*y)-recess-.09*t*t];
   }
   if(kind==='groom-lock'){
-    const taper=.84-.43*y,depth=.81-.26*y;
-    const wave=1+.046*Math.cos(8*x+3*y)*Math.max(0,z)*Math.max(0,1-y*y);
-    return [x*taper+.39*t*t-.07*t,y,z*depth*wave-.29*t*t];
+    const taper=.82-.52*y,depth=.76-.30*y;
+    const wave=1+.065*Math.cos(12*x+4*y)*Math.max(0,z)*Math.max(0,1-y*y);
+    return [x*taper+.49*t*t*t-.09*t,y,z*depth*wave-.34*t*t];
   }
-  const taper=.79-.53*y;
-  const groove=1+.038*Math.cos(10*x+4*y)*Math.max(0,1-y*y);
-  return [x*taper+.14*t*t,y,z*(.65-.22*y)*groove-.12*t*t];
+  const taper=.76-.55*y;
+  const groove=1+.050*Math.cos(13*x+5*y)*Math.max(0,1-y*y);
+  return [x*taper+.18*t*t*t,y,z*(.64-.24*y)*groove-.15*t*t];
 }
 /** Inverse-transpose cofactor normal, computed only while constructing meshes. */
 export function vachiGroomVertex(kind:VachiGroomKind,x:number,y:number,z:number):{p:Vec3;n:Vec3}{

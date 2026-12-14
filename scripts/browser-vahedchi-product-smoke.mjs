@@ -129,7 +129,9 @@ try{
   assert.equal(await publicSkip.count(),1);
   await page.setViewportSize({width:320,height:780});
   await hamburger.focus();await page.keyboard.press('Enter');await menu.waitFor();
-  await page.setViewportSize({width:768,height:780});await menu.waitFor({state:'hidden'});
+  await page.setViewportSize({width:768,height:780});
+  await page.locator('.vh-header .vh-nav').waitFor({state:'visible'});
+  await menu.waitFor({state:'hidden'});
   await page.waitForFunction(()=>document.activeElement?.classList.contains('vh-brand'));
   assert.equal(await page.locator('.vh-brand').getAttribute('aria-current'),'page');
   await page.setViewportSize(initialViewport);

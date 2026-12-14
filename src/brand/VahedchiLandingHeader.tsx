@@ -14,10 +14,23 @@ export function VahedchiLandingHeader({account='/login',accountLabel='ورود'}
  useEffect(()=>{drawer.current?.close();},[pathname]);
  useEffect(()=>{
   const media=window.matchMedia('(min-width:768px)');
-  const onChange=()=>{if(media.matches&&drawer.current?.open){drawer.current.close();const nav=desktopNav.current;(nav?.querySelector<HTMLAnchorElement>('a[aria-current=page]')??brandLink.current)?.focus();}};
+  // Native media events may be coalesced by mobile WebKit during viewport
+  // changes. Observe the actual desktop navigation as well as the media query.
+  const nav=desktopNav.current;
+  const onChange=()=>{
+   const dialog=drawer.current;
+   if(!dialog?.open||!nav)return;
+   if(!media.matches&&getComputedStyle(nav).display==='none')return;
+   dialog.close();
+   (nav.querySelector<HTMLAnchorElement>('a[aria-current=page]')??brandLink.current)?.focus();
+  };
   media.addEventListener('change',onChange);
-  return()=>media.removeEventListener('change',onChange);
- },[]);
+  window.addEventListener('resize',onChange);
+  const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(onChange);
+  if(nav)observer?.observe(nav);
+  onChange();
+  return()=>{media.removeEventListener('change',onChange);window.removeEventListener('resize',onChange);observer?.disconnect();};
+ },[open]);
  return <><header className="vh-header" data-brand-navigation="editorial">
   <div className="vh-header-inner">
    <div className="vh-brand-group"><button type="button" className="vh-menu-trigger vh-mobile-menu-trigger" aria-label="باز کردن منوی سایت" aria-expanded={open} aria-haspopup="dialog" aria-controls="vh-public-menu" onClick={show}><Menu size={24} aria-hidden="true"/></button><Link ref={brandLink} to="/" className="vh-brand" aria-label="صفحه اصلی واحدچی" aria-current={pathname==='/'?'page':undefined}><VahedchiMark/><strong translate="no">واحدچی</strong></Link></div>

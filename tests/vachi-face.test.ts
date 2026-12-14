@@ -4,6 +4,7 @@ import {vachiCoatColor,vachiCoatMode,vachiFaceCreamWeight,VACHI_CREAM} from '../
 import {buildMesh,pashoHeroPose,pashoModelSheetPose,pashoPose,pashoProductPose,type Vec3} from '../src/brand/pasho-model';
 import {withVachiGarments} from '../src/brand/vachi-garment';
 import {readFileSync} from 'node:fs';
+import {VACHI_PORTRAIT_EYE,vachiPortraitEyeFrame} from '../src/brand/vachi-eye-frame';
 describe('VACHI continuous facial sculpture',()=>{
   it('creates a rounded integrated muzzle and preserves the rear skull and outward normals',()=>{
     for(let i=0;i<=24;i++)for(let j=0;j<=32;j++){
@@ -114,4 +115,29 @@ describe('VACHI continuous facial sculpture',()=>{
       expect(source).toContain('vachiCoatMode');
     }
   });
+});
+
+describe('VACHI tilted optical frame',()=>{
+ it('mirrors the open aperture and maintains gaze and lid registration while closing',()=>{
+  for(const openness of [.13,.35,.7,1])for(const side of [-1,1]){
+   const f=vachiPortraitEyeFrame(side,openness,[.6,-.4]);
+   expect(f.roll*side).toBeCloseTo(VACHI_PORTRAIT_EYE.tilt);
+   expect(Math.hypot(f.lid[0]-side*VACHI_PORTRAIT_EYE.x,f.lid[1]-VACHI_PORTRAIT_EYE.y)).toBeCloseTo(.122*openness);
+   expect(Math.hypot(f.iris[0]-side*VACHI_PORTRAIT_EYE.x,f.iris[1]-VACHI_PORTRAIT_EYE.y)).toBeLessThan(.024*openness);
+   expect(f.glint.every(Number.isFinite)).toBe(true);
+  }
+  expect(vachiPortraitEyeFrame(1,NaN,[NaN,NaN]).open).toBe(1);
+ });
+ it('keeps lid, white, pupil and iris at the same local angle in every actual pose',()=>{
+  for(const mood of ['welcome','idle','guide','thinking','review','celebrate'] as const)for(const t of [0,.5,1.1,4,5.15]){
+   const pose=pashoProductPose(mood,t,false,[.6,-.4]);
+   for(const side of [-1,1]){
+    const get=(name:string)=>pose.find(p=>p.name===name+side)!;
+    for(const name of ['eye-iris','eye','eye-lid','eye-glint'])expect(get(name).roll).toBeCloseTo(get('eye-white').roll,8);
+    expect(get('eye-lid').center[2]+get('eye-lid').scale[2]).toBeLessThan(get('eye').center[2]+get('eye').scale[2]);
+    expect(get('eye-white').scale[0]).toBeGreaterThan(get('eye-white').scale[1]);
+   }
+  }
+  expect(pashoPose('welcome',0,true).find(p=>p.name==='eye-white1')?.mesh).toBe('sphere');
+ });
 });

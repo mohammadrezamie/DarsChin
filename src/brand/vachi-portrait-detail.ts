@@ -1,5 +1,6 @@
 import type {Part,Vec3,MeshKind} from './pasho-model';
 import {rotateModelPoint} from './vachi-spatial';
+import {VACHI_PORTRAIT_EYE} from './vachi-eye-frame';
 
 /** Original portrait-only details in the solved parent frame. */
 export const VACHI_PORTRAIT_DETAIL_LIMIT=32;
@@ -15,7 +16,7 @@ export function withVachiPortraitDetail(parts:Part[]):Part[]{
   for(const s of [-1,1]){
     const iris=byName.get('eye-iris'+s);
     if(iris){
-      const open=iris.scale[1]/.119;
+      const open=iris.scale[1]/VACHI_PORTRAIT_EYE.irisHalfHeight;
       attach(iris.name,'eye-secondary-glint'+s,[.028,-.035*open,.040],[.011,.012*open,.005],light,'sphere');
     }
     attach('shoe'+s,'shoe-welt'+s,[0,-.055,0],[.202,.018,.273],light,'sneaker');

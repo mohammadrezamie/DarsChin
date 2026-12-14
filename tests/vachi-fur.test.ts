@@ -60,3 +60,11 @@ describe('VACHI surface-attached geometric groom',()=>{
     }
   });
 });
+
+it('lifts the outer tail sweep while preserving both endpoints and the center profile',()=>{
+ const tipSide=vachiTailVertex(-.5,0,Math.sqrt(.75)),rootSide=vachiTailVertex(.5,0,Math.sqrt(.75));
+ expect(tipSide.p[1]-rootSide.p[1]).toBeGreaterThan(.18);
+ expect(Math.hypot(...tipSide.n)).toBeCloseTo(1,8);
+ expect(vachiTailVertex(1,0,0).p).toEqual([1,0,0]);
+ expect(vachiTailVertex(-1,0,0).p).toEqual([-1,0,0]);
+});

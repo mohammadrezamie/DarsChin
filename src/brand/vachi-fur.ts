@@ -13,8 +13,10 @@ const fract=(x:number)=>x-Math.floor(x);
 /** Undercoat and the static groom share this swept surface. Endpoints remain fixed. */
 export function vachiTailVertex(x:number,y:number,z:number):Vertex{
   const fy=.94+.15*x+.18*(1-x*x),fz=.94+.12*x+.12*(1-x*x);
-  const bend=.22*(1-x*x)+.13*(1-x*x)*(1-x);
-  const dy=.15-.36*x,dz=.12-.24*x,db=-.44*x+.13*(3*x*x-2*x-1);
+  // Extra sweep toward the pale tip, with zero displacement at root and tip.
+  const lift=-.19*x*(1-x*x)*(1-x*x);
+  const bend=.22*(1-x*x)+.13*(1-x*x)*(1-x)+lift;
+  const dy=.15-.36*x,dz=.12-.24*x,db=-.44*x+.13*(3*x*x-2*x-1)-.19*(1-x*x)*(1-5*x*x);
   return {p:[x,y*fy+bend,z*fz],n:unit([x-y*(y*dy+db)/fy-z*z*dz/fz,y/fy,z/fz])};
 }
 export const VACHI_FUR_SAMPLE_LIMIT={full:{'tail-fur':320,'face-fur':640},low:{'tail-fur':112,'face-fur':224}} as const;
@@ -27,7 +29,7 @@ export function vachiFurAnchors(kind:VachiFurKind,quality:Quality):VachiFurAncho
     const tail=kind==='tail-fur';
     if(tail?Math.abs(x)>.94:(Math.abs(x)<.40||y>-.13||y<-.74||z<.12))continue;
     const vertex=tail?vachiTailVertex(x,y,z):vachiFaceVertex(x,y,z);
-    const desired:Vec3=tail?[-1,.32,0]:[Math.sign(x),-.28,.06];
+    const desired:Vec3=tail?[-1,.32+.24*Math.max(0,-x),-.08*z]:[Math.sign(x),-.18-.16*Math.abs(x),.06];
     const projected=add(desired,mul(vertex.n,-dot(desired,vertex.n)));
     if(Math.hypot(...projected)<.08)continue;
     const jitter=fract(Math.sin((i+1)*127.1)*43758.5453);

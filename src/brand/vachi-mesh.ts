@@ -27,8 +27,8 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'|'tail-fur'|'face-fur'>
   // Eye silhouette pinches gently at the outer corners. The pupil remains
   // a separate optical surface; this is a closed mesh, not a flat decal.
   if(kind==='almond-eye'){
-    const fy=1-.32*x*x;
-    return {p:[x,y*fy,z],n:unit([x+.64*x*y*y/fy,y/fy,z])};
+    const fy=1-.55*x*x;
+    return {p:[x,y*fy,z],n:unit([x+1.10*x*y*y/fy,y/fy,z])};
   }
   // Broad fabric cross section with a subtle two-lobe drape along the limb.
   // Endpoints and rig joints remain identical to the existing sphere.
