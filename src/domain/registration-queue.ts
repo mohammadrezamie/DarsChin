@@ -33,6 +33,8 @@ export interface RegistrationQueue {
   steps: RegistrationStep[];
   hasCycle: boolean;
   hasUnresolvedRules: boolean;
+  /** Selected IDs with no unique matching report row; no guessed course identity. */
+  unresolvedOfferingIds: string[];
 }
 
 /** Describes the existing quick-copy gate without changing eligibility or progress. */
@@ -119,7 +121,10 @@ export function buildRegistrationQueue(input: {
   profile: Pick<StudentAcademicProfile, 'majorId' | 'entryYearId' | 'selectedTrackId'>;
 }): RegistrationQueue {
   const { evaluations, selectedOfferingIds, preferredCourseIds, rules, passedCourses, profile } = input;
-  const selected=selectedGroupsByCourse(selectedOfferingIds,evaluations);
+  const frequency=new Map<string,number>();
+  for(const row of evaluations)frequency.set(row.offeringId,(frequency.get(row.offeringId)??0)+1);
+  const unresolvedOfferingIds=[...new Set(selectedOfferingIds)].filter(id=>frequency.get(id)!==1);
+  const selected=selectedGroupsByCourse(selectedOfferingIds,evaluations.filter(row=>frequency.get(row.offeringId)===1));
   const ranks = new Map(preferredCourseIds.map((id, i) => [id, i]));
   const requested = [...selected.keys()].sort((a,b) =>
     (ranks.get(a) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(b) ?? Number.MAX_SAFE_INTEGER));
@@ -132,7 +137,7 @@ export function buildRegistrationQueue(input: {
     (!rule.majorId || rule.majorId === profile.majorId) &&
     (!rule.entryYearId || rule.entryYearId === profile.entryYearId) &&
     (!rule.trackId || rule.trackId === profile.selectedTrackId));
-  const unresolved = { value: false };
+  const unresolved = { value: unresolvedOfferingIds.length>0 };
   for (const rule of applicable) {
     if (!selectedSet.has(rule.targetCourseId)) continue;
     const target = rule.targetCourseId;
@@ -189,7 +194,11 @@ export function buildRegistrationQueue(input: {
     const o=groups[0],ambiguous=groups.length>1;
     const explicit = typeof o.rawCourseCode === 'string' ? o.rawCourseCode.trim() : '';
     const catalog = typeof o.courseCode === 'string' ? o.courseCode.trim() : '';
-    const code = explicit || (catalog && catalog !== '---' ? catalog : '');
+    const validCode=(value:string)=>Boolean(value)&&!/^[-–—؟?]+$/.test(value)&&value!=='نامشخص';
+    const code = validCode(explicit)?explicit:validCode(catalog)?catalog:'';
+    const fromOffering=validCode(explicit);
+    const group=typeof o.groupCode==='string'?o.groupCode.trim():'';
+    const validGroup=validCode(group);
     const problems = [...(warnings.get(id) || [])];
     const unresolvedPrimaryDependency=[...(dependencies.get(id)||[])].some(dep=>ambiguousCourses.has(dep));
     if(unresolvedPrimaryDependency){unresolved.value=true;problems.push('گروه اول یکی از همنیازهای این درس مشخص نشده است.');}
@@ -204,10 +213,14 @@ export function buildRegistrationQueue(input: {
       unresolved.value = true;
       problems.push(`این گروه در گزارش فعلی قابل اخذ نیست: ${o.primaryReason || 'نیازمند بررسی شرایط آموزشی است.'}`);
     }
-    if (!ambiguous && !explicit) problems.push('کد از کاتالوگ/تطبیق درس آمده و برای ثبت در سامانهٔ معیار تأیید نشده؛ قبل از جست‌وجو کد ارائه را کنترل کن.');
+    if (!ambiguous && !fromOffering) problems.push('کد از کاتالوگ/تطبیق درس آمده و برای ثبت در سامانهٔ معیار تأیید نشده؛ قبل از جست‌وجو کد ارائه را کنترل کن.');
     if (!ambiguous && !code) {
       unresolved.value = true;
       problems.push('کد این درس نامشخص است؛ ابتدا کد رسمی ارائه را تأیید کن.');
+    }
+    if(!ambiguous&&!validGroup){
+      unresolved.value=true;
+      problems.push('شمارهٔ گروه ارائه نامشخص است؛ ابتدا شمارهٔ واقعی گروه را بررسی کن.');
     }
     // A synthetic demo code is visible as a sample only; it cannot be a
     // quick-registration action in the real Me’yar portal.
@@ -218,8 +231,8 @@ export function buildRegistrationQueue(input: {
     const requestedRank = requested.indexOf(id) + 1;
     return {
       courseId: id, courseName: o.courseName,
-      copyCode: ambiguous ? null : code || null, codeFromOffering: !ambiguous && Boolean(explicit),
-      groupCode: ambiguous ? '' : o.groupCode, offeringId: ambiguous ? '' : o.offeringId, requestedRank,
+      copyCode: ambiguous ? null : code || null, codeFromOffering: !ambiguous && fromOffering,
+      groupCode: ambiguous || !validGroup ? '' : group, offeringId: ambiguous ? '' : o.offeringId, requestedRank,
       ...(ambiguous ? { ambiguousPrimary: true as const } : {}),
       effectiveRank: index + 1, advancedForCorequisite: index + 1 !== requestedRank,
       dependencyNames: [...(dependencies.get(id) || [])].map(dep => names.get(dep) || dep),
@@ -230,5 +243,5 @@ export function buildRegistrationQueue(input: {
         !text.startsWith('کد از کاتالوگ/تطبیق')),
     };
   });
-  return { steps, hasCycle, hasUnresolvedRules: unresolved.value };
+  return { steps, hasCycle, hasUnresolvedRules: unresolved.value, unresolvedOfferingIds };
 }

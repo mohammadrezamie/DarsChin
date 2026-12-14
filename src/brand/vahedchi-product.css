@@ -941,3 +941,16 @@ html[data-design-system=vahedchi] .vh-student-desktop-nav{padding:.5rem;min-widt
 .vh-chart-progress :is(span){font-size:.75rem;line-height:1.6;color:var(--vh-muted)}
 .vh-chart-progress-bar{display:flex;align-items:center;gap:.5rem}
 .vh-chart-progress progress{width:100%;height:.55rem;accent-color:var(--vh-accent)}
+
+/* Manual queue: state is textual; filter does not alter saved priority. */
+.vh-registration-queue .vh-queue-next{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;padding:.85rem;border:1px solid var(--vh-accent);background:var(--vh-accent-soft);border-radius:var(--vh-radius);color:var(--vh-ink)}
+.vh-queue-next>div{display:grid;gap:.2rem;min-width:0}
+.vh-queue-next span,.vh-queue-next p,.vh-queue-row-status{font-size:.75rem;line-height:1.75;color:var(--vh-muted)}
+.vh-queue-next strong{overflow-wrap:anywhere;font-size:1rem}
+.vh-queue-next p{grid-column:1/-1}
+.vh-queue-filters{display:flex;flex-wrap:wrap;gap:.4rem}
+.vh-queue-filters button{border-color:var(--vh-border);background:var(--vh-paper);color:var(--vh-ink)}
+.vh-queue-filters button[aria-pressed=true]{border-color:var(--vh-accent);background:var(--vh-accent-soft);color:var(--vh-ink)}
+.vh-queue-filters button:focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
+html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-list>li{background:var(--vh-paper);border-color:var(--vh-border)}
+html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-list>li[data-registration-state=marked]{background:var(--vh-accent-soft);border-color:var(--vh-accent)}

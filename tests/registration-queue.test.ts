@@ -231,3 +231,17 @@ it('never guesses a primary code or group for two distinct saved offerings, rega
   }
   expect(buildRegistrationQueue({...data,selectedOfferingIds:[a.offeringId,a.offeringId]}).steps[0].ready).toBe(true);
 });
+
+it('quarantines repeated report identities without guessing a code or blocking unrelated courses',()=>{
+ const a={...math,rawCourseCode:'510042'},b={...physics,rawCourseCode:'510043'};
+ const result=buildRegistrationQueue({...input([]),evaluations:[a,{...a,courseId:'other',groupCode:'99'},b],selectedOfferingIds:[a.offeringId,b.offeringId,'missing']});
+ expect(result.unresolvedOfferingIds).toEqual([a.offeringId,'missing']);expect(result.steps.map(s=>s.courseId)).toEqual(['physics']);expect(result.steps[0].ready).toBe(true);expect(result.hasUnresolvedRules).toBe(true);
+});
+it('does not make incomplete or placeholder group codes ready',()=>{
+ for(const groupCode of ['','  ','---','؟','نامشخص']){
+ const result=buildRegistrationQueue({...input([]),evaluations:[{...math,rawCourseCode:'510042',groupCode}],selectedOfferingIds:[math.offeringId]});
+ expect(result.steps[0]).toMatchObject({ready:false,groupCode:'',copyCode:'510042'});expect(result.steps[0].warnings.join(' ')).toContain('شمارهٔ گروه');
+ }
+ const fallback=buildRegistrationQueue({...input([]),evaluations:[{...math,rawCourseCode:'---',courseCode:'510042'}],selectedOfferingIds:[math.offeringId]});
+ expect(fallback.steps[0]).toMatchObject({ready:true,codeFromOffering:false,copyCode:'510042'});
+});

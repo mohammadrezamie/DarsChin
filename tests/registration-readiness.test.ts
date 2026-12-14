@@ -23,3 +23,14 @@ it('never treats an ambiguous primary, missing course or unrelated mark as a dep
  const rows=[row('a',{ambiguousPrimary:true}),row('b',{dependencyCourseIds:['a']}),row('c')];
  expect(registrationReadiness(rows,['a','b','missing'],new Set(['a','c']),true)).toMatchObject({chosen:3,queued:2,manualMarks:0,missing:['missing'],actionable:0,waitingForDependency:1,needsReview:1,next:undefined});
 });
+
+it('classifies checklist display without changing manual marks or sequence',async()=>{
+ const {registrationRowState}=await import('../src/domain/registration-readiness');
+ const base=row('a',{groupCode:'01'});
+ expect(registrationRowState(base,new Set(),false)).toBe('checking');
+ expect(registrationRowState(base,new Set(),true)).toBe('ready');
+ expect(registrationRowState({...base,dependencyCourseIds:['b']},new Set(),true)).toBe('waiting');
+ expect(registrationRowState({...base,groupCode:''},new Set(),true)).toBe('review');
+ expect(registrationRowState(base,new Set(['a']),true)).toBe('marked');
+ expect(registrationRowState({...base,ambiguousPrimary:true},new Set(['a']),true)).toBe('review');
+});
