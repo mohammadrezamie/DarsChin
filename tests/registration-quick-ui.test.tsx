@@ -149,9 +149,11 @@ describe('compact manual Me’yar registration queue', () => {
     expect(component).toContain('ambiguousCount:queue.steps.filter(step=>step.ambiguousPrimary).length');
     expect(component).toContain('onResolvePrimary(step.courseId,event.detail===0)');
     expect(component).toContain('data-ambiguous-primary');
-    expect(component).toContain('const done=!step.ambiguousPrimary&&activeDoneTokens.includes(registrationProgressToken(step));');
+    expect(component).toContain('const markable=canMarkRegistrationGroup(step);');
+    expect(component).toContain('const done=markable&&activeDoneTokens.includes(registrationProgressToken(step));');
+    expect(component).toContain('if(!progressReady||planBusy||analysisRefreshing||!canMarkRegistrationGroup(step))return;');
     expect(component).toContain('const locked=step.dependencyCourseIds.some(id=>!completedCourses.has(id));');
-    expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy||analysisRefreshing||step.ambiguousPrimary}');
+    expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy||analysisRefreshing||!markable}');
     expect(component).toContain('!Array.isArray(history.data.passedCourses)');
     expect(component).toContain('parseStoredRegistrationTokens(window.sessionStorage.getItem(progressKey))');
     expect(component).toContain('if(!rulesReady||!progressReady||planBusy)return;');

@@ -5,7 +5,7 @@ import { apiRequest } from '../utils/api';
 import { buildRegistrationQueue, registrationQueueCopyState } from '../domain/registration-queue';
 import { activeRegistrationOfferingIds, canPrioritizeOffering } from '../domain/student-flow-stage';
 import type { RegistrationStep } from '../domain/registration-queue';
-import { completedRegistrationCourseIds, parseStoredRegistrationTokens, reconcileRegistrationTokens, registrationProgressToken } from '../domain/registration-progress';
+import { canMarkRegistrationGroup, completedRegistrationCourseIds, parseStoredRegistrationTokens, reconcileRegistrationTokens, registrationProgressToken } from '../domain/registration-progress';
 import { copyTextWithFallback } from '../utils/clipboard';
 import { registrationReadiness, registrationRowState, type RegistrationRowState } from '../domain/registration-readiness';
 import {studentCatalogContextKey} from '../domain/student-course-discovery';
@@ -187,7 +187,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
     if(isCurrent())setCopyState(ok?`کد «${courseName}» کپی شد.`:`کپی خودکار ممکن نیست؛ کد ${value} را انتخاب و دستی کپی کن.`);
   };
   const toggleDone=(step:RegistrationStep)=>{
-    if(!progressReady||planBusy||analysisRefreshing||step.ambiguousPrimary)return;
+    if(!progressReady||planBusy||analysisRefreshing||!canMarkRegistrationGroup(step))return;
     const token=registrationProgressToken(step);
     setDoneTokens(prev=>prev.includes(token)?prev.filter(x=>x!==token):[...prev,token]);
   };
@@ -277,7 +277,8 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
     </p>}
     <ol id="registration-queue-list" tabIndex={-1} className="space-y-1.5" aria-label="ترتیب ثبت دروس">
       {visibleSteps.map((step,index)=>{
-        const done=!step.ambiguousPrimary&&activeDoneTokens.includes(registrationProgressToken(step));
+        const markable=canMarkRegistrationGroup(step);
+        const done=markable&&activeDoneTokens.includes(registrationProgressToken(step));
         const offering=evaluations.find(o=>o.offeringId===step.offeringId);
         const locked=step.dependencyCourseIds.some(id=>!completedCourses.has(id));
         const time=[offering?.dayOfWeek,offering?.startTime&&offering?.endTime?`${offering.startTime}–${offering.endTime}`:''].filter(Boolean).join(' · ');
@@ -302,8 +303,8 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
               className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-full dc-primary-action px-2 text-xs font-bold disabled:opacity-45">
               <ClipboardCopy className="h-4 w-4"/><span className="hidden sm:inline">کپی</span>
             </button>
-            <button type="button" onClick={()=>toggleDone(step)} disabled={!progressReady||(!done&&locked)||planBusy||analysisRefreshing||step.ambiguousPrimary} aria-pressed={done}
-              aria-label={done?`لغو علامت ثبت ${step.courseName} گروه ${step.groupCode}`:`علامت ثبت ${step.courseName} گروه ${step.groupCode}`}
+            <button type="button" onClick={()=>toggleDone(step)} disabled={!progressReady||(!done&&locked)||planBusy||analysisRefreshing||!markable} aria-pressed={done}
+              aria-label={!markable?`علامت ثبت ${step.courseName} در دسترس نیست؛ گروه مشخص نیست`:done?`لغو علامت ثبت ${step.courseName} گروه ${step.groupCode}`:`علامت ثبت ${step.courseName} گروه ${step.groupCode}`}
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-40 ${done?'border-emerald-500 bg-emerald-100 text-emerald-800 dark:bg-emerald-900':'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>
               {done?<CheckCheck className="h-4 w-4"/>:<Check className="h-4 w-4"/>}
             </button>
