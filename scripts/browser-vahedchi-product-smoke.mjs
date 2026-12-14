@@ -338,6 +338,13 @@ try{
   const recs=page.locator('[data-student-recommendations]');
   await recs.locator('[data-recommendation-row]').first().waitFor({state:'visible',timeout:30000});
   const recCount=await recs.locator('[data-recommendation-row]').count();assert(recCount>0);
+  assert.equal(await recs.locator('[data-recommendation-course]').count(),recCount);
+  const courseIds=await recs.locator('[data-recommendation-course]').evaluateAll(els=>els.map(el=>el.getAttribute('data-recommendation-course')));
+  assert.equal(new Set(courseIds).size,recCount);
+  const firstComparison=recs.locator('[data-recommendation-groups]').first();
+  await firstComparison.locator('summary').click();
+  assert.equal(await firstComparison.getAttribute('open'),'');
+  await firstComparison.locator('summary').click();
   await recs.getByRole('combobox',{name:'وضعیت در برنامه',exact:true}).selectOption('selected');
   assert.equal(await recs.locator('[data-recommendation-row][data-selected=false]').count(),0);
   await recs.getByRole('combobox',{name:'وضعیت در برنامه',exact:true}).selectOption('unselected');

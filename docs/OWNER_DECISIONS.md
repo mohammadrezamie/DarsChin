@@ -91,3 +91,7 @@ Owner rejects crowded or inconsistent generated sheets; use white or contrasting
 ## December 15 — read-only scheduler review
 
 Owner requests useful University Course Scheduler ideas in the VAHEDCHI department-manager development plan, in addition to the independent new-intake pattern planner. [Cross-repository plan](DEPARTMENT_SCHEDULER_CROSS_REPO_PLAN.md) records the source evidence, proposed extensions and unchanged ownership/overlap boundaries. Source repository is read-only for this task; no source mutation or production authorization.
+
+## December 15 — cross-project scope separation
+
+Owner requests continuation starting with capabilities not being developed in University Course Scheduler. Prioritize VAHEDCHI-specific student course selection, curriculum/eligibility, verified academic records, individual plan/queue, demand collection and intake-pattern work where distinct. Pause expansion of overlapping department instructor allocation, fixed-slot optimization, quality balancing and department timetable export unless explicitly requested or required for an agreed integration. Existing implementation and tests retained, not deleted. Source repository remains read-only. This is sequencing guidance, not a feature cancellation, production or merge authorization.

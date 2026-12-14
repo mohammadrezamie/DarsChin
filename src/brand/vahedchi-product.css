@@ -891,3 +891,27 @@ html[data-design-system=vahedchi] .vh-student-desktop-nav{padding:.5rem;min-widt
 .vh-department-week-block[data-resource-valid=false]>div{border:2px dashed var(--vh-muted);background:var(--vh-canvas)}
 .vh-department-week-block strong{font-size:.77rem;overflow-wrap:anywhere}
 .vh-department-week-block bdi{direction:ltr;text-align:start;font-variant-numeric:tabular-nums;color:var(--vh-accent)}
+
+/* Course-first recommendations: score belongs to the course, not its first instructor. */
+.vh-course-rec-intro{display:grid;gap:1rem}
+.vh-course-rec-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.vh-course-rec-metrics>div{background:var(--vh-canvas);border:1px solid var(--vh-border);border-radius:10px;padding:.7rem;display:grid;gap:.2rem;min-width:0}
+.vh-course-rec-metrics strong{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.vh-course-rec-metrics span,.vh-course-rec-meta{font-size:.76rem;color:var(--vh-muted)}
+.vh-course-rec-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem}
+.vh-course-rec-score{display:grid;gap:.1rem;text-align:center;flex:none;padding:.45rem .65rem;background:var(--vh-canvas);border:1px solid var(--vh-border);border-radius:9px}
+.vh-course-rec-score strong{font-size:1.35rem;font-variant-numeric:tabular-nums;color:var(--vh-accent)}
+.vh-course-rec-score span{font-size:.72rem;color:var(--vh-muted)}
+.vh-course-rec-meta{display:flex;flex-wrap:wrap;gap:.45rem .8rem}
+.vh-course-rec-meta span{display:inline-flex;align-items:center;gap:.25rem}
+.vh-course-rec-details{border-top:1px solid var(--vh-border);padding-block:.25rem}
+.vh-course-rec-details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;font-weight:700;font-size:.85rem}
+.vh-course-rec-details>summary::-webkit-details-marker{display:none}
+.vh-course-rec-details[open]>summary svg{transform:rotate(180deg)}
+.vh-course-rec-group-list{display:grid;gap:.5rem}
+.vh-course-rec-group{display:flex;align-items:center;justify-content:space-between;gap:.7rem;border:1px solid var(--vh-border);border-radius:10px;background:var(--vh-paper);padding:.75rem;min-width:0}
+.vh-course-rec-group button{flex:none;max-width:100%}
+.vh-course-rec-group button:disabled{opacity:.55;cursor:not-allowed}
+.vh-course-rec-group button[aria-pressed=true]:not(:disabled){background:var(--vh-canvas);border:1px solid var(--vh-border);color:var(--vh-ink)}
+.vh-course-rec-details :is(summary,button):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
+@media(max-width:639px){.vh-course-rec-group{align-items:stretch;flex-direction:column}.vh-course-rec-group button{justify-content:center}.vh-course-rec-metrics>div{padding:.45rem}}

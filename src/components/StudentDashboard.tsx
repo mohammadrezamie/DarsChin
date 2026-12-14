@@ -878,6 +878,7 @@ export const StudentDashboard: React.FC = () => {
   }
 
   const handleToggleScheduleOffering = (offeringId: string) => {
+    if (planWritesBlocked || planMutationRef.current) return;
     if (selectedOfferingIds.includes(offeringId)) {
       confirmToggleScheduleOffering(offeringId);
       return;
@@ -1249,6 +1250,8 @@ export const StudentDashboard: React.FC = () => {
 
             {activeTab === 'recommendations' && (
               <RecommendationsPanel
+                courseFirst={vahedchiProduct} locked={planWritesBlocked} analysisRefreshing={refreshingPlanAnalysis}
+                onOpenSchedule={() => navigateWorkspace('schedule')}
                 recommendations={recommendations}
                 evaluations={evaluations}
                 selectedOfferingIds={selectedOfferingIds}
