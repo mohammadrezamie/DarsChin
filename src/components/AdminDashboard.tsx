@@ -1,6 +1,7 @@
 import { vahedchiLandingPreview, vahedchiProduct } from '../brand/vahedchi-preview';
 import { brandCopy } from '../brand/brand-identity';
 import { VahedchiAdminCockpit } from '../brand/VahedchiWorkspaceCockpit';
+import {VahedchiAdminOverview} from './VahedchiAdminOverview';
 import {workspaceTone} from '../domain/workspace-tone';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Core Admin & Educational Management Dashboard
@@ -469,7 +470,8 @@ export const AdminDashboard: React.FC = () => {
       {/* Main Tab Content Area */}
       <div className="pt-1">
         {/* 1. OVERVIEW TAB */}
-        {activeTab === 'overview' && (
+        {activeTab === 'overview' && vahedchiProduct&&<VahedchiAdminOverview allowed={allowedNavigation} stats={stats} loading={loadingStats} failed={!!statsError} demo={isBrowserDemo} onSelect={selectTab}/>}
+        {activeTab === 'overview' && !vahedchiProduct && (
           <div className="space-y-6 animate-in fade-in duration-200">
             {/* KPI Cards Grid */}
             <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
