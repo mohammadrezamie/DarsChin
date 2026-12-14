@@ -27,11 +27,11 @@ export function VahedchiPublicPage(){
   <main id="vh-main" ref={main} tabIndex={-1}>
    {pathname==='/features'?<>
     <div className="vh-clean-title"><h1>امکانات واحدچی</h1><p>از بررسی چارت تا آماده‌سازی انتخاب واحد؛ ابزارهای موردنیاز دانشجو در یک مسیر.</p></div>
-    <section className="vh-clean-tools" aria-label="ابزارهای دانشجو">{studentTools.map(({icon:Icon,title,desc,tab})=><article key={tab}><Icon size={28} aria-hidden="true"/><div><h2>{title}</h2><p>{desc}</p></div><Link to={entry.student(tab)} aria-label={'ورود به '+title}><ArrowLeft size={20} aria-hidden="true"/></Link></article>)}</section>
+    <section className="vh-clean-tools" aria-label="ابزارهای دانشجو">{studentTools.map(({icon:Icon,title,desc,tab})=><article key={tab}><Link className="vh-public-tool-link" to={entry.student(tab)} aria-label={'ورود به '+title}><span className="vh-public-tool-icon"><Icon size={26} aria-hidden="true"/></span><div><h2>{title}</h2><p>{desc}</p></div><span className="vh-public-tool-arrow"><ArrowLeft size={20} aria-hidden="true"/></span></Link></article>)}</section>
     <Link className="vh-primary" to={entry.start}>{entry.label}<ArrowLeft size={19} aria-hidden="true"/></Link>
    </>:pathname==='/for-universities'?<>
     <div className="vh-clean-title"><h1>واحدچی برای دانشگاه‌ها</h1><p>ابزارهای مدیران گروه و تیم آموزش برای برنامه‌ریزی ترم، متناسب با سطح دسترسی.</p></div>
-    <section className="vh-clean-tools" aria-label="ابزارهای آموزش">{educationTools.map(({icon:Icon,title,desc,tab})=>{const target=entry.educationTask(tab);return <article key={tab}><Icon size={28} aria-hidden="true"/><div><h2>{title}</h2><p>{desc}</p></div>{target&&<Link to={target} aria-label={'ورود به '+title}><ArrowLeft size={20} aria-hidden="true"/></Link>}</article>})}</section>
+    <section className="vh-clean-tools" aria-label="ابزارهای آموزش">{educationTools.map(({icon:Icon,title,desc,tab})=>{const target=entry.educationTask(tab);return <article key={tab}>{target?<Link className="vh-public-tool-link" to={target} aria-label={'ورود به '+title}><span className="vh-public-tool-icon"><Icon size={26} aria-hidden="true"/></span><div><h2>{title}</h2><p>{desc}</p></div><span className="vh-public-tool-arrow"><ArrowLeft size={20} aria-hidden="true"/></span></Link>:<div className="vh-public-tool-static"><span className="vh-public-tool-icon"><Icon size={26} aria-hidden="true"/></span><div><h2>{title}</h2><p>{desc}</p></div></div>}</article>})}</section>
     <Link className="vh-primary" to={entry.education}>ورود به محیط آموزش <ArrowLeft size={19} aria-hidden="true"/></Link>
    </>:<>
     <div className="vh-clean-title"><h1>درباره واحدچی</h1><p>از یک مسئلهٔ دانشجویی تا ساخت یک راهکار کاربردی.</p></div>

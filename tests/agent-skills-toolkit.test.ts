@@ -101,3 +101,36 @@ it('records exact source and distinct scope for each complementary adaptation',(
  for(const name of ['tnacompany','mano-studio','cleanmind-ai-lab','takin-qa','takin-ui','takin-toolkit','takin-docs-tools'])expect(audit).toContain(name);
  expect(audit).toContain('No other repository was modified');
 });
+
+
+it('keeps the complete installed entrypoint catalog and read-only declaration gate in sync',()=>{
+ const catalog=JSON.parse(read('.agents/skill-catalog.json')) as {version:string;skills:{name:string;path:string}[]};
+ const actual=readdirSync(skillRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()&&existsSync(resolve(skillRoot,entry.name,'SKILL.md'))).map(entry=>entry.name).sort();
+ expect(catalog.skills.map(s=>s.name).sort()).toEqual(actual);
+ expect(new Set(catalog.skills.map(s=>s.name)).size).toBe(actual.length);
+ const workflow=read('.github/workflows/agent-study-evidence.yml');
+ expect(workflow).toContain('Skill catalog version: '+catalog.version);
+ expect(workflow).toContain('Studied every installed skill entrypoint');
+ for(const skill of catalog.skills){
+  expect(skill.path).toBe('.agents/skills/'+skill.name+'/SKILL.md');
+  expect(read(skill.path)).toMatch(/^name: [a-z0-9-]+$/m);
+  expect(workflow).toContain('"'+skill.name+'"');
+ }
+ expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain(catalog.version);
+});
+it('disables automatic Vercel Git deployments during development',()=>{
+ expect(JSON.parse(read('vercel.json')).git.deploymentEnabled).toBe(false);
+ expect(read('AGENTS.md')).toContain('OWN-VAHEDCHI-VERCEL-STABLE-ONLY-20261214');
+});
+
+
+it('binds study declaration to the actual PR head and runs offline preflight',()=>{
+ const workflow=read('.github/workflows/agent-study-evidence.yml');
+ expect(workflow).toContain('github.event.pull_request.head.sha');
+ expect(workflow).toContain('Skill study head:');
+ expect(workflow).toContain('os.environ["PR_HEAD"]');
+ const scripts=JSON.parse(read('package.json')).scripts;
+ expect(scripts['skills:study']).toContain('--study');
+ expect(scripts['skills:check']).toContain('--check');
+ expect(read('scripts/verify.cjs')).toContain("['run', 'skills:check']");
+});

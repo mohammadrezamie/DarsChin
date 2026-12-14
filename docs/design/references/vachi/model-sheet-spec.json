@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "status": "awaiting-owner-authorized-reference-art",
+  "authority": "owner-supplied-hero-reference",
+  "poseSheet": "supplemental-generated-pose-study-not-model-sheet",
+  "generationAuthorization": "explicit-owner-request-only",
+  "projection": "orthographic",
+  "body": {
+    "pose": "neutral A-pose",
+    "yawDegrees": [
+      0,
+      45,
+      90,
+      135,
+      180,
+      225,
+      270,
+      315
+    ],
+    "pitchDegrees": 0,
+    "rollDegrees": 0,
+    "alignment": [
+      "crown",
+      "eyes",
+      "shoulders",
+      "elbows",
+      "hips",
+      "knees",
+      "ground"
+    ],
+    "fixedScale": true,
+    "showEntireTail": true,
+    "showEntireEars": true
+  },
+  "face": {
+    "expression": "neutral",
+    "yawDegrees": [
+      0,
+      45,
+      90,
+      180,
+      270,
+      315
+    ],
+    "pitchDegrees": 0,
+    "rollDegrees": 0,
+    "fixedScale": true,
+    "alignment": [
+      "ear tips",
+      "brows",
+      "eyes",
+      "nose",
+      "mouth",
+      "chin"
+    ]
+  },
+  "details": [
+    "head and ear anatomy",
+    "muzzle and eyes",
+    "hands and fingers",
+    "hoodie and seams",
+    "headphones",
+    "backpack and straps",
+    "cargo pants and pockets",
+    "sneakers and soles",
+    "tail root and fur silhouette"
+  ],
+  "expressions": [
+    "neutral",
+    "welcome",
+    "guide",
+    "thinking",
+    "review",
+    "celebrate"
+  ],
+  "evidence": {
+    "useActualSharedModel": true,
+    "publicControls": false,
+    "ownerVisualApprovalRequired": true,
+    "fullResolutionReferencesRequired": true,
+    "viewConsistencyRequired": true,
+    "unseenDetails": "design proposal until approved"
+  },
+  "assets": {
+    "ownerOriginal": {
+      "path": "vachi-owner-reference.webp",
+      "sha256": "7dc33dc3a4e95f1b503cd8e02689576786df3bf4badc7eaea341bf450c738472",
+      "bytes": 129924,
+      "width": 1122,
+      "height": 1402,
+      "committed": false
+    },
+    "ownerPreview": {
+      "path": "vachi-owner-reference-preview.webp",
+      "gitBlob": "f787e9638e948a2504378c8a621d45bc810b02f5",
+      "committed": true
+    },
+    "generatedPoseOriginal": {
+      "path": "vachi-pose-sheet.png",
+      "sha256": "79dd092316252ff9087ee3484831f93754266734cb4291fd61a86bf4725e31c6",
+      "bytes": 2191312,
+      "width": 1448,
+      "height": 1086,
+      "committed": false
+    },
+    "generatedPosePreview": {
+      "path": "vachi-pose-sheet-preview.webp",
+      "sha256": "45138fdd333041f8a2f237ef0c8a62e21e4f19dc54d9ba903107bc9d1789e5a0",
+      "gitBlob": "dfad16e2d64d2030ff1aed5c85fe81fb7c117679",
+      "bytes": 6880,
+      "width": 320,
+      "height": 240,
+      "committed": true
+    }
+  }
+}

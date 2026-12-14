@@ -5,9 +5,13 @@ import {VahedchiLandingHeader} from '../brand/VahedchiLandingHeader';
 import { vahedchiProduct, vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BookOpenText, HelpCircle, Search, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, BookOpenText, HelpCircle, Search, ShieldCheck, ChevronDown, X } from 'lucide-react';
 import { studentSectionHelp } from '../help/student-sections';
 import { usePashoHelp } from '../brand/PashoPreviewFrame';
+import {useAuth} from '../context/AuthContext';
+import {landingEntry} from '../brand/landing-entry';
+import {scrollPreviewSection} from '../brand/preview-section-navigation';
+import {normalizeHelpSearch, matchesHelpSearch} from '../help/help-search';
 
 const questions = [
   { q: brandCopy('درس‌چین خودش برای من انتخاب واحد می‌کند؟'), a: brandCopy('خیر. درس‌چین ابزار برنامه‌ریزی، تداخل‌سنجی و آماده‌سازی صف ثبت است؛ ثبت نهایی باید در سامانهٔ رسمی دانشگاه انجام شود.') },
@@ -29,16 +33,31 @@ const categories = [
 export const StudentGuide: React.FC = () => {
   const [query, setQuery] = useState('');
   const pashoHelp = usePashoHelp();
-  const normalized = query.trim().toLocaleLowerCase('fa-IR');
+  const {user,isLoading}=useAuth();
+  const entry=landingEntry(publicDemoEnabled,user,isLoading);
+  const normalized = normalizeHelpSearch(query);
   const filteredCategories = useMemo(() => categories.filter(([id, label]) => {
     const item = studentSectionHelp[id];
-    return !normalized || (label + item.title + item.purpose + item.steps.join(' ')).toLocaleLowerCase('fa-IR').includes(normalized);
+    return matchesHelpSearch(normalized,[label,item.title,item.purpose,...item.steps,'note' in item?item.note:'']);
   }), [normalized]);
-  const filteredQuestions = useMemo(() => questions.filter(item =>
-    !normalized || (item.q + item.a).toLocaleLowerCase('fa-IR').includes(normalized)), [normalized]);
+  const availableQuestions=questions.filter((_,index)=>publicDemoEnabled||index!==1&&index!==6);
+  const filteredQuestions = useMemo(() => availableQuestions.filter(item =>matchesHelpSearch(normalized,[item.q,item.a])), [normalized,publicDemoEnabled]);
+
+  if(vahedchiProduct)return <div dir="rtl" lang="fa" className="vh-home vh-rebuild vh-clean-public vh-guide" data-public-product-page="/help">
+    <a href="#vh-main" className="vh-skip-link" onClick={scrollPreviewSection}>رفتن به محتوای اصلی</a>
+    <VahedchiLandingHeader account={entry.account} accountLabel={entry.accountLabel}/>
+    <main id="vh-main" tabIndex={-1}>
+      <div className="vh-clean-title vh-guide-title"><h1>راهنمای واحدچی</h1><p>پاسخ سؤال‌ها و مراحل کار با ابزارهای انتخاب واحد.</p></div>
+      <div className="vh-guide-search"><label htmlFor="darschin-guide-search">دنبال چه چیزی هستی؟</label><div className="vh-guide-field"><Search size={22} aria-hidden="true"/><input id="darschin-guide-search" type="search" value={query} onChange={event=>setQuery(event.currentTarget.value)} placeholder="مثلاً پیش‌نیاز، تداخل یا کد درس"/>{query&&<button type="button" aria-label="پاک کردن جست‌وجو" onClick={()=>{setQuery('');document.getElementById('darschin-guide-search')?.focus();}}><X size={20} aria-hidden="true"/></button>}</div>{normalized&&<p role="status" className="vh-guide-count">{(filteredCategories.length+filteredQuestions.length).toLocaleString('fa-IR')} نتیجه</p>}</div>
+      {filteredCategories.length>0&&<section aria-labelledby="help-sections-title" className="vh-guide-group"><h2 id="help-sections-title">راهنمای ابزارها</h2><div className="vh-guide-list">{filteredCategories.map(([id])=>{const item=studentSectionHelp[id];return <details key={id} onToggle={event=>{if(event.currentTarget.open)pashoHelp(id);}}><summary><span><strong>{item.title}</strong><small>{item.purpose}</small></span><ChevronDown size={20} aria-hidden="true"/></summary><div className="vh-guide-answer"><ol>{item.steps.map(step=><li key={step}>{step}</li>)}</ol>{'note' in item&&<p className="vh-guide-note">{brandCopy(item.note)}</p>}<Link className="vh-guide-task" to={entry.student(id)}>رفتن به این بخش <ArrowLeft size={17} aria-hidden="true"/></Link></div></details>;})}</div></section>}
+      {filteredQuestions.length>0&&<section className="vh-guide-group" aria-labelledby="help-faq-title"><h2 id="help-faq-title">سؤال‌های متداول</h2><div className="vh-guide-list">{filteredQuestions.map(({q,a})=><details key={q}><summary><strong>{q}</strong><ChevronDown size={20} aria-hidden="true"/></summary><div className="vh-guide-answer"><p>{a}</p></div></details>)}</div></section>}
+      {!filteredCategories.length&&!filteredQuestions.length&&<div className="vh-guide-empty"><Search size={28} aria-hidden="true"/><h2>نتیجه‌ای پیدا نشد</h2><p>یک کلمه کوتاه‌تر یا نام ابزار را امتحان کن.</p></div>}
+      <div className="vh-guide-support"><div><h2>مشکل حل نشد؟</h2><p>از بخش پشتیبانی میز کار، درخواست خودت را ثبت کن.</p></div><Link to={entry.student('support')} className="vh-secondary">پشتیبانی <ArrowLeft size={18} aria-hidden="true"/></Link></div>
+    </main>
+  </div>;
 
   return <div dir="rtl" className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-    {vahedchiProduct?<div className="vh-home vh-rebuild"><VahedchiLandingHeader/></div>:<header className="border-b border-slate-200 bg-white/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/90">
+    {<header className="border-b border-slate-200 bg-white/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/90">
       <nav aria-label="ناوبری راهنمای دانشجو" className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
         <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-base font-black text-teal-800 dark:text-teal-300">{vahedchiLandingPreview?<BrandMark className="h-8 w-8"/>:<BookOpenText className="h-5 w-5" />} {brandIdentity.name}</Link>
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold sm:text-sm">
@@ -48,7 +67,6 @@ export const StudentGuide: React.FC = () => {
       </nav>
     </header>}
     <main id="help-main" className="mx-auto max-w-5xl space-y-10 px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
-      {vahedchiProduct&&<div className="flex flex-wrap gap-2">{publicDemoEnabled&&<Link to="/demo/student" className="vh-secondary">دموی دانشجو</Link>}<Link to="/dashboard" className="vh-primary">میز کار من <ArrowLeft size={18} aria-hidden="true"/></Link></div>}
       <section className="rounded-3xl border border-teal-200 bg-gradient-to-bl from-teal-50 via-white to-emerald-50 p-5 sm:p-9 dark:border-teal-950 dark:from-slate-900 dark:via-slate-950 dark:to-emerald-950/30">
         <span className="text-xs font-black text-teal-800 dark:text-teal-300">راهنمای جامع دانشجو</span>
         <h1 className="mt-2 text-[clamp(1.7rem,5vw,2.7rem)] font-black leading-[1.65]">از اولین ورود تا آماده‌شدن برای انتخاب واحد</h1>

@@ -51,5 +51,8 @@
       "destination": "/index.html"
     }
   ],
-  "buildCommand": "node scripts/build-vercel-brand-preview.mjs"
+  "buildCommand": "node scripts/build-vercel-brand-preview.mjs",
+  "git": {
+    "deploymentEnabled": false
+  }
 }

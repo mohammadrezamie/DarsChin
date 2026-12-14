@@ -7,7 +7,7 @@ Read before doing any work, not after implementation. This policy applies to hum
 1. Read AGENTS.md, the [design autonomy charter](../DESIGN_AUTONOMY_20261212.md), the [current owner decision ledger](../OWNER_DECISIONS.md), SECURITY.md, the permanent security policy, repository map, active work register, and the approved identity.
 2. Read this protocol, the [skill toolkit](AGENT_SKILLS_TOOLKIT.md), the [learning-source register](LEARNING_SOURCES.md), and relevant sections of the [web product design handbook](WEB_PRODUCT_DESIGN_HANDBOOK.md).
 3. Use Graphify before editing. Compare its indexed SHA to current main, inspect relevant files, dependencies, impact, and linked tests. Confirm graph results against exact source.
-4. Select and read the mandatory local skills below. For every PR, list exact skill paths, concrete lessons applied, Graphify evidence, and exact-head test evidence. Do not claim a skill was used merely because it exists.
+4. Before any development, study **every installed skill entrypoint** in [.agents/skill-catalog.json](../../.agents/skill-catalog.json). Read detailed references relevant to the task, then apply their lessons and explain non-applicable skills by category. Record every exact path, catalog version, concrete evidence, Graphify and exact-head tests. Do not claim a skill was used merely because it exists or install competing engines to satisfy a checklist.
 5. Keep changes coherent and reviewable. Write regression tests alongside implementation, then run one coordinated quality batch after the work is complete.
 6. No merge before required exact-head gates and human review. No production deployment or academic policy change without separate authorization.
 
@@ -56,3 +56,9 @@ Prefer current primary sources and pinned revisions. Read licenses before copyin
 ## Cross-project complementary skills
 
 For major visual redesign read art-direction and design-debt; for a mascot or WebGL change read character-craft and performance-review; for timetable/dashboard/management visualization read data-presentation; for public discovery changes read discovery-quality. Use exact local skill paths listed in the [toolkit](AGENT_SKILLS_TOOLKIT.md). Preserve all baseline requirements. No external repository write or inherited permissions.
+
+## Full-catalog declaration and release restraint
+
+The full catalog preflight is mandatory for every development agent. The PR declaration must identify the catalog version, all entrypoint paths, task-specific application and non-applicable categories. The read-only study gate rejects missing entries and the quality suite checks inventory drift. Required-check settings and human review still determine merge enforcement; no software can prove genuine comprehension. See [skill expansion](VAHEDCHI_SKILL_EXCELLENCE_20261214.md). Do not use Vercel for iterative QA or automatic Git previews; use existing isolated browser artifacts and stable owner-authorized manual milestones only.
+
+Run `bun run skills:study` before changes, read the emitted entrypoints and consult applicable references. The offline `bun run skills:check` step validates all catalog paths and frontmatter; it does not execute content or prove comprehension. The read-only study workflow binds the declaration to the actual PR head SHA. A prior green declaration is invalid when a new commit changes the head.
