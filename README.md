@@ -6,6 +6,10 @@ DarsChin is a Persian-first Iranian course-planning app, released under the [MIT
 
 **Security notice:** Older Git history and some pull request references contained sensitive material. The affected files are no longer in the current tree. Historical cleanup and any necessary credential rotation still require action from the owner and GitHub Support. Do not reuse old credentials. See [the open security incident](https://github.com/mohammadrezamie/DarsChin/issues/4).
 
+## Vahedchi release continuity
+
+Owner decision 2026-12-15: the separate [University Course Scheduler repository](https://github.com/mohammadrezamie/university-course-scheduler) supplies the initial **Vahedchi Version 1 (واحدچی)** department scheduler. This repository continues development of the full Vahedchi successor, including the approved identity in rebrand PR #506. Replacement or integration is conditional on feature parity, verified migration and recovery, not a database swap. The intended domain is reserved but not delivered; neither a stable release nor deployment is claimed. See [the reciprocal transition contract](docs/VAHEDCHI_V1_SUCCESSOR.md).
+
 ## What DarsChin does
 
 Students can find their curriculum, review passed courses and requirements, rank courses and sections, build a weekly schedule, and prepare a manual registration queue. Authorized administrators can maintain curricula and run course-demand surveys. **DarsChin does not submit official course registrations or guarantee that requested courses will be offered.**
