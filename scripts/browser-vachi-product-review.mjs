@@ -56,12 +56,12 @@ try{
     for(const choice of await theme.getByRole('radio').all()){
       const bounds=await choice.boundingBox();assert(bounds&&bounds.width>=44&&bounds.height>=44,'Theme target too small');
     }
-    const nav=page.locator('.vh-header nav');assert.equal(await nav.getByRole('link').count(),4);assert.equal(await page.getByRole('button',{name:'باز کردن منوی سایت',exact:true}).count(),1);
+    const nav=page.locator('.vh-header nav');assert.equal(await nav.getByRole('link').count(),width>=768?4:0);assert.equal(await page.getByRole('button',{name:'باز کردن منوی سایت',exact:true}).count(),width<768?1:0);assert.equal(await page.locator('.vh-hero').getByText('VACHI',{exact:true}).count(),0);
     await theme.getByRole('radio',{name:'روز',exact:true}).check();
     await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
     assert.equal(await page.locator('.vh-hero .vh-primary').count(),1);
     assert.equal(await page.locator('.vh-preview-course').count(),3);
-    assert.equal(await page.locator('footer').count(),1);assert.equal(await page.locator('#vh-questions details').count(),3);
+    assert.equal(await page.locator('footer').count(),1);assert.equal(await page.locator('#vh-questions details').count(),0);
     assert.equal(await page.locator('.pasho-orbit,.pasho-studio-controls,.vc-welcome').count(),0);
     assert.equal(await figure.locator('button').count(),0);
     assert.equal(await model.getAttribute('data-stage'),'true');

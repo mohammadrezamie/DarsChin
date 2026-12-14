@@ -16,7 +16,7 @@ describe('commercial product redesign boundary',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
     expect(html).toContain('data-product-design="vahedchi"');expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain('داده نمونه');for(const c of getSelectedCourses(DEMO_INITIAL_IDS))expect(html).toContain(c.name);
-    expect(html).toContain('href="/demo/student?tab=schedule"');expect(html).toContain('href="/demo/admin"');
+    expect(html).toContain('href="/demo/student?tab=schedule"');expect(html).toContain('href="/for-universities"');
     expect(html).not.toContain('pasho-orbit');expect(html).not.toContain('pasho-studio-controls');expect(html).not.toContain('نمای بالا');
     expect(html).not.toContain('vc-welcome');expect(html).not.toContain('data-vachi-product-portrait');
   });
@@ -65,8 +65,8 @@ it('keeps task actions and verified metrics in a compact disclosure without inve
 
 
 describe('public product information architecture',()=>{
-  it('renders eight distinct real public destinations with one heading and a native menu',()=>{
-    expect(new Set(publicProductPages.map(p=>p.path)).size).toBe(8);
+  it('renders three distinct public information destinations with one heading and a native menu',()=>{
+    expect(new Set(publicProductPages.map(p=>p.path)).size).toBe(3);
     for(const p of publicProductPages){
       const html=renderToStaticMarkup(<MemoryRouter initialEntries={[p.path]}><VahedchiPublicPage/></MemoryRouter>);
       expect(html).toContain('data-public-product-page="'+p.path+'"');
@@ -77,8 +77,11 @@ describe('public product information architecture',()=>{
   });
   it('labels examples as fictional and the company attribution as a public source',()=>{
     const render=(path:string)=>renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><VahedchiPublicPage/></MemoryRouter>);
-    expect(render('/features/prerequisites')).toContain('مثال آموزشی فرضی');
-    expect(render('/features/schedule')).toContain('تداخل نمونه: ساعت ۰۹ تا ۱۰ شنبه');
+    const home=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
+    expect(home).toContain('مثال آموزشی فرضی');
+    expect(home).toContain('data-planner-presentation="synthetic"');
+    expect(render('/features')).not.toContain('data-public-tour=');
+    expect(render('/features')).toContain('صف ثبت در معیار');
     expect(render('/about')).toContain('https://tnacompany.ir/');
     expect(render('/about')).toContain('تکین‌پرو');
   });

@@ -14,7 +14,7 @@ import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet, useLocation
 import { publicDemoEnabled } from './config/demo-availability';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { SiteFooter } from './components/SiteFooter';
-import { publicProductPages } from './brand/public-product-pages';
+import { publicProductPages,publicFeatureAliases } from './brand/public-product-pages';
 import { adminWorkspaceAccess } from './utils/admin-navigation';
 import { getStoredToken } from './utils/api';
 import { demandSurveyIdFromSearch } from './utils/demand-survey-link';
@@ -148,6 +148,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Landing />} />
               {vahedchiProduct&&publicProductPages.map(p=><Route key={p.path} path={p.path} element={<VahedchiPublicPage/>}/>)}
+              {vahedchiProduct&&publicFeatureAliases.map(path=><Route key={path} path={path} element={<Navigate to="/features" replace/>}/>)}
               {/* حالت بازبینی موقت؛ با خاموش‌شدن پرچم، این مسیرها نیز غیرفعال می‌شوند. */}
               {publicDemoEnabled && <>
                 <Route path="/demo" element={<PlannerDemo />} />

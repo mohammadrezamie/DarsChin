@@ -58,3 +58,10 @@ Skills are version-controlled instruction files, not npm packages, browser exten
 - [vahedchi-design-debt](../../.agents/skills/vahedchi-design-debt/SKILL.md): Prioritize visual and architectural debt by user impact, evidence, dependency and effort rather than indiscriminate rewrites.
 
 See [source and overlap audit](CROSS_PROJECT_SKILL_AUDIT_20261214.md). These add distinct scope, not parallel baseline quality or security gates.
+
+## Public-site correction — December 14
+
+- [vahedchi-information-architecture](../../.agents/skills/vahedchi-information-architecture/SKILL.md): Require a single canonical destination per user need; audit and remove duplicate content and low-value pages before adding routes.
+- [vahedchi-responsive-navigation](../../.agents/skills/vahedchi-responsive-navigation/SKILL.md): Design public navigation with exposed desktop links and a compact-only drawer.
+- [vahedchi-content-design](../../.agents/skills/vahedchi-content-design/SKILL.md): Write concise Persian-first content, with an explicit user need for each section.
+- [vahedchi-subtractive-review](../../.agents/skills/vahedchi-subtractive-review/SKILL.md): Review interface hierarchy by removing redundant controls and unnecessary presentation before styling.
