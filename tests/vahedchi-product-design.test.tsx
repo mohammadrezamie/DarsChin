@@ -9,6 +9,7 @@ import {getSelectedCourses,DEMO_INITIAL_IDS} from '../src/demo/course-planner';
 import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {getBrandIdentity} from '../src/brand/brand-identity';
+import {vahedchiProductCanvas} from '../src/brand/theme-palette-values.mjs';
 import {companionName} from '../src/brand/companion-name';
 import {VahedchiProductStudentHeader} from '../src/brand/VahedchiProductStudentHeader';
 describe('commercial product redesign boundary',()=>{
@@ -39,6 +40,10 @@ describe('owner-approved identity and learning resources',()=>{
     const css=readFileSync('src/brand/vahedchi-product.css','utf8');
     expect(getBrandIdentity(true)).toMatchObject({light:'#f2fafb',dark:'#081426'});
     for(const mode of ['light','dark'] as const)expect(css).toContain('--vh-canvas:'+getBrandIdentity(true,true)[mode]);
+    expect(getBrandIdentity(false)).toMatchObject({light:'#f5f7fa',dark:'#171c24'});
+    expect(getBrandIdentity(true,true)).toMatchObject({light:'#f3f8fa',dark:'#101b2c'});
+    for(const accent of [vahedchiProductCanvas.accent,vahedchiProductCanvas.darkAccent])expect(css).toContain('--vh-accent:'+accent);
+
     const luminance=(h:string)=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
     const ratio=(a:string,b:string)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
     for(const mode of ['light','dark'] as const){

@@ -19,11 +19,13 @@ describe('phase-one release boundary',()=>{
  it('changes installed-app presentation without changing its identity or routes',()=>{
   const dir=mkdtempSync(join(tmpdir(),'vahedchi-phase-one-'));
   try{
-   writeFileSync(join(dir,'index.html'),'<html lang="fa" dir="rtl"><title>درس‌چین</title><link href="/manifest.webmanifest"><link href="/app-icon.svg">');
+   writeFileSync(join(dir,'index.html'),'<html lang="fa" dir="rtl"><title>درس‌چین</title><meta name="theme-color" content="#f5f7fa" data-dark="#171c24"><link href="/manifest.webmanifest"><link href="/app-icon.svg">');
    const manifest={id:'/',scope:'/',start_url:'/dashboard?tab=offerings',shortcuts:[{url:'/dashboard?tab=schedule'}]};
    writeFileSync(join(dir,'manifest.webmanifest'),JSON.stringify(manifest));writeFileSync(join(dir,'server.cjs'),'');writeFileSync(join(dir,'vahedchi-icon.svg'),'');
    finalizeOperationalPhaseOne(dir);
    expect(readFileSync(join(dir,'index.html'),'utf8')).toContain('data-design-system="vahedchi"');
+   expect(readFileSync(join(dir,'index.html'),'utf8')).toContain('name="theme-color" content="#f3f8fa" data-dark="#101b2c"');
+   expect(JSON.parse(readFileSync(join(dir,'manifest.webmanifest'),'utf8'))).toMatchObject({background_color:'#f3f8fa',theme_color:'#006963'});
    expect(JSON.parse(readFileSync(join(dir,'manifest.webmanifest'),'utf8'))).toMatchObject({...manifest,short_name:'واحدچی',icons:[{src:'/vahedchi-icon.svg'}]});
   }finally{rmSync(dir,{recursive:true,force:true});}
  });

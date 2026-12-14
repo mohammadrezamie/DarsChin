@@ -430,8 +430,6 @@ html.dark .vh-hero[data-character-review=true] .vh-vachi-review-scene{background
 
 /* Interactive landing: one real sample timetable, one entry journey. Existing
    semantic colors, native controls and locked calendar mark; no new renderer. */
-.vh-home .vh-skip-link{position:absolute;inset-block-start:1rem;inset-inline-start:var(--vh-gutter);z-index:100;padding:.65rem 1rem;background:var(--vh-paper);color:var(--vh-ink);border:2px solid var(--vh-focus);border-radius:12px;transform:translateY(-200%);min-height:44px}
-.vh-home .vh-skip-link:focus{transform:none}
 .vh-home #vh-main:focus-visible{outline:2px solid var(--vh-focus);outline-offset:-2px}
 .vh-home .vh-hero-route{margin-top:clamp(1.2rem,3vw,2.4rem);border-top:1px solid var(--vh-landing-panel-border);padding-top:.8rem;color:var(--vh-landing-muted);font-size:.77rem}
 .vh-hero-route>span{display:block;font-weight:750;margin-bottom:.5rem}

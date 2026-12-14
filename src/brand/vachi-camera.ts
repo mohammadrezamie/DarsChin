@@ -1,3 +1,6 @@
+import {arrivalTravel} from './pasho-motion';
+import type {PashoMood} from './pasho-state';
+
 /** Local bounded hero framing shared by both render paths. */
 export const VACHI_STUDIO_PITCH=.115;
 export const vachiCameraPresets={
@@ -24,4 +27,17 @@ export type VachiModelSheetView='body'|'head';
 export const vachiModelSheetAngles={body:[0,45,90,135,180,225,270,315],head:[0,45,90,180,270,315]} as const;
 export function vachiModelSheetCamera(view:VachiModelSheetView):VachiCameraFrame{
   return view==='body'?{pitch:0,zoom:2/3.65,focusY:.12,orthographic:true}:{pitch:0,zoom:2/1.82,focusY:.88,orthographic:true};
+}
+
+/** One framing and lighting decision for both renderer backends. Construction
+ * captures opt out of every live studio effect even if invoked with stage on. */
+export function resolveVachiDrawFrame({mood,time,reduced,stage,preset,productPresentation,review}:{
+  mood:PashoMood;time:number;reduced:boolean;stage:boolean;preset:VachiCameraPreset;
+  productPresentation:boolean;review?:VachiModelSheetView;
+}){
+  const studio=stage&&!review;
+  const portrait=Boolean(review)||studio&&(mood==='welcome'||productPresentation);
+  const camera=review?vachiModelSheetCamera(review):vachiCameraFrame(studio,preset);
+  const travel=review?0:arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||portrait);
+  return {studio,portrait,camera,travel};
 }

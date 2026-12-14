@@ -3,6 +3,26 @@ import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,rmSync} from
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pagesPreviewEnvironment,finalizePagesPreview,validatePagesOutput} from '../scripts/build-pages-preview.mjs';
+import {applyProductCanvasMetadata} from '../src/brand/theme-palette-values.mjs';
+
+describe('product browser chrome before React',()=>{
+  const legacy='<meta name="theme-color" content="#f5f7fa" data-dark="#171c24">';
+  const product='<meta name="theme-color" content="#f3f8fa" data-dark="#101b2c">';
+  it('rewrites the canonical tag exactly once without changing other metadata',()=>{
+    const source='<head><meta name="color-scheme" content="light">'+legacy+'</head>';
+    const expected=source.replace(legacy,product);
+    expect(applyProductCanvasMetadata(source)).toBe(expected);
+    expect(applyProductCanvasMetadata(expected)).toBe(expected);
+  });
+  it.each([legacy+product,product+legacy,legacy+legacy,product+product])(
+    'rejects duplicate theme-color tags instead of shipping ambiguous browser chrome',
+    (html)=>expect(()=>applyProductCanvasMetadata(html)).toThrow(/theme-color meta/)
+  );
+  it('rejects a matching marker outside the actual metadata tag',()=>{
+    expect(()=>applyProductCanvasMetadata('<head><!-- '+legacy+' --></head>')).toThrow(/theme-color meta/);
+  });
+});
+
 function fixture(){
   const dir=mkdtempSync(join(tmpdir(),'pages-fixture-'));
   mkdirSync(join(dir,'assets'));mkdirSync(join(dir,'extension'));
@@ -12,7 +32,7 @@ function fixture(){
   writeFileSync(join(dir,'app-icon.svg'),'<svg/>');
   writeFileSync(join(dir,'vahedchi-icon.svg'),'<svg/>');
   writeFileSync(join(dir,'manifest.webmanifest'),JSON.stringify({icons:[{src:'/app-icon.svg'}],shortcuts:[{name:'fixture'}]}));
-  writeFileSync(join(dir,'index.html'),'<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/app-icon.svg"><script src="/DarsChin/assets/index.js"></script>');
+  writeFileSync(join(dir,'index.html'),'<meta name="theme-color" content="#f5f7fa" data-dark="#171c24"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/app-icon.svg"><script src="/DarsChin/assets/index.js"></script>');
   return dir;
 }
 describe('main-only manual Pages preview delivery',()=>{
@@ -29,6 +49,10 @@ describe('main-only manual Pages preview delivery',()=>{
         finalizePagesPreview(dir,brand,'a'.repeat(40));
         const html=readFileSync(join(dir,'index.html'),'utf8');
         expect(html).toContain('/DarsChin/assets/');
+        expect(html).toContain(brand==='legacy'
+          ? 'name="theme-color" content="#f5f7fa" data-dark="#171c24"'
+          : 'name="theme-color" content="#f3f8fa" data-dark="#101b2c"');
+
         expect(existsSync(join(dir,'extension'))).toBe(false);
         expect(existsSync(join(dir,'darschyn-extension-v1.zip'))).toBe(false);
         expect(existsSync(join(dir,'manifest.webmanifest'))).toBe(brand==='legacy');

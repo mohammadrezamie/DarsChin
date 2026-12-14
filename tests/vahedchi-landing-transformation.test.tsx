@@ -66,7 +66,8 @@ describe('VAHEDCHI coherent landing and theme system',()=>{
 
 it('provides actual sample controls and course-stage and education links without exposing technical controls',()=>{
  const html=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
- expect(html).toContain('رفتن به محتوای اصلی');expect(html).toContain('id="vh-main"');
+ expect(html).toContain('id="vh-main"');expect(html).toContain('aria-labelledby="vh-title"');
+ expect(html).not.toContain('رفتن به محتوای اصلی');
  expect(html.match(/data-landing-sample-choice=/g)).toHaveLength(8);
  expect(html.match(/data-sample-selected=/g)).toHaveLength(3);
  expect(html).toContain('data-sample-status="clear"');

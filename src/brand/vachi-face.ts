@@ -15,6 +15,19 @@ export function vachiFacePoint(x:number,y:number,z:number):Vec3{
   return [x*(.93+.12*y+.16*gate*lower),y,
     z*(.97+.035*y)+gate*(.55*muzzle+.19*cheek)];
 }
+/** Front depth on the sculpted unit surface, in visible (deformed) XY.
+ * Use for fixed attachments before pose articulation, not per vertex. */
+export function vachiFaceFrontDepth(x:number,y:number):number{
+  const radius=Math.sqrt(Math.max(0,1-y*y));
+  let lower=-radius,upper=radius;
+  for(let i=0;i<20;i++){
+    const sourceX=(lower+upper)/2;
+    const sourceZ=Math.sqrt(Math.max(0,1-sourceX*sourceX-y*y));
+    if(vachiFacePoint(sourceX,y,sourceZ)[0]<x)lower=sourceX;else upper=sourceX;
+  }
+  const sourceX=(lower+upper)/2,sourceZ=Math.sqrt(Math.max(0,1-sourceX*sourceX-y*y));
+  return vachiFacePoint(sourceX,y,sourceZ)[2];
+}
 /** Cofactor transform of the original radial normal. Finite differences
  * evaluate the smooth deformation at mesh-build time, not per animation frame. */
 export function vachiFaceVertex(x:number,y:number,z:number):{p:Vec3;n:Vec3}{

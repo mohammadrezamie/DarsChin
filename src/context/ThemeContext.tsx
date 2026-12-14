@@ -1,9 +1,6 @@
-// ============================================================================
-// DARSCHYN (درس‌چین) - Theme Context (Light / Dark / System)
-// ============================================================================
-
+/** Explicit day and night preference shared by every route. */
 import { brandIdentity } from '../brand/brand-identity';
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useLayoutEffect, useState } from 'react';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -16,6 +13,7 @@ interface ThemeContextType {
 }
 
 const THEME_STORAGE_KEY = 'darschyn_theme_mode';
+const manualTheme = (saved: string | null): ThemeMode => saved === 'dark' ? 'dark' : 'light';
 
 const ThemeContext = createContext<ThemeContextType>({
   theme: 'light',
@@ -28,24 +26,38 @@ const ThemeContext = createContext<ThemeContextType>({
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
     try {
-      const saved = window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode;
-      return saved === 'dark' ? 'dark' : 'light';
+      return manualTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
     } catch {
       return 'light';
     }
   });
 
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
-    typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-  );
-
-  useEffect(() => {
-    const isDark=theme==='dark';
-    setResolvedTheme(theme);
-    document.documentElement.classList.toggle('dark',isDark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',isDark ? brandIdentity.dark : brandIdentity.light);
-    try{window.localStorage.setItem(THEME_STORAGE_KEY,theme);}catch{}
+  useLayoutEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? brandIdentity.dark : brandIdentity.light);
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
   }, [theme]);
+
+  useLayoutEffect(() => {
+    let storage: Storage;
+    try {
+      storage = window.localStorage;
+    } catch {
+      return;
+    }
+    const readPreference = () => {
+      // Read the latest value, not an older event queued before a newer change.
+      try { setThemeState(manualTheme(storage.getItem(THEME_STORAGE_KEY))); }
+      catch { /* A local choice stays usable when storage is disabled. */ }
+    };
+    const sync = (event: StorageEvent) => {
+      if (event.storageArea === storage && (event.key === THEME_STORAGE_KEY || event.key === null)) readPreference();
+    };
+    window.addEventListener('storage', sync);
+    readPreference();
+    return () => window.removeEventListener('storage', sync);
+  }, []);
 
   const setTheme = (newTheme: ThemeMode) => {
     setThemeState(newTheme);
@@ -54,7 +66,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const toggleTheme = () => {
-    const nextMode: ThemeMode = resolvedTheme === 'dark' ? 'light' : 'dark';
+    const nextMode: ThemeMode = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextMode);
   };
 
@@ -62,8 +74,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <ThemeContext.Provider
       value={{
         theme,
-        resolvedTheme,
-        isDark: resolvedTheme === 'dark',
+        resolvedTheme: theme,
+        isDark: theme === 'dark',
         setTheme,
         toggleTheme,
       }}

@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
-import {vachiFacePoint,vachiFaceVertex,withVachiFace} from '../src/brand/vachi-face';
+import {vachiFacePoint,vachiFaceVertex,vachiFaceFrontDepth,withVachiFace} from '../src/brand/vachi-face';
 import {vachiCoatColor,vachiCoatMode,vachiFaceCreamWeight,VACHI_CREAM} from '../src/brand/vachi-coat';
-import {buildMesh,pashoHeroPose,pashoPose,type Vec3} from '../src/brand/pasho-model';
+import {buildMesh,pashoHeroPose,pashoModelSheetPose,pashoPose,pashoProductPose,type Vec3} from '../src/brand/pasho-model';
 import {withVachiGarments} from '../src/brand/vachi-garment';
 import {readFileSync} from 'node:fs';
 describe('VACHI continuous facial sculpture',()=>{
@@ -56,6 +56,55 @@ describe('VACHI continuous facial sculpture',()=>{
       }
       expect(draw.filter(p=>p.geometry)).toHaveLength(4);
       const ordinary=pashoPose('welcome',time);expect(withVachiFace(ordinary,false)).toBe(ordinary);
+    }
+  });
+  it('seats the neutral and reduced-motion mouth in the continuous muzzle shell',()=>{
+    for(const pose of [pashoModelSheetPose(),pashoHeroPose('welcome',0,true),
+      ...(['welcome','idle','guide','thinking','review','celebrate'] as const).map(mood=>pashoProductPose(mood,0,true))]){
+      const head=pose.find(p=>p.name==='head')!,mouth=pose.find(p=>p.name==='signature-mouth')!;
+      expect(head.pitch).toBe(0);
+      expect(head.roll).toBe(0);
+      const y=(mouth.center[1]-head.center[1])/head.scale[1];
+      const surface=head.center[2]+head.scale[2]*vachiFacePoint(0,y,Math.sqrt(1-y*y))[2];
+      expect(mouth.center[2]).toBeLessThan(surface);
+      expect(mouth.center[2]+mouth.scale[2]).toBeGreaterThan(surface);
+      expect(mouth.center[2]+mouth.scale[2]-surface).toBeLessThan(.035);
+    }
+  });
+  it('inverts the visible front surface at fixtures spanning the eye and muzzle anchors',()=>{
+    for(const x of [-.57,-.3,0,.3,.57])for(const y of [-.58,-.34,.1,.4,.64]){
+      const z=Math.sqrt(1-x*x-y*y),p=vachiFacePoint(x,y,z);
+      expect(vachiFaceFrontDepth(p[0],p[1])).toBeCloseTo(p[2],5);
+    }
+  });
+  it('seats the brows and keeps a bounded layered eye profile in every neutral face',()=>{
+    for(const pose of [pashoModelSheetPose(),pashoHeroPose('welcome',0,true),
+      ...(['welcome','idle','guide','thinking','review','celebrate'] as const).map(mood=>pashoProductPose(mood,0,true))]){
+      const head=pose.find(p=>p.name==='head')!;
+      for(const side of [-1,1]){
+        const sclera=pose.find(p=>p.name==='eye-white'+side)!,iris=pose.find(p=>p.name==='eye-iris'+side)!;
+        const pupil=pose.find(p=>p.name==='eye'+side)!,brow=pose.find(p=>p.name==='brow'+side)!;
+        const faceDepth=(part:{center:Vec3})=>{
+          const x=(part.center[0]-head.center[0])/head.scale[0],y=(part.center[1]-head.center[1])/head.scale[1];
+          const radius=Math.sqrt(1-y*y);
+          let before=-radius,after=radius;
+          for(let i=0;i<26;i++){
+            const mid=(before+after)/2,z=Math.sqrt(Math.max(0,1-y*y-mid*mid));
+            if(vachiFacePoint(mid,y,z)[0]<x)before=mid;else after=mid;
+          }
+          const t=(before+after)/2;
+          return head.center[2]+head.scale[2]*vachiFacePoint(t,y,Math.sqrt(Math.max(0,1-y*y-t*t)))[2];
+        };
+        expect(sclera.center[2]).toBeLessThan(faceDepth(sclera));
+        const forward=(part:{center:Vec3;scale:Vec3})=>part.center[2]+part.scale[2];
+        expect(forward(sclera)).toBeGreaterThan(faceDepth(sclera)+.012);
+        expect(forward(iris)).toBeGreaterThan(forward(sclera));
+        expect(iris.center[2]-iris.scale[2]).toBeLessThan(forward(sclera)-.02);
+        expect(pupil.center[2]-pupil.scale[2]).toBeLessThan(forward(iris)-.01);
+        expect(forward(pupil)).toBeGreaterThan(forward(iris));
+        expect(forward(pupil)-faceDepth(sclera)).toBeLessThan(.065);
+        expect(Math.abs(brow.center[2]-faceDepth(brow))).toBeLessThan(.022);
+      }
     }
   });
   it('uses the same facial assembly and local color in the two real renderers',()=>{

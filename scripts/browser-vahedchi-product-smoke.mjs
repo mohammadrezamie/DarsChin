@@ -93,6 +93,38 @@ try{
   assert.equal(await prereq.locator('[data-state=blocked]').count(),2);
   assert.equal(await page.locator('[data-public-tour=week]').count(),1);
   record('Public information pages: desktop visible links, mobile drawer, compatibility redirect and no duplicate tours');
+  const publicMain = page.locator('#vh-main');
+  const publicSkip = page.getByRole('link',{name:'رفتن به محتوای اصلی',exact:true});
+  await page.setViewportSize({width:320,height:780});
+  await hamburger.focus();
+  await page.keyboard.press('Enter');await menu.waitFor();
+  assert.equal(await menu.getByRole('button',{name:'بستن منوی سایت'}).evaluate(el=>document.activeElement===el),true);
+  await menu.getByRole('link',{name:'راهنما',exact:true}).focus();await page.keyboard.press('Enter');
+  await page.locator('[data-public-product-page="/help"]').waitFor();await menu.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
+  assert.equal(await publicMain.getByRole('heading',{level:1}).innerText(),'راهنمای واحدچی');
+  assert.equal(await publicSkip.count(),1);
+  await publicSkip.focus();await page.keyboard.press('Enter');
+  assert.equal(new URL(page.url()).hash,'#/help');
+  assert.equal(await publicMain.evaluate(el=>document.activeElement===el),true);
+  await hamburger.focus();await page.keyboard.press('Enter');
+  await menu.getByRole('link',{name:'راهنما',exact:true}).focus();await page.keyboard.press('Enter');
+  await menu.waitFor({state:'hidden'});
+  assert.equal(await hamburger.evaluate(el=>document.activeElement===el),true,'Selecting the current page is a dismissal, not a focus reset');
+  await hamburger.focus();await page.keyboard.press('Enter');await menu.waitFor();
+  await page.setViewportSize({width:768,height:780});await menu.waitFor({state:'hidden'});
+  const currentDesktop=page.locator('.vh-nav a[aria-current=page]');
+  assert.equal(await currentDesktop.innerText(),'راهنما');
+  assert.equal(await currentDesktop.evaluate(el=>document.activeElement===el),true,'Breakpoint handoff must favor the current route');
+  await page.locator('.vh-nav').getByRole('link',{name:'درباره ما',exact:true}).focus();await page.keyboard.press('Enter');
+  await page.locator('[data-public-product-page="/about"]').waitFor();
+  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
+  await page.getByRole('link',{name:'صفحه اصلی واحدچی',exact:true}).focus();await page.keyboard.press('Enter');
+  await page.locator('[data-product-design="vahedchi"]').waitFor();
+  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
+  assert.equal(await publicSkip.count(),1);
+  await page.setViewportSize(initialViewport);
+  record('Public keyboard wayfinding: named destination, one route-safe skip, same-route close and active desktop handoff');
   const beforeSample=await page.evaluate(()=>({plan:localStorage.getItem('darschin_browser_mock_pilot_v4'),simple:localStorage.getItem('darschin_demo_planner_v1')}));
   const sample=page.locator('[data-planner-presentation=synthetic]');
   const sampleEditor=sample.locator('.vh-sample-editor');
@@ -138,7 +170,7 @@ try{
     await sampleEditor.locator('summary').click();
   }
   await page.setViewportSize(originalSize);
-  await page.locator('.vh-skip-link').focus();await page.keyboard.press('Enter');
+  await publicSkip.focus();await page.keyboard.press('Enter');
   assert.equal(new URL(page.url()).hash,'#/');assert.equal(await page.locator('#vh-main').evaluate(el=>document.activeElement===el),true);
   assert.equal(await page.locator('.vh-clean-education a').count(),1);
   record('interactive timetable sample: keyboard, real collision, empty/reset, no plan mutation, four widths and skip link');
@@ -147,11 +179,22 @@ try{
   await fit('product home');await page.screenshot({path:path.join(artifacts,'vahedchi-product-home-light.png'),fullPage:true,animations:'disabled'});
   record('default Pages product: concise home, real sample, one primary action and one footer');
   const theme=page.locator('.vh-header .vh-theme-switch');
+  const themeKey='darschyn_theme_mode';
+  const originalThemePreference=await page.evaluate(key=>localStorage.getItem(key),themeKey);
+  const chrome=(tab)=>tab.locator('html').evaluate(node=>({
+    mode:document.querySelector('meta[name="color-scheme"]').content,
+    color:document.querySelector('meta[name="theme-color"]').content,
+    css:getComputedStyle(node).colorScheme,
+    dark:node.classList.contains('dark')
+  }));
+  const assertChrome=async(tab,mode)=>assert.deepEqual(await chrome(tab),{
+   mode,color:mode==='dark'?'#101b2c':'#f3f8fa',css:mode,dark:mode==='dark'
+  });
   assert.equal(await theme.getByRole('radio').count(),2);
   assert(await theme.getByRole('radio',{name:'روز',exact:true}).isChecked());
   await theme.getByRole('radio',{name:'شب',exact:true}).check();
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
-  await checkPalette();
+  await assertChrome(page,'dark');await checkPalette();
   await page.reload({waitUntil:'domcontentloaded'});
   await theme.getByRole('radio',{name:'شب',exact:true}).waitFor();
   assert(await theme.getByRole('radio',{name:'شب',exact:true}).isChecked());
@@ -160,8 +203,32 @@ try{
   await page.emulateMedia({colorScheme:'dark'});
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),false);
   await page.emulateMedia({colorScheme:'light'});
+  await assertChrome(page,'light');
+  assert.equal(originalThemePreference,null,'Opening existing routes must not write a default manual preference');
+  const themeTab=await context.newPage();themeTab.on('pageerror',error=>report.pageErrors.push(error.message));
+  try{
+   await themeTab.goto(base+'#/help',{waitUntil:'domcontentloaded'});
+   const otherTheme=themeTab.locator('.vh-header .vh-theme-switch');
+   const day=otherTheme.getByRole('radio',{name:'روز',exact:true});
+   const night=otherTheme.getByRole('radio',{name:'شب',exact:true});
+   await day.waitFor();await assertChrome(themeTab,'light');
+   await night.check();
+   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'),{},{timeout:2500});
+   await assertChrome(page,'dark');await assertChrome(themeTab,'dark');
+   assert(await theme.getByRole('radio',{name:'شب',exact:true}).isChecked());
+   await theme.getByRole('radio',{name:'روز',exact:true}).check();
+   await themeTab.waitForFunction(()=>!document.documentElement.classList.contains('dark'),{},{timeout:2500});
+   assert(await day.isChecked());
+   await theme.getByRole('radio',{name:'شب',exact:true}).check();
+   await themeTab.waitForFunction(()=>document.documentElement.classList.contains('dark'),{},{timeout:2500});
+   await themeTab.evaluate(key=>localStorage.removeItem(key),themeKey);
+   await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'),{},{timeout:2500});
+   await assertChrome(page,'light');
+   await themeTab.reload({waitUntil:'domcontentloaded'});await day.waitFor();await assertChrome(themeTab,'light');
+   assert.equal(await themeTab.evaluate(key=>localStorage.getItem(key),themeKey),null,'Reload cannot rewrite a removed preference');
+  }finally{await themeTab.close();}
   await theme.getByRole('radio',{name:'شب',exact:true}).check();
-  record('landing theme: two manual choices, persisted reload and independent system preference');
+  record('landing theme: two manual choices, persisted reload and independent system preference, with live browser chrome and cross-tab synchronization');
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));await actor.waitFor({state:'visible',timeout:30000});await page.evaluate(()=>window.scrollTo(0,0));await fit('dark product');await page.screenshot({path:path.join(artifacts,'vahedchi-product-home-dark.png'),fullPage:true,animations:'disabled'});
   await page.locator('.vh-hero .vh-primary').click();await page.locator('[data-product-workspace="student"]').waitFor({state:'visible',timeout:30000});
   assert.equal(await page.locator('.pasho-companion,.pasho-orbit,.vc-cockpit-orbit').count(),0);await fit('student shell');

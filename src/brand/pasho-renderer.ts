@@ -8,11 +8,10 @@ import { buildMesh, pashoPose,pashoHeroPose,pashoProductPose,pashoModelSheetPose
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, type Gaze } from './pasho-life';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
-import { arrivalTravel } from './pasho-motion';
 import { surfaceFor,surfaceRoughness } from './vachi-spatial';
 import {vachiRenderSize} from './vachi-lighting';
 import {vachiStageEmission} from './vachi-studio-light';
-import {vachiCameraFrame,type VachiCameraPreset,vachiModelSheetCamera,type VachiModelSheetView} from './vachi-camera';
+import {resolveVachiDrawFrame,type VachiCameraPreset,type VachiModelSheetView} from './vachi-camera';
 import {buildVachiTexture,VACHI_TILE_SIZE,vachiTextureKinds,vachiMaterials,type VachiTextureKind} from './vachi-materials';
 
 const vertexSource = `
@@ -136,16 +135,14 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);
-      const camera=review?vachiModelSheetCamera(review):vachiCameraFrame(stage,preset);
+      const {camera,studio,portrait,travel}=resolveVachiDrawFrame({mood,time,reduced,stage,preset,productPresentation,review});
       gl!.uniform1f(uniforms.uCameraPitch,camera.pitch);
       gl!.uniform1f(uniforms.uZoom,camera.zoom);
       gl!.uniform1f(uniforms.uFocusY,camera.focusY);
       gl!.uniform1f(uniforms.uOrthographic,camera.orthographic?1:0);
-      gl!.uniform1f(uniforms.uStudio,stage?1:0);
-      const portrait=Boolean(review)||stage&&(mood==='welcome'||productPresentation);
-      const travel=review?0:arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(portrait));
+      gl!.uniform1f(uniforms.uStudio,studio?1:0);
       let active:MeshKind|undefined,previousTravel:number|undefined,activeTexture:VachiTextureKind|undefined;
-      for(const part of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?pashoModelSheetPose():(productPresentation?pashoProductPose:stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage&&!review),portrait,'full'),portrait),portrait)){
+      for(const part of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?pashoModelSheetPose():(productPresentation?pashoProductPose:studio?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),studio),portrait,'full'),portrait),portrait)){
         const offset=isFixedVachiStagePart(part.name)?0:travel;
         if(offset!==previousTravel){gl!.uniform1f(uniforms.uTravel,offset);previousTravel=offset;}
         if(part.geometry){
@@ -168,7 +165,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
         gl!.uniform1f(uniforms.uRelief,profile.relief);
         gl!.uniform1f(uniforms.uCoatMode,vachiCoatMode(part.name,portrait));
         gl!.uniform1f(uniforms.uBroadTone,material==='fur'?.035:material==='cloth'?.025:0);
-        gl!.uniform1f(uniforms.uEmission,vachiStageEmission(part.name,stage));
+        gl!.uniform1f(uniforms.uEmission,vachiStageEmission(part.name,studio));
         gl!.drawElements(gl!.TRIANGLES,part.geometry?.indices.length??meshes[part.mesh].count,gl!.UNSIGNED_SHORT,0);
       }
     }

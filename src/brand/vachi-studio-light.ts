@@ -6,9 +6,13 @@ export {VACHI_STUDIO_PITCH} from './vachi-camera';
 /** The portrait camera looks gently down toward the real podium. Both
  * renderers use the same angle; the ordinary companion keeps its old camera. */
 export function vachiCameraPoint(point:Vec3,yaw:number,studio:boolean,preset:VachiCameraPreset='full'):Vec3{
+  return vachiCameraPointAtPitch(point,yaw,vachiCameraFrame(studio,preset).pitch);
+}
+/** Apply the already selected frame exactly once to positions and normals. */
+export function vachiCameraPointAtPitch(point:Vec3,yaw:number,pitch:number):Vec3{
   const c=Math.cos(yaw),s=Math.sin(yaw);
   const turned:Vec3=[c*point[0]+s*point[2],point[1],-s*point[0]+c*point[2]];
-  return studio?rotateModelPoint(turned,vachiCameraFrame(studio,preset).pitch,0):turned;
+  return pitch===0?turned:rotateModelPoint(turned,pitch,0);
 }
 export function vachiStageEmission(name:string,studio:boolean){
   if(!studio)return 0;

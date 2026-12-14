@@ -128,9 +128,10 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       </div>
   );
   const pathname = location.pathname;
+  const publicProductMain = vahedchiProduct && (pathname === '/' || pathname === '/help' || publicProductPages.some(page => page.path === pathname));
   return (
     <div dir="rtl" className={"darschin-app-shell flex min-h-dvh flex-col"+(vahedchiBrandActive?" vc-app-shell"+(vahedchiProduct?" vh-product-shell":""):"")}>
-      <a href="#darschin-page-content" onClick={scrollPreviewSection} className="darschin-skip-link">رفتن به محتوای اصلی</a>
+      <a href={publicProductMain ? "#vh-main" : "#darschin-page-content"} onClick={event => scrollPreviewSection(event, "darschin-page-content")} className="darschin-skip-link">رفتن به محتوای اصلی</a>
       {!vahedchiProduct&&!(pathname==='/'&&vahedchiLandingPreview)&&isPashoPreviewEnabled(import.meta.env.VITE_STATIC_PREVIEW, import.meta.env.VITE_PASHO_COMPANION_PREVIEW ?? import.meta.env.VITE_TERMPA_COMPANION_PREVIEW, pathname)
         ? <PashoPreviewFrame pathname={pathname}>{routeContent}</PashoPreviewFrame>
         : routeContent}

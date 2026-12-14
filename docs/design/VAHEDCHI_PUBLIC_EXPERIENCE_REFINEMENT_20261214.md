@@ -13,3 +13,7 @@ Parent 999fabcdca5a9f492678c716acb5203e11f6278e passed all six independent gates
 ## Skill application
 
 Read the full installed 37-entry catalog (unchanged since the preceding catalog review; 24 previously inspected and 13 authored in the same project context). Relevant entrypoints: public restraint, layout composition, component contracts, interaction feedback, motion choreography and selection, data presentation, live state, character craft, performance, responsive navigation and mobile/accessibility, visual QA and browser regressions. Use CSS only for press and finite presentation, real local state for sample, existing renderer unchanged. No GSAP, Rive, new renderer or asset pipeline applied: no demonstrated need; no backend sync, deployment, discovery, font or security-policy change. Baseline quality and security remain required. Independent visual review not claimed. No Vercel build requested; git.deploymentEnabled remains false.
+
+## Manual day and night across the browser lifecycle
+
+Only an explicit choice writes the browser's day/night preference. Opening the application, clearing local storage, and operating without storage use day by default without overwriting a preference. Browser chrome, native control color scheme, and the product canvas follow the same choice at first paint and after interaction. Open tabs of the same origin pick up the latest explicit choice without sending it to the server. OS theme changes do not override the manual preference. No account data, product identity, palette tokens or deployment configuration is changed.

@@ -2,6 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {pashoHeroPose,pashoPose,type Vec3} from '../src/brand/pasho-model';
 import {rotateModelPoint} from '../src/brand/vachi-spatial';
 import {vachiCoatColor,vachiCoatMode,vachiTailCreamWeight,VACHI_CREAM} from '../src/brand/vachi-coat';
+import {resolveVachiDrawFrame} from '../src/brand/vachi-camera';
 import {readFileSync} from 'node:fs';
 describe('VACHI continuous coat and rooted tail',()=>{
   it('keeps a single moving portrait tail with invariant root relative to the breathing torso',()=>{
@@ -43,7 +44,13 @@ describe('VACHI continuous coat and rooted tail',()=>{
   });
   it('wires coat rules into both rendering paths',()=>{
     const gpu=readFileSync('src/brand/pasho-renderer.ts','utf8'),cpu=readFileSync('src/brand/pasho-software-renderer.ts','utf8');
-    for(const renderer of [gpu,cpu])expect(renderer).toContain("const portrait=stage&&(mood==='welcome'||productPresentation);");
+    const ordinary={mood:'welcome',time:0,reduced:false,stage:false,preset:'full',productPresentation:false} as const;
+    expect(resolveVachiDrawFrame(ordinary).portrait).toBe(false);
+    expect(resolveVachiDrawFrame({...ordinary,stage:true}).portrait).toBe(true);
+    expect(resolveVachiDrawFrame({...ordinary,mood:'guide',stage:true}).portrait).toBe(false);
+    expect(resolveVachiDrawFrame({...ordinary,mood:'guide',stage:true,productPresentation:true}).portrait).toBe(true);
+    expect(resolveVachiDrawFrame({...ordinary,mood:'idle',review:'body'}).portrait).toBe(true);
+    for(const renderer of [gpu,cpu])expect(renderer).toMatch(/\{camera,studio,portrait,travel\}\s*=\s*resolveVachiDrawFrame\(/);
     for(const token of ['vachiCoatGLSL','coatColor(uColor,vLocal,uCoatMode)','vachiCoatMode(part.name,portrait)'])expect(gpu).toContain(token);
     for(const token of ['vachiCoatColor(p.color','vachiCoatMode(p.name,portrait)'])expect(cpu).toContain(token);
   });
