@@ -206,3 +206,7 @@ Integrate the two apply-ready, locally reviewed patches from [private roster foc
 
 
 - December 14: first timetable/operations exact-head quality attempt at c55315e ran 2,070 tests, 2,069 passed; one historical SSR assertion expected the short-class disclosure class to start with `hidden`. Restore that existing markup contract without changing the assertion. First product-browser failure occurred before the new fixture: fresh demo is volatile until a confirmed write. Move the entire new week scenario after existing teacher-journey acceptance materializes the synthetic store, retain the original checks, and assert the isolated student identity before modifying the fixture. No runtime data/authorization change. Requalify exact head.
+
+## December 15 — department scheduling expansion
+
+- Owner requested read-only review of University Course Scheduler. [Cross-repository plan](../DEPARTMENT_SCHEDULER_CROSS_REPO_PLAN.md) is the extension register under existing #418, #138, #501 and #502. Preserve existing department, cohort and evaluation implementations; proposed sequence prioritizes usable manual workflow before optional optimization. Source repo untouched. Planning only; no new release blocker, policy activation or production permission.

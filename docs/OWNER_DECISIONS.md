@@ -87,3 +87,7 @@ Owner corrects unsolicited image generation: generic continuation means actual r
 ## OWN-VACHI-REFERENCE-QUALITY-20261214
 
 Owner rejects crowded or inconsistent generated sheets; use white or contrasting backgrounds, large views, minimal English-only labels, English technical documentation and no unnecessary decorative material. Preserve canonical VACHI identity, brown eyes, teal hoodie, navy full-length cargo trousers, headphones, backpack and tail. Do not treat rejected images or invented dimensions as authoritative. Owner delegates necessary standardized reference and actual 3D implementation work, retaining the specific image authorization boundary. Compare actual code renders via deterministic private orthographic captures; do not deploy previews to Vercel.
+
+## December 15 — read-only scheduler review
+
+Owner requests useful University Course Scheduler ideas in the VAHEDCHI department-manager development plan, in addition to the independent new-intake pattern planner. [Cross-repository plan](DEPARTMENT_SCHEDULER_CROSS_REPO_PLAN.md) records the source evidence, proposed extensions and unchanged ownership/overlap boundaries. Source repository is read-only for this task; no source mutation or production authorization.

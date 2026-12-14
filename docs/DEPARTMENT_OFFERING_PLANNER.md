@@ -41,3 +41,7 @@ Synthetic tests must cover different degree levels, department/general-course se
 ## Owner clarification — December 9, 2026
 
 The owner explicitly clarified that department offering management should not attempt to eliminate overlaps between courses for students. Multiple sections can run at the same time, and instructors' available times drive offerings. Students are responsible for checking their own selected course timetable using the independent student planner. Retain actual instructor double-booking and other confirmed resource feasibility checks; those are not student conflicts. Acceptance requires a valid overlapping schedule across different instructors to be accepted without student-conflict warnings or penalties. No change to the student planner or cohort recommendation feature is authorized by this clarification.
+
+## December 15 cross-repository capability review
+
+Owner requested read-only review of University Course Scheduler and incorporation of useful non-duplicative ideas into the development plan. See [the cross-repository expansion plan](DEPARTMENT_SCHEDULER_CROSS_REPO_PLAN.md) for verified source/target gaps, proposed priorities and acceptance. The December 9 no-student-overlap constraint is unchanged; intake pattern planning remains a separate workflow. No implementation or rollout authorized by this planning entry.
