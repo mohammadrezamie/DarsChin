@@ -316,7 +316,7 @@ try{
   const records=page.locator('[data-student-records]');
   await records.locator('[data-record-course-id]').first().waitFor({state:'visible',timeout:30000});
   const allCount=await records.locator('[data-record-course-id]').count();assert(allCount>0);
-  const chartProgress=page.locator('[data-student-section=passed] [data-chart-progress]');
+  const chartProgress=page.locator('[data-chart-progress]:not(.vh-chart-progress-compact)');
   await chartProgress.waitFor({state:'visible'});
   assert((await chartProgress.locator('[data-chart-category]').count())>0);
   await chartProgress.getByText('این نمای پوشش فهرست چارت است، نه درصد قطعی فارغ‌التحصیلی.',{exact:false}).waitFor();

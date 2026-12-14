@@ -954,3 +954,12 @@ html[data-design-system=vahedchi] .vh-student-desktop-nav{padding:.5rem;min-widt
 .vh-queue-filters button:focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
 html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-list>li{background:var(--vh-paper);border-color:var(--vh-border)}
 html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-list>li[data-registration-state=marked]{background:var(--vh-accent-soft);border-color:var(--vh-accent)}
+
+/* Academic chart review: compact, read-only and independently scoped. */
+.vh-curriculum-review{background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-ink)}
+.vh-curriculum-review-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.vh-curriculum-review-metrics>div,.vh-curriculum-semester{display:grid;gap:.3rem;min-width:0;background:var(--vh-canvas);border:1px solid var(--vh-border);border-radius:8px;padding:.65rem}
+.vh-curriculum-review-metrics span,.vh-curriculum-semester span{font-size:.76rem;line-height:1.75;color:var(--vh-muted)}
+.vh-curriculum-review-metrics strong{font-size:1.2rem;font-variant-numeric:tabular-nums}
+.vh-curriculum-semester strong{font-size:.85rem}
+@media(max-width:640px){.vh-curriculum-review-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
