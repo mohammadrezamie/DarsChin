@@ -1,8 +1,8 @@
 import type {DepartmentScope,DepartmentCourse,TeachingResource,DraftSection} from '../domain/department-offering-planner';
 export const demoScope:DepartmentScope={universityId:'fixture-university',campusId:'fixture-campus',degreeLevelId:'fixture-bachelor',majorId:'fixture-ee',termId:'fixture-next'};
 export const demoDepartmentCourses:DepartmentCourse[]=[
- {id:'circuits',name:'مدارهای الکتریکی',kind:'department',ownerMajorId:'fixture-ee',degreeLevelId:'fixture-bachelor',credits:3,demand:56},
- {id:'signals',name:'سیگنال‌ها و سیستم‌ها',kind:'department',ownerMajorId:'fixture-ee',degreeLevelId:'fixture-bachelor',credits:3,demand:35},
+ {id:'circuits',name:'مدارهای الکتریکی',kind:'department',ownerMajorId:'fixture-ee',degreeLevelId:'fixture-bachelor',credits:3,demand:56,requiredSections:2},
+ {id:'signals',name:'سیگنال‌ها و سیستم‌ها',kind:'department',ownerMajorId:'fixture-ee',degreeLevelId:'fixture-bachelor',credits:3,demand:35,requiredSections:1},
  {id:'lab',name:'آزمایشگاه مدار',kind:'department',ownerMajorId:'fixture-ee',degreeLevelId:'fixture-bachelor',credits:1,demand:null},
  {id:'general',name:'درس عمومی نمونه',kind:'general',ownerMajorId:'fixture-ee',degreeLevelId:'fixture-bachelor',credits:2,demand:80},
 ];

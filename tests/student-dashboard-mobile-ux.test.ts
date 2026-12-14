@@ -20,8 +20,11 @@ describe('student-facing responsive dashboard and conflict UX',()=>{
     const dashboard=source('src/components/StudentDashboard.tsx');
     expect(studentDockItems(false).primary.map(item => item.id)).toEqual(['offerings', 'schedule', 'registration']);
     expect(studentDockItems(true).primary.map(item => item.id)).toEqual(['offerings', 'schedule', 'registration']);
-    expect(visibleStudentWorkspaceItems(true).slice(0, 3).map(item => item.id)).toEqual(['offerings', 'schedule', 'registration']);
+    for (const vahedchi of [false, true]) {
+      expect(visibleStudentWorkspaceItems(vahedchi).slice(0, 3).map(item => item.id)).toEqual(['offerings', 'schedule', 'registration']);
+    }
     expect(dashboard).toContain('visibleStudentWorkspaceItems(vahedchiProduct)');
+    expect(source('src/components/StudentMobileDock.tsx')).toContain('studentDockItems(vahedchiProduct)');
     expect(dashboard).toContain('tabButtonsRef.current[activeTab]');
     expect(dashboard).toContain('strip.scrollBy({ left: delta');
     expect(dashboard).not.toContain('button.scrollIntoView(');

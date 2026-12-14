@@ -605,6 +605,7 @@ try{
   await department.waitFor({state:'visible',timeout:30000});
   assert.equal(await department.getAttribute('data-review-ready'),'true');
   assert.equal(await department.getByRole('option',{name:'درس عمومی نمونه',exact:true}).count(),0);
+  assert.equal(await department.locator('[data-coverage-course=circuits]').getAttribute('data-remaining-sections'),'1');
   const second=department.getByRole('article',{name:'گروه نمونه ۲',exact:true});
   await second.getByRole('combobox',{name:'استاد',exact:true}).selectOption('a');
   await second.getByText('هم‌پوشانی زمان تدریس استاد',{exact:true}).waitFor();
@@ -631,6 +632,7 @@ try{
   await department.getByRole('button',{name:'محاسبه پیشنهاد نمونه',exact:true}).click();
   await proposal.getByRole('button',{name:'افزودن پیشنهاد به پیش‌نویس نمونه',exact:true}).click();
   await department.getByRole('article',{name:'گروه نمونه ۳',exact:true}).waitFor();
+  assert.equal(await department.locator('[data-coverage-course=circuits]').getAttribute('data-remaining-sections'),'0');
   assert.equal(await department.getAttribute('data-review-ready'),'true');
   const draft=department.getByRole('region',{name:'نسخه‌بندی و تأیید نمونه',exact:true});
   assert.equal(await draft.getByRole('button',{name:'ارسال نمونه برای بررسی',exact:true}).isDisabled(),true);

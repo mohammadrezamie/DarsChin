@@ -2,8 +2,8 @@ import {clockMinutes,normalizedClassDay,CLASS_WEEKDAYS} from './plan-conflicts';
 
 export type DepartmentScope = {universityId:string;campusId:string;degreeLevelId:string;majorId:string;termId:string};
 export type TeachingWindow = {day:string;start:string;end:string};
-export type DepartmentCourse = {id:string;name:string;ownerMajorId:string;degreeLevelId:string;kind:'department'|'general'|'external';credits:number;demand:number|null};
-export type TeachingResource = {id:string;name:string;role:'faculty'|'visiting'|'assistant';eligibleCourseIds:readonly string[];mayLead:boolean;maxWeeklyMinutes:number|null;availability:readonly TeachingWindow[];commitments:readonly TeachingWindow[]};
+export type DepartmentCourse = {id:string;name:string;ownerMajorId:string;degreeLevelId:string;kind:'department'|'general'|'external';credits:number;demand:number|null;requiredSections?:number|null};
+export type TeachingResource = {id:string;name:string;role:'faculty'|'visiting'|'assistant'|'unknown';affiliation?:'home'|'external';externalDepartment?:string;eligibleCourseIds:readonly string[];mayLead:boolean;maxWeeklyMinutes:number|null;availability:readonly TeachingWindow[];commitments:readonly TeachingWindow[]};
 export type DraftSection = {id:string;courseId:string;instructorId:string;capacity:number|null;sessions:readonly TeachingWindow[]};
 export type PlanIssueCode = 'duplicate-section'|'course-outside-scope'|'unknown-instructor'|'instructor-not-authorized'|'capacity-invalid'|'missing-session'|'invalid-time'|'outside-availability'|'instructor-overlap'|'workload-unknown'|'workload-exceeded'|'resource-data-invalid';
 export type PlanIssue = {code:PlanIssueCode;sectionId:string;relatedSectionId?:string};
@@ -17,6 +17,15 @@ export function parseTeachingWindow(window:TeachingWindow) {
 }
 type Parsed = NonNullable<ReturnType<typeof parseTeachingWindow>>;
 const overlaps=(a:Parsed,b:Parsed)=>a.day===b.day&&a.start<b.end&&b.start<a.end;
+/** Combine confirmed adjacent or overlapping windows without bridging a gap. */
+export function mergedTeachingAvailability(windows:readonly TeachingWindow[]):Parsed[]{
+ const parsed=windows.map(parseTeachingWindow);
+ if(parsed.some(w=>w===null))return [];
+ const ordered=(parsed as Parsed[]).sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.end-b.end);
+ const merged:Parsed[]=[];
+ for(const window of ordered){const last=merged[merged.length-1];if(last&&last.day===window.day&&window.start<=last.end)last.end=Math.max(last.end,window.end);else merged.push({...window});}
+ return merged;
+}
 const includes=(a:Parsed,b:Parsed)=>a.day===b.day&&a.start<=b.start&&a.end>=b.end;
 const count=(n:number|null)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
 
@@ -38,9 +47,9 @@ export function reviewDepartmentDraft(scope:DepartmentScope,courses:readonly Dep
     const resource=byResource.get(section.instructorId);
     if(!resource||resources.filter(item=>item.id===section.instructorId).length!==1){add('unknown-instructor',section.id);continue;}
     if(!resource.mayLead||!resource.eligibleCourseIds.includes(section.courseId))add('instructor-not-authorized',section.id);
-    const available=resource.availability.map(parseTeachingWindow);
+    const available=mergedTeachingAvailability(resource.availability);
     const commitments=resource.commitments.map(parseTeachingWindow);
-    if(available.some(x=>x===null)||commitments.some(x=>x===null))add('resource-data-invalid',section.id);
+    if(resource.availability.some(w=>parseTeachingWindow(w)===null)||commitments.some(x=>x===null)||(resource.affiliation==='external'&&!resource.externalDepartment?.trim()))add('resource-data-invalid',section.id);
     if(!section.sessions.length)add('missing-session',section.id);
     for(const session of section.sessions){
       const parsed=parseTeachingWindow(session);
@@ -75,7 +84,9 @@ export function reviewDepartmentDraft(scope:DepartmentScope,courses:readonly Dep
     const valid=planned.filter(section=>!invalid.has(section.id));
     const capacity=planned.every(section=>!invalid.has(section.id)&&count(section.capacity))?valid.reduce((n,section)=>n+section.capacity!,0):null;
     const demand=count(course.demand)?course.demand:null;
-    return {courseId:course.id,demand,capacity,unmet:demand===null||capacity===null?null:Math.max(0,demand-capacity),sectionCount:planned.length};
+    const requiredSections=count(course.requiredSections??null)?course.requiredSections!:null;
+    const validSectionCount=valid.length;
+    return {courseId:course.id,demand,capacity,unmet:demand===null||capacity===null?null:Math.max(0,demand-capacity),sectionCount:planned.length,validSectionCount,requiredSections,remainingSections:requiredSections===null?null:Math.max(0,requiredSections-validSectionCount),excessSections:requiredSections===null?null:Math.max(0,validSectionCount-requiredSections)};
   });
   const timetable=CLASS_WEEKDAYS.map(day=>({day,sessions:sections.flatMap(section=>section.sessions.flatMap((session,index)=>{
     const parsed=parseTeachingWindow(session);

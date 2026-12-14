@@ -17,3 +17,8 @@ export function changeTeachingRole(resource:TeachingResource,role:TeachingResour
  // Role change is never itself proof of lead-teaching authorization.
  return role===resource.role?{}:{role,mayLead:false};
 }
+
+/** Changing affiliation never confers teaching authority. */
+export function changeTeachingAffiliation(resource:TeachingResource,affiliation:'home'|'external'):Partial<TeachingResource>{
+ return affiliation===(resource.affiliation??'home')?{}:{affiliation,externalDepartment:'',mayLead:false};
+}
