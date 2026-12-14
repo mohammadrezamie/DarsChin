@@ -23,7 +23,7 @@ export function vachiProjectPoint(point:readonly [number,number,number],travel:n
 }
 
 /** Internal construction-camera presets, deliberately absent from customer controls. */
-export type VachiModelSheetView='body'|'head';
+export type VachiModelSheetView='body'|'head'|'expression';
 export const vachiModelSheetAngles={body:[0,45,90,135,180,225,270,315],head:[0,45,90,180,270,315]} as const;
 export function vachiModelSheetCamera(view:VachiModelSheetView):VachiCameraFrame{
   return view==='body'?{pitch:0,zoom:2/3.65,focusY:.12,orthographic:true}:{pitch:0,zoom:2/1.82,focusY:.88,orthographic:true};

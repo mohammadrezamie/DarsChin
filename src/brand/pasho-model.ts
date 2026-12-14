@@ -282,3 +282,8 @@ export function pashoProductPose(mood:PashoMood,time:number,reduced=false,gaze:G
 
 /** Deterministic neutral construction pose of the actual product mesh. */
 export function pashoModelSheetPose():Part[]{return pashoProductPose('idle',0,true,centeredGaze);}
+
+/** Private QA only: fixed neutral construction views and separate expression captures. */
+export function vachiReviewPose(view:'body'|'head'|'expression',mood:PashoMood,time:number,reduced:boolean,gaze:Gaze=centeredGaze):Part[]{
+ return view==='expression'?pashoProductPose(mood,time,reduced,gaze):pashoModelSheetPose();
+}

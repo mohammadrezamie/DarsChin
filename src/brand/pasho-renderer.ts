@@ -5,7 +5,7 @@ import {withVachiGarments,vachiGarmentIndices} from './vachi-garment';
 import {vachiCoatGLSL,vachiCoatMode} from './vachi-coat';
 import {indexVachiMesh} from './vachi-indexed-mesh';
 import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
-import { buildMesh, pashoPose,pashoHeroPose,pashoProductPose,pashoModelSheetPose, meshKinds, type MeshKind } from './pasho-model';
+import { buildMesh, pashoPose,pashoHeroPose,pashoProductPose,vachiReviewPose, meshKinds, type MeshKind } from './pasho-model';
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, type Gaze } from './pasho-life';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
@@ -145,7 +145,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
       gl!.uniform1f(uniforms.uOrthographic,camera.orthographic?1:0);
       gl!.uniform1f(uniforms.uStudio,studio?1:0);
       let active:MeshKind|undefined,previousTravel:number|undefined,activeTexture:VachiTextureKind|undefined;
-      for(const part of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?pashoModelSheetPose():(productPresentation?pashoProductPose:studio?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),studio),portrait,'full'),portrait),portrait)){
+      for(const part of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?vachiReviewPose(review,mood,time,reduced,gaze):(productPresentation?pashoProductPose:studio?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),studio),portrait,'full'),portrait),portrait)){
         const offset=isFixedVachiStagePart(part.name)?0:travel;
         if(offset!==previousTravel){gl!.uniform1f(uniforms.uTravel,offset);previousTravel=offset;}
         if(part.geometry){

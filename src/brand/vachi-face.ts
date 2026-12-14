@@ -17,18 +17,34 @@ export function vachiFacePoint(x:number,y:number,z:number):Vec3{
   return [x*(.93+.12*y+.16*gate*lower),y,
     z*(.97+.035*y)+gate*(.55*muzzle+.19*cheek)];
 }
-/** Front depth on the sculpted unit surface, in visible (deformed) XY.
- * Use for fixed attachments before pose articulation, not per vertex. */
+/** Invert the projected horizontal coordinate on the closed front surface.
+ * At fixed y, z²=1-y²-sourceX². The existing face deformation reduces to
+ * a strictly increasing scalar function. Safeguarded Newton normally
+ * converges in 3–4 iterations; retain bisection for any residual. */
 export function vachiFaceFrontDepth(x:number,y:number):number{
-  const radius=Math.sqrt(Math.max(0,1-y*y));
-  let lower=-radius,upper=radius;
-  for(let i=0;i<20;i++){
-    const sourceX=(lower+upper)/2;
-    const sourceZ=Math.sqrt(Math.max(0,1-sourceX*sourceX-y*y));
-    if(vachiFacePoint(sourceX,y,sourceZ)[0]<x)lower=sourceX;else upper=sourceX;
+  if(!Number.isFinite(x)||!Number.isFinite(y))return 0;
+  const r2=Math.max(0,1-y*y),r=Math.sqrt(r2),A=.93+.12*y;
+  if(r===0||Math.abs(x)>=r*A)return 0;
+  const B=.16*Math.exp(-Math.pow((y+.36)/.39,2)),k=.85*.85;
+  let lower=-r,upper=r,sourceX=Math.max(-r,Math.min(r,x/A));
+  let converged=false;
+  for(let i=0;i<6;i++){
+    const q=sourceX*sourceX,z2=Math.max(0,r2-q),g=B*Math.exp(-q/k);
+    const residual=sourceX*(A+g*z2)-x;
+    if(Math.abs(residual)<1e-12){converged=true;break;}
+    if(residual<0)lower=sourceX;else upper=sourceX;
+    const derivative=A+g*(r2-3*q-2*q*z2/k),next=sourceX-residual/derivative;
+    sourceX=Number.isFinite(next)&&next>lower&&next<upper?next:(lower+upper)/2;
   }
-  const sourceX=(lower+upper)/2,sourceZ=Math.sqrt(Math.max(0,1-sourceX*sourceX-y*y));
-  return vachiFacePoint(sourceX,y,sourceZ)[2];
+  if(!converged){
+    for(let i=0;i<36;i++){
+      const q=sourceX*sourceX,projected=sourceX*(A+B*Math.exp(-q/k)*Math.max(0,r2-q));
+      if(Math.abs(projected-x)<1e-12)break;
+      if(projected<x)lower=sourceX;else upper=sourceX;
+      sourceX=(lower+upper)/2;
+    }
+  }
+  return vachiFacePoint(sourceX,y,Math.sqrt(Math.max(0,r2-sourceX*sourceX)))[2];
 }
 /** Cofactor transform of the original radial normal. Finite differences
  * evaluate the smooth deformation at mesh-build time, not per animation frame. */

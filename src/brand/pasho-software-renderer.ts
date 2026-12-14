@@ -4,7 +4,7 @@ import {withVachiGarments} from './vachi-garment';
 import {vachiCoatColor,vachiCoatMode} from './vachi-coat';
 import {indexVachiMesh,type VachiIndexedMesh} from './vachi-indexed-mesh';
 import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
-import { buildMesh,pashoPose,pashoHeroPose,pashoProductPose,pashoModelSheetPose,meshKinds,type MeshKind } from './pasho-model';
+import { buildMesh,pashoPose,pashoHeroPose,pashoProductPose,vachiReviewPose,meshKinds,type MeshKind } from './pasho-model';
 import { centeredGaze,type Gaze } from './pasho-life';
 import type { PashoMood } from './pasho-state';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
@@ -29,7 +29,7 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     raster??=createVachiRaster(w,h);frame??=ctx!.createImageData(w,h);
     raster.clear();
     const {camera,studio,portrait,travel}=resolveVachiDrawFrame({mood,time,reduced,stage,preset,productPresentation,review}),aspect=w/h;
-    for(const p of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?pashoModelSheetPose():(productPresentation?pashoProductPose:studio?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),studio),portrait,'low'),portrait),portrait)){
+    for(const p of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?vachiReviewPose(review,mood,time,reduced,gaze):(productPresentation?pashoProductPose:studio?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),studio),portrait,'low'),portrait),portrait)){
       const offset=isFixedVachiStagePart(p.name)?0:travel,{vertices:v,indices}=p.geometry??meshes[p.mesh];
       const material=surfaceFor(p.name),roughness=surfaceRoughness[material],emission=vachiStageEmission(p.name,studio);
       const coat=vachiCoatMode(p.name,portrait);

@@ -142,3 +142,16 @@ describe('VACHI tilted optical frame',()=>{
   expect(pashoPose('welcome',0,true).find(p=>p.name==='eye-white1')?.mesh).toBe('sphere');
  });
 });
+
+it('inverts the continuous surface accurately across the whole front without relying on fixed attachment fixtures',()=>{
+ for(let iy=0;iy<=80;iy++){
+  const y=-.95+iy*1.9/80,r=Math.sqrt(1-y*y);
+  for(let ix=1;ix<80;ix++){
+   const sourceX=r*(-1+ix/40),z=Math.sqrt(Math.max(0,1-y*y-sourceX*sourceX)),p=vachiFacePoint(sourceX,y,z);
+   expect(vachiFaceFrontDepth(p[0],y)).toBeCloseTo(p[2],8);
+  }
+  expect(vachiFaceFrontDepth(r*(.93+.12*y)+.01,y)).toBe(0);
+ }
+ expect(vachiFaceFrontDepth(NaN,0)).toBe(0);
+ expect(vachiFaceFrontDepth(0,Infinity)).toBe(0);
+});

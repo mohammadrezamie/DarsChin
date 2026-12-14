@@ -11,13 +11,15 @@ const tmp=await mkdtemp(path.join(os.tmpdir(),'vachi-model-sheet-'));
 const out=path.resolve('browser-artifacts/vachi-model-sheet');
 await mkdir(out,{recursive:true});
 let browser;
-const report={views:[],studioIsolation:[],errors:[],note:'Actual procedural model captures, not approved target artwork'};
+const report={views:[],expressions:[],drawCost:[],studioIsolation:[],errors:[],note:'Actual procedural model captures, not approved target artwork; timing measures synchronous draw submission, not GPU completion or device FPS'};
 try{
  await writeFile(path.join(tmp,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><title>VACHI model QA</title><style>body{margin:0;background:white}canvas{display:block;width:900px;height:900px;background:white}</style><canvas id="model"></canvas><script type="module" src="/review.js"></script></html>');
  await writeFile(path.join(tmp,'review.js'),`import {createPashoRenderer} from ${JSON.stringify(path.resolve('src/brand/pasho-renderer.ts'))};import {createPashoSoftwareRenderer} from ${JSON.stringify(path.resolve('src/brand/pasho-software-renderer.ts'))};import {vachiModelSheetAngles} from ${JSON.stringify(path.resolve('src/brand/vachi-camera.ts'))};
  const canvas=document.getElementById('model');let renderer;
  window.initialize=(mode)=>{renderer=mode==='webgl'?createPashoRenderer(canvas):createPashoSoftwareRenderer(canvas);return Boolean(renderer)};
  window.capture=(view,angle,stage=false)=>{renderer.draw('idle',0,angle*Math.PI/180,true,[0,0],stage,'full','detail',false,view);return {width:canvas.width,height:canvas.height}};
+ window.expression=(mood,angle,time=0,reduced=true,gaze=[0,0])=>{renderer.draw(mood,time,angle*Math.PI/180,reduced,gaze,false,'full','detail',false,'expression');};
+ window.measure=()=>{const samples=[];for(let i=0;i<10;i++){const t=performance.now();renderer.draw('welcome',i*.12,Math.PI/4,false,[.4,-.2],false,'full','detail',false,'expression');samples.push(performance.now()-t);}samples.sort((a,b)=>a-b);return {samples,medianMs:(samples[4]+samples[5])/2,p90Ms:samples[8],width:canvas.width,height:canvas.height};};
  window.angles=vachiModelSheetAngles;window.cleanup=()=>renderer?.dispose();`);
  await build({configFile:false,root:tmp,publicDir:false,build:{outDir:path.join(tmp,'dist'),emptyOutDir:true},logLevel:'warn'});
  browser=await chromium.launch({headless:true});
@@ -58,9 +60,24 @@ try{
     report.views.push({mode,view,angle,...size});
    }
   }
+  // Match framing across the six product cues. Also inspect the transient
+  // wink and an offset gaze, which the neutral orthographic sheet cannot show.
+  for(const [name,mood,angle,time,reduced,gaze] of [
+   ...['idle','welcome','guide','thinking','review','celebrate'].map(mood=>[mood,mood,0,0,true,[0,0]]),
+   ['wink','welcome',45,1.1,false,[0,0]],['gaze','guide',45,2,false,[.8,-.4]],
+  ]){
+   await page.evaluate(({mood,angle,time,reduced,gaze})=>window.expression(mood,angle,time,reduced,gaze),{mood,angle,time,reduced,gaze});
+   await canvas.screenshot({path:path.join(out,mode+'-expression-'+name+'.png')});
+   report.expressions.push({mode,name,mood,angle,time,reduced,gaze});
+  }
+  const drawCost=await page.evaluate(()=>window.measure());
+  assert(drawCost.samples.length===10&&drawCost.samples.every(v=>Number.isFinite(v)&&v>=0));
+  report.drawCost.push({mode,...drawCost});
   await page.evaluate(()=>window.cleanup());await page.close();
  }
  assert.equal(report.views.filter(v=>v.mode==='software').length,14);
+ assert.equal(report.expressions.filter(v=>v.mode==='software').length,8);
+ assert(report.drawCost.some(v=>v.mode==='software'));
  assert.equal(report.errors.filter(x=>!x.startsWith('WebGL unavailable')).length,0);
 }finally{
  await writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');
