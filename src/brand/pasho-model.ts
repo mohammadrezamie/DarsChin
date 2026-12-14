@@ -1,6 +1,6 @@
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, clampGaze, type Gaze, type PashoActivity } from './pasho-life';
-import {activityTransition,blendVachiParts} from './vachi-performance';
+import {activityTransition,blendVachiParts,vachiEase} from './vachi-performance';
 import {enforceVachiArmRig,enforceVachiLegRig} from './vachi-rig';
 import { walkCycle } from './pasho-motion';
 import { vachiHeadRoll,articulateVachiHead,vachiSignatureWink } from './vachi-expression';
@@ -104,8 +104,22 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze,
   for(const s of [-1,1]){
     add('strap'+s,[s*0.31,-0.21,0.29],[0.055,0.38,0.075],forest,-s*0.13);
   }
-  const left:Vec3=activity==='signature'?[.24,-.23,.52]:activity==='celebrate'?[-.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='inspect'?[-0.19,0.38,0.50]:activity==='study'?[-0.29,0.24,0.36]:activity==='laptop'?[-0.29,-0.46,0.61]:[-0.65,-0.65,0.13];
-  const right:Vec3=activity==='signature'?[-.22,-.36,.55]:activity==='celebrate'?[.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='point'?[0.93,0.12+Math.sin(t*2)*0.035,0.19]:activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
+  let left:Vec3=activity==='signature'?[.24,-.23,.52]:activity==='celebrate'?[-.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='inspect'?[-0.19,0.38,0.50]:activity==='study'?[-0.29,0.24,0.36]:activity==='laptop'?[-0.29,-0.46,0.61]:[-0.65,-0.65,0.13];
+  let right:Vec3=activity==='signature'?[-.22,-.36,.55]:activity==='celebrate'?[.77,.35+(reduced?0:Math.sin(t*5)*.11),.18]:activity==='point'?[0.93,0.12+Math.sin(t*2)*0.035,0.19]:activity==='wave'?[0.88,0.18+wave,0.10]:activity==='study'?[0.36,-0.43,0.46]:activity==='coffee'?[0.41,0.12+Math.sin(t*2)*0.13,0.54]:activity==='laptop'?[0.30,-0.46,0.61]:[0.63,-0.66,0.13];
+  if(productCue&&productCue!=='welcome'){
+    // Same signature mesh and wardrobe for every cue. Only rig targets change.
+    const rest:[Vec3,Vec3]=[[-.84,-.64,.08],[.84,-.64,.08]];
+    const targets:Record<Exclude<PashoMood,'welcome'>,[Vec3,Vec3]>={
+      idle:rest,thinking:[[-.72,-.57,.14],[.18,.24,.63]],
+      guide:[[-.72,-.57,.14],[1.04,-.05,.34]],
+      review:[[-.23,-.33,.53],[.78,-.46,.29]],
+      celebrate:[[-.82,.38,.20],[.82,.38,.20]],
+    };
+    const weight=reduced?1:vachiEase(t/.55);
+    const target=targets[productCue];
+    const blend=(a:Vec3,b:Vec3):Vec3=>a.map((v,i)=>v+(b[i]-v)*weight) as Vec3;
+    left=blend(rest[0],target[0]);right=blend(rest[1],target[1]);
+  }
   for(const [side,end] of [[-1,left],[1,right]] as const){
     const shoulder:Vec3=[side*0.43,-0.10,0.01];
     const hand:Vec3=walking?[end[0],end[1],end[2]-side*walk]:end;
@@ -245,3 +259,6 @@ export function pashoProductPose(mood:PashoMood,time:number,reduced=false,gaze:G
  const t=reduced||!Number.isFinite(time)?0:Math.min(4,Math.max(0,time));
  return withVachiPortraitDetail(enforceVachiLegRig(enforceVachiArmRig(rawPashoPose('signature',t,reduced,gaze,mood),true),true));
 }
+
+/** Deterministic neutral construction pose of the actual product mesh. */
+export function pashoModelSheetPose():Part[]{return pashoProductPose('idle',0,true,centeredGaze);}

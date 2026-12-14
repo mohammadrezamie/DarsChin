@@ -17,6 +17,7 @@ on:
       - "scripts/browser-vahedchi-smoke.mjs"
       - "scripts/browser-vahedchi-product-smoke.mjs"
       - "scripts/browser-vachi-product-review.mjs"
+      - "scripts/browser-vachi-model-sheet.mjs"
       - ".github/workflows/pages-preview.yml"
       - "scripts/configure-browser-apt.sh"
       - ".github/workflows/browser-preview-gate.yml"
