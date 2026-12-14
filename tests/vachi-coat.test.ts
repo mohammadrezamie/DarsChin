@@ -43,7 +43,8 @@ describe('VACHI continuous coat and rooted tail',()=>{
   });
   it('wires coat rules into both rendering paths',()=>{
     const gpu=readFileSync('src/brand/pasho-renderer.ts','utf8'),cpu=readFileSync('src/brand/pasho-software-renderer.ts','utf8');
-    for(const token of ['vachiCoatGLSL','coatColor(uColor,vLocal,uCoatMode)','vachiCoatMode(part.name,stage'])expect(gpu).toContain(token);
-    for(const token of ['vachiCoatColor(p.color','vachiCoatMode(p.name,stage'])expect(cpu).toContain(token);
+    for(const renderer of [gpu,cpu])expect(renderer).toContain("const portrait=stage&&(mood==='welcome'||productPresentation);");
+    for(const token of ['vachiCoatGLSL','coatColor(uColor,vLocal,uCoatMode)','vachiCoatMode(part.name,portrait)'])expect(gpu).toContain(token);
+    for(const token of ['vachiCoatColor(p.color','vachiCoatMode(p.name,portrait)'])expect(cpu).toContain(token);
   });
 });
