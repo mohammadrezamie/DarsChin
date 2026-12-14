@@ -203,3 +203,6 @@ Integrate the two apply-ready, locally reviewed patches from [private roster foc
 
 
 - December 14: connected management workspace redesign replaces product overview cards with role-filtered operation tasks and grouped actual data, preserving legacy rendering, existing navigation authorization and retry. Verified exact AdminDashboard scope and stats; Graphify main neighbor evidence and new data-presentation skill applied. Three tests plus actual browser navigation/metric checks; consolidated with week workspace for one CI batch. Human visual review and physical devices still pending.
+
+
+- December 14: first timetable/operations exact-head quality attempt at c55315e ran 2,070 tests, 2,069 passed; one historical SSR assertion expected the short-class disclosure class to start with `hidden`. Restore that existing markup contract without changing the assertion. First product-browser failure occurred before the new fixture: fresh demo is volatile until a confirmed write. Move the entire new week scenario after existing teacher-journey acceptance materializes the synthetic store, retain the original checks, and assert the isolated student identity before modifying the fixture. No runtime data/authorization change. Requalify exact head.

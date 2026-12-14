@@ -148,7 +148,7 @@ export const FluidWeekTimetable: React.FC<{
       </div>
 
       {compactBlocks.length > 0 && (
-        <details className="vh-week-short hidden rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 md:block print:hidden">
+        <details className="hidden rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 md:block print:hidden vh-week-short">
           <summary className="cursor-pointer rounded text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
             {onRemove ? 'حذف کلاس‌های کوتاه از برنامه' : 'جزئیات کلاس‌های کوتاه'}
           </summary>
