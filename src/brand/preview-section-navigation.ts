@@ -5,11 +5,11 @@ import { vahedchiBrandActive } from './vahedchi-preview';
 export function isPreviewSectionAnchor(href:string):boolean{
   return /^#[a-z][a-z0-9-]*$/.test(href);
 }
-export function scrollPreviewSection(event:MouseEvent<HTMLAnchorElement>){
+export function scrollPreviewSection(event:MouseEvent<HTMLAnchorElement>,fallbackId?:string){
   if(!vahedchiBrandActive||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const href=event.currentTarget.getAttribute('href')||'';
   if(!isPreviewSectionAnchor(href))return;
-  const target=document.getElementById(href.slice(1));
+  const target=document.getElementById(href.slice(1))||(fallbackId?document.getElementById(fallbackId):null);
   if(!target)return;
   event.preventDefault();
   const temporary=!target.hasAttribute('tabindex');

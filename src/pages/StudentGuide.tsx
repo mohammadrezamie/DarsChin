@@ -2,6 +2,7 @@ import {publicDemoEnabled} from '../config/demo-availability';
 import { brandIdentity, brandCopy } from '../brand/brand-identity';
 import { BrandMark } from '../components/BrandMark';
 import {VahedchiLandingHeader} from '../brand/VahedchiLandingHeader';
+import {VahedchiPublicMain} from '../brand/VahedchiPublicMain';
 import { vahedchiProduct, vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -10,7 +11,6 @@ import { studentSectionHelp } from '../help/student-sections';
 import { usePashoHelp } from '../brand/PashoPreviewFrame';
 import {useAuth} from '../context/AuthContext';
 import {landingEntry} from '../brand/landing-entry';
-import {scrollPreviewSection} from '../brand/preview-section-navigation';
 import {normalizeHelpSearch, matchesHelpSearch} from '../help/help-search';
 
 const questions = [
@@ -44,16 +44,15 @@ export const StudentGuide: React.FC = () => {
   const filteredQuestions = useMemo(() => availableQuestions.filter(item =>matchesHelpSearch(normalized,[item.q,item.a])), [normalized,publicDemoEnabled]);
 
   if(vahedchiProduct)return <div dir="rtl" lang="fa" className="vh-home vh-rebuild vh-clean-public vh-guide" data-public-product-page="/help">
-    <a href="#vh-main" className="vh-skip-link" onClick={scrollPreviewSection}>رفتن به محتوای اصلی</a>
     <VahedchiLandingHeader account={entry.account} accountLabel={entry.accountLabel}/>
-    <main id="vh-main" tabIndex={-1}>
-      <div className="vh-clean-title vh-guide-title"><h1>راهنمای واحدچی</h1><p>پاسخ سؤال‌ها و مراحل کار با ابزارهای انتخاب واحد.</p></div>
+    <VahedchiPublicMain>
+      <div className="vh-clean-title vh-guide-title"><h1 id="vh-title">راهنمای واحدچی</h1><p>پاسخ سؤال‌ها و مراحل کار با ابزارهای انتخاب واحد.</p></div>
       <div className="vh-guide-search"><label htmlFor="darschin-guide-search">دنبال چه چیزی هستی؟</label><div className="vh-guide-field"><Search size={22} aria-hidden="true"/><input id="darschin-guide-search" type="search" value={query} onChange={event=>setQuery(event.currentTarget.value)} placeholder="مثلاً پیش‌نیاز، تداخل یا کد درس"/>{query&&<button type="button" aria-label="پاک کردن جست‌وجو" onClick={()=>{setQuery('');document.getElementById('darschin-guide-search')?.focus();}}><X size={20} aria-hidden="true"/></button>}</div>{normalized&&<p role="status" className="vh-guide-count">{(filteredCategories.length+filteredQuestions.length).toLocaleString('fa-IR')} نتیجه</p>}</div>
       {filteredCategories.length>0&&<section aria-labelledby="help-sections-title" className="vh-guide-group"><h2 id="help-sections-title">راهنمای ابزارها</h2><div className="vh-guide-list">{filteredCategories.map(([id])=>{const item=studentSectionHelp[id];return <details key={id} onToggle={event=>{if(event.currentTarget.open)pashoHelp(id);}}><summary><span><strong>{item.title}</strong><small>{item.purpose}</small></span><ChevronDown size={20} aria-hidden="true"/></summary><div className="vh-guide-answer"><ol>{item.steps.map(step=><li key={step}>{step}</li>)}</ol>{'note' in item&&<p className="vh-guide-note">{brandCopy(item.note)}</p>}<Link className="vh-guide-task" to={entry.student(id)}>رفتن به این بخش <ArrowLeft size={17} aria-hidden="true"/></Link></div></details>;})}</div></section>}
       {filteredQuestions.length>0&&<section className="vh-guide-group" aria-labelledby="help-faq-title"><h2 id="help-faq-title">سؤال‌های متداول</h2><div className="vh-guide-list">{filteredQuestions.map(({q,a})=><details key={q}><summary><strong>{q}</strong><ChevronDown size={20} aria-hidden="true"/></summary><div className="vh-guide-answer"><p>{a}</p></div></details>)}</div></section>}
       {!filteredCategories.length&&!filteredQuestions.length&&<div className="vh-guide-empty"><Search size={28} aria-hidden="true"/><h2>نتیجه‌ای پیدا نشد</h2><p>یک کلمه کوتاه‌تر یا نام ابزار را امتحان کن.</p></div>}
       <div className="vh-guide-support"><div><h2>مشکل حل نشد؟</h2><p>از بخش پشتیبانی میز کار، درخواست خودت را ثبت کن.</p></div><Link to={entry.student('support')} className="vh-secondary">پشتیبانی <ArrowLeft size={18} aria-hidden="true"/></Link></div>
-    </main>
+    </VahedchiPublicMain>
   </div>;
 
   return <div dir="rtl" className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">

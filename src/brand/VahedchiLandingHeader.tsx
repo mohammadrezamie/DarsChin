@@ -9,11 +9,12 @@ import {VahedchiThemeControl} from './VahedchiThemeControl';
 export function VahedchiLandingHeader({account='/login',accountLabel='ورود'}:{account?:string;accountLabel?:string}={}){
  const {pathname}=useLocation(),drawer=useRef<HTMLDialogElement>(null),desktopNav=useRef<HTMLElement>(null),[open,setOpen]=useState(false);
  const close=()=>drawer.current?.close();
+ const closeForLink=(event:React.MouseEvent<HTMLAnchorElement>)=>{if(!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)close();};
  const show=()=>{const dialog=drawer.current;if(!dialog||dialog.open||window.matchMedia('(min-width:768px)').matches)return;dialog.showModal();setOpen(true);};
  useEffect(()=>{drawer.current?.close();},[pathname]);
  useEffect(()=>{
   const media=window.matchMedia('(min-width:768px)');
-  const onChange=()=>{if(media.matches&&drawer.current?.open){drawer.current.close();desktopNav.current?.querySelector<HTMLAnchorElement>('[aria-current=page], a')?.focus();}};
+  const onChange=()=>{if(media.matches&&drawer.current?.open){drawer.current.close();const nav=desktopNav.current;(nav?.querySelector<HTMLAnchorElement>('a[aria-current=page]')??nav?.querySelector<HTMLAnchorElement>('a'))?.focus();}};
   media.addEventListener('change',onChange);
   return()=>media.removeEventListener('change',onChange);
  },[]);
@@ -26,6 +27,6 @@ export function VahedchiLandingHeader({account='/login',accountLabel='ورود'}
  </header>
  <dialog ref={drawer} id="vh-public-menu" className="vh-public-menu" aria-labelledby="vh-menu-title" onClose={()=>setOpen(false)} onClick={event=>{if(event.target===event.currentTarget){const bounds=event.currentTarget.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)close();}}}>
   <div className="vh-menu-head"><strong id="vh-menu-title">واحدچی</strong><button type="button" autoFocus className="vh-menu-trigger" aria-label="بستن منوی سایت" onClick={close}><X size={24} aria-hidden="true"/></button></div>
-  <nav aria-label="منوی اصلی سایت" data-public-menu-navigation><Link to="/" onClick={close} aria-current={pathname==='/'?'page':undefined}>صفحه اصلی</Link>{publicNavigation.map(p=><Link key={p.path} to={p.path} onClick={close} aria-current={pathname===p.path?'page':undefined}>{p.label}</Link>)}</nav>
+  <nav aria-label="منوی اصلی سایت" data-public-menu-navigation><Link to="/" onClick={closeForLink} aria-current={pathname==='/'?'page':undefined}>صفحه اصلی</Link>{publicNavigation.map(p=><Link key={p.path} to={p.path} onClick={closeForLink} aria-current={pathname===p.path?'page':undefined}>{p.label}</Link>)}</nav>
  </dialog></>;
 }
