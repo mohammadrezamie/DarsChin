@@ -29,6 +29,26 @@
     {
       "source": "/admin",
       "destination": "/index.html"
+    },
+    {
+      "source": "/features",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/features/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/for-universities",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/help",
+      "destination": "/index.html"
     }
   ],
   "buildCommand": "node scripts/build-vercel-brand-preview.mjs"

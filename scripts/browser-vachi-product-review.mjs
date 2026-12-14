@@ -56,7 +56,7 @@ try{
     for(const choice of await theme.getByRole('radio').all()){
       const bounds=await choice.boundingBox();assert(bounds&&bounds.width>=44&&bounds.height>=44,'Theme target too small');
     }
-    const nav=page.locator('.vh-header nav');assert.equal(await nav.getByRole('link').count(),3);
+    const nav=page.locator('.vh-header nav');assert.equal(await nav.getByRole('link').count(),4);assert.equal(await page.getByRole('button',{name:'باز کردن منوی سایت',exact:true}).count(),1);
     await theme.getByRole('radio',{name:'روز',exact:true}).check();
     await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
     assert.equal(await page.locator('.vh-hero .vh-primary').count(),1);

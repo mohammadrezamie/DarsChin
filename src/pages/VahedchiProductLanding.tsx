@@ -8,6 +8,7 @@ import {publicDemoEnabled} from '../config/demo-availability';
 import {VahedchiLandingPlanner} from '../brand/VahedchiLandingPlanner';
 import {landingEntry} from '../brand/landing-entry';
 import {useAuth} from '../context/AuthContext';
+import {PrerequisiteExample,ConflictExample} from '../brand/PublicProductExamples';
 import type {PashoCue} from '../brand/pasho-state';
 
 const VachiProductPortrait=React.lazy(()=>import('../brand/VachiProductPortrait'));
@@ -63,6 +64,7 @@ export function VahedchiProductLanding(){
         <div className="vh-section-intro"><p className="vh-eyebrow">مسیر کامل انتخاب واحد</p><h2 id="vh-product-title">فقط جدول کلاس نیست؛ یک مسیر کامل است.</h2><p>چهار مرحله برای اینکه تصمیم‌های تحصیلی‌ات را با اطلاعات روشن‌تری بگیری.</p></div>
         <div className="vh-capabilities vh-editorial-grid">{capabilities.map(({id,icon:Icon,title,description},i)=><article key={id}><div className="vh-cap-top"><span className="vh-cap-symbol"><Icon size={28} aria-hidden="true"/></span><span className="vh-step-number">{fa(i+1).padStart(2,'۰')}</span></div><h3>{title}</h3><p>{description}</p><Link to={entry.student(id)} aria-label={'مشاهده بخش: '+title}>مشاهده بخش <ArrowUpLeft size={17} aria-hidden="true"/></Link></article>)}</div>
       </section>
+      <section className="vh-section vh-feature-proof" aria-labelledby="vh-proof-title"><div className="vh-section-intro"><h2 id="vh-proof-title">قبل از انتخاب، نتیجه را ببین</h2><p>دو مثال تعاملی از شیوهٔ بررسی شرایط و تداخل ساعت کلاس‌ها.</p></div><div className="vh-proof-grid"><div><PrerequisiteExample/><Link className="vh-secondary" to="/features/prerequisites">معرفی پیش‌نیازها <ArrowLeft size={18} aria-hidden="true"/></Link></div><div><ConflictExample/><Link className="vh-secondary" to="/features/schedule">معرفی تداخل‌سنج <ArrowLeft size={18} aria-hidden="true"/></Link></div></div><Link className="vh-primary" to="/features">همه امکانات واحدچی <ArrowLeft size={18} aria-hidden="true"/></Link></section>
       <section id="education" className="vh-education" aria-labelledby="vh-education-title">
         <div><p className="vh-eyebrow">برای تیم آموزشی</p><h2 id="vh-education-title">ترم آینده، از نگاه تیم آموزش.</h2><p>مدیران گروه و تیم آموزش می‌توانند در محدوده دسترسی خود، نیازسنجی، چارت و اطلاعات ارائه درس‌ها را مدیریت کنند.</p><Link to={entry.education} className="vh-secondary">{publicDemoEnabled?'مشاهده محیط مدیریت نمونه':'ورود به سامانه'} <ArrowLeft size={18} aria-hidden="true"/></Link></div>
         <div className="vh-education-list">{[{tab:'demand',icon:ClipboardList,title:'نیازسنجی ترم آینده',desc:'مرور درخواست‌ها و گزارش‌های گروه'},{tab:'curricula',icon:GraduationCap,title:'چارت و قوانین آموزشی',desc:'تعریف و بررسی ساختار آموزشی'},{tab:'offerings',icon:CalendarDays,title:'مدیریت ارائه درس‌ها',desc:'مرور گروه‌های ارائه‌شده و برنامه‌ها'}].map(({tab,icon:Icon,title,desc})=>{
@@ -70,6 +72,7 @@ export function VahedchiProductLanding(){
           return target?<Link key={tab} to={target} className="vh-education-task" aria-label={'بخش مدیریت: '+title}><Icon size={24} aria-hidden="true"/><span><strong>{title}</strong><small>{desc}</small></span><ArrowUpLeft size={18} aria-hidden="true"/></Link>:<div key={tab}><Icon size={24} aria-hidden="true"/><span><strong>{title}</strong><small>{desc}</small><small>بسته به سطح دسترسی</small></span></div>;
         })}</div>
       </section>
+      <section className="vh-home-story"><div><h2>یک راهکار از تکین‌پرو</h2><p>واحدچی برای روشن‌تر کردن مسیر انتخاب واحد ساخته شده است. با داستان شکل‌گیری محصول و شرکت سازنده آشنا شو.</p></div><Link className="vh-secondary" to="/about">درباره ما <ArrowLeft size={18} aria-hidden="true"/></Link></section>
       <section className="vh-questions" id="vh-questions" aria-labelledby="vh-questions-title">
         <div><p className="vh-eyebrow">قبل از شروع</p><h2 id="vh-questions-title">سؤالی داری؟</h2><p>چند نکته مهم درباره حساب کاربری و برنامه‌ریزی ترم.</p></div>
         <div className="vh-question-list">{[

@@ -2,6 +2,8 @@ import React from 'react';
 import {describe,it,expect} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {MemoryRouter} from 'react-router-dom';
+import {VahedchiPublicPage} from '../src/pages/VahedchiPublicPage';
+import {publicProductPages} from '../src/brand/public-product-pages';
 import {VahedchiProductLanding} from '../src/pages/VahedchiProductLanding';
 import {getSelectedCourses,DEMO_INITIAL_IDS} from '../src/demo/course-planner';
 import {readFileSync,existsSync} from 'node:fs';
@@ -59,4 +61,25 @@ it('keeps task actions and verified metrics in a compact disclosure without inve
   expect(html).toContain('پروندهٔ تحصیلی');expect(html).toContain('دریافت دروس');
   expect(html).toContain('مصوبه یا مجوز رسمی دانشگاه نیستند');
   expect(html).not.toContain('برنامه ترمت را در یک مسیر منظم مدیریت کن');
+});
+
+
+describe('public product information architecture',()=>{
+  it('renders six distinct real public destinations with one heading and a native menu',()=>{
+    expect(new Set(publicProductPages.map(p=>p.path)).size).toBe(6);
+    for(const p of publicProductPages){
+      const html=renderToStaticMarkup(<MemoryRouter initialEntries={[p.path]}><VahedchiPublicPage/></MemoryRouter>);
+      expect(html).toContain('data-public-product-page="'+p.path+'"');
+      expect(html.match(/<h1/g)).toHaveLength(1);
+      expect(html).toContain('<dialog');expect(html).toContain('aria-controls="vh-public-menu"');
+      expect(html).not.toContain('pasho-studio-controls');
+    }
+  });
+  it('labels examples as fictional and the company attribution as a public source',()=>{
+    const render=(path:string)=>renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><VahedchiPublicPage/></MemoryRouter>);
+    expect(render('/features/prerequisites')).toContain('مثال آموزشی فرضی');
+    expect(render('/features/schedule')).toContain('تداخل نمونه: ساعت ۰۹ تا ۱۰ شنبه');
+    expect(render('/about')).toContain('https://tnacompany.ir/');
+    expect(render('/about')).toContain('تکین‌پرو');
+  });
 });
