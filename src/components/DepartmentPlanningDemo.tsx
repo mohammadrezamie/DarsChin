@@ -8,10 +8,10 @@ import {cloneTeachingResources,updateTeachingResource,removeTeachingResource,new
 import {compareDepartmentProposals,type SuggestionReason} from '../domain/department-offering-suggestions';
 import {CLASS_WEEKDAYS} from '../domain/plan-conflicts';
 import {departmentCourses,reviewDepartmentDraft,type DraftSection,type TeachingWindow,type PlanIssueCode,type TeachingResource} from '../domain/department-offering-planner';
-import {demoScope,demoDepartmentCourses,demoTeachingResources,demoSections,demoSectionTemplates} from '../demo/department-planner-fixture';
+import {demoScope,demoDepartmentCourses,demoTeachingResources,demoSections,demoSectionTemplates,demoFixedSectionTemplates} from '../demo/department-planner-fixture';
 
 const labels:Record<PlanIssueCode,string>={'duplicate-section':'شناسه گروه تکراری','course-outside-scope':'درس خارج از مالکیت گروه','unknown-instructor':'استاد نامشخص','instructor-not-authorized':'مجوز تدریس این درس یا نقش تأیید نشده','capacity-invalid':'ظرفیت نامعتبر','missing-session':'جلسه تعریف نشده','invalid-time':'زمان جلسه نامعتبر','outside-availability':'خارج از زمان حضور استاد','instructor-overlap':'هم‌پوشانی زمان تدریس استاد','workload-unknown':'سقف یا تعهد تدریس نامشخص','workload-exceeded':'بیش از سقف تدریس','resource-data-invalid':'اطلاعات حضور یا تعهد ناقص'};
-const reasons:Record<SuggestionReason,string>={'unknown-demand':'تقاضا نامشخص','unknown-capacity':'ظرفیت فعلی نامشخص','missing-template':'الگوی معتبر جلسه یا ظرفیت موجود نیست','no-slot-found':'در جست‌وجوی فعلی زمان سازگار پیدا نشد','search-limit':'سقف جست‌وجو رسیده؛ گزینه‌های دیگر ممکن است','draft-invalid':'ابتدا هشدارهای پیش‌نویس را برطرف کنید'};
+const reasons:Record<SuggestionReason,string>={'unknown-demand':'تقاضا نامشخص','unknown-capacity':'ظرفیت فعلی نامشخص','missing-template':'الگوی معتبر جلسه یا ظرفیت موجود نیست','no-slot-found':'در جست‌وجوی فعلی زمان سازگار پیدا نشد','search-limit':'سقف جست‌وجو رسیده؛ گزینه‌های دیگر ممکن است','draft-invalid':'ابتدا هشدارهای پیش‌نویس را برطرف کنید','unverified-slot-rule':'قاعده ساعت‌بندی کامل و معتبر نیست'};
 const fa=(n:number)=>n.toLocaleString('fa-IR');
 const field='vh-department-field min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-900';
 const courseList=departmentCourses(demoScope,demoDepartmentCourses);
@@ -24,6 +24,7 @@ export function DepartmentPlanningDemo(){
  const [workflowGeneration,setWorkflowGeneration]=useState(0);
  const [proposal,setProposal]=useState<{base:DraftSection[];resources:TeachingResource[];options:ReturnType<typeof compareDepartmentProposals>}|null>(null);
  const [optionIndex,setOptionIndex]=useState(0);
+ const [fixedMode,setFixedMode]=useState(false);
  const options=proposal?.base===sections&&proposal.resources===resources?proposal.options:null;
  const currentProposal=options?.[optionIndex]?.result??null;
  const review=useMemo(()=>reviewDepartmentDraft(demoScope,demoDepartmentCourses,resources,sections),[sections,resources]);
@@ -58,7 +59,9 @@ export function DepartmentPlanningDemo(){
   <section aria-label="پیشنهاد گروه‌های جدید" className="vh-department-panel space-y-3">
    <h4 className="flex items-center gap-2 font-bold"><Sparkles aria-hidden="true" size={18}/> پیشنهاد گروه برای کسری ظرفیت و تعداد گروه</h4>
    <p className="text-xs leading-7">با الگوهای یک یا چندجلسه‌ای نمونه، زمان حضور و بار تدریس استادان بررسی می‌شود. هیچ گروه قبلی تغییر نمی‌کند؛ جست‌وجو محدود است و بهترین پاسخ قطعی را تضمین نمی‌کند.</p>
-   <button type="button" className="dc-primary-action min-h-11 rounded-xl px-3 text-xs font-bold" disabled={sections.length>=20} onClick={()=>{setOptionIndex(0);setProposal({base:sections,resources,options:compareDepartmentProposals({scope:demoScope,courses:demoDepartmentCourses,resources,sections,templates:demoSectionTemplates,maxAdded:20-sections.length})});}}>محاسبه پیشنهاد نمونه</button>
+   <label className="block text-xs font-bold">روش ساعت‌بندی پیشنهاد جدید<select aria-label="روش ساعت‌بندی پیشنهاد" className={field} value={fixedMode?'fixed':'flexible'} onChange={e=>{setFixedMode(e.target.value==='fixed');setProposal(null);}}><option value="flexible">الگوی مدت جلسه نمونه</option><option value="fixed">بازه‌های ثابت پروفایل فرضی</option></select></label>
+   {fixedMode&&<p className="vh-department-note">فقط گروه‌های جدید با بازه‌های ثابت سه‌واحدی پروفایل فرضی بررسی می‌شوند؛ مدت اشغال شامل وقفه است. گروه‌های قبلی تغییر نمی‌کنند و تأیید دانشگاه محسوب نمی‌شود. تنظیمات پیش‌نمایش مستقل بالا وارد این پروفایل نمی‌شوند.</p>}
+   <button type="button" className="dc-primary-action min-h-11 rounded-xl px-3 text-xs font-bold" disabled={sections.length>=20} onClick={()=>{setOptionIndex(0);setProposal({base:sections,resources,options:compareDepartmentProposals({scope:demoScope,courses:demoDepartmentCourses,resources,sections,templates:fixedMode?demoFixedSectionTemplates:demoSectionTemplates,maxAdded:20-sections.length})});}}>محاسبه پیشنهاد نمونه</button>
    {currentProposal&&<div className="space-y-2" role="region" aria-label="نتیجه پیشنهاد گروه‌ها">
     <div role="group" aria-label="مقایسه گزینه‌های پیشنهادی" className="grid grid-cols-2 gap-2">{options?.map((option,index)=><button type="button" key={option.strategy} aria-pressed={optionIndex===index} onClick={()=>setOptionIndex(index)} className={'min-h-11 rounded-xl border p-3 text-start text-xs leading-6 '+(optionIndex===index?'border-teal-700 bg-teal-50 dark:bg-teal-950':'border-slate-200 dark:border-slate-700')}><strong className="block">{option.strategy==='earliest'?'اولویت زمان‌های زودتر':'اولویت زمان‌های دیرتر'}</strong>{fa(option.result.additions.length)} گروه · {fa(option.result.review.coverage.reduce((n,row)=>n+(row.unmet??0),0))} کسری ظرفیت معلوم · {fa(option.result.review.coverage.reduce((n,row)=>n+(row.remainingSections??0),0))} کسری گروه معلوم</button>)}</div>
     <p className="text-xs font-bold">{fa(currentProposal.additions.length)} گروه پیشنهادی · {fa(currentProposal.trials)} بررسی زمان</p>
@@ -69,7 +72,7 @@ export function DepartmentPlanningDemo(){
   </section>
   <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">ویرایش گروه‌ها</h4><div className="flex flex-wrap gap-2">
    <button type="button" className="dc-primary-action inline-flex min-h-11 items-center gap-1 px-3 text-xs" disabled={sections.length>=20} onClick={()=>{setSections(old=>[...old,{id:'s'+serial,courseId:courseList[0].id,instructorId:'',capacity:null,sessions:[{day:'شنبه',start:'08:00',end:'10:00'}]}]);setSerial(n=>n+1);}}><Plus size={16}/> افزودن گروه نمونه</button>
-   <button type="button" className="dc-secondary-action inline-flex min-h-11 items-center gap-1 px-3 text-xs" onClick={()=>{setSections(demoSections.map(s=>({...s,sessions:s.sessions.map(x=>({...x}))})));setSerial(3);setResources(cloneTeachingResources(demoTeachingResources));setResourceSerial(1);setProposal(null);setWorkflowGeneration(n=>n+1);}}><RotateCcw size={16}/> بازنشانی نمونه</button>
+   <button type="button" className="dc-secondary-action inline-flex min-h-11 items-center gap-1 px-3 text-xs" onClick={()=>{setSections(demoSections.map(s=>({...s,sessions:s.sessions.map(x=>({...x}))})));setSerial(3);setResources(cloneTeachingResources(demoTeachingResources));setResourceSerial(1);setFixedMode(false);setProposal(null);setWorkflowGeneration(n=>n+1);}}><RotateCcw size={16}/> بازنشانی نمونه</button>
   </div></div>
   {sections.map((s,index)=><article key={s.id} aria-label={'گروه نمونه '+fa(index+1)} className="vh-department-panel space-y-2">
    <div className="flex items-center justify-between"><strong>گروه {fa(index+1)}</strong><button type="button" aria-label={'حذف گروه نمونه '+fa(index+1)} className="min-h-11 min-w-11 text-rose-700 dark:text-rose-300" onClick={()=>setSections(old=>old.filter(x=>x.id!==s.id))}><Trash2 aria-hidden="true" size={18}/></button></div>

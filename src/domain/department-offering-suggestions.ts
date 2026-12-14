@@ -1,10 +1,11 @@
 import {departmentCourses,reviewDepartmentDraft,mergedTeachingAvailability,type DepartmentScope,type DepartmentCourse,type TeachingResource,type DraftSection,type TeachingWindow} from './department-offering-planner';
-import {CLASS_WEEKDAYS} from './plan-conflicts';
+import {CLASS_WEEKDAYS,normalizedClassDay} from './plan-conflicts';
+import {confirmedDepartmentSlots,type DepartmentSlotRule} from './department-slot-rules';
 
-export type SectionTemplate = {courseId:string;capacity:number} & ({sessionMinutes:number;sessionDurations?:never;distinctDays?:never}|{sessionDurations:readonly number[];distinctDays:boolean;sessionMinutes?:never});
+export type SectionTemplate = {courseId:string;capacity:number;fixedSlotRule?:{rule:DepartmentSlotRule;days:readonly string[]}} & ({sessionMinutes:number;sessionDurations?:never;distinctDays?:never}|{sessionDurations:readonly number[];distinctDays:boolean;sessionMinutes?:never});
 export type DepartmentSuggestionStrategy = 'earliest'|'latest';
 const durations=(t:SectionTemplate):readonly number[]=>t.sessionDurations??[t.sessionMinutes];
-export type SuggestionReason = 'unknown-demand'|'unknown-capacity'|'missing-template'|'no-slot-found'|'search-limit'|'draft-invalid';
+export type SuggestionReason = 'unknown-demand'|'unknown-capacity'|'missing-template'|'no-slot-found'|'search-limit'|'draft-invalid'|'unverified-slot-rule';
 const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 
 /** Bounded, deterministic, additive heuristic, not an optimal solver.
@@ -38,6 +39,12 @@ export function suggestDepartmentSections(input:{
   const matches=templates.filter(t=>t.courseId===target.courseId&&validTemplate(t));
   if(matches.length!==1){reasons.push({courseId:target.courseId,reason:'missing-template'});continue;}
   const template=matches[0];
+  const fixed=template.fixedSlotRule;
+  const fixedSlots=fixed?confirmedDepartmentSlots(fixed.rule):null;
+  // Fixed-rule mode never falls back to arbitrary starts. Explicit one-session
+  // scope: practical/combined and multi-session rules need separate approval.
+  const fixedDays=fixed?fixed.days.map(normalizedClassDay):[];
+  if(fixed&&(!fixedSlots?.length||!fixedDays.length||fixedDays.some(d=>!d)||new Set(fixedDays).size!==fixedDays.length||durations(template).length!==1||fixedSlots.some(slot=>slot.instructionMinutes!==durations(template)[0]))){reasons.push({courseId:target.courseId,reason:'unverified-slot-rule'});continue;}
   while(unmet>0||remaining>0){
    if(additions.length>=maxAdded||trials>=maxTrials){limited=true;reasons.push({courseId:target.courseId,reason:'search-limit'});break;}
    let chosen:DraftSection|undefined;
@@ -58,13 +65,15 @@ export function suggestDepartmentSections(input:{
      const duration=sessionDurations[sessions.length];
      for(const window of windows){
       if(template.distinctDays&&sessions.some(s=>s.day===window.day))continue;
-      const starts:number[]=[];
-      for(let start=window.start;start+duration<=window.end;start+=30)starts.push(start);
-      if(input.strategy==='latest')starts.reverse();
-      for(const start of starts){
+      if(fixed&&!fixedDays.includes(window.day))continue;
+      const times:{start:number;end:number}[]=[];
+      if(fixedSlots){for(const slot of fixedSlots)if(slot.start>=window.start&&slot.end<=window.end)times.push({start:slot.start,end:slot.end});}
+      else for(let start=window.start;start+duration<=window.end;start+=30)times.push({start,end:start+duration});
+      if(input.strategy==='latest')times.reverse();
+      for(const {start,end} of times){
        if(trials>=maxTrials)return undefined;
        trials++;
-       const next=[...sessions,{day:window.day,start:clock(start),end:clock(start+duration)}];
+       const next=[...sessions,{day:window.day,start:clock(start),end:clock(end)}];
        const candidate:DraftSection={id,courseId:target.courseId,instructorId:teacher.id,capacity:template.capacity,sessions:next};
        if(!reviewDepartmentDraft(scope,courses,resources,[...working,candidate]).valid)continue;
        const complete=place(next);

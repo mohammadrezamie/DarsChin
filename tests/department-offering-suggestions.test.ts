@@ -69,3 +69,20 @@ it('can schedule through adjacent confirmed availability windows, not through ga
  const result=suggestDepartmentSections({...input,resources:faculty,sections:[]});
  expect(result.additions.some(s=>s.courseId==='circuits')).toBe(true);
 });
+
+
+it('uses only complete fixed slots and accounts for occupied break time without replacing earlier groups',()=>{
+ const rule={credits:3,minutesPerCredit:50,start:'08:00',end:'18:30',breakRule:{kind:'interval' as const,start:'12:10',end:'12:40'},verified:true};
+ const template={courseId:'circuits',capacity:30,sessionMinutes:150,fixedSlotRule:{rule,days:['دوشنبه']}};
+ const faculty=resources.map(r=>r.id==='a'?{...r,availability:[...r.availability.filter(w=>w.day==='شنبه'),{day:'دوشنبه',start:'10:00',end:'13:30'}]}:r);
+ const result=suggestDepartmentSections({...input,resources:faculty,templates:[template]});
+ expect(result.additions[0].sessions).toEqual([{day:'دوشنبه',start:'10:30',end:'13:30'}]);
+ expect(result.review.workloads.find(w=>w.resourceId==='a')?.planned).toBe(300);
+ expect(result.review.valid).toBe(true);
+ const blocked=suggestDepartmentSections({...input,resources:faculty.map(r=>r.id==='a'?{...r,maxWeeklyMinutes:299}:r),templates:[template]});
+ expect(blocked.additions).toEqual([]);
+ const unverified=suggestDepartmentSections({...input,templates:[{...template,fixedSlotRule:{...template.fixedSlotRule,rule:{...rule,verified:false}}}]});
+ expect(unverified.additions).toEqual([]);expect(unverified.reasons).toContainEqual({courseId:'circuits',reason:'unverified-slot-rule'});
+ const unknown=suggestDepartmentSections({...input,templates:[{...template,fixedSlotRule:{...template.fixedSlotRule,rule:{...rule,end:null,draftEnd:'18:30'}}}]});
+ expect(unknown.additions).toEqual([]);expect(unknown.reasons).toContainEqual({courseId:'circuits',reason:'unverified-slot-rule'});
+});

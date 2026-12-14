@@ -627,6 +627,13 @@ try{
   await department.getByRole('button',{name:'افزودن گروه نمونه',exact:true}).click();
   await department.getByRole('article',{name:'گروه نمونه ۳',exact:true}).getByText('استاد نامشخص',{exact:true}).waitFor();
   await department.getByRole('button',{name:'حذف گروه نمونه ۳',exact:true}).click();
+  const method=department.getByRole('combobox',{name:'روش ساعت‌بندی پیشنهاد'});
+  await method.selectOption('fixed');
+  await department.getByRole('button',{name:'محاسبه پیشنهاد نمونه',exact:true}).click();
+  const fixedProposal=department.getByRole('region',{name:'نتیجه پیشنهاد گروه‌ها',exact:true});
+  await fixedProposal.getByText('آزمایشگاه مدار: تقاضا نامشخص',{exact:true}).waitFor();
+  assert.equal(await fixedProposal.getByRole('button',{name:'افزودن پیشنهاد به پیش‌نویس نمونه',exact:true}).count(),1);
+  await method.selectOption('flexible');await fixedProposal.waitFor({state:'hidden'});
   await department.getByRole('button',{name:'محاسبه پیشنهاد نمونه',exact:true}).click();
   const proposal=department.getByRole('region',{name:'نتیجه پیشنهاد گروه‌ها',exact:true});
   await proposal.getByText('آزمایشگاه مدار: تقاضا نامشخص',{exact:true}).waitFor();
@@ -656,6 +663,10 @@ try{
   await draft.getByRole('button',{name:'ارسال نمونه برای بررسی',exact:true}).click();
   await draft.getByRole('button',{name:'تأیید نسخه نمونه توسط آموزش',exact:true}).click();
   await draft.getByText('نسخه تأییدشده ثابت است. تغییرات جاری در آن اعمال نمی‌شوند.',{exact:true}).waitFor();
+  for(const [label,ext] of [['دریافت CSV برنامه نمونه','csv'],['دریافت جدول HTML نمونه','html']]){
+   const file=page.waitForEvent('download');await draft.getByRole('button',{name:label,exact:true}).click();
+   assert((await file).suggestedFilename().endsWith('.'+ext));
+  }
   await fit('department planning preview');
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-department-planner.png'),fullPage:true,animations:'disabled'});
   await planningPreview.locator('summary').first().click();
