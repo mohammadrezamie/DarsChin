@@ -1,0 +1,154 @@
+{
+  "version": "2026-12-14-r1",
+  "policy": "read-all-entrypoints-before-any-development; apply-relevant-and-explain-nonapplicable",
+  "skills": [
+    {
+      "name": "darschin-browser-qa",
+      "path": ".agents/skills/darschin-browser-qa/SKILL.md"
+    },
+    {
+      "name": "darschin-mobile-accessibility",
+      "path": ".agents/skills/darschin-mobile-accessibility/SKILL.md"
+    },
+    {
+      "name": "darschin-quality-gate",
+      "path": ".agents/skills/darschin-quality-gate/SKILL.md"
+    },
+    {
+      "name": "darschin-security-review",
+      "path": ".agents/skills/darschin-security-review/SKILL.md"
+    },
+    {
+      "name": "darschin-visual-design",
+      "path": ".agents/skills/darschin-visual-design/SKILL.md"
+    },
+    {
+      "name": "font-loading-and-performance",
+      "path": ".agents/skills/font-loading-and-performance/SKILL.md"
+    },
+    {
+      "name": "frontend-design",
+      "path": ".agents/skills/frontend-design/SKILL.md"
+    },
+    {
+      "name": "international-typography",
+      "path": ".agents/skills/international-typography/SKILL.md"
+    },
+    {
+      "name": "vahedchi-3d-asset-pipeline",
+      "path": ".agents/skills/vahedchi-3d-asset-pipeline/SKILL.md"
+    },
+    {
+      "name": "vahedchi-3d-lookdev",
+      "path": ".agents/skills/vahedchi-3d-lookdev/SKILL.md"
+    },
+    {
+      "name": "vahedchi-3d-renderer-lifecycle",
+      "path": ".agents/skills/vahedchi-3d-renderer-lifecycle/SKILL.md"
+    },
+    {
+      "name": "vahedchi-animation-profiling",
+      "path": ".agents/skills/vahedchi-animation-profiling/SKILL.md"
+    },
+    {
+      "name": "vahedchi-art-direction",
+      "path": ".agents/skills/vahedchi-art-direction/SKILL.md"
+    },
+    {
+      "name": "vahedchi-character-craft",
+      "path": ".agents/skills/vahedchi-character-craft/SKILL.md"
+    },
+    {
+      "name": "vahedchi-cinematic-timelines",
+      "path": ".agents/skills/vahedchi-cinematic-timelines/SKILL.md"
+    },
+    {
+      "name": "vahedchi-component-contracts",
+      "path": ".agents/skills/vahedchi-component-contracts/SKILL.md"
+    },
+    {
+      "name": "vahedchi-content-design",
+      "path": ".agents/skills/vahedchi-content-design/SKILL.md"
+    },
+    {
+      "name": "vahedchi-data-presentation",
+      "path": ".agents/skills/vahedchi-data-presentation/SKILL.md"
+    },
+    {
+      "name": "vahedchi-design-debt",
+      "path": ".agents/skills/vahedchi-design-debt/SKILL.md"
+    },
+    {
+      "name": "vahedchi-discovery-quality",
+      "path": ".agents/skills/vahedchi-discovery-quality/SKILL.md"
+    },
+    {
+      "name": "vahedchi-information-architecture",
+      "path": ".agents/skills/vahedchi-information-architecture/SKILL.md"
+    },
+    {
+      "name": "vahedchi-interaction-feedback",
+      "path": ".agents/skills/vahedchi-interaction-feedback/SKILL.md"
+    },
+    {
+      "name": "vahedchi-interaction-visual-regression",
+      "path": ".agents/skills/vahedchi-interaction-visual-regression/SKILL.md"
+    },
+    {
+      "name": "vahedchi-layout-composition",
+      "path": ".agents/skills/vahedchi-layout-composition/SKILL.md"
+    },
+    {
+      "name": "vahedchi-live-state",
+      "path": ".agents/skills/vahedchi-live-state/SKILL.md"
+    },
+    {
+      "name": "vahedchi-modern-web",
+      "path": ".agents/skills/vahedchi-modern-web/SKILL.md"
+    },
+    {
+      "name": "vahedchi-motion-choreography",
+      "path": ".agents/skills/vahedchi-motion-choreography/SKILL.md"
+    },
+    {
+      "name": "vahedchi-motion-engine-selection",
+      "path": ".agents/skills/vahedchi-motion-engine-selection/SKILL.md"
+    },
+    {
+      "name": "vahedchi-performance-review",
+      "path": ".agents/skills/vahedchi-performance-review/SKILL.md"
+    },
+    {
+      "name": "vahedchi-product-design",
+      "path": ".agents/skills/vahedchi-product-design/SKILL.md"
+    },
+    {
+      "name": "vahedchi-quality-engineering",
+      "path": ".agents/skills/vahedchi-quality-engineering/SKILL.md"
+    },
+    {
+      "name": "vahedchi-responsive-navigation",
+      "path": ".agents/skills/vahedchi-responsive-navigation/SKILL.md"
+    },
+    {
+      "name": "vahedchi-secure-engineering",
+      "path": ".agents/skills/vahedchi-secure-engineering/SKILL.md"
+    },
+    {
+      "name": "vahedchi-subtractive-review",
+      "path": ".agents/skills/vahedchi-subtractive-review/SKILL.md"
+    },
+    {
+      "name": "vahedchi-vector-state-machines",
+      "path": ".agents/skills/vahedchi-vector-state-machines/SKILL.md"
+    },
+    {
+      "name": "vahedchi-visual-qa",
+      "path": ".agents/skills/vahedchi-visual-qa/SKILL.md"
+    },
+    {
+      "name": "vahedchi-web-interface-audit",
+      "path": ".agents/skills/vahedchi-web-interface-audit/SKILL.md"
+    }
+  ]
+}

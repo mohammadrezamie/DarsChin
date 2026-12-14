@@ -66,3 +66,7 @@ The de327906 draft changed an approved calendar logo and introduced a violet pal
 ## Reading sequence and source maintenance
 
 The full [mandatory study protocol](AGENT_STUDY_PROTOCOL.md) and [skill toolkit](AGENT_SKILLS_TOOLKIT.md) supersede the earlier shorter design-only reading sequence. Refresh sources deliberately: inspect upstream revision and changed licenses, review before copying, maintain attribution, run checks. Use links and original notes for material without explicit redistribution rights. Public-repo GitHub Actions use is owner-approved for comprehensive CI; do not disable quality/security gates, run untrusted code with secrets, or broaden deployment authorization.
+
+## Advanced web design and motion research — December 14, 2026
+
+See [skill excellence and overlap audit](VAHEDCHI_SKILL_EXCELLENCE_20261214.md) for the primary-source references and pinned upstream review. New local original skills cite the primary documents individually. The official GreenSock MIT text references are pinned to `aed9cfd3277740755f6bfc1155c7aa645403b760` in the motion-engine selection skill; their license is retained verbatim. No remote scripts or runtime dependencies are installed.

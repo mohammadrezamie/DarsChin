@@ -21,20 +21,57 @@ jobs:
           import os, re, sys
           body = os.environ.get("PR_BODY") or ""
           required = [
-              "vahedchi-quality-engineering",
-              "vahedchi-secure-engineering",
+              "darschin-browser-qa",
+              "darschin-mobile-accessibility",
               "darschin-quality-gate",
               "darschin-security-review",
+              "darschin-visual-design",
+              "font-loading-and-performance",
+              "frontend-design",
+              "international-typography",
+              "vahedchi-3d-asset-pipeline",
+              "vahedchi-3d-lookdev",
+              "vahedchi-3d-renderer-lifecycle",
+              "vahedchi-animation-profiling",
+              "vahedchi-art-direction",
+              "vahedchi-character-craft",
+              "vahedchi-cinematic-timelines",
+              "vahedchi-component-contracts",
+              "vahedchi-content-design",
+              "vahedchi-data-presentation",
+              "vahedchi-design-debt",
+              "vahedchi-discovery-quality",
+              "vahedchi-information-architecture",
+              "vahedchi-interaction-feedback",
+              "vahedchi-interaction-visual-regression",
+              "vahedchi-layout-composition",
+              "vahedchi-live-state",
+              "vahedchi-modern-web",
+              "vahedchi-motion-choreography",
+              "vahedchi-motion-engine-selection",
+              "vahedchi-performance-review",
+              "vahedchi-product-design",
+              "vahedchi-quality-engineering",
+              "vahedchi-responsive-navigation",
+              "vahedchi-secure-engineering",
+              "vahedchi-subtractive-review",
+              "vahedchi-vector-state-machines",
+              "vahedchi-visual-qa",
+              "vahedchi-web-interface-audit",
           ]
           missing = []
           for pattern, label in [
               (r"(?mi)^\s*-\s*\[x\]\s*Read AGENTS\.md", "Read AGENTS.md"),
               (r"(?mi)^\s*-\s*\[x\]\s*Read the mandatory agent study protocol", "Read study protocol"),
               (r"(?mi)^\s*-\s*\[x\]\s*Read the approved identity and owner decision ledger", "Read identity and owner ledger"),
+              (r"(?mi)^\s*-\s*\[x\]\s*Studied every installed skill entrypoint", "Study full installed catalog"),
           ]:
               if not re.search(pattern, body):
                   missing.append(label)
+          if "Skill catalog version: 2026-12-14-r1" not in body:
+              missing.append("current full skill catalog version")
           for field in [
+              "Applicable skill evidence and non-applicable categories",
               "Relevant local SKILL.md paths and guide paths",
               "Concrete lessons applied",
               "Graphify indexed SHA, queries, findings, limitations",
@@ -51,7 +88,7 @@ jobs:
               for item in missing:
                   print(" - " + item)
               sys.exit(1)
-          print("PASS: baseline study declarations are present. Human review must verify actual application.")
+          print("PASS: full catalog declarations are present. Human review must verify actual comprehension and application.")
           PY
 
   relevant-skill-audit:
