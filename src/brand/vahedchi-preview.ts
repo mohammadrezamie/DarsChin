@@ -18,3 +18,10 @@ export function isVahedchiCharacterReview(staticPreview:unknown,brandPreview:unk
   return isVahedchiLandingPreview(staticPreview,brandPreview)&&research!=='true'&&review==='true';
 }
 export const vahedchiCharacterReview=isVahedchiCharacterReview(import.meta.env.VITE_STATIC_PREVIEW,import.meta.env.VITE_VAHEDCHI_LANDING_PREVIEW,import.meta.env.VITE_VAHEDCHI_RESEARCH_LAB,import.meta.env.VITE_VAHEDCHI_CHARACTER_REVIEW);
+
+/** The owner can inspect the evolving character in a clearly labelled synthetic
+ * redesign draft. Never enable it from a query parameter or an operational build. */
+export function isVahedchiDraftActor(staticPreview:unknown,brand:unknown,research:unknown,draft:unknown):boolean{
+ return isVahedchiLandingPreview(staticPreview,brand)&&research!=='true'&&draft==='true';
+}
+export const vahedchiDraftActor=isVahedchiDraftActor(import.meta.env.VITE_STATIC_PREVIEW,import.meta.env.VITE_VAHEDCHI_LANDING_PREVIEW,import.meta.env.VITE_VAHEDCHI_RESEARCH_LAB,import.meta.env.VITE_VAHEDCHI_PRODUCT_DRAFT);

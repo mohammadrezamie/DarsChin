@@ -27,7 +27,7 @@ export function VahedchiLandingHeader({account='/login',accountLabel='ورود'}
   const main=document.getElementById('vh-main');if(main)observer?.observe(main);if(header.current)observer?.observe(header.current);
   queue();return()=>{if(frame!==null)window.cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('scroll',queue);window.removeEventListener('resize',queue);};
  },[]);
- return <header ref={header} className="vh-header">
+ return <header ref={header} className="vh-header" data-brand-navigation="editorial">
   <div className="vh-header-inner">
    <Link to="/" className="vh-brand" aria-label="صفحه اصلی واحدچی"><VahedchiMark/><span><strong translate="no">واحدچی</strong><small lang="en" dir="ltr" translate="no">VAHEDCHI</small></span></Link>
    <nav aria-label="ناوبری صفحه" className="vh-nav">

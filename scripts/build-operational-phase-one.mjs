@@ -7,7 +7,7 @@ export function operationalPhaseOneEnvironment(env){
  return {...Object.fromEntries(Object.entries(env).filter(([key])=>!key.startsWith('VITE_'))),
   NODE_ENV:'production',VITE_STATIC_PREVIEW:'false',VITE_PUBLIC_DEMO:'false',
   VITE_VAHEDCHI_PHASE_ONE:'true',VITE_VAHEDCHI_LANDING_PREVIEW:'false',
-  VITE_VAHEDCHI_RESEARCH_LAB:'false',VITE_VAHEDCHI_CHARACTER_REVIEW:'false',
+  VITE_VAHEDCHI_RESEARCH_LAB:'false',VITE_VAHEDCHI_CHARACTER_REVIEW:'false',VITE_VAHEDCHI_PRODUCT_DRAFT:'false',
   VITE_PASHO_COMPANION_PREVIEW:'false',VITE_TERMPA_COMPANION_PREVIEW:'false'};
 }
 export function finalizeOperationalPhaseOne(directory){
@@ -17,11 +17,11 @@ export function finalizeOperationalPhaseOne(directory){
  if(!original.includes('href="/manifest.webmanifest"')||!original.includes('href="/app-icon.svg"'))throw Error('Unexpected operational metadata.');
  const html=original.replaceAll('درس‌چین','واحدچی').replace('href="/app-icon.svg"','href="/vahedchi-icon.svg"')
   .replace('<html lang="fa" dir="rtl">','<html lang="fa" dir="rtl" data-design-system="vahedchi">')
-  .replaceAll('#171c24','#101b2b').replaceAll('#f5f7fa','#f5f8f8');
+  .replaceAll('#171c24','#171423').replaceAll('#f5f7fa','#fbf7f0');
  const manifest=JSON.parse(readFileSync(file('manifest.webmanifest'),'utf8'));
  if(manifest.id!=='/'||manifest.scope!=='/'||typeof manifest.start_url!=='string'||!manifest.start_url.startsWith('/dashboard?'))throw Error('Unexpected installed-app identity.');
  const next={...manifest,name:'واحدچی | دستیار انتخاب واحد',short_name:'واحدچی',
-  background_color:'#f5f8f8',theme_color:'#006c67',
+  background_color:'#fbf7f0',theme_color:'#5038ad',
   icons:[{src:'/vahedchi-icon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]};
  writeFileSync(file('index.html'),html);
  writeFileSync(file('manifest.webmanifest'),JSON.stringify(next,null,2)+'\n');

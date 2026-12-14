@@ -1,8 +1,10 @@
 import { brandIdentity, brandCopy } from '../brand/brand-identity';
 import React from 'react';
-import { vahedchiBrandActive } from '../brand/vahedchi-preview';
+import { vahedchiBrandActive,vahedchiProduct } from '../brand/vahedchi-preview';
 import { BrandMark } from './BrandMark';
-import { ExternalLink, GraduationCap } from 'lucide-react';
+import { ExternalLink, GraduationCap,ArrowUpLeft } from 'lucide-react';
+import {Link} from 'react-router-dom';
+import {VahedchiMark} from '../brand/VahedchiMark';
 
 /** Canonical footer shared by every DarsChin route, including both isolated demos. */
 export const COMPANY_WEBSITE = 'https://tnacompany.ir/';
@@ -14,7 +16,15 @@ function copyrightYear(): string {
     .format(new Date());
 }
 
-export const SiteFooter: React.FC<{ withMobileDock?: boolean }> = ({ withMobileDock = false }) => (
+export function ProductFooter({withMobileDock=false}:{withMobileDock?:boolean}){
+ return <footer dir="rtl" aria-label="مالکیت و اطلاعات شرکت سازندهٔ واحدچی" className="vh-product-footer mt-auto" data-product-footer="editorial"><div className={'vh-product-footer-inner'+(withMobileDock?' pb-28 md:pb-6':'')}>
+  <div className="vh-product-footer-main"><div><Link to="/" className="vh-product-footer-brand" aria-label="صفحه اصلی واحدچی"><VahedchiMark/><span><strong translate="no">واحدچی</strong><small lang="en" dir="ltr" translate="no">VAHEDCHI</small></span></Link><p>همراه دانشجویان و تیم آموزش برای برنامه‌ریزی ترم، مرور سوابق و انتخاب آگاهانه درس.</p></div>
+   <div className="vh-product-footer-column"><h2>واحدچی</h2><Link to="/">صفحه اصلی <ArrowUpLeft size={15} aria-hidden="true"/></Link><Link to="/help">راهنما و پشتیبانی <ArrowUpLeft size={15} aria-hidden="true"/></Link><Link to="/login">حساب کاربری <ArrowUpLeft size={15} aria-hidden="true"/></Link></div>
+   <div className="vh-product-footer-column"><h2>سازندهٔ محصول</h2><p>پروژه‌ای از شرکت {COMPANY_NAME_FA}</p><a href={COMPANY_WEBSITE} target="_blank" rel="noopener noreferrer" aria-label="بازدید از وب‌سایت شرکت تکین نوآوران آینده، در زبانهٔ جدید">وب‌سایت شرکت <bdi dir="ltr">tnacompany.ir</bdi><ExternalLink size={15} aria-hidden="true"/></a></div></div>
+  <div className="vh-product-footer-bottom"><span>کلیهٔ حقوق مادی و معنوی سامانهٔ واحدچی متعلق به شرکت {COMPANY_NAME_FA} است.</span><span dir="ltr">© {copyrightYear()}</span></div>
+ </div></footer>;
+}
+export const SiteFooter: React.FC<{ withMobileDock?: boolean }> = ({ withMobileDock = false }) => vahedchiProduct?<ProductFooter withMobileDock={withMobileDock}/>:(
   <footer
     dir="rtl"
     aria-label={brandCopy("مالکیت و اطلاعات شرکت سازندهٔ درس‌چین")}

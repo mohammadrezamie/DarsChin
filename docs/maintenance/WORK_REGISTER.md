@@ -191,3 +191,6 @@ Integrate the two apply-ready, locally reviewed patches from [private roster foc
 
 
 - December 14: owner rejects Vercel candidate 227057f (owner estimate 10–15 percent visual completion) and directs full visual rebuild. Prior 2059/2059 in 273 files and all six exact-head workflows passed; Vercel dpl_Hkfq4Wgm8AiErw6rUkKhyyjabSHw READY is preserved as rejected visual baseline. Operational release held. Read-only inventory of seven other owner repositories; six nonduplicative original scoped adaptations, exact provenance and overlap audit. No writes to any external repository. Next source commit contains first replacement composition; no visual acceptance claimed.
+
+
+- December 14: first replacement Semester Studio composition: warm paper/violet day and plum night tokens; new hero layout with the existing coded VACHI visible in explicit synthetic draft, separate interactive timetable with live cue, editorial capabilities, revised header and single global footer, shared auth and workspace surfaces and bounded student guide. Operational build excludes draft actor; no permission/data/academic change. Exact palette pairs measured; new browser and SSR regressions required. This is an initial replacement candidate, not rebrand completion; prior rejected tested preview retained. No production promotion.
