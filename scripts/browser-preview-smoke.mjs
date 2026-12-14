@@ -1087,4 +1087,7 @@ execFileSync(process.execPath,['scripts/browser-vahedchi-smoke.mjs'],{stdio:'inh
 execFileSync(process.execPath,['scripts/browser-vahedchi-product-smoke.mjs'],{stdio:'inherit'});
 
 // Additional private composition evidence; public product remains separately tested.
-if(engine==='chromium'&&viewportName==='desktop')execFileSync(process.execPath,['scripts/browser-vachi-product-review.mjs'],{stdio:'inherit'});
+if(engine==='chromium'&&viewportName==='desktop'){
+ execFileSync(process.execPath,['scripts/browser-vachi-product-review.mjs'],{stdio:'inherit'});
+ execFileSync(process.execPath,['scripts/browser-vachi-model-sheet.mjs'],{stdio:'inherit'});
+}

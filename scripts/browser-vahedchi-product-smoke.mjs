@@ -147,11 +147,22 @@ try{
   await fit('product home');await page.screenshot({path:path.join(artifacts,'vahedchi-product-home-light.png'),fullPage:true,animations:'disabled'});
   record('default Pages product: concise home, real sample, one primary action and one footer');
   const theme=page.locator('.vh-header .vh-theme-switch');
+  const themeKey='darschyn_theme_mode';
+  const originalThemePreference=await page.evaluate(key=>localStorage.getItem(key),themeKey);
+  const chrome=(tab)=>tab.locator('html').evaluate(node=>({
+    mode:document.querySelector('meta[name="color-scheme"]').content,
+    color:document.querySelector('meta[name="theme-color"]').content,
+    css:getComputedStyle(node).colorScheme,
+    dark:node.classList.contains('dark')
+  }));
+  const assertChrome=async(tab,mode)=>assert.deepEqual(await chrome(tab),{
+   mode,color:mode==='dark'?'#101b2c':'#f3f8fa',css:mode,dark:mode==='dark'
+  });
   assert.equal(await theme.getByRole('radio').count(),2);
   assert(await theme.getByRole('radio',{name:'روز',exact:true}).isChecked());
   await theme.getByRole('radio',{name:'شب',exact:true}).check();
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
-  await checkPalette();
+  await assertChrome(page,'dark');await checkPalette();
   await page.reload({waitUntil:'domcontentloaded'});
   await theme.getByRole('radio',{name:'شب',exact:true}).waitFor();
   assert(await theme.getByRole('radio',{name:'شب',exact:true}).isChecked());
@@ -160,8 +171,32 @@ try{
   await page.emulateMedia({colorScheme:'dark'});
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),false);
   await page.emulateMedia({colorScheme:'light'});
+  await assertChrome(page,'light');
+  assert.equal(originalThemePreference,null,'Opening existing routes must not write a default manual preference');
+  const themeTab=await context.newPage();themeTab.on('pageerror',error=>report.pageErrors.push(error.message));
+  try{
+   await themeTab.goto(base+'#/help',{waitUntil:'domcontentloaded'});
+   const otherTheme=themeTab.locator('.vh-header .vh-theme-switch');
+   const day=otherTheme.getByRole('radio',{name:'روز',exact:true});
+   const night=otherTheme.getByRole('radio',{name:'شب',exact:true});
+   await day.waitFor();await assertChrome(themeTab,'light');
+   await night.check();
+   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'),{},{timeout:2500});
+   await assertChrome(page,'dark');await assertChrome(themeTab,'dark');
+   assert(await theme.getByRole('radio',{name:'شب',exact:true}).isChecked());
+   await theme.getByRole('radio',{name:'روز',exact:true}).check();
+   await themeTab.waitForFunction(()=>!document.documentElement.classList.contains('dark'),{},{timeout:2500});
+   assert(await day.isChecked());
+   await theme.getByRole('radio',{name:'شب',exact:true}).check();
+   await themeTab.waitForFunction(()=>document.documentElement.classList.contains('dark'),{},{timeout:2500});
+   await themeTab.evaluate(key=>localStorage.removeItem(key),themeKey);
+   await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'),{},{timeout:2500});
+   await assertChrome(page,'light');
+   await themeTab.reload({waitUntil:'domcontentloaded'});await day.waitFor();await assertChrome(themeTab,'light');
+   assert.equal(await themeTab.evaluate(key=>localStorage.getItem(key),themeKey),null,'Reload cannot rewrite a removed preference');
+  }finally{await themeTab.close();}
   await theme.getByRole('radio',{name:'شب',exact:true}).check();
-  record('landing theme: two manual choices, persisted reload and independent system preference');
+  record('landing theme: two manual choices, persisted reload and independent system preference, with live browser chrome and cross-tab synchronization');
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));await actor.waitFor({state:'visible',timeout:30000});await page.evaluate(()=>window.scrollTo(0,0));await fit('dark product');await page.screenshot({path:path.join(artifacts,'vahedchi-product-home-dark.png'),fullPage:true,animations:'disabled'});
   await page.locator('.vh-hero .vh-primary').click();await page.locator('[data-product-workspace="student"]').waitFor({state:'visible',timeout:30000});
   assert.equal(await page.locator('.pasho-companion,.pasho-orbit,.vc-cockpit-orbit').count(),0);await fit('student shell');

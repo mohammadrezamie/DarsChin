@@ -6,13 +6,22 @@ export const vachiCameraPresets={
   elevated:{pitch:.36,zoom:.90,focusY:0},
 } as const;
 export type VachiCameraPreset=keyof typeof vachiCameraPresets;
-export type VachiCameraFrame={pitch:number;zoom:number;focusY:number};
+export type VachiCameraFrame={pitch:number;zoom:number;focusY:number;orthographic?:boolean};
 const ordinaryFrame:VachiCameraFrame={pitch:0,zoom:1,focusY:0};
 export const vachiCameraKeys=['full','portrait','elevated'] as const;
 export function vachiCameraFrame(studio:boolean,preset:VachiCameraPreset='full'):VachiCameraFrame{
   return studio?vachiCameraPresets[preset]??vachiCameraPresets.full:ordinaryFrame;
 }
 export function vachiProjectPoint(point:readonly [number,number,number],travel:number,aspect:number,frame:VachiCameraFrame):[number,number]{
-  const [x,y,z]=point,f=1/(1-z*.1);
+  const [x,y,z]=point;
+  if(frame.orthographic)return [x*frame.zoom/aspect,(y-frame.focusY)*frame.zoom];
+  const f=1/(1-z*.1);
   return [(x*f+travel)*frame.zoom/(1.65*Math.max(1,aspect)),(y*f-.1-frame.focusY)*frame.zoom*Math.min(1,aspect)/1.82];
+}
+
+/** Internal construction-camera presets, deliberately absent from customer controls. */
+export type VachiModelSheetView='body'|'head';
+export const vachiModelSheetAngles={body:[0,45,90,135,180,225,270,315],head:[0,45,90,180,270,315]} as const;
+export function vachiModelSheetCamera(view:VachiModelSheetView):VachiCameraFrame{
+  return view==='body'?{pitch:0,zoom:2/3.65,focusY:.12,orthographic:true}:{pitch:0,zoom:2/1.82,focusY:.88,orthographic:true};
 }

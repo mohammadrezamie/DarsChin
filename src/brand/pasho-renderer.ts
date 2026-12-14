@@ -4,7 +4,7 @@ import {withVachiGarments,vachiGarmentIndices} from './vachi-garment';
 import {vachiCoatGLSL,vachiCoatMode} from './vachi-coat';
 import {indexVachiMesh} from './vachi-indexed-mesh';
 import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
-import { buildMesh, pashoPose,pashoHeroPose,pashoProductPose, meshKinds, type MeshKind } from './pasho-model';
+import { buildMesh, pashoPose,pashoHeroPose,pashoProductPose,pashoModelSheetPose, meshKinds, type MeshKind } from './pasho-model';
 import type { PashoMood } from './pasho-state';
 import { centeredGaze, type Gaze } from './pasho-life';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
@@ -12,12 +12,12 @@ import { arrivalTravel } from './pasho-motion';
 import { surfaceFor,surfaceRoughness } from './vachi-spatial';
 import {vachiRenderSize} from './vachi-lighting';
 import {vachiStageEmission} from './vachi-studio-light';
-import {vachiCameraFrame,type VachiCameraPreset} from './vachi-camera';
+import {vachiCameraFrame,type VachiCameraPreset,vachiModelSheetCamera,type VachiModelSheetView} from './vachi-camera';
 import {buildVachiTexture,VACHI_TILE_SIZE,vachiTextureKinds,vachiMaterials,type VachiTextureKind} from './vachi-materials';
 
 const vertexSource = `
 attribute vec3 aPosition; attribute vec3 aNormal;
-uniform vec3 uCenter; uniform vec3 uScale; uniform float uRoll; uniform float uPitch; uniform float uYaw; uniform float uAspect; uniform float uTravel; uniform float uCameraPitch; uniform float uZoom; uniform float uFocusY;
+uniform vec3 uCenter; uniform vec3 uScale; uniform float uRoll; uniform float uPitch; uniform float uYaw; uniform float uAspect; uniform float uTravel; uniform float uCameraPitch; uniform float uZoom; uniform float uFocusY; uniform float uOrthographic;
 varying vec3 vNormal; varying vec3 vLocalX; varying vec3 vLocalZ; varying vec3 vLocal; varying vec3 vLocalNormal;
 vec3 pitch(vec3 p,float a){return vec3(p.x,cos(a)*p.y-sin(a)*p.z,sin(a)*p.y+cos(a)*p.z);}
 vec3 roll(vec3 p,float a){return vec3(cos(a)*p.x-sin(a)*p.y,sin(a)*p.x+cos(a)*p.y,p.z);}
@@ -30,6 +30,7 @@ void main(){
  vLocalZ=pitch(yaw(roll(pitch(vec3(0.,0.,1.),uPitch),uRoll),uYaw),uCameraPitch);
  vLocal=aPosition; vLocalNormal=aNormal;
  float perspective=1.0/(1.0-p.z*0.10);
+ if(uOrthographic>.5){gl_Position=vec4(p.x*uZoom/uAspect,(p.y-uFocusY)*uZoom,-p.z*.30,1.);return;}
  gl_Position=vec4((p.x*perspective+uTravel)*uZoom/(1.65*max(1.0,uAspect)),(p.y*perspective-0.10-uFocusY)*uZoom*min(1.0,uAspect)/1.82,-p.z*0.30,1.0);
 }`;
 const fragmentSource = `
@@ -100,7 +101,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link');
     gl.useProgram(p);
     const pos=gl.getAttribLocation(p,'aPosition'),normal=gl.getAttribLocation(p,'aNormal');
-    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone','uRelief','uCoatMode','uCameraPitch','uZoom','uFocusY','uStudio','uEmission'].map(n=>[n,gl.getUniformLocation(p,n)]));
+    const uniforms=Object.fromEntries(['uCenter','uScale','uRoll','uPitch','uYaw','uAspect','uTravel','uColor','uRoughness','uMaterialTexture','uMaterial','uBroadTone','uRelief','uCoatMode','uCameraPitch','uZoom','uFocusY','uOrthographic','uStudio','uEmission'].map(n=>[n,gl.getUniformLocation(p,n)]));
     if(pos<0||normal<0||Object.values(uniforms).some(v=>v===null))throw Error('locations');
     const meshes={} as Record<MeshKind,{buffer:WebGLBuffer; elements:WebGLBuffer; count:number}>;
     for(const kind of meshKinds){
@@ -129,21 +130,22 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     }
     gl.uniform1i(uniforms.uMaterialTexture,0);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
-    function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false,preset:VachiCameraPreset='full',quality:VachiQuality='balanced',productPresentation=false){
-      const budget=vachiRenderBudget('webgl',stage,quality);
+    function draw(mood:PashoMood,time:number,yaw:number,reduced:boolean,gaze:Gaze=centeredGaze,stage=false,preset:VachiCameraPreset='full',quality:VachiQuality='balanced',productPresentation=false,review?:VachiModelSheetView){
+      const budget=vachiRenderBudget('webgl',stage||Boolean(review),quality);
       const {width:w,height:h}=vachiRenderSize(canvas.clientWidth,canvas.clientHeight,Math.min(devicePixelRatio||1,budget.dprCap),budget.pixelCap);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl!.viewport(0,0,w,h);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
       gl!.uniform1f(uniforms.uYaw,yaw);gl!.uniform1f(uniforms.uAspect,w/h);
-      const camera=vachiCameraFrame(stage,preset);
+      const camera=review?vachiModelSheetCamera(review):vachiCameraFrame(stage,preset);
       gl!.uniform1f(uniforms.uCameraPitch,camera.pitch);
       gl!.uniform1f(uniforms.uZoom,camera.zoom);
       gl!.uniform1f(uniforms.uFocusY,camera.focusY);
+      gl!.uniform1f(uniforms.uOrthographic,camera.orthographic?1:0);
       gl!.uniform1f(uniforms.uStudio,stage?1:0);
-      const portrait=stage&&(mood==='welcome'||productPresentation);
-      const travel=arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(portrait));
+      const portrait=Boolean(review)||stage&&(mood==='welcome'||productPresentation);
+      const travel=review?0:arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(portrait));
       let active:MeshKind|undefined,previousTravel:number|undefined,activeTexture:VachiTextureKind|undefined;
-      for(const part of withVachiFur(withVachiFace(withVachiGarments(withVachiStage((productPresentation?pashoProductPose:stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage),portrait,'full'),portrait),portrait)){
+      for(const part of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?pashoModelSheetPose():(productPresentation?pashoProductPose:stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage&&!review),portrait,'full'),portrait),portrait)){
         const offset=isFixedVachiStagePart(part.name)?0:travel;
         if(offset!==previousTravel){gl!.uniform1f(uniforms.uTravel,offset);previousTravel=offset;}
         if(part.geometry){
