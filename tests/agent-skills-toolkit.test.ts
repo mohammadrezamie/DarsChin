@@ -122,3 +122,15 @@ it('disables automatic Vercel Git deployments during development',()=>{
  expect(JSON.parse(read('vercel.json')).git.deploymentEnabled).toBe(false);
  expect(read('AGENTS.md')).toContain('OWN-VAHEDCHI-VERCEL-STABLE-ONLY-20261214');
 });
+
+
+it('binds study declaration to the actual PR head and runs offline preflight',()=>{
+ const workflow=read('.github/workflows/agent-study-evidence.yml');
+ expect(workflow).toContain('github.event.pull_request.head.sha');
+ expect(workflow).toContain('Skill study head:');
+ expect(workflow).toContain('os.environ["PR_HEAD"]');
+ const scripts=JSON.parse(read('package.json')).scripts;
+ expect(scripts['skills:study']).toContain('--study');
+ expect(scripts['skills:check']).toContain('--check');
+ expect(read('scripts/verify.cjs')).toContain("['run', 'skills:check']");
+});

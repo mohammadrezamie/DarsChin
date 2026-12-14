@@ -21,7 +21,9 @@
     "release:evidence": "node scripts/release-evidence-gate.cjs",
     "release:ci": "node scripts/check-release-ci.mjs",
     "repo:public-check": "node scripts/check-public-source.cjs",
-    "build:vahedchi-phase-one": "node scripts/build-operational-phase-one.mjs"
+    "build:vahedchi-phase-one": "node scripts/build-operational-phase-one.mjs",
+    "skills:check": "node scripts/skill-preflight.cjs --check",
+    "skills:study": "node scripts/skill-preflight.cjs --study"
   },
   "dependencies": {
     "adm-zip": "^0.6.0",

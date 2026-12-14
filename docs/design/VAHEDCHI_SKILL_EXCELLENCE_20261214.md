@@ -39,3 +39,7 @@ Catalog version 2026-12-14-r1. Every development agent must study all entrypoint
 Project-level preview disable requested for dars-chin, team tna12; connector update returned a project response but does not expose the flag. Repository vercel.json additionally sets git.deploymentEnabled=false for all branches (official https://vercel.com/docs/project-configuration/git-configuration). Existing deployment history/domains not changed. No deployment API called. No iterative Vercel builds; use existing GitHub Actions browser artifacts. Only a stable, owner-authorized manual milestone may be deployed. Repository configuration applies when present in the relevant branch; project-wide setting should be checked independently for branches with older config. No automatic release on CI green.
 
 Graphify index 13280a3, exact branch workflow, protocol, catalog, tests and Vercel config inspected. New candidate requires exact-head CI. No product redesign, new screenshot or claim of 100 percent quality in this batch.
+
+### Exact-head and local preflight hardening
+
+A standard-library-only preflight prints every entrypoint for agents before editing and checks the installed inventory without executing skill content. The existing verification pipeline runs the inventory check before dependency installation. PR evidence is tied to the exact PR head SHA, so stale declarations do not pass automatically after a push. These checks do not prove that an agent understood the output, and required status checks in branch protection still need repository-admin verification.

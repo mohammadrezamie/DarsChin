@@ -6,6 +6,7 @@
 - [ ] Studied every installed skill entrypoint
 
 Skill catalog version: 2026-12-14-r1
+Skill study head: <exact 40-character PR head SHA>
 
 - Applicable skill evidence and non-applicable categories:
 

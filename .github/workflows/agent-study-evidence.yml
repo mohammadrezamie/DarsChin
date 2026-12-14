@@ -12,9 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Validate baseline declarations without token, checkout, or contributor code
+      - name: Validate complete exact-head skill declaration without token, checkout, or contributor code
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
           python3 - <<'PY'
@@ -70,6 +71,9 @@ jobs:
                   missing.append(label)
           if "Skill catalog version: 2026-12-14-r1" not in body:
               missing.append("current full skill catalog version")
+          declared_head = re.search(r"(?m)^Skill study head: ([0-9a-f]{40})\s*$", body)
+          if not declared_head or declared_head.group(1) != os.environ["PR_HEAD"]:
+              missing.append("study evidence for this exact PR head (not a previous commit)")
           for field in [
               "Applicable skill evidence and non-applicable categories",
               "Relevant local SKILL.md paths and guide paths",
@@ -82,7 +86,7 @@ jobs:
                   missing.append("non-empty evidence field: " + field)
           for skill in required:
               if f".agents/skills/{skill}/SKILL.md" not in body:
-                  missing.append("required baseline skill: " + skill)
+                  missing.append("required installed skill: " + skill)
           if missing:
               print("Agent study declaration is incomplete:")
               for item in missing:

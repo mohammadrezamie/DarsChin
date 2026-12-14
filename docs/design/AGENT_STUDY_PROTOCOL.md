@@ -60,3 +60,5 @@ For major visual redesign read art-direction and design-debt; for a mascot or We
 ## Full-catalog declaration and release restraint
 
 The full catalog preflight is mandatory for every development agent. The PR declaration must identify the catalog version, all entrypoint paths, task-specific application and non-applicable categories. The read-only study gate rejects missing entries and the quality suite checks inventory drift. Required-check settings and human review still determine merge enforcement; no software can prove genuine comprehension. See [skill expansion](VAHEDCHI_SKILL_EXCELLENCE_20261214.md). Do not use Vercel for iterative QA or automatic Git previews; use existing isolated browser artifacts and stable owner-authorized manual milestones only.
+
+Run `bun run skills:study` before changes, read the emitted entrypoints and consult applicable references. The offline `bun run skills:check` step validates all catalog paths and frontmatter; it does not execute content or prove comprehension. The read-only study workflow binds the declaration to the actual PR head SHA. A prior green declaration is invalid when a new commit changes the head.
