@@ -19,7 +19,7 @@ describe('VACHI skull-following optical surfaces',()=>{
  it('keeps canonical optical pigment frames and bounded closed patches for every cue and wink',()=>{
   for(const mood of ['idle','welcome','guide','thinking','review','celebrate'] as const)for(const t of [0,.5,1.1,4]){
    const pose=pashoProductPose(mood,t,false,[.8,-.4]),draw=withVachiFace(pose,true),head=pose.find(p=>p.name==='head')!;
-   const patches=draw.filter(p=>p.geometry?.indices===vachiOpticalIndices());
+   const patches=draw.filter(p=>p.name.startsWith('eye')&&p.geometry?.indices===vachiOpticalIndices());
    expect(patches).toHaveLength(10);
    for(const p of patches){
     const original=pose.find(q=>q.name===p.name)!,frame=vachiOpticalFrame(p,head),eye=vachiOpticalFrame(pose.find(q=>q.name==='eye-white'+(p.name.endsWith('-1')?-1:1))!,head),m=p.geometry!;

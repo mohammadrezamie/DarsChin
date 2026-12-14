@@ -48,7 +48,6 @@ const sub=(a:Vec3,b:Vec3):Vec3=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
  * identical vertices. Normals are accumulated once from the front triangles. */
 export function buildVachiOpticalPatch(head:Part,part:Part,eyePart:Part,frontDepth:(x:number,y:number)=>number):VachiIndexedMesh{
  const eye=vachiOpticalFrame(eyePart,head),frame=vachiOpticalFrame(part,head),rank=vachiOpticalRank(part.name);
- const pts:Vec3[]=[],normals:Vec3[]=Array.from({length:COUNT},()=>[0,0,0]);
  const point=(u:number,v:number,back=false):Vec3=>{
   const y=rank===0?v*(1-.55*u*u):v;
   const d=rotateModelPoint([u*frame.scale[0],y*frame.scale[1],0],0,frame.roll);
@@ -57,6 +56,12 @@ export function buildVachiOpticalPatch(head:Part,part:Part,eyePart:Part,frontDep
   const z=back?skin-.03:vachiOpticalDepth(eye,x,hy,skin,rank);
   return [u,y,(z-frame.center[2])/frame.scale[2]];
  };
+ return buildVachiSurfacePatch(point);
+}
+
+/** Shared closed topology for skull-following optical and muzzle details. */
+export function buildVachiSurfacePatch(point:(u:number,v:number,back?:boolean)=>Vec3):VachiIndexedMesh{
+ const pts:Vec3[]=[],normals:Vec3[]=Array.from({length:COUNT},()=>[0,0,0]);
  pts.push(point(0,0));
  for(const r of RADII)for(let j=0;j<SIDES;j++){const a=j*Math.PI*2/SIDES;pts.push(point(r*Math.cos(a),r*Math.sin(a)));}
  pts.push(point(0,0,true));
