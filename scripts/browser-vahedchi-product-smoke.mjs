@@ -1,3 +1,4 @@
+import {assertCurriculumVersionReflow} from './check-curriculum-version-reflow.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
@@ -576,6 +577,9 @@ try{
   await page.goto(base+'#/demo/admin',{waitUntil:'domcontentloaded'});
   await overviewOps.waitFor();
   record('Management operations overview: grouped actual metric data and authorized keyboard task routing');
+  await assertCurriculumVersionReflow(page,base,viewport,fit);
+  await overviewOps.waitFor();
+  record('chart comparison: exact cohort, resilient native selector and read-only reflow at six widths');
   const demoTools=page.locator('[data-management-demo-tools]');
   assert.equal(await demoTools.evaluate(el=>el.open),false);
   await demoTools.locator('summary').click();

@@ -964,6 +964,11 @@ html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-lis
 .vh-curriculum-semester strong{font-size:.85rem}
 @media(max-width:640px){.vh-curriculum-review-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* Keep native option text from widening the entire RTL management page. */
+.vh-chart-version-field{display:grid;min-inline-size:0;max-inline-size:100%;gap:.25rem;overflow:hidden}
+.vh-chart-version-field>select{inline-size:100%;min-inline-size:0;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vh-chart-version-choice{min-inline-size:0;overflow-wrap:anywhere}
+.vh-curriculum-review .vh-chart-version-field>select:focus-visible{outline-offset:-3px}
 .vh-curriculum-review details{border-top:1px solid var(--vh-border);padding-block:.25rem}
 .vh-curriculum-review details li{overflow-wrap:anywhere}
 .vh-curriculum-review :is(summary,button,select):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
