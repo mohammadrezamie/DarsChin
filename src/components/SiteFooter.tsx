@@ -2,10 +2,14 @@ import { brandIdentity, brandCopy } from '../brand/brand-identity';
 import React from 'react';
 import { vahedchiBrandActive,vahedchiProduct } from '../brand/vahedchi-preview';
 import { BrandMark } from './BrandMark';
-import { ExternalLink, GraduationCap,ArrowUpLeft,ShieldCheck } from 'lucide-react';
+import { ExternalLink, GraduationCap,ShieldCheck } from 'lucide-react';
 import {Link,useLocation} from 'react-router-dom';
 import {publicNavigation} from '../brand/public-product-pages';
 import {VahedchiMark} from '../brand/VahedchiMark';
+import {landingEntry} from '../brand/landing-entry';
+import {publicDemoEnabled} from '../config/demo-availability';
+import {useAuth} from '../context/AuthContext';
+import '../brand/public-journey.css';
 
 /** Canonical footer shared by every DarsChin route, including both isolated demos. */
 export const COMPANY_WEBSITE = 'https://tnacompany.ir/';
@@ -19,10 +23,11 @@ function copyrightYear(): string {
 
 export function ProductFooter({withMobileDock=false}:{withMobileDock?:boolean}){
  const {pathname}=useLocation(),publicPage=pathname==='/'||publicNavigation.some(page=>page.path===pathname);
+ const {user,isLoading}=useAuth(),entry=landingEntry(publicDemoEnabled,user,isLoading);
  return <footer dir="rtl" aria-label="مالکیت و اطلاعات شرکت سازندهٔ واحدچی" className={"vh-product-footer mt-auto"+(publicPage?" vh-public-footer":"")} data-product-footer="editorial" data-mobile-dock={withMobileDock?'true':undefined}><div className={'vh-product-footer-inner'+(withMobileDock?' pb-28 md:pb-6':'')}>
-  <div className="vh-product-footer-main"><div><Link to="/" className="vh-product-footer-brand" aria-label="بازگشت به صفحه اصلی واحدچی"><VahedchiMark/><span><strong translate="no">واحدچی</strong></span></Link><p>همراه دانشجویان و تیم آموزش برای برنامه‌ریزی ترم، مرور سوابق و انتخاب آگاهانه درس.</p></div>
-   <nav className="vh-product-footer-column" aria-label="پیوندهای واحدچی"><h2>پیوندهای کاربردی</h2>{publicNavigation.filter(page=>page.path!=="/about").map(page=><Link key={page.path} to={page.path}>{page.path==="/help"?"راهنما و پشتیبانی":page.label}</Link>)}{!publicPage&&<Link to="/login">حساب کاربری</Link>}</nav>
-   <div className="vh-product-footer-column"><h2>تکین‌پرو</h2><Link to="/about">درباره ما</Link><a href={COMPANY_WEBSITE} target="_blank" rel="noopener noreferrer" aria-label="بازدید از وب‌سایت شرکت تکین نوآوران آینده، در زبانهٔ جدید">وب‌سایت شرکت <ExternalLink size={15} aria-hidden="true"/></a></div></div>
+  <div className="vh-product-footer-main"><div><Link to="/" className="vh-product-footer-brand" aria-label="بازگشت به صفحه اصلی واحدچی" aria-current={pathname==='/'?'page':undefined}><VahedchiMark/><span><strong translate="no">واحدچی</strong></span></Link><p>همراه دانشجویان و تیم آموزش برای برنامه‌ریزی ترم، مرور سوابق و انتخاب آگاهانه درس.</p></div>
+   <nav className="vh-product-footer-column" aria-label="پیوندهای واحدچی"><h2>پیوندهای کاربردی</h2>{publicNavigation.filter(page=>page.path!=="/about").map(page=><Link key={page.path} to={page.path} aria-current={pathname===page.path?'page':undefined}>{page.path==="/help"?"راهنما و پشتیبانی":page.label}</Link>)}{!publicPage&&<Link to={entry.account}>{entry.account==='/login'?'حساب کاربری':entry.accountLabel}</Link>}</nav>
+   <div className="vh-product-footer-column"><h2>تکین‌پرو</h2><Link to="/about" aria-current={pathname==='/about'?'page':undefined}>درباره ما</Link><a href={COMPANY_WEBSITE} target="_blank" rel="noopener noreferrer" aria-label="بازدید از وب‌سایت شرکت تکین نوآوران آینده، در زبانهٔ جدید">وب‌سایت شرکت <ExternalLink size={15} aria-hidden="true"/></a></div></div>
   <div className="vh-product-footer-boundary"><ShieldCheck size={19} aria-hidden="true"/><p>واحدچی ابزار برنامه‌ریزی و تصمیم‌گیری تحصیلی است؛ ثبت نهایی درس در سامانه رسمی دانشگاه انجام می‌شود.</p></div>
   <div className="vh-product-footer-bottom"><span>کلیهٔ حقوق مادی و معنوی سامانهٔ واحدچی متعلق به شرکت {COMPANY_NAME_FA} است.</span><span dir="ltr">© {copyrightYear()}</span></div>
  </div></footer>;

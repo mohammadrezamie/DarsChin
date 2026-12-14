@@ -78,6 +78,10 @@ try{
   await hamburger.click();await menu.getByRole('link',{name:'امکانات',exact:true}).click();
   await page.locator('[data-public-product-page="/features"]').waitFor();
   assert.equal(await page.locator('.vh-clean-tools article').count(),5);
+  assert.deepEqual(await page.locator('[data-student-step]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-student-step'))),['1','2','3','4','5']);
+  assert.equal(await page.locator('.vh-journey-list article[data-task-available=true]').count(),5);
+  assert.equal(await footer.locator('a[aria-current=page]').count(),1);
+  assert.match(await footer.locator('a[aria-current=page]').getAttribute('href'),/features$/);
   assert.equal(await page.locator('[data-public-tour]').count(),0);
   await fit('compact public features');
   await page.goto(base+'#/features/registration',{waitUntil:'domcontentloaded'});
@@ -123,6 +127,11 @@ try{
   await page.locator('[data-product-design="vahedchi"]').waitFor();
   await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
   assert.equal(await publicSkip.count(),1);
+  await page.setViewportSize({width:320,height:780});
+  await hamburger.focus();await page.keyboard.press('Enter');await menu.waitFor();
+  await page.setViewportSize({width:768,height:780});await menu.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.activeElement?.classList.contains('vh-brand'));
+  assert.equal(await page.locator('.vh-brand').getAttribute('aria-current'),'page');
   await page.setViewportSize(initialViewport);
   record('Public keyboard wayfinding: named destination, one route-safe skip, same-route close and active desktop handoff');
   const beforeSample=await page.evaluate(()=>({plan:localStorage.getItem('darschin_browser_mock_pilot_v4'),simple:localStorage.getItem('darschin_demo_planner_v1')}));

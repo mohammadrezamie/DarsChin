@@ -78,3 +78,14 @@ it('keeps canonical public navigation without duplicating the account link alrea
  for(const route of ['/','/features','/for-universities','/about','/help',COMPANY_WEBSITE])expect(html).toContain('href="'+route+'"');
  expect(html).not.toContain('href="/login"');expect(html).toContain('vh-public-footer');expect(html).toContain(COMPANY_NAME_FA);
 });
+
+it('marks the active public footer destination without duplicate navigation or extra account action',()=>{
+ const render=(path:string)=>renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><ProductFooter/></MemoryRouter>);
+ for(const path of ['/','/features','/for-universities','/about','/help']){
+  const html=render(path);
+  const links=html.match(/<a\b[^>]*aria-current="page"[^>]*>/g)??[];
+  expect(links).toHaveLength(1);
+  expect(links[0]).toContain('href="'+path+'"');
+  expect(html).not.toContain('href="/login"');
+ }
+});
