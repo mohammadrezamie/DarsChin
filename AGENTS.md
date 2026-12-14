@@ -137,3 +137,10 @@ Before changing product files, run `bun run skills:study` in the exact checkout 
 ## Canonical VACHI reference and pose identity (December 14)
 
 **OWN-VACHI-CANONICAL-REFERENCE-20261214:** Read [the owner-supplied character reference and pose contract](docs/design/references/vachi/README.md) and inspect its image before any VACHI geometry, material, rig, expression or animation change. The same recognizable fox, proportions, facial features, wardrobe, accessories and tail must persist across distinct task-driven poses. The folded-arm pose is one state, not the entire character. Use actual live model improvements; no static substitute. The reduced preview is committed; obtain and verify the full-resolution original before final fine-detail review. Do not claim visual acceptance or deploy iteratively. Preserve approved logo, names, renderer guards and accessibility.
+
+
+## Explicit image authorization and VACHI turnaround (December 14)
+
+**OWN-NO-UNSOLICITED-IMAGE-GENERATION-20261214:** A continuation instruction means continue repository development. Never generate or generatively edit an image without explicit owner permission for that specific image task. Do not interpret a generic continuation, design goal or visual QA request as image-generation permission. Existing supplied/authorized reference images may be inspected or archived; actual deterministic QA screenshots of implemented code are evidence, not generated concept art. The owner-authorized supplemental pose-study preview is retained separately from the canonical hero reference.
+
+**OWN-VACHI-MODEL-SHEET-20261214:** Read [the orthographic turnaround requirements](docs/design/references/vachi/MODEL_SHEET.md) before VACHI model/rig work. The target needs neutral, equal-scale full-body and head views from all directions, detail and expression sheets, separate from cinematic poses. No claim that the existing pose sheet is a model sheet; no generation authorization from this requirement alone. Use one real model and preserve identity; do not activate unapproved art or deploy on Vercel.

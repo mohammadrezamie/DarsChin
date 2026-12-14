@@ -51,3 +51,17 @@ Future optional pose variants (wave, seated reading, walking, presenting a timet
 5. The supplied illustration defines a quality target, not proof of an existing match. The full original is mandatory for final fine-detail visual acceptance. Owner acceptance remains necessary before operational character activation. No Vercel deployment for iterative development.
 
 Related: [Approved identity](../../APPROVED_IDENTITY.md), [owner decisions](../../../OWNER_DECISIONS.md), [earlier implementation](../../../VAHEDCHI_OWNER_REFERENCE.md), [character craft skill](../../../../.agents/skills/vahedchi-character-craft/SKILL.md).
+
+
+## Supplemental pose reference and required technical turnaround
+
+The owner explicitly requests retaining the previously generated six-pose study. It is not the primary appearance reference and not a model sheet. It shows folded arms, wave, presenting, thinking, review and celebration in perspective; tilted poses, inconsistent visible details and perspective foreshortening make it unsuitable for construction measurements.
+
+![Supplemental generated pose study, reduced preview](vachi-pose-sheet-preview.webp)
+
+| Asset | Status |
+|---|---|
+| Pose study preview | `vachi-pose-sheet-preview.webp`, 320 × 240, 6880 bytes, verified Git blob `dfad16e2d64d2030ff1aed5c85fe81fb7c117679` |
+| Full pose study | Intended `vachi-pose-sheet.png`, 1448 × 1086, 2191312 bytes, SHA-256 `79dd092316252ff9087ee3484831f93754266734cb4291fd61a86bf4725e31c6`; original binary upload pending |
+
+Provenance: generated in the preceding conversation without an explicit image request; owner subsequently authorized retention as supplemental reference only. The downsample is derived from the exact generated image; no new generation. The original owner reference remains authoritative. See [the required orthographic character turnaround/model sheet](MODEL_SHEET.md) and [machine-readable specification](model-sheet-spec.json). No new image generation or generative editing without explicit owner permission. The full-resolution originals remain outside Git until exact upload is possible; previews are not suitable for fine-detail visual acceptance.

@@ -7,3 +7,6 @@ Canonical approved SVG: public/vahedchi-icon.svg at d8ee66038db52f4e583f223cd61d
 ## Latest canonical character appearance reference
 
 The owner-supplied December 14 illustration supersedes older visual approximations as the character's target appearance, without changing its identity or approved logo. See [VACHI reference and pose contract](references/vachi/README.md). One shared model must retain its recognizable facial anatomy, proportions, fur, clothes, headphones, backpack, sneakers and tail across task-driven poses; the folded-arm reference is just one of these. Full original upload remains pending; the committed reduced preview does not establish fine-detail approval. Actual render and owner acceptance remain required.
+
+
+The supplemental six-pose reference is not authoritative construction geometry. Use [orthographic model-sheet requirements](references/vachi/MODEL_SHEET.md) for neutral front, profiles, rear and three-quarter views, head and detail/expression sheets. Full-resolution and owner consistency review are mandatory before model acceptance. No image generation without specific owner permission; continuation means repository development.
