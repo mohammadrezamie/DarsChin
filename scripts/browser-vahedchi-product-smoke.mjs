@@ -368,7 +368,11 @@ try{
   await fit('guided student milestone track');
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-journey-start.png'),animations:'disabled'});
   await journey.getByRole('button',{name:'پرونده‌ام را بررسی و تأیید کردم',exact:true}).click();
+  await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]||'').get('tab')==='passed');
+  await journey.locator('[aria-current=step][aria-label="مرحلهٔ ۲: سوابق درس‌ها"]').waitFor({state:'visible'});
   await journey.getByRole('button',{name:'سوابق ثبت‌شده را بررسی کردم',exact:true}).click();
+  await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]||'').get('tab')==='offerings');
+  await journey.locator('[aria-current=step][aria-label="مرحلهٔ ۳: شرایط این ترم"]').waitFor({state:'visible'});
   await journey.getByRole('button',{name:'انتخاب درس‌ها و پیشنهادها',exact:true}).click();
   // A URL change alone is not evidence that the confirmed step has rendered.
   const currentStep=journey.locator('button[aria-current="step"]');
@@ -462,7 +466,15 @@ try{
   assert.deepEqual(await readDemoPlan(),beforeDiscovery,'Discovery filters must never alter saved choices');
   await fit('student course discovery');
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-course-discovery.png'),fullPage:true,animations:'disabled'});
-  record('course discovery: status filter, empty search, reset, unchanged plan and RTL fit');
+  const beforeBatch=await readDemoPlan();
+  await registration.getByRole('button',{name:'انتخاب چند درس',exact:true}).click();
+  const batch=registration.locator('[data-wishlist-batch]');
+  const choices=registration.locator('input[aria-label^="انتخاب چندتایی "]');
+  if(await choices.count()>0){await choices.first().check();assert.equal(await batch.getByRole('button',{name:'تأیید افزودن درس‌های منتخب'}).isEnabled(),true);}
+  assert.deepEqual(await readDemoPlan(),beforeBatch,'Batch selection is local until explicitly saved');
+  await batch.getByRole('button',{name:'انصراف از انتخاب چندتایی'}).click();
+  assert.deepEqual(await readDemoPlan(),beforeBatch,'Cancelling batch must not change saved plan');
+  record('course discovery: status filter, empty search, reset, unchanged plan, local batch cancellation and RTL fit');
   if(!(await readDemoPlan()).wishlistCourseIds?.includes('math2')){
     await registration.getByRole('button',{name:'افزودن ریاضی عمومی ۲ به سبد',exact:true}).click();
     await registration.getByRole('button',{name:'حذف ریاضی عمومی ۲ از سبد',exact:true}).waitFor();

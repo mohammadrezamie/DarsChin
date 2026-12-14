@@ -1245,7 +1245,7 @@ export const StudentDashboard: React.FC = () => {
             
             {activeTab === 'wishlist' && (
               <StudentWishlistBuilder key={studentCatalogContextKey(profile,curriculumId)} curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
-                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} locked={planWritesBlocked} analysisRefreshing={refreshingPlanAnalysis} />
+                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} locked={planWritesBlocked} analysisRefreshing={refreshingPlanAnalysis} courseFirst={vahedchiProduct} academicMaxUnits={academicLimits?.effectiveMaxUnits} />
             )}
 
             {activeTab === 'recommendations' && (

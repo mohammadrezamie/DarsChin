@@ -915,3 +915,14 @@ html[data-design-system=vahedchi] .vh-student-desktop-nav{padding:.5rem;min-widt
 .vh-course-rec-group button[aria-pressed=true]:not(:disabled){background:var(--vh-canvas);border:1px solid var(--vh-border);color:var(--vh-ink)}
 .vh-course-rec-details :is(summary,button):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
 @media(max-width:639px){.vh-course-rec-group{align-items:stretch;flex-direction:column}.vh-course-rec-group button{justify-content:center}.vh-course-rec-metrics>div{padding:.45rem}}
+
+.vh-wishlist-workspace .vh-wishlist-intro{background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-ink)}
+.vh-wishlist-workspace .vh-wishlist-intro :is(h3,p,span){color:var(--vh-ink)}
+.vh-wishlist-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.vh-wishlist-summary>div{display:grid;gap:.2rem;padding:.65rem;background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:10px;min-width:0}
+.vh-wishlist-summary strong{font-size:1.2rem;font-variant-numeric:tabular-nums;color:var(--vh-ink)}
+.vh-wishlist-summary span{font-size:.75rem;color:var(--vh-muted);overflow-wrap:anywhere}
+.vh-wishlist-batch{display:grid;gap:.6rem;padding:.75rem;border:1px solid var(--vh-border);border-radius:10px;background:var(--vh-paper)}
+.vh-wishlist-workspace input[type=checkbox]{width:20px;height:20px;accent-color:var(--vh-accent)}
+.vh-wishlist-workspace [data-saved-wishlist-course]{background:var(--vh-canvas);border:1px solid var(--vh-border)}
+@media(max-width:640px){.vh-wishlist-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}

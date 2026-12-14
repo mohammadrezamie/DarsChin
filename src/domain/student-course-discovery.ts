@@ -51,3 +51,19 @@ export function candidateCreditSummary(catalog:readonly DiscoveryCourse[]|null,i
 export function studentCatalogContextKey(profile:StudentAcademicProfile|null,curriculumId:string|null){
  return JSON.stringify([curriculumId,profile?.userId,profile?.universityId,profile?.campusId,profile?.degreeLevelId,profile?.majorId,profile?.entryYearId,profile?.currentTermId,profile?.isTrackSelected,profile?.selectedTrackId,profile?.updatedAt]);
 }
+
+/** A local batch is only an explicit additive proposal; never overwrite a
+ * changed saved basket or treat an unconfirmed offering as registration. */
+export function previewWishlistAddition(catalog:readonly DiscoveryCourse[],saved:readonly string[],proposed:readonly string[],limit:number|null|undefined){
+ const byId=new Map(catalog.map(c=>[c.id,c]));
+ if(byId.size!==catalog.length||new Set(saved).size!==saved.length||saved.some(id=>!byId.has(id)))return null;
+ const additions=[...new Set(proposed)].filter(id=>!saved.includes(id));
+ if(additions.some(id=>!byId.has(id)))return null;
+ const ids=[...saved,...additions];
+ return {ids,additions,credits:candidateCreditSummary(catalog,ids,limit)};
+}
+export function summarizeSavedWishlist(catalog:readonly DiscoveryCourse[],ids:readonly string[],evaluations:readonly CourseEligibilityResult[],recommendations:readonly CourseRecommendation[]){
+ const selected=new Set(ids);
+ const rows=discoverCourses(catalog,[],evaluations,recommendations,'').filter(r=>selected.has(r.course.id));
+ return {rows,selectable:rows.filter(r=>r.availability==='selectable').length,unconfirmed:rows.filter(r=>r.availability==='unconfirmed').length,notOffered:rows.filter(r=>r.availability==='not-offered').length,missing:ids.filter(id=>!rows.some(r=>r.course.id===id))};
+}
