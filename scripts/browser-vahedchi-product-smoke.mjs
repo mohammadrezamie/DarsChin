@@ -43,6 +43,28 @@ try{
   assert.equal(await footer.getByRole('link',{name:'راهنما و پشتیبانی',exact:true}).count(),1);
   assert.match(await footer.getByRole('link',{name:'راهنما و پشتیبانی',exact:true}).getAttribute('href'),/help$/);
   record('Semester Studio: actual draft character, editorial brand/footer and separate useful timetable');
+  const plannerNav=page.locator('.vh-nav a[href="#try-plan"]');
+  await plannerNav.click();assert.equal(new URL(page.url()).hash,'#/');
+  assert.equal(await page.locator('#try-plan').evaluate(el=>document.activeElement===el),true);
+  await page.waitForFunction(()=>document.querySelector('.vh-nav a[href="#try-plan"]')?.getAttribute('aria-current')==='location');
+  assert.match(await page.locator('.vh-hero-route a').first().getAttribute('href'),/tab=passed/);
+  assert.equal(await page.locator('.vh-hero-route a').count(),3);
+  assert.equal(await footer.locator('.vh-product-footer-boundary').count(),1);
+  const checkPalette=async()=>{
+    const ratios=await page.evaluate(()=>{
+      const style=getComputedStyle(document.documentElement),value=name=>style.getPropertyValue(name).trim();
+      const luminance=hex=>{
+        if(!/^#[0-9a-f]{6}$/i.test(hex))throw Error('Expected six-digit token: '+hex);
+        const channels=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+        return .2126*channels[0]+.7152*channels[1]+.0722*channels[2];
+      };
+      return [['--vh-ink','--vh-paper'],['--vh-muted','--vh-canvas'],['--vh-accent','--vh-paper'],['--vh-on-accent','--vh-accent']].map(([a,b])=>{
+        const values=[luminance(value(a)),luminance(value(b))].sort((a,b)=>b-a);return {a,b,ratio:(values[0]+.05)/(values[1]+.05)};
+      });
+    });
+    for(const pair of ratios)assert(pair.ratio>=4.5,'Product text contrast: '+JSON.stringify(pair));
+  };
+  await checkPalette();
   const beforeSample=await page.evaluate(()=>({plan:localStorage.getItem('darschin_browser_mock_pilot_v4'),simple:localStorage.getItem('darschin_demo_planner_v1')}));
   const sample=page.locator('[data-planner-presentation=synthetic]');
   const sampleEditor=sample.locator('.vh-sample-editor');
@@ -95,6 +117,7 @@ try{
   assert(await theme.getByRole('radio',{name:'روز',exact:true}).isChecked());
   await theme.getByRole('radio',{name:'شب',exact:true}).check();
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+  await checkPalette();
   await page.reload({waitUntil:'domcontentloaded'});
   await theme.getByRole('radio',{name:'شب',exact:true}).waitFor();
   assert(await theme.getByRole('radio',{name:'شب',exact:true}).isChecked());

@@ -2,7 +2,7 @@ import { brandIdentity, brandCopy } from '../brand/brand-identity';
 import React from 'react';
 import { vahedchiBrandActive,vahedchiProduct } from '../brand/vahedchi-preview';
 import { BrandMark } from './BrandMark';
-import { ExternalLink, GraduationCap,ArrowUpLeft } from 'lucide-react';
+import { ExternalLink, GraduationCap,ArrowUpLeft,ShieldCheck } from 'lucide-react';
 import {Link} from 'react-router-dom';
 import {VahedchiMark} from '../brand/VahedchiMark';
 
@@ -21,6 +21,7 @@ export function ProductFooter({withMobileDock=false}:{withMobileDock?:boolean}){
   <div className="vh-product-footer-main"><div><Link to="/" className="vh-product-footer-brand" aria-label="بازگشت به صفحه اصلی واحدچی"><VahedchiMark/><span><strong translate="no">واحدچی</strong><small lang="en" dir="ltr" translate="no">VAHEDCHI</small></span></Link><p>همراه دانشجویان و تیم آموزش برای برنامه‌ریزی ترم، مرور سوابق و انتخاب آگاهانه درس.</p></div>
    <div className="vh-product-footer-column"><h2>واحدچی</h2><Link to="/">صفحه اصلی <ArrowUpLeft size={15} aria-hidden="true"/></Link><Link to="/help">راهنما و پشتیبانی <ArrowUpLeft size={15} aria-hidden="true"/></Link><Link to="/login">حساب کاربری <ArrowUpLeft size={15} aria-hidden="true"/></Link></div>
    <div className="vh-product-footer-column"><h2>سازندهٔ محصول</h2><p>پروژه‌ای از شرکت {COMPANY_NAME_FA}</p><a href={COMPANY_WEBSITE} target="_blank" rel="noopener noreferrer" aria-label="بازدید از وب‌سایت شرکت تکین نوآوران آینده، در زبانهٔ جدید">وب‌سایت شرکت <bdi dir="ltr">tnacompany.ir</bdi><ExternalLink size={15} aria-hidden="true"/></a></div></div>
+  <div className="vh-product-footer-boundary"><ShieldCheck size={19} aria-hidden="true"/><p>واحدچی ابزار برنامه‌ریزی و تصمیم‌گیری تحصیلی است؛ ثبت نهایی درس در سامانه رسمی دانشگاه انجام می‌شود.</p></div>
   <div className="vh-product-footer-bottom"><span>کلیهٔ حقوق مادی و معنوی سامانهٔ واحدچی متعلق به شرکت {COMPANY_NAME_FA} است.</span><span dir="ltr">© {copyrightYear()}</span></div>
  </div></footer>;
 }

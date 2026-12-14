@@ -32,16 +32,16 @@ export function VahedchiProductLanding(){
       <section id="vh-intro" className="vh-hero" data-character-review={vahedchiCharacterReview?'true':undefined} aria-labelledby="vh-title">
         <div className="vh-hero-copy">
           {vahedchiDraftActor&&<p className="vh-draft-status"><span aria-hidden="true"/> نسخهٔ آزمایشی طراحی جدید</p>}
-          <p className="vh-eyebrow">دستیار انتخاب واحد و برنامه‌ریزی تحصیلی</p>
+          <p className="vh-eyebrow"><CalendarDays size={20} aria-hidden="true"/> دستیار انتخاب واحد و برنامه‌ریزی تحصیلی</p>
           <h1 id="vh-title">ترم بعدت را<br/>خودت بساز.</h1>
           <p className="vh-lead">بدون گم‌شدن میان چارت‌ها، لیست استادها و ساعت کلاس‌ها. مسیر انتخاب واحدت را از سوابق تحصیلی تا جدول هفتگی در واحدچی بساز.</p>
           <div className="vh-hero-actions"><Link to={entry.start} className="vh-primary">{entry.label} <ArrowLeft size={20} aria-hidden="true"/></Link><a href="#product" className="vh-secondary" onClick={scrollPreviewSection}>آشنایی با واحدچی</a></div>
           <p className="vh-hero-note"><ShieldCheck size={18} aria-hidden="true"/> {publicDemoEnabled?'محیط نمونه؛ انتخاب‌های آزمایشی ثبت رسمی دانشگاه نیستند.':'اعتبار انتخاب‌ها به اطلاعات و مقررات معتبر دانشگاه وابسته است.'}</p>
-          <div className="vh-hero-route"><span>از کجا شروع کنیم؟</span><ol><li>سوابق تحصیلی</li><li>درس و استاد</li><li>برنامه هفتگی</li></ol></div>
+          <div className="vh-hero-route"><span>مسیر ترم تو</span><ol>{[{tab:'passed',icon:BookOpen,label:'سوابق تحصیلی'},{tab:'recommendations',icon:LayoutGrid,label:'درس و استاد'},{tab:'schedule',icon:CalendarDays,label:'برنامه هفتگی'}].map(({tab,icon:Icon,label})=><li key={tab}><Link to={entry.student(tab)}><Icon size={20} aria-hidden="true"/>{label}</Link></li>)}</ol></div>
         </div>
         <div className="vh-hero-art" data-hero-character={showActor?'draft':'none'}>
           <div className="vh-stage-grid" aria-hidden="true"/>
-          {showActor?<><span className="vh-stage-label">همراه ترم تو <span lang="en" dir="ltr">VACHI</span></span>
+          {showActor?<><span className="vh-stage-label">همراه ترم تو <span lang="en" dir="ltr" translate="no">VACHI</span></span>
             <React.Suspense fallback={<div className="vh-vachi-review-placeholder" aria-hidden="true"/>}><VachiProductPortrait cue={sampleCue?.cue} revision={sampleCue?.revision}/></React.Suspense>
             <a href="#try-plan" className="vh-stage-link" onClick={scrollPreviewSection}>با واچی برنامه را امتحان کن <ArrowLeft size={17} aria-hidden="true"/></a></>:
             <div className="vh-term-board"><span className="vh-term-board-title"><CalendarDays size={23} aria-hidden="true"/> دفتر برنامه ترم</span>
@@ -50,7 +50,7 @@ export function VahedchiProductLanding(){
         </div>
       </section>
       <section id="try-plan" className="vh-studio" aria-labelledby="vh-studio-title">
-        <div className="vh-studio-story"><p className="vh-eyebrow"><Layers3 size={18} aria-hidden="true"/> {publicDemoEnabled?'برنامه‌ریز تعاملی':'از ایده تا برنامه'}</p><h2 id="vh-studio-title">{publicDemoEnabled?'اول امتحانش کن، بعد انتخاب کن.':'برنامه‌ات را یک‌جا ببین.'}</h2><p>{publicDemoEnabled?'درس‌های نمونه را تغییر بده و نتیجه را بلافاصله در برنامه ببین. یک انتخاب هم‌زمان می‌تواند باعث تداخل ساعت کلاس شود.':'بعد از تکمیل اطلاعات تحصیلی، چارت، پیشنهادها، گروه‌ها و زمان‌های برنامه را در میز کار بررسی کن.'}</p>
+        <div className="vh-studio-story"><p className="vh-eyebrow"><Layers3 size={18} aria-hidden="true"/> {publicDemoEnabled?'برنامه‌ریز تعاملی':'از ایده تا برنامه'}</p><h2 id="vh-studio-title">{publicDemoEnabled?'اول امتحانش کن، بعد انتخاب کن.':'برنامه‌ات را یک‌جا ببین.'}</h2><p>{publicDemoEnabled?'بخش تغییر درس‌های نمونه را باز کن، یک درس اضافه یا کم کن و نتیجه را در همان برنامه ببین. تداخل ساعت کلاس‌ها هم مشخص می‌شود.':'بعد از تکمیل اطلاعات تحصیلی، چارت، پیشنهادها، گروه‌ها و زمان‌های برنامه را در میز کار بررسی کن.'}</p>
           <ul className="vh-studio-points"><li><Check aria-hidden="true" size={18}/> مشاهده واحدها و کلاس‌ها</li><li><Clock3 aria-hidden="true" size={18}/> بررسی تداخل زمانی</li><li><ListOrdered aria-hidden="true" size={18}/> آماده‌سازی اولویت‌های انتخاب</li></ul>
           {showActor&&<div className="vh-studio-message" data-vachi-message><strong>واچی می‌گه:</strong><p aria-live="polite">{sampleCue?.cue.message??'از درس‌های نمونه شروع کن؛ تغییراتت فقط در همین صفحه می‌ماند.'}</p></div>}
           <p className="vh-visual-caption">{publicDemoEnabled?'این یک نمونهٔ زمانی است، نه تأیید شرایط آموزشی یا ثبت‌نام رسمی.':'نتیجه بر اساس اطلاعات و قوانین معتبر ارائه می‌شود.'}</p>

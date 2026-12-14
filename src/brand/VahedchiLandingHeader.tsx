@@ -16,7 +16,7 @@ export function VahedchiLandingHeader({account='/login',accountLabel='ورود'}
    const box=header.current?.getBoundingClientRect();
    const root=document.scrollingElement??document.documentElement;
    const line=landingReadingLine(box?.bottom??0,parseFloat(getComputedStyle(root).scrollPaddingTop))+20;
-   const ids=['vh-intro','product','education','vh-questions'];
+   const ids=['vh-intro','try-plan','product','education','vh-questions'];
    let current:string|null=null;
    for(const id of ids){const node=document.getElementById(id);if(node){const margin=Math.max(0,parseFloat(getComputedStyle(node).scrollMarginTop)||0);if(node.getBoundingClientRect().top-margin<=line)current=id;}}
    setActive(current);
@@ -31,6 +31,7 @@ export function VahedchiLandingHeader({account='/login',accountLabel='ورود'}
   <div className="vh-header-inner">
    <Link to="/" className="vh-brand" aria-label="صفحه اصلی واحدچی"><VahedchiMark/><span><strong translate="no">واحدچی</strong><small lang="en" dir="ltr" translate="no">VAHEDCHI</small></span></Link>
    <nav aria-label="ناوبری صفحه" className="vh-nav">
+    <a href="#try-plan" aria-current={active==='try-plan'?'location':undefined} onClick={scrollPreviewSection}>برنامه‌ریز</a>
     <a href="#product" aria-current={active==='product'?'location':undefined} onClick={scrollPreviewSection}>امکانات</a>
     <a href="#education" aria-current={active==='education'?'location':undefined} onClick={scrollPreviewSection}>برای دانشگاه</a>
     <Link to="/help">راهنما</Link>
