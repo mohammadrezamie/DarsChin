@@ -1,4 +1,4 @@
-import {departmentCourses,reviewDepartmentDraft,parseTeachingWindow,type DepartmentScope,type DepartmentCourse,type TeachingResource,type DraftSection,type TeachingWindow} from './department-offering-planner';
+import {departmentCourses,reviewDepartmentDraft,mergedTeachingAvailability,type DepartmentScope,type DepartmentCourse,type TeachingResource,type DraftSection,type TeachingWindow} from './department-offering-planner';
 import {CLASS_WEEKDAYS} from './plan-conflicts';
 
 export type SectionTemplate = {courseId:string;capacity:number} & ({sessionMinutes:number;sessionDurations?:never;distinctDays?:never}|{sessionDurations:readonly number[];distinctDays:boolean;sessionMinutes?:never});
@@ -31,14 +31,14 @@ export function suggestDepartmentSections(input:{
  // Largest verified unmet seat count first; stable course ID tie-break.
  const targets=[...initial.coverage].sort((a,b)=>(b.unmet??-1)-(a.unmet??-1)||a.courseId.localeCompare(b.courseId));
  for(const target of targets){
-  if(target.demand===null){reasons.push({courseId:target.courseId,reason:'unknown-demand'});continue;}
+  if(target.demand===null&&target.requiredSections===null){reasons.push({courseId:target.courseId,reason:'unknown-demand'});continue;}
   if(target.capacity===null){reasons.push({courseId:target.courseId,reason:'unknown-capacity'});continue;}
-  let unmet=target.unmet??0;
-  if(!unmet)continue;
+  let unmet=target.unmet??0,remaining=target.remainingSections??0;
+  if(!unmet&&!remaining)continue;
   const matches=templates.filter(t=>t.courseId===target.courseId&&validTemplate(t));
   if(matches.length!==1){reasons.push({courseId:target.courseId,reason:'missing-template'});continue;}
   const template=matches[0];
-  while(unmet>0){
+  while(unmet>0||remaining>0){
    if(additions.length>=maxAdded||trials>=maxTrials){limited=true;reasons.push({courseId:target.courseId,reason:'search-limit'});break;}
    let chosen:DraftSection|undefined;
    const review=reviewDepartmentDraft(scope,courses,resources,working);
@@ -50,7 +50,7 @@ export function suggestDepartmentSections(input:{
    // Check partial sessions against the entire draft, not merely one another.
    // No partial section can enter the returned proposal.
    for(const teacher of eligible){
-    const windows=teacher.availability.map(parseTeachingWindow).filter((w):w is NonNullable<typeof w>=>w!==null)
+    const windows=mergedTeachingAvailability(teacher.availability)
       .sort((a,b)=>CLASS_WEEKDAYS.indexOf(a.day)-CLASS_WEEKDAYS.indexOf(b.day)||a.start-b.start);
     if(input.strategy==='latest')windows.reverse();
     function place(sessions:TeachingWindow[]):DraftSection|undefined{
@@ -80,7 +80,7 @@ export function suggestDepartmentSections(input:{
     if(trials>=maxTrials)limited=true;
     reasons.push({courseId:target.courseId,reason:trials>=maxTrials?'search-limit':'no-slot-found'});break;
    }
-   ids.add(chosen.id);working.push(chosen);additions.push(chosen);unmet-=template.capacity;
+   ids.add(chosen.id);working.push(chosen);additions.push(chosen);unmet-=template.capacity;remaining--;
   }
  }
  return {additions,reasons,limited,review:reviewDepartmentDraft(scope,courses,resources,working),trials};

@@ -25,3 +25,9 @@ it('exposes an accessible coverage table and distinguishes readiness from approv
  expect(html).toContain('scope="row"');expect(html).toContain('ظرفیت تأییدنشده');
  expect(html).toContain('آمادهٔ ثبت نسخه و بررسی آزمایشی');
 });
+
+it('displays independent section shortages in the actual preview',()=>{
+ const html=renderToStaticMarkup(<DepartmentPlanningDemo/>);
+ for(const label of ['گروه موردنیاز','گروه معتبر','کسری گروه','مازاد گروه'])expect(html).toContain(label);
+ expect(html).toContain('data-remaining-sections="1"');expect(html).toContain('data-remaining-sections="unknown"');
+});

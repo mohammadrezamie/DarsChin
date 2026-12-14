@@ -2,9 +2,9 @@ import React from 'react';
 import {Users,Plus,Trash2} from 'lucide-react';
 import {CLASS_WEEKDAYS} from '../domain/plan-conflicts';
 import {parseTeachingWindow,type DepartmentCourse,type DraftSection,type TeachingResource,type TeachingWindow} from '../domain/department-offering-planner';
-import {changeTeachingRole} from '../domain/teaching-resource-editor';
+import {changeTeachingRole,changeTeachingAffiliation} from '../domain/teaching-resource-editor';
 
-const roles:Record<TeachingResource['role'],string>={faculty:'عضو هیئت علمی',visiting:'استاد مدعو',assistant:'دستیار آموزشی'};
+const roles:Record<TeachingResource['role'],string>={faculty:'عضو هیئت علمی',visiting:'استاد مدعو',assistant:'دستیار آموزشی',unknown:'نامشخص'};
 const field='vh-department-field min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-900';
 const fa=(n:number)=>n.toLocaleString('fa-IR');
 export function TeachingResourcesEditor({resources,courses,sections,onUpdate,onAdd,onRemove}:{
@@ -37,13 +37,14 @@ export function TeachingResourcesEditor({resources,courses,sections,onUpdate,onA
   {resources.map((r,index)=>{
    const assigned=sections.filter(s=>s.instructorId===r.id);
    return <details key={r.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-    <summary className="min-h-11 cursor-pointer text-sm font-bold">{r.name||'عضو بدون نام'} · {roles[r.role]} · {fa(assigned.length)} گروه</summary>
+    <summary className="min-h-11 cursor-pointer text-sm font-bold">{r.name||'عضو بدون نام'} · {r.affiliation==='external'?'استاد سایر گروه‌ها':roles[r.role]} · {fa(assigned.length)} گروه</summary>
     <article aria-label={'منبع تدریس '+fa(index+1)} className="space-y-3">
      <div className="grid gap-2 sm:grid-cols-3">
       <label className="text-xs">نام نمونه<input aria-label="نام نمونه" className={field} maxLength={80} value={r.name} onChange={e=>onUpdate(r.id,{name:e.target.value})}/></label>
       <label className="text-xs">نقش<select aria-label="نقش" className={field} value={r.role} onChange={e=>onUpdate(r.id,changeTeachingRole(r,e.target.value as TeachingResource['role']))}>{Object.entries(roles).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       <label className="text-xs">سقف دقیقه هفتگی<input aria-label="سقف دقیقه هفتگی" className={field} type="number" min={0} step={1} value={r.maxWeeklyMinutes??''} onChange={e=>onUpdate(r.id,{maxWeeklyMinutes:e.target.value===''?null:Number(e.target.value)})}/></label>
      </div>
+     <div className="grid gap-2 sm:grid-cols-2"><label className="text-xs">وابستگی گروه<select aria-label="وابستگی گروه" className={field} value={r.affiliation??'home'} onChange={e=>onUpdate(r.id,changeTeachingAffiliation(r,e.target.value as 'home'|'external'))}><option value="home">گروه خودی</option><option value="external">سایر گروه‌ها</option></select></label>{r.affiliation==='external'&&<label className="text-xs">گروه مبدأ<input aria-label="گروه مبدأ" className={field} maxLength={100} value={r.externalDepartment??''} onChange={e=>onUpdate(r.id,{externalDepartment:e.target.value,mayLead:false})}/></label>}</div>
      <label className="flex min-h-11 items-center gap-2 text-xs font-bold"><input type="checkbox" checked={r.mayLead} onChange={e=>onUpdate(r.id,{mayLead:e.target.checked})}/> مجوز صریح تدریس مستقل (نمونه)</label>
      <fieldset className="space-y-1"><legend className="text-xs font-bold">دروس مجاز نمونه</legend>{courses.map(course=><label key={course.id} className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={r.eligibleCourseIds.includes(course.id)} onChange={e=>onUpdate(r.id,{eligibleCourseIds:e.target.checked?[...new Set([...r.eligibleCourseIds,course.id])]:r.eligibleCourseIds.filter(id=>id!==course.id)})}/>{course.name}</label>)}</fieldset>
      {renderWindows(r,'availability','زمان حضور')}

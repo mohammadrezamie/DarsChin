@@ -45,3 +45,18 @@ it('distinguishes an editable resource-valid draft from one ready for review',()
  expect(review([{...sections[0],capacity:null}])).toMatchObject({valid:true,readyForReview:false,unconfirmedCapacityCount:1});
  expect(review([{...sections[0],capacity:0}])).toMatchObject({valid:false,readyForReview:false,unconfirmedCapacityCount:1});
 });
+
+it('keeps section count targets independent of seat demand and excludes invalid sections',()=>{
+ const result=review();expect(result.coverage[0]).toMatchObject({requiredSections:2,validSectionCount:1,remainingSections:1,excessSections:0,unmet:26});
+ const countOnly=reviewDepartmentDraft(demoScope,courses.map(c=>c.id==='circuits'?{...c,demand:null,requiredSections:0}:c),resources,sections);
+ expect(countOnly.coverage[0]).toMatchObject({unmet:null,remainingSections:0,excessSections:1});
+ expect(review([{...sections[0],instructorId:'missing'}]).coverage[0]).toMatchObject({validSectionCount:0,remainingSections:2});
+});
+it('unions adjacent availability without bridging a real gap and verifies external affiliation separately from role',()=>{
+ const windows=[{day:'شنبه',start:'08:00',end:'09:00'},{day:'شنبه',start:'09:00',end:'10:00'}];
+ const external=resources.map(r=>r.id==='a'?{...r,role:'unknown' as const,affiliation:'external' as const,externalDepartment:'ریاضی',availability:windows}:r);
+ expect(review(sections,external).valid).toBe(true);
+ expect(review(sections,external.map(r=>r.id==='a'?{...r,externalDepartment:''}:r)).issues.map(i=>i.code)).toContain('resource-data-invalid');
+ expect(review(sections,external.map(r=>r.id==='a'?{...r,availability:[windows[0],{...windows[1],start:'09:01'}]}:r)).issues.map(i=>i.code)).toContain('outside-availability');
+ expect(review([{...sections[0],courseId:'general'}],external).issues.map(i=>i.code)).toContain('course-outside-scope');
+});

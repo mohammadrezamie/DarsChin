@@ -57,3 +57,15 @@ describe('additive resource-aware offering proposals',()=>{
   expect(result.additions).toEqual([]);expect(result.reasons).toContainEqual({courseId:'circuits',reason:'missing-template'});
  });
  });
+
+it('fills explicit section count even when known seats already cover demand or demand is unknown',()=>{
+ for(const demand of [1,null]){
+ const result=suggestDepartmentSections({...input,courses:courses.map(c=>c.id==='circuits'?{...c,demand,requiredSections:2}:c)});
+ expect(result.additions).toHaveLength(1);expect(result.review.coverage[0].remainingSections).toBe(0);
+ }
+});
+it('can schedule through adjacent confirmed availability windows, not through gaps',()=>{
+ const faculty=resources.map(r=>r.id==='a'?{...r,availability:[{day:'شنبه',start:'08:00',end:'09:00'},{day:'شنبه',start:'09:00',end:'10:00'},{day:'دوشنبه',start:'08:00',end:'08:30'},{day:'دوشنبه',start:'08:30',end:'09:00'}]}:r);
+ const result=suggestDepartmentSections({...input,resources:faculty,sections:[]});
+ expect(result.additions.some(s=>s.courseId==='circuits')).toBe(true);
+});
