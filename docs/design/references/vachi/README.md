@@ -65,3 +65,7 @@ The owner explicitly requests retaining the previously generated six-pose study.
 | Full pose study | Intended `vachi-pose-sheet.png`, 1448 × 1086, 2191312 bytes, SHA-256 `79dd092316252ff9087ee3484831f93754266734cb4291fd61a86bf4725e31c6`; original binary upload pending |
 
 Provenance: generated in the preceding conversation without an explicit image request; owner subsequently authorized retention as supplemental reference only. The downsample is derived from the exact generated image; no new generation. The original owner reference remains authoritative. See [the required orthographic character turnaround/model sheet](MODEL_SHEET.md) and [machine-readable specification](model-sheet-spec.json). No new image generation or generative editing without explicit owner permission. The full-resolution originals remain outside Git until exact upload is possible; previews are not suitable for fine-detail visual acceptance.
+
+## Six-sheet supplemental reference library
+
+The owner-approved import of six original-resolution PNG sheets (1122 × 1402 each), with the original archive README and manifest, is stored in [sheets/](sheets/README.md). See the [usage and verification guide](SUPPLEMENTAL_SHEETS.md) and [pinned inventory](supplemental-sheets-inventory.json). These are supplemental modeling references, not verified orthographic measurements or a replacement for the canonical hero image. The separate earlier hero and six-pose originals are not part of this archive.

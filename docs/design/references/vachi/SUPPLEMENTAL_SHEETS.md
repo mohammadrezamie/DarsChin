@@ -4,12 +4,12 @@ The six original-resolution owner-requested generated sheets were received in th
 
 ## Import and verification
 
-1. On a clean checkout of the active rebrand branch, apply the reviewed binary Git patch with `git am /path/to/vachi-reference-library.git.patch`. Do not replace existing approved artwork or overwrite an independently imported library.
+1. Use the committed [original reference library](sheets/README.md) directly. Do not reapply the historical transfer patch or replace the approved original artwork.
 2. Run `node scripts/check-vachi-reference-sheets.mjs` from the repository root. This strict check rejects missing originals, partial imports, unexpected entries, symlinks, size/digest/header discrepancies, and inconsistent manifest metadata.
-3. Review the exact eight imported paths beneath `docs/design/references/vachi/sheets/`, confirm the six image blob IDs against the pinned inventory, and push the normal non-force branch update. If the branch advanced, reconcile without overwriting other work.
+3. Confirm the six image blob IDs against the pinned inventory when reviewing any future change. Any replacement requires explicit owner authorization and a reviewed provenance update.
 4. Keep original PNGs under documentation, not public assets, product bundles, or deployment payloads. Do not commit the ZIP, a second copy, or an upscaled preview. Do not add any new image without explicit authorization.
 
-The binary import remains pending until remote Git confirms all six image blobs. The Vitest contract distinguishes the entirely absent directory from a corrupt partial import; the strict command is the required intake acceptance check. The original hero and previous pose-sheet binary imports remain separate.
+All six original PNGs and both archive metadata files have been uploaded as exact Git blobs. The regression test now requires the complete original library, not the previously permitted pending state. The original hero and previous pose-sheet binary imports remain separate.
 
 ## Model-development mapping
 
@@ -26,4 +26,4 @@ Use deterministic captures of the actual live model and the existing [turnaround
 
 ## Evidence and limits
 
-The archive was decoded locally; all six PNG dimensions and SHA-256 values matched the supplied manifest. The strict verifier was exercised against the six original files, missing and partial directories, byte tampering, symlink substitution and manifest inconsistency. Remote full-resolution bytes and exact-head CI are not yet established. No runtime, dependencies, permissions, production configuration or academic policy changed.
+The archive was decoded locally; all six PNG dimensions and SHA-256 values matched the supplied manifest. The strict verifier was exercised against the six original files, missing and partial directories, byte tampering, symlink substitution and manifest inconsistency. All eight uploaded Git blob identifiers matched their original archive bytes. Exact-head CI is a separate acceptance gate. No runtime, dependencies, permissions, production configuration or academic policy changed.

@@ -27,9 +27,8 @@ describe('Supplemental VACHI reference integrity', () => {
     expect(inventory.assets).toHaveLength(6);
     expect(new Set(inventory.assets.map(a => a.path)).size).toBe(6);
     expect(inventory.assets.every(a => a.width === 1122 && a.height === 1402)).toBe(true);
-    // Pending is explicit until the full binary import; partial or corrupted imports always fail.
-    const result = verifyReferenceSheets(undefined, inventory, { allowPending: true });
-    expect(result.status === 'pending' ? result.count === 0 : result.count === 6).toBe(true);
+    // The full library is now committed. Missing originals must fail CI.
+    expect(verifyReferenceSheets()).toEqual({ status: 'verified', count: 6 });
   });
   it('requires originals in the strict CLI mode', () => {
     expect(verifyReferenceSheets(dir, expected, { allowPending: true })).toEqual({ status: 'pending', count: 0 });
