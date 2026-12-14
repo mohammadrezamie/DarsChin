@@ -65,8 +65,8 @@ it('keeps task actions and verified metrics in a compact disclosure without inve
 
 
 describe('public product information architecture',()=>{
-  it('renders six distinct real public destinations with one heading and a native menu',()=>{
-    expect(new Set(publicProductPages.map(p=>p.path)).size).toBe(6);
+  it('renders eight distinct real public destinations with one heading and a native menu',()=>{
+    expect(new Set(publicProductPages.map(p=>p.path)).size).toBe(8);
     for(const p of publicProductPages){
       const html=renderToStaticMarkup(<MemoryRouter initialEntries={[p.path]}><VahedchiPublicPage/></MemoryRouter>);
       expect(html).toContain('data-public-product-page="'+p.path+'"');

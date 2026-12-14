@@ -2,14 +2,15 @@ import React,{useState} from 'react';
 import {Link} from 'react-router-dom';
 import {AlertTriangle,ArrowLeft,BookOpen,CalendarDays,Check,ChevronDown,LayoutGrid,Plus,RotateCcw} from 'lucide-react';
 import {VahedchiMark} from './VahedchiMark';
-import {DEMO_COURSES} from '../demo/course-planner';
+import {DEMO_COURSES,DEMO_DAYS,type DemoCourse} from '../demo/course-planner';
+import './public-product-tours.css';
 import {initialLandingSample,landingSample,landingSampleCue,toggleLandingCourse} from './landing-sample';
 import type {PashoCue} from './pasho-state';
 
 const fa=(n:number)=>n.toLocaleString('fa-IR');
 /** Only explicit synthetic builds display the fixture's actual values. The
  * operational landing explains the process without a fake personal record. */
-export function VahedchiLandingPlanner({demo,scheduleTarget,onSampleCue}:{demo:boolean;scheduleTarget:string;onSampleCue?:(cue:PashoCue)=>void}){
+export function VahedchiLandingPlanner({demo,scheduleTarget,onSampleCue,showWeekGrid=false}:{demo:boolean;scheduleTarget:string;onSampleCue?:(cue:PashoCue)=>void;showWeekGrid?:boolean}){
  const [ids,setIds]=useState(initialLandingSample);
  const sample=landingSample(ids);
  const change=(next:string[])=>{setIds(next);onSampleCue?.(landingSampleCue(next));};
@@ -22,6 +23,7 @@ export function VahedchiLandingPlanner({demo,scheduleTarget,onSampleCue}:{demo:b
    <div data-sample-conflict-count={sample.conflicts.length}><span>تداخل زمانی نمونه</span><strong>{fa(sample.conflicts.length)}</strong></div>
   </div>
   <ul className="vh-week-strip" aria-label="روزهای برنامه نمونه">{sample.days.map(({day,count,conflict})=><li key={day} data-state={conflict?'conflict':count?'chosen':'empty'}><span>{day}</span><strong>{fa(count)}</strong><small>{conflict?'تداخل':count?'کلاس':'—'}</small></li>)}</ul>
+  {showWeekGrid&&<WeekPreview courses={sample.courses} conflictIds={sample.conflictIds}/>}
   <div className="vh-preview-list"><h3><CalendarDays size={18} aria-hidden="true"/> کلاس‌های انتخاب‌شده</h3>
    {sample.courses.length===0?<p className="vh-sample-empty">از بخش تغییر درس‌های نمونه، یک کلاس به برنامه اضافه کن.</p>:sample.courses.map(c=><div className="vh-preview-course" key={c.id} data-sample-selected={c.id} data-conflict={sample.conflictIds.has(c.id)}><span className="vh-course-icon">{sample.conflictIds.has(c.id)?<AlertTriangle size={18} aria-hidden="true"/>:<Check size={18} aria-hidden="true"/>}</span><div><strong>{c.name}</strong><span>{c.day} · {fa(c.units)} واحد{sample.conflictIds.has(c.id)?' · تداخل':''}</span></div><time dir="ltr">{c.start}–{c.end}</time></div>)}
   </div>
@@ -39,4 +41,15 @@ export function VahedchiLandingPlanner({demo,scheduleTarget,onSampleCue}:{demo:b
   <ol className="vh-plan-workflow" aria-label="مراحل آماده‌سازی برنامه">{[{icon:BookOpen,title:'پرونده تحصیلی',desc:'چارت و درس‌های گذرانده'},{icon:LayoutGrid,title:'انتخاب درس و گروه',desc:'پیشنهادها، پیش‌نیازها و استادان'},{icon:CalendarDays,title:'برنامه هفتگی',desc:'بررسی تداخل و اولویت‌ها'}].map(({icon:Icon,title,desc},i)=><li key={title}><span className="vh-workflow-icon"><Icon size={21} aria-hidden="true"/></span><div><strong>{title}</strong><small>{desc}</small></div><span className="vh-workflow-index" aria-hidden="true">{fa(i+1)}</span></li>)}</ol>}
   <Link to={scheduleTarget} className="vh-preview-link">{demo?'مشاهده برنامه هفتگی':'شروع با اطلاعات تحصیلی خودت'} <ArrowLeft size={17} aria-hidden="true"/></Link>
  </div>;
+}
+
+/** Dedicated public schedule tour: same selected fixture and conflict state as the list. */
+function WeekPreview({courses,conflictIds}:{courses:DemoCourse[];conflictIds:Set<string>}){
+ const hour=(s:string)=>Number(s.split(':')[0]);
+ return <section className="vh-week-preview" aria-label="جدول هفتگی تعاملی نمونه" data-public-tour="week">
+  <h3>جدول هفتگی نمونه</h3><div className="vh-week-preview-grid">{DEMO_DAYS.map(day=>{
+   const items=courses.filter(c=>c.day===day).sort((a,b)=>a.start.localeCompare(b.start));
+   return <div key={day} className="vh-week-preview-day"><h4>{day}</h4>{items.length?<div className="vh-week-preview-slots">{items.map((c,i)=><article key={c.id} data-week-course={c.id} data-conflict={conflictIds.has(c.id)} style={{gridRow:(hour(c.start)-7)+' / '+(hour(c.end)-7),gridColumn:conflictIds.has(c.id)?(i%2+1):'1 / -1'}}><strong>{c.name}</strong><bdi dir="ltr">{c.start}–{c.end}</bdi>{conflictIds.has(c.id)&&<small>تداخل</small>}</article>)}</div>:<span className="vh-week-preview-empty">بدون کلاس</span>}</div>;
+  })}</div>
+ </section>;
 }

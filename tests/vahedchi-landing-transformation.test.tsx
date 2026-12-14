@@ -12,9 +12,14 @@ import {VahedchiProductLanding} from '../src/pages/VahedchiProductLanding';
 import {readFileSync} from 'node:fs';
 
 describe('VAHEDCHI coherent landing and theme system',()=>{
-  it('renders one approved brand header, one navigation and two native theme choices',()=>{
+  it('renders one approved brand header, one visible navigation, closed menu and two native theme choices',()=>{
     const html=renderToStaticMarkup(<MemoryRouter><VahedchiLandingHeader/></MemoryRouter>);
-    expect(html.match(/<nav/g)).toHaveLength(1);
+    expect(html.match(/<header/g)).toHaveLength(1);
+    expect(html.match(/<nav/g)).toHaveLength(2);
+    expect(html).toMatch(/<dialog\b[^>]*id="vh-public-menu"/);
+    expect(html.match(/<dialog\b[^>]*>/)?.[0]).not.toMatch(/\sopen(?:=|\s|>)/);
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('data-public-menu-navigation');
     expect(html.match(/type="radio"/g)).toHaveLength(2);
     expect(html).toContain('role="radiogroup"');expect(html.match(/<input\b[^>]*>/g)?.find(tag=>tag.includes('value="light"'))).toMatch(/\bchecked=""/);
     for(const label of ['روز','شب'])expect(html).toContain('aria-label="'+label+'"');
