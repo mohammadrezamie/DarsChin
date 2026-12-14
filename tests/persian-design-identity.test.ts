@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {getBrandIdentity} from '../src/brand/brand-identity';
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
 const css = read('src/index.css');
@@ -58,8 +59,11 @@ describe('Liquid Glass visual identity', () => {
     expect(css).toContain('@media print');
     const theme = read('src/context/ThemeContext.tsx');
     const html = read('index.html');
-    expect(theme).toContain("isDark ? '#171c24' : '#f5f7fa'");
-    expect(html).toContain("dark ? '#171c24' : '#f5f7fa'");
+    expect(theme).toContain('isDark ? brandIdentity.dark : brandIdentity.light');
+    expect(getBrandIdentity(false)).toMatchObject({dark:'#171c24',light:'#f5f7fa'});
+    expect(getBrandIdentity(true)).toMatchObject({dark:'#081426',light:'#f2fafb'});
+    expect(html).toContain('data-dark="#171c24"');
+    expect(html).toContain("themeColor.content = themeColor.dataset.dark");
     expect(html).toContain('name="theme-color" content="#f5f7fa"');
   });
 

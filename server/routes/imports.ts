@@ -5,6 +5,7 @@
 import { Router } from 'express';
 import { createHash, randomUUID } from 'node:crypto';
 import { db } from '../db/database';
+import {saveVisibleMutation} from '../db/persist-mutation';
 import { authenticate, AuthenticatedRequest, requirePermission, isRootOwner } from '../middleware/auth';
 import { processImportPayload } from '../../src/domain/import-validator';
 import {importReview,isImportOperationId,type ImportObservation} from '../../src/domain/import-operation';
@@ -192,6 +193,7 @@ importsRouter.put(
     if (action === 'CONFIRM_MATCH' && !db.courses.some(course => course.id === req.body.courseId && course.active)) {
       return res.status(400).json({ success: false, error: 'درس مقصد در کاتالوگ فعال وجود ندارد.' });
     }
+    const recordIndex=db.importRecords.indexOf(record),previous=structuredClone(record),auditLength=db.auditLogs.length;
     const before = {
       decision: record.reviewDecision ?? null,
       matchedCourseId: record.matchedCourseId ?? null,
@@ -215,8 +217,8 @@ importsRouter.put(
       }),
       createdAt: record.reviewedAt,
     });
-    db.save();
     res.setHeader('Cache-Control', 'private, no-store');
+    if(saveVisibleMutation(()=>{db.importRecords[recordIndex]=previous;db.auditLogs.splice(auditLength);})!=='committed')return res.status(503).json({success:false,error:'تأیید ذخیرهٔ تصمیم بررسی ممکن نبود؛ ابتدا وضعیت ردیف را دوباره دریافت کنید.'});
     return res.json({ success: true, data: record,
       publicationStatus: 'NOT_PUBLISHED',
       message: 'تصمیم نگاشت ذخیره شد؛ هیچ گروه درسی منتشر نشده است.',

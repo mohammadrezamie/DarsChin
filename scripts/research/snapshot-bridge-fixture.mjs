@@ -27,6 +27,6 @@ export function syntheticSnapshot(){
     otpChallenges:[{id:'otp',value:'SYNTHETIC_OTP'}],captchaChallenges:[{id:'captcha'}],
     syncJobs:[{state:'legacy-without-id'}],syncSnapshots:[{snapshot:[1,2,3]}],
     academicSettings:{normalMaxUnits:20,decimal:17.125},
-    demandMultiCohortDrafts:[],smsHistory:[{state:'synthetic'}],smsSettings:{apiKey:'SYNTHETIC_KEY'},
+    demandMultiCohortDrafts:[],refreshSessions:[{digest:'d'.repeat(64),userId:'student-a',expiresAt:1800000000000,sessionVersion:3}],smsCampaigns:[{id:'synthetic-campaign',recipients:[]}],smsHistory:[{state:'synthetic'}],smsSettings:{apiKey:'SYNTHETIC_KEY'},
   });
 }

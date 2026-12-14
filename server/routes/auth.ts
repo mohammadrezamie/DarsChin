@@ -6,12 +6,16 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { requireGuestChallenge } from '../security/turnstile';
 import bcrypt from 'bcryptjs';
 import { db } from '../db/database';
-import { generateToken, AuthenticatedRequest, authenticate } from '../middleware/auth';
+import { generateToken, AuthenticatedRequest, authenticate, authenticatePasswordSetup, expiredLogoutIdentity } from '../middleware/auth';
 import { User, UserRole } from '../../src/types';
 import { canRecoverPasswordWithChallenge, completePasswordRecovery } from '../auth/password-recovery';
+import {saveVisibleMutation} from '../db/persist-mutation';
+import {otpDeliveryAllowsVerification} from '../auth/otp-delivery';
 import { smsReadiness } from '../sms/service';
 import { validate } from '../middleware/validate';
 import { registerSchema, loginSchema, changePasswordSchema, otpPasswordRecoverySchema } from '../schemas/auth';
+import {staffAccessBlocked,staffAccessMessage} from '../auth/staff-access';
+import {issueRefreshSession,rotateRefreshSession,clearRefreshCookie,renewRefreshIfDue,matchingLogoutRefreshUser,removeAccountRefreshSessions} from '../auth/refresh-session';
 import { FailedLoginTracker } from '../security/login-attempts';
 
 export const authRouter = Router();
@@ -20,7 +24,7 @@ export const authRouter = Router();
 // metadata. Authorization itself continues to use persisted server state.
 function sessionIdentity(user:User){
   return {
-    id:user.id,mobile:user.mobile,name:user.name,roles:user.roles,
+    id:user.id,mobile:user.mobile,name:user.name,roles:user.roles,mustChangePassword:!!user.mustChangePassword,
     permissions:user.permissions||[],
     demandScopes:user.roles.includes('admin')?(user.demandScopes||[]).map(scope=>({
       campusId:scope.campusId,degreeLevelId:scope.degreeLevelId,majorId:scope.majorId,
@@ -66,7 +70,7 @@ function normalizeMobile(mobile: string): string {
 // ----------------------------------------------------------------------------
 authRouter.post('/register', requireGuestChallenge('register'), validate(registerSchema), (req, res) => {
   
-  let { mobile, password, name, recoveryKey, otpChallengeId, otpCode } = req.body;
+  let { mobile, password, name, recoveryKey, otpChallengeId, otpCode, accountKind } = req.body;
   mobile = normalizeMobile(mobile);
 
   if (!mobile || !/^09\d{9}$/.test(mobile)) {
@@ -123,7 +127,7 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
     }
     verifiedRegistrationOtp = db.otpChallenges.find(item =>
       item.id === otpChallengeId && item.mobile === mobile && item.purpose === 'registration');
-    if (!verifiedRegistrationOtp || verifiedRegistrationOtp.expiresAt <= Date.now() ||
+    if (!verifiedRegistrationOtp || !otpDeliveryAllowsVerification(verifiedRegistrationOtp) || verifiedRegistrationOtp.expiresAt <= Date.now() ||
         verifiedRegistrationOtp.consumedAt) {
       return res.status(403).json({ success: false, error: 'کد ثبت‌نام نامعتبر یا منقضی شده است.' });
     }
@@ -131,8 +135,10 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
       return res.status(429).json({ success: false, error: 'تعداد تلاش برای کد تأیید به پایان رسیده است.' });
     }
     if (!bcrypt.compareSync(otpCode, verifiedRegistrationOtp.hashedOtp)) {
-      verifiedRegistrationOtp.attempts += 1;
-      db.save();
+      const rejected=verifiedRegistrationOtp,previousAttempts=rejected.attempts;
+      rejected.attempts+=1;
+      if(saveVisibleMutation(()=>{rejected.attempts=previousAttempts;})!=='committed')
+        return res.status(500).json({success:false,error:'ذخیرهٔ تلاش تأیید ناموفق بود.'});
       return res.status(403).json({ success: false, error: 'کد تأیید شماره موبایل اشتباه است.' });
     }
   }
@@ -141,8 +147,9 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
   const passwordHash = bcrypt.hashSync(password.trim(), 10);
   const userRecoveryKey = recoveryKey?.trim() || `rec-${randomBytes(24).toString('base64url')}`;
 
-  // Public registration always creates a student. Root privileges are assigned only by trusted bootstrap.
-  const roles: UserRole[] = ['student'];
+  // Public input describes a request, never a grant. No staff session until Root reviews it.
+  const student=accountKind==='student';
+  const roles: UserRole[] = student?['student']:[];
 
   const newUser: User = {
     id: `usr-${randomUUID()}`,
@@ -152,6 +159,7 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
     // Recovery material is never persisted in clear text.
     recoveryKey: bcrypt.hashSync(userRecoveryKey, 10),
     roles,
+    ...(student?{}:{staffAccessRequest:{kind:accountKind,status:'pending' as const,requestedAt:new Date().toISOString()}}),
     ...(otpRequired ? { mobileVerifiedAt: new Date().toISOString() } : {}),
     createdAt: new Date().toISOString(),
   };
@@ -190,21 +198,20 @@ authRouter.post('/register', requireGuestChallenge('register'), validate(registe
     action: 'USER_REGISTERED',
     entityType: 'USER',
     entityId: newUser.id,
-    details: 'حساب دانشجو ایجاد شد.',
+    details: student?'حساب دانشجو ایجاد شد.':'درخواست دسترسی غیردانشجویی ثبت شد.',
     createdAt: new Date().toISOString(),
   });
 
-  try {
-    db.save();
-  } catch {
-    // Failed disk writes must not leave a phantom account or consume its OTP.
-    db.users.splice(userCount);
-    db.studentProfiles.splice(profileCount);
-    db.auditLogs.splice(auditCount);
-    if (verifiedRegistrationOtp) verifiedRegistrationOtp.consumedAt = previousOtpConsumedAt;
-    return res.status(500).json({ success: false, error: 'ثبت‌نام ذخیره نشد؛ لطفاً دوباره تلاش کنید.' });
-  }
+  const signupSave=saveVisibleMutation(()=>{
+    db.users.splice(userCount);db.studentProfiles.splice(profileCount);db.auditLogs.splice(auditCount);
+    if(verifiedRegistrationOtp)verifiedRegistrationOtp.consumedAt=previousOtpConsumedAt;
+  });
+  if(signupSave!=='committed')return res.status(500).json({success:false,error:signupSave==='unconfirmed'?'ثبت‌نام هنوز قطعی نیست؛ وضعیت حساب را با ورود بررسی کنید.':'ثبت‌نام ذخیره نشد؛ لطفاً دوباره تلاش کنید.'});
 
+  res.setHeader('Cache-Control','private, no-store');
+  if(!student)return res.status(201).json({success:true,message:'درخواست شما ثبت شد و در انتظار بررسی مدیر ارشد است.',data:{pendingApproval:true}});
+  // Refresh storage is optional for compatibility, but never claim persistence when it fails.
+  issueRefreshSession(req,res,newUser);
   // Issue JWT Token
   const token = generateToken({ id: newUser.id, roles: newUser.roles });
 
@@ -265,6 +272,11 @@ authRouter.post('/login', requireGuestChallenge('login'), validate(loginSchema),
     return res.status(401).json(BAD_LOGIN_RESPONSE);
   }
 
+  if(staffAccessBlocked(user)){
+    failedLogins.delete(mobile);
+    res.setHeader('Cache-Control','private, no-store');
+    return res.status(403).json({success:false,error:staffAccessMessage(user)});
+  }
   // A login must never promote an account's roles. Root initialization and
   // privilege repair belong to the verified bootstrap/owner workflow.
   const auditCount = db.auditLogs.length;
@@ -277,14 +289,11 @@ authRouter.post('/login', requireGuestChallenge('login'), validate(loginSchema),
     details: 'ورود موفق حساب کاربری.',
     createdAt: new Date().toISOString(),
   });
-  try {
-    db.save();
-  } catch {
-    db.auditLogs.splice(auditCount);
+  if(saveVisibleMutation(()=>{db.auditLogs.splice(auditCount);})!=='committed')
     return res.status(503).json({ success: false, error: 'ثبت ایمن ورود ممکن نیست؛ لطفاً بعداً تلاش کنید.' });
-  }
   failedLogins.delete(mobile);
 
+  issueRefreshSession(req,res,user);
   // Generate JWT Token
   const token = generateToken(user);
   res.setHeader('Cache-Control','private, no-store');
@@ -302,7 +311,7 @@ authRouter.post('/login', requireGuestChallenge('login'), validate(loginSchema),
 // ----------------------------------------------------------------------------
 // 3. CHANGE PASSWORD (Authenticated)
 // ----------------------------------------------------------------------------
-authRouter.post('/change-password', authenticate, validate(changePasswordSchema), (req: AuthenticatedRequest, res) => {
+authRouter.post('/change-password', authenticatePasswordSetup, validate(changePasswordSchema), (req: AuthenticatedRequest, res) => {
   const userId = req.user?.id;
   const { currentPassword, newPassword } = req.body;
 
@@ -328,13 +337,18 @@ authRouter.post('/change-password', authenticate, validate(changePasswordSchema)
     return res.status(400).json({ success: false, error: 'رمز عبور فعلی نادرست است.' });
   }
 
+  if(user.mustChangePassword&&(newPassword.trim().length<10||bcrypt.compareSync(newPassword.trim(),user.password)))return res.status(400).json({success:false,error:'رمز جدید باید متفاوت و حداقل ۱۰ کاراکتر باشد.'});
   // Invalidate every older JWT, including leaked tokens from other devices.
   // The current browser receives a newly signed JWT after persistence.
   const previousPassword = user.password;
+  const previousMustChange=user.mustChangePassword;
+  const previousRefreshSessions=db.data.refreshSessions;
   const previousSessionVersion = user.sessionVersion;
   const auditCount = db.auditLogs.length;
   user.password = bcrypt.hashSync(newPassword.trim(), 10);
+  user.mustChangePassword=false;
   user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+  removeAccountRefreshSessions(user.id);
 
   db.auditLogs.push({
     id: `log-${randomUUID()}`,
@@ -346,19 +360,17 @@ authRouter.post('/change-password', authenticate, validate(changePasswordSchema)
     createdAt: new Date().toISOString(),
   });
 
-  try {
-    db.save();
-  } catch {
-    user.password = previousPassword;
-    user.sessionVersion = previousSessionVersion;
-    db.auditLogs.splice(auditCount);
-    return res.status(500).json({ success: false, error: 'تغییر رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.' });
-  }
+  const passwordSave=saveVisibleMutation(()=>{
+    user.password=previousPassword;user.mustChangePassword=previousMustChange;
+    user.sessionVersion=previousSessionVersion;db.data.refreshSessions=previousRefreshSessions;db.auditLogs.splice(auditCount);
+  });
+  if(passwordSave!=='committed')return res.status(500).json({success:false,error:passwordSave==='unconfirmed'?'تغییر رمز هنوز قطعی نیست؛ وضعیت ورود را بررسی کنید.':'تغییر رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.'});
 
+  issueRefreshSession(req,res,user);
   res.json({
     success: true,
     message: 'رمز عبور با موفقیت تغییر یافت. نشست‌های قبلی بسته شدند.',
-    data: { token: generateToken(user) },
+    data: { token: generateToken(user), user:sessionIdentity(user) },
   });
 });
 
@@ -396,10 +408,12 @@ authRouter.post('/recover-password', validate(otpPasswordRecoverySchema), (req, 
   const previousPassword = user.password;
   const previousSessionVersion = user.sessionVersion;
   const previousRecoveredAt = challenge.recoveredAt;
+  const previousRefreshSessions=db.data.refreshSessions;
   const auditCount = db.auditLogs.length;
   user.password = bcrypt.hashSync(newPassword.trim(), 10);
   // OTP recovery must revoke JWTs issued before the reset, not just passwords.
   user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+  removeAccountRefreshSessions(user.id);
   // Consume OTP, credential and audit together in one durable JSON write.
   completePasswordRecovery(challenge);
 
@@ -412,15 +426,11 @@ authRouter.post('/recover-password', validate(otpPasswordRecoverySchema), (req, 
     details: 'رمز عبور حساب با OTP بازنشانی شد.',
     createdAt: new Date().toISOString(),
   });
-  try {
-    db.save();
-  } catch {
-    user.password = previousPassword;
-    user.sessionVersion = previousSessionVersion;
-    challenge.recoveredAt = previousRecoveredAt;
-    db.auditLogs.splice(auditCount);
-    return res.status(500).json({ success: false, error: 'بازیابی رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.' });
-  }
+  const recoverySave=saveVisibleMutation(()=>{
+    user.password=previousPassword;user.sessionVersion=previousSessionVersion;
+    challenge.recoveredAt=previousRecoveredAt;db.data.refreshSessions=previousRefreshSessions;db.auditLogs.splice(auditCount);
+  });
+  if(recoverySave!=='committed')return res.status(500).json({success:false,error:recoverySave==='unconfirmed'?'بازیابی هنوز قطعی نیست؛ وضعیت ورود را بررسی کنید.':'بازیابی رمز عبور ذخیره نشد؛ لطفاً دوباره تلاش کنید.'});
   // A failed save must not unlock guessed passwords or consume the OTP in memory.
   failedLogins.delete(mobile);
 
@@ -430,13 +440,22 @@ authRouter.post('/recover-password', validate(otpPasswordRecoverySchema), (req, 
 // ----------------------------------------------------------------------------
 // 6. GET CURRENT USER (/api/auth/me)
 // ----------------------------------------------------------------------------
-authRouter.get('/me', authenticate, (req: AuthenticatedRequest, res) => {
+authRouter.post('/refresh', (req,res)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  const result=rotateRefreshSession(req,res);
+  if(result.unavailable)return res.status(503).json({success:false,error:'تمدید نشست فعلاً ممکن نیست.'});
+  if(!result.user)return res.status(401).json({success:false,error:'نشست قابل تمدید نیست.'});
+  return res.json({success:true,data:{token:generateToken(result.user),user:sessionIdentity(result.user)}});
+});
+
+authRouter.get('/me', authenticatePasswordSetup, (req: AuthenticatedRequest, res) => {
   const user = db.users.find((u) => u.id === req.user?.id);
   if (!user) {
     return res.status(404).json({ success: false, error: 'کاربر یافت نشد.' });
   }
 
   // Reading a user profile must not silently grant any privileged role.
+  renewRefreshIfDue(req,res,user);
   const refreshedToken = generateToken(user);
   res.setHeader('Cache-Control','private, no-store');
   res.json({success:true,data:{token:refreshedToken,...sessionIdentity(user)}});
@@ -445,26 +464,35 @@ authRouter.get('/me', authenticate, (req: AuthenticatedRequest, res) => {
 // ----------------------------------------------------------------------------
 // 7. LOGOUT (/api/auth/logout)
 // ----------------------------------------------------------------------------
-authRouter.post('/logout', authenticate, (req: AuthenticatedRequest, res) => {
+authRouter.post('/logout', (req: AuthenticatedRequest,res,next)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  // Expiry recovery is confined to this revocation endpoint. An expired signed
+  // bearer and the current refresh cookie must identify the same active account
+  // and session version; no new bearer or cookie is issued here.
+  const identity=expiredLogoutIdentity(req);
+  if(!identity)return authenticatePasswordSetup(req,res,next);
+  const user=matchingLogoutRefreshUser(req,identity);
+  if(!user)return res.status(401).json({success:false,error:'نشست معتبر نیست.'});
+  req.user=user;
+  next();
+}, (req: AuthenticatedRequest, res) => {
   const user = db.users.find(row => row.id === req.user?.id);
   if (!user) return res.status(401).json({ success: false, error: 'نشست معتبر نیست.' });
   // Stateless JWTs have no individual server-side revocation list. Until a
   // per-device session store exists, logout revokes *all* prior user tokens.
   const previousVersion = user.sessionVersion;
+  const previousRefreshSessions=db.data.refreshSessions;
   const auditCount = db.auditLogs.length;
   user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+  removeAccountRefreshSessions(user.id);
   db.auditLogs.push({
     id: `log-${randomUUID()}`, adminId: user.id, action: 'USER_LOGOUT_ALL_SESSIONS',
     entityType: 'USER', entityId: user.id,
     details: 'خروج ایمن و ابطال همهٔ نشست‌های قبلی.', createdAt: new Date().toISOString(),
   });
-  try {
-    db.save();
-  } catch {
-    user.sessionVersion = previousVersion;
-    db.auditLogs.splice(auditCount);
-    return res.status(503).json({ success: false, error: 'ابطال نشست ذخیره نشد؛ دوباره تلاش کنید.' });
-  }
+  const logoutSave=saveVisibleMutation(()=>{user.sessionVersion=previousVersion;db.data.refreshSessions=previousRefreshSessions;db.auditLogs.splice(auditCount);});
+  if(logoutSave!=='committed')return res.status(503).json({success:false,error:logoutSave==='unconfirmed'?'ابطال نشست هنوز قطعی نیست؛ وضعیت نشست را بررسی کنید.':'ابطال نشست ذخیره نشد؛ دوباره تلاش کنید.'});
+  clearRefreshCookie(res);
   return res.json({ success: true, message: 'از حساب خارج شدید؛ نشست‌های قبلی نیز باطل شدند.' });
 });
 

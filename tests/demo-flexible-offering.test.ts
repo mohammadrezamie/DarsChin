@@ -57,3 +57,16 @@ describe('browser-only manager: class without an announced timetable', () => {
     }
   });
 });
+
+it('rejects coercive capacity and flags and preserves unknown enrollment on a later edit',async()=>{
+ const initial=(await browserDemoRequest<any[]>('/api/offerings')).data!.find(row=>row.id==='off-math2');
+ for(const payload of [{capacity:true},{enrolledCount:null},{enrolledCount:false},{enrolledCount:''},{active:'false'},{enrolledCountKnown:1},{capacity:10001}]){
+  const result=await browserDemoRequest('/api/offerings/off-math2',{method:'PUT',body:JSON.stringify(payload)});
+  expect(result.success).toBe(false);
+ }
+ expect((await browserDemoRequest<any[]>('/api/offerings')).data!.find(row=>row.id==='off-math2')).toEqual(initial);
+ const unknown=await browserDemoRequest<any>('/api/offerings/off-math2',{method:'PUT',body:JSON.stringify({enrolledCount:0,enrolledCountKnown:false})});
+ expect(unknown.success).toBe(true);
+ const edited=await browserDemoRequest<any>('/api/offerings/off-math2',{method:'PUT',body:JSON.stringify({instructor:'Synthetic correction'})});
+ expect(edited.data?.enrolledCountKnown).toBe(false);
+});

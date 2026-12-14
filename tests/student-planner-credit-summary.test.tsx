@@ -35,3 +35,12 @@ describe('student planner only displays confirmed credit limits', () => {
     expect(html.includes('محدودیت واحد هنوز از سامانه دریافت نشده است')).toBe(false);
   });
 });
+
+it('exposes an accessible verified credit meter without creating an inferred limit', () => {
+  expect(planner(null)).not.toContain('role="progressbar"');
+  const html = planner(verified);
+  expect(html).toContain('role="progressbar"');
+  expect(html).toContain('aria-valuemax="19"');
+  expect(html).toContain('aria-valuenow="3"');
+  expect(html).toContain('aria-valuetext="3 واحد از سقف 19 واحد"');
+});

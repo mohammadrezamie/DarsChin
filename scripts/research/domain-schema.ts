@@ -45,6 +45,7 @@ export const DOMAIN_TABLES:readonly DomainTable[]=[
   idTable('otpChallenges','otp_challenge'),idTable('captchaChallenges','captcha_challenge'),
   opaque('smsHistory','sms_delivery'),opaque('academicSettings','academic_settings',true),
   opaque('smsSettings','sms_settings',true),
+  opaque('refreshSessions','refresh_session'),opaque('smsCampaigns','sms_campaign'),
 ] as const;
 
 export const SCHEMA='darschin_domain_research';

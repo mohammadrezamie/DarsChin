@@ -1,15 +1,17 @@
 import { aggregateDemand, validAggregateSelection, DEMAND_AGGREGATE_MAX } from '../domain/demand-aggregate';
 import { preflightMultiCohortPlan, MAX_MULTI_COHORTS, MAX_MULTI_COHORT_DRAFTS_PER_SCOPE, type MultiCohortPlan, type MultiCohortDraft } from '../domain/demand-multi-cohort';
 import { previewDemandAudience, demandSurveyMatchesStudent } from '../domain/demand-cohort-charts';
-import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, type DemandParticipantFilter } from '../domain/demand-participants';
+import { demandParticipants, demandGroupParticipants, DEMAND_PARTICIPANT_EXPORT_MAX, DEMAND_PARTICIPANT_SORTS, type DemandParticipantFilter } from '../domain/demand-participants';
 import {activeDemandTrackIds,demandChartCourseIds} from '../domain/demand-catalog';
 import { DEMO_COURSES } from './course-planner';
+import {hasSavedOfferingReference,offeringIdentityChanged,validOfferingNumericInput} from '../domain/offering-reference';
 import { processImportPayload } from '../domain/import-validator';
 import {importReview,isImportOperationId} from '../domain/import-operation';
 import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '../domain/teacher-ratings';
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
 import type { Curriculum, CurriculumCourse, EntryYear } from '../types';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
+import {summarizeStudentChartProgress} from '../domain/student-chart-progress';
 import { demandResponseMatchesBinding } from '../domain/demand-cohort-charts';
 import { readDependencySources } from '../domain/course-dependency-insights';
 import { demandDependencyReport } from '../domain/demand-dependency';
@@ -305,22 +307,6 @@ function isUsableOffering(s: DemoStore, offeringId: unknown): boolean {
   return Boolean(offering && currentCourses(s).some(c => c.id === offering.courseId && c.active !== false));
 }
 
-/** Keep the local student plan coherent after demo admin disables/deletes offerings. */
-function cleanDemoPlan(s: DemoStore): void {
-  const valid = (ids: unknown): string[] =>
-    Array.isArray(ids) ? [...new Set(ids.filter(id => isUsableOffering(s, id)))] : [];
-
-  s.plan.selectedOfferingIds = valid(s.plan.selectedOfferingIds);
-  s.plan.offeringPriorities = Object.fromEntries(
-    Object.entries(s.plan.offeringPriorities || {})
-      .map(([courseId, ids]) => [courseId, valid(ids)] as const)
-      .filter(([courseId, ids]) => ids.length > 0 && currentCourses(s).some(c => c.id === courseId && c.active !== false)),
-  );
-  s.plan.coursePriorities = (s.plan.coursePriorities || []).filter(
-    courseId => currentCourses(s).some(c => c.id === courseId && c.active !== false),
-  );
-}
-
 function demoPassedIds(s:DemoStore):Set<string>{
   return new Set(s.passed.filter(p=>p.status!=='FAILED'&&p.status!=='ABSENT'&&
     (p.grade===undefined||(typeof p.grade==='number'&&Number.isFinite(p.grade)&&p.grade>=10&&p.grade<=20)))
@@ -369,7 +355,7 @@ function academicLimits(s: DemoStore): AcademicLimitInfo {
     progress[key]+=c.units;
   }
   return {
-    ...defaults, effectiveMinUnits: 0, effectiveMaxUnits: 99,
+    ...defaults, chartProgress:summarizeStudentChartProgress(s.profile,(s.collections['/api/curriculum']||[]) as Curriculum[],demoAssignments(s,true),currentCourses(s),earned), effectiveMinUnits: 0, effectiveMaxUnits: 99,
     isFinalSemester: s.profile.isFinalSemesterOverride === true,
     isGradeA: false, isSummer: false,
     totalCurriculumUnits: total, passedUnits: passed, remainingUnits: total - passed,
@@ -559,9 +545,10 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       children.some(x=>x.multiCohortGroupSize!==size||x.universityId!==university.id||x.campusId!==campus.id||x.degreeLevelId!==degree.id||x.majorId!==major.id))
       return fail('گروه فرم‌ها ناقص یا خارج از حوزهٔ آزمایشی است.');
     if(!data||typeof data!=='object'||Array.isArray(data)||
-      Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers'].includes(k))||
+      Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers','sort'].includes(k))||
       ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
       (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
+        (data.sort!==undefined&&!DEMAND_PARTICIPANT_SORTS.some(sort=>sort===data.sort))||
       (data.includeAnswers!==undefined&&typeof data.includeAnswers!=='boolean')||
       (data.responseState!==undefined&&!['with-courses','without-courses'].includes(data.responseState))||
         (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
@@ -767,9 +754,10 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     if((operation==='participants'||operation==='participants/export')&&method==='POST'){
       const managerDemo=typeof window!=='undefined'&&(window.location.pathname.replace(/\/$/,'')==='/demo/admin'||/^#\/demo\/admin(?:\?|$)/.test(window.location.hash||''));
       if(!managerDemo)return fail('گزارش خصوصی فقط در محیط مدیر نمونه در دسترس است.');
-      if(Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers'].includes(k))||
+      if(Object.keys(data).some(k=>!['cohort','track','trackState','page','query','course','graduation','responseState','includeAnswers','sort'].includes(k))||
         ['cohort','track','query','course'].some(k=>data[k]!==undefined&&(typeof data[k]!=='string'||data[k].length>120))||
         (data.trackState!==undefined&&data.trackState!=='undeclared')||(data.track&&data.trackState)||
+        (data.sort!==undefined&&!DEMAND_PARTICIPANT_SORTS.some(sort=>sort===data.sort))||
         (data.includeAnswers!==undefined&&typeof data.includeAnswers!=='boolean')||
         (data.responseState!==undefined&&!['with-courses','without-courses'].includes(data.responseState))||
         (data.graduation!==undefined&&!['YES','NO','UNKNOWN'].includes(data.graduation))||
@@ -908,7 +896,6 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   }
   if (path === '/api/student/plan') {
     if (method === 'GET') {
-      cleanDemoPlan(s);
       cleanDemoWishlist(s);
       return good({ ...s.plan, userId: s.profile.userId, termId: semester.id }) as ApiResponse<T>;
     }
@@ -921,7 +908,6 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         ...s.plan, ...data,
         selectedOfferingIds: Array.isArray(data.selectedOfferingIds) ? [...new Set(data.selectedOfferingIds)] : s.plan.selectedOfferingIds,
       };
-      cleanDemoPlan(s);
       saveStore(s);
       return good(s.plan) as ApiResponse<T>;
     }
@@ -936,7 +922,6 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const old = s.plan.selectedOfferingIds;
     s.plan.selectedOfferingIds = data.action === 'remove' ? old.filter(x=>x !== data.offeringId)
       : [...new Set([...old, data.offeringId])];
-    cleanDemoPlan(s);
     saveStore(s);
     return good(s.plan) as ApiResponse<T>;
   }
@@ -1303,6 +1288,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         const previous = route.id ? rows.find(row => row.id === route.id) : null;
         const draft = { ...(previous || {}), ...data };
         const linkedCourseId = draft.courseId;
+        if(previous&&hasSavedOfferingReference([s.plan],previous.id)&&offeringIdentityChanged(previous as CourseOffering,draft as CourseOffering))return fail('این گروه در برنامهٔ دانشجو استفاده شده است؛ برای تغییر هویت گروه، ارائهٔ جدید بسازید و گروه قبلی را غیرفعال کنید.');
         if (!currentCourses(s).some(course => course.id === linkedCourseId && course.active !== false) ||
             !(s.collections['/api/academic/terms'] || []).some(term => term.id === (draft.termId || semester.id)) ||
             !(s.collections['/api/academic/campuses'] || []).some(c => c.id === (draft.campusId || campus.id))) {
@@ -1323,9 +1309,11 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
               toMinute(start)! >= toMinute(end)!))) {
           return fail('ساعت شروع و پایان را هر دو معتبر وارد کنید، یا هر دو خالی بگذارید.');
         }
-        const capacity = Number(draft.capacity === '' || draft.capacity === undefined ? 40 : draft.capacity);
-        const enrolled = Number(draft.enrolledCount === '' || draft.enrolledCount === undefined ? 0 : draft.enrolledCount);
-        if (!Number.isSafeInteger(capacity) || capacity < 1 ||
+        if((data.capacity!==undefined&&!validOfferingNumericInput(data.capacity))||(data.enrolledCount!==undefined&&!validOfferingNumericInput(data.enrolledCount))||
+          (data.active!==undefined&&typeof data.active!=='boolean')||(data.enrolledCountKnown!==undefined&&typeof data.enrolledCountKnown!=='boolean'))return fail('نوع ظرفیت، تعداد ثبت‌نامی یا وضعیت گروه معتبر نیست.');
+        const capacity = Number(draft.capacity ?? 40);
+        const enrolled = Number(draft.enrolledCount ?? 0);
+        if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 10000 ||
             !Number.isSafeInteger(enrolled) || enrolled < 0 || enrolled > capacity) {
           return fail('ظرفیت گروه در دمو باید مثبت و تعداد ثبت‌نامی بین صفر و ظرفیت باشد.');
         }
@@ -1340,9 +1328,9 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         data.endTime = end ? formatted(end) : '';
         data.dayOfWeek = typeof draft.dayOfWeek === 'string' ? draft.dayOfWeek : '';
         data.capacity = capacity;
+        const enrollmentKnown=data.enrolledCountKnown===false?false:data.enrolledCount!==undefined?true:previous?.enrolledCountKnown??false;
         data.enrolledCount = enrolled;
-        data.enrolledCountKnown = draft.enrolledCountKnown === false ? false :
-          draft.enrolledCountKnown === true || (draft.enrolledCount !== undefined && draft.enrolledCount !== '');
+        data.enrolledCountKnown = enrollmentKnown;
       }
     }
     if(method==='POST'){
@@ -1363,17 +1351,16 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
       const updated: Row={...rows[idx],...data,id:route.id};
 
       rows[idx]=updated;
-      if (isCourse || isOffering) cleanDemoPlan(s);
       saveStore(s);
       return good(rows[idx]) as ApiResponse<T>;
     }
     if(method==='DELETE' && route.id){
       if (!rows.some(row => row.id === route.id)) return fail('رکورد دمو برای حذف پیدا نشد.');
-      if (isCourse && (currentOfferings(s).some(o => o.courseId === route.id) || s.passed.some(p => p.courseId === route.id))) {
+      if(isOffering&&hasSavedOfferingReference([s.plan],route.id))return fail('این گروه در برنامهٔ دانشجو استفاده شده است؛ برای حفظ سوابق، آن را غیرفعال کنید.');
+      if (isCourse && (currentOfferings(s).some(o => o.courseId === route.id) || s.passed.some(p => p.courseId === route.id)||s.plan.wishlistCourseIds?.includes(route.id)||s.plan.coursePriorities?.includes(route.id)||Object.hasOwn(s.plan.offeringPriorities||{},route.id))) {
         return fail('این درس در گروه‌های ارائه یا سوابق نمونه استفاده شده است؛ ابتدا وابستگی‌ها را بررسی کن.');
       }
       s.collections[route.key]=rows.filter(row=>row.id!==route.id);
-      if (isCourse || isOffering) cleanDemoPlan(s);
       saveStore(s);
       return good({}) as ApiResponse<T>;
     }

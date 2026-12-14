@@ -22,7 +22,7 @@ describe('UI-first student conversion: real features on small RTL screens',()=>{
     expect(theme).toContain('aria-label="انتخاب حالت نمایش"');
     expect(theme).not.toContain('w-[116px]');
     const themeMarkup=renderToStaticMarkup(<ThemeToggle />);
-    expect(themeMarkup).toContain('<option value="system"');
+    expect(themeMarkup).not.toContain('<option value="system"');
     expect(themeMarkup).toContain('value="dark"');
     expect(themeMarkup).toContain('value="light"');
   });

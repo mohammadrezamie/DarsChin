@@ -1,6 +1,12 @@
+import { vahedchiLandingPreview, vahedchiProduct } from '../brand/vahedchi-preview';
+import {VahedchiProductStudentHeader} from '../brand/VahedchiProductStudentHeader';
+import {StudentChartProgress} from './StudentChartProgress';
+import { VahedchiStudentCockpit } from '../brand/VahedchiWorkspaceCockpit';
+import { VahedchiStudentSectionBar } from '../brand/VahedchiStudentSectionBar';
 import { STUDENT_DEMAND_LIST } from '../domain/student-demand-survey';
 import { matchesStudentEvaluationScope, readStudentEvaluationRows, readStudentPlanTerm, type StudentEvaluationScope } from '../domain/student-evaluation-context';
 import {workspaceTone} from '../domain/workspace-tone';
+import {studentCatalogContextKey} from '../domain/student-course-discovery';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Student Dashboard
 // ============================================================================
@@ -11,15 +17,9 @@ import { studentRegistrationViewFromSearch, studentWorkspaceFromSearch, type Stu
 import { detectPlanConflicts, normalizedExamDay, unverifiedSameDayExam } from '../domain/plan-conflicts';
 import {
   UploadCloud,
-  Layers,
-  Sparkles,
-  BookOpen,
-  Calendar,
-  MessageCircle,
   AlertCircle,
   CheckCircle2,
   RefreshCw,
-  Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../utils/api';
@@ -37,10 +37,11 @@ import { FluidWeekTimetable } from './FluidWeekTimetable';
 import { ExamCalendar } from './ExamCalendar';
 import { DemandWorkspace } from './DemandWorkspace';
 import { CourseRegistrationFlow } from './CourseRegistrationFlow';
-import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks } from '../domain/student-flow-stage';
+import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks, reorderVisibleFallbacks, selectPrimaryGroup, selectedGroupsByCourse } from '../domain/student-flow-stage';
 import { StudentMobileDock } from './StudentMobileDock';
+import {studentWorkspaceItems,visibleStudentWorkspaceItems} from './student-workspace-items';
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
-import { StudentJourneyStepper } from './StudentJourneyStepper';
+import { StudentJourneyStepper, STUDENT_JOURNEY_STEPS } from './StudentJourneyStepper';
 import { ContextualHelp } from './ContextualHelp';
 import { studentSectionHelp } from '../help/student-sections';
 
@@ -54,18 +55,7 @@ type StudentEvaluationResponse = {
 const invalidEvaluationScope = 'گزارش با پرونده، چارت یا نیمسال فعلی مطابقت ندارد؛ اطلاعات را دوباره دریافت کنید. برنامهٔ ذخیره‌شده تغییر نکرده است.';
 const invalidEvaluationRows = 'شناسهٔ گروه‌ها در گزارش ارائه‌ها معتبر نیست؛ اطلاعات را دوباره دریافت کنید. برنامهٔ ذخیره‌شده تغییر نکرده است.';
 
-const studentTabs = [
-  // Put the student's primary mobile journey first; all other workspaces
-  // remain reachable via the same horizontal nav without a vertical menu.
-  { id: 'offerings', label: 'بررسی تطبیقی دروس ارائه‌شده', short: 'گروه‌های ارائه‌شده', icon: Layers },
-  { id: 'schedule', label: 'برنامه‌ریز و جدول زمانی', short: 'برنامه من', icon: Calendar },
-  { id: 'registration', label: 'انتخاب درس، استاد و صف ثبت', short: 'انتخاب درس و صف ثبت', icon: Zap },
-  { id: 'recommendations', label: 'پیشنهاد هوشمند انتخاب واحد', short: 'پیشنهادها', icon: Sparkles },
-  { id: 'wishlist', label: 'سبد علاقه‌مندی', short: 'سبد من', icon: BookOpen },
-  { id: 'passed', label: 'دروس پاس‌شده', short: 'پاس‌شده‌ها', icon: BookOpen },
-  { id: 'demand', label: 'نیازسنجی درس‌های ترم آینده', short: 'نیازسنجی', icon: BookOpen },
-  { id: 'support', label: 'پشتیبانی و گزارش خطا', short: 'پشتیبانی', icon: MessageCircle },
-] as const;
+const studentTabs = studentWorkspaceItems;
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -672,31 +662,16 @@ export const StudentDashboard: React.FC = () => {
     return saved;
   };
 
-  // Select primary offering for a course (promotes offering to primary)
+  // Resolve only the requested course; never infer a primary from saved-array order.
   const handleSelectPrimaryOffering = async (courseId: string, offeringId: string) => {
-    const currentCourseOfferings = offeringPriorities[courseId] || [];
-    const currentPrimary = selectedOfferingIds.find((id) => {
-      const e = evaluations.find((ev) => ev.offeringId === id);
-      return (e?.courseId || e?.courseCode) === courseId;
-    });
-
-    // Replace old primary with new offering in selectedOfferingIds
-    const newSelected = [
-      ...selectedOfferingIds.filter((id) => id !== currentPrimary && id !== offeringId),
-      offeringId,
-    ];
-
-    const updatedOfferingList = promotePrimaryWithFallbacks(offeringId,currentPrimary,currentCourseOfferings);
-    const newOfferingPriorities = {
-      ...offeringPriorities,
-      [courseId]: updatedOfferingList,
-    };
-
-    if (await syncPlanToServer({ selectedOfferingIds:newSelected, offeringPriorities:newOfferingPriorities })) {
+    if(planWritesBlocked)return;
+    const selection=selectPrimaryGroup(courseId,offeringId,selectedOfferingIds,evaluations,offeringPriorities[courseId]||[]);
+    if(!selection)return;
+    const {selectedOfferingIds:newSelected,offeringPriority}=selection;
+    const newOfferingPriorities={...offeringPriorities,[courseId]:offeringPriority};
+    if(await syncPlanToServer({selectedOfferingIds:newSelected,offeringPriorities:newOfferingPriorities})){
       setSelectedOfferingIds(newSelected);
       setOfferingPriorities(newOfferingPriorities);
-      // A primary change is already committed; recheck only the confirmed plan
-      // so the student's teacher controls and attendance preference stay open.
       void refreshConfirmedPlanAnalysis(newSelected);
     }
   };
@@ -740,10 +715,11 @@ export const StudentDashboard: React.FC = () => {
     });
     const newSelected=[...new Set([...retained,...ids])];
     const newPriorities={...offeringPriorities};
+    const previousGroups=selectedGroupsByCourse(selectedOfferingIds,evaluations);
     for(const item of proposals){
       const courseId=item!.courseId;
-      const oldPrimary=selectedOfferingIds.find(id=>evaluations.some(row=>row.offeringId===id&&row.courseId===courseId));
-      newPriorities[courseId]=promotePrimaryWithFallbacks(item!.offeringId,oldPrimary,newPriorities[courseId]||[]);
+      const previous=previousGroups.get(courseId)??[];
+      newPriorities[courseId]=promotePrimaryWithFallbacks(item!.offeringId,previous[0]?.offeringId,[...previous.slice(1).map(row=>row.offeringId),...(newPriorities[courseId]||[])]);
     }
     if(!await syncPlanToServer({
       selectedOfferingIds:newSelected,offeringPriorities:newPriorities,
@@ -781,18 +757,16 @@ export const StudentDashboard: React.FC = () => {
 
   // One persisted preference list per course: instructor first, alternates next.
   const handleReorderAlternatives = async (courseId: string, ids: string[]) => {
-    const known = new Set(evaluations.filter(item => item.courseId === courseId).map(item => item.offeringId));
-    const primary = selectedOfferingIds.find(id => known.has(id));
-    const reordered = [...new Set(ids)].filter(id => known.has(id));
-    const next = {
-      ...offeringPriorities,
-      [courseId]: [...(primary ? [primary] : []), ...reordered.filter(id => id !== primary)],
-    };
+    if(planWritesBlocked)return;
+    const reordered=reorderVisibleFallbacks(courseId,selectedOfferingIds,evaluations,offeringPriorities[courseId]||[],ids);
+    if(!reordered)return;
+    const next = {...offeringPriorities,[courseId]:reordered};
     if (await syncPlanToServer({ offeringPriorities:next })) setOfferingPriorities(next);
   };
 
   // Calculate schedule conflicts
   const selectedItems = evaluations.filter((e) => selectedOfferingIds.includes(e.offeringId));
+  const ambiguousSelectedCourses=[...selectedGroupsByCourse(selectedOfferingIds,evaluations).entries()].filter(([,groups])=>groups.length>1).map(([courseId])=>courseId);
   const prerequisiteConflicts = selectedItems.filter(item => item.missingPrerequisites && item.missingPrerequisites.length > 0);
   const selectedLookup = new Map(selectedItems.map(item => [item.offeringId, item]));
   const readyPrimaryCount = currentPrimaryCoverage(wishlistCourseIds, selectedOfferingIds, evaluations).ready;
@@ -905,6 +879,7 @@ export const StudentDashboard: React.FC = () => {
   }
 
   const handleToggleScheduleOffering = (offeringId: string) => {
+    if (planWritesBlocked || planMutationRef.current) return;
     if (selectedOfferingIds.includes(offeringId)) {
       confirmToggleScheduleOffering(offeringId);
       return;
@@ -1009,8 +984,25 @@ export const StudentDashboard: React.FC = () => {
     );
   }
 
+  const guidedDestination = stageDestination[journeyStep];
+  const compactProductHeader = vahedchiProduct && (activeTab !== 'offerings' || journeyStep !== 0);
+  const auxiliaryTask = vahedchiProduct && activeTab !== guidedDestination && !reviewingWeek;
+  const currentJourneyTitle = STUDENT_JOURNEY_STEPS[Math.min(6, Math.max(0, journeyStep))].title;
+  const journeyPanel = journeyReady ? (
+        <StudentJourneyStepper step={journeyStep} productPresentation={vahedchiProduct} busy={journeyBusy} blocked={planWritesBlocked} hasProfile={!!profile}
+          hasCurriculum={!!curriculumId} academicLimits={academicLimits} profile={profile}
+          wishlistCount={wishlistCourseIds.length}
+          selectedGroupCount={readyPrimaryCount} reviewingWeek={reviewingWeek} onReviewWeek={reviewWeeklyPlan}
+          displayedWorkspace={vahedchiLandingPreview&&isBrowserDemo?activeTab:undefined}
+          displayedRegistrationStage={registrationStage} editingConfirmedCourses={editingConfirmedCourses}
+          canReviewConfirmedWeek={activeTab === 'registration' && !editingConfirmedCourses && registrationStage === 'preferences' && readyPrimaryCount > 0}
+          headingRef={journeyHeadingRef} onOpenProfile={() => setProfileModalOpen(true)}
+          onStep={(step, restoreKeyboardFocus) => void updateJourney(step, restoreKeyboardFocus)} />
+  ) : null;
+
   return (
-    <div dir="rtl" className="dc-student-workspace darschin-page space-y-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:space-y-6 md:pb-0">
+    <div dir="rtl" className={"dc-student-workspace darschin-page space-y-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:space-y-6 md:pb-0"+(vahedchiProduct?" vh-student-workspace":"")}>
+      {vahedchiProduct?<VahedchiProductStudentHeader name={user.name} demo={isBrowserDemo} ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} limits={academicLimits??null} compact={compactProductHeader} showCompanion={activeTab==='offerings'} onProfile={()=>setProfileModalOpen(true)} onImport={()=>setImportModalOpen(true)}/>:<>
       {/* Compact app home header: the desktop hero remains a separate layout. */}
       <section className="darschin-mobile-home dc-workspace-hero relative min-w-0 overflow-hidden rounded-2xl border px-3.5 py-3.5 md:hidden print:hidden" aria-label="ابزارهای سریع دانشجو">
         <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
@@ -1093,15 +1085,13 @@ export const StudentDashboard: React.FC = () => {
         </div>
       </div>
 
-      {journeyReady && (
-        <StudentJourneyStepper step={journeyStep} busy={journeyBusy} blocked={planWritesBlocked} hasProfile={!!profile}
-          hasCurriculum={!!curriculumId} academicLimits={academicLimits} profile={profile}
-          wishlistCount={wishlistCourseIds.length}
-          selectedGroupCount={readyPrimaryCount} reviewingWeek={reviewingWeek} onReviewWeek={reviewWeeklyPlan}
-          canReviewConfirmedWeek={activeTab === 'registration' && !editingConfirmedCourses && registrationStage === 'preferences' && readyPrimaryCount > 0}
-          headingRef={journeyHeadingRef} onOpenProfile={() => setProfileModalOpen(true)}
-          onStep={(step, restoreKeyboardFocus) => void updateJourney(step, restoreKeyboardFocus)} />
-      )}
+      </>}
+      {vahedchiLandingPreview&&!vahedchiProduct&&isBrowserDemo&&<VahedchiStudentCockpit ready={initialLoadComplete&&journeyReady} selected={selectedOfferingIds.length} conflicts={timeConflicts.length} unitLimit={academicLimits?.effectiveMaxUnits} active={activeTab} demandAccessible={Boolean(demandHistoryAccessible)} onSelect={selectMobileWorkspace}/>}
+
+      {journeyPanel && (auxiliaryTask ? <details key={activeTab} className="vh-journey-disclosure" data-auxiliary-journey>
+        <summary><span>راهنمای انتخاب واحد</span><strong>{currentJourneyTitle}</strong></summary>
+        {journeyPanel}
+      </details> : journeyPanel)}
 
       {/* Global Conflict Warning Banner */}
       {timeConflicts.length > 0 && (
@@ -1149,15 +1139,16 @@ export const StudentDashboard: React.FC = () => {
       )}
 
       {/* Mobile-first student workspace navigation: no 4-tab overflow on phones. */}
-      <nav aria-label="بخش‌های میز کار دانشجو" className={`dc-workspace-nav sticky top-[68px] z-30 hidden min-w-0 md:block rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 print:hidden ${isBrowserDemo ? 'md:top-0' : ''}`}>
-        <div ref={tabStripRef} className="darschin-scroll-x flex flex-nowrap gap-1.5 pb-1" aria-label="جابجایی سریع بین بخش‌ها">
-          {studentTabs.filter(tab => tab.id !== 'wishlist' && tab.id !== 'recommendations').map(tab => {
+      <nav aria-label="بخش‌های میز کار دانشجو" className={`dc-workspace-nav sticky top-[68px] z-30 hidden min-w-0 md:block rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 print:hidden ${isBrowserDemo ? 'md:top-0' : ''}${vahedchiProduct?' vh-student-desktop-nav':''}`}>
+        <div ref={tabStripRef} className={"darschin-scroll-x flex flex-nowrap gap-1.5 pb-1"+(vahedchiProduct?" vh-student-desktop-grid":"")} aria-label="جابجایی سریع بین بخش‌ها">
+          {visibleStudentWorkspaceItems(vahedchiProduct).map(tab => {
             const TabIcon = tab.icon;
             const current = activeTab === tab.id;
             return (
               <button
                 type="button"
                 key={tab.id}
+                data-student-destination={tab.id}
                 ref={element => { tabButtonsRef.current[tab.id] = element; }}
                 disabled={tab.id === 'demand' && !demandHistoryAccessible && !current}
                 title={tab.id === 'demand' && !demandHistoryAccessible ? 'پس از بازکردن فرم یا ثبت پاسخ، سوابق در دسترس خواهند بود' : undefined}
@@ -1216,6 +1207,8 @@ export const StudentDashboard: React.FC = () => {
 
       {/* Tab Content */}
       <section ref={workspaceRef} tabIndex={-1} className="min-h-[240px] min-w-0 scroll-mt-6 focus:outline-none sm:min-h-[400px] md:scroll-mt-36" aria-label={studentTabs.find(tab => tab.id === activeTab)?.label}>
+        {vahedchiProduct&&<header className="vh-section-title" data-student-section={activeTab}><h2>{studentTabs.find(tab=>tab.id===activeTab)?.label}</h2></header>}
+        {vahedchiLandingPreview&&!vahedchiProduct&&isBrowserDemo&&<VahedchiStudentSectionBar active={activeTab} label={studentTabs.find(tab=>tab.id===activeTab)?.label??'میز کار دانشجو'} onReturn={()=>{const target=document.getElementById('vc-student-cockpit');target?.scrollIntoView({block:'start',behavior:'instant'});target?.focus({preventScroll:true});}}/>}
         <div className="mb-4"><ContextualHelp key={activeTab} audience="student" content={studentSectionHelp[activeTab]} /></div>
         {journeyReady && activeTab === 'offerings' && (journeyStep === 0 || journeyStep === 2) ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center dark:border-emerald-950 dark:bg-emerald-950/30">
@@ -1252,12 +1245,14 @@ export const StudentDashboard: React.FC = () => {
             )}
             
             {activeTab === 'wishlist' && (
-              <StudentWishlistBuilder curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
-                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} locked={planWritesBlocked} />
+              <StudentWishlistBuilder key={studentCatalogContextKey(profile,curriculumId)} curriculumId={curriculumId} wishlistCourseIds={wishlistCourseIds}
+                evaluations={evaluations} recommendations={recommendations} onSave={saveWishlist} locked={planWritesBlocked} analysisRefreshing={refreshingPlanAnalysis} courseFirst={vahedchiProduct} academicMaxUnits={academicLimits?.effectiveMaxUnits} />
             )}
 
             {activeTab === 'recommendations' && (
               <RecommendationsPanel
+                courseFirst={vahedchiProduct} locked={planWritesBlocked} analysisRefreshing={refreshingPlanAnalysis}
+                onOpenSchedule={() => navigateWorkspace('schedule')}
                 recommendations={recommendations}
                 evaluations={evaluations}
                 selectedOfferingIds={selectedOfferingIds}
@@ -1280,6 +1275,8 @@ export const StudentDashboard: React.FC = () => {
                 onRemoveFallbackOffering={handleRemoveFallbackOffering}
                 onReorderCourses={handleReorderCourses}
                 onClearSchedule={handleClearSchedule}
+                onOpenOfferings={() => navigateWorkspace('offerings')}
+                productName={vahedchiProduct ? 'واحدچی' : 'درس‌چین'}
                 planBusy={planWritesBlocked}
                 analysisRefreshing={refreshingPlanAnalysis}
                 isDemo={isBrowserDemo}
@@ -1295,8 +1292,9 @@ export const StudentDashboard: React.FC = () => {
             {reviewingWeek && (
               <section aria-label="جدول هفتگی گروه‌های ذخیره‌شده" className="space-y-4">
                 <p className="rounded-xl bg-slate-50 p-3 text-sm leading-7 text-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                  جدول فقط گروه‌های اولِ ذخیره‌شده را نشان می‌دهد، نه جایگزین‌ها. این مرور چیزی در برنامه یا سامانهٔ معیار ثبت نمی‌کند.
+                  جدول همهٔ گروه‌های ذخیره‌شده را برای مرور نشان می‌دهد؛ گروه‌های جایگزینِ صرفاً اولویت‌دار در این نما نمی‌آیند. این مرور چیزی در برنامه یا سامانهٔ معیار ثبت نمی‌کند.
                 </p>
+                {ambiguousSelectedCourses.length>0&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm leading-7 text-amber-950 dark:bg-amber-950 dark:text-amber-100">برای {ambiguousSelectedCourses.map(id=>evaluations.find(row=>row.courseId===id)?.courseName||id).join('، ')} بیش از یک گروه ذخیره شده است؛ همه فقط برای مرور نمایش داده می‌شوند. پیش از اتکا به برنامه، در مرحلهٔ استاد گروه اول را مشخص کن.</p>}
                 {selectedItems.some(item => !wishlistCourseIds.includes(item.courseId)) && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                   جدول گروه‌های باقی‌مانده از برنامهٔ قبلی را هم نشان می‌دهد. گروه‌هایی که در فهرست درس‌های منتخب نیستند وارد صف ثبت نمی‌شوند.
                 </p>}
@@ -1357,7 +1355,10 @@ export const StudentDashboard: React.FC = () => {
 
             {activeTab === 'demand' && <DemandWorkspace role="student" />}
             {activeTab === 'passed' && (
-              <PassedCoursesManager key={user?.id} onPassedCoursesChanged={fetchDashboardData} />
+              <>
+                {vahedchiProduct&&<StudentChartProgress progress={academicLimits?.chartProgress} ready={journeyReady&&!planWritesBlocked}/>}
+                <PassedCoursesManager key={user?.id} onPassedCoursesChanged={fetchDashboardData} />
+              </>
             )}
             {activeTab === 'support' && <StudentHelpCenter />}
           </>
@@ -1374,9 +1375,9 @@ export const StudentDashboard: React.FC = () => {
 
             <ImportOfferingsModal
         isOpen={isImportModalOpen}
-        academicScope={profile}
         onClose={() => setImportModalOpen(false)}
         onImportSuccess={fetchDashboardData}
+        academicScope={profile}
       />
 
       {/* Destructive plan reset: keep focus and scroll inside this in-app dialog. */}

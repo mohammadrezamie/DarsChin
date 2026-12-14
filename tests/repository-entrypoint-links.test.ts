@@ -6,6 +6,17 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const maintained = [
   'README.md',
+  'docs/design/AGENT_STUDY_PROTOCOL.md',
+  'docs/design/LEARNING_SOURCES.md',
+  'docs/design/AGENT_SKILLS_TOOLKIT.md',
+  'docs/design/WEB_PRODUCT_DESIGN_HANDBOOK.md',
+  'docs/DESIGN_AUTONOMY_20261212.md',
+  'docs/maintenance/REPOSITORY_MAP.md',
+  'docs/maintenance/DOCUMENT_CATALOG.md',
+  'docs/maintenance/WORK_REGISTER.md',
+  'docs/maintenance/ROOT_FILE_AUDIT.md',
+  'docs/INDEX.md',
+  'docs/OWNER_DECISIONS.md',
   'extension/README.md',
   'SECURITY.md',
   'docs/SECURITY_INCIDENT_RUNBOOK_20261101_FA.md',
@@ -64,5 +75,24 @@ describe('maintained repository documentation navigation', () => {
           `${relative} has a broken section link: ${link}`).toBe(true);
       }
     }
+  });
+});
+
+
+describe('agent learning documentation navigation', () => {
+  it.each([
+    'docs/DESIGN_AUTONOMY_20261212.md',
+    'docs/DEVELOPMENT.md',
+    'docs/MASTER_PROMPT.md',
+    'docs/LANDING_STUDENT_JOURNEY_REDESIGN_FA.md',
+    'docs/design/AGENT_STUDY_PROTOCOL.md',
+    'docs/design/AGENT_SKILLS_TOOLKIT.md',
+    'docs/design/WEB_PRODUCT_DESIGN_HANDBOOK.md',
+    'docs/design/LEARNING_SOURCES.md',
+    'docs/maintenance/REPOSITORY_MAP.md',
+    'docs/maintenance/DOCUMENT_CATALOG.md',
+    'docs/maintenance/WORK_REGISTER.md',
+  ])('%s exists and is readable', relative => {
+    expect(() => readFileSync(resolve(root, relative), 'utf8')).not.toThrow();
   });
 });

@@ -43,6 +43,11 @@ describe('password recovery challenge', () => {
     expect(canRecoverPasswordWithChallenge(challenge({ expiresAt: Number.NaN }), '09123456789', 150)).toBe(false);
   });
 
+  it('rejects pending and decoy recovery even with a consumed timestamp',()=>{
+    for(const deliveryState of ['pending','decoy'] as const)
+      expect(canRecoverPasswordWithChallenge(challenge({deliveryState}),'09123456789',175)).toBe(false);
+    expect(canRecoverPasswordWithChallenge(challenge({deliveryState:'accepted'}),'09123456789',175)).toBe(true);
+  });
   it('marks a successful recovery as complete and rejects replay', () => {
     const otp = challenge();
     completePasswordRecovery(otp, 175);

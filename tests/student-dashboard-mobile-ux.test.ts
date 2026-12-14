@@ -17,11 +17,14 @@ describe('student-facing responsive dashboard and conflict UX',()=>{
 
   it('keeps the mobile tab visible, 44px touchable, and reports only real save states',()=>{
     const dashboard=source('src/components/StudentDashboard.tsx');
-    const visibleJourney=['id: \'offerings\'','id: \'schedule\'','id: \'registration\''];
-    const offsets=visibleJourney.map(token => dashboard.indexOf(token));
-    expect(offsets.every(offset => offset >= 0)).toBe(true);
+    const registry=source('src/components/student-workspace-items.ts');
+    const visibleJourney=["id:'offerings'","id:'schedule'","id:'registration'"];
+    const offsets=visibleJourney.map(token=>registry.indexOf(token));
+    expect(offsets.every(offset=>offset>=0)).toBe(true);
     expect(offsets[0]).toBeLessThan(offsets[1]);
     expect(offsets[1]).toBeLessThan(offsets[2]);
+    expect(dashboard).toContain('visibleStudentWorkspaceItems(vahedchiProduct)');
+    expect(source('src/components/StudentMobileDock.tsx')).toContain('studentDockItems(vahedchiProduct)');
     expect(dashboard).toContain('tabButtonsRef.current[activeTab]');
     expect(dashboard).toContain('strip.scrollBy({ left: delta');
     expect(dashboard).not.toContain('button.scrollIntoView(');
@@ -116,7 +119,8 @@ describe('student-facing responsive dashboard and conflict UX',()=>{
     expect(begin).toBeGreaterThan(0);
     expect(end).toBeGreaterThan(begin);
     const update=dashboard.slice(begin,end);
-    expect(update).toContain('syncPlanToServer({ selectedOfferingIds:newSelected, offeringPriorities:newOfferingPriorities })');
+    expect(update).toContain('selectPrimaryGroup(courseId,offeringId,selectedOfferingIds,evaluations,offeringPriorities[courseId]||[])');
+    expect(update).toContain('syncPlanToServer({selectedOfferingIds:newSelected,offeringPriorities:newOfferingPriorities})');
     expect(update).toContain('setSelectedOfferingIds(newSelected)');
     expect(update).toContain('void refreshConfirmedPlanAnalysis(newSelected);');
     expect(update).not.toContain('fetchDashboardData()');

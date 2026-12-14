@@ -407,3 +407,29 @@ describe('authenticated import preview can never publish offerings', () => {
     expect(response.status).toBe(400);
   });
 });
+
+it('keeps mapping and audit together on early and late persistence failures without publishing an offering',async()=>{
+ const upload=await request(app).post('/api/imports/process').set('Authorization',authHeader).send({
+  payload:{schemaVersion:'1.0',records:[{courseCode:code,courseName,group:'93'}]},termId,campusId
+ });
+ expect(upload.status).toBe(200);
+ const batchId=upload.body.data.batch.id,recordId=upload.body.data.records[0].id;
+ madeBatchIds.push(batchId);
+ const endpoint='/api/imports/batches/'+batchId+'/records/'+recordId+'/review';
+ const submit=()=>request(app).put(endpoint).set('Authorization',authHeader).send({action:'CONFIRM_MATCH',courseId:activeCourseId,reason:'Synthetic mapping confirmation for test only'});
+ const original=structuredClone(db.importRecords.find(row=>row.id===recordId)),auditLength=db.auditLogs.length,offerings=structuredClone(db.courseOfferings);
+ const sensitive='synthetic-private-disk-detail';
+ const spy=vi.spyOn(db,'save');
+ try{
+  spy.mockImplementationOnce(()=>{throw Error(sensitive);});
+  const early=await submit();expect(early.status).toBe(503);expect(JSON.stringify(early.body)).not.toContain(sensitive);
+  expect(db.importRecords.find(row=>row.id===recordId)).toEqual(original);expect(db.auditLogs).toHaveLength(auditLength);
+  spy.mockImplementationOnce(onReplaced=>{onReplaced?.();throw Error(sensitive);});
+  const late=await submit();expect(late.status).toBe(503);expect(JSON.stringify(late.body)).not.toContain(sensitive);
+  expect(db.importRecords.find(row=>row.id===recordId)).toMatchObject({reviewDecision:'COURSE_MATCH_CONFIRMED',matchedCourseId:activeCourseId});
+  expect(db.auditLogs).toHaveLength(auditLength+1);expect(db.auditLogs.at(-1)?.entityId).toBe(recordId);
+  const observed=await request(app).get('/api/imports/batches/'+batchId).set('Authorization',authHeader);
+  expect(observed.status).toBe(200);expect(observed.body.data.records.find((row:{id:string})=>row.id===recordId)).toMatchObject({reviewDecision:'COURSE_MATCH_CONFIRMED'});
+  expect(db.courseOfferings).toEqual(offerings);
+ }finally{spy.mockRestore();}
+});

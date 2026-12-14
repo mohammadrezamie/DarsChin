@@ -3,6 +3,7 @@ import type {DemandAggregate} from './demand-aggregate';
 import {validComparisonReport,type ComparisonReport} from './demand-comparison';
 import {participantExportRows,participantExportHeader,type DemandParticipantPage} from './demand-participants';
 import {storeWorkbookParts} from './workbook-store';
+import {participationWorkbookRows,questionWorkbookRows,dependencyWorkbookRows} from './demand-workbook-sections';
 
 export const demandWorkbookMime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 type Cell=string|number|null;
@@ -28,10 +29,10 @@ function escapeText(value:string){
   return safe.replace(/_x([0-9a-f]{4})_/gi,'_x005F_x$1_').replace(/&/g,'&amp;')
     .replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 }
-function sheet(rows:readonly Cell[][],widths:readonly number[],filter=false,percentColumn=-1){
+function sheet(rows:readonly Cell[][],widths:readonly number[],filter=false,percentColumns:readonly number[]=[]){
   const rowXml=rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{
     if(v===null)return '';
-    const address=String.fromCharCode(65+j)+(i+1),style=i===0?1:j===percentColumn&&typeof v==='number'?2:0;
+    const address=String.fromCharCode(65+j)+(i+1),style=i===0?1:percentColumns.includes(j)&&typeof v==='number'?2:0;
     return '<c r="'+address+'" s="'+style+'"'+(typeof v==='number'?'><v>'+v+'</v></c>':
       ' t="inlineStr"><is><t xml:space="preserve">'+escapeText(v)+'</t></is></c>');
   }).join('')+'</row>').join('');
@@ -70,7 +71,16 @@ export function buildDemandWorkbook(survey:DemandSurvey,report:unknown,scopeLabe
       row.threshold===0?null:Math.max(0,row.threshold-row.count),row.selfReportedFinalSemester,
       row.threshold===0?'حدنصاب تعریف نشده':row.count>=row.threshold?'رسیده به حدنصاب':'کمتر از حدنصاب']);
   }
-  return twoSheetWorkbook(overview,courses,'آمار دروس',[36,18,16,24,20,20,22,32],3);
+  overview.push(['تحلیل وابستگی','وابستگی ساختاری احتمالی است؛ نه تعداد دانشجویان محروم از ثبت‌نام.'],
+    ['آمار سؤال','درصد تکمیل بر اساس مشمولان و سهم گزینه بر اساس پاسخ معتبر همان سؤال است.'],
+    ['وضعیت داده','برگه فاقد داده معتبر با پیام صریح مشخص می‌شود؛ صفر جایگزین داده ناموجود نیست.']);
+  return multiSheetWorkbook([
+    {name:'مشخصات گزارش',content:sheet(overview,[30,88])},
+    {name:'آمار دروس',content:sheet(courses,[36,18,16,24,20,20,22,32],true,[3])},
+    {name:'مشارکت',content:sheet(participationWorkbookRows(report),[58,22])},
+    {name:'آمار سؤال‌ها',content:sheet(questionWorkbookRows(survey,report),[42,20,16,16,20,42,18,24],true,[4,7])},
+    {name:'وابستگی دروس',content:sheet(dependencyWorkbookRows(survey,report,id=>courseLabel(id).name||id),[36,22,28,20,24,18,60,54],true)},
+  ]);
 }
 
 export function buildParticipantWorkbook(surveyId:string,rows:DemandParticipantPage['rows'],courseId?:string,uniqueStudentCount?:number):ArrayBuffer{
@@ -78,8 +88,14 @@ export function buildParticipantWorkbook(surveyId:string,rows:DemandParticipantP
     ['درس فیلترشده',courseId||'همه دروس'],['محرمانگی','حاوی اطلاعات دانشجویان؛ فقط برای استفاده مجاز مدیر گروه.'],
     ['توضیح','بر اساس مشخصات زمان ثبت پاسخ؛ نیازسنجی ثبت‌نام رسمی نیست.']];
   if(Number.isSafeInteger(uniqueStudentCount)&&uniqueStudentCount!>=0&&uniqueStudentCount!<=rows.length)overview.push(['تعداد دانشجویان یکتا',uniqueStudentCount!]);
-  const records:Cell[][]=[participantExportHeader,...participantExportRows(rows,courseId)];
-  return twoSheetWorkbook(overview,records,'درخواست دانشجویان',[32,23,14,24,23,34,18,28,30,24]);
+  if(courseId&&rows.some(row=>!row.courses.some(course=>course.id===courseId)))throw Error('Participant export does not match the selected course');
+  const withCourses=rows.filter(row=>row.courses.length>0),withoutCourses=rows.filter(row=>row.courses.length===0);
+  const records:Cell[][]=[participantExportHeader,...participantExportRows(withCourses,courseId)];
+  const noCourses:Cell[][]=[participantExportHeader,...participantExportRows(withoutCourses)];
+  overview.push(['سوابق دارای درس',withCourses.length],['سوابق بدون درس درخواستی',withoutCourses.length],
+    ['ردیف‌های درخواست درس',records.length-1],['توضیح پاسخ بدون درس','پاسخ ثبت شده است؛ به معنی عدم شرکت در نیازسنجی نیست.']);
+  const widths=[32,23,14,24,23,34,18,28,30,24];
+  return twoSheetWorkbook(overview,records,'درخواست دانشجویان',widths,-1,{name:'پاسخ بدون درس',rows:noCourses,widths});
 }
 
 export function buildTermAggregateWorkbook(report:DemandAggregate,termId:string,surveyLabel:(id:string)=>string,courseName:(id:string)=>string,yearLabel:(id:string)=>string,exportedAt:string):ArrayBuffer{
@@ -94,13 +110,24 @@ export function buildTermAggregateWorkbook(report:DemandAggregate,termId:string,
  return twoSheetWorkbook(overview,rows,'تقاضای یکتای دروس',[28,40,25,18]);
 }
 
-function twoSheetWorkbook(overview:Cell[][],records:Cell[][],secondName:string,widths:number[],percentColumn=-1):ArrayBuffer{
-  return storeWorkbookParts(new Map([
-    ['[Content_Types].xml',xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+function twoSheetWorkbook(overview:Cell[][],records:Cell[][],secondName:string,widths:number[],percentColumn=-1,third?:{name:string;rows:Cell[][];widths:number[]}):ArrayBuffer{
+ const sheets=[
+  {name:'مشخصات گزارش',content:sheet(overview,[30,88])},
+  {name:secondName,content:sheet(records,widths,true,percentColumn<0?[]:[percentColumn])},
+ ];
+ if(third)sheets.push({name:third.name,content:sheet(third.rows,third.widths,true)});
+ return multiSheetWorkbook(sheets);
+}
+
+function multiSheetWorkbook(sheets:readonly {name:string;content:string}[]):ArrayBuffer{
+ if(sheets.length<2||sheets.length>5||new Set(sheets.map(s=>s.name)).size!==sheets.length)throw Error('Invalid workbook sheets');
+  const entries=new Map<string,string>([
+    ['[Content_Types].xml',xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'],
     ['_rels/.rels',xml+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml',xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets><sheet name="مشخصات گزارش" sheetId="1" r:id="rId1"/><sheet name="'+escapeText(secondName)+'" sheetId="2" r:id="rId2"/></sheets></workbook>'],
-    ['xl/_rels/workbook.xml.rels',xml+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>'],
-    ['xl/styles.xml',styles],['xl/worksheets/sheet1.xml',sheet(overview,[30,88])],
-    ['xl/worksheets/sheet2.xml',sheet(records,widths,true,percentColumn)],
-  ]));
+    ['xl/workbook.xml',xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets>'+sheets.map((s,i)=>'<sheet name="'+escapeText(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels',xml+'<Relationships xmlns="'+pkg+'">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml',styles],
+  ]);
+  sheets.forEach((s,i)=>entries.set('xl/worksheets/sheet'+(i+1)+'.xml',s.content));
+  return storeWorkbookParts(entries);
 }

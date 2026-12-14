@@ -13,13 +13,15 @@ import {SNAPSHOT_INVENTORY} from '../../server/db/academic-reference-integrity.t
 test('domain mapping covers explicit collections without duplicate identifiers or silent omission',()=>{
   const source=syntheticSnapshot(),digest=prepareSnapshot(source).digest;
   const p=prepareDomainProjection(source,digest);
-  assert.equal(DOMAIN_TABLES.length,35);
+  assert.equal(DOMAIN_TABLES.length,37);
   assert.equal(LINK_TABLES.length,6);
   assert.equal(new Set(ALL_TABLES).size,ALL_TABLES.length);
   assert.equal(new Set(DOMAIN_TABLES.map(x=>x.collection)).size,DOMAIN_TABLES.length);
   assert.deepEqual(DOMAIN_TABLES.map(x=>x.collection).sort(),Object.keys(SNAPSHOT_INVENTORY).sort());
   assert.equal(p.rows.get('academic_settings').length,1);
   assert.equal(p.rows.get('sms_settings').length,1);
+  assert.equal(p.rows.get('refresh_session').length,1);
+  assert.equal(p.rows.get('sms_campaign').length,1);
   assert.equal(p.rows.get('sync_job').length,1);
   assert.equal(p.rows.get('student_plan').length,2);
   assert.deepEqual(p.links.get('plan_fallback').map(x=>x.at(-1)),['g2','g1']);
@@ -138,7 +140,7 @@ test('verified envelope projects to real PostgreSQL domain tables, constraints a
         const forbidden=(await reader.query('SELECT user_id FROM '+qualified(table)+' WHERE user_id<>$1 OR term_id<>$2',[own??'unmapped','term'])).rows;
         assert.equal(forbidden.length,0);accessChecks+=2;
       }
-      for(const table of ['account','sms_settings','sms_delivery','otp_challenge','captcha_challenge','audit_log','error_log','sync_snapshot','support_message','demand_response']){
+      for(const table of ['account','sms_settings','sms_delivery','refresh_session','sms_campaign','otp_challenge','captcha_challenge','audit_log','error_log','sync_snapshot','support_message','demand_response']){
         await assert.rejects(reader.query('SELECT * FROM '+qualified(table)),{code:'42501'});accessChecks++;
       }
       await assert.rejects(reader.query('SELECT request_hash FROM '+qualified('plan_receipt')),{code:'42501'});accessChecks++;

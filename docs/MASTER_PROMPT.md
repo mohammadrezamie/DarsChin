@@ -26,6 +26,10 @@ The default experience must be clear, simple, mobile-first, and RTL in standard 
 
 ## 2. Development authority and approval boundaries
 
+**OWN-DESIGN-AUTONOMY-20261212 — Binding, repository-wide, December 12, 2026.** The owner delegates the entire visual design, UI/UX, usability and frontend architecture to the development team and its agents. No prescribed visual style, palette, typography, component appearance, layout, motion language or frontend framework is binding. Liquid Glass and Apple-inspired styling are optional references, not requirements. Full redesign or frontend replacement is allowed when justified by evidence, with no arbitrary deadline. Optimize for distinctive, world-class quality, real task success, accessibility, speed, maintainability and security, not novelty for its own sake. This supersedes conflicting historical visual requirements, including OWN-LIQUID-GLASS-20261206. Preserve the academic companion mission, Persian-first RTL, pilot scope, access controls, saved data, academic rules, license obligations, Graphify, exact-head verification and separate deployment authorization. See the [design autonomy charter](DESIGN_AUTONOMY_20261212.md).
+
+Design choices need no per-decision owner approval; product safety and release verification remain unchanged.
+
 The owner authorizes coherent technical, security, accessibility, UX, testing, and architecture work. Do not change academic regulations, prerequisite or corequisite semantics, failure exceptions, final-term rules, minimum credits, GPA thresholds, track selection, or special course exemptions without approval.
 
 For an ambiguous academic rule, preserve the current valid behavior without expanding it. Record the curriculum identifier, impact, and official source. Obtain the owner's explicit approval before changing the meaning and continue independent work in the meantime. Preventing a bypass or rejecting invalid data does not authorize inventing a rule.
@@ -90,6 +94,8 @@ Use React/Vite for UI, Express for API and authorization, and an independent eli
 
 Follow OWN-BATCH-DEVELOPMENT-20261210 in the [owner decision log](OWNER_DECISIONS_FA.md#own-batch-development-20261210-cohesive-development-batches) and the [development guide](DEVELOPMENT.md#cohesive-development-batches). For every normal continuation, select a substantial coherent milestone and complete related implementation, integration, regression tests and documentation before publishing the candidate for the comprehensive quality cycle. Avoid micro-PRs and full CI after each trivial edit; use necessary targeted checks during implementation, then run the relevant full gates in parallel. Group related corrections before retesting. Record justified exceptions for urgent security, data integrity, release-blocking defects or CI repair. Do not inflate scope artificially or compromise reviewability, security, academic approvals, exact-head tests or deployment boundaries.
 
+**OWN-CONTINUATION-TRANSFORMATION-20261213 — binding owner clarification, December 13, 2026.** A normal continuation request (including a short request to continue) delegates sustained, autonomous progress toward the known product objective, not permission to stop after the first small change and report it as the whole cycle. Re-read the canonical roadmap, current owner decisions, GitHub state and Graphify evidence; choose the highest-value coherent milestone and carry its related implementation, integration, tests, documentation and review as far as the current session safely permits. Keep working across independent unblocked tasks when a dependency or CI gate is running, without canceling useful checks or colliding with other agents. Use staged changes when necessary and consolidate them into a reviewable candidate. Report completed product outcomes, exact verified evidence, actual limitations and next unresolved milestone, not activity or arbitrary line counts. Record every new substantive owner instruction in the canonical English ledger; routine repetitions of the same continuation command reference this rule rather than creating duplicate entries. No arbitrary elapsed-time requirement, background-work promise, invented evidence, unsafe expansion, bypassed human review, production deployment, or academic-policy change. This strengthens OWN-BATCH-DEVELOPMENT-20261210; all security, Graphify, study, identity, authorization and exact-head verification requirements remain binding.
+
 ## 7. Required change workflow
 
 Apply this workflow to a coherent batch, not each minor edit.
@@ -124,3 +130,8 @@ Prioritize active security risk, correct course selection, the path to graduatio
 Record the change scope, whether academic rules changed and were approved, server authorization, positive and negative tests, security/privacy review, actual test results, English documentation, PR/commit references, remaining risks, and deployment status.
 
 Continue technical work by priority; do not substitute planning or documentation for visible progress. When an academic decision requires approval, separate that question and continue independent safe work.
+
+
+## Mandatory agent study and design authority
+
+Before implementation, follow the [mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md), read the [local skill toolkit](design/AGENT_SKILLS_TOOLKIT.md), and apply the relevant skills. The [design autonomy charter](DESIGN_AUTONOMY_20261212.md) supersedes historical fixed visual preferences; the approved VAHEDCHI name, logo and VACHI character remain locked. Record exact skill paths, concrete lessons, Graphify evidence and exact-head QA in each PR.

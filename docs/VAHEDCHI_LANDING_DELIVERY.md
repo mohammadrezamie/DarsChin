@@ -1,0 +1,9 @@
+# VAHEDCHI landing preview delivery
+
+Owner requested a live link for the latest landing on December 13, 2026. Existing Vercel project automatically builds branch previews, but its previous build used the normal package build without verified brand flags. This change adds a repository-controlled build command. Only when VERCEL_ENV is preview AND VERCEL_GIT_COMMIT_REF equals design/living-student-brand-lab does it build the isolated Vite frontend with the three explicit preview flags. All other builds use the previous npm run build path. No project environment variables, aliases, protection settings, production branch, domain or billing plan are changed.
+
+The synthetic output excludes the normal server bundle, install manifest and archive; a public vahedchi-preview.json contains the exact Git SHA and synthetic identity marker. The frontend static preview disables the live API; student/admin demo identities remain fictional. Keep Vercel access protection enabled. A READY build is not proof of correct browser rendering, or of public access. Verify exact deployment SHA and build log, then visually test authenticated access if available. No production authorization.
+
+The new landing quick planner uses the existing synthetic course planner fixtures and conflict engine. Toggle real sample selections, see unit total and explicit time conflict, and open the full demo. This does not certify academic eligibility. No storage writes, external API, new dependency or paid service.
+
+Graphify d6e34d3fdde79d3d81d838c43605e8f4bc86c3e4 differs from main ea1364abcbe8d79d6ca2c87a3d75e7791765e261; Landing impact checked; Pasho3D not indexed. Exact branch source inspected. Previous head 78e9363663aeedc142597053ab32560fd8cebcbf passed all four quality gates. New tests cover sample calculation and guarded build selection; exact-head CI and actual protected browser rendering remain to be verified. No merge or production deployment.

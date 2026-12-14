@@ -145,3 +145,32 @@ it('uses distinct counts and accessible status controls for blocked, passed and 
   expect(html).toMatch(/aria-pressed="false"[^>]*>نیازمند بررسی \(2\)/);
   expect(html).toMatch(/aria-pressed="false"[^>]*>قبلاً پاس‌شده \(1\)/);
 });
+
+it('exposes labelled catalogue filters and accurately names expanded and selected groups', () => {
+  const first = sample('first');
+  const second = {...first, offeringId:'second-group', groupCode:'02'};
+  const html = renderToStaticMarkup(<OfferingsList evaluations={[first, second]} selectedOfferingIds={[first.offeringId, second.offeringId]}
+    onToggleScheduleOffering={()=>{}} onOpenProfileModal={()=>{}} />);
+  expect(html).toContain('جست‌وجوی درس و استاد');
+  expect(html).toContain('نوع درس');
+  expect(html).toContain('aria-expanded="true"');
+  expect(html).toContain('aria-label="گروه‌های درس first"');
+  expect(html.match(/در برنامهٔ انتخاب‌شده/g)).toHaveLength(2);
+  expect(html).not.toContain('انتخاب اول (فعال در برنامه)');
+  expect(html).toContain('data-offerings-count');
+});
+
+it('does not render a numeric credit comparison or discovery counts before the chart loads',()=>{
+ const html=renderToStaticMarkup(<StudentWishlistBuilder curriculumId="test-chart" wishlistCourseIds={['saved-course']} evaluations={[]} recommendations={[]} onSave={async()=>true} courseFirst academicMaxUnits={20}/>);
+ expect(html).not.toContain('data-candidate-credits');expect(html).not.toContain('data-discovery-count');expect(html).toContain('در حال دریافت درس‌های چارت');
+});
+
+it('does not expose a refresh action before a chart catalog is available',()=>{
+ const html=renderToStaticMarkup(<StudentWishlistBuilder curriculumId="test-chart" wishlistCourseIds={['saved-course']} evaluations={[]} recommendations={[]} onSave={async()=>true}/>);
+ expect(html).not.toContain('به‌روزرسانی فهرست چارت');
+ expect(html).not.toContain('data-discovery-empty');
+ expect(html).toContain('type="search"');
+ const dashboard=source('src/components/StudentDashboard.tsx');
+ const flow=source('src/components/CourseRegistrationFlow.tsx');
+ for(const component of [dashboard,flow])expect(component).toContain('key={studentCatalogContextKey(profile,curriculumId)}');
+});

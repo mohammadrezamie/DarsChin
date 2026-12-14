@@ -5,6 +5,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const {runReadProbe}=require('./synthetic-read-probe.cjs');
 
 const root = path.resolve(__dirname, '..');
 const binary = path.join(root, 'dist', 'server.cjs');
@@ -64,7 +65,7 @@ async function startServer() {
       const response = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(1000) });
       if (response.ok) {
         const data = await response.json();
-        if (data.status !== 'ok') throw new Error('Unhealthy status returned');
+        if (data.status !== 'ok' || data.releaseSha !== testReleaseSha) throw new Error('Unhealthy or unexpected disposable listener');
         return;
       }
     } catch {
@@ -75,21 +76,22 @@ async function startServer() {
   throw new Error('The API did not become healthy on the loopback interface.');
 }
 
-async function stopServer() {
+async function stopServer({requireClean=true}={}) {
   const server = activeServer;
   activeServer = null;
-  if (!server || server.exitCode !== null) return;
-  await new Promise((resolve) => {
-    const timeout = setTimeout(() => {
-      server.kill('SIGKILL');
-      resolve();
-    }, 3000);
-    server.once('exit', () => {
-      clearTimeout(timeout);
-      resolve();
-    });
+  if (!server) return;
+  const alreadyExited=server.exitCode!==null||server.signalCode!==null;
+  const outcome=alreadyExited?{code:server.exitCode,signal:server.signalCode,forced:false}:await new Promise(resolve=>{
+    let forced=false;
+    const timeout=setTimeout(()=>{forced=true;server.kill('SIGKILL');},17000);
+    // Never start the replacement process or remove its fixture before the
+    // old child has actually exited, including after a forced signal.
+    server.once('exit',(code,signal)=>{clearTimeout(timeout);resolve({code,signal,forced});});
     server.kill('SIGTERM');
   });
+  if(requireClean&&(outcome.forced||(process.platform!=='win32'&&(outcome.code!==0||outcome.signal!==null))))
+    throw Error('Disposable server failed clean SIGTERM exit');
+  if(requireClean&&process.platform!=='win32')console.log('PASS: disposable production process drained and exited zero on SIGTERM.');
 }
 
 async function requestJson(route, options) {
@@ -255,6 +257,69 @@ async function main() {
   const profile = {...academicScope,currentTermId:termId,isTrackSelected:false,desiredTrackIds:[]};
   expectStatus(await authenticated('/api/student/profile',studentToken,'PUT',profile),200,'Student profile');
   expectStatus(await authenticated('/api/student/profile',otherToken,'PUT',{...profile,entryYearId:alternateYear}),200,'Other cohort profile');
+  // Two tabs start from the same authoritative plan version. All writes below
+  // are scoped to this disposable process and never use a real student's plan.
+  const planPath='/api/student/plan';
+  const readPlan=async access=>expectStatus(await authenticated(planPath,access),200,'Read guarded plan');
+  const readReceipt=async(access,id)=>expectStatus(await authenticated(planPath+'/receipts/'+id,access),200,'Read operation receipt').data;
+  const guarded=(access,version,id,step)=>requestJson('/api/student/journey',{
+    method:'PUT',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json',
+      'X-Student-Plan-Version':version,'X-Student-Plan-Operation':id},
+    body:JSON.stringify({step}),
+  });
+  const [initialPlan,initialOther]=await Promise.all([readPlan(studentToken),readPlan(otherToken)]);
+  const commands=Array.from({length:6},(_,i)=>({id:crypto.randomBytes(16).toString('hex'),step:i+1}));
+  const peerId=crypto.randomBytes(16).toString('hex');
+  const outcomes=await Promise.all([
+    ...commands.map(c=>guarded(studentToken,initialPlan.planVersion,c.id,c.step)),
+    guarded(otherToken,initialOther.planVersion,peerId,3),
+  ]);
+  const winnerIndices=commands.map((_,i)=>i).filter(i=>outcomes[i].status===200);
+  if(winnerIndices.length!==1||outcomes[6].status!==200)throw Error('Concurrent plan commit count incorrect');
+  const winningIndex=winnerIndices[0],winner=commands[winningIndex],winningVersion=outcomes[winningIndex].body.planVersion;
+  if(!/^[a-f0-9]{64}$/.test(winningVersion)||winningVersion===initialPlan.planVersion)throw Error('Guarded plan version did not advance');
+  for(let i=0;i<commands.length;i++){
+    if(i===winningIndex)continue;
+    if(outcomes[i].status!==412||outcomes[i].body.code!=='PLAN_VERSION_CONFLICT')throw Error('Concurrent stale writer not rejected');
+    const receipt=await readReceipt(studentToken,commands[i].id);
+    if(receipt.status!=='missing'||receipt.planVersion!==undefined)throw Error('Rejected write created a receipt');
+  }
+  const peerVersion=outcomes[6].body.planVersion;
+  async function verifyPlanWritePersistence(){
+    const [own,other,receipt,peerReceipt,cross,reverse]=await Promise.all([
+      readPlan(studentToken),readPlan(otherToken),readReceipt(studentToken,winner.id),readReceipt(otherToken,peerId),
+      readReceipt(otherToken,winner.id),readReceipt(studentToken,peerId),
+    ]);
+    if(own.data?.userId!==accounts[0].id||own.data.termId!==termId||own.data.journeyStep!==winner.step||
+       own.planVersion!==winningVersion||other.data?.userId!==accounts[1].id||other.data.termId!==termId||
+       other.data.journeyStep!==3||other.planVersion!==peerVersion)
+      throw Error('Concurrent plan values or account boundaries changed');
+    if(receipt.status!=='observed'||receipt.operationId!==winner.id||receipt.termId!==termId||receipt.planVersion!==winningVersion||
+       peerReceipt.status!=='observed'||peerReceipt.operationId!==peerId||peerReceipt.planVersion!==peerVersion||
+       cross.status!=='missing'||reverse.status!=='missing'||
+       [receipt,peerReceipt,cross,reverse].some(row=>Object.hasOwn(row,'requestHash')||Object.hasOwn(row,'userId')))
+      throw Error('Plan receipt persistence or privacy failed');
+    const store=JSON.parse(fs.readFileSync(fixturePath,'utf8'));
+    const ownRows=store.studentPlans.filter(row=>row.userId===accounts[0].id&&row.termId===termId);
+    const peerRows=store.studentPlans.filter(row=>row.userId===accounts[1].id&&row.termId===termId);
+    const receipts=store.studentPlanReceipts.filter(row=>accounts.slice(0,2).some(account=>account.id===row.userId));
+    if(ownRows.length!==1||peerRows.length!==1||ownRows[0].journeyStep!==winner.step||peerRows[0].journeyStep!==3||
+       receipts.length!==2||!receipts.some(row=>row.userId===accounts[0].id&&row.operationId===winner.id&&row.planVersion===winningVersion)||
+       !receipts.some(row=>row.userId===accounts[1].id&&row.operationId===peerId&&row.planVersion===peerVersion))
+      throw Error('Concurrent plans and receipts not persisted together');
+  }
+  async function verifyPlanReplayDenial(){
+    const before=crypto.createHash('sha256').update(fs.readFileSync(fixturePath)).digest('hex');
+    const exact=await guarded(studentToken,initialPlan.planVersion,winner.id,winner.step);
+    const altered=await guarded(studentToken,initialPlan.planVersion,winner.id,winner.step===6?1:6);
+    if(exact.status!==409||exact.body.code!=='PLAN_OPERATION_RECORDED'||altered.status!==409||altered.body.code!=='PLAN_OPERATION_MISMATCH')
+      throw Error('Committed operation replay was not rejected');
+    if(crypto.createHash('sha256').update(fs.readFileSync(fixturePath)).digest('hex')!==before)
+      throw Error('Rejected replay changed the disposable database');
+  }
+  await verifyPlanWritePersistence();
+  await verifyPlanReplayDenial();
+  console.log('PASS: synthetic concurrent guarded writes: one winner, five stale conflicts, independent peer commit, scoped receipts and replay refusal.');
   const questions = [
     {id:'preference',kind:'single_choice',title:'زمان مطلوب',required:true,options:['صبح','عصر']},
     {id:'detail',kind:'short_text',title:'توضیح تکمیلی',required:true,
@@ -313,6 +378,27 @@ async function main() {
         own?.answers?.detail!==undefined) throw new Error('Own response did not survive replacement or restart');
   }
   await verifyDemandPersistence();
+  // Only the disposable process and existing synthetic accounts, no operator
+  // URL or credentials. Verify response ownership, denial and read-only state.
+  const snapshotBefore=crypto.createHash('sha256').update(fs.readFileSync(fixturePath)).digest('hex');
+  const cases=[
+    {label:'health',check:async()=>{const r=await requestJson('/api/health');return r.status===200&&r.body.status==='ok'&&r.body.releaseSha===testReleaseSha;}},
+    {label:'student-plan',check:async()=>{const r=await authenticated('/api/student/plan',studentToken);return r.status===200&&r.body.data?.userId===accounts[0].id&&r.body.data.termId===termId&&typeof r.body.planVersion==='string';}},
+    {label:'other-student-plan',check:async()=>{const r=await authenticated('/api/student/plan',otherToken);return r.status===200&&r.body.data?.userId===accounts[1].id&&r.body.data.termId===termId;}},
+    {label:'own-demand',check:async()=>{const r=await authenticated(demandPath+'/response',studentToken);return r.status===200&&r.body.data?.id===first.data.id&&r.body.data.answers?.preference==='عصر'&&r.body.data.answers?.detail===undefined;}},
+    {label:'other-cohort-list',check:async()=>{const r=await authenticated('/api/demand/surveys',otherToken);return r.status===200&&Array.isArray(r.body.data)&&!r.body.data.some(s=>s.id===demandId);}},
+    {label:'manager-aggregate',check:async()=>{const r=await authenticated(demandPath+'/report',managerToken);return r.status===200&&r.body.data?.participantCount===1&&!JSON.stringify(r.body.data).includes(studentNumber);}},
+    {label:'student-report-denial',check:async()=>{const r=await authenticated(demandPath+'/report',studentToken);return r.status===403&&r.body.data===undefined;}},
+    {label:'guest-demand-denial',check:async()=>{const r=await requestJson('/api/demand/surveys');return r.status===401&&r.body.data===undefined;}},
+  ];
+  for(const concurrency of [1,8]){
+    const report=await runReadProbe(cases,{rounds:4,concurrency});
+    console.log('SYNTHETIC READ PROBE '+JSON.stringify(report));
+    if(!report.passed)throw Error('Concurrent synthetic API read assertions failed');
+  }
+  if(crypto.createHash('sha256').update(fs.readFileSync(fixturePath)).digest('hex')!==snapshotBefore)
+    throw Error('Read-only probe unexpectedly changed disposable database bytes');
+  await verifyDemandPersistence();
   expectStatus(await authenticated(demandPath+'/status',managerToken,'PUT',{status:'CLOSED'}),200,'Close demand');
   expectStatus(await authenticated(demandPath+'/response',studentToken,'PUT',{...baseAnswer,answers:{preference:'عصر'}}),409,'Closed survey submission');
 
@@ -338,6 +424,9 @@ async function main() {
   await startServer();
 
   await verifyDemandPersistence();
+  await verifyPlanWritePersistence();
+  await verifyPlanReplayDenial();
+  console.log('PASS: guarded plan winners and receipts survived disposable process restart; replays still denied.');
   expectStatus(await authenticated(demandPath+'/response',studentToken,'PUT',{...baseAnswer,answers:{preference:'عصر'}}),409,'Closed survey remains closed after restart');
   const afterRestart = await requestJson('/api/sync/state', {
     headers: { Authorization: `Bearer ${token}` },
@@ -453,6 +542,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await stopServer();
+    await stopServer({requireClean:false});
     fs.rmSync(temporary, { recursive: true, force: true });
   });

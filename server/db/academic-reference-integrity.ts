@@ -14,7 +14,7 @@ export const SNAPSHOT_INVENTORY = {
   demandMultiCohortDrafts:'optional-array',demandResponses:'private-array',importBatches:'private-array',
   importRecords:'private-array',academicSettings:'object',supportTickets:'private-array',
   supportMessages:'private-array',bugReports:'private-array',auditLogs:'private-array',errorLogs:'private-array',
-  otpChallenges:'private-array',captchaChallenges:'private-array',smsSettings:'optional-object',smsHistory:'optional-array',
+  otpChallenges:'private-array',captchaChallenges:'private-array',smsSettings:'optional-object',smsHistory:'optional-array',refreshSessions:'optional-array',smsCampaigns:'optional-array',
 } as const satisfies Record<keyof DatabaseSchema,string>;
 
 type Row=Record<string,unknown>;
@@ -181,9 +181,10 @@ export function inspectMigrationSnapshot(input:unknown){
         // Receipt identity is compound; opaque legacy sync/SMS/draft rows
         // are inventoried but not assigned a fabricated identifier contract.
         if(['syncJobs','syncSnapshots','smsHistory','demandMultiCohortDrafts'].includes(name))continue;
-        const identity=name==='studentProfiles'?row.userId:name==='studentPlanReceipts'?
+        const identity=name==='refreshSessions'?row.digest:name==='studentProfiles'?row.userId:name==='studentPlanReceipts'?
           (id(row.userId)&&id(row.termId)&&id(row.operationId)?key([row.userId,row.termId,row.operationId]):null):row.id;
         if(!id(identity)){add(issues,'ROW_IDENTITY',[name,i]);continue;}
+        if(name==='refreshSessions'&&(!/^[a-f0-9]{64}$/.test(identity)||!id(row.userId)||typeof row.expiresAt!=='number'||!Number.isSafeInteger(row.expiresAt)||typeof row.sessionVersion!=='number'||!Number.isSafeInteger(row.sessionVersion)))add(issues,'REFRESH_SESSION_SHAPE',[i]);
         if(seen.has(identity))add(issues,'DUPLICATE_IDENTITY',[name,identity]);else seen.add(identity);
       }
     }else if(!isRecord(v))add(issues,'OBJECT_SHAPE',[name]);

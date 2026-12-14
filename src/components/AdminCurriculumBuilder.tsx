@@ -3,8 +3,10 @@ import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../utils/api';
 import { CurriculumVersionControls, activeVersionsFor } from './CurriculumVersionControls';
 import { NewCurriculumForm } from './NewCurriculumForm';
-import { extractSourceCourseIds } from '../utils/academic';
-import { ruleScopeCourseIds } from '../domain/curriculum-rule-scope';
+import {curriculumRuleText,createCurriculumRuleExpression} from '../domain/curriculum-review';
+import {CurriculumReviewPanel} from './CurriculumReviewPanel';
+import {CurriculumVersionDiff} from './CurriculumVersionDiff';
+import { ruleScopeCourseIds, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
 import { isCurriculumRecord } from '../domain/curriculum-receipt';
 import { sameCurriculumScope, type CurriculumScope } from '../domain/student-curriculum';
 import { Plus, Search, Layers, ChevronDown, ChevronRight, Edit2, Trash2, Check, X, ShieldAlert, BookOpen, GitFork } from 'lucide-react';
@@ -27,12 +29,12 @@ const validChartDetails=(details:ChartDetails|undefined,id:string):details is Ch
     rule?.curriculumId===id&&rule.relationshipType==='COREQUISITE'&&rule.expression),
 );
 
-type RuleForm = { sourceCourseId: string; relationshipType: 'PREREQUISITE' | 'COREQUISITE'; trackId: string };
+type RuleForm = { sourceCourseId: string; additionalCourseIds:string[]; operator:'AND'|'OR'; relationshipType: 'PREREQUISITE' | 'COREQUISITE'; trackId: string };
 type CloneIntent = {sourceId:string; scope:CurriculumScope; version:string; name:string};
 const matchesCloneDestination=(value:unknown,intent:CloneIntent):value is Curriculum=>
   isCurriculumRecord(value)&&value.id!==intent.sourceId&&value.status==='draft'&&
   sameCurriculumScope(value,intent.scope)&&value.version===intent.version&&value.name===intent.name;
-const emptyRule: RuleForm = { sourceCourseId: '', relationshipType: 'PREREQUISITE', trackId: '' };
+const emptyRule: RuleForm = { sourceCourseId: '', additionalCourseIds:[],operator:'AND',relationshipType: 'PREREQUISITE', trackId: '' };
 const emptyCourseAssignment = {courseId:'',trackId:'',suggestedSemester:1,classification:'MAJOR_REQUIRED'};
 
 export const AdminCurriculumBuilder: React.FC = () => {
@@ -117,13 +119,17 @@ export const AdminCurriculumBuilder: React.FC = () => {
     ? ruleScopeCourseIds(assignments,selectedCurriculumId||'',addRuleForm.trackId)
     : new Set<string>();
   const relevantRuleCourses=courses.filter(c=>c.active&&scopeCourses.has(c.id)&&c.id!==activeCourseId);
-  const canWriteRule=rulesEditable&&ruleScopeValid&&!ruleSaving&&relevantRuleCourses.some(c=>c.id===addRuleForm.sourceCourseId);
+  const sourceIds=[addRuleForm.sourceCourseId,...addRuleForm.additionalCourseIds];
+  const ruleExpression=activeCourseId?createCurriculumRuleExpression(sourceIds,addRuleForm.operator,scopeCourses,activeCourseId):null;
+  const ruleCandidate:AcademicRule|null=ruleExpression&&selectedCurriculumId&&activeCourseId?{id:'__local_rule_preview__',curriculumId:selectedCurriculumId,targetCourseId:activeCourseId,relationshipType:addRuleForm.relationshipType,trackId:addRuleForm.trackId||null,expression:ruleExpression}:null;
+  const rulePreviewErrors=ruleCandidate&&curriculumFull?scopedDependencyErrors(assignments,[...curriculumFull.prerequisites,...curriculumFull.corequisites,ruleCandidate],ruleCandidate.curriculumId,ruleCandidate.trackId):[];
+  const canWriteRule=rulesEditable&&ruleScopeValid&&!ruleSaving&&Boolean(ruleCandidate)&&sourceIds.every(id=>relevantRuleCourses.some(c=>c.id===id))&&!rulePreviewErrors.length;
   const scopeLabel=(trackId?:string|null)=>trackId
     ? 'فقط گرایش: '+(tracks.find(t=>t.id===trackId)?.name||'گرایش نامشخص')
     : 'مشترک برای همهٔ گرایش‌ها';
   const courseName=(id:string)=>courses.find(course=>course.id===id)?.name||id;
   const ruleKind=(rule:AcademicRule)=>rule.relationshipType==='PREREQUISITE'?'پیش‌نیاز':'هم‌نیاز';
-  const ruleSources=(rule:AcademicRule)=>extractSourceCourseIds(rule.expression).map(courseName).join('، ');
+  const ruleSources=(rule:AcademicRule)=>curriculumRuleText(rule.expression,courseName);
   const ruleRemoveLabel=(rule:AcademicRule)=>'حذف '+ruleKind(rule)+' '+ruleSources(rule)+'، '+scopeLabel(rule.trackId);
 
   function selectChart(id:string|null){
@@ -377,7 +383,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
 
   const handleAddRule = async () => {
     const id=selectedCurriculumId;
-    if(!id||!activeCourseId||!canWriteRule||ruleWritePending.current)return;
+    if(!id||!activeCourseId||!canWriteRule||!ruleExpression||ruleWritePending.current)return;
     ruleWritePending.current=true;
     setRuleSaving(true);
     setOperationError('');
@@ -389,12 +395,12 @@ export const AdminCurriculumBuilder: React.FC = () => {
           targetCourseId: activeCourseId,
           ...(addRuleForm.trackId ? { trackId: addRuleForm.trackId } : {}),
           relationshipType: addRuleForm.relationshipType,
-          expression: { type: 'COURSE', courseId: addRuleForm.sourceCourseId },
+          expression: ruleExpression,
         }),
       });
       if(selectedChartRef.current!==id)return;
       if (res.success) {
-        setAddRuleForm(prev=>({...prev,sourceCourseId:''}));
+        setAddRuleForm(prev=>({...prev,sourceCourseId:'',additionalCourseIds:[]}));
         await loadCurriculumDetails(id);
       } else {
         setOperationError(res.error || 'ثبت قانون انجام نشد.');
@@ -597,6 +603,8 @@ export const AdminCurriculumBuilder: React.FC = () => {
               updateStoredCharts(old=>old.map(row=>row.id===next.id?next:row.id===previousId?{...row,status:'archived'}:row));
               setCurriculumFull((old:any)=>old?.curriculum?.id===next.id?{...old,curriculum:next}:old);
             }}/>}
+          <CurriculumVersionDiff key={selectedChart.id+':'+selectedChart.version+':'+selectedChart.status} chart={selectedChart} charts={curricula} courses={courses} tracks={relevantTracks}/>
+          <CurriculumReviewPanel key={selectedChart.id} chart={selectedChart} assignments={assignments} courses={courses} rules={[...curriculumFull.prerequisites,...curriculumFull.corequisites]} tracks={relevantTracks}/>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-4">
               {!editable&&<p role="status" className="rounded-xl border border-slate-200 p-3 text-xs leading-6 dark:border-slate-700">{canManageChart
@@ -746,7 +754,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
                       <select disabled={ruleSaving||!scopeOptions.length}
                         className="block min-h-11 w-full rounded-lg border p-2 dark:bg-slate-900 dark:border-slate-700"
                         value={ruleScopeValid?addRuleForm.trackId:'unavailable'}
-                        onChange={e=>setAddRuleForm({...addRuleForm,trackId:e.target.value,sourceCourseId:''})}>
+                        onChange={e=>setAddRuleForm({...addRuleForm,trackId:e.target.value,sourceCourseId:'',additionalCourseIds:[]})}>
                         {!ruleScopeValid&&<option value="unavailable" disabled>دامنهٔ مجاز را انتخاب کنید</option>}
                         {scopeOptions.map(scope=><option key={scope.id} value={scope.id}>{scope.name}</option>)}
                       </select>
@@ -756,12 +764,20 @@ export const AdminCurriculumBuilder: React.FC = () => {
                     <select disabled={ruleSaving||!ruleScopeValid}
                       className="block min-h-11 w-full p-2 border rounded-lg text-xs dark:bg-slate-900 dark:border-slate-700"
                       value={addRuleForm.sourceCourseId}
-                      onChange={(e) => setAddRuleForm({...addRuleForm, sourceCourseId: e.target.value})}
+                      onChange={(e) => setAddRuleForm({...addRuleForm, sourceCourseId: e.target.value,additionalCourseIds:addRuleForm.additionalCourseIds.filter(id=>id!==e.target.value)})}
                     >
                       <option value="">درس دیگری از همین چارت را انتخاب کن</option>
                       {relevantRuleCourses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
                     </label>
+                    {addRuleForm.sourceCourseId&&<details className="rounded-lg border p-2 text-xs">
+                      <summary className="min-h-11 cursor-pointer font-bold">افزودن شرط ترکیبی (و / یا)</summary>
+                      <label className="block">منطق شرط<select className="darschin-field min-h-11" disabled={ruleSaving} value={addRuleForm.operator} onChange={e=>setAddRuleForm({...addRuleForm,operator:e.target.value as RuleForm['operator']})}><option value="AND">و — همه درس‌ها</option><option value="OR">یا — دست‌کم یک درس</option></select></label>
+                      <div className="max-h-48 overflow-auto">{relevantRuleCourses.filter(c=>c.id!==addRuleForm.sourceCourseId).map(c=><label key={c.id} className="flex items-center gap-2 min-h-11"><input type="checkbox" checked={addRuleForm.additionalCourseIds.includes(c.id)} disabled={ruleSaving||(!addRuleForm.additionalCourseIds.includes(c.id)&&addRuleForm.additionalCourseIds.length>=11)} onChange={e=>setAddRuleForm({...addRuleForm,additionalCourseIds:e.target.checked?[...addRuleForm.additionalCourseIds,c.id]:addRuleForm.additionalCourseIds.filter(id=>id!==c.id)})}/>{c.name}</label>)}</div>
+                      <p className="leading-6">این فرم یک گروه ساده می‌سازد؛ قوانین چندلایهٔ موجود فقط با ساختار واقعی نمایش داده می‌شوند.</p>
+                    </details>}
+                    {ruleExpression&&<p className="text-xs leading-7" data-rule-expression-preview>پیش‌نمایش: {curriculumRuleText(ruleExpression,courseName)}</p>}
+                    {rulePreviewErrors.length>0&&<p role="status" className="text-xs leading-6 text-amber-900 dark:text-amber-200">{rulePreviewErrors.join(' ')}</p>}
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="flex-1 space-y-1 text-xs"><span>نوع رابطه</span>
                       <select disabled={ruleSaving}

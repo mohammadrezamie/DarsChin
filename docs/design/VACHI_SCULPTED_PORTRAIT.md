@@ -1,0 +1,9 @@
+# VACHI sculpted expression and fur revision
+
+December 13, 2026. Continue actual procedural character development against the owner reference, not image generation.
+
+The signature portrait uses two additional closed reusable meshes: a curved facial expression arc and a fuller swept tail. The analytical inverse-transpose normal follows each deformation. Existing tail and cream-tip transforms, eye motion, rig, footwear and owner-approved identity are preserved. Ordinary companion poses retain the original shape set. The fur tile now combines warped clumps, undercoat and finer directional ridges in the same periodic 128px texture, with no additional texture lookups, dependencies, assets, controls, or network calls. The texture change also applies to ordinary companion fur. Eyelids use matte rather than eye-gloss material; the bag zipper pull uses plastic. No actual hair simulation, PBR, photographic fidelity, or public activation claimed.
+
+Regression tests cover finite bounded geometry, unit normals, unchanged longitudinal endpoints, portrait isolation, synchronized tail attachment, reduced-motion determinism, surface classification and texture periodicity. The exact parent 69e653f6 had quality, authentication and study gates green at inspection, browser and multi-user still running. This candidate requires its own CI and real screenshots; no merge or deployment. Rollback by reverting the commit.
+
+Graphify main index 6ced4ad9 matched current base; Vachi search empty, semantic query returned isolated browser matrix and preview setup, not branch geometry. Reviewed exact model, material, spatial, mesh and renderer sources plus existing reference tests. Same local skills and design constraints as [the previous detail milestone](VACHI_PORTRAIT_DETAIL.md); no fresh full upstream study or visual acceptance claimed.

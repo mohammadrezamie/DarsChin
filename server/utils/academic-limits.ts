@@ -1,5 +1,6 @@
 import type { AcademicLimitInfo, AcademicPolicySettings, AcademicTerm, Course, Curriculum, CurriculumCourse, StudentAcademicProfile, StudentPassedCourse } from '../../src/types';
 import { studentCurriculumCandidates } from '../../src/domain/student-curriculum';
+import {summarizeStudentChartProgress} from '../../src/domain/student-chart-progress';
 
 export type AcademicLimitsSource=Readonly<{
   academicSettings:AcademicPolicySettings;
@@ -64,6 +65,7 @@ export function calculateAcademicLimits(userId: string, source: AcademicLimitsSo
         (sp.grade === undefined || sp.grade >= 10)
     );
     const passedCourseIds = new Set(passed.map((p) => p.courseId));
+    const chartProgress=summarizeStudentChartProgress(profile,source.curricula,source.curriculumCourses,source.courses,new Set(passed.filter(p=>p.grade===undefined||(typeof p.grade==='number'&&Number.isFinite(p.grade)&&p.grade<=20)).map(p=>p.courseId)));
     const passedUnits = relevantCourses
       .filter(c => passedCourseIds.has(c.id))
       .reduce((sum, c) => sum + (c.units || 0), 0);
@@ -156,6 +158,7 @@ export function calculateAcademicLimits(userId: string, source: AcademicLimitsSo
     }
 
     return {
+      chartProgress,
       normalMinUnits: settings.normalMinUnits,
       normalMaxUnits: settings.normalMaxUnits,
       effectiveMinUnits,

@@ -4,6 +4,8 @@ import { downloadUserExcel } from '../utils/user-excel-download';
 import { User } from '../types';
 import { Shield, User as UserIcon, ShieldAlert, Search, Download } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { StaffProvisioning } from './StaffProvisioning';
+import { StaffAccessReview } from './StaffAccessReview';
 import { AdminDemandAccessManager } from './AdminDemandAccessManager';
 
 const getHighestRole = (roles?: string[]) => {
@@ -86,6 +88,7 @@ export const UserManagement: React.FC = () => {
   const filteredUsers = useMemo(() => {
     const text = search.trim().toLocaleLowerCase('fa').replace(/ي/g, 'ی').replace(/ك/g, 'ک');
     return users.filter(user => {
+      if(user.staffAccessRequest&&user.staffAccessRequest.status!=='approved')return false;
       const profile = (user as User & {profile?: {studentNumber?: string}}).profile;
       const fields = [user.name, user.mobile, profile?.studentNumber || ''].join(' ')
         .toLocaleLowerCase('fa').replace(/ي/g, 'ی').replace(/ك/g, 'ک');
@@ -110,7 +113,7 @@ export const UserManagement: React.FC = () => {
   };
 
   if (loading) return <div className="p-8 text-center">در حال بارگذاری...</div>;
-  if (error) return <div className="p-8 text-center text-red-500">{error}</div>;
+  if (error) return <div className="darschin-surface space-y-3 p-6 text-center"><p role="alert" className="text-red-700 dark:text-red-300">{error}</p><button type="button" className="dc-secondary-action min-h-11 rounded-xl px-4" onClick={()=>void fetchUsers()}>دریافت دوباره فهرست کاربران</button></div>;
 
   return (
     <div dir="rtl" className="darschin-surface min-w-0 p-4 sm:p-6">
@@ -118,6 +121,7 @@ export const UserManagement: React.FC = () => {
         <ShieldAlert className="w-5 h-5 text-red-500" /> {isRoot ? 'فهرست کاربران و مجوزها' : 'مدیریت مدیران مجاز'}
       </h3>
       
+      {isRoot&&!isDemo&&import.meta.env.VITE_STATIC_PREVIEW!=='true'&&<><StaffProvisioning users={users} onChanged={fetchUsers}/>{users.some(u=>u.staffAccessRequest?.status==='pending')&&<StaffAccessReview users={users} onChanged={fetchUsers}/>}</>}
       <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_170px_auto] sm:items-end">
         <label className="min-w-0 text-sm font-bold text-slate-700 dark:text-slate-200">
           جست‌وجوی کاربر
@@ -202,6 +206,8 @@ export const UserManagement: React.FC = () => {
                     <span className="text-xs text-slate-500">تغییر نقش فقط توسط مدیر ارشد</span>
                   ) : u.roles?.includes('super-admin') && u.id === currentUser?.id ? (
                     <span className="text-xs text-slate-400 italic">شما مالک (Root) هستید</span>
+                  ) : (u.staffAccessRequest||u.staffTitle) ? (
+                    <span className="text-xs">{u.deactivatedAt?'حساب غیرفعال':u.mustChangePassword?'در انتظار تعیین رمز شخصی':'حساب غیردانشجویی فعال'}</span>
                   ) : (
                     <select
                       className="darschin-field bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500 text-slate-900 dark:text-white"

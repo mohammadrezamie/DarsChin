@@ -1,0 +1,54 @@
+{
+  "authority": "owner-supplied-hero-reference",
+  "status": "supplemental design references; not measured geometry",
+  "assets": [
+    {
+      "path": "body-turnaround.png",
+      "sha256": "51114090630db421388d7ccc5727d2fc45d3a38fc1d40f291bce8b4f78501f3a",
+      "bytes": 2003814,
+      "width": 1122,
+      "height": 1402,
+      "use": "Body silhouette, wardrobe and angle guide; tail position varies."
+    },
+    {
+      "path": "orthographic-views.png",
+      "sha256": "fd4e740d7ed6eccacdf5d304e7c9e0325bca377a04dfd6f8221b823052c9ae75",
+      "bytes": 1579737,
+      "width": 1122,
+      "height": 1402,
+      "use": "Four principal views; not verified as actual orthographic projections."
+    },
+    {
+      "path": "head-turnaround.png",
+      "sha256": "c0443e6a35999793e4a204adc882c05ac9f049ba8a8ea314e766abcad2db5c15",
+      "bytes": 1976529,
+      "width": 1122,
+      "height": 1402,
+      "use": "Facial silhouette and fur direction; open-mouth pose is not neutral."
+    },
+    {
+      "path": "expressions.png",
+      "sha256": "2ee275253b7112578a8317343c34f522f47fa9503a025f82afa6b28e0ed1a5ba",
+      "bytes": 2295357,
+      "width": 1122,
+      "height": 1402,
+      "use": "Expression targets for shared rig; not blendshape measurements."
+    },
+    {
+      "path": "outfit-accessories.png",
+      "sha256": "6975000616a0196ff79a417d1dfe8902ac71c94cc99158fc09b0f25b7b37f889",
+      "bytes": 1826937,
+      "width": 1122,
+      "height": 1402,
+      "use": "Material and accessory construction; unseen details are proposals."
+    },
+    {
+      "path": "action-poses.png",
+      "sha256": "86ce5ff5c50eb0e32593af0afe95d6082393ccfcfab22346a5e91bb386422308",
+      "bytes": 1991483,
+      "width": 1122,
+      "height": 1402,
+      "use": "Gesture targets; maintain one character mesh and rig."
+    }
+  ]
+}

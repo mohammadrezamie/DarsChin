@@ -319,3 +319,27 @@ describe('Track reference integrity',()=>{
     expect(db.tracks.some(row=>row.id===track.id)).toBe(false);
   });
 });
+
+describe('Stored student plan and catalogue durability boundaries',()=>{
+ it('protects wishlist and both legacy and current priority references from hard deletion',async()=>{
+  for(const kind of ['wishlist','ordered','legacy','groups']){
+   const course=syntheticCourse('plan-reference-'+kind);db.courses.push(course);
+   db.data.studentPlans=[{id:'synthetic-plan',userId:'synthetic-user',termId:'synthetic-term',selectedOfferingIds:[],
+    coursePriorities:kind==='ordered'?[course.id]:kind==='legacy'?{[course.id]:1}:[],
+    offeringPriorities:kind==='groups'?{[course.id]:['synthetic-group']}:{},
+    wishlistCourseIds:kind==='wishlist'?[course.id]:[],updatedAt:new Date().toISOString()}];
+   const before=structuredClone(db.courses);
+   const save=vi.spyOn(db,'save');
+   expect((await remove('/courses/'+course.id)).status).toBe(409);
+   expect(db.courses).toEqual(before);expect(save).not.toHaveBeenCalled();save.mockRestore();
+   db.data.studentPlans=[];
+   expect((await remove('/courses/'+course.id)).status).toBe(200);
+  }
+ });
+ it('retains the visible catalogue mutation after replacement but refuses success',async()=>{
+  const course=syntheticCourse('late-catalogue-save');db.courses.push(course);
+  vi.spyOn(db,'save').mockImplementationOnce(onReplaced=>{onReplaced?.();throw Error(sensitive);});
+  const response=await put('/courses/'+course.id,{description:'Visible synthetic edit'});
+  notLeaked(response);expect(db.courses.find(row=>row.id===course.id)?.description).toBe('Visible synthetic edit');
+ });
+});

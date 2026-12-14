@@ -1,7 +1,86 @@
-# DarsChin documentation index
+# VAHEDCHI documentation index
+
+The repository remains `mohammadrezamie/DarsChin` during the approved brand transition.
+
+**Current contributor path:** [Current owner decisions](OWNER_DECISIONS.md) · [Mandatory study protocol](design/AGENT_STUDY_PROTOCOL.md) · [Skill toolkit and provenance](design/AGENT_SKILLS_TOOLKIT.md) · [Web product design handbook](design/WEB_PRODUCT_DESIGN_HANDBOOK.md) · [Pinned learning sources](design/LEARNING_SOURCES.md) · [Approved identity](design/APPROVED_IDENTITY.md) · [Design autonomy charter](DESIGN_AUTONOMY_20261212.md) · [Topic catalog](maintenance/DOCUMENT_CATALOG.md) · [Repository map](maintenance/REPOSITORY_MAP.md) · [Active work](maintenance/WORK_REGISTER.md) · [Root-file audit](maintenance/ROOT_FILE_AUDIT.md).
+
+## Next-term department planning
+
+[Integrated synthetic offering planning and review](maintenance/DEPARTMENT_PLANNING_INTEGRATION.md) — current scope and production boundaries. [Resource planning foundation](DEPARTMENT_OFFERING_PLANNING_FOUNDATION.md), [resource access proposal](DEPARTMENT_RESOURCE_AND_ACCESS_FOUNDATION.md), [bounded proposals](DEPARTMENT_OFFERING_SUGGESTION_MILESTONE.md), [multi-session proposal history](DEPARTMENT_MULTI_SESSION_AND_INTEGRATION.md), [draft review foundation](DEPARTMENT_DRAFT_WORKFLOW_MILESTONE.md) — historical prototype milestones.
+
+## New intake allocation
+
+[Integrated synthetic cohort allocation and handoff](maintenance/COHORT_ALLOCATION_INTEGRATION.md) · [historical prototype](COHORT_CAPACITY_ALLOCATION_MILESTONE.md).
+
+## Teacher selection and evaluation foundation
+
+[Integrated teacher comparison and verified-evaluation boundary](maintenance/TEACHER_WORKFLOW_INTEGRATION.md) · [historical choice milestone](TEACHER_CHOICE_REVIEW_MILESTONE.md) · [historical verified evaluation proposal](VERIFIED_TEACHER_EVALUATION.md).
+
+## Product redesign and historical research
+
+The [current owner decisions](OWNER_DECISIONS.md), [approved identity](design/APPROVED_IDENTITY.md), and [product reset](VAHEDCHI_PRODUCT_RESET.md) supersede earlier experimental palettes, names, renders, camera tools, and deployment statements. The links below preserve research and milestone provenance; they do not imply approval, current preview availability, or live features.
+
+**Current binding redesign:** [product reset, research and full-site migration](VAHEDCHI_PRODUCT_RESET.md). Previous VAHEDCHI design documents are historical experiments, not acceptance.
+
+**Phase-one visual review:** [real screenshot findings and mobile opening finish](VAHEDCHI_PHASE_ONE_VISUAL_REVIEW.md).
+
+**Phase-one preview handoff:** [main-only manual Pages integration](VAHEDCHI_MAIN_PREVIEW_HANDOFF.md).
+
+**Landing reading orientation:** [chapter navigation and local progress](VAHEDCHI_LANDING_ORIENTATION.md).
+
+**Student navigation continuity:** [current section, focus and native motion](VAHEDCHI_STUDENT_NAVIGATION_FINISH.md).
+
+**Phase-one rebrand:** [technology inventory, quality profiles and exit criteria](VAHEDCHI_PHASE_ONE_TECHNOLOGY.md).
+
+**Interactive student week:** [day inspector and VACHI feedback](VAHEDCHI_INTERACTIVE_WEEK.md).
+
+**Professional navigation:** [fast Persian search and recent destinations](VAHEDCHI_PROFESSIONAL_NAVIGATION.md).
+
+**Audience-specific design:** [student engagement and professional operations](VAHEDCHI_AUDIENCE_DESIGN.md).
+
+**VACHI interactive camera studio:** [three real camera framings](VACHI_CAMERA_STUDIO.md).
+
+**Portrait studio and camera finish:** [VAHEDCHI shared studio lighting](VAHEDCHI_PORTRAIT_STUDIO.md).
+
+**Reference character finish and live timetable:** [VAHEDCHI portrait and synchronization](VAHEDCHI_REFERENCE_FINISH.md).
+
+**Owner-reference implementation:** [live hero and VACHI reference composition](VAHEDCHI_OWNER_REFERENCE.md).
+
+**VACHI original material finish:** [procedural fur, cloth and rubber](VACHI_MATERIAL_FINISH.md).
+
+**VACHI grounded lower-body rig:** [leg articulation and contact patches](VACHI_GROUNDED_RIG.md).
+
+**VACHI character sculpture and arm rig:** [face and motion milestone](VACHI_CHARACTER_RIG.md).
+
+**VACHI choreographed performance:** [activity transitions and gaze](VACHI_CHOREOGRAPHED_PERFORMANCE.md).
+
+**VACHI smooth rendering:** [depth buffer and lighting milestone](VACHI_SMOOTH_RENDERING.md).
+
+**Signature visual finish:** [VAHEDCHI visual quality milestone](VAHEDCHI_SIGNATURE_FINISH.md) — current rebrand-first focus.
+
+**Initial-release infrastructure readiness:** [release evidence inventory and assessment](VAHEDCHI_RELEASE_READINESS.md).
+
+**Role-aware workspace cockpit:** [VAHEDCHI student and admin preview](VAHEDCHI_WORKSPACE_COCKPIT.md).
+
+**Constrained semester studio and expressive VACHI:** [milestone](VAHEDCHI_CONSTRAINED_STUDIO.md).
+
+**VACHI grounded stage visual QA:** [visual qualification and corrections](VACHI_STAGE_VISUAL_QA.md).
+
+**Interactive campus studio:** [VAHEDCHI campus studio](VAHEDCHI_CAMPUS_STUDIO.md) — real synthetic comparisons, explicit handoff and mascot reactions.
+
+**VACHI sculpted geometry:** [mesh and interaction milestone](VACHI_SCULPTED_GEOMETRY.md).
+
+**Latest brand preview delivery:** [VAHEDCHI landing preview](VAHEDCHI_LANDING_DELIVERY.md) — isolated Vercel branch build and interactive sample planner.
+
+**Shared preview rebrand and release map:** [VAHEDCHI shared surfaces](VAHEDCHI_SHARED_REBRAND.md) — coordinated presentation migration, old production identity retained until cutover.
+
+**Proposed licensing and repository transition:** [VAHEDCHI license migration](VAHEDCHI_LICENSE_MIGRATION.md) — AGPL-3.0-only candidate, existing MIT remains effective pending review.
+
+**Approved creative identity:** [VAHEDCHI brand identity](VAHEDCHI_BRAND_IDENTITY.md) — owner-approved product name, logo concept and Pasho 3D mascot direction. Integrated landing preview is gated by VITE_STATIC_PREVIEW and VITE_VAHEDCHI_LANDING_PREVIEW. Production activation and external clearance remain pending.
+
+**Brand exploration (historical rejected name):** [TERMPA companion lab v2](prototypes/termpa-companion-lab.html) — [#505](https://github.com/mohammadrezamie/DarsChin/issues/505). Optional synthetic build preview requires both `VITE_STATIC_PREVIEW=true` and `VITE_PASHO_COMPANION_PREVIEW=true` (legacy alias supported); default and production remain unchanged. Historical prototypes only; superseded by the approved VAHEDCHI direction. The opt-in companion now uses a procedural 3D WebGL mesh with an SVG fallback. Explicit synthetic student journey stage events drive pointing and review poses; the active stage alone is transmitted through local React context.
 
 **Current GitHub authoring policy:** [Write new GitHub material in English](GITHUB_PUBLICATION_LANGUAGE.md). The application remains Persian-first. This index preserves the document paths and historical references.
-
 **Persistence architecture:** [PostgreSQL integration milestone](POSTGRES_PERSISTENCE_MILESTONE.md) — #431 (isolated candidate, not production). [Academic integrity and private migration preflight](ACADEMIC_MIGRATION_PREFLIGHT.md). [Whole-snapshot PostgreSQL transfer rehearsal](SNAPSHOT_TRANSFER_REHEARSAL.md). [Domain-specific PostgreSQL projection](DOMAIN_RELATIONAL_PROJECTION.md). [Shared academic read model](ACADEMIC_READ_MODEL.md). [Shared demand reporting and SQL parity](DEMAND_READ_MODEL.md). [Transactional demand responses](DEMAND_RESPONSE_TRANSACTIONS.md). [Atomic demand management and access audit](DEMAND_MANAGEMENT_ATOMICITY.md).
 
 **Owner decision:** The source is open under the MIT license. Operators' data and server access remain separate and private. See the [independent installation and update guide](SELF_HOSTING_OPEN_SOURCE_FA.md).
@@ -103,3 +182,5 @@ No changes to academic eligibility rules without the owner's explicit confirmati
 - [Conditional forms and complete course and minimum-value editing in demand drafts](SMART_DEMAND_DRAFT_EDITOR_20261115_FA.md).
 - [Department-wide next-term teaching allocation and timetable planner](DEPARTMENT_OFFERING_PLANNER.md) — owner directive OWN-DEPARTMENT-OFFERINGS-20261209, issue #418; requested, not implemented.
 - [Product-wide UX and design-system roadmap](PRODUCT_UX_DESIGN_SYSTEM_ROADMAP.md) — OWN-PRODUCT-UX-20261209, #423; requested, parallel v1 track.
+
+- [Ambiguous legacy group recovery and safe manual registration queue](REGISTRATION_PRIMARY_SAFETY.md) — implementation and student-facing behavior; see [selective integration evidence](maintenance/PRIMARY_SAFETY_INTEGRATION.md).

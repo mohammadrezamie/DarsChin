@@ -1,5 +1,6 @@
 # Replace darschyn.example with the real domain before enabling this file.
-# Keep the Node service bound to its current internal port; do not expose it publicly.
+# Example for the canonical direct-systemd production target (3001); verify the actual approved upstream before use.
+# For a separate staging virtual host use its own domain and port 3002. Never change neighboring hosts.
 server {
     listen 80;
     listen [::]:80;
@@ -16,7 +17,7 @@ server {
     client_max_body_size 2m;
 
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://127.0.0.1:3001;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -28,7 +29,7 @@ server {
     }
 
     location = /api/health {
-        proxy_pass http://127.0.0.1:3000/api/health;
+        proxy_pass http://127.0.0.1:3001/api/health;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         access_log off;

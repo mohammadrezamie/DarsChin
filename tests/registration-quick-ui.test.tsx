@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildRegistrationQueue } from '../src/domain/registration-queue';
+import { registrationReadiness } from '../src/domain/registration-readiness';
 import type { AcademicRule } from '../src/types';
 import { RegistrationLaunchpad } from '../src/components/RegistrationLaunchpad';
 import type { CourseEligibilityResult, StudentAcademicProfile } from '../src/types';
@@ -115,18 +116,22 @@ describe('compact manual Me’yar registration queue', () => {
     expect(queue.steps[0].copyCode).toBe('410100');
     expect(queue.steps[0].ready).toBe(false);
     const source = readFileSync(resolve(process.cwd(), 'src/components/RegistrationLaunchpad.tsx'), 'utf8');
-    expect(source).toContain('s.ready&&!completedCourses.has(s.courseId)');
-    expect(source).toContain('disabled={!rulesReady||!step.ready||!step.copyCode||locked||planBusy}');
+    expect(registrationReadiness(queue.steps,['test-course'],new Set(),true)).toMatchObject({actionable:0,needsReview:1,next:undefined});
+    expect(source).toContain('const next=readiness.next;');
+    expect(source).toContain('disabled={!copyReady||!step.ready||!step.copyCode||locked||step.ambiguousPrimary}');
   });
 
   it('keeps quick-copy fail-closed until chart and passed-course rules resolve', () => {
     const component=readFileSync(resolve(process.cwd(),'src/components/RegistrationLaunchpad.tsx'),'utf8');
     expect(component).toContain('const rulesReady=Boolean(curriculumId)&&Boolean(profile?.userId)&&');
     expect(component).toContain('verifiedContextKey===academicContextKey&&!loading&&!error');
-    expect(component).toContain('const next=rulesReady&&progressReady?queue.steps.find');
-    expect(component).toContain('disabled={sortMode||!rulesReady||!next?.copyCode||planBusy}');
-    expect(component).toContain('disabled={!rulesReady||!step.ready||!step.copyCode||locked||planBusy}');
-    expect(component).toContain('disabled={sortMode||!rulesReady||!step.ready||locked||planBusy}');
+    expect(component).toContain('const copyReady=rulesReady&&progressReady&&!analysisRefreshing&&!planBusy&&!sortMode;');
+    expect(component).toContain('registrationReadiness(queue.steps,chosenCourseIds,completedCourses,copyReady)');
+    expect(component).toContain('if(!value||!copyReady)');
+    expect(component).toContain('[academicContextKey,queue,copyReady,activeDoneTokens,next?.offeringId]');
+    expect(component).toContain('disabled={!copyReady||!next?.copyCode}');
+    expect(component).toContain('disabled={!copyReady||!step.ready||!step.copyCode||locked||step.ambiguousPrimary}');
+    expect(component).toContain('disabled={!copyReady||!step.ready||locked||step.ambiguousPrimary}');
     expect(component).toContain('aria-label={`کپی شماره گروه ${step.courseName}`}');
     expect(component).toContain('کپی سریع تا دریافت اطلاعات غیرفعال است');
     expect(component).toContain('کپی سریع پس از بررسی فعال می‌شود');
@@ -141,9 +146,12 @@ describe('compact manual Me’yar registration queue', () => {
     expect(component).toContain('},[academicContextKey]);');
     expect(component).toContain('const activeDoneTokens=progressReady?doneTokens:[];');
     expect(component).toContain('const completedCourses=completedRegistrationCourseIds(queue.steps,activeDoneTokens);');
-    expect(component).toContain('const done=activeDoneTokens.includes(registrationProgressToken(step));');
+    expect(component).toContain('ambiguousCount:queue.steps.filter(step=>step.ambiguousPrimary).length');
+    expect(component).toContain('onResolvePrimary(step.courseId,event.detail===0)');
+    expect(component).toContain('data-ambiguous-primary');
+    expect(component).toContain('const done=!step.ambiguousPrimary&&activeDoneTokens.includes(registrationProgressToken(step));');
     expect(component).toContain('const locked=step.dependencyCourseIds.some(id=>!completedCourses.has(id));');
-    expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy}');
+    expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy||analysisRefreshing||step.ambiguousPrimary}');
     expect(component).toContain('!Array.isArray(history.data.passedCourses)');
     expect(component).toContain('parseStoredRegistrationTokens(window.sessionStorage.getItem(progressKey))');
     expect(component).toContain('if(!rulesReady||!progressReady||planBusy)return;');
@@ -178,4 +186,21 @@ describe('compact manual Me’yar registration queue', () => {
     expect(html).toContain('کد از کاتالوگ/تطبیق درس آمده');
     expect(html).toMatch(/<\/div><details class="w-full border-t/);
   });
+});
+
+it('does not advertise a complete queue when selected courses lack groups',()=>{
+ const html=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[offering]} selectedOfferingIds={['test-off-1']} chosenCourseIds={['test-course','missing-course']}
+ coursePriorities={['test-course','missing-course']} profile={profile} curriculumId="chart-example" onEditPriorities={()=>{}} onReorderCourses={()=>{}} analysisRefreshing/>);
+ expect(html).toContain('بعضی درس‌های منتخب هنوز در صف گروه ندارند');
+ expect(html).toContain('پوشش صف ثبت');
+ expect(html).toMatch(/aria-label="کپی کد درس بعدی"[^>]*disabled=""/);
+ expect(html).toMatch(/disabled=""[^>]*aria-label="کپی کد مدارهای الکتریکی"/);
+ expect(html).toMatch(/disabled=""[^>]*aria-label="علامت ثبت مدارهای الکتریکی گروه 02"/);
+});
+
+it('offers a read-only status filter and quarantines conflicting report rows',()=>{
+ const html=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[offering]} selectedOfferingIds={[offering.offeringId]} coursePriorities={['test-course']} profile={profile} curriculumId="chart-example" onEditPriorities={()=>{}} onReorderCourses={()=>{}}/>);
+ expect(html).toContain('فیلتر وضعیت صف ثبت');expect(html).toContain('data-registration-state="checking"');
+ const duplicate=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[offering,{...offering,courseId:'other'}]} selectedOfferingIds={[offering.offeringId]} coursePriorities={['test-course']} profile={profile} curriculumId="chart-example" onEditPriorities={()=>{}} onReorderCourses={()=>{}}/>);
+ expect(duplicate).toContain('شناسهٔ گروه تکراری');expect(duplicate).not.toContain('کپی کد مدارهای الکتریکی');
 });

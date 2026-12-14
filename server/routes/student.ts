@@ -6,7 +6,7 @@ import { Router, type Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/database';
 import { JsonStudentPlanRepository, planRequestHash, validPlanOperationId, type StudentPlanOperation, type StudentPlanScope } from '../db/student-plan-repository';
-import { authenticate, AuthenticatedRequest } from '../middleware/auth';
+import { authenticate, requireStudent, AuthenticatedRequest } from '../middleware/auth';
 import { StudentAcademicProfile, StudentPassedCourse } from '../../src/types';
 import { evaluateStudentEligibility } from '../../src/domain/eligibility-engine';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../../src/domain/student-curriculum';
@@ -14,6 +14,7 @@ import { detectPlanConflicts } from '../../src/domain/plan-conflicts';
 import { validate } from '../middleware/validate';
 import { resolveActiveStudentTerm } from '../utils/student-term';
 import { buildWishlistCatalog, sortedWishlistCatalog } from '../utils/student-wishlist';
+import { validStudentOfferingPriorities } from '../utils/student-offering-priorities';
 import { updateProfileSchema, addPassedCourseSchema, batchPassedCoursesSchema, updatePlanSchema, planSelectSchema, updateWishlistSchema, updateJourneySchema } from '../schemas/student';
 
 export const studentRouter = Router();
@@ -61,7 +62,7 @@ function checkPlanVersion(req: AuthenticatedRequest, res: Response, scope: Stude
 }
 
 // Get student academic profile
-studentRouter.get('/profile', authenticate, (req: AuthenticatedRequest, res) => {
+studentRouter.get('/profile', authenticate, requireStudent, (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const profile = db.studentProfiles.find(p => p.userId === userId);
   if (!profile) {
@@ -87,7 +88,7 @@ studentRouter.get('/profile', authenticate, (req: AuthenticatedRequest, res) => 
 });
 
 // Update student academic profile
-studentRouter.put('/profile', authenticate, validate(updateProfileSchema), (req: AuthenticatedRequest, res) => {
+studentRouter.put('/profile', authenticate, requireStudent, validate(updateProfileSchema), (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const {
     universityId,
@@ -206,7 +207,7 @@ studentRouter.put('/profile', authenticate, validate(updateProfileSchema), (req:
 });
 
 // --- Passed Courses ---
-studentRouter.get('/passed-courses', authenticate, (req: AuthenticatedRequest, res) => {
+studentRouter.get('/passed-courses', authenticate, requireStudent, (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const userPassed = db.studentPassedCourses.filter((spc) => spc.userId === userId);
 
@@ -239,7 +240,7 @@ studentRouter.get('/passed-courses', authenticate, (req: AuthenticatedRequest, r
   });
 });
 
-studentRouter.post('/passed-courses', authenticate, validate(addPassedCourseSchema), (req: AuthenticatedRequest, res) => {
+studentRouter.post('/passed-courses', authenticate, requireStudent, validate(addPassedCourseSchema), (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const { courseId, grade, termId, status } = req.body;
 
@@ -283,7 +284,7 @@ studentRouter.post('/passed-courses', authenticate, validate(addPassedCourseSche
 });
 
 // Batch update passed courses
-studentRouter.post('/passed-courses/batch', authenticate, validate(batchPassedCoursesSchema), (req: AuthenticatedRequest, res) => {
+studentRouter.post('/passed-courses/batch', authenticate, requireStudent, validate(batchPassedCoursesSchema), (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const { courseIds, replaceAll } = req.body;
 
@@ -346,7 +347,7 @@ studentRouter.post('/passed-courses/batch', authenticate, validate(batchPassedCo
   res.json({ success: true, addedCount, totalPassed: existingCourseIds.size });
 });
 
-studentRouter.delete('/passed-courses/:id', authenticate, (req: AuthenticatedRequest, res) => {
+studentRouter.delete('/passed-courses/:id', authenticate, requireStudent, (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const idx = db.studentPassedCourses.findIndex(
     (spc) => spc.id === req.params.id && spc.userId === userId
@@ -385,7 +386,7 @@ function wishlistCatalogFor(scope: NonNullable<ReturnType<typeof curriculumForSt
   return buildWishlistCatalog(scope.profile,scope.chart,db);
 }
 
-studentRouter.get('/wishlist/catalog', authenticate, (req: AuthenticatedRequest, res) => {
+studentRouter.get('/wishlist/catalog', authenticate, requireStudent, (req: AuthenticatedRequest, res) => {
   const scope = curriculumForStudent(req.user!.id);
   if (!scope) return res.status(409).json({ success: false, error: 'برای مشاهدهٔ سبد، ابتدا پرونده و چارت تحصیلی معتبر خود را تکمیل کنید.' });
   const catalog = sortedWishlistCatalog(wishlistCatalogFor(scope));
@@ -393,7 +394,7 @@ studentRouter.get('/wishlist/catalog', authenticate, (req: AuthenticatedRequest,
   res.json({ success: true, data: catalog });
 });
 
-studentRouter.put('/wishlist', authenticate, validate(updateWishlistSchema), (req: AuthenticatedRequest, res) => {
+studentRouter.put('/wishlist', authenticate, requireStudent, validate(updateWishlistSchema), (req: AuthenticatedRequest, res) => {
   const scope = curriculumForStudent(req.user!.id);
   if (!scope) return res.status(409).json({ success: false, error: 'چارت آموزشی معتبر برای حساب پیدا نشد.' });
   const courseIds: string[] = req.body.courseIds;
@@ -415,7 +416,7 @@ studentRouter.put('/wishlist', authenticate, validate(updateWishlistSchema), (re
   return res.json({ success: true, data: { wishlistCourseIds: [...courseIds] }, planVersion: studentPlans.version(planScope) });
 });
 
-studentRouter.put('/journey', authenticate, validate(updateJourneySchema), (req: AuthenticatedRequest, res) => {
+studentRouter.put('/journey', authenticate, requireStudent, validate(updateJourneySchema), (req: AuthenticatedRequest, res) => {
   const termId = currentStudentTerm(req.user!.id);
   if (!termId) return res.status(409).json({ success: false, error: 'نیمسال پروندهٔ تحصیلی معتبر نیست.' });
   const planScope = { userId: req.user!.id, termId };
@@ -433,7 +434,7 @@ studentRouter.put('/journey', authenticate, validate(updateJourneySchema), (req:
 // --- Student Course Planning & Authoritative Selection ---
 
 // Get current saved plan
-studentRouter.get('/plan', authenticate, (req: AuthenticatedRequest, res) => {
+studentRouter.get('/plan', authenticate, requireStudent, (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const profile = db.studentProfiles.find((p) => p.userId === userId);
   const currentTermId = currentStudentTerm(userId);
@@ -448,7 +449,7 @@ studentRouter.get('/plan', authenticate, (req: AuthenticatedRequest, res) => {
 });
 
 // Observe a prior operation only in the authenticated account's active term.
-studentRouter.get('/plan/receipts/:operationId', authenticate, (req: AuthenticatedRequest, res) => {
+studentRouter.get('/plan/receipts/:operationId', authenticate, requireStudent, (req: AuthenticatedRequest, res) => {
   res.setHeader('Cache-Control', 'private, no-store');
   const userId = req.user!.id;
   const termId = currentStudentTerm(userId);
@@ -462,7 +463,7 @@ studentRouter.get('/plan/receipts/:operationId', authenticate, (req: Authenticat
 });
 
 // Update whole plan (e.g. sync priorities or offerings)
-studentRouter.put('/plan', authenticate, validate(updatePlanSchema), (req: AuthenticatedRequest, res) => {
+studentRouter.put('/plan', authenticate, requireStudent, validate(updatePlanSchema), (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const { selectedOfferingIds, coursePriorities, offeringPriorities } = req.body;
   const profile = db.studentProfiles.find(p => p.userId === userId);
@@ -491,17 +492,16 @@ studentRouter.put('/plan', authenticate, validate(updatePlanSchema), (req: Authe
     }
   }
   if (offeringPriorities !== undefined) {
-    for (const [courseId, ids] of Object.entries(offeringPriorities) as [string, string[]][]) {
-      if (!chartCourseIds.has(courseId) || ids.some(offeringId => {
-        const offering = db.courseOfferings.find(row => row.id === offeringId);
-        return !offering || !offering.active || offering.courseId !== courseId ||
-          offering.termId !== termId || offering.campusId !== profile.campusId;
-      })) {
-        return res.status(400).json({
-          success: false,
-          error: 'اولویت گروه‌های جایگزین باید فقط به همان درس، واحد دانشگاهی و نیمسال معتبر تعلق داشته باشد.',
-        });
-      }
+    const current=studentPlans.read({userId,termId});
+    if(!validStudentOfferingPriorities({
+      next:offeringPriorities,previous:current.offeringPriorities||{},chartCourseIds,
+      offerings:db.courseOfferings,campusId:profile.campusId,termId,
+      guarded:req.get('X-Student-Plan-Version')!==undefined,
+    })){
+      return res.status(400).json({
+        success:false,
+        error:'اولویت گروه جدید باید متعلق به همین درس، واحد و نیمسال و فعال باشد؛ گروه‌های قدیمی را از برنامه بررسی کنید.',
+      });
     }
   }
 
@@ -579,7 +579,7 @@ studentRouter.put('/plan', authenticate, validate(updatePlanSchema), (req: Authe
   return res.json({ success: true, data: saved.plan, planVersion: studentPlans.version(planScope) });
 });
 // Authoritative Add/Remove offering validation endpoint
-studentRouter.post('/plan/select', authenticate, validate(planSelectSchema), (req: AuthenticatedRequest, res) => {
+studentRouter.post('/plan/select', authenticate, requireStudent, validate(planSelectSchema), (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const { offeringId, action } = req.body; // action: 'add' | 'remove'
 

@@ -4,6 +4,14 @@
 
 export type UserRole = 'student' | 'admin' | 'super-admin';
 
+export type StaffRequestKind = 'department-head' | 'faculty' | 'education' | 'representative' | 'other';
+export interface StaffAccessRequest {
+  kind: StaffRequestKind;
+  status: 'pending' | 'approved' | 'rejected';
+  requestedAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
 export interface User {
   id: string;
   mobile: string;
@@ -15,6 +23,12 @@ export interface User {
   password?: string;
   recoveryKey?: string;
   roles: UserRole[];
+  staffAccessRequest?: StaffAccessRequest;
+  mustChangePassword?: boolean;
+  staffTitle?: StaffRequestKind;
+  /** Server-side invitation generation marker and durable send reservation. */
+  staffCredentialIssuedAt?: string;
+  staffInviteReservedAt?: string;
   permissions?: string[];
   /** Department-level access: the admin.panel.access permission alone grants no survey PII access. */
   demandScopes?: DemandManagerScope[];
@@ -29,6 +43,8 @@ export interface OtpChallenge {
   mobile: string;
   purpose: 'login' | 'registration' | 'password_recovery' | 'admin_auth';
   hashedOtp: string;
+  /** Optional for existing short-lived records; new issuance is explicit. */
+  deliveryState?: 'pending' | 'accepted' | 'decoy';
   createdAt: number;
   expiresAt: number;
   attempts: number;
@@ -236,7 +252,20 @@ export interface AcademicPolicySettings {
   finalSemesterRuleEnabled: boolean; // default: true
 }
 
+/** Informational chart coverage, not a degree audit or enrollment permission. */
+export interface StudentChartProgress {
+  curriculumId:string;
+  curriculumName:string;
+  curriculumVersion:string;
+  scope:'common-only'|'selected-track'|'common';
+  rows:{classification:CourseClassification;courseCount:number;passedCount:number;units:number;passedUnits:number}[];
+  courseCount:number;
+  passedCount:number;
+  units:number;
+  passedUnits:number;
+}
 export interface AcademicLimitInfo {
+  chartProgress?:StudentChartProgress|null;
   normalMinUnits: number;
   normalMaxUnits: number;
   effectiveMinUnits: number;

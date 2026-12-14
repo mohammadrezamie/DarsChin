@@ -1,13 +1,16 @@
-import React, { useEffect, useId, useMemo, useRef } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CompactMobileTimetable } from './CompactMobileTimetable';
 import { publishedClassSlot, TimetableClockRange } from './TimetableClockRange';
 import { CLASS_BLOCK_LABEL_HEIGHT, timetableBlock } from './timetable-block';
-import { Clock3, AlertTriangle } from 'lucide-react';
+import { Clock3, AlertTriangle,CalendarDays,List } from 'lucide-react';
+import {vahedchiProduct} from '../brand/vahedchi-preview';
+import {WEEK_DISPLAY_START,WEEK_DISPLAY_END,weekCourseTone} from '../brand/weekly-overview-model';
+import {VahedchiWeekOverview} from './VahedchiWeekOverview';
 import { CLASS_WEEKDAYS, clockMinutes, normalizedClassDay } from '../domain/plan-conflicts';
 
 /** Time is continuous, not partitioned into guessed two-hour class periods. */
-export const CLASS_START_MINUTE = 7 * 60;
-export const CLASS_END_MINUTE = 20 * 60;
+export const CLASS_START_MINUTE = WEEK_DISPLAY_START;
+export const CLASS_END_MINUTE = WEEK_DISPLAY_END;
 export const HOUR_HEIGHT = 56;
 export const CLASS_DAYS = CLASS_WEEKDAYS;
 const MIN_INLINE_REMOVE_HEIGHT = 86;
@@ -97,6 +100,8 @@ export const FluidWeekTimetable: React.FC<{
   removeDisabled?: boolean;
 }> = ({ entries, onRemove, removeDisabled = false }) => {
   const offGridId = useId();
+  const [desktopView,setDesktopView]=useState<'week'|'day'>('week');
+  const showDay=vahedchiProduct&&desktopView==='day';
   const timetable = useRef<HTMLDivElement>(null);
   const mobileGrid = useRef<HTMLDivElement>(null);
   const desktopGrid = useRef<HTMLDivElement>(null);
@@ -131,18 +136,19 @@ export const FluidWeekTimetable: React.FC<{
   }));
   const canvasHeight = (CLASS_END_MINUTE - CLASS_START_MINUTE) / 60 * HOUR_HEIGHT;
   return (
-    <div ref={timetable} dir="rtl" className="space-y-4" onBlurCapture={cancelFocusRestore}>
+    <div ref={timetable} dir="rtl" className={"space-y-4"+(vahedchiProduct?" vh-week-workspace":"")} data-week-view={vahedchiProduct?desktopView:undefined} onBlurCapture={cancelFocusRestore}>
+      {vahedchiProduct&&<><VahedchiWeekOverview entries={entries}/><div className="vh-week-view-switch hidden md:flex print:hidden" role="group" aria-label="شیوه نمایش برنامه هفتگی"><button type="button" aria-pressed={!showDay} onClick={()=>setDesktopView('week')}><CalendarDays size={18} aria-hidden="true"/> نمای هفتگی</button><button type="button" aria-pressed={showDay} onClick={()=>setDesktopView('day')}><List size={18} aria-hidden="true"/> نمای روزانه</button></div></>}
       <div className="print:hidden flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-xs leading-6 text-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
         <Clock3 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
         بازهٔ نمایش: ۰۷:۰۰ تا ۲۰:۰۰. جای هر کلاس دقیقاً بر اساس ساعت شروع و پایان واقعی تعیین می‌شود؛ کلاس‌های بی‌زمان یا خارج از این محدوده پایین جدول می‌آیند.
       </div>
       {/* A compact, keyboard-accessible agenda is the default on mobile. */}
-      <div ref={mobileGrid} className="md:hidden print:hidden">
-        <CompactMobileTimetable days={agendaDays} canvasHeight={canvasHeight} hourHeight={HOUR_HEIGHT} onRemove={onRemove ? removeOffering : undefined} removeDisabled={removeDisabled} />
+      <div ref={mobileGrid} className={showDay?"vh-week-agenda print:hidden":"vh-week-agenda md:hidden print:hidden"}>
+        <CompactMobileTimetable desktop={showDay} days={agendaDays} canvasHeight={canvasHeight} hourHeight={HOUR_HEIGHT} onRemove={onRemove ? removeOffering : undefined} removeDisabled={removeDisabled} />
       </div>
 
       {compactBlocks.length > 0 && (
-        <details className="hidden rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 md:block print:hidden">
+        <details className="hidden rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 md:block print:hidden vh-week-short">
           <summary className="cursor-pointer rounded text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
             {onRemove ? 'حذف کلاس‌های کوتاه از برنامه' : 'جزئیات کلاس‌های کوتاه'}
           </summary>
@@ -163,10 +169,10 @@ export const FluidWeekTimetable: React.FC<{
       )}
 
       {/* Desktop: all seven days on a continuous exact-minute ruler. */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block print:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+      <div className="vh-week-grid hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 md:block print:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
         ref={desktopGrid} role="region" tabIndex={0} aria-label="برنامهٔ پیوستهٔ هفتگی از ساعت ۷ تا ۲۰">
-        <div className="flex min-w-[1120px] gap-1.5">
-          <div className="w-[72px] shrink-0 bg-slate-50/60 dark:bg-slate-800/20">
+        <div className="vh-week-grid-inner flex min-w-[1120px] gap-1.5">
+          <div className="vh-week-ruler w-[72px] shrink-0 bg-slate-50/60 dark:bg-slate-800/20">
             <div className="flex h-12 items-center justify-start border-b border-slate-200 pr-2 text-xs font-bold dark:border-slate-700">ساعت</div>
             <div className="relative" style={{ height: canvasHeight }}>
               {Array.from({ length: 14 }, (_, i) => (
@@ -178,13 +184,13 @@ export const FluidWeekTimetable: React.FC<{
             </div>
           </div>
           {CLASS_DAYS.map(day => (
-            <section key={day} aria-label={day} className="min-w-0 flex-1 rounded-xl bg-slate-50/35 dark:bg-slate-800/10">
-              <div className="flex h-12 items-center justify-start bg-slate-50/70 pr-2 text-xs font-black dark:bg-slate-800/25">{day}</div>
+            <section key={day} aria-label={day} className="vh-week-column min-w-0 flex-1 rounded-xl bg-slate-50/35 dark:bg-slate-800/10">
+              <div className="vh-week-column-heading flex h-12 items-center justify-start bg-slate-50/70 pr-2 text-xs font-black dark:bg-slate-800/25">{day}{vahedchiProduct&&<small>{placed.filter(item=>normalizeClassDay(item.day)===day).length.toLocaleString('fa-IR')} کلاس</small>}</div>
               <div className="relative" style={{ height: canvasHeight }}>
                 {placed.filter(item => normalizeClassDay(item.day) === day).map(item => {
                   const block = timetableBlock(item);
                   return (
-                    <div key={item.id} data-timetable-block={item.id}
+                    <div key={item.id} data-timetable-block={item.id} data-course-tone={vahedchiProduct?weekCourseTone(item.title):undefined} data-class-conflict={vahedchiProduct?!!item.conflict:undefined}
                       title={`${item.title} — ${item.start} تا ${item.end}`}
                       className={`absolute box-border overflow-hidden rounded-lg text-right text-[11px] ${block.className} ${item.conflict
                         ? 'border-rose-400 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-100'
@@ -195,7 +201,7 @@ export const FluidWeekTimetable: React.FC<{
                         right: `calc(${item.lane / item.lanes * 100}% + 2px)`,
                         width: `calc(${100 / item.lanes}% - 4px)`,
                       }}>
-                      <div className="truncate font-extrabold">{item.title}</div>
+                      <div className="truncate font-extrabold">{vahedchiProduct&&item.conflict&&<><AlertTriangle size={12} className="inline-block" aria-hidden="true"/><span className="sr-only">دارای تداخل کلاسی: </span></>}{item.title}</div>
                       <TimetableClockRange start={item.start} end={item.end} className={item.height > CLASS_BLOCK_LABEL_HEIGHT ? "mt-0.5 block text-right font-mono text-[10px]" : "sr-only"} />
                       {item.height > 60 && item.subtitle && <div className="mt-0.5 truncate text-[10px] opacity-80">{item.subtitle}</div>}
                       {onRemove && item.height > MIN_INLINE_REMOVE_HEIGHT && <button type="button" disabled={removeDisabled} onClick={() => removeOffering(item.id)}
