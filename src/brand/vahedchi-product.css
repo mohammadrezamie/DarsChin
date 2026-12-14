@@ -963,3 +963,7 @@ html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-lis
 .vh-curriculum-review-metrics strong{font-size:1.2rem;font-variant-numeric:tabular-nums}
 .vh-curriculum-semester strong{font-size:.85rem}
 @media(max-width:640px){.vh-curriculum-review-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.vh-curriculum-review details{border-top:1px solid var(--vh-border);padding-block:.25rem}
+.vh-curriculum-review details li{overflow-wrap:anywhere}
+.vh-curriculum-review :is(summary,button,select):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}

@@ -5,6 +5,7 @@ import { CurriculumVersionControls, activeVersionsFor } from './CurriculumVersio
 import { NewCurriculumForm } from './NewCurriculumForm';
 import {curriculumRuleText,createCurriculumRuleExpression} from '../domain/curriculum-review';
 import {CurriculumReviewPanel} from './CurriculumReviewPanel';
+import {CurriculumVersionDiff} from './CurriculumVersionDiff';
 import { ruleScopeCourseIds, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
 import { isCurriculumRecord } from '../domain/curriculum-receipt';
 import { sameCurriculumScope, type CurriculumScope } from '../domain/student-curriculum';
@@ -602,6 +603,7 @@ export const AdminCurriculumBuilder: React.FC = () => {
               updateStoredCharts(old=>old.map(row=>row.id===next.id?next:row.id===previousId?{...row,status:'archived'}:row));
               setCurriculumFull((old:any)=>old?.curriculum?.id===next.id?{...old,curriculum:next}:old);
             }}/>}
+          <CurriculumVersionDiff key={selectedChart.id+':'+selectedChart.version+':'+selectedChart.status} chart={selectedChart} charts={curricula} courses={courses} tracks={relevantTracks}/>
           <CurriculumReviewPanel key={selectedChart.id} chart={selectedChart} assignments={assignments} courses={courses} rules={[...curriculumFull.prerequisites,...curriculumFull.corequisites]} tracks={relevantTracks}/>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-4">
