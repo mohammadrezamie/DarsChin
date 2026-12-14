@@ -11,13 +11,13 @@ const tmp=await mkdtemp(path.join(os.tmpdir(),'vachi-model-sheet-'));
 const out=path.resolve('browser-artifacts/vachi-model-sheet');
 await mkdir(out,{recursive:true});
 let browser;
-const report={views:[],errors:[],note:'Actual procedural model captures, not approved target artwork'};
+const report={views:[],studioIsolation:[],errors:[],note:'Actual procedural model captures, not approved target artwork'};
 try{
  await writeFile(path.join(tmp,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><title>VACHI model QA</title><style>body{margin:0;background:white}canvas{display:block;width:900px;height:900px;background:white}</style><canvas id="model"></canvas><script type="module" src="/review.js"></script></html>');
  await writeFile(path.join(tmp,'review.js'),`import {createPashoRenderer} from ${JSON.stringify(path.resolve('src/brand/pasho-renderer.ts'))};import {createPashoSoftwareRenderer} from ${JSON.stringify(path.resolve('src/brand/pasho-software-renderer.ts'))};import {vachiModelSheetAngles} from ${JSON.stringify(path.resolve('src/brand/vachi-camera.ts'))};
  const canvas=document.getElementById('model');let renderer;
  window.initialize=(mode)=>{renderer=mode==='webgl'?createPashoRenderer(canvas):createPashoSoftwareRenderer(canvas);return Boolean(renderer)};
- window.capture=(view,angle)=>{renderer.draw('idle',0,angle*Math.PI/180,true,[0,0],false,'full','detail',false,view);return {width:canvas.width,height:canvas.height}};
+ window.capture=(view,angle,stage=false)=>{renderer.draw('idle',0,angle*Math.PI/180,true,[0,0],stage,'full','detail',false,view);return {width:canvas.width,height:canvas.height}};
  window.angles=vachiModelSheetAngles;window.cleanup=()=>renderer?.dispose();`);
  await build({configFile:false,root:tmp,publicDir:false,build:{outDir:path.join(tmp,'dist'),emptyOutDir:true},logLevel:'warn'});
  browser=await chromium.launch({headless:true});
@@ -38,6 +38,13 @@ try{
   const ready=await page.evaluate(mode=>window.initialize(mode),mode);
   if(!ready&&mode==='webgl'){report.errors.push('WebGL unavailable; software evidence only');await page.close();continue;}
   assert(ready,'Software renderer must be available');
+  const canvas=page.locator('#model');
+  await page.evaluate(()=>window.capture('body',45,false));
+  const ordinaryCapture=await canvas.screenshot();
+  await page.evaluate(()=>window.capture('body',45,true));
+  const stagedCapture=await canvas.screenshot();
+  assert(stagedCapture.equals(ordinaryCapture),mode+': construction captures must ignore the live studio flag');
+  report.studioIsolation.push(mode);
   const angles=await page.evaluate(()=>window.angles);
   for(const view of ['body','head']){
    let previous;

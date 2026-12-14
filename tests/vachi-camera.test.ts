@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {vachiCameraFrame,vachiCameraKeys,vachiProjectPoint,VACHI_STUDIO_PITCH} from '../src/brand/vachi-camera';
+import {resolveVachiDrawFrame,vachiCameraFrame,vachiCameraKeys,vachiProjectPoint,VACHI_STUDIO_PITCH} from '../src/brand/vachi-camera';
 import {vachiCameraPoint} from '../src/brand/vachi-studio-light';
 import {readFileSync} from 'node:fs';
 describe('VACHI camera studio',()=>{
@@ -22,9 +22,25 @@ describe('VACHI camera studio',()=>{
     }
     expect(vachiProjectPoint([.4,.7,.2],0,1,portrait)[0]).toBeGreaterThan(vachiProjectPoint([.4,.7,.2],0,1,full)[0]);
   });
+  it('uses neutral orthographic frames independent of studio, pose, time and customer presets',()=>{
+    for(const review of ['body','head'] as const){
+      const quiet=resolveVachiDrawFrame({mood:'idle',time:0,reduced:true,stage:false,preset:'full',productPresentation:false,review});
+      for(const preset of vachiCameraKeys){
+        const staged=resolveVachiDrawFrame({mood:'guide',time:30,reduced:false,stage:true,preset,productPresentation:true,review});
+        expect(staged).toEqual(quiet);
+      }
+      expect(quiet.studio).toBe(false);
+      expect(quiet.travel).toBe(0);
+      expect(quiet.camera.orthographic).toBe(true);
+      expect(quiet.camera.pitch).toBe(0);
+    }
+    const live={mood:'guide',time:0,reduced:false,stage:true,preset:'elevated',productPresentation:false} as const;
+    expect(resolveVachiDrawFrame(live)).toEqual({studio:true,portrait:false,camera:vachiCameraFrame(true,'elevated'),travel:-.22});
+    expect(resolveVachiDrawFrame({...live,productPresentation:true}).travel).toBe(0);
+  });
   it('uses shared framing without engine recreation on view change',()=>{
     const gpu=readFileSync('src/brand/pasho-renderer.ts','utf8'),cpu=readFileSync('src/brand/pasho-software-renderer.ts','utf8'),ui=readFileSync('src/brand/Pasho3D.tsx','utf8');
-    for(const s of [gpu,cpu])expect(s).toContain('vachiCameraFrame(stage,preset)');
+    for(const s of [gpu,cpu])expect(s).toMatch(/\bresolveVachiDrawFrame\(/);
     expect(gpu).toContain('uZoom');expect(gpu).toContain('uFocusY');expect(cpu).toContain('vachiProjectPoint(point,offset,aspect,camera)');
     expect(ui).toContain('stage,camera.current');expect(ui).toContain('const stage=interactive||presentation');expect(ui).toContain('aria-pressed={view===key}');
   });

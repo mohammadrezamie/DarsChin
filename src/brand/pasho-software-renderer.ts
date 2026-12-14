@@ -8,11 +8,10 @@ import { buildMesh,pashoPose,pashoHeroPose,pashoProductPose,pashoModelSheetPose,
 import { centeredGaze,type Gaze } from './pasho-life';
 import type { PashoMood } from './pasho-state';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
-import { arrivalTravel } from './pasho-motion';
 import { rotateModelPoint,surfaceFor,surfaceRoughness } from './vachi-spatial';
 import {vachiRenderSize,vachiVertexColor} from './vachi-lighting';
-import {vachiCameraPoint,vachiStageEmission} from './vachi-studio-light';
-import {vachiCameraFrame,vachiProjectPoint,type VachiCameraPreset,vachiModelSheetCamera,type VachiModelSheetView} from './vachi-camera';
+import {vachiCameraPointAtPitch,vachiStageEmission} from './vachi-studio-light';
+import {resolveVachiDrawFrame,vachiProjectPoint,type VachiCameraPreset,type VachiModelSheetView} from './vachi-camera';
 import {createVachiRaster,type RasterVertex} from './vachi-raster';
 
 /** Bounded true software rendering: depth buffer + interpolated vertex lighting. */
@@ -29,19 +28,18 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;raster=null;frame=null;}
     raster??=createVachiRaster(w,h);frame??=ctx!.createImageData(w,h);
     raster.clear();
-    const portrait=Boolean(review)||stage&&(mood==='welcome'||productPresentation);
-    const camera=review?vachiModelSheetCamera(review):vachiCameraFrame(stage,preset),aspect=w/h,travel=review?0:arrivalTravel(time,reduced||mood==='idle'||mood==='celebrate'||(portrait));
-    for(const p of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?pashoModelSheetPose():(productPresentation?pashoProductPose:stage?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),stage&&!review),portrait,'low'),portrait),portrait)){
+    const {camera,studio,portrait,travel}=resolveVachiDrawFrame({mood,time,reduced,stage,preset,productPresentation,review}),aspect=w/h;
+    for(const p of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?pashoModelSheetPose():(productPresentation?pashoProductPose:studio?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),studio),portrait,'low'),portrait),portrait)){
       const offset=isFixedVachiStagePart(p.name)?0:travel,{vertices:v,indices}=p.geometry??meshes[p.mesh];
-      const material=surfaceFor(p.name),roughness=surfaceRoughness[material],emission=vachiStageEmission(p.name,stage);
+      const material=surfaceFor(p.name),roughness=surfaceRoughness[material],emission=vachiStageEmission(p.name,studio);
       const coat=vachiCoatMode(p.name,portrait);
       const transform=(i:number):RasterVertex=>{
         const rotated=rotateModelPoint([v[i]*p.scale[0],v[i+1]*p.scale[1],v[i+2]*p.scale[2]],p.pitch,p.roll);
         const rx=rotated[0]+p.center[0],ry=rotated[1]+p.center[1],rz=rotated[2]+p.center[2];
-        const point=vachiCameraPoint([rx,ry,rz],yaw,stage&&!review,preset),z=point[2];
+        const point=vachiCameraPointAtPitch([rx,ry,rz],yaw,camera.pitch),z=point[2];
         const [screenX,screenY]=vachiProjectPoint(point,offset,aspect,camera);
         const [nx,ny,nz]=rotateModelPoint([v[i+3]/p.scale[0],v[i+4]/p.scale[1],v[i+5]/p.scale[2]],p.pitch,p.roll);
-        const [r,g,b]=vachiVertexColor(vachiCameraPoint([nx,ny,nz],yaw,stage&&!review,preset),vachiCoatColor(p.color,[v[i],v[i+1],v[i+2]],coat),roughness,material,[v[i],v[i+1],v[i+2]],stage,emission);
+        const [r,g,b]=vachiVertexColor(vachiCameraPointAtPitch([nx,ny,nz],yaw,camera.pitch),vachiCoatColor(p.color,[v[i],v[i+1],v[i+2]],coat),roughness,material,[v[i],v[i+1],v[i+2]],studio,emission);
         const target=projected[i/6]??(projected[i/6]={x:0,y:0,z:0,r:0,g:0,b:0});
         target.x=(screenX+1)*w/2;target.y=(1-screenY)*h/2;target.z=z;
         target.r=r;target.g=g;target.b=b;
