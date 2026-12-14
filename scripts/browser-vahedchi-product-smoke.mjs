@@ -553,6 +553,25 @@ try{
   record('cohort preview: 400 synthetic entrants, explicit batch apply, capacity rejection and local CSV download');
   for(const route of ['/login','/register','/forgot-password']){await page.goto(base+'#'+route,{waitUntil:'domcontentloaded'});await page.locator('[data-product-auth]').waitFor();await page.locator('form').first().waitFor();await page.locator('h1').first().waitFor();assert.equal(await page.locator('h1').count(),1);assert.equal(await page.locator('.vh-auth-progress [aria-current=step]').count(),1);assert.equal(await page.locator('.vh-auth-theme input[type=radio]').count(),2);assert.equal(await page.locator('.vh-auth-preview-note').count(),1);await fit(route);assert.equal(await page.locator('.pasho-companion,.pasho-orbit').count(),0);await page.screenshot({path:path.join(artifacts,'vahedchi-product-'+route.slice(1)+'.png'),animations:'disabled'});}
   await page.goto(base+'#/help',{waitUntil:'domcontentloaded'});await page.locator('h1').first().waitFor();assert.equal(await page.locator('.pasho-companion,.pasho-orbit').count(),0);
+  const guide=page.locator('[data-public-product-page="/help"]');
+  await guide.waitFor();assert.equal(await guide.locator('h1').innerText(),'راهنمای واحدچی');
+  const helpSearch=guide.getByRole('searchbox');await helpSearch.fill('پيش‌نياز');
+  assert(await guide.locator('.vh-guide-list details').count()>0);
+  assert.match(await guide.getByRole('status').innerText(),/نتیجه/);
+  await helpSearch.fill('zzzz-no-result');assert.equal(await guide.locator('.vh-guide-list details').count(),0);
+  assert.equal(await guide.locator('.vh-guide-empty').count(),1);
+  await guide.getByRole('button',{name:'پاک کردن جست‌وجو'}).click();assert.equal(await helpSearch.inputValue(),'');
+  assert.equal(await helpSearch.evaluate(el=>document.activeElement===el),true);
+  const firstGuide=guide.locator('.vh-guide-list details').first();
+  await firstGuide.locator('summary').focus();await page.keyboard.press('Enter');assert.equal(await firstGuide.evaluate(el=>el.open),true);
+  assert.match(await firstGuide.locator('a').getAttribute('href'),/tab=offerings/);
+  await page.setViewportSize({width:390,height:844});await fit('public help mobile');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-public-help-mobile.png'),fullPage:true,animations:'disabled'});
+  await page.getByRole('button',{name:'باز کردن منوی سایت'}).click();await page.getByRole('dialog',{name:'واحدچی'}).waitFor();
+  await page.setViewportSize({width:1280,height:844});await page.getByRole('dialog',{name:'واحدچی'}).waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('button',{name:'باز کردن منوی سایت'}).count(),0);
+  await fit('public help desktop');await page.screenshot({path:path.join(artifacts,'vahedchi-public-help-desktop.png'),fullPage:true,animations:'disabled'});
+  record('Public help: Persian search, empty/reset, keyboard disclosure, real task link and drawer breakpoint closure');
   assert.deepEqual(report.pageErrors,[]);assert.deepEqual(report.unexpectedApiRequests,[]);record('shared identity and static boundary across access/help routes');
  }catch(error){
   report.failure=error instanceof Error?error.message:String(error);
