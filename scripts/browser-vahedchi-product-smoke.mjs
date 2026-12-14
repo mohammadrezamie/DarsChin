@@ -154,6 +154,14 @@ try{
   assert.equal(await sample.locator('[data-week-course]').count(),4);
   assert.equal(await sample.locator('[data-week-course=math2]').getAttribute('data-lanes'),'2');
   assert.equal(await sample.locator('[data-week-course=circuits]').getAttribute('data-lane'),'1');
+  if(page.viewportSize().width>=1120){
+    const cards=await sample.locator('[data-week-course=math2],[data-week-course=circuits]').evaluateAll(nodes=>nodes.map(node=>{
+      const rect=node.getBoundingClientRect(),track=node.parentElement.getBoundingClientRect();
+      return {left:rect.left,right:rect.right,width:rect.width,track:track.width};
+    }));
+    assert(cards.every(card=>card.width>=card.track*.42&&card.track>=100),JSON.stringify(cards));
+    assert(cards[0].right<=cards[1].left+1||cards[1].right<=cards[0].left+1,JSON.stringify(cards));
+  }
   assert.equal(await sample.locator('.vh-preview-list').count(),0);
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await circuits.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
@@ -177,6 +185,11 @@ try{
     await page.setViewportSize({width,height:844});await fit('landing '+width);
     assert.equal(await sample.locator('.vh-public-week-axis').isVisible(),width>=1120);
     assert.equal(await sample.locator('[data-week-course]').count(),3);
+    const geometry=await sample.locator('[data-week-course]').evaluateAll(nodes=>nodes.map(node=>{
+      const card=node.getBoundingClientRect(),track=node.parentElement.getBoundingClientRect(),day=node.parentElement.parentElement.getBoundingClientRect();
+      return {width:card.width,track:track.width,day:day.width};
+    }));
+    assert(geometry.every(card=>card.track>=card.day*(width<=600?.57:.9)&&card.width>=card.track*.8),JSON.stringify({width,geometry}));
     await sampleEditor.locator('summary').click();await fit('expanded sample '+width);
     await sampleEditor.locator('summary').click();
   }
