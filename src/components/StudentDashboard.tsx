@@ -16,15 +16,9 @@ import { studentRegistrationViewFromSearch, studentWorkspaceFromSearch, type Stu
 import { detectPlanConflicts, normalizedExamDay, unverifiedSameDayExam } from '../domain/plan-conflicts';
 import {
   UploadCloud,
-  Layers,
-  Sparkles,
-  BookOpen,
-  Calendar,
-  MessageCircle,
   AlertCircle,
   CheckCircle2,
   RefreshCw,
-  Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../utils/api';
@@ -44,6 +38,7 @@ import { DemandWorkspace } from './DemandWorkspace';
 import { CourseRegistrationFlow } from './CourseRegistrationFlow';
 import { currentPrimaryCoverage, initialRegistrationStage, preserveCoursePrioritiesAfterQueueReorder, promotePrimaryWithFallbacks, reorderVisibleFallbacks, selectPrimaryGroup, selectedGroupsByCourse } from '../domain/student-flow-stage';
 import { StudentMobileDock } from './StudentMobileDock';
+import {studentWorkspaceItems,visibleStudentWorkspaceItems} from './student-workspace-items';
 import { StudentWishlistBuilder } from './StudentWishlistBuilder';
 import { StudentJourneyStepper, STUDENT_JOURNEY_STEPS } from './StudentJourneyStepper';
 import { ContextualHelp } from './ContextualHelp';
@@ -59,18 +54,7 @@ type StudentEvaluationResponse = {
 const invalidEvaluationScope = 'گزارش با پرونده، چارت یا نیمسال فعلی مطابقت ندارد؛ اطلاعات را دوباره دریافت کنید. برنامهٔ ذخیره‌شده تغییر نکرده است.';
 const invalidEvaluationRows = 'شناسهٔ گروه‌ها در گزارش ارائه‌ها معتبر نیست؛ اطلاعات را دوباره دریافت کنید. برنامهٔ ذخیره‌شده تغییر نکرده است.';
 
-const studentTabs = [
-  // Put the student's primary mobile journey first; all other workspaces
-  // remain reachable via the same horizontal nav without a vertical menu.
-  { id: 'offerings', label: 'بررسی تطبیقی دروس ارائه‌شده', short: 'گروه‌های ارائه‌شده', icon: Layers },
-  { id: 'schedule', label: 'برنامه‌ریز و جدول زمانی', short: 'برنامه من', icon: Calendar },
-  { id: 'registration', label: 'انتخاب درس، استاد و صف ثبت', short: 'انتخاب درس و صف ثبت', icon: Zap },
-  { id: 'recommendations', label: 'پیشنهاد هوشمند انتخاب واحد', short: 'پیشنهادها', icon: Sparkles },
-  { id: 'wishlist', label: 'سبد علاقه‌مندی', short: 'سبد من', icon: BookOpen },
-  { id: 'passed', label: 'دروس پاس‌شده', short: 'پاس‌شده‌ها', icon: BookOpen },
-  { id: 'demand', label: 'نیازسنجی درس‌های ترم آینده', short: 'نیازسنجی', icon: BookOpen },
-  { id: 'support', label: 'پشتیبانی و گزارش خطا', short: 'پشتیبانی', icon: MessageCircle },
-] as const;
+const studentTabs = studentWorkspaceItems;
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -1153,15 +1137,16 @@ export const StudentDashboard: React.FC = () => {
       )}
 
       {/* Mobile-first student workspace navigation: no 4-tab overflow on phones. */}
-      <nav aria-label="بخش‌های میز کار دانشجو" className={`dc-workspace-nav sticky top-[68px] z-30 hidden min-w-0 md:block rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 print:hidden ${isBrowserDemo ? 'md:top-0' : ''}`}>
-        <div ref={tabStripRef} className="darschin-scroll-x flex flex-nowrap gap-1.5 pb-1" aria-label="جابجایی سریع بین بخش‌ها">
-          {studentTabs.filter(tab => vahedchiProduct || (tab.id !== 'wishlist' && tab.id !== 'recommendations')).map(tab => {
+      <nav aria-label="بخش‌های میز کار دانشجو" className={`dc-workspace-nav sticky top-[68px] z-30 hidden min-w-0 md:block rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 print:hidden ${isBrowserDemo ? 'md:top-0' : ''}${vahedchiProduct?' vh-student-desktop-nav':''}`}>
+        <div ref={tabStripRef} className={"darschin-scroll-x flex flex-nowrap gap-1.5 pb-1"+(vahedchiProduct?" vh-student-desktop-grid":"")} aria-label="جابجایی سریع بین بخش‌ها">
+          {visibleStudentWorkspaceItems(vahedchiProduct).map(tab => {
             const TabIcon = tab.icon;
             const current = activeTab === tab.id;
             return (
               <button
                 type="button"
                 key={tab.id}
+                data-student-destination={tab.id}
                 ref={element => { tabButtonsRef.current[tab.id] = element; }}
                 disabled={tab.id === 'demand' && !demandHistoryAccessible && !current}
                 title={tab.id === 'demand' && !demandHistoryAccessible ? 'پس از بازکردن فرم یا ثبت پاسخ، سوابق در دسترس خواهند بود' : undefined}

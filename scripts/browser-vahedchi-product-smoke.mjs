@@ -246,8 +246,40 @@ try{
   assert.equal(await page.locator('.vc-cockpit,.darschin-mobile-home').count(),0);
   assert.equal(await page.locator('.vh-student-companion').count(),1);
   await page.locator('.vh-student-companion [data-vachi-product-portrait]').waitFor({state:'visible',timeout:30000});
-  if(mobile)await page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}).getByRole('button',{name:'برنامه',exact:true}).click();
-  else await page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'}).getByRole('button',{name:'برنامه من',exact:true}).click();
+  if(mobile){
+    const dock=page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}),more=dock.getByRole('button',{name:'بخش‌های بیشتر میز کار'});
+    const sheet=page.getByRole('dialog',{name:'سایر بخش‌های میز کار دانشجو'});
+    const beforeOverflow=await page.evaluate(()=>document.body.style.overflow);
+    await more.click();await sheet.waitFor({state:'visible'});
+    assert.equal(await sheet.locator('[data-student-destination]').count(),5);
+    await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});
+    assert.equal(await more.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
+    await more.click();await sheet.waitFor({state:'visible'});
+    const size=page.viewportSize();
+    if(size){
+      await page.setViewportSize({width:900,height:size.height});
+      await sheet.waitFor({state:'detached'});
+      const desktopNav=page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'});
+      await desktopNav.waitFor({state:'visible'});
+      assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
+      await page.waitForFunction(()=>document.querySelector('.vh-student-desktop-nav button[aria-current="page"]')===document.activeElement);
+      await page.setViewportSize(size);
+      await dock.waitFor({state:'visible'});
+    }else{await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});}
+    await more.click();await sheet.waitFor({state:'visible'});
+    await page.screenshot({path:path.join(artifacts,'vahedchi-product-student-dock.png'),animations:'disabled'});
+    await sheet.locator('[data-student-destination="wishlist"]').click();
+    await page.locator('[data-student-section="wishlist"]').waitFor({state:'visible'});
+    assert.equal(await more.getAttribute('aria-current'),'page');
+    await dock.getByRole('button',{name:'برنامه',exact:true}).click();
+    record('student mobile secondary sheet: Escape, resize, scroll lock, focus handoff and real wishlist route');
+  }else{
+    const desktopNav=page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'});
+    assert.equal(await desktopNav.locator('[data-student-destination]').count(),8);
+    assert(await desktopNav.locator('.vh-student-desktop-grid').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'All desktop destinations fit the grid');
+    await desktopNav.getByRole('button',{name:'برنامه من',exact:true}).click();
+  }
   await page.locator('[data-student-section="schedule"]').waitFor({state:'visible'});assert(new URL(page.url()).hash.includes('tab=schedule'));
   assert.equal(await page.locator('.vh-student-companion').count(),0);
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-student.png'),animations:'disabled'});record('student draft companion appears on overview only, task route retains compact layout');

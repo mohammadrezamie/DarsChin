@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { StudentMobileDock } from '../src/components/StudentMobileDock';
+import {studentWorkspaceItems,visibleStudentWorkspaceItems,studentDockItems} from '../src/components/student-workspace-items';
+import {STUDENT_WORKSPACE_IDS} from '../src/utils/student-workspace-navigation';
 
 const source = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -83,4 +85,24 @@ describe('real student mobile workspace dock', () => {
     expect(toolbar).not.toContain('darschin-scroll-x');
     expect(demo).toContain('onClick={() => setResetConfirm(true)}');
   });
+});
+
+it('shares the same eight destination identities and keeps the legacy product-only exclusions',()=>{
+ expect(studentWorkspaceItems.map(item=>item.id)).toEqual([...STUDENT_WORKSPACE_IDS]);
+ expect(visibleStudentWorkspaceItems(false).map(item=>item.id)).toEqual(['offerings','schedule','registration','passed','demand','support']);
+ expect(studentDockItems(true).primary.map(item=>item.id)).toEqual(['offerings','schedule','registration']);
+ expect(studentDockItems(true).secondary.map(item=>item.id)).toEqual(['recommendations','wishlist','passed','demand','support']);
+ expect(new Set(studentWorkspaceItems.map(item=>item.id)).size).toBe(8);
+});
+it('releases the mobile modal scroll lock and moves focus to the desktop route after resize',()=>{
+ const s=source('src/components/StudentMobileDock.tsx');
+ expect(s).toContain("window.matchMedia('(min-width: 768px)')");
+ expect(s).toContain("desktop.removeEventListener('change',onResize)");
+ expect(s).toContain("window.removeEventListener('resize',onResize)");
+ expect(s).toContain("closeReason.current==='desktop'");
+ expect(s).toContain("button[aria-current=\"page\"]:not([disabled])");
+ expect(s).toContain("closeReason.current==='dismiss'");
+ const dashboard=source('src/components/StudentDashboard.tsx');
+ expect(dashboard).toContain('visibleStudentWorkspaceItems(vahedchiProduct)');
+ expect(dashboard).toContain('vh-student-desktop-grid');
 });
