@@ -65,9 +65,16 @@ describe('Persian alignment and footer integration contract', () => {
 
 
 it('retains one branded footer with real help and account routes, owner attribution and mobile-dock spacing',()=>{
- const html=renderToStaticMarkup(<MemoryRouter><ProductFooter withMobileDock/></MemoryRouter>);
+ const html=renderToStaticMarkup(<MemoryRouter initialEntries={['/dashboard']}><ProductFooter withMobileDock/></MemoryRouter>);
  expect(html.match(/<footer/g)).toHaveLength(1);expect(html).toContain('data-product-footer="editorial"');
  expect(html).toContain('data-mobile-dock="true"');expect(html).toContain('vahedchi-icon.svg');
  for(const route of ['/','/help','/login',COMPANY_WEBSITE])expect(html).toContain('href="'+route+'"');
  expect(html).toContain(COMPANY_NAME_FA);expect(html).not.toContain('href="/admin');expect(html).not.toContain('pasho-orbit');
+});
+
+
+it('keeps canonical public navigation without duplicating the account link already in the public header',()=>{
+ const html=renderToStaticMarkup(<MemoryRouter initialEntries={['/help']}><ProductFooter/></MemoryRouter>);
+ for(const route of ['/','/features','/for-universities','/about','/help',COMPANY_WEBSITE])expect(html).toContain('href="'+route+'"');
+ expect(html).not.toContain('href="/login"');expect(html).toContain('vh-public-footer');expect(html).toContain(COMPANY_NAME_FA);
 });
