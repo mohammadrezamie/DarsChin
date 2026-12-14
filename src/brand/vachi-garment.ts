@@ -41,11 +41,16 @@ function frame(chain:Chain,t:number){
   const s=(t-.30)/.40;
   return {center:lerp(lerp(before,b,s),lerp(b,after,s),s),tangent:unit(lerp(u,v,s),u)};
 }
-function radius(kind:GarmentKind,t:number,theta:number){
-  const base=kind==='sleeve'? .166-.047*t : .177-.056*t;
-  const taper=1-.17*Math.exp(-Math.pow((t-.97)/.09,2));
-  const folds=1+.040*Math.sin(6*Math.PI*t+2*theta)+.022*Math.cos(4*theta-3*Math.PI*t);
-  return base*taper*folds;
+export function vachiGarmentRadius(kind:GarmentKind,t:number,theta:number){
+  const g=(v:number)=>Math.exp(-v*v);
+  const base=kind==='sleeve'?.166-.047*t:.177-.056*t;
+  const taper=1-.17*g((t-.97)/.09);
+  // Long drape folds stay shallow; compression is concentrated around the
+  // elbow/knee and ribbed cuff, not an evenly corrugated tube.
+  const body=.024*Math.cos(3*theta+.9*Math.sin(2*Math.PI*t));
+  const joint=(kind==='sleeve'?.048:.061)*g((t-.52)/.19)*Math.sin(11*Math.PI*t+1.6*Math.cos(theta));
+  const cuff=.031*g((t-.85)/.12)*Math.sin(18*Math.PI*t+2*theta);
+  return base*taper*(1+body+joint+cuff);
 }
 export function buildVachiGarment(chain:Chain,kind:GarmentKind,quality:GarmentQuality):VachiIndexedMesh{
   const {rings,sides}=counts[quality],origin=chain[0];
@@ -58,7 +63,7 @@ export function buildVachiGarment(chain:Chain,kind:GarmentKind,quality:GarmentQu
     const t=i/(rings-1),f=frame(chain,t),side=unit(cross(f.tangent,plane),fallback);
     for(let j=0;j<sides;j++){
       const angle=2*Math.PI*j/sides,radial=add(mul(plane,Math.cos(angle)),mul(side,Math.sin(angle)));
-      points.push(add(sub(f.center,origin),mul(radial,radius(kind,t,angle))));
+      points.push(add(sub(f.center,origin),mul(radial,vachiGarmentRadius(kind,t,angle))));
       radials.push(radial);
     }
   }

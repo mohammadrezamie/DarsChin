@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {buildVachiGarment,vachiGarmentIndices,withVachiGarments} from '../src/brand/vachi-garment';
+import {buildVachiGarment,vachiGarmentIndices,vachiGarmentRadius,withVachiGarments} from '../src/brand/vachi-garment';
 import {pashoHeroPose,pashoPose,buildMesh,type Vec3} from '../src/brand/pasho-model';
 import {withVachiStage} from '../src/brand/vachi-stage';
 import {readFileSync} from 'node:fs';
@@ -66,4 +66,12 @@ describe('VACHI continuous articulated clothing',()=>{
       for(let i=0;i<m.length;i+=6)expect(Math.hypot(m[i+3],m[i+4],m[i+5])).toBeCloseTo(1,4);
     }
   });
+});
+
+it('places shallow drape and concentrated compression folds within the original radius budget',()=>{
+ for(const kind of ['sleeve','trouser'] as const)for(let i=0;i<=100;i++)for(let j=0;j<24;j++){
+  const t=i/100,theta=j*Math.PI/12,r=vachiGarmentRadius(kind,t,theta);
+  expect(r).toBeGreaterThan(.085);expect(r).toBeLessThan(.20);
+  expect(r).toBeCloseTo(vachiGarmentRadius(kind,t,theta+2*Math.PI),10);
+ }
 });
