@@ -49,7 +49,8 @@ describe('VACHI coherent portrait grooming and optical finish',()=>{
         if(replacement)expect(draw.find(p=>p.name===original.name)).toEqual({...original,mesh:replacement});
         if(isRedundantVachiGroomLayer(original.name))expect(draw.some(p=>p.name===original.name)).toBe(false);
       }
-      expect(draw.find(p=>p.name==='eye-iris1')).toBe(raw.find(p=>p.name==='eye-iris1'));
+      expect(draw.find(p=>p.name==='eye-iris1')?.center).toEqual(raw.find(p=>p.name==='eye-iris1')?.center);
+      expect(draw.find(p=>p.name==='eye-iris1')?.geometry).toBeDefined();
       const ordinary=pashoPose('welcome',time);expect(withVachiFace(ordinary,false)).toBe(ordinary);
       expect(vachiCoatMode('forelock0',false)).toBe(0);
       expect(vachiCoatMode('forelock0',true)).toBe(5);

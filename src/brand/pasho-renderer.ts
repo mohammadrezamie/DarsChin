@@ -1,6 +1,7 @@
 import {withVachiFur} from './vachi-fur';
 import {withVachiFace} from './vachi-face';
 import {vachiFacialArcIndices} from './vachi-facial-arc';
+import {vachiOpticalIndices} from './vachi-optical-surface';
 import {withVachiGarments,vachiGarmentIndices} from './vachi-garment';
 import {vachiCoatGLSL,vachiCoatMode} from './vachi-coat';
 import {indexVachiMesh} from './vachi-indexed-mesh';
@@ -117,6 +118,8 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,garmentElements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,vachiGarmentIndices('full'),gl.STATIC_DRAW);
     const facialElements=gl.createBuffer();if(!facialElements)throw Error('facial arc elements');buffers.push(facialElements);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,facialElements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,vachiFacialArcIndices(),gl.STATIC_DRAW);
+    const opticalElements=gl.createBuffer();if(!opticalElements)throw Error('optical patch elements');buffers.push(opticalElements);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,opticalElements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,vachiOpticalIndices(),gl.STATIC_DRAW);
     const materialTextures={} as Record<VachiTextureKind,WebGLTexture>;
     gl.activeTexture(gl.TEXTURE0);
     for(const kind of vachiTextureKinds){
@@ -151,7 +154,7 @@ export function createPashoRenderer(canvas: HTMLCanvasElement) {
         if(part.geometry){
           active=undefined;
           gl!.bindBuffer(gl!.ARRAY_BUFFER,garmentBuffer);gl!.bufferData(gl!.ARRAY_BUFFER,part.geometry.vertices,gl!.DYNAMIC_DRAW);
-          gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER,part.geometry.indices===vachiFacialArcIndices()?facialElements:garmentElements);
+          gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER,part.geometry.indices===vachiOpticalIndices()?opticalElements:part.geometry.indices===vachiFacialArcIndices()?facialElements:garmentElements);
           gl!.enableVertexAttribArray(pos);gl!.vertexAttribPointer(pos,3,gl!.FLOAT,false,24,0);
           gl!.enableVertexAttribArray(normal);gl!.vertexAttribPointer(normal,3,gl!.FLOAT,false,24,12);
         }else if(active!==part.mesh){

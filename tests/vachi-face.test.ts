@@ -48,14 +48,18 @@ describe('VACHI continuous facial sculpture',()=>{
       expect(draw.length).toBe(garments.length-12);
       expect(draw.find(p=>p.name==='head')?.mesh).toBe('portrait-face');
       expect(raw.find(p=>p.name==='head')?.mesh).toBe('fox-head');
-      for(const name of ['eye1','eye-1','eye-white1','eye-iris1','nose','signature-mouth','signature-teeth','sleeve1']){
+      for(const name of ['nose','signature-mouth','signature-teeth','sleeve1']){
         expect(draw.find(p=>p.name===name)).toBe(garments.find(p=>p.name===name));
       }
       for(const [name,mesh] of [['forelock2','groom-lock'],['ear1','groom-ear'],['signature-cheek-tuft1-0','groom-cheek']]){
         const original=garments.find(p=>p.name===name)!;
         expect(draw.find(p=>p.name===name)).toEqual({...original,mesh});
       }
-      expect(draw.filter(p=>p.geometry)).toHaveLength(8);
+      expect(draw.filter(p=>p.geometry)).toHaveLength(18);
+      for(const name of ['eye1','eye-1','eye-white1','eye-iris1']){
+        const rendered=draw.find(p=>p.name===name)!,original=garments.find(p=>p.name===name)!;
+        expect(rendered.center).toEqual(original.center);expect(rendered.scale).toEqual(original.scale);expect(rendered.geometry).toBeDefined();
+      }
       const ordinary=pashoPose('welcome',time);expect(withVachiFace(ordinary,false)).toBe(ordinary);
     }
   });

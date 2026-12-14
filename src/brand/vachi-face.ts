@@ -1,6 +1,7 @@
 import type {Part,Vec3} from './pasho-model';
 import {isRedundantVachiGroomLayer,vachiGroomMesh} from './vachi-groom';
 import {buildVachiFacialArc} from './vachi-facial-arc';
+import {buildVachiOpticalPatch} from './vachi-optical-surface';
 import type {VachiRenderPart} from './vachi-garment';
 const cross=(a:Vec3,b:Vec3):Vec3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const sub=(a:Vec3,b:Vec3):Vec3=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
@@ -67,6 +68,10 @@ export function withVachiFace<T extends Part>(parts:T[],portrait:boolean):(T & V
       if(/^(brow|eye-lid)-?1$/.test(p.name)){
         const eye=p.name.startsWith('eye-lid')?byName.get(p.name.replace('eye-lid','eye-white')):undefined;
         return {...p,center:head.center,scale:[1,1,1] as Vec3,roll:head.roll,pitch:head.pitch,geometry:buildVachiFacialArc(head,p,eye,vachiFaceFrontDepth)};
+      }
+      if(/^eye(?:-white|-iris|-glint|-secondary-glint)?-?1$/.test(p.name)){
+        const side=p.name.endsWith('-1')?-1:1,eye=byName.get('eye-white'+side);
+        if(eye)return {...p,geometry:buildVachiOpticalPatch(head,p,eye,vachiFaceFrontDepth)};
       }
       const mesh=p.name==='head'?'portrait-face':vachiGroomMesh(p.name);
       return mesh?{...p,mesh}:p;

@@ -8,7 +8,7 @@ describe('VACHI surface-following optical contours',()=>{
  it('uses four small closed, shared-index ribbons in the solved head frame',()=>{
   for(const mood of ['welcome','idle','guide','thinking','review','celebrate'] as const)for(const t of [0,.5,1.1,4]){
    const pose=pashoProductPose(mood,t,false,[.6,-.4]),draw=withVachiFace(pose,true),head=pose.find(p=>p.name==='head')!;
-   const arcs=draw.filter(p=>p.geometry);
+   const arcs=draw.filter(p=>p.geometry?.indices===vachiFacialArcIndices());
    expect(arcs).toHaveLength(4);
    for(const p of arcs){
     const m=p.geometry!;
@@ -22,7 +22,7 @@ describe('VACHI surface-following optical contours',()=>{
      const [x,y,z,nx,ny,nz]=m.vertices.subarray(i,i+6);
      expect([x,y,z,nx,ny,nz].every(Number.isFinite)).toBe(true);
      expect(Math.hypot(nx,ny,nz)).toBeCloseTo(1,5);
-     const surface=Math.max(head.scale[2]*vachiFaceFrontDepth(x/head.scale[0],y/head.scale[1]),eye?vachiScleraDepth(eye,x,y):-Infinity);
+     const skin=head.scale[2]*vachiFaceFrontDepth(x/head.scale[0],y/head.scale[1]),surface=eye?Math.max(skin,vachiScleraDepth(eye,x,y,skin)):skin;
      expect(Math.abs(z-surface)).toBeLessThan(.012);
     }
    }
