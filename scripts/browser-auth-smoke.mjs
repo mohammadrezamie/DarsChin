@@ -106,6 +106,18 @@ try{
     await page.goto(origin+'/login');await page.locator('[data-product-auth]').waitFor();
     pass('Operational phase-one brand, installed identity, no synthetic routes or records');
   }
+  stage='local field validation and accessible feedback';
+  const mobileField=page.locator('#login-mobile');
+  await mobileField.fill('123');
+  await page.getByRole('button',{name:'ادامه',exact:true}).click();
+  await page.locator('#auth-form-error').waitFor();
+  assert.equal(await mobileField.getAttribute('aria-invalid'),'true');
+  assert.equal(await mobileField.getAttribute('aria-describedby'),'auth-form-error');
+  await page.waitForFunction(()=>document.activeElement?.id==='login-mobile');
+  await mobileField.fill('');
+  assert.equal(await mobileField.getAttribute('aria-invalid'),null);
+  await checkNoToken();
+  pass('Local invalid input focuses and describes the affected field; editing clears feedback');
   stage='render real login challenge';
   await page.getByPlaceholder('09123456789',{exact:true}).fill(rootMobile.replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
   assert.equal(await page.getByPlaceholder('09123456789',{exact:true}).inputValue(),rootMobile);
@@ -115,7 +127,13 @@ try{
   pass('Real local SVG challenge renders without public answer');
   stage='password visibility and account correction';
   const pwd=page.locator('#login-password');
+  await pwd.fill('123');
+  await submit().click();
+  await page.locator('#auth-form-error').waitFor();
+  assert.equal(await pwd.getAttribute('aria-invalid'),'true');
+  await page.waitForFunction(()=>document.activeElement?.id==='login-password');
   await pwd.fill('synthetic-unsent');
+  assert.equal(await pwd.getAttribute('aria-invalid'),null);
   await page.getByRole('button',{name:'نمایش رمز عبور',exact:true}).click();
   assert.equal(await pwd.getAttribute('type'),'text');
   await page.getByRole('button',{name:'پنهان کردن رمز عبور',exact:true}).click();

@@ -1,5 +1,5 @@
 import {vahedchiProduct} from '../../brand/vahedchi-preview';
-import {AuthProgress,AuthPasswordInput,AuthError,useAuthSubmission,useAuthStepFocus} from '../../components/AuthEntryControls';
+import {AuthProgress,AuthPasswordInput,AuthError,useAuthSubmission,useAuthStepFocus,useAuthFeedback} from '../../components/AuthEntryControls';
 import {normalizeAuthOtp} from '../../utils/auth-entry-input';
 import { brandCopy } from '../../brand/brand-identity';
 import { BrandMark } from '../../components/BrandMark';
@@ -22,7 +22,7 @@ export const ForgotPassword: React.FC = () => {
   const [challengeId, setChallengeId] = useState('');
   const [newPassword, setNewPassword] = useState('');
   
-  const [error, setError] = useState('');
+  const {error,setError,rejectField,clearField,fieldProps}=useAuthFeedback();
   const {busy:isLoading,begin,finish,lock}=useAuthSubmission();
   useAuthStepFocus(step,step===1?'recover-mobile':step===2?'recover-otp':'recover-password');
   const navigate = useNavigate();
@@ -43,7 +43,7 @@ export const ForgotPassword: React.FC = () => {
     e.preventDefault();if(lock.current.pending)return;
     setError('');
     
-    if (!isValidIranianMobileInput(mobile)) return setError('شماره موبایل نامعتبر است.');
+    if (!isValidIranianMobileInput(mobile)) return rejectField('recover-mobile','شماره موبایل نامعتبر است.');
     if (!captchaToken) return setError('لطفاً کد امنیتی را وارد کنید.');
 
     if(!begin())return;
@@ -73,7 +73,8 @@ export const ForgotPassword: React.FC = () => {
     e.preventDefault();if(lock.current.pending)return;
     setError('');
 
-    if (!challengeId || !/^\d{6}$/.test(otpCode)) return setError('کد تایید باید ۶ رقم باشد.');
+    if (!challengeId) return setError('ابتدا کد تأیید را دریافت کنید.');
+    if (!/^\d{6}$/.test(otpCode)) return rejectField('recover-otp','کد تایید باید ۶ رقم باشد.');
 
     if(!begin())return;
     try {
@@ -98,7 +99,8 @@ export const ForgotPassword: React.FC = () => {
     e.preventDefault();if(lock.current.pending)return;
     setError('');
 
-    if (!challengeId || newPassword.trim().length < 6) return setError('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+    if (!challengeId) return setError('ابتدا کد تأیید را دریافت کنید.');
+    if (newPassword.trim().length < 6) return rejectField('recover-password','رمز عبور باید حداقل ۶ کاراکتر باشد.');
 
     if(!begin())return;
     try {
@@ -146,7 +148,7 @@ export const ForgotPassword: React.FC = () => {
             <motion.form initial={false} animate={{ opacity: 1 }} onSubmit={handleSendOtp} className="space-y-6" aria-busy={isLoading}>
               <div>
                 <label htmlFor="recover-mobile" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">شماره موبایل</label>
-                <input id="recover-mobile" type="tel" dir="ltr" value={mobile} disabled={isLoading} autoComplete="tel" inputMode="tel" onChange={(e) => setMobile(normalizeIranianMobileInput(e.target.value))} className="darschin-field dc-auth-field" placeholder="09123456789" />
+                <input id="recover-mobile" {...fieldProps("recover-mobile")} type="tel" dir="ltr" value={mobile} disabled={isLoading} autoComplete="tel" inputMode="tel" onChange={(e) => {setMobile(normalizeIranianMobileInput(e.target.value));clearField('recover-mobile');}} className="darschin-field dc-auth-field" placeholder="09123456789" />
               </div>
               
               <GuestHumanCheck key={captchaAttempt} action="otp" token={captchaToken} onToken={setCaptchaToken} disabled={isLoading} />
@@ -161,7 +163,7 @@ export const ForgotPassword: React.FC = () => {
             <motion.form initial={false} animate={{ opacity: 1 }} onSubmit={handleVerifyOtp} className="space-y-6" aria-busy={isLoading}>
               <div>
                 <label htmlFor="recover-otp" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">کد پیامک شده به <bdi dir="ltr">{mobile}</bdi></label>
-                <input id="recover-otp" type="text" dir="ltr" value={otpCode} disabled={isLoading} autoComplete="one-time-code" inputMode="numeric" onChange={(e) => setOtpCode(normalizeAuthOtp(e.target.value))} className="w-full px-4 py-3 text-center tracking-widest text-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-teal-600 dark:text-white" placeholder="------" maxLength={6} />
+                <input id="recover-otp" {...fieldProps("recover-otp")} type="text" dir="ltr" value={otpCode} disabled={isLoading} autoComplete="one-time-code" inputMode="numeric" onChange={(e) => {setOtpCode(normalizeAuthOtp(e.target.value));clearField('recover-otp');}} className="w-full px-4 py-3 text-center tracking-widest text-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-teal-600 dark:text-white" placeholder="------" maxLength={6} />
               </div>
               <button type="submit" disabled={isLoading} className="w-full py-3 px-4 rounded-xl text-white dc-primary-action font-bold focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:opacity-70">
                 {isLoading ? <><Loader2 className="w-5 h-5 animate-spin inline-block" aria-hidden="true"/> در حال بررسی…</> : 'تایید کد'}
@@ -173,7 +175,7 @@ export const ForgotPassword: React.FC = () => {
             <motion.form initial={false} animate={{ opacity: 1 }} onSubmit={handleResetPassword} className="space-y-6" aria-busy={isLoading}>
               <div>
                 <label htmlFor="recover-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">رمز عبور جدید</label>
-                <AuthPasswordInput label="رمز عبور جدید" id="recover-password" dir="ltr" value={newPassword} disabled={isLoading} autoComplete="new-password" onChange={(e) => setNewPassword(e.target.value)} className="darschin-field dc-auth-field" placeholder="••••••••" />
+                <AuthPasswordInput label="رمز عبور جدید" id="recover-password" {...fieldProps("recover-password")} dir="ltr" value={newPassword} disabled={isLoading} autoComplete="new-password" onChange={(e) => {setNewPassword(e.target.value);clearField('recover-password');}} className="darschin-field dc-auth-field" placeholder="••••••••" />
               </div>
               <button type="submit" disabled={isLoading} className="w-full py-3 px-4 rounded-xl text-white dc-primary-action font-bold focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:opacity-70">
                 {isLoading ? <><Loader2 className="w-5 h-5 animate-spin inline-block" aria-hidden="true"/> در حال بررسی…</> : 'بروزرسانی رمز عبور'}

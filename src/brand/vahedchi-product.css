@@ -1001,3 +1001,21 @@ html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-lis
 @media(min-width:1024px){.vh-wishlist-workspace .vh-wishlist-columns{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
 
 .vh-product-shell .dc-teacher-freshness{background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-muted)}
+
+/* Account entry shares the public editorial rhythm, without changing any
+ * challenge or credential policy. Avoid a fixed form height on mobile. */
+.vh-auth .vh-auth-theme{flex-wrap:wrap;row-gap:.6rem;align-items:center}
+.vh-auth .vh-auth-body{max-inline-size:500px;min-inline-size:0}
+.vh-auth .vh-auth-body h1{line-height:1.55;overflow-wrap:anywhere}
+.vh-auth .dc-auth-form :is(input,button){min-block-size:44px}
+.vh-auth .dc-auth-form input{font-size:1rem;max-inline-size:100%}
+.vh-auth .dc-auth-form input[aria-invalid=true]{border:2px solid currentColor;color:var(--vh-ink);outline:2px solid #b91c1c;outline-offset:1px}
+.vh-auth .dc-auth-form input[aria-invalid=true]:focus-visible{outline:2px solid #b91c1c;outline-offset:3px}
+html.dark .vh-auth .dc-auth-form input[aria-invalid=true]{outline-color:#fca5a5}
+.vh-auth .vh-auth-progress li{overflow-wrap:anywhere}
+.vh-auth .vh-auth-progress li[aria-current=step]{border-inline-start-width:3px}
+.vh-auth .vh-auth-error{overflow-wrap:anywhere}
+.vh-auth .vh-auth-aside{min-block-size:0;align-self:start;padding:clamp(1.75rem,4vw,3rem)}
+.vh-auth .vh-auth-aside h2{line-height:1.6;text-wrap:balance}
+@media(max-width:400px){.vh-auth{padding-inline:clamp(.65rem,3vw,1.25rem)}.vh-auth .dc-auth-form{padding-inline:clamp(.75rem,3vw,1.25rem)}}
+@media(forced-colors:active){.vh-auth .dc-auth-form input[aria-invalid=true]{outline:2px solid Highlight}}

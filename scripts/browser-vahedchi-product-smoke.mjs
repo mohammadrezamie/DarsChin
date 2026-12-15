@@ -817,6 +817,19 @@ try{
   await cohortPreview.locator('summary').first().click();
   record('cohort preview: 400 synthetic entrants, explicit batch apply, capacity rejection and local CSV download');
   for(const route of ['/login','/register','/forgot-password']){await page.goto(base+'#'+route,{waitUntil:'domcontentloaded'});await page.locator('[data-product-auth]').waitFor();await page.locator('form').first().waitFor();await page.locator('h1').first().waitFor();assert.equal(await page.locator('h1').count(),1);assert.equal(await page.locator('.vh-auth-progress [aria-current=step]').count(),1);assert.equal(await page.locator('.vh-auth-theme input[type=radio]').count(),2);assert.equal(await page.locator('.vh-auth-preview-note').count(),1);await fit(route);assert.equal(await page.locator('.pasho-companion,.pasho-orbit').count(),0);await page.screenshot({path:path.join(artifacts,'vahedchi-product-'+route.slice(1)+'.png'),animations:'disabled'});}
+  await page.goto(base+'#/login',{waitUntil:'domcontentloaded'});
+  const invalidMobile=page.locator('#login-mobile');
+  await invalidMobile.fill('123');
+  await page.getByRole('button',{name:'ادامه',exact:true}).click();
+  await page.locator('#auth-form-error').waitFor();
+  assert.equal(await invalidMobile.getAttribute('aria-invalid'),'true');
+  assert.equal(await invalidMobile.getAttribute('aria-describedby'),'auth-form-error');
+  await page.waitForFunction(()=>document.activeElement?.id==='login-mobile');
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});await fit('auth invalid field '+width);}
+  await page.setViewportSize(initialViewport);
+  await invalidMobile.fill('');
+  assert.equal(await invalidMobile.getAttribute('aria-invalid'),null);
+  record('Auth field feedback: explicit description, focus, correction and four-width reflow');
   await page.goto(base+'#/help',{waitUntil:'domcontentloaded'});await page.locator('h1').first().waitFor();assert.equal(await page.locator('.pasho-companion,.pasho-orbit').count(),0);
   const guide=page.locator('[data-public-product-page="/help"]');
   await guide.waitFor();assert.equal(await guide.locator('h1').innerText(),'راهنمای واحدچی');

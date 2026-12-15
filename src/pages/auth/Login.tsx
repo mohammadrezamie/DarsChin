@@ -1,4 +1,4 @@
-import {AuthProgress,AuthPasswordInput,AuthError,useAuthSubmission,useAuthStepFocus} from '../../components/AuthEntryControls';
+import {AuthProgress,AuthPasswordInput,AuthError,useAuthSubmission,useAuthStepFocus,useAuthFeedback} from '../../components/AuthEntryControls';
 import {isValidIranianMobileInput,normalizeIranianMobileInput} from '../../utils/iranian-mobile';
 import {adminWorkspaceAccess} from '../../utils/admin-navigation';
 import { brandCopy } from '../../brand/brand-identity';
@@ -20,7 +20,7 @@ export const Login: React.FC = () => {
   const [step, setStep] = useState<1 | 2>(1);
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const {error,setError,rejectField,clearField,fieldProps}=useAuthFeedback();
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const {busy:isLoading,begin,finish,lock}=useAuthSubmission();
@@ -33,7 +33,7 @@ export const Login: React.FC = () => {
     e.preventDefault();
     setError('');
     if (!isValidIranianMobileInput(mobile)) {
-      setError('شماره موبایل نامعتبر است. (مثال: 09123456789)');document.getElementById('login-mobile')?.focus();
+      rejectField('login-mobile','شماره موبایل نامعتبر است. (مثال: 09123456789)');
       return;
     }
     setMobile(normalizeIranianMobileInput(mobile));setStep(2);
@@ -44,7 +44,7 @@ export const Login: React.FC = () => {
     setError('');
     
     if (password.length < 6) {
-      setError('رمز عبور باید حداقل ۶ کاراکتر باشد.');document.getElementById('login-password')?.focus();
+      rejectField('login-password','رمز عبور باید حداقل ۶ کاراکتر باشد.');
       return;
     }
 
@@ -117,10 +117,10 @@ export const Login: React.FC = () => {
                 </label>
                 <div className="relative">
                   <input
-                    id="login-mobile" type="tel" autoComplete="tel" inputMode="tel"
+                    id="login-mobile" {...fieldProps("login-mobile")} type="tel" autoComplete="tel" inputMode="tel"
                     dir="ltr"
                     value={mobile}
-                    onChange={(e) => {setMobile(normalizeIranianMobileInput(e.target.value));setError('');}}
+                    onChange={(e) => {setMobile(normalizeIranianMobileInput(e.target.value));clearField('login-mobile');}}
                     className="darschin-field dc-auth-field"
                     placeholder="09123456789"
                   />
@@ -154,10 +154,10 @@ export const Login: React.FC = () => {
                   </button>
                 </div>
                 <p className="vh-auth-account-number mb-3 text-xs leading-6 text-slate-600 dark:text-slate-300">ورود با شمارهٔ <bdi dir="ltr">{mobile}</bdi></p>
-                <AuthPasswordInput label="رمز عبور" id="login-password" autoComplete="current-password" disabled={isLoading}
+                <AuthPasswordInput label="رمز عبور" id="login-password" {...fieldProps("login-password")} autoComplete="current-password" disabled={isLoading}
                   dir="ltr"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {setPassword(e.target.value);clearField('login-password');}}
                   className="darschin-field dc-auth-field"
                   placeholder="••••••••"
                 />

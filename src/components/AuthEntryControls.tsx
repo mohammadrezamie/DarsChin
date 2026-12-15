@@ -25,7 +25,7 @@ export function AuthPasswordInput({id,label,disabled,className='',...props}:Pass
  const [visible,setVisible]=useState(false);
  useEffect(()=>{if(disabled)setVisible(false);},[disabled]);
  return <div className="vh-auth-password relative min-w-0">
-  <input {...props} id={id} type={visible?'text':'password'} disabled={disabled} dir="ltr" className={className+' pr-14'} style={{paddingRight:'3.5rem'}} spellCheck={false} autoCapitalize="none"/>
+  <input {...props} id={id} type={visible&&!disabled?'text':'password'} disabled={disabled} dir="ltr" className={className+' pr-14'} style={{paddingRight:'3.5rem'}} spellCheck={false} autoCapitalize="none"/>
   <button type="button" disabled={disabled} aria-label={(visible?'پنهان کردن ':'نمایش ')+label} aria-pressed={visible} aria-controls={id}
    className="absolute inset-y-0 right-1 my-auto inline-flex h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
    onClick={()=>setVisible(value=>!value)}>{visible?<EyeOff size={19} aria-hidden="true"/>:<Eye size={19} aria-hidden="true"/>}</button>
@@ -34,4 +34,20 @@ export function AuthPasswordInput({id,label,disabled,className='',...props}:Pass
 export function AuthError({message,id='auth-form-error'}:{message:string;id?:string}){
  if(!message)return null;
  return <div id={id} role="alert" className="vh-auth-error mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium leading-7 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{message}</div>;
+}
+
+/** Associate local validation with the precise field; a server error is a
+ * form-level message and never attributes an authentication failure to a field. */
+export function authFieldErrorProps(field:string|null,id:string){
+ return field===id?{'aria-invalid':true as const,'aria-describedby':'auth-form-error'}:{};
+}
+export function useAuthFeedback(){
+ const [feedback,setFeedback]=useState<{message:string;field:string|null}>({message:'',field:null});
+ const setError=(message:string)=>setFeedback({message,field:null});
+ const rejectField=(field:string,message:string)=>setFeedback({message,field});
+ const clearField=(field:string)=>setFeedback(previous=>previous.field===field?{message:'',field:null}:previous);
+ useEffect(()=>{
+  if(feedback.field)document.getElementById(feedback.field)?.focus();
+ },[feedback]);
+ return {error:feedback.message,setError,rejectField,clearField,fieldProps:(id:string)=>authFieldErrorProps(feedback.field,id)};
 }

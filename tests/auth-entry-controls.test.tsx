@@ -1,7 +1,7 @@
 import React from 'react';
 import {describe,it,expect} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {AuthProgress,AuthPasswordInput,AuthError} from '../src/components/AuthEntryControls';
+import {AuthProgress,AuthPasswordInput,AuthError,authFieldErrorProps} from '../src/components/AuthEntryControls';
 import {createAuthSubmissionLock,normalizeAuthOtp} from '../src/utils/auth-entry-input';
 describe('shared account-entry controls',()=>{
  it('normalizes only OTP digits, including Persian and Arabic input',()=>{
@@ -22,4 +22,13 @@ describe('shared account-entry controls',()=>{
   const html=renderToStaticMarkup(<AuthPasswordInput id="p" label="رمز عبور" disabled/>);
   expect(html.match(/disabled=""/g)).toHaveLength(2);
  });
+});
+
+it('links only the locally invalid field to its existing error and never marks generic server failures as field errors',()=>{
+ expect(authFieldErrorProps(null,'p')).toEqual({});
+ expect(authFieldErrorProps('other','p')).toEqual({});
+ const html=renderToStaticMarkup(<><AuthPasswordInput id="p" label="رمز عبور" {...authFieldErrorProps('p','p')}/><AuthError message="خطای نمونه"/></>);
+ expect(html).toContain('aria-invalid="true"');
+ expect(html).toContain('aria-describedby="auth-form-error"');
+ expect(html).toContain('id="auth-form-error" role="alert"');
 });

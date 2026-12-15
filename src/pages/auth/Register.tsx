@@ -1,5 +1,5 @@
 import {vahedchiProduct} from '../../brand/vahedchi-preview';
-import {AuthProgress,AuthPasswordInput,AuthError,useAuthSubmission,useAuthStepFocus} from '../../components/AuthEntryControls';
+import {AuthProgress,AuthPasswordInput,AuthError,useAuthSubmission,useAuthStepFocus,useAuthFeedback} from '../../components/AuthEntryControls';
 import {normalizeAuthOtp} from '../../utils/auth-entry-input';
 import { brandCopy } from '../../brand/brand-identity';
 import { AuthPageFrame } from '../../components/AuthPageFrame';
@@ -18,7 +18,7 @@ export const Register: React.FC = () => {
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const {error,setError,rejectField,clearField,fieldProps}=useAuthFeedback();
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const {busy:isLoading,begin,finish,lock}=useAuthSubmission();
@@ -52,7 +52,7 @@ export const Register: React.FC = () => {
   const handleMobileChange = (value: string) => {
     if(lock.current.pending)return;
     const normalized = normalizeIranianMobileInput(value);
-    setMobile(normalized);
+    setMobile(normalized);clearField('register-mobile');
     if (otpChallengeId && normalized !== verifiedMobile) {
       setVerifiedMobile('');setCaptchaToken('');setCaptchaAttempt(n=>n+1);
       setOtpChallengeId('');
@@ -66,7 +66,7 @@ export const Register: React.FC = () => {
     e.preventDefault();if(lock.current.pending)return;
     setError('');
     if(otpRequired!==true||otpChallengeId)return;
-    if (!isValidIranianMobileInput(mobile)) return setError('شماره موبایل معتبر وارد کنید.');
+    if (!isValidIranianMobileInput(mobile)) return rejectField('register-mobile','شماره موبایل معتبر وارد کنید.');
     if (!otpCaptchaToken) return setError('کد امنیتی را وارد کنید.');
     if(!begin())return;
     try {
@@ -96,11 +96,11 @@ export const Register: React.FC = () => {
 
     if (otpRequired === null) return setError('دریافت تنظیمات امنیتی هنوز تکمیل نشده است.');
     if (otpRequired && (!otpChallengeId || verifiedMobile !== mobile || !/^\d{6}$/.test(otpCode))) {
-      return setError('ابتدا کد پیامکی تأیید شماره موبایل را دریافت و وارد کنید.');
+      return otpChallengeId&&verifiedMobile===mobile?rejectField('registration-otp','کد پیامکی باید شش رقم باشد.'):setError('ابتدا کد پیامکی تأیید شماره موبایل را دریافت و وارد کنید.');
     }
-    if (!name.trim()) return setError('نام و نام خانوادگی الزامی است.');
-    if (!isValidIranianMobileInput(mobile)) return setError('شماره موبایل نامعتبر است.');
-    if (password.length < 6) return setError('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+    if (!name.trim()) return rejectField('register-name','نام و نام خانوادگی الزامی است.');
+    if (!isValidIranianMobileInput(mobile)) return rejectField('register-mobile','شماره موبایل نامعتبر است.');
+    if (password.length < 6) return rejectField('register-password','رمز عبور باید حداقل ۶ کاراکتر باشد.');
 
     if(!begin())return;
     try {
@@ -159,9 +159,9 @@ export const Register: React.FC = () => {
                 نام و نام خانوادگی
               </label>
               <input
-                id="register-name" type="text" autoComplete="name" disabled={isLoading}
+                id="register-name" {...fieldProps("register-name")} type="text" autoComplete="name" disabled={isLoading}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {setName(e.target.value);clearField('register-name');}}
                 className="darschin-field dc-auth-field"
                 placeholder="علی محمدی"
               />
@@ -172,7 +172,7 @@ export const Register: React.FC = () => {
                 شماره موبایل
               </label>
               <input
-                id="register-mobile" type="tel" autoComplete="tel" inputMode="tel" disabled={isLoading}
+                id="register-mobile" {...fieldProps("register-mobile")} type="tel" autoComplete="tel" inputMode="tel" disabled={isLoading}
                 dir="ltr"
                 value={mobile}
                 onChange={(e) => handleMobileChange(e.target.value)}
@@ -185,10 +185,10 @@ export const Register: React.FC = () => {
               <label htmlFor="register-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 رمز عبور
               </label>
-              <AuthPasswordInput label="رمز عبور" id="register-password" autoComplete="new-password" disabled={isLoading}
+              <AuthPasswordInput label="رمز عبور" id="register-password" {...fieldProps("register-password")} autoComplete="new-password" disabled={isLoading}
                 dir="ltr"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {setPassword(e.target.value);clearField('register-password');}}
                 className="darschin-field dc-auth-field"
                 placeholder="••••••••"
               />
@@ -199,12 +199,12 @@ export const Register: React.FC = () => {
                 <label htmlFor="registration-otp" className="block text-sm font-bold text-slate-800 dark:text-slate-100">
                   کد شش‌رقمی پیامک‌شده به شماره <bdi dir="ltr">{verifiedMobile}</bdi>
                 </label>
-                <input id="registration-otp" type="text" dir="ltr" inputMode="numeric"
+                <input id="registration-otp" {...fieldProps("registration-otp")} aria-describedby={fieldProps("registration-otp")["aria-describedby"]?"registration-otp-help auth-form-error":"registration-otp-help"} type="text" dir="ltr" inputMode="numeric"
                   autoComplete="one-time-code" maxLength={6} value={otpCode} disabled={isLoading}
-                  onChange={event => setOtpCode(normalizeAuthOtp(event.target.value))}
+                  onChange={event => {setOtpCode(normalizeAuthOtp(event.target.value));clearField('registration-otp');}}
                   placeholder="123456"
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-center tracking-[0.4em] dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-                <p className="text-xs leading-6 text-slate-600 dark:text-slate-400">
+                <p id="registration-otp-help" className="text-xs leading-6 text-slate-600 dark:text-slate-400">
                   این کد دو دقیقه اعتبار دارد. برای شمارهٔ دیگر یا دریافت مجدد، از مرحلهٔ تأیید شماره شروع کنید.
                 </p>
                 <button type="button" disabled={isLoading} className="min-h-11 text-sm font-semibold text-teal-800 dark:text-teal-300"
