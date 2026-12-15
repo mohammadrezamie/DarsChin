@@ -4,6 +4,7 @@ on:
     paths:
       - 'research/laravel-student-plan/**'
       - 'scripts/research/sqlite-student-plan*'
+      - 'scripts/research/sqlite-student-plan-handoff.mjs'
       - 'scripts/research/student-plan-parity-v1.json'
       - '.github/workflows/successor-laravel-student-plan.yml'
   workflow_dispatch:
@@ -19,6 +20,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Verify Node SQLite support for same-file handoff
+        run: node --experimental-strip-types -e "const {DatabaseSync}=require('node:sqlite'); new DatabaseSync(':memory:').close()"
       - run: rustup toolchain install 1.100.1 --profile minimal
       - name: Locked actual Laravel Rust SQLite qualification
         run: cargo +1.100.1 test --locked --manifest-path research/laravel-student-plan/Cargo.toml

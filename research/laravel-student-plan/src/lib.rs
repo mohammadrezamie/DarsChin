@@ -6,6 +6,7 @@ mod tests {
     use laravel::{Application, db};
     use laravel::config::{Env, database::ConnectionConfig};
     use laravel::testing::MakesConsoleRequests;
+    use laravel::crypt::{Cipher,Encrypter};
     use serde_json::{json, Value};
     use sha2::{Digest,Sha256};
     db::migrations!(fn plan_migrations = "migrations");
@@ -18,6 +19,7 @@ mod tests {
             .replace_env(Env::from_iter([("APP_ENV","testing")]))
             .with_config(move |config,_| {
                 config.app.base_path=base.clone();
+                config.app.key=Some(Encrypter::generate_key(Cipher::Aes256Cbc));
                 config.database.default="primary".into();
                 let mut connection=ConnectionConfig::new(if create {
                     "sqlite://student-plan.sqlite?mode=rwc&journal_mode=wal&synchronous=full&busy_timeout=5000"
@@ -125,8 +127,8 @@ mod tests {
             let payload:Value=serde_json::from_str(&row.try_get::<String>("payload")?)?;
             assert_eq!(payload,final_row["plan"]);
         }
-        for table in ["successor_receipt","successor_audit"]{
-            assert_eq!(conn.query(&format!("SELECT count(*) FROM {table}")).scalar::<i64>().await?,Some(4));
+        for sql in ["SELECT count(*) FROM successor_receipt","SELECT count(*) FROM successor_audit"]{
+            assert_eq!(conn.query(sql).scalar::<i64>().await?,Some(4));
         }
         Ok(())
     }
@@ -159,6 +161,56 @@ mod tests {
         conn.query("UPDATE successor_actor SET session_version=1 WHERE user_id='fictional-a'").update().await?;
         assert_eq!(commit(&conn,a,&json!({"operationId":"new","expectedRevision":3,"plan":plan})).await?,status("denied"));
         verify_final(&conn,&fixture).await?;
+        conn.close().await;
+        Ok(())
+    }
+
+    // Exercise the same physical file in both directions. The helper is
+    // called only with this test-owned temporary directory and fixed fixture.
+    fn node_phase(path:&std::path::Path,phase:&str){
+        let helper=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/research/sqlite-student-plan-handoff.mjs");
+        let status=std::process::Command::new("node")
+            .arg("--experimental-strip-types").arg(helper).arg(path).arg(phase)
+            .status().expect("isolated Node runtime");
+        assert!(status.success(),"synthetic Node handoff failed");
+    }
+
+    #[tokio::test]
+    async fn sequential_node_rust_node_rust_same_file_and_receipts()->laravel::Result<()>{
+        let fixture:Value=serde_json::from_str(include_str!("../../../scripts/research/student-plan-parity-v1.json"))?;
+        let dir=tempfile::Builder::new().prefix("vahedchi-student-handoff-").tempdir()?;
+        let first=app(dir.path(),true);
+        first.command("migrate").await.assert_successful();
+        let conn=connection(&first).await?;
+        seed(&conn).await?;
+        conn.close().await;
+        drop(first);
+        // Node commits the first operation on the Laravel-created schema.
+        node_phase(dir.path(),"prefix");
+        let second=app(dir.path(),false);
+        let conn=connection(&second).await?;
+        for c in fixture["cases"].as_array().expect("cases"){
+            assert_eq!(commit(&conn,&c["actor"],&c["command"]).await?,c["expected"],"case {}",c["id"]);
+        }
+        verify_final(&conn,&fixture).await?;
+        conn.close().await;
+        drop(second);
+        // Node verifies Rust receipts against its own canonical hashing,
+        // retries every shared case and commits one additional operation.
+        node_phase(dir.path(),"finish");
+        let third=app(dir.path(),false);
+        let conn=connection(&third).await?;
+        let actor=&fixture["final"][0]["actor"];
+        let mut plan=fixture["final"][0]["plan"].clone();
+        plan["wishlistCourseIds"]=json!(["handoff-course"]);
+        let command=json!({"operationId":"handoff-node","expectedRevision":3,"plan":plan});
+        assert_eq!(commit(&conn,actor,&command).await?,committed("handoff-node",4));
+        let row=conn.query("SELECT revision,payload FROM successor_plan WHERE user_id='fictional-a' AND term_id='term-a'").select_one().await?.expect("plan");
+        assert_eq!(row.try_get::<i64>("revision")?,4);
+        assert_eq!(serde_json::from_str::<Value>(&row.try_get::<String>("payload")?)?,plan);
+        assert_eq!(conn.query("SELECT count(*) FROM successor_receipt").scalar::<i64>().await?,Some(5));
+        assert_eq!(conn.query("SELECT count(*) FROM successor_audit").scalar::<i64>().await?,Some(5));
+        assert_eq!(conn.query("SELECT count(*) FROM successor_plan").scalar::<i64>().await?,Some(2));
         conn.close().await;
         Ok(())
     }
