@@ -72,7 +72,7 @@ export const ScheduleSection: React.FC = () => {
     <section id="schedule" dir="rtl" aria-labelledby="landing-conflict-heading"
       className="scroll-mt-24 mx-auto w-full min-w-0 max-w-7xl px-3 py-16 sm:px-6 sm:py-24 lg:px-8">
       <div className="mx-auto mb-8 max-w-3xl text-center sm:mb-12">
-        <h2 id="landing-conflict-heading"
+        <h2 tabIndex={-1} id="landing-conflict-heading"
           className="mb-4 text-3xl font-black leading-snug text-slate-900 dark:text-white sm:text-4xl lg:text-5xl">
           تشخیص هوشمند تداخل
         </h2>

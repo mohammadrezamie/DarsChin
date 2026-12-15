@@ -161,13 +161,29 @@ try{
           localStorage.setItem(key, JSON.stringify(demo));
         }, step);
         await seedCoursePicker(4);
-        await view.goto(base+'#/demo/student?tab=registration');
-        await view.reload({waitUntil:'domcontentloaded'});
+        // Force a new document rather than racing a same-document hash navigation
+        // with reload; the fixture must be read before the first workspace render.
+        const courseEntry=new URL(base);
+        courseEntry.searchParams.set('coldCourseEntry','4');
+        courseEntry.hash='/demo/student?tab=registration';
+        await view.goto(courseEntry.href,{waitUntil:'domcontentloaded'});
         const flow = view.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
         const stages = flow.getByRole('group',{name:'مراحل انتخاب واحد',exact:true});
         const nextTeacher = flow.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
         const editCourses = flow.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first();
+        await nextTeacher.waitFor({state:'visible'});
         assert.equal(await stages.count(),0,'The guided course picker must not render a second progress strip');
+        assert.equal(await journey.getByRole('button',{name:'مرحلهٔ ۴: انتخاب درس‌ها',exact:true}).getAttribute('aria-current'),'step');
+        const overview=flow.getByRole('region',{name:'خلاصه انتخاب درس',exact:true});
+        const reviewSelected=overview.getByRole('button',{name:'مشاهده درس‌های منتخب',exact:true});
+        await reviewSelected.waitFor({state:'visible'});
+        const beforeReview=await view.evaluate(()=>JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')).plan);
+        await reviewSelected.focus();await view.keyboard.press('Enter');
+        await view.waitForFunction(()=>document.activeElement?.textContent==='درس‌های انتخاب‌شده');
+        await flow.getByRole('button',{name:'بازگشت به فهرست دروس',exact:true}).click();
+        await view.waitForFunction(()=>document.activeElement?.textContent==='درس‌های قابل افزودن به سبد');
+        assert.deepEqual(await view.evaluate(()=>JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')).plan),beforeReview,'Moving between course panels cannot change the saved plan');
+        assert.equal(await flow.locator('.dc-course-card').count()>0,true);
         await nextTeacher.focus();
         await view.keyboard.press('Enter');
         await view.waitForFunction(()=>document.activeElement?.matches('.dc-stepper h2')&&
@@ -175,6 +191,20 @@ try{
         const demoPlan = () => view.evaluate(()=>JSON.parse(localStorage.getItem('darschin_browser_mock_pilot_v4')).plan);
         const saved = await demoPlan();
         assert.equal(saved.journeyStep,5);
+        const teacherSearch=flow.getByRole('textbox',{name:'جست‌وجوی استاد یا شماره گروه',exact:true});
+        await teacherSearch.waitFor();
+        const candidateCards=flow.locator('.dc-teacher-card[data-choice-state="candidate"]:visible');
+        const savedCards=flow.locator('.dc-teacher-card[data-choice-state="primary"]:visible,.dc-teacher-card[data-choice-state="alternative"]:visible');
+        const savedCount=await savedCards.count();
+        await teacherSearch.fill('no-synthetic-match-941');
+        await flow.getByRole('button',{name:'پاک‌کردن فیلتر',exact:true}).waitFor();
+        assert.equal(await candidateCards.count(),0,'Unmatched unselected groups disappear');
+        assert.equal(await savedCards.count(),savedCount,'Saved primary/fallback groups remain visible during search');
+        await flow.getByRole('button',{name:'پاک‌کردن فیلتر',exact:true}).click();
+        assert.equal(await teacherSearch.inputValue(),'');
+        await flow.getByRole('button',{name:'گروه‌های مجاز',exact:true}).click();
+        assert.equal(await flow.getByRole('button',{name:'گروه‌های مجاز',exact:true}).getAttribute('aria-pressed'),'true');
+        assert.deepEqual(await demoPlan(),saved,'Teacher search and filtering do not mutate the plan');
         assert.deepEqual(saved.wishlistCourseIds,['math2']);
         await view.reload({waitUntil:'domcontentloaded'});
         await editCourses.waitFor();
@@ -226,9 +256,16 @@ try{
   const heroStatus=page.locator('#hero').getByRole('status');
   await heroStatus.getByText('تداخل زمانی در برنامهٔ نمونه',{exact:true}).waitFor();
   assert.match(await heroStatus.innerText(),/ریاضی عمومی ۲ و الکترونیک ۱/);
+  const weekPreview=page.getByRole('region',{name:'برنامه انتخابی نمونه',exact:true});
+  assert.equal(await weekPreview.locator('[data-conflict="true"]').count(),2);
+  assert.equal(await weekPreview.getByText('تداخل زمانی',{exact:true}).count(),2);
+  assert.equal(await weekPreview.locator('[data-preview-course]').count(),3);
   await screenshot('01e-interactive-conflict');
   await conflictExample.click();
   await heroStatus.getByText('بدون تداخل کلاس در دادهٔ نمونه',{exact:true}).waitFor();
+  assert.equal(await weekPreview.locator('[data-conflict="true"]').count(),0);
+  assert.equal(await weekPreview.locator('[data-preview-course]').count(),2);
+  report.checks.push('Landing week preview shares selected courses, actual time intervals and explicit conflict labels');
   await page.evaluate(()=>window.scrollTo(0,0));
   const demandIntro=page.getByRole('region',{name:'ابزار نیازسنجی ترم آینده'});
   await visible(demandIntro,'Demand overview on landing');
@@ -240,8 +277,12 @@ try{
   // Exercise explicit theme selection, storage persistence and reset.
   const selectTheme=async(mode)=>{
     if(mobile)await page.getByRole('combobox',{name:'انتخاب حالت نمایش'}).selectOption(mode);
-    else await page.getByRole('button',{name:mode==='dark'?'حالت شب':'حالت روز',exact:true}).click();
-    await page.waitForFunction(value=>document.documentElement.classList.contains('dark')===(value==='dark'),mode);
+    else await page.getByRole('button',{name:({dark:'حالت شب',light:'حالت روز',system:'حالت خودکار'})[mode],exact:true}).click();
+    await page.waitForFunction(value=>{
+      const expected=value==='dark'||(value==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+      return document.documentElement.classList.contains('dark')===expected&&
+        document.documentElement.style.colorScheme===(expected?'dark':'light');
+    },mode);
   };
   const checkPalette=async(mode)=>{
     const actual=await page.evaluate(()=>{
@@ -262,13 +303,12 @@ try{
     assert.equal(actual.meta,actual.canvas);
     assert.equal(actual.logo,true);
     const action=await page.locator('#hero .dc-primary-action').first().evaluate(el=>{const s=getComputedStyle(el);return {color:s.color,radius:parseFloat(s.borderTopLeftRadius),height:el.getBoundingClientRect().height,transition:s.transitionDuration};});
-    assert.equal(action.color,dark?'rgb(237, 244, 255)':'rgb(32, 61, 120)');
-    assert(action.radius>=22&&action.height>=44,'Optical CTA must remain thumb-accessible');
+    assert.equal(action.color,dark?'rgb(23, 56, 42)':'rgb(255, 255, 255)');
+    assert(action.radius===14&&action.height>=44,'Editorial CTA must remain thumb-accessible');
     // Global accessibility fallback uses 0.01ms, serialized differently by engines.
     const durations=action.transition.split(',').map(value=>{const s=value.trim();return parseFloat(s)*(s.endsWith('ms')?1:1000);});
     assert(durations.every(ms=>Number.isFinite(ms)&&ms<=0.1),'Reduced motion must make CTA transition effectively instant');
-    const supported=await page.evaluate(()=>CSS.supports('backdrop-filter','blur(1px)'));
-    if(supported)assert.match(actual.glass,/blur\(/);
+    assert.equal(actual.glass,'none','Editorial navigation is intentionally opaque');
     report.checks.push(mode+' neutral palette and browser chrome verified');
   };
   await selectTheme('dark');
@@ -285,6 +325,28 @@ try{
   await selectTheme('light');
   await checkPalette('light');
   report.checks.push('Explicit light theme restored');
+  // Exercise actual browser storage events and live OS preference changes.
+  const secondThemePage=await page.context().newPage();
+  try {
+    await secondThemePage.goto(base+'#/');
+    await secondThemePage.getByRole('link',{name:'ورود دمو دانشجو',exact:true}).waitFor();
+    await secondThemePage.evaluate(()=>localStorage.setItem('darschyn_theme_mode','dark'));
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await secondThemePage.evaluate(()=>localStorage.setItem('darschyn_theme_mode','invalid-legacy-value'));
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await selectTheme('light');
+    await secondThemePage.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+    await page.emulateMedia({colorScheme:'light'});
+    await selectTheme('system');
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+    await page.emulateMedia({colorScheme:'light'});
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+    await selectTheme('light');
+    report.checks.push('Theme synchronizes across tabs, normalizes invalid storage and follows OS only in automatic mode');
+  } finally { await secondThemePage.close(); }
   if(mobile){
     await page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true}).click();
     await visible(page.getByRole('dialog',{name:'منوی اصلی صفحه'}),'Mobile landing navigation opens');
@@ -292,18 +354,66 @@ try{
     await page.getByRole('dialog',{name:'منوی اصلی صفحه'}).waitFor({state:'hidden'});
     report.checks.push('Mobile landing navigation closes');
   }
+  const landingMenu=page.getByRole('button',{name:'بازکردن منوی اصلی',exact:true});
+  const landingDrawer=page.getByRole('dialog',{name:'منوی اصلی صفحه',exact:true});
+  const landingNav=page.getByRole('navigation',{name:'ناوبری صفحه',exact:true});
+  const landingViewport=page.viewportSize();
+  for(const width of [320,768,1279]){
+    await page.setViewportSize({width,height:844});
+    await landingMenu.click();
+    await landingDrawer.waitFor();
+    assert.equal(await landingDrawer.evaluate(el=>el.matches(':modal')),true);
+    await landingDrawer.getByRole('link',{name:'قوانین آموزشی',exact:true}).click();
+    await page.waitForURL(/#\/#eligibility$/);
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('#eligibility h2'));
+    await landingDrawer.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+    await layout('Landing section navigation '+width);
+    await page.goto(base+'#/');
+    await visible(page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}),'Landing remains reachable');
+  }
+  await landingMenu.click();
+  await landingDrawer.waitFor();
+  await page.setViewportSize({width:1280,height:844});
+  await landingDrawer.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+  await landingNav.waitFor();
+  await layout('Wide landing navigation');
+  await landingNav.getByRole('link',{name:'نیازسنجی',exact:true}).click();
+  await page.waitForURL(/#\/#demand-showcase$/);
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#demand-showcase h2'));
+  assert.equal(await landingNav.getByRole('link',{name:'نیازسنجی',exact:true}).getAttribute('aria-current'),'location');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#demand-showcase h2'));
+  report.checks.push('Landing navigation works across native modal, desktop, hash deep links and reload');
+  await page.setViewportSize(landingViewport);
+  await page.goto(base+'#/');
   await page.getByRole('link',{name:'ورود دمو دانشجو',exact:true}).click();
   await page.waitForURL(/#\/demo\/student(?:\?|$)/);
   await visible(page.getByText('دموی پایلوت برق علوم و تحقیقات — دانشجوی آزمایشی',{exact:true}),'Synthetic student workspace');
+  const studentRoute=page.url();
+  await page.getByRole('link',{name:'رفتن به محتوای اصلی',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.activeElement?.id==='darschin-page-content');
+  assert.equal(page.url(),studentRoute,'Skip link must preserve the HashRouter demo route');
+  report.checks.push('Keyboard skip link retains static student route and focuses content');
   if(mobile){
     await visible(page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}),'Student mobile dock');
     await page.getByRole('button',{name:'بخش‌های بیشتر میز کار'}).click();
     const sheet=page.getByRole('dialog',{name:'سایر بخش‌های میز کار دانشجو'});
     await visible(sheet,'Student mobile navigation sheet');
     await screenshot('02-student-navigation');
-    await sheet.getByRole('button',{name:'بستن فهرست بخش‌ها'}).click();
+    assert.equal(await sheet.evaluate(el=>el.matches(':modal')),true);
+    await page.keyboard.press('Escape');
     await sheet.waitFor({state:'hidden'});
-    report.checks.push('Student mobile navigation closes');
+    assert.equal(await page.getByRole('button',{name:'بخش‌های بیشتر میز کار'}).evaluate(el=>document.activeElement===el),true);
+    await page.getByRole('button',{name:'بخش‌های بیشتر میز کار'}).click();
+    await sheet.waitFor();
+    await page.setViewportSize({width:768,height:844});
+    await sheet.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
+    await page.setViewportSize(viewport);
+    report.checks.push('Student native sheet dismisses, restores focus and releases scroll lock on desktop resize');
   }else await visible(page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'}),'Student desktop navigation');
   await layout('Student workspace');
   await screenshot('03-student');
@@ -332,9 +442,26 @@ try{
     const menu=page.getByRole('dialog',{name:'فهرست بخش‌های مدیریت'});
     await visible(menu,'Admin mobile navigation opens');
     await screenshot('04-admin-navigation');
-    await menu.getByRole('button',{name:'بستن فهرست مدیریت'}).click();
+    assert.equal(await menu.evaluate(el=>el.matches(':modal')),true);
+    const search=menu.getByRole('searchbox',{name:'جست‌وجوی بخش‌های مدیریت'});
+    await search.fill('بانك دروس');
+    await menu.getByRole('button',{name:'بانک دروس',exact:true}).waitFor();
+    assert.equal(await menu.getByRole('button',{name:'کاربران و دسترسی‌ها',exact:true}).count(),0);
+    await search.fill('');
+    await search.press('/');
+    assert.equal(await search.inputValue(),'/');
+    await search.fill('');
+    await page.keyboard.press('Escape');
     await menu.waitFor({state:'hidden'});
-    report.checks.push('Admin mobile navigation closes');
+    assert.equal(await page.getByRole('button',{name:'بازکردن فهرست بخش‌های مدیریت'}).evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press('Control+k');
+    await menu.waitFor();
+    assert.equal(await search.evaluate(el=>document.activeElement===el),true);
+    await page.setViewportSize({width:1024,height:844});
+    await menu.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
+    await page.setViewportSize(viewport);
+    report.checks.push('Admin native drawer supports normalized search, Escape, focus and desktop resize');
   }else await visible(page.getByRole('complementary',{name:'ناوبری دسکتاپ مدیریت'}),'Admin desktop navigation');
   await layout('Admin workspace');
   await screenshot('05-admin');
@@ -342,6 +469,63 @@ try{
   await layout('Dark admin workspace');
   await screenshot('05a-admin-dark');
   await selectTheme('light');
+  await page.getByRole('button',{name:'بازکردن آزمایشگاه ارائه ترم آینده',exact:true}).click();
+  const departmentLab=page.getByRole('region',{name:'آزمایشگاه برنامه‌ریزی ارائه ترم آینده'});
+  await visible(departmentLab,'Synthetic department planning lab opens');
+  const secondSection=departmentLab.getByRole('article',{name:'گروه نمونه ۲'});
+  await visible(departmentLab.getByText('در داده‌های نمونه، مانع منابع یافت نشد؛ این نتیجه تأیید رسمی نیست.',{exact:true}),'Concurrent sections with different instructors are valid');
+  assert.equal(await departmentLab.getByRole('option',{name:'درس عمومی نمونه',exact:true}).count(),0);
+  await secondSection.getByLabel('استاد',{exact:true}).selectOption('a');
+  await visible(secondSection.getByText('هم‌پوشانی زمان تدریس استاد',{exact:true}),'Same instructor collision is detected');
+  await departmentLab.getByRole('button',{name:'بازنشانی نمونه',exact:true}).click();
+  await departmentLab.getByText('در داده‌های نمونه، مانع منابع یافت نشد؛ این نتیجه تأیید رسمی نیست.',{exact:true}).waitFor();
+  await departmentLab.getByRole('button',{name:'افزودن گروه نمونه',exact:true}).click();
+  await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).getByText('استاد نامشخص',{exact:true}).waitFor();
+  await departmentLab.getByRole('button',{name:'حذف گروه نمونه ۳',exact:true}).click();
+  await departmentLab.getByRole('button',{name:'محاسبه پیشنهاد نمونه',exact:true}).click();
+  const proposed=departmentLab.getByRole('region',{name:'نتیجه پیشنهاد گروه‌ها'});
+  await visible(proposed.getByText('آزمایشگاه مدار: تقاضا نامشخص',{exact:true}),'Unknown demand is not automatically scheduled');
+  assert.equal(await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).count(),0,'Proposal does not mutate the existing draft');
+  await departmentLab.getByRole('button',{name:'بازکردن مدیریت منابع تدریس',exact:true}).click();
+  const resourceEditor=departmentLab.getByRole('region',{name:'مدیریت منابع تدریس نمونه'});
+  await resourceEditor.getByText('استاد نمونه الف · عضو هیئت علمی · ۱ گروه',{exact:true}).click();
+  const firstResource=resourceEditor.getByRole('article',{name:'منبع تدریس ۱'});
+  assert.equal(await firstResource.getByRole('button',{name:'حذف منبع تدریس ۱'}).isDisabled(),true);
+  await firstResource.getByRole('spinbutton',{name:'سقف دقیقه هفتگی'}).fill('60');
+  await proposed.waitFor({state:'hidden'});
+  await departmentLab.getByRole('article',{name:'گروه نمونه ۱'}).getByText('بیش از سقف تدریس',{exact:true}).waitFor();
+  await firstResource.getByRole('spinbutton',{name:'سقف دقیقه هفتگی'}).fill('360');
+  await departmentLab.getByRole('button',{name:'بستن مدیریت منابع تدریس',exact:true}).click();
+  await departmentLab.getByRole('button',{name:'محاسبه پیشنهاد نمونه',exact:true}).click();
+  await proposed.getByRole('button',{name:'افزودن پیشنهاد به پیش‌نویس نمونه'}).click();
+  await departmentLab.getByRole('article',{name:'گروه نمونه ۳'}).waitFor();
+  await departmentLab.getByText('در داده‌های نمونه، مانع منابع یافت نشد؛ این نتیجه تأیید رسمی نیست.',{exact:true}).waitFor();
+  const draftWorkflow=departmentLab.getByRole('region',{name:'نسخه‌بندی و تأیید نمونه'});
+  assert.equal(await draftWorkflow.getByRole('button',{name:'ارسال نمونه برای بررسی',exact:true}).isDisabled(),true);
+  await draftWorkflow.getByRole('button',{name:'ثبت نسخه نمونه',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'ارسال نمونه برای بررسی',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'تأیید نسخه نمونه توسط آموزش',exact:true}).waitFor();
+  await draftWorkflow.getByRole('textbox',{name:'دلیل برگشت',exact:true}).fill('بازبینی نمونه');
+  await draftWorkflow.getByRole('button',{name:'برگشت برای اصلاح نمونه',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'ثبت نسخه نمونه',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'ارسال نمونه برای بررسی',exact:true}).click();
+  await draftWorkflow.getByRole('button',{name:'تأیید نسخه نمونه توسط آموزش',exact:true}).click();
+  await visible(draftWorkflow.getByText('نسخه تأییدشده ثابت است. تغییرات جاری در آن اعمال نمی‌شوند.',{exact:true}),'Approved synthetic revision is immutable');
+  await layout('Department offering lab');
+  await screenshot('05b-department-planner');
+  await page.getByRole('button',{name:'بستن آزمایشگاه ارائه ترم آینده',exact:true}).click();
+  await departmentLab.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'بازکردن الگوچین ورودی جدید',exact:true}).click();
+  const cohortLab=page.getByRole('region',{name:'الگوچین ورودی جدید نمونه'});
+  await visible(cohortLab,'New intake pattern allocation lab');
+  for(let i=0;i<8;i++)await cohortLab.getByRole('button',{name:'پیشنهاد الگوی بعدی',exact:true}).click();
+  const handoff=cohortLab.getByRole('region',{name:'پیش‌نمایش تحویل الگوها به آموزش'});
+  await visible(handoff.getByText('۴۰۰ نفر در بسته نمونه؛ ۰ نفر هنوز بدون الگو. این فهرست صرفاً برای بررسی آموزش است.',{exact:true}),'Eight fifty-seat patterns cover 400 synthetic students');
+  await cohortLab.getByRole('article',{name:'الگوی ورودی ۱',exact:true}).getByRole('spinbutton',{name:'سهمیه الگو',exact:true}).fill('51');
+  await visible(handoff.getByText('برای تهیه بسته، الگوها و ظرفیت‌های مشترک باید بدون هشدار باشند.',{exact:true}),'Over-allocation suppresses handoff');
+  await page.getByRole('button',{name:'بستن الگوچین ورودی جدید',exact:true}).click();
+  await cohortLab.waitFor({state:'hidden'});
+  report.checks.push('Department draft is synthetic, editable, and checks teaching resources rather than student timetable collisions');
   // Open the two synthetic common surveys through the real admin UI.
   await page.goto(base+'#/demo/admin?tab=demand',{waitUntil:'domcontentloaded'});
   await visible(page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}),'Admin demand workspace');
@@ -668,12 +852,22 @@ try{
   await page.goto(base+'#/admin',{waitUntil:'domcontentloaded'});
   await page.waitForURL(/#\/login(?:\?|$)/);
   await visible(page.getByRole('heading',{name:'فقط می‌خواهی سایت را امتحان کنی؟'}),'Anonymous real admin route redirects to login');
+  await visible(page.getByRole('region',{name:'محدودیت ورود در پیش‌نمایش'}),'Static login explicitly explains unavailable authentication');
+  assert.equal(await page.locator('input[type="password"],input[type="tel"]').count(),0);
+  assert.equal(await page.getByRole('img',{name:/تصویر کد امنیتی/}).count(),0);
   await layout('Login');
   await screenshot('06-login');
   await selectTheme('dark');
   await layout('Dark login');
   await screenshot('06b-login-dark');
   await selectTheme('light');
+  for(const route of ['/register','/forgot-password']){
+    await page.goto(base+'#'+route,{waitUntil:'domcontentloaded'});
+    await visible(page.getByRole('region',{name:'محدودیت ورود در پیش‌نمایش'}),'Static '+route+' explicitly disables real authentication');
+    assert.equal(await page.locator('input[type="password"],input[type="tel"]').count(),0);
+    assert.equal(await page.getByRole('img',{name:/تصویر کد امنیتی/}).count(),0);
+  }
+  report.checks.push('Static authentication routes never collect account credentials or fake CAPTCHA');
   await page.goto(base+'#/demo/student?tab=passed',{waitUntil:'domcontentloaded'});
   const recordsSearch=page.getByRole('textbox',{name:'جست‌وجو در سوابق تحصیلی'});
   const addMath=page.getByRole('button',{name:'ثبت قبولی ریاضی عمومی ۲',exact:true});
@@ -728,6 +922,11 @@ try{
   const startingPlan=await readDemoPlan()??{wishlist:[],selected:['off-math2','off-physics']};
   assert(Array.isArray(startingPlan.selected));
   assert.equal(await removeCircuits.count(),0,'The new demo choice must start unsaved');
+  const discoveryFilters=wishlist.getByRole('group',{name:'فیلتر وضعیت درس‌ها'});
+  await discoveryFilters.getByRole('button',{name:/^بدون ارائه در داده‌ها/}).click();
+  assert.equal(await discoveryFilters.getByRole('button',{name:/^بدون ارائه در داده‌ها/}).getAttribute('aria-pressed'),'true');
+  await discoveryFilters.getByRole('button',{name:/^همه/}).click();
+  assert.deepEqual(await readDemoPlan()??startingPlan,startingPlan,'Filtering is read-only');
   await wishlistSearch.fill('  مدارهاي  الكتريكي  ١  ');
   assert.equal(await addCircuits.count(),1,'Wishlist must match the equivalent Persian spelling');
   await wishlistSearch.fill('demo-۱۰۲');

@@ -7,6 +7,7 @@ import { activeRegistrationOfferingIds, canPrioritizeOffering } from '../domain/
 import type { RegistrationStep } from '../domain/registration-queue';
 import { completedRegistrationCourseIds, parseStoredRegistrationTokens, reconcileRegistrationTokens, registrationProgressToken } from '../domain/registration-progress';
 import { copyTextWithFallback } from '../utils/clipboard';
+import { registrationReadiness } from '../domain/registration-readiness';
 
 interface ChartRules {
   curriculum: { id: string; name: string; version: string };
@@ -19,6 +20,8 @@ interface Props {
   coursePriorities: string[];
   offeringPriorities?: Record<string, string[]>;
   chosenCourseIds?: string[];
+  courseNames?: ReadonlyMap<string,string>;
+  onReviewTeachers?: () => void;
   planBusy?: boolean;
   analysisRefreshing?: boolean;
   onRefreshAnalysis?: () => void;
@@ -38,12 +41,12 @@ const queueCopyMessage: Record<ReturnType<typeof registrationQueueCopyState>, st
   marked: 'همهٔ گروه‌های این صف در همین مرورگر علامت خورده‌اند؛ ثبت را در معیار بررسی کن.',
   manual: 'فعلاً کپی سریع در دسترس نیست؛ قوانین و سوابق را دوباره بررسی کن.',
   unavailable: 'کد آماده‌ای برای درس بعدی نیست؛ جزئیات گروه‌ها و هشدارها را ببین.',
-  ready: 'کد درس بعدی قابل کپی است؛ ثبت همچنان دستی است.',
+  ready: 'کد درس بعدی قابل کپی است؛ گروه را در سامانه اصلی پیدا و انتخاب کن.',
   'verify-catalog': 'کد درس بعدی از کاتالوگ آمده؛ پیش از ثبت، آن را در معیار تطبیق بده.',
 };
 
 export const RegistrationLaunchpad: React.FC<Props> = ({
-  evaluations,selectedOfferingIds,coursePriorities,offeringPriorities = {},chosenCourseIds,planBusy = false,analysisRefreshing = false,onRefreshAnalysis,onSelectPrimaryOffering,profile,curriculumId,onEditPriorities,onReorderCourses,
+  evaluations,selectedOfferingIds,coursePriorities,offeringPriorities = {},chosenCourseIds,courseNames,onReviewTeachers,planBusy = false,analysisRefreshing = false,onRefreshAnalysis,onSelectPrimaryOffering,profile,curriculumId,onEditPriorities,onReorderCourses,
 }) => {
   const [rules,setRules]=useState<AcademicRule[]>([]);
   const [passed,setPassed]=useState<StudentPassedCourse[]>([]);
@@ -103,9 +106,10 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
       return ()=>{alive=false;};
     }
     setLoading(true);setError('');
+    const controller=new AbortController();
     void Promise.all([
-      apiRequest<ChartRules>(`/api/curriculum/${encodeURIComponent(curriculumId)}/full`),
-      apiRequest<{passedCourses:StudentPassedCourse[]}>('/api/student/passed-courses'),
+      apiRequest<ChartRules>(`/api/curriculum/${encodeURIComponent(curriculumId)}/full`,{signal:controller.signal}),
+      apiRequest<{passedCourses:StudentPassedCourse[]}>('/api/student/passed-courses',{signal:controller.signal}),
     ]).then(([chart,history])=>{
       if(!alive)return;
       if(!chart.success||!history.success||!chart.data||!history.data||
@@ -120,7 +124,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
       setVerifiedContextKey(academicContextKey);
     }).catch(()=>{if(alive)setError('ارتباط برای دریافت سوابق یا قوانین برقرار نشد؛ کپی سریع تا بررسی دوباره غیرفعال است.');})
       .finally(()=>{if(alive)setLoading(false);});
-    return ()=>{alive=false};
+    return ()=>{alive=false;controller.abort();};
   },[academicContextKey]);
 
   const activeSelectedIds=activeRegistrationOfferingIds(selectedOfferingIds,evaluations,chosenCourseIds);
@@ -158,6 +162,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   // course code. Changing a group's offering invalidates its old check mark.
   const completedCourses=completedRegistrationCourseIds(queue.steps,activeDoneTokens);
   const next=rulesReady&&progressReady?queue.steps.find(s=>s.ready&&!completedCourses.has(s.courseId)&&s.copyCode&&!s.dependencyCourseIds.some(id=>!completedCourses.has(id))):undefined;
+  const readiness=registrationReadiness(queue.steps,chosenCourseIds,completedCourses,rulesReady&&progressReady&&!planBusy&&!sortMode);
   const quickCopyState=registrationQueueCopyState({
     total:queue.steps.length,marked:completedCourses.size,unverifiedCount:unverifiedOfferingIds.size,
     refreshing:analysisRefreshing,saving:planBusy,sorting:sortMode,
@@ -203,7 +208,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
     <div className="dc-workspace-hero flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-3" data-tone="violet">
       <div className="min-w-0">
         <h2 className="flex items-center gap-2 text-base font-bold text-teal-950 dark:text-teal-100">
-          <Zap className="h-4 w-4"/> صف ثبت و اولویت‌ها
+          <Zap className="h-4 w-4"/> صف کپی کد درس
         </h2>
         <p className="mt-0.5 text-xs leading-6 text-teal-900 dark:text-teal-300">
           {queue.steps.length} درس · {completedCourses.size} گروه علامت‌خورده در همین مرورگر
@@ -225,9 +230,24 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
         <button type="button" disabled={planBusy} onClick={onEditPriorities} className="min-h-11 rounded-full dc-secondary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-600">ویرایش درس‌ها</button>
       </div>
     </div>
+    <section aria-label="آمادگی صف ثبت" className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+        {[{label:'درس در فهرست',value:readiness.chosen},{label:'درس در صف',value:readiness.queued},{label:'علامت دستی در مرورگر',value:readiness.manualMarks}].map(item=><div key={item.label} className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800"><strong className="block text-lg tabular-nums">{item.value.toLocaleString('fa-IR')}</strong><span>{item.label}</span></div>)}
+      </div>
+      {readiness.missing.length>0&&<div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-7 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+        <p className="font-bold">{readiness.missing.length.toLocaleString('fa-IR')} درس منتخب هنوز در صف نیست؛ گروه اول یا اطلاعات ارائه را بررسی کن.</p>
+        <ul className="list-disc ps-4">{readiness.missing.map((id,index)=><li key={id}>{courseNames?.get(id)||evaluations.find(row=>row.courseId===id)?.courseName||'درس '+(index+1).toLocaleString('fa-IR')+' از موارد نیازمند بررسی'}</li>)}</ul>
+        {onReviewTeachers&&<button type="button" disabled={planBusy||sortMode} onClick={onReviewTeachers} className="dc-secondary-action mt-2 min-h-11 rounded-xl px-3 font-bold">بازبینی استاد و گروه</button>}
+      </div>}
+      {readiness.actionable===null?<p className="mt-2 text-xs leading-6 text-slate-600 dark:text-slate-300">آمادگی کپی پس از بررسی قوانین، سوابق و وضعیت برنامه مشخص می‌شود.</p>:<div className="mt-2 space-y-1 text-xs leading-6">
+        <p>{readiness.actionable.toLocaleString('fa-IR')} درس قابل کپی اکنون · {readiness.needsReview?.toLocaleString('fa-IR')} درس نیازمند بررسی · {readiness.waitingForDependency?.toLocaleString('fa-IR')} درس منتظر همنیاز</p>
+        {readiness.next&&<p className="font-bold text-teal-900 dark:text-teal-200">درس بعدی: {readiness.next.courseName} · گروه {readiness.next.groupCode||'نامشخص'}</p>}
+      </div>}
+      <p className="mt-2 text-xs leading-6 text-slate-600 dark:text-slate-300">علامت‌های دستی فقط چک‌لیست این مرورگر هستند؛ تأیید ثبت رسمی دانشگاه نیستند.</p>
+    </section>
     <p className="flex items-start gap-2 px-1 text-xs leading-6 text-slate-600 dark:text-slate-300">
       <LockKeyhole className="mt-1 h-4 w-4 shrink-0"/>
-      این فهرست فقط راهنمای ثبت دستی در سامانهٔ معیار است؛ فقط بعد از ثبت واقعی همان گروه، تیکش را بزن. با تغییر گروه یا کد ارائه، تیک قبلی معتبر نیست. کدهای ساختگی دمو هم معتبر نیستند.
+      این فهرست فقط راهنمای ثبت دستی در سامانهٔ معیار است؛ کد درس را کپی کن، سپس گروه و استاد موردنظر را در سامانه اصلی پیدا کن. شماره گروه صرفاً راهنماست. فقط بعد از ثبت واقعی همان گروه، تیکش را بزن. با تغییر گروه یا کد درس، تیک قبلی معتبر نیست. شیوه جست‌وجوی معیار هنوز نیازمند تأیید است؛ کدهای ساختگی دمو معتبر نیستند.
     </p>
     {loading&&<p role="status" className="text-xs text-slate-600 dark:text-slate-300"><RefreshCw aria-hidden="true" className="ml-1 inline h-4 w-4 animate-spin motion-reduce:animate-none"/>در حال تطبیق قوانین… کپی سریع پس از بررسی فعال می‌شود.</p>}
     {!loading&&(error||rules.length===0)&&<p role="status" className="rounded-lg bg-amber-50 p-2 text-xs leading-6 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -289,8 +309,10 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
               {offering?.instructor||'استاد نامشخص'} · {time||'ساعت نامشخص'} · گروه {step.groupCode||'؟'}
             </span>
             <span className="min-w-0 break-all text-slate-600 dark:text-slate-300">
-              کد {step.codeFromOffering ? 'ارائه' : 'تأییدنشده'}: <code dir="ltr" className="font-mono">{step.copyCode||'نامشخص'}</code>
+              کد درس: <code dir="ltr" className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono font-bold text-slate-900 dark:bg-slate-800 dark:text-slate-100">{step.copyCode||'نامشخص'}</code>{!step.codeFromOffering?' · از کاتالوگ':''}
             </span>
+            <span className="text-slate-600 dark:text-slate-300">امتحان: <bdi>{offering?.examDate||'اعلام نشده'}</bdi></span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">{done?'علامت‌خورده در مرورگر':!rulesReady?'در انتظار بررسی':!step.ready?'نیازمند بررسی':locked?'منتظر همنیاز':!step.codeFromOffering?'کد نیازمند تطبیق':'در صف آماده کپی'}</span>
           </div>
           {(() => {
             const alternatives = [...new Set(offeringPriorities[step.courseId] || [])]
@@ -327,16 +349,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
             <details className="w-full border-t border-amber-100 text-xs text-amber-800 dark:border-amber-900/60 dark:text-amber-300">
               <summary className="cursor-pointer px-8 py-1 font-semibold">جزئیات کد و وابستگی‌ها</summary>
               <div className="space-y-1 px-8 pb-2 leading-6">
-                <p>کد: <code dir="ltr">{step.copyCode||'نامشخص'}</code> · گروه: <code dir="ltr">{step.groupCode||'نامشخص'}</code></p>
-                {step.groupCode && (
-                  <button type="button"
-                    disabled={sortMode||!rulesReady||!step.ready||locked||planBusy}
-                    onClick={()=>void copy(step.groupCode,`شمارهٔ گروه ${step.courseName}`)}
-                    aria-label={`کپی شماره گروه ${step.courseName}`}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-amber-900 dark:bg-slate-900 dark:text-amber-200">
-                    <ClipboardCopy aria-hidden="true" className="h-4 w-4"/> کپی شماره گروه
-                  </button>
-                )}
+                <p>کد درس برای جست‌وجو: <code dir="ltr">{step.copyCode||'نامشخص'}</code> · شماره گروه برای تطبیق: <code dir="ltr">{step.groupCode||'نامشخص'}</code></p>
                 {step.copyCode?.startsWith('DEMO-')&&<p>کد آزمایشی است، برای ثبت واقعی استفاده نکن.</p>}
                 {step.dependencyNames.length>0&&<p>ابتدا همنیاز: {step.dependencyNames.join('، ')}</p>}
                 {step.warnings.map((text,i)=><p key={i}>{text}</p>)}

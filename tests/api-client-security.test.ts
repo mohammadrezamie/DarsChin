@@ -70,6 +70,24 @@ describe('same-origin API client security and resiliency', () => {
     expect(new Headers(options.headers).get('Authorization')).toBe('Bearer fixture-token');
   });
 
+  it.each(['VITE_STATIC_PREVIEW','VITE_FRONTEND_ONLY_PREVIEW'])('never accesses live API or durable auth storage in %s', async flag => {
+    vi.stubEnv(flag,'true');
+    const storage={getItem:vi.fn(),setItem:vi.fn(),removeItem:vi.fn()};
+    const network=vi.fn();
+    vi.stubGlobal('localStorage',storage);
+    vi.stubGlobal('fetch',network);
+    vi.stubGlobal('window',{location:{pathname:'/login',hash:''}});
+    expect(getStoredToken()).toBeNull();
+    setStoredToken('synthetic-preview-token');
+    setStoredToken(null);
+    expect((await apiRequest('/api/auth/login',{method:'POST',body:'{}'})).success).toBe(false);
+    expect((await apiRequest('/api/security/challenge')).success).toBe(false);
+    vi.stubGlobal('window',{location:{pathname:'/demo/admin',hash:''}});
+    expect((await refreshHostedAdminDemoSession()).success).toBe(false);
+    expect(network).not.toHaveBeenCalled();
+    for(const method of Object.values(storage))expect(method).not.toHaveBeenCalled();
+  });
+
   it('adds the JSON content type for JSON bodies, without overwriting explicit headers', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({ success: true }));
     vi.stubGlobal('fetch', fetchMock);

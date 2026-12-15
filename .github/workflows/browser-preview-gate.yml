@@ -13,6 +13,9 @@ on:
       - "package.json"
       - "bun.lock"
       - "scripts/build-pages-preview.mjs"
+      - "scripts/build-vercel-preview.mjs"
+      - "scripts/browser-root-preview-smoke.mjs"
+      - "vercel.json"
       - "scripts/browser-preview-smoke.mjs"
       - "scripts/configure-browser-apt.sh"
       - ".github/workflows/browser-preview-gate.yml"
@@ -68,6 +71,11 @@ jobs:
           node "$BROWSER_QA_ROOT/node_modules/playwright/cli.js" install --with-deps "$BROWSER_ENGINE"
       - name: Run real browser smoke and responsive checks
         run: node scripts/browser-preview-smoke.mjs
+      - name: Build and verify the root-hosted frontend-only preview
+        if: matrix.engine == 'chromium'
+        run: |
+          node scripts/build-vercel-preview.mjs
+          node scripts/browser-root-preview-smoke.mjs
       - name: Preserve synthetic screenshots and diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

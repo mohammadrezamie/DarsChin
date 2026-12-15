@@ -4,11 +4,13 @@
 
 import type { ApiResponse } from '../types';
 import { PLAN_VERSION_HEADER } from './student-plan-version';
+import { isOfflinePreview } from '../config/preview-boundary';
 
 export const TOKEN_STORAGE_KEY = 'darschyn_auth_token';
 export const API_TIMEOUT_MS = 20_000;
 
 export function getStoredToken(): string | null {
+  if (isOfflinePreview()) return null;
   try {
     return typeof localStorage === 'undefined' ? null : localStorage.getItem(TOKEN_STORAGE_KEY);
   } catch {
@@ -18,6 +20,7 @@ export function getStoredToken(): string | null {
 }
 
 export function setStoredToken(token: string | null): void {
+  if (isOfflinePreview()) return;
   try {
     if (typeof localStorage === 'undefined') return;
     if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
@@ -48,7 +51,7 @@ export async function apiRequest<T = any>(
     return { success: false, error: 'آدرس درخواست نامعتبر است.' };
   }
 
-  // The Pages build is strictly offline/mock: it must never call live APIs.
+  // Both preview builds must never call live APIs. Hash routing remains Pages-only.
   const staticPreview = import.meta.env.VITE_STATIC_PREVIEW === 'true';
   const inBrowserDemo = typeof window !== 'undefined' && (
     window.location.pathname.startsWith('/demo/') ||
@@ -62,7 +65,7 @@ export async function apiRequest<T = any>(
 }
 
 export function isHostedAdminDemoEntry(): boolean {
-  return import.meta.env.VITE_STATIC_PREVIEW !== 'true' && typeof window !== 'undefined' &&
+  return !isOfflinePreview() && typeof window !== 'undefined' &&
     window.location.pathname.replace(/\/$/, '') === '/demo/admin';
 }
 
@@ -74,8 +77,8 @@ export function refreshHostedAdminDemoSession<T>(): Promise<ApiResponse<T>> {
 }
 
 async function requestLiveApi<T>(endpoint: string, options: RequestInit): Promise<ApiResponse<T>> {
-  if (import.meta.env.VITE_STATIC_PREVIEW === 'true') {
-    return { success: false, error: 'این صفحه فقط پیش‌نمایش است؛ سرویس واقعی در GitHub Pages فعال نیست.' };
+  if (isOfflinePreview()) {
+    return { success: false, error: 'این صفحه فقط پیش‌نمایش است؛ سرویس واقعی در این نسخه فعال نیست.' };
   }
 
   let guardedPlanWrite = false;

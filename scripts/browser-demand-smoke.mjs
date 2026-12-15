@@ -68,12 +68,11 @@ async function login(account, entryPath='/login'){
   const page=await context.newPage();
   page.setDefaultTimeout(20000);
   page.on('pageerror',()=>{report.pageErrorCount++;});
+  const upcoming=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/otp/captcha/generate'&&
+    new URL(r.url()).searchParams.get('action')==='login');
   await page.goto(origin+entryPath);
   await page.waitForURL(origin+'/login');
   await page.getByPlaceholder('09123456789',{exact:true}).fill(account.mobile);
-  const upcoming=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/otp/captcha/generate'&&
-    new URL(r.url()).searchParams.get('action')==='login');
-  await page.getByRole('button',{name:'ادامه',exact:true}).click();
   const response=await upcoming;
   assert.equal(response.status(),200);
   const id=(await response.json()).data.id;
