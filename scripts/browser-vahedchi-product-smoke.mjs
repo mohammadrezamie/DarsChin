@@ -498,9 +498,17 @@ try{
   await page.locator('[data-student-section="offerings"]').waitFor({state:'visible'});
   assert.equal(await catalogueNav.getAttribute('aria-current'),'page');
   const offerings=page.locator('[data-student-offerings]');
-  await offerings.locator('[data-offering-course]').first().waitFor({state:'visible',timeout:30000});
-  const courseCount=await offerings.locator('[data-offering-course]').count();
-  const firstCourse=offerings.locator('[data-offering-course]').first();
+  const courseCards=offerings.locator('[data-offering-course]');
+  await courseCards.first().waitFor({state:'visible',timeout:30000});
+  // Take a non-empty snapshot in one browser observation. The catalogue
+  // can remount between observing its first row and a separate count.
+  const courseCount=await (await page.waitForFunction(()=>{
+    const total=document.querySelectorAll('[data-student-section="offerings"] [data-offering-course]').length;
+    return total>0?total:false;
+  })).jsonValue();
+  const expectCourseCount=expected=>page.waitForFunction(expected=>
+    document.querySelectorAll('[data-student-section="offerings"] [data-offering-course]').length===expected,expected);
+  const firstCourse=courseCards.first();
   const expand=firstCourse.locator('button[aria-expanded]');
   assert.equal(await expand.getAttribute('aria-expanded'),'true');
   await expand.click();
@@ -512,10 +520,10 @@ try{
   const offeringSearch=offerings.getByRole('textbox',{name:'جست‌وجوی درس و استاد',exact:true});
   const clearOfferingFilters=offerings.getByRole('button',{name:'پاک کردن فیلترهای ارائه',exact:true});
   await offeringSearch.fill('VAHEDCHI-NO-OFFERING-TEST');
-  assert.equal(await offerings.locator('[data-offering-course]').count(),0);
+  await expectCourseCount(0);
   await clearOfferingFilters.focus();
   await clearOfferingFilters.press('Enter');
-  assert.equal(await offerings.locator('[data-offering-course]').count(),courseCount);
+  await expectCourseCount(courseCount);
   assert.equal(await offeringSearch.evaluate(el=>document.activeElement===el),true,'Clearing filters must return focus to catalogue search');
   await offeringSearch.fill('   ');
   assert.equal(await clearOfferingFilters.count(),0,'Whitespace alone is not an active filter');
