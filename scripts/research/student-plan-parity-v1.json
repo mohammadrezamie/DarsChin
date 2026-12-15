@@ -1,0 +1,688 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "first",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "op1",
+        "expectedRevision": 0,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "committed",
+        "receipt": {
+          "operationId": "op1",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "id": "separate-account",
+      "actor": {
+        "userId": "fictional-b",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "op1",
+        "expectedRevision": 0,
+        "plan": {
+          "id": "[\"fictional-b\",\"term-a\"]",
+          "userId": "fictional-b",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "committed",
+        "receipt": {
+          "operationId": "op1",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "id": "wrong-term",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-b",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "wrong",
+        "expectedRevision": 0,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-b\"]",
+          "userId": "fictional-a",
+          "termId": "term-b",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "denied"
+      }
+    },
+    {
+      "id": "wrong-account-payload",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "foreign",
+        "expectedRevision": 1,
+        "plan": {
+          "id": "[\"fictional-b\",\"term-a\"]",
+          "userId": "fictional-b",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "id": "stale",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "stale",
+        "expectedRevision": 0,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "conflict"
+      }
+    },
+    {
+      "id": "reordered-map-retry",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "op1",
+        "expectedRevision": 0,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c1": 1,
+            "c2": 2
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "committed",
+        "receipt": {
+          "operationId": "op1",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "id": "missing-vs-empty",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "op1",
+        "expectedRevision": 0,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          },
+          "wishlistCourseIds": []
+        }
+      },
+      "expected": {
+        "status": "operation-mismatch"
+      }
+    },
+    {
+      "id": "reordered-groups",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "op1",
+        "expectedRevision": 0,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g2",
+              "g1"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "operation-mismatch"
+      }
+    },
+    {
+      "id": "forbidden-group",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "bad",
+        "expectedRevision": 1,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "unknown"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "denied"
+      }
+    },
+    {
+      "id": "changed-id",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "changed",
+        "expectedRevision": 1,
+        "plan": {
+          "id": "other",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "id": "ordered-priorities",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "op2",
+        "expectedRevision": 1,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g2"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": [
+            "c2",
+            "c1"
+          ],
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          },
+          "wishlistCourseIds": [],
+          "journeyStep": 0
+        }
+      },
+      "expected": {
+        "status": "committed",
+        "receipt": {
+          "operationId": "op2",
+          "revision": 2
+        }
+      }
+    },
+    {
+      "id": "old-retry-after-new-write",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "op1",
+        "expectedRevision": 0,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "committed",
+        "receipt": {
+          "operationId": "op1",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "id": "old-session",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 9
+      },
+      "command": {
+        "operationId": "op3",
+        "expectedRevision": 2,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g2"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": [
+            "c2",
+            "c1"
+          ],
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          },
+          "wishlistCourseIds": [],
+          "journeyStep": 0
+        }
+      },
+      "expected": {
+        "status": "denied"
+      }
+    },
+    {
+      "id": "invalid-revision",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "negative",
+        "expectedRevision": -1,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g1"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": {
+            "c2": 2,
+            "c1": 1
+          },
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "id": "invalid-step",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "invalid-step",
+        "expectedRevision": 2,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g2"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": [
+            "c2",
+            "c1"
+          ],
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          },
+          "wishlistCourseIds": [],
+          "journeyStep": 7
+        }
+      },
+      "expected": {
+        "status": "invalid"
+      }
+    },
+    {
+      "id": "preserve-extra-json",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "op3",
+        "expectedRevision": 2,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g2"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": [
+            "c2",
+            "c1"
+          ],
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          },
+          "wishlistCourseIds": [],
+          "journeyStep": 0,
+          "unknownHistoricalField": {
+            "label": "نمونه",
+            "value": null
+          }
+        }
+      },
+      "expected": {
+        "status": "committed",
+        "receipt": {
+          "operationId": "op3",
+          "revision": 3
+        }
+      }
+    },
+    {
+      "id": "same-op-changed-payload",
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "command": {
+        "operationId": "op3",
+        "expectedRevision": 2,
+        "plan": {
+          "id": "[\"fictional-a\",\"term-a\"]",
+          "userId": "fictional-a",
+          "termId": "term-a",
+          "selectedOfferingIds": [
+            "g2"
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "coursePriorities": [
+            "c2",
+            "c1"
+          ],
+          "offeringPriorities": {
+            "c1": [
+              "g1",
+              "g2"
+            ]
+          },
+          "wishlistCourseIds": [],
+          "journeyStep": 0,
+          "unknownHistoricalField": {
+            "label": "نمونه",
+            "value": 0
+          }
+        }
+      },
+      "expected": {
+        "status": "operation-mismatch"
+      }
+    }
+  ],
+  "final": [
+    {
+      "actor": {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "revision": 3,
+      "plan": {
+        "id": "[\"fictional-a\",\"term-a\"]",
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "selectedOfferingIds": [
+          "g2"
+        ],
+        "updatedAt": "2026-01-01T00:00:00.000Z",
+        "coursePriorities": [
+          "c2",
+          "c1"
+        ],
+        "offeringPriorities": {
+          "c1": [
+            "g1",
+            "g2"
+          ]
+        },
+        "wishlistCourseIds": [],
+        "journeyStep": 0,
+        "unknownHistoricalField": {
+          "label": "نمونه",
+          "value": null
+        }
+      }
+    },
+    {
+      "actor": {
+        "userId": "fictional-b",
+        "termId": "term-a",
+        "sessionVersion": 0
+      },
+      "revision": 1,
+      "plan": {
+        "id": "[\"fictional-b\",\"term-a\"]",
+        "userId": "fictional-b",
+        "termId": "term-a",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2026-01-01T00:00:00.000Z",
+        "coursePriorities": {
+          "c2": 2,
+          "c1": 1
+        },
+        "offeringPriorities": {
+          "c1": [
+            "g1",
+            "g2"
+          ]
+        }
+      }
+    }
+  ]
+}

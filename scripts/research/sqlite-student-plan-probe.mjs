@@ -102,3 +102,14 @@ if(!isMainThread){
   });
  });
 }
+
+if(isMainThread)test('shared versioned Node/Laravel student-plan command corpus',()=>isolated(file=>{
+ const db=connect(file);
+ try{
+  const fixture=JSON.parse(readFileSync(new URL('./student-plan-parity-v1.json',import.meta.url),'utf8'));
+  assert.equal(fixture.version,1);const r=repository(db);
+  for(const c of fixture.cases)assert.deepEqual(r.commit(c.actor,c.command),c.expected,c.id);
+  for(const row of fixture.final)assert.deepEqual(r.read(row.actor),{status:'found',value:{revision:row.revision,plan:row.plan}});
+  for(const table of ['successor_receipt','successor_audit'])assert.equal(db.prepare('SELECT count(*) AS n FROM '+table).get().n,4);
+ }finally{db.close();}
+}));
