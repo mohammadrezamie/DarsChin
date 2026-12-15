@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {vachiQualityKeys,vachiRenderBudget} from '../src/brand/vachi-render-budget';
+import {vachiQualityKeys,vachiRenderBudget,createVachiFrameLease} from '../src/brand/vachi-render-budget';
 import {vachiRenderSize} from '../src/brand/vachi-lighting';
 describe('student studio render quality budgets',()=>{
   it('preserves ordinary companion and balanced studio defaults',()=>{
@@ -28,4 +28,17 @@ describe('student studio render quality budgets',()=>{
     expect(vachiRenderBudget('software',true,'detail')).toEqual(vachiRenderBudget('software',true,'balanced'));
     expect(vachiRenderBudget('webgl',true,'detail').pixelCap).toBe(960);
   });
+});
+
+it('coalesces dirty frames and rejects callbacks from cancelled or disposed leases',()=>{
+ const callbacks=new Map<number,(now:number)=>void>();let next=0;
+ const cancelled:number[]=[],drawn:number[]=[];
+ const lease=createVachiFrameLease(callback=>{callbacks.set(++next,callback);return next;},id=>cancelled.push(id));
+ lease.schedule(now=>drawn.push(now));lease.schedule(now=>drawn.push(now+100));
+ expect(next).toBe(1);
+ lease.cancel();lease.schedule(now=>{drawn.push(now);lease.schedule(n=>drawn.push(n));});
+ callbacks.get(1)!(1);expect(drawn).toEqual([]);
+ callbacks.get(2)!(2);expect(drawn).toEqual([2]);expect(next).toBe(3);
+ lease.close();callbacks.get(3)!(3);lease.schedule(now=>drawn.push(now));
+ expect(drawn).toEqual([2]);expect(cancelled).toEqual([1,3]);expect(next).toBe(3);
 });

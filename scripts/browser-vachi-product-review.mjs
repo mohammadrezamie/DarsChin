@@ -29,6 +29,15 @@ try{
   browser=await playwright.chromium.launch({headless:true});
   for(const [label,width,height] of [['desktop',1440,900],['tablet',768,1024],['mobile',390,844],['narrow-software',320,700]]){
     context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:'fa-IR',hasTouch:label!=='desktop',reducedMotion:'reduce',serviceWorkers:'block',colorScheme:'light'});
+    if(label==='desktop')await context.addInitScript(()=>{
+      // Test-only draw counters; no instrumentation in the product runtime.
+      window.__vachiFrameCount=0;
+      const count=canvas=>{if(canvas.closest?.('[data-presentation=true]'))window.__vachiFrameCount++;};
+      const clear=WebGLRenderingContext.prototype.clear;
+      WebGLRenderingContext.prototype.clear=function(...args){count(this.canvas);return clear.apply(this,args);};
+      const put=CanvasRenderingContext2D.prototype.putImageData;
+      CanvasRenderingContext2D.prototype.putImageData=function(...args){count(this.canvas);return put.apply(this,args);};
+    });
     if(label==='narrow-software')await context.addInitScript(()=>{
       const get=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'||type==='experimental-webgl'?null:get.call(this,type,...args);};
@@ -84,10 +93,40 @@ try{
     if(label==='desktop'){
       await figure.scrollIntoViewIfNeeded();
       await page.emulateMedia({reducedMotion:'no-preference'});
+      const initial=await page.evaluate(()=>window.__vachiFrameCount);
+      await page.waitForFunction(count=>window.__vachiFrameCount>count,initial);
+      await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+      await page.waitForFunction(()=>document.querySelector('[data-presentation=true]').getBoundingClientRect().bottom<=0);
+      // Allow the real intersection callback to deliver, then measure a
+      // quiet interval while the greeting would otherwise still be active.
+      await page.waitForTimeout(200);
+      const offscreen=await page.evaluate(()=>window.__vachiFrameCount);
+      await page.waitForTimeout(400);
+      assert.equal(await page.evaluate(()=>window.__vachiFrameCount),offscreen,'Offscreen portrait must not draw');
+      await figure.scrollIntoViewIfNeeded();
+      await page.waitForFunction(count=>window.__vachiFrameCount>count,offscreen);
+      report.checks.push('Actual portrait draw calls stop offscreen and resume when visible');
       await page.waitForTimeout(5300);
       const frozen=await canvas.screenshot({animations:'disabled'});
       await page.waitForTimeout(350);
       assert(frozen.equals(await canvas.screenshot({animations:'disabled'})),'Product greeting must stop rather than loop');
+      const available=await page.evaluate(()=>{
+        const gl=document.querySelector('[data-presentation=true] canvas').getContext('webgl');
+        const ext=gl?.getExtension('WEBGL_lose_context');
+        if(!ext)return false;
+        window.__vachiLoseContext=ext;ext.loseContext();return true;
+      });
+      if(available){
+        await page.waitForFunction(()=>document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')==='software');
+        const softwareCount=await page.evaluate(()=>window.__vachiFrameCount);
+        // A resize forces a real software draw even after the greeting ends.
+        await page.setViewportSize({width:1400,height:900});
+        await page.waitForFunction(count=>window.__vachiFrameCount>count,softwareCount);
+        await page.evaluate(()=>window.__vachiLoseContext.restoreContext());
+        await page.waitForFunction(()=>document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')==='webgl');
+        await page.setViewportSize({width,height});
+        report.checks.push('Real WebGL context loss switches to software, then restores WebGL');
+      }else report.checks.push('Context-loss extension unavailable; restoration not exercised in this environment');
     }
     if(label==='desktop'){
       const editor=page.locator('.vh-sample-editor');
@@ -108,6 +147,12 @@ try{
     await page.locator('.vh-hero .vh-primary').click();
     await page.locator('[data-product-workspace="student"]').waitFor({state:'visible',timeout:30000});
     assert.equal(await page.locator('[data-vachi-product-portrait]').count(),0);
+    if(label==='desktop'){
+      const afterUnmount=await page.evaluate(()=>window.__vachiFrameCount);
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(()=>window.__vachiFrameCount),afterUnmount,'Unmounted portrait must not draw');
+      report.checks.push('Route transition leaves no product portrait draw calls');
+    }
     report.checks.push(label+' product portrait, no technical controls, responsive, reduced motion, task route');
     await context.close();context=null;
   }

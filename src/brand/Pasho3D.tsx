@@ -1,5 +1,5 @@
 import {vachiPresentationTime,vachiPresentationCanRun} from './vachi-presentation';
-import {vachiQualityKeys,vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
+import {vachiQualityKeys,vachiRenderBudget,createVachiFrameLease,type VachiQuality} from './vachi-render-budget';
 import {vachiCameraKeys,type VachiCameraPreset} from './vachi-camera';
 import { smoothVachiGaze } from './vachi-performance';
 import { normalizeOrbit,orbitFromDrag } from './vachi-orbit';
@@ -17,7 +17,10 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
   const softwareCanvas=useRef<HTMLCanvasElement>(null);
   const gaze=useRef<Gaze>(centeredGaze);
   const renderedGaze=useRef<Gaze>(centeredGaze);
-  const [mode,setMode]=useState<'webgl'|'software'|'fallback'>('fallback');
+  type Session={mode:'webgl'|'software';engine:NonNullable<ReturnType<typeof createPashoRenderer>>};
+  const [session,setSession]=useState<Session|null>(null);
+  const activeSession=useRef<Session|null>(null);
+  const mode=session?.mode??'fallback';
   const ready=mode!=='fallback';
   const yaw=useRef(.20);
   const redraw=useRef<(()=>void)|null>(null);
@@ -33,31 +36,49 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
   const playhead=useRef({key:'',elapsed:0});
   const drag=useRef<{id:number;x:number;yaw:number}|null>(null);
   const [generation,setGeneration]=useState(0);
-  const [engine,setEngine]=useState<ReturnType<typeof createPashoRenderer>>(null);
   useEffect(()=>{
     const node=canvas.current,cpuNode=softwareCanvas.current;if(!node||!cpuNode)return;
+    let live=true,lostContext=false;
     const renderer=createPashoRenderer(node);
     let software:ReturnType<typeof createPashoSoftwareRenderer>=null;
-    const useSoftware=()=>{software??=createPashoSoftwareRenderer(cpuNode);setEngine(software);setMode(software?'software':'fallback');};
-    if(renderer){setEngine(renderer);setMode('webgl');}else useSoftware();
-    const lost=(event:Event)=>{event.preventDefault();useSoftware();};
-    const restored=()=>setGeneration(v=>v+1);
+    const activate=(next:Session|null)=>{
+      if(!live)return;
+      // The old scheduler loses its drawing lease immediately, before
+      // React commits the next renderer/canvas pair.
+      activeSession.current=next;setSession(next);
+    };
+    const useSoftware=()=>{
+      if(!live)return;
+      activeSession.current=null;
+      software??=createPashoSoftwareRenderer(cpuNode);
+      activate(software?{mode:'software',engine:software}:null);
+    };
+    if(renderer)activate({mode:'webgl',engine:renderer});else useSoftware();
+    const lost=(event:Event)=>{event.preventDefault();if(!live||lostContext)return;lostContext=true;useSoftware();};
+    const restored=()=>{if(!live||!lostContext)return;lostContext=false;activeSession.current=null;setGeneration(v=>v+1);};
     node.addEventListener('webglcontextlost',lost);node.addEventListener('webglcontextrestored',restored);
-    return()=>{node.removeEventListener('webglcontextlost',lost);node.removeEventListener('webglcontextrestored',restored);renderer?.dispose();software?.dispose();};
+    return()=>{
+      live=false;activeSession.current=null;
+      node.removeEventListener('webglcontextlost',lost);node.removeEventListener('webglcontextrestored',restored);
+      renderer?.dispose();software?.dispose();
+    };
   },[generation]);
   useEffect(()=>{
     const node=mode==='software'?softwareCanvas.current:canvas.current;
-    if(!engine||!node)return;
+    if(!session||!node)return;
+    const engine=session.engine;
+    const ownsRenderer=()=>activeSession.current===session;
+    const frames=createVachiFrameLease(requestAnimationFrame,cancelAnimationFrame);
     const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
     const key=[mood,visit,cueKey,dock,presentation].join('|');
     if(playhead.current.key!==key)playhead.current={key,elapsed:0};
-    let frame=0, start=performance.now(), last=-Infinity, visible=true, running=false, cost=0;
+    let start=performance.now(), last=-Infinity, visible=typeof IntersectionObserver==='undefined', running=false, cost=0;
+    const canDraw=()=>ownsRenderer()&&visible&&!document.hidden;
     const phase=()=>vachiPresentationTime(playhead.current.elapsed+(running?Math.max(0,(performance.now()-start)/1000):0),presentation);
-    const stop=()=>{if(running)playhead.current.elapsed=phase();running=false;cancelAnimationFrame(frame);frame=0;};
-    const still=()=>engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,stage,camera.current,quality.current,presentation);
+    const stop=()=>{if(running)playhead.current.elapsed=phase();running=false;frames.cancel();};
+    const still=()=>{if(canDraw())engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,stage,camera.current,quality.current,presentation);};
     const tick=(now:number)=>{
-      frame=0;
-      if(paused||preference.matches||!visible||document.hidden||mood==='idle'){stop();return;}
+      if(paused||preference.matches||!canDraw()||mood==='idle'){stop();return;}
       if(!vachiPresentationCanRun(phase(),presentation)){stop();still();return;}
       const budget=vachiRenderBudget(mode==='software'?'software':'webgl',stage,quality.current);
       const interval=Math.max(1000/budget.fps,cost*2.5);
@@ -67,17 +88,23 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
         const before=performance.now();engine.draw(mood,phase(),yaw.current,false,renderedGaze.current,stage,camera.current,quality.current,presentation);
         cost=.8*cost+.2*Math.min(500,performance.now()-before);last=now;
       }
-      frame=requestAnimationFrame(tick);
+      frames.schedule(tick);
     };
-    const sync=()=>{stop();if(!visible||document.hidden)return;still();if(!paused&&!preference.matches&&mood!=='idle'&&vachiPresentationCanRun(playhead.current.elapsed,presentation)){start=performance.now();last=-Infinity;running=true;frame=requestAnimationFrame(tick);}};
-    const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;sync();});
+    const sync=()=>{stop();if(!canDraw())return;still();if(!paused&&!preference.matches&&mood!=='idle'&&vachiPresentationCanRun(playhead.current.elapsed,presentation)){start=performance.now();last=-Infinity;running=true;frames.schedule(tick);}};
+    const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+      const next=entries[0]?.isIntersecting??false;
+      if(next===visible)return;
+      visible=next;sync();
+    });
     observer?.observe(node);
-    const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>{if(visible&&!document.hidden&&!running)still();});
+    // Resize and explicit still-view changes coalesce into the same lease.
+    const requestStill=()=>{if(!running&&canDraw())frames.schedule(()=>still());};
+    const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(requestStill);
     resize?.observe(node);
-    redraw.current=()=>{if(!running&&visible&&!document.hidden)still();};
+    redraw.current=requestStill;
     preference.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);sync();
-    return()=>{redraw.current=null;stop();observer?.disconnect();resize?.disconnect();preference.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
-  },[engine,mode,mood,paused,visit,cueKey,dock,stage,presentation]);
+    return()=>{redraw.current=null;stop();frames.close();observer?.disconnect();resize?.disconnect();preference.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
+  },[session,mode,mood,paused,visit,cueKey,dock,stage,presentation]);
   const pointerDown=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(presentation||!interactive||event.button!==0||!event.isPrimary)return;drag.current={id:event.pointerId,x:event.clientX,yaw:yaw.current};event.currentTarget.setPointerCapture?.(event.pointerId);};
   const pointerMove=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(presentation)return;const rect=event.currentTarget.getBoundingClientRect();gaze.current=clampGaze((event.clientX-rect.left)/Math.max(1,rect.width)*2-1,1-(event.clientY-rect.top)/Math.max(1,rect.height)*2);const active=drag.current;if(interactive&&active?.id===event.pointerId)setYaw(orbitFromDrag(active.yaw,event.clientX-active.x,rect.width));};
   const pointerEnd=(event:React.PointerEvent<HTMLCanvasElement>)=>{if(drag.current?.id===event.pointerId)drag.current=null;};

@@ -11,3 +11,21 @@ export function vachiRenderBudget(mode:VachiRenderMode,studio:boolean,quality:Va
   if(quality==='detail')return mode==='software'?{pixelCap:360,fps:12,dprCap:1}:{pixelCap:960,fps:30,dprCap:2};
   return mode==='software'?{pixelCap:360,fps:12,dprCap:1}:{pixelCap:720,fps:30,dprCap:2};
 }
+
+/** One scheduled frame at a time; cancelling or replacing the lease also
+ * invalidates callbacks already dispatched by an animation-frame provider. */
+export function createVachiFrameLease(request:(callback:(now:number)=>void)=>number,cancel:(id:number)=>void){
+ let pending:number|null=null,version=0,closed=false;
+ return {
+  schedule(callback:(now:number)=>void){
+   if(closed||pending!==null)return;
+   const ticket=++version;
+   pending=request(now=>{
+    if(closed||ticket!==version)return;
+    pending=null;callback(now);
+   });
+  },
+  cancel(){version++;if(pending!==null)cancel(pending);pending=null;},
+  close(){closed=true;version++;if(pending!==null)cancel(pending);pending=null;},
+ };
+}

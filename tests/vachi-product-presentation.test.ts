@@ -31,3 +31,14 @@ it('keeps the developing actor confined to explicitly synthetic product drafts',
  expect(readFileSync('scripts/build-operational-phase-one.mjs','utf8')).toContain("VITE_VAHEDCHI_PRODUCT_DRAFT:'false'");
  expect(readFileSync('scripts/build-vercel-brand-preview.mjs','utf8')).toContain("VITE_VAHEDCHI_PRODUCT_DRAFT:'true'");
 });
+
+it('binds draw eligibility to the current renderer lease and actual intersection',()=>{
+ const ui=readFileSync('src/brand/Pasho3D.tsx','utf8');
+ expect(ui).toContain('activeSession.current===session');
+ expect(ui).toContain("visible=typeof IntersectionObserver==='undefined'");
+ expect(ui).toContain('const canDraw=()=>ownsRenderer()&&visible&&!document.hidden');
+ expect(ui).toContain('if(next===visible)return');
+ expect(ui).toContain('frames.close()');
+ expect(ui).not.toContain('setEngine(');
+ expect(ui).not.toContain('setMode(');
+});
