@@ -162,7 +162,7 @@ it('inverts the continuous surface accurately across the whole front without rel
 
 it('broadens the integrated cheek while keeping the rear profile and front attachment inverse stable',()=>{
  const y=-.35,x=.58,z=Math.sqrt(1-x*x-y*y),p=vachiFacePoint(x,y,z);
- const formerWidth=x*(.93+.12*y+.16*z*z*Math.exp(-(x/.85)**2-((y+.36)/.39)**2));
+ const formerWidth=x*(.93+.12*y+.16*z*z*Math.exp(-((x/.85)**2)-((y+.36)/.39)**2));
  expect(p[0]).toBeGreaterThan(formerWidth);
  expect(vachiFacePoint(x,y,-z)[0]).toBeCloseTo(x*(.93+.12*y),9);
  expect(vachiFaceFrontDepth(p[0],y)).toBeCloseTo(p[2],8);
