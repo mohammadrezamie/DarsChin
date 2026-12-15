@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, design/living-student-brand-lab]
     paths:
       - "src/**"
       - "public/**"
@@ -61,6 +61,13 @@ jobs:
           bun-version: "1.4.4"
       - name: Install locked application dependencies
         run: bun install --frozen-lockfile
+      - name: Record candidate and integration checkout
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p browser-artifacts
+          printf 'Candidate head: %s\n' "$CANDIDATE_SHA" > browser-artifacts/checkout-evidence.txt
+          printf 'Tested integration checkout: %s\n' "$(git rev-parse HEAD)" >> browser-artifacts/checkout-evidence.txt
       - name: Build the static Pages preview without deployment
         run: node scripts/build-pages-preview.mjs
       - name: Configure the hosted Ubuntu archive
