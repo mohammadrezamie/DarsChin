@@ -240,14 +240,14 @@ export const FluidWeekTimetable: React.FC<{
             <AlertTriangle aria-hidden="true" className="h-4 w-4" /> کلاس‌های با زمان نامشخص یا خارج از بازه ۷ تا ۲۰
           </h3>
           <p className="mt-1 text-xs leading-6 text-amber-800 dark:text-amber-300">این کلاس‌ها حذف نشده‌اند؛ ساعت معتبر یا خارج از بازه را باید جداگانه بررسی کنی.</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 print:grid-cols-1">
             {unscheduled.map((item, index) => {
               const { day, hasInterval, reason } = offGridClassDetails(item);
               return (
-                <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3 text-xs dark:border-amber-900 dark:bg-slate-900">
+                <li key={item.id} className="flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3 text-xs dark:border-amber-900 dark:bg-slate-900 print:break-inside-avoid">
                   <div className="min-w-0">
-                    <strong className="block truncate text-slate-900 dark:text-white">{item.title}</strong>
-                    <span id={`${offGridId}-class-${index}`} className="text-slate-600 dark:text-slate-300">
+                    <strong className="block [overflow-wrap:anywhere] text-slate-900 dark:text-white">{item.title}</strong>
+                    <span id={`${offGridId}-class-${index}`} className="[overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
                       {day || 'روز نامشخص'}{hasInterval && <> · <TimetableClockRange start={item.start} end={item.end} /></>}
                       {item.subtitle && ` · ${item.subtitle}`} · {reason}
                     </span>
@@ -260,10 +260,10 @@ export const FluidWeekTimetable: React.FC<{
                   {onRemove && <button type="button" disabled={removeDisabled} onClick={() => removeOffering(item.id)}
                     aria-label={`حذف ${item.title} از برنامه`} aria-describedby={`${offGridId}-class-${index}`}
                     className="min-h-11 shrink-0 rounded-lg border border-rose-200 px-3 py-2 font-bold text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-300 print:hidden">حذف</button>}
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </section>
       )}
     </div>
