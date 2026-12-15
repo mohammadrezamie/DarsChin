@@ -53,3 +53,26 @@ describe('removed unsafe legacy scripts', () => {
     expect(gate.isSensitivePath('scripts/legacy/README.md')).toBe(false);
   });
 });
+
+describe('isolated Rust research public-source boundary',()=>{
+  it('rejects generated targets and SQLite sidecars while allowing source and the pinned lock',()=>{
+    for(const file of ['research/laravel-student-plan/target/debug/generated','research/laravel-student-plan/student.sqlite','research/laravel-student-plan/student.sqlite-wal','research/laravel-student-plan/student.sqlite-shm','research/laravel-student-plan/student.db-journal']){
+      expect(gate.isSensitivePath(file)).toBe(true);
+    }
+    for(const file of ['research/laravel-student-plan/src/lib.rs','research/laravel-student-plan/Cargo.lock','scripts/research/sqlite-student-plan-schema.sql']){
+      expect(gate.isSensitivePath(file)).toBe(false);
+    }
+  });
+  it('scans Rust source and Cargo locks without returning credential values',()=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'darschin-rust-source-'));
+    const token='gh'+'p_'+'C'.repeat(36);
+    try{
+      fs.mkdirSync(path.join(root,'research','sample','src'),{recursive:true});
+      const names=['research/sample/src/lib.rs','research/sample/Cargo.lock'];
+      for(const name of names)fs.writeFileSync(path.join(root,name),token);
+      const findings=gate.scanTrackedFiles(root,names);
+      expect(findings).toEqual(names.map(path=>({path,type:'github-token'})));
+      expect(JSON.stringify(findings)).not.toContain(token);
+    }finally{fs.rmSync(root,{recursive:true,force:true});}
+  });
+});

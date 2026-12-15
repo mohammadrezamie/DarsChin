@@ -11,6 +11,7 @@ The root currently contains 22 audited files; see [root-file audit](ROOT_FILE_AU
 | mock-educational-system/ | Synthetic integration testing | Not evidence of real portal support |
 | assets/, public/ | Original approved/public assets | No records or private files |
 | scripts/, tests/ | Reproducible tooling and tests | No generated artifacts in Git |
+| research/laravel-student-plan/ | Isolated Laravel Rust parity and recovery crate | Test-only; locked dependencies; no deployed service or real data; exclude generated targets and database sidecars |
 | .github/ | Workflows, templates and automation | Exact-SHA gates; public CI allowed |
 | .agents/skills/ | Licensed learning, local agent instructions | Mandatory study; not served |
 | docs/design/ | Identity, learning and design decisions | English; source attribution |

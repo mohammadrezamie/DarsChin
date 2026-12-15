@@ -7,12 +7,14 @@ const path = require('node:path');
 const { scanZipArchive } = require('./scan-zip-archives.cjs');
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
-const TEXT_EXTENSIONS = /\.(?:cjs|mjs|js|jsx|ts|tsx|json|jsonl|md|txt|html|css|scss|yaml|yml|toml|xml|sql|sh|ps1|py|example|webmanifest|conf)$/i;
+const TEXT_EXTENSIONS = /\.(?:cjs|mjs|js|jsx|ts|tsx|json|jsonl|md|txt|html|css|scss|yaml|yml|toml|xml|sql|sh|ps1|py|rs|example|webmanifest|conf)$/i;
 
 function isSensitivePath(file) {
   const name = file.replace(/\\/g, '/');
   return /^scripts\/legacy\/.*\.(?:cjs|mjs|js|ts|tsx|py|sh)$/i.test(name) ||
     /^data\/.*\.(?:json|jsonl|sqlite3?|db|csv|xlsx?|log|bak)$/i.test(name) ||
+    /^research\/(?:[^/]+\/)*target\//i.test(name) ||
+    /^research\/.*\.(?:sqlite3?|db)(?:-(?:wal|shm|journal))?$/i.test(name) ||
     (/(^|\/)\.env(?:\.|$)/i.test(name) && !/\.example$/i.test(name)) ||
     /\.(?:pem|p12|pfx|jks|keystore)$/i.test(name) ||
     /(^|\/)(?:id_rsa|id_ed25519|credentials\.json|service-account(?:-.*)?\.json|secrets\.json)$/i.test(name);
@@ -65,7 +67,7 @@ function scanTrackedFiles(root, names) {
       continue;
     }
     const isZip = /\.zip$/i.test(file);
-    if (!TEXT_EXTENSIONS.test(file) && !/(^|\/)Dockerfile$/i.test(file) && !isZip) continue;
+    if (!TEXT_EXTENSIONS.test(file) && !/(^|\/)(?:Dockerfile|Cargo\.lock)$/i.test(file) && !isZip) continue;
     const full = path.resolve(root, file);
     // Do not follow tracked symlinks to arbitrary files outside checkout.
     const stat = fs.lstatSync(full, { throwIfNoEntry: false });

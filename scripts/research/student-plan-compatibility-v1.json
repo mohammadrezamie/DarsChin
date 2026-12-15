@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "source": {
+    "users": [
+      {
+        "id": "fictional-a"
+      },
+      {
+        "id": "fictional-b"
+      }
+    ],
+    "academicTerms": [
+      {
+        "id": "term-a"
+      },
+      {
+        "id": "term-b"
+      },
+      {
+        "id": "term-c"
+      },
+      {
+        "id": "term-d"
+      },
+      {
+        "id": "term-e"
+      },
+      {
+        "id": "term-f"
+      },
+      {
+        "id": "term-g"
+      },
+      {
+        "id": "term-h"
+      },
+      {
+        "id": "term-i"
+      }
+    ],
+    "studentPlans": [
+      {
+        "id": "compat-safe",
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2026-02-28T13:14:15.000Z",
+        "coursePriorities": {
+          "c1": 1
+        },
+        "unknownHistoricalField": {
+          "𐀀": 42,
+          "": null,
+          "label": "نمونه‌ فارسی"
+        }
+      },
+      {
+        "id": "compat-fraction",
+        "userId": "fictional-a",
+        "termId": "term-b",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2026-02-28T13:14:15.000Z",
+        "coursePriorities": {
+          "c1": 1.5
+        },
+        "unknownHistoricalField": {
+          "value": 0.125
+        }
+      },
+      {
+        "id": "compat-offset",
+        "userId": "fictional-a",
+        "termId": "term-c",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2026-01-01T04:30:00+03:30"
+      },
+      {
+        "id": "compat-bad-calendar",
+        "userId": "fictional-a",
+        "termId": "term-d",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2026-02-30T00:00:00Z"
+      },
+      {
+        "id": "compat-safe-leap",
+        "userId": "fictional-a",
+        "termId": "term-e",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2024-02-29T23:59:59Z",
+        "unknownHistoricalField": {
+          "n": 9007199254740991
+        }
+      },
+      {
+        "id": "compat-unsafe-number",
+        "userId": "fictional-a",
+        "termId": "term-f",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2026-02-28T13:14:15.000Z",
+        "unknownHistoricalField": {
+          "n": 9007199254740992
+        }
+      },
+      {
+        "id": "compat-unknown-nested",
+        "userId": "fictional-a",
+        "termId": "term-g",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2026-02-28T13:14:15.000Z",
+        "unknownHistoricalField": [
+          null,
+          false,
+          {
+            "x": 0
+          }
+        ]
+      },
+      {
+        "id": "compat-extended-date",
+        "userId": "fictional-a",
+        "termId": "term-h",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2026-01-01T00:00:00.123456Z"
+      },
+      {
+        "id": "compat-other",
+        "userId": "fictional-b",
+        "termId": "term-i",
+        "selectedOfferingIds": [],
+        "updatedAt": "2026-02-28T13:14:15.000Z",
+        "journeyStep": 0,
+        "wishlistCourseIds": []
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "safe",
+      "ready": true,
+      "planId": "compat-safe"
+    },
+    {
+      "id": "fraction",
+      "ready": true,
+      "planId": "compat-fraction"
+    },
+    {
+      "id": "offset",
+      "ready": true,
+      "planId": "compat-offset"
+    },
+    {
+      "id": "bad-calendar",
+      "ready": false,
+      "planId": "compat-bad-calendar"
+    },
+    {
+      "id": "safe-leap",
+      "ready": true,
+      "planId": "compat-safe-leap"
+    },
+    {
+      "id": "unsafe-number",
+      "ready": false,
+      "planId": "compat-unsafe-number"
+    },
+    {
+      "id": "unknown-nested",
+      "ready": true,
+      "planId": "compat-unknown-nested"
+    },
+    {
+      "id": "extended-date",
+      "ready": true,
+      "planId": "compat-extended-date"
+    },
+    {
+      "id": "other",
+      "ready": true,
+      "planId": "compat-other"
+    }
+  ]
+}

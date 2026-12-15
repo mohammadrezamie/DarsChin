@@ -30,10 +30,11 @@ export class SqliteStudentPlanRepository{
    return {status:'committed',value};
   }catch{
    if(started){
-    try{this.db.exec('ROLLBACK');return {status:'not-committed'};}
-    catch{return {status:'uncertain'};}
+    try{this.db.exec('ROLLBACK');}catch{try{this.db.close();}catch{}return {status:'uncertain'};}
+    // Conservatively reconcile receipt after any failed COMMIT acknowledgment.
+    if(committing){try{this.db.close();}catch{}return {status:'uncertain'};}
    }
-   return {status:committing?'uncertain':'not-committed'};
+   return {status:'not-committed'};
   }
  }
  read(input:PlanActor):PlanReadOutcome<PlanSnapshot>{

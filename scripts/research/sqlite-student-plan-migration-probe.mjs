@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {rehearseStudentPlanImport,readUnchangedStudentBaseline,reconcileStudentPlanSuccessor} from './sqlite-student-plan-migration.ts';
+import {rehearseStudentPlanImport,readUnchangedStudentBaseline,reconcileStudentPlanSuccessor,captureStudentPlanCheckpoint,verifyStudentPlanCheckpoint} from './sqlite-student-plan-migration.ts';
 import {SqliteStudentPlanRepository} from './sqlite-student-plan-repository.ts';
 const actor={userId:'fictional-a',termId:'term-a',sessionVersion:0};
 const receipt={userId:actor.userId,termId:actor.termId,operationId:'a'.repeat(32),requestHash:'b'.repeat(64),planVersion:'c'.repeat(64)};
@@ -76,6 +76,14 @@ test('index tampering fails reconciliation even when archived payload bytes are 
  }finally{db.close();}
 }));
 
+test('same plan payload with changed identity inventory is not an identical source import',()=>isolated(file=>{
+ const db=connect(file);try{
+ const original=fixture(),first=rehearseStudentPlanImport(db,original);
+ const changed=fixture();changed.academicTerms.push({id:'extra-term'});
+ assert.throws(()=>rehearseStudentPlanImport(db,changed));
+ assert.deepEqual(readUnchangedStudentBaseline(db,first.digest),{studentPlans:original.studentPlans,studentPlanReceipts:original.studentPlanReceipts});
+ }finally{db.close();}
+}));
 
 test('post-import reconciliation verifies mixed historical and new scopes without disclosing records',()=>isolated(file=>{
  const src=fixture();let db=connect(file);
@@ -142,5 +150,58 @@ test('reconciliation rejects audit mismatch, missing receipt chain and altered h
    }finally{copy.close();}
   }
   assert.equal(reconcileStudentPlanSuccessor(db,src).newReceipts,2);
+ }finally{db.close();}
+}));
+
+test('trusted checkpoint detects coherent suffix rollback and same-count historical receipt changes',()=>isolated(file=>{
+ const src=fixture(),db=connect(file);
+ try{
+  rehearseStudentPlanImport(db,src);
+  const repo=new SqliteStudentPlanRepository(db,()=>true);
+  const first={...src.studentPlans[0],selectedOfferingIds:['g1']};
+  const second={...src.studentPlans[0],selectedOfferingIds:[]};
+  assert.equal(repo.commit(actor,{operationId:'first',expectedRevision:1,plan:first}).status,'committed');
+  const earlier=captureStudentPlanCheckpoint(db,src);
+  const oldPayload=db.prepare("SELECT payload FROM successor_plan WHERE term_id='term-a'").get().payload;
+  assert.equal(repo.commit(actor,{operationId:'second',expectedRevision:2,plan:second}).status,'committed');
+  const checkpoint=captureStudentPlanCheckpoint(db,src);
+  assert.notDeepEqual(checkpoint,earlier);
+  assert.deepEqual(Object.keys(checkpoint).sort(),['digest','version']);
+  assert.equal(verifyStudentPlanCheckpoint(db,src,checkpoint).newReceipts,2);
+  assert.throws(()=>verifyStudentPlanCheckpoint(db,src,earlier));
+  const originalHash=db.prepare("SELECT request_hash FROM successor_receipt WHERE operation_id='first'").get().request_hash;
+  db.prepare("UPDATE successor_receipt SET request_hash=? WHERE operation_id='first'").run('e'.repeat(64));
+  assert.equal(reconcileStudentPlanSuccessor(db,src).newReceipts,2);
+  assert.throws(()=>verifyStudentPlanCheckpoint(db,src,checkpoint));
+  db.prepare("UPDATE successor_receipt SET request_hash=? WHERE operation_id='first'").run(originalHash);
+  assert.equal(verifyStudentPlanCheckpoint(db,src,checkpoint).newReceipts,2);
+  // A deliberately internally consistent earlier synthetic state is not
+  // detectable by structural verification alone.
+  db.exec("BEGIN IMMEDIATE;DELETE FROM successor_audit WHERE operation_id='second';DELETE FROM successor_receipt WHERE operation_id='second';");
+  db.prepare("UPDATE successor_plan SET revision=2,payload=? WHERE term_id='term-a'").run(oldPayload);
+  db.exec('COMMIT');
+  assert.equal(reconcileStudentPlanSuccessor(db,src).newReceipts,1);
+  assert.throws(()=>verifyStudentPlanCheckpoint(db,src,checkpoint));
+  assert.equal(verifyStudentPlanCheckpoint(db,src,earlier).newReceipts,1);
+  assert.deepEqual(counts(db),[2,1,2,1,1,1]);
+ }finally{db.close();}
+}));
+
+test('checkpoint survives reopen, rejects changed source inventory and malformed expectations',()=>isolated(file=>{
+ const src=fixture();let db=connect(file),checkpoint;
+ try{rehearseStudentPlanImport(db,src);checkpoint=captureStudentPlanCheckpoint(db,src);}
+ finally{db.close();}
+ db=connect(file);
+ try{
+  assert.deepEqual(captureStudentPlanCheckpoint(db,src),checkpoint);
+  assert.equal(verifyStudentPlanCheckpoint(db,src,checkpoint).baselineUnchanged,true);
+  for(const wrong of [null,{}, {...checkpoint,version:2}, {...checkpoint,digest:'x'}, {...checkpoint,extra:true}]){
+   assert.throws(()=>verifyStudentPlanCheckpoint(db,src,wrong));
+  }
+  const changed=fixture();changed.academicTerms.push({id:'extra-term'});
+  assert.throws(()=>reconcileStudentPlanSuccessor(db,changed));
+  assert.throws(()=>verifyStudentPlanCheckpoint(db,changed,checkpoint));
+  assert.deepEqual(counts(db),[2,1,2,1,0,0]);
+  assert.deepEqual(captureStudentPlanCheckpoint(db,src),checkpoint);
  }finally{db.close();}
 }));

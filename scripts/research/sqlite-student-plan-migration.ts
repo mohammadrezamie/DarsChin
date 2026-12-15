@@ -38,7 +38,7 @@ function validated(value:unknown){
   const k=JSON.stringify([r.userId,r.termId,r.operationId]);requireValue(!ops.has(k));ops.add(k);
  }
  const baseline={...(Object.hasOwn(source,'studentPlans')?{studentPlans:plans}:{}),...(Object.hasOwn(source,'studentPlanReceipts')?{studentPlanReceipts:receipts}:{})};
- return {plans:plans!,receipts:receipts!,baseline};
+ return {plans:plans!,receipts:receipts!,baseline,sourceDigest:digest(source)};
 }
 function count(db:DatabaseSync,table:'successor_plan'|'successor_receipt'|'successor_audit'|'successor_legacy_receipt'|'successor_import_order'){
  return db.prepare('SELECT count(*) AS n FROM '+table).get()?.n;
@@ -62,27 +62,26 @@ export function readUnchangedStudentBaseline(db:DatabaseSync,expected:string){
  catch(error){db.exec('ROLLBACK');throw error;}
 }
 export function rehearseStudentPlanImport(db:DatabaseSync,source:unknown):{status:'imported'|'already-imported';digest:string;plans:number;receipts:number}{
- const {plans,receipts,baseline}=validated(source);
+ const {plans,receipts,baseline,sourceDigest}=validated(source);
  const expected=digest(baseline);
  db.exec('BEGIN IMMEDIATE');
  try{
   // Identity equality is a research constraint, not a mapping inferred from
   // names or authority. No grants, actor rows or sessions are created here.
   for(const p of plans)requireValue(db.prepare('SELECT 1 FROM successor_actor WHERE user_id=?').get(p.userId));
-  const existing=db.prepare('SELECT digest FROM successor_import_manifest WHERE id=1').get();
-  if(existing){verifyBaseline(db,expected);db.exec('COMMIT');return {status:'already-imported',digest:expected,plans:plans.length,receipts:receipts.length};}
+  const existing=db.prepare('SELECT digest,source_digest FROM successor_import_manifest WHERE id=1').get();
+  if(existing){requireValue(existing.source_digest===sourceDigest);verifyBaseline(db,expected);db.exec('COMMIT');return {status:'already-imported',digest:expected,plans:plans.length,receipts:receipts.length};}
   for(const table of ['successor_plan','successor_receipt','successor_audit','successor_legacy_receipt','successor_import_order'] as const)requireValue(count(db,table)===0);
   plans.forEach((p,i)=>{
    db.prepare('INSERT INTO successor_plan VALUES(?,?,?,?,?)').run(p.userId,p.termId,p.id,1,canonical(p));
    db.prepare('INSERT INTO successor_import_order VALUES(?,?,?)').run(i,p.userId,p.termId);
   });
   receipts.forEach((r,i)=>db.prepare('INSERT INTO successor_legacy_receipt VALUES(?,?,?,?,?)').run(i,r.userId,r.termId,r.operationId,canonical(r)));
-  db.prepare('INSERT INTO successor_import_manifest VALUES(1,?,?,?,?,?)').run(expected,plans.length,receipts.length,Number(Object.hasOwn(baseline,'studentPlans')),Number(Object.hasOwn(baseline,'studentPlanReceipts')));
+  db.prepare('INSERT INTO successor_import_manifest VALUES(1,?,?,?,?,?,?)').run(expected,sourceDigest,plans.length,receipts.length,Number(Object.hasOwn(baseline,'studentPlans')),Number(Object.hasOwn(baseline,'studentPlanReceipts')));
   verifyBaseline(db,expected);
   db.exec('COMMIT');return {status:'imported',digest:expected,plans:plans.length,receipts:receipts.length};
  }catch(error){db.exec('ROLLBACK');throw error;}
 }
-
 
 /**
  * Read-only post-import reconciliation against the original explicit projection.
@@ -91,17 +90,19 @@ export function rehearseStudentPlanImport(db:DatabaseSync,source:unknown):{statu
  * Historical numeric receipts retain only hashes; only the newest hash can be
  * checked against the current payload. No identifiers or payloads are returned.
  */
-export function reconcileStudentPlanSuccessor(db:DatabaseSync,source:unknown):{
- plans:number; legacyReceipts:number; newReceipts:number; newPlans:number; changedImportedPlans:number; baselineUnchanged:boolean
-}{
- const {plans,receipts,baseline}=validated(source);
+type ReconciliationReport={plans:number; legacyReceipts:number; newReceipts:number; newPlans:number; changedImportedPlans:number; baselineUnchanged:boolean};
+export type StudentPlanCheckpoint=Readonly<{version:1;digest:string}>;
+
+function reconcileStudentPlanSnapshot(db:DatabaseSync,source:unknown):{report:ReconciliationReport;checkpoint:StudentPlanCheckpoint}{
+ const {plans,receipts,baseline,sourceDigest}=validated(source);
  const expected=digest(baseline);
  db.exec('BEGIN');
  try{
-  requireValue(db.prepare('PRAGMA quick_check').all().every(row=>row.quick_check==='ok'));
+  const integrity=db.prepare('PRAGMA quick_check').all();
+  requireValue(integrity.length===1&&integrity[0].quick_check==='ok');
   requireValue(db.prepare('PRAGMA foreign_key_check').all().length===0);
   const manifest=db.prepare('SELECT * FROM successor_import_manifest WHERE id=1').get();
-  requireValue(manifest&&manifest.digest===expected&&manifest.plan_count===plans.length&&manifest.receipt_count===receipts.length&&
+  requireValue(manifest&&manifest.digest===expected&&manifest.source_digest===sourceDigest&&manifest.plan_count===plans.length&&manifest.receipt_count===receipts.length&&
     manifest.plans_present===Number(Object.hasOwn(baseline,'studentPlans'))&&manifest.receipts_present===Number(Object.hasOwn(baseline,'studentPlanReceipts')));
   const order=db.prepare('SELECT ordinal,user_id,term_id FROM successor_import_order ORDER BY ordinal').all();
   requireValue(order.length===plans.length&&order.every((row,i)=>row.ordinal===i&&row.user_id===plans[i].userId&&row.term_id===plans[i].termId));
@@ -109,7 +110,7 @@ export function reconcileStudentPlanSuccessor(db:DatabaseSync,source:unknown):{
   requireValue(legacy.length===receipts.length&&legacy.every((row,i)=>row.ordinal===i&&row.user_id===receipts[i].userId&&
     row.term_id===receipts[i].termId&&row.operation_id===receipts[i].operationId&&row.payload===canonical(receipts[i])));
   const imported=new Map(plans.map(p=>[key(p.userId,p.termId),p]));
-  const stored=db.prepare('SELECT user_id,term_id,plan_id,revision,payload FROM successor_plan').all();
+  const stored=db.prepare('SELECT user_id,term_id,plan_id,revision,payload FROM successor_plan ORDER BY user_id,term_id').all();
   const writes=db.prepare('SELECT user_id,term_id,operation_id,revision,request_hash FROM successor_receipt ORDER BY user_id,term_id,revision').all();
   const audit=db.prepare('SELECT user_id,term_id,operation_id,revision FROM successor_audit ORDER BY user_id,term_id,revision').all();
   requireValue(writes.length===audit.length&&writes.every((row,i)=>row.user_id===audit[i].user_id&&row.term_id===audit[i].term_id&&
@@ -138,7 +139,37 @@ export function reconcileStudentPlanSuccessor(db:DatabaseSync,source:unknown):{
    if(history.length)requireValue(history[history.length-1].request_hash===digest([rev-1,payload]));
   }
   requireValue(byScope.size===0&&[...imported.keys()].every(scope=>seen.has(scope)));
-  const result={plans:stored.length,legacyReceipts:legacy.length,newReceipts:writes.length,newPlans,changedImportedPlans,baselineUnchanged:writes.length===0};
-  db.exec('COMMIT');return result;
+  const report={plans:stored.length,legacyReceipts:legacy.length,newReceipts:writes.length,newPlans,changedImportedPlans,baselineUnchanged:writes.length===0};
+  // Bind the exact validated snapshot, not an independently read later state.
+  // Stable SQL ordering and canonical JSON cover all six plan/history tables.
+  // The checkpoint must be retained independently of the database under review.
+  const checkpoint:StudentPlanCheckpoint={version:1,digest:digest(['student-plan-checkpoint-v1',manifest,order,legacy,stored,writes,audit])};
+  db.exec('COMMIT');return {report,checkpoint};
  }catch(error){db.exec('ROLLBACK');throw error;}
+}
+
+/** Structural reconciliation alone cannot detect a complete historical suffix rollback. */
+export function reconcileStudentPlanSuccessor(db:DatabaseSync,source:unknown):ReconciliationReport{
+ return reconcileStudentPlanSnapshot(db,source).report;
+}
+
+/** Private synthetic checkpoint for one exact, independently trusted snapshot.
+ * Not authentication, a freshness oracle, an append-only log or a production backup.
+ * Does not include actors, permissions, sessions or group eligibility.
+ */
+export function captureStudentPlanCheckpoint(db:DatabaseSync,source:unknown):StudentPlanCheckpoint{
+ return reconcileStudentPlanSnapshot(db,source).checkpoint;
+}
+
+/** Compare against a separately retained trusted checkpoint for this exact state.
+ * A legitimate later commit also changes the digest; never auto-advance the expected
+ * checkpoint from a database whose continuity is in doubt. No record data is returned.
+ */
+export function verifyStudentPlanCheckpoint(db:DatabaseSync,source:unknown,expected:unknown):ReconciliationReport{
+ requireValue(record(expected)&&Object.keys(expected).length===2&&expected.version===1&&
+   typeof expected.digest==='string'&&/^[a-f0-9]{64}$/.test(expected.digest));
+ const expectedDigest=(expected as StudentPlanCheckpoint).digest;
+ const {report,checkpoint}=reconcileStudentPlanSnapshot(db,source);
+ requireValue(checkpoint.digest===expectedDigest);
+ return report;
 }
