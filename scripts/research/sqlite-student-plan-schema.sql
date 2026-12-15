@@ -31,3 +31,23 @@ CREATE TABLE successor_audit(
  PRIMARY KEY(user_id,term_id,revision),
  FOREIGN KEY(user_id,term_id,operation_id) REFERENCES successor_receipt(user_id,term_id,operation_id)
 ) STRICT;
+
+-- Imported legacy receipts retain the original opaque version/hash, not a
+-- fabricated numeric revision or a new operation in the successor audit.
+CREATE TABLE successor_legacy_receipt(
+ ordinal INTEGER PRIMARY KEY CHECK(ordinal>=0),
+ user_id TEXT NOT NULL, term_id TEXT NOT NULL, operation_id TEXT NOT NULL,
+ payload TEXT NOT NULL CHECK(json_valid(payload)),
+ UNIQUE(user_id,term_id,operation_id),
+ FOREIGN KEY(user_id,term_id) REFERENCES successor_plan(user_id,term_id)
+) STRICT;
+CREATE TABLE successor_import_order(
+ ordinal INTEGER PRIMARY KEY CHECK(ordinal>=0),user_id TEXT NOT NULL,term_id TEXT NOT NULL,
+ UNIQUE(user_id,term_id),FOREIGN KEY(user_id,term_id) REFERENCES successor_plan(user_id,term_id)
+) STRICT;
+CREATE TABLE successor_import_manifest(
+ id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL CHECK(length(digest)=64),
+ plan_count INTEGER NOT NULL CHECK(plan_count>=0),receipt_count INTEGER NOT NULL CHECK(receipt_count>=0),
+ plans_present INTEGER NOT NULL CHECK(plans_present IN(0,1)),
+ receipts_present INTEGER NOT NULL CHECK(receipts_present IN(0,1))
+) STRICT;

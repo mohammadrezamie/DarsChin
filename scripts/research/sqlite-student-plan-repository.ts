@@ -55,6 +55,7 @@ export class SqliteStudentPlanRepository{
   if(!validActor(actor)||!validId(operationId))return {status:'invalid'};
   const result=this.transaction<PlanReadOutcome<PlanReceipt>>(()=>{
    if(!this.authorized(actor))return {status:'denied'};
+   if(this.db.prepare('SELECT 1 FROM successor_legacy_receipt WHERE user_id=? AND term_id=? AND operation_id=?').get(actor.userId,actor.termId,operationId))return {status:'unavailable'};
    const row=this.db.prepare('SELECT revision FROM successor_receipt WHERE user_id=? AND term_id=? AND operation_id=?').get(actor.userId,actor.termId,operationId);
    return row?{status:'found',value:{operationId,revision:revision(row)}}:{status:'missing'};
   },false);
@@ -71,6 +72,7 @@ export class SqliteStudentPlanRepository{
   }catch{return {status:'invalid'};}
   const result=this.transaction<PlanCommitOutcome>(()=>{
    if(!this.authorized(actor))return {status:'denied'};
+   if(this.db.prepare('SELECT 1 FROM successor_legacy_receipt WHERE user_id=? AND term_id=? AND operation_id=?').get(actor.userId,actor.termId,operationId))return {status:'operation-mismatch'};
    const prior=this.db.prepare('SELECT revision,request_hash FROM successor_receipt WHERE user_id=? AND term_id=? AND operation_id=?').get(actor.userId,actor.termId,operationId);
    if(prior)return prior.request_hash===fingerprint?{status:'committed',receipt:{operationId,revision:revision(prior)}}:{status:'operation-mismatch'};
    const current=this.db.prepare('SELECT plan_id,revision FROM successor_plan WHERE user_id=? AND term_id=?').get(actor.userId,actor.termId);
