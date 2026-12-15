@@ -58,6 +58,8 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   const [verifiedContextKey,setVerifiedContextKey]=useState<string|null>(null);
   const [copyNotice,setCopyNotice]=useState<{contextKey:string;message:string}|null>(null);
   const copyRequest=useRef(0);
+  const copyFlight=useRef(false);
+  const [copyPending,setCopyPending]=useState(false);
   const [reordering,setReordering]=useState(false);
   // Default to the student's real task: see a course and copy its code.
   // Reordering is an explicit compact mode, not four permanent row buttons.
@@ -178,13 +180,24 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
   });
   useLayoutEffect(()=>()=>{copyRequest.current++;},[academicContextKey,queue,copyReady,activeDoneTokens,next?.offeringId]);
   const copy=async(value:string|null,courseName:string)=>{
+    if(copyFlight.current)return;
     const revision=++copyRequest.current;
     const isCurrent=()=>revision===copyRequest.current;
     if(planBusy){setCopyState('برنامه در حال ذخیره است؛ پس از پایان، کد معتبر را کپی کن.');return;}
     if(!value||!copyReady){setCopyState('کد معتبر در دسترس نیست؛ پس از تکمیل بررسی دوباره تلاش کن.');return;}
+    // A native write cannot be cancelled after submission. Admit one
+    // request across this queue's controls; keep keyboard focus on the
+    // button while an in-flight write temporarily disallows activation.
+    copyFlight.current=true;
+    setCopyPending(true);
     setCopyNotice(null);
-    const ok=await copyTextWithFallback(value,isCurrent);
-    if(isCurrent())setCopyState(ok?`کد «${courseName}» کپی شد.`:`کپی خودکار ممکن نیست؛ کد ${value} را انتخاب و دستی کپی کن.`);
+    try {
+      const ok=await copyTextWithFallback(value,isCurrent);
+      if(isCurrent())setCopyState(ok?`کد «${courseName}» کپی شد.`:`کپی خودکار ممکن نیست؛ کد ${value} را انتخاب و دستی کپی کن.`);
+    } finally {
+      copyFlight.current=false;
+      setCopyPending(false);
+    }
   };
   const toggleDone=(step:RegistrationStep)=>{
     if(!progressReady||planBusy||analysisRefreshing||!canMarkRegistrationGroup(step))return;
@@ -226,7 +239,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-label="کپی کد درس بعدی" aria-describedby="registration-queue-copy-state" onClick={()=>void copy(next?.copyCode||null,next?.courseName||'درس بعدی')}
+        <button type="button" aria-label="کپی کد درس بعدی" aria-disabled={copyPending||undefined} aria-describedby="registration-queue-copy-state" onClick={()=>void copy(next?.copyCode||null,next?.courseName||'درس بعدی')}
           disabled={!copyReady||!next?.copyCode} className="inline-flex min-h-11 items-center gap-1 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-50">
           <ClipboardCopy className="h-4 w-4"/> کپی بعدی
         </button>
@@ -262,7 +275,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
     {sortMode&&<p className="px-1 text-xs leading-6 text-slate-600 dark:text-slate-300">
       اینجا فقط اولویت دلخواه ذخیره می‌شود. در صف ثبت، همنیاز لازم همچنان جلوتر می‌ماند.
     </p>}
-    {copyState&&<p role="status" aria-live="polite" className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-950 dark:bg-teal-950 dark:text-teal-200">{copyState}</p>}
+    {(copyPending||copyState)&&<p role="status" aria-live="polite" className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-950 dark:bg-teal-950 dark:text-teal-200">{copyPending?'در حال کپی…':copyState}</p>}
     {unverifiedOfferingIds.size>0&&<div id="registration-queue-coverage" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
       <p className="flex-1" role="status">اطلاعات بعضی گروه‌های ذخیره‌شده در گزارش فعلی نیست یا شناسهٔ گروه تکراری است. صف فقط گروه‌های قابل تطبیق را نشان می‌دهد؛ انتخاب‌ها و تیک‌ها سر جای خودشان هستند.</p>
       {onRefreshAnalysis&&<button type="button" onClick={onRefreshAnalysis} disabled={planBusy||analysisRefreshing}
@@ -299,7 +312,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-30 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"><ArrowDown className="h-4 w-4"/></button>
             </> : <>
             <button type="button" disabled={!copyReady||!step.ready||!step.copyCode||locked||step.ambiguousPrimary} onClick={()=>void copy(step.copyCode,step.courseName)}
-              aria-label={`کپی کد ${step.courseName}`}
+              aria-label={`کپی کد ${step.courseName}`} aria-disabled={copyPending||undefined}
               className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-full dc-primary-action px-2 text-xs font-bold disabled:opacity-45">
               <ClipboardCopy className="h-4 w-4"/><span className="hidden sm:inline">کپی</span>
             </button>
@@ -368,7 +381,7 @@ export const RegistrationLaunchpad: React.FC<Props> = ({
                   <button type="button"
                     disabled={!copyReady||!step.ready||locked||step.ambiguousPrimary}
                     onClick={()=>void copy(step.groupCode,`شمارهٔ گروه ${step.courseName}`)}
-                    aria-label={`کپی شماره گروه ${step.courseName}`}
+                    aria-label={`کپی شماره گروه ${step.courseName}`} aria-disabled={copyPending||undefined}
                     className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-amber-900 dark:bg-slate-900 dark:text-amber-200">
                     <ClipboardCopy aria-hidden="true" className="h-4 w-4"/> کپی شماره گروه
                   </button>

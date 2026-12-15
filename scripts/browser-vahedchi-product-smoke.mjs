@@ -521,6 +521,8 @@ try{
       if(fixture.profile?.userId!=='demo-student')throw Error('Expected only the isolated student fixture');
       const math=fixture.collections['/api/offerings'].find(row=>row.id==='off-math2');
       math.groupCode='---';
+      // A disposable, explicitly non-portal code that exercises the supported imported-code path.
+      fixture.collections['/api/offerings'].find(row=>row.id==='off-logic').rawCourseCode='9990105';
       Object.assign(fixture.plan,{wishlistCourseIds:['math2','logic'],journeyStep:6,selectedOfferingIds:['off-math2','off-logic']});
       localStorage.setItem('darschin_browser_mock_pilot_v4',JSON.stringify(fixture));
     },priorWeek);
@@ -536,6 +538,34 @@ try{
     await unknown.getByText('شمارهٔ گروه ارائه نامشخص است؛ ابتدا شمارهٔ واقعی گروه را بررسی کن.',{exact:true}).waitFor({state:'visible'});
     assert.equal(await unknown.getAttribute('data-registration-state'),'review');
     const before=await readDemoPlan();
+    const logic=rows.filter({hasText:'مدارهای منطقی'});
+    await logic.locator('summary').filter({hasText:'جزئیات کد و وابستگی‌ها'}).press('Enter');
+    const copyCourse=logic.getByRole('button',{name:'کپی کد مدارهای منطقی',exact:true});
+    const copyGroup=logic.getByRole('button',{name:'کپی شماره گروه مدارهای منطقی',exact:true});
+    await page.evaluate(()=>{
+      const pending=[];
+      window.queueClipboardProof={values:[],complete:()=>pending.shift()?.()};
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText(value){
+        window.queueClipboardProof.values.push(value);
+        return new Promise(resolve=>pending.push(resolve));
+      }}});
+    });
+    try {
+      await copyCourse.press('Enter');
+      await page.waitForFunction(()=>window.queueClipboardProof.values.length===1);
+      await copyGroup.press('Enter');
+      assert.deepEqual(await page.evaluate(()=>window.queueClipboardProof.values),['9990105'],
+        'An unresolved course-code write must block a second clipboard write');
+      assert.equal(await copyGroup.evaluate(el=>document.activeElement===el),true);
+      await page.evaluate(()=>window.queueClipboardProof.complete());
+      await queue.getByText('کد «مدارهای منطقی» کپی شد.',{exact:true}).waitFor();
+      await copyGroup.press('Enter');
+      await page.waitForFunction(()=>window.queueClipboardProof.values.length===2);
+      assert.deepEqual(await page.evaluate(()=>window.queueClipboardProof.values),['9990105','01']);
+      await page.evaluate(()=>window.queueClipboardProof.complete());
+      await queue.getByText('کد «شمارهٔ گروه مدارهای منطقی» کپی شد.',{exact:true}).waitFor();
+      assert.equal(await copyGroup.evaluate(el=>document.activeElement===el),true);
+    } finally {await page.evaluate(()=>{delete navigator.clipboard;delete window.queueClipboardProof;});}
     const knownMark=rows.getByRole('button',{name:/^علامت ثبت (?!ریاضی عمومی ۲).+ گروه 01$/});
     await knownMark.focus();
     await page.keyboard.press('Space');
