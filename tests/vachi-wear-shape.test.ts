@@ -4,7 +4,7 @@ import {buildMesh,pashoProductPose,pashoPose,pashoHeroPose} from '../src/brand/p
 import {VACHI_DECK_Y} from '../src/brand/vachi-stage';
 describe('VACHI coherent hand, sneaker and apparel shapes',()=>{
  it('preserves finite outward unit normals on every sculpted closed surface',()=>{
-  for(const kind of ['fox-paw','sneaker','hoodie-body'] as const)for(let i=0;i<=24;i++)for(let j=0;j<=32;j++){
+  for(const kind of ['fox-paw','sneaker','hoodie-body','sneaker-upper','backpack-shell'] as const)for(let i=0;i<=24;i++)for(let j=0;j<=32;j++){
    const a=i*Math.PI/24,b=j*Math.PI/16,x=Math.sin(a)*Math.cos(b),y=Math.cos(a),z=Math.sin(a)*Math.sin(b);
    const {p,n}=vachiWearVertex(kind,x,y,z);
    expect([...p,...n].every(Number.isFinite)).toBe(true);
@@ -47,4 +47,32 @@ describe('VACHI coherent hand, sneaker and apparel shapes',()=>{
   }
   expect(pashoHeroPose('welcome',0,true)).toEqual(pashoHeroPose('welcome',120,true));
  });
+});
+
+it('sculpts the higher collar and rounded backpack without increasing per-part topology',()=>{
+ expect(vachiWearPoint('sneaker-upper',0,.6,-.6)[1]).toBeGreaterThan(vachiWearPoint('sneaker-upper',0,.6,.6)[1]+.3);
+ expect(vachiWearPoint('backpack-shell',.7,-.3,0)[0]).toBeGreaterThan(vachiWearPoint('backpack-shell',.7,.8,0)[0]);
+ for(const q of ['full','low'] as const){
+  expect(buildMesh('sneaker-upper',q).length).toBe(buildMesh('sneaker',q).length);
+  expect(buildMesh('backpack-shell',q).length).toBe(buildMesh('box',q).length);
+ }
+ const ordinary=pashoPose('welcome',0,true);
+ expect(ordinary.find(p=>p.name==='backpack')?.mesh).toBe('box');
+ expect(ordinary.find(p=>p.name==='shoe-panel1')?.mesh).toBe('sphere');
+ for(const mood of ['idle','welcome','guide','thinking','review','celebrate'] as const)for(const t of [0,.5,2,4]){
+  const pose=pashoProductPose(mood,t),get=(name:string)=>pose.find(p=>p.name===name)!;
+  expect(get('backpack').mesh).toBe('backpack-shell');
+  expect(get('backpack-pocket').mesh).toBe('backpack-shell');
+  const pocket=get('backpack-pocket'),zip=get('backpack-zip');
+  expect(zip.center[1]-pocket.center[1]).toBeCloseTo(.08);
+  expect(zip.center[2]-pocket.center[2]).toBeCloseTo(-.085);
+  expect(zip.center[2]+zip.scale[2]).toBeGreaterThan(pocket.center[2]-pocket.scale[2]);
+  for(const s of [-1,1]){
+   const upper=get('shoe-panel'+s),shoe=get('shoe'+s),sole=get('shoe-sole'+s);
+   expect(upper.mesh).toBe('sneaker-upper');
+   expect(upper.center[1]-shoe.center[1]).toBeCloseTo(.078);
+   expect(get('shoe-lace'+s).center[1]-shoe.center[1]).toBeCloseTo(.173);
+   expect(sole.center[1]-sole.scale[1]).toBeCloseTo(VACHI_DECK_Y,7);
+  }
+ }
 });

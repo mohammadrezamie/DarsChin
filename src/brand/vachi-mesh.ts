@@ -3,7 +3,7 @@ import {vachiGroomVertex} from './vachi-groom';
 import {vachiFaceVertex} from './vachi-face';
 import {vachiWearVertex,vachiSoleVertex} from './vachi-wear-shape';
 /** Original, reusable rounded geometry for the VACHI character. No imported assets. */
-export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','sneaker-sole','almond-eye','fabric-limb','fox-paw','hoodie-body','portrait-face','groom-ear','groom-lock','groom-cheek','tail-fur','face-fur'] as const;
+export const customMeshKinds=['ear','tuft','tail','box','arch','disc','fox-head','cheek','muzzle','swept-tuft','expression-arc','plush-tail','smile-arc','sneaker','sneaker-sole','almond-eye','fabric-limb','fox-paw','hoodie-body','sneaker-upper','backpack-shell','portrait-face','groom-ear','groom-lock','groom-cheek','tail-fur','face-fur'] as const;
 export type CustomMeshKind=typeof customMeshKinds[number];
 type V=[number,number,number];
 type Vertex={p:V;n:V};
@@ -17,7 +17,7 @@ function sculpt(kind:Exclude<CustomMeshKind,'arch'|'disc'|'sneaker-sole'|'tail-f
     const p:V=[signedPow(x,.46),signedPow(y,.46),signedPow(z,.46)];
     return {p,n:unit(p.map(c=>signedPow(c,2/.46-1)) as V)};
   }
-  if(kind==='sneaker'||kind==='fox-paw'||kind==='hoodie-body')return vachiWearVertex(kind,x,y,z);
+  if(kind==='sneaker'||kind==='fox-paw'||kind==='hoodie-body'||kind==='sneaker-upper'||kind==='backpack-shell')return vachiWearVertex(kind,x,y,z);
   // Eye silhouette pinches gently at the outer corners. The pupil remains
   // a separate optical surface; this is a closed mesh, not a flat decal.
   if(kind==='almond-eye'){

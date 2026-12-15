@@ -20,7 +20,7 @@ describe('VACHI portrait silhouette refinement',()=>{
       expect(get('leg-waist').center[1]).toBeCloseTo(get('hoodie').center[1]-.325);
       expect(ordinary.some(p=>p.name==='leg-waist')).toBe(false);
       for(const s of [-1,1]){
-        for(const [name,kind] of [['shoe','sneaker'],['shoe-panel','sneaker'],['eye-white','almond-eye'],['leg','fabric-limb'],['shin','fabric-limb'],['sleeve','fabric-limb'],['forearm','fabric-limb']])expect(get(name+s).mesh).toBe(kind);
+        for(const [name,kind] of [['shoe','sneaker'],['shoe-panel','sneaker-upper'],['eye-white','almond-eye'],['leg','fabric-limb'],['shin','fabric-limb'],['sleeve','fabric-limb'],['forearm','fabric-limb']])expect(get(name+s).mesh).toBe(kind);
         expect(get('knee'+s).scale[0]).toBeLessThan(get('shin'+s).scale[0]);
         const sole=get('shoe-sole'+s);
         expect(sole.center[1]-sole.scale[1]).toBeCloseTo(VACHI_DECK_Y,7);

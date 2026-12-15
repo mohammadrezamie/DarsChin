@@ -1,6 +1,6 @@
 import type {Vec3} from './pasho-model';
 
-export type VachiWearKind='fox-paw'|'sneaker'|'hoodie-body';
+export type VachiWearKind='fox-paw'|'sneaker'|'hoodie-body'|'sneaker-upper'|'backpack-shell';
 const signedPow=(x:number,e:number)=>Math.sign(x)*Math.pow(Math.abs(x),e);
 const gaussian=(x:number)=>Math.exp(-x*x);
 const cross=(a:Vec3,b:Vec3):Vec3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -26,6 +26,19 @@ export function vachiWearPoint(kind:VachiWearKind,x:number,y:number,z:number):Ve
   const drop=-.14*z+.08*gaussian((z+.55)/.32);
   return [x*width,y*height+drop,z];
  }
+ if(kind==='sneaker-upper'){
+  // Raised ankle collar, lower toe; original sole and solved foot unchanged.
+  const width=.84+.11*gaussian((z-.2)/.68);
+  const height=.82-.30*z,collar=.20*gaussian((z+.45)/.42)-.07*z;
+  return [x*width,y*height+collar,z];
+ }
+ if(kind==='backpack-shell'){
+  // Rounded crown, broader loaded lower section and gently curved back.
+  const width=.86+.12*gaussian((y+.22)/.80);
+  const depth=.88+.10*gaussian((y+.15)/.83);
+  const back=Math.max(0,-z);
+  return [x*width,y,z*depth-.035*back*back*Math.max(0,1-y*y)];
+ }
  // A shaped hem and shoulder rather than one spherical sweatshirt volume.
  const waist=.86+.13*gaussian((y-.28)/.68);
  const depth=.91+.06*y;
@@ -36,7 +49,7 @@ export function vachiWearPoint(kind:VachiWearKind,x:number,y:number,z:number):Ve
 /** Apply a rounded superellipsoid and transform its normal through the
  * Jacobian of the closed local deformation. Work only at mesh construction. */
 export function vachiWearVertex(kind:VachiWearKind,x:number,y:number,z:number):{p:Vec3;n:Vec3}{
- const e=kind==='sneaker'?.62:kind==='fox-paw'?.78:.74;
+ const e=(kind==='sneaker'||kind==='sneaker-upper')?.62:kind==='backpack-shell'?.67:kind==='fox-paw'?.78:.74;
  const q:Vec3=[signedPow(x,e),signedPow(y,e),signedPow(z,e)];
  const normal:Vec3=q.map(v=>signedPow(v,2/e-1)) as Vec3;
  const h=1e-4,f=(a:number,b:number,c:number)=>vachiWearPoint(kind,a,b,c);

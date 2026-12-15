@@ -20,9 +20,9 @@ export function withVachiPortraitDetail(parts:Part[]):Part[]{
       attach(iris.name,'eye-secondary-glint'+s,[.028,-.035*open,.031],[.011,.012*open,.004],light,'sphere');
     }
     attach('shoe'+s,'shoe-welt'+s,[0,-.055,0],[.202,.018,.273],light,'sneaker-sole');
-    attach('shoe'+s,'shoe-heel-tab'+s,[0,.105,-.18],[.062,.056,.031],amber);
-    attach('shoe-panel'+s,'shoe-tongue'+s,[0,.062,-.018],[.073,.028,.083],navy);
-    attach('shoe-panel'+s,'shoe-stitch-cross'+s,[0,.078,-.027],[.083,.009,.012],light);
+    attach('shoe'+s,'shoe-heel-tab'+s,[0,.135,-.18],[.062,.056,.031],amber);
+    attach('shoe-panel'+s,'shoe-tongue'+s,[0,.080,-.018],[.073,.032,.083],navy);
+    attach('shoe-panel'+s,'shoe-stitch-cross'+s,[0,.105,-.027],[.083,.009,.012],light);
     attach('wrist'+s,'wrist-rib'+s,[0,.019,0],[.128,.009,.128],teal,'disc');
     attach('cargo-pocket'+s,'cargo-flap'+s,[0,.067,.042],[.102,.031,.045],navy);
     attach('cargo-pocket'+s,'cargo-zipper'+s,[s*.059,.003,.069],[.012,.041,.013],amber);
@@ -32,8 +32,8 @@ export function withVachiPortraitDetail(parts:Part[]):Part[]{
     attach('strap-buckle'+s,'strap-buckle-inset'+s,[0,0,.019],[.038,.021,.009],navy);
   }
   attach('backpack','backpack-handle',[0,.48,-.01],[.15,.095,.075],navy,'arch');
-  attach('backpack-pocket','backpack-pocket-flap',[0,.14,-.095],[.25,.04,.026],teal);
-  attach('backpack-zip','backpack-zip-pull',[.16,-.036,-.018],[.027,.058,.018],amber);
+  attach('backpack-pocket','backpack-pocket-flap',[0,.105,-.082],[.22,.035,.026],teal);
+  attach('backpack-zip','backpack-zip-pull',[.12,-.035,-.028],[.027,.058,.018],amber);
   attach('pocket','pocket-welt',[0,.085,.047],[.23,.019,.016],teal);
   for(let i=0;i<3;i++)attach('hoodie','hoodie-hem-seam'+i,[0,-.35-i*.021,.17],[.28-i*.012,.008,.036],teal);
   return [...parts,...extra];

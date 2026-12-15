@@ -73,9 +73,10 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze,
     attached('tail',[-0.74,-0.45,-0.37],[0.73,0.29,0.29],orange,0.65,tailRoot,secondary.tail,'tail',secondary.tail*.3);
     attached('tail-tip',[-1.23,-0.81,-0.39],[0.30,0.24,0.24],cream,0.65,tailRoot,secondary.tail,'tail',secondary.tail*.3);
   }
-  add('backpack',[0,-0.31,-0.42],[0.40,0.49,0.25],forest,0,'box');
-  add('backpack-pocket',[0,-0.47,-0.65],[0.29,0.19,0.10],forest,0,'box');
-  add('backpack-zip',[0,-0.27,-0.78],[0.25,0.025,0.018],orange);
+  add('backpack',[0,-0.31,-0.42],[0.40,0.49,0.25],forest,0,portrait?'backpack-shell':'box');
+  add('backpack-pocket',[0,-0.47,-0.65],[0.29,0.19,0.10],forest,0,portrait?'backpack-shell':'box');
+  // Seat the zipper in the outside pocket rather than above its top edge.
+  add('backpack-zip',portrait?[0,-.39,-.735]:[0,-0.27,-0.78],portrait?[.19,.016,.038]:[0.25,0.025,0.018],orange,0,portrait?'expression-arc':'sphere');
   for(const s of [-1,1]){
     const lift=Math.max(0,s*gait.lift),footY=-1.23+lift,footZ=.12+s*walk;
     const hip:Vec3=[s*.23,-.73,0],knee:Vec3=[s*.23,-.97+lift*.35,footZ*.55-.025],ankle:Vec3=[s*.24,footY+.13,footZ-.055];
@@ -85,14 +86,14 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze,
     add('cargo-pocket'+s,[s*.31,-.85+lift*.12,knee[2]*.5+.09],[.10,.12,.065],forest,0,'box');
     add('shoe'+s,[s*0.24,footY,footZ],portrait?[.204,.108,.274]:[.20,.11,.27],ivory,0,portrait?'sneaker':'box');
     add('shoe-sole'+s,[s*.24,footY-.09,footZ],[.21,.03,.28],forest,0,portrait?'sneaker-sole':'box');
-    add('shoe-panel'+s,[s*0.24,footY+0.07,footZ],portrait?[.174,.083,.207]:[0.18,0.10,0.22],lime,0,portrait?'sneaker':'sphere');
-    add('shoe-lace'+s,[s*.24,footY+(portrait?.141:.15),footZ+(portrait?.012:.08)],portrait?[.103,.012,.017]:[.12,.022,.065],ivory,0,portrait?'box':'sphere');
+    add('shoe-panel'+s,[s*0.24,footY+(portrait?.078:.07),footZ],portrait?[.174,.106,.207]:[0.18,0.10,0.22],lime,0,portrait?'sneaker-upper':'sphere');
+    add('shoe-lace'+s,[s*.24,footY+(portrait?.173:.15),footZ+(portrait?.012:.08)],portrait?[.103,.012,.017]:[.12,.022,.065],ivory,0,portrait?'box':'sphere');
     add('ankle-cuff'+s,ankle,[.127,.035,.126],forest,0,'disc');
     if(activity==='signature'){
       add('shoe-toecap'+s,[s*.24,footY+.018,footZ+.185],[.181,.052,.098],ivory,0,'sneaker');
       add('shoe-accent'+s,[s*.24,footY+.055,footZ-.18],[.147,.052,.056],orange,0,'box');
     }
-    for(let i=0;i<3;i++)add('shoe-stitch'+s+'-'+i,[s*.24,footY+(portrait?.137-i*.008:.112),footZ+(portrait?.045:.02)+i*.045],portrait?[.106-i*.008,.009,.012]:[.10,.012,.013],ivory,0,'box');
+    for(let i=0;i<3;i++)add('shoe-stitch'+s+'-'+i,[s*.24,footY+(portrait?.169-i*.011:.112),footZ+(portrait?.045:.02)+i*.045],portrait?[.106-i*.008,.009,.012]:[.10,.012,.013],ivory,0,'box');
   }
   add('hoodie',[0,-0.30,0],portrait?[.46,.44,.34]:[0.51,0.54,0.37],lime,0,portrait?'hoodie-body':'sphere');
   if(portrait)add('leg-waist',[0,-.685,.015],[.345,.145,.225],forest,0,'box');
