@@ -41,7 +41,11 @@ describe('real student mobile workspace dock', () => {
     expect(s).toContain('<dialog ref={sheetRef}');
     expect(s).toContain('sheet.showModal()');
     expect(s).toContain('aria-modal="true"');
-    expect(s).toContain("document.body.style.overflow = 'hidden'");
+    expect(s).toContain('dc-student-dock-dialog');
+    expect(s).not.toContain('document.body.style.overflow');
+    expect(source('src/index.css')).toMatch(
+      /@media not all and \(min-width: 768px\)\s*\{\s*body:has\(\.dc-student-dock-dialog\[open\]\)\s*\{\s*overflow: hidden;\s*\}/,
+    );
     expect(s).toMatch(/onCancel=\{event => \{ event.preventDefault\(\); closeSheet\('dismiss'\);/);
     expect(s).toContain("event.key !== 'Tab'");
     expect(s).toContain('event.shiftKey');

@@ -292,43 +292,60 @@ try{
   if(mobile){
     const dock=page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}),more=dock.getByRole('button',{name:'بخش‌های بیشتر میز کار'});
     const sheet=page.getByRole('dialog',{name:'سایر بخش‌های میز کار دانشجو'});
-    const beforeOverflow=await page.evaluate(()=>document.body.style.overflow);
-    await page.evaluate(()=>{
-      const close=HTMLDialogElement.prototype.close;
-      window.studentSheetOverflowAtClose=[];
-      HTMLDialogElement.prototype.close=function(...args){
-        if(this.open&&this.getAttribute('aria-label')==='سایر بخش‌های میز کار دانشجو')
-          window.studentSheetOverflowAtClose.push(document.body.style.overflow);
-        return close.apply(this,args);
-      };
+    const nativeSheet=page.locator('.dc-student-dock-dialog');
+    const scrollState=()=>page.evaluate(()=>{
+      const body=document.body,style=getComputedStyle(body);
+      return {x:style.overflowX,y:style.overflowY,inline:body.style.overflow};
     });
-    const checkReleasedScroll=async()=>assert.equal(
-      await page.evaluate(()=>window.studentSheetOverflowAtClose.at(-1)),beforeOverflow,
-      'Dismissal must release the body before the native dialog closes',
+    const beforeOverflow=await scrollState();
+    const checkReleasedScroll=async()=>assert.deepEqual(
+      await scrollState(),beforeOverflow,'A closed sheet must restore the previous body scroll state',
     );
-    await more.click();await sheet.waitFor({state:'visible'});
+    const openSheet=async()=>{
+      await more.click();await sheet.waitFor({state:'visible'});
+      const locked=await scrollState();
+      assert.equal(locked.y,'hidden','An open mobile sheet must lock background scrolling');
+      assert.equal(locked.inline,beforeOverflow.inline,'The sheet must not overwrite body inline styles');
+    };
+    await openSheet();
     assert.equal(await sheet.locator('[data-student-destination]').count(),5);
     await assertStudentDockFocusIsolation(page,sheet);
-    await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});
+    await page.keyboard.press('Escape');await nativeSheet.waitFor({state:'detached'});
     await checkReleasedScroll();
     assert.equal(await more.evaluate(el=>document.activeElement===el),true);
-    assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
-    await more.click();await sheet.waitFor({state:'visible'});
+    await openSheet();
     const size=page.viewportSize();
     if(size){
-      await page.setViewportSize({width:900,height:size.height});
-      await sheet.waitFor({state:'detached'});
+      await page.evaluate(()=>{
+        window.studentDesktopEntry=new Promise(resolve=>{
+          // Observe the responsive styles before the sheet's resize listener can close it.
+          const onResize=()=>{
+            if(!matchMedia('(min-width: 768px)').matches)return;
+            window.removeEventListener('resize',onResize,true);
+            const style=getComputedStyle(document.body);
+            resolve({x:style.overflowX,y:style.overflowY,inline:document.body.style.overflow});
+          };
+          window.addEventListener('resize',onResize,true);
+        });
+      });
+      await page.setViewportSize({width:768,height:size.height});
+      await nativeSheet.waitFor({state:'detached'});
       const desktopNav=page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'});
       await desktopNav.waitFor({state:'visible'});
-      assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
+      const onDesktop=await page.evaluate(()=>Promise.race([
+        window.studentDesktopEntry,
+        new Promise(resolve=>setTimeout(()=>resolve(null),2500)),
+      ]));
+      assert.deepEqual(onDesktop,beforeOverflow,'The desktop breakpoint must unlock scroll independently of JavaScript dismissal');
       await checkReleasedScroll();
       await page.waitForFunction(()=>document.querySelector('.vh-student-desktop-nav button[aria-current="page"]')===document.activeElement);
       await page.setViewportSize(size);
       await dock.waitFor({state:'visible'});
-    }else{await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});}
-    await more.click();await sheet.waitFor({state:'visible'});
+    }else{await page.keyboard.press('Escape');await nativeSheet.waitFor({state:'detached'});await checkReleasedScroll();}
+    await openSheet();
     await page.screenshot({path:path.join(artifacts,'vahedchi-product-student-dock.png'),animations:'disabled'});
     await sheet.locator('[data-student-destination="wishlist"]').click();
+    await nativeSheet.waitFor({state:'detached'});
     await page.locator('[data-student-section="wishlist"]').waitFor({state:'visible'});
     assert.equal(await more.getAttribute('aria-current'),'page');
     await checkReleasedScroll();

@@ -8,10 +8,13 @@ The browser gate checks attempted background focus, both Tab boundaries, Escape,
 
 ## Keyboard handoff timing
 
-The student dock now restores the previous body scroll state before its
-native dialog closes. This ordering also applies to Escape, a desktop
-breakpoint transition, and a selected destination. The unmount cleanup
-remains idempotent and restores only the lock owned by this sheet.
+The student dock's scroll lock follows the native open dialog at mobile
+widths only. At the desktop breakpoint the stylesheet restores scrolling
+immediately, independent of the order of native resize callbacks and React
+cleanup. Escape and destination navigation remove the native dialog rather
+than replacing unrelated body styles. The browser check measures actual
+computed overflow at desktop entry, checks dismount independently of CSS
+visibility, and still requires focus on the active desktop destination.
 
 Public link navigation focuses the named main landmark in a layout effect,
 before its first visible frame. Initial loads, browser history and

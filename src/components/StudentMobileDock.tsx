@@ -24,23 +24,13 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
   const sheetRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const releaseScrollRef = useRef<(() => void) | null>(null);
   const closeReason=useRef<'dismiss'|'navigate'|'desktop'>('dismiss');
   const {primary,secondary}=studentDockItems(vahedchiProduct);
   const secondaryItem=secondary.find(item=>item.id===active);
   const activeSecondary = Boolean(secondaryItem);
 
-  function releaseScroll() {
-    const restore = releaseScrollRef.current;
-    releaseScrollRef.current = null;
-    restore?.();
-  }
-
   function closeSheet(reason: 'dismiss' | 'navigate' | 'desktop') {
     closeReason.current = reason;
-    // A native close becomes observable before React commits the unmount.
-    // Restore the page's scroll state before the sheet leaves the top layer.
-    releaseScroll();
     // Unblock the destination before navigation tries to focus it.
     if (sheetRef.current?.open) sheetRef.current.close();
     setExpanded(false);
@@ -52,10 +42,7 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
     const desktop = window.matchMedia('(min-width: 768px)');
     if (!sheet) return;
     if (desktop.matches) { closeSheet('desktop'); return; }
-    const oldOverflow = document.body.style.overflow;
     sheet.showModal();
-    document.body.style.overflow = 'hidden';
-    releaseScrollRef.current = () => { document.body.style.overflow = oldOverflow; };
     closeRef.current?.focus({ preventScroll: true });
     const onResize = () => {
       if (desktop.matches || window.innerWidth >= 768) closeSheet('desktop');
@@ -63,7 +50,6 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
     desktop.addEventListener('change', onResize);
     window.addEventListener('resize', onResize);
     return () => {
-      releaseScroll();
       if (sheet.open) sheet.close();
       desktop.removeEventListener('change', onResize);
       window.removeEventListener('resize', onResize);
@@ -130,7 +116,7 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
 
       {expanded && (
         <dialog ref={sheetRef} aria-modal="true" aria-label="سایر بخش‌های میز کار دانشجو"
-          className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-0 md:hidden print:hidden" dir="rtl"
+          className="dc-student-dock-dialog fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-0 md:hidden print:hidden" dir="rtl"
           onKeyDown={wrapTab} onCancel={event => { event.preventDefault(); closeSheet('dismiss'); }}>
           <div aria-hidden="true" className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px]"
             onClick={() => closeSheet('dismiss')} />
