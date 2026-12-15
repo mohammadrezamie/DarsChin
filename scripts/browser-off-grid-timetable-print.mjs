@@ -79,6 +79,18 @@ try{
  await readable(title);
  await readable(keyToken);
  assert.equal(await offGrid.getByRole('button',{name:/حذف/}).count(),0);
+ await page.evaluate(()=>localStorage.setItem('darschyn_theme_mode','dark'));
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+ await page.emulateMedia({media:'screen'});
+ const darkName=offGrid.getByText(title,{exact:true});
+ await darkName.waitFor();
+ assert.notEqual(await darkName.evaluate(node=>getComputedStyle(node).color),'rgb(17, 17, 17)','Screen dark theme must remain intact');
+ await page.emulateMedia({media:'print'});
+ await print.waitFor();
+ for(const target of [offGrid.getByText(title,{exact:true}),offGrid.getByText(keyToken,{exact:true}),offGrid.getByRole('heading')]){
+  assert.equal(await target.evaluate(node=>getComputedStyle(node).color),'rgb(17, 17, 17)','Dark mode must print dark ink on paper');
+ }
  assert.deepEqual(await saved(),before);
  assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  console.log('PASS: '+engine+' '+(mobile?'mobile':'desktop')+'; complete off-grid labels on screen and in print, exact clocks, no print controls or plan mutation.');

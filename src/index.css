@@ -633,6 +633,16 @@ html, body, .dark body {
     animation: none !important;
     transition: none !important;
   }
+  /* Paper uses its own palette, regardless of the screen theme or whether
+     the print dialog includes background graphics. Status text still names
+     every warning when its screen colors are removed. */
+  #schedule-planner-container,
+  #schedule-planner-container :where(*) {
+    color: #111 !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
   #schedule-planner-container .dc-schedule-print-warning {
     background: white;
     border-color: #777;
