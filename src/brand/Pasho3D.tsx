@@ -92,7 +92,10 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     };
     const sync=()=>{stop();if(!canDraw())return;still();if(!paused&&!preference.matches&&mood!=='idle'&&vachiPresentationCanRun(playhead.current.elapsed,presentation)){start=performance.now();last=-Infinity;running=true;frames.schedule(tick);}};
     const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
-      const next=entries[0]?.isIntersecting??false;
+      // Ignore callbacks queued for a replaced renderer. Use the newest
+      // intersection entry if multiple transitions arrive together.
+      if(!ownsRenderer())return;
+      const next=entries[entries.length-1]?.isIntersecting??false;
       if(next===visible)return;
       visible=next;sync();
     });

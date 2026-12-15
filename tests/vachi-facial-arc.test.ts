@@ -39,6 +39,6 @@ describe('VACHI surface-following optical contours',()=>{
   expect(withVachiFace(pashoHeroPose('welcome',0,true),true)).toEqual(withVachiFace(pashoHeroPose('welcome',99,true),true));
   const gpu=readFileSync('src/brand/pasho-renderer.ts','utf8'),cpu=readFileSync('src/brand/pasho-software-renderer.ts','utf8');
   expect(gpu).toContain('part.geometry.indices===vachiFacialArcIndices()?facialElements:garmentElements');
-  expect(cpu).toContain('p.geometry??meshes[p.mesh]');
+  expect(cpu).toContain('p.geometry??meshes.get(p.mesh)');
  });
 });

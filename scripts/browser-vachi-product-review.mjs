@@ -31,18 +31,18 @@ try{
     context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:'fa-IR',hasTouch:label!=='desktop',reducedMotion:'reduce',serviceWorkers:'block',colorScheme:'light'});
     if(label==='desktop')await context.addInitScript(()=>{
       // Test-only draw counters; no instrumentation in the product runtime.
-      window.__vachiFrameCount=0;
+      window.__vachiFrameCount=0;window.__vachiFramesByBackend={webgl:0,software:0};
       // Remember the canvas identity even after detachment. A selector-only
       // counter would miss an orphan callback drawing to a detached canvas.
       const portraitCanvases=new WeakSet();
-      const count=canvas=>{
+      const count=(canvas,backend)=>{
         if(canvas.closest?.('[data-presentation=true]'))portraitCanvases.add(canvas);
-        if(portraitCanvases.has(canvas))window.__vachiFrameCount++;
+        if(portraitCanvases.has(canvas)){window.__vachiFrameCount++;window.__vachiFramesByBackend[backend]++;}
       };
       const clear=WebGLRenderingContext.prototype.clear;
-      WebGLRenderingContext.prototype.clear=function(...args){count(this.canvas);return clear.apply(this,args);};
+      WebGLRenderingContext.prototype.clear=function(...args){const result=clear.apply(this,args);count(this.canvas,'webgl');return result;};
       const put=CanvasRenderingContext2D.prototype.putImageData;
-      CanvasRenderingContext2D.prototype.putImageData=function(...args){count(this.canvas);return put.apply(this,args);};
+      CanvasRenderingContext2D.prototype.putImageData=function(...args){const result=put.apply(this,args);count(this.canvas,'software');return result;};
     });
     if(label==='narrow-software')await context.addInitScript(()=>{
       const get=HTMLCanvasElement.prototype.getContext;
@@ -116,7 +116,9 @@ try{
       const frozen=await canvas.screenshot({animations:'disabled'});
       await page.waitForTimeout(350);
       assert(frozen.equals(await canvas.screenshot({animations:'disabled'})),'Product greeting must stop rather than loop');
+      const beforeLoss=await page.evaluate(()=>({...window.__vachiFramesByBackend}));
       const available=await page.evaluate(()=>{
+        if(document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')!=='webgl')return false;
         const gl=document.querySelector('[data-presentation=true] canvas').getContext('webgl');
         const ext=gl?.getExtension('WEBGL_lose_context');
         if(!ext)return false;
@@ -124,14 +126,20 @@ try{
       });
       if(available){
         await page.waitForFunction(()=>document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')==='software');
-        const softwareCount=await page.evaluate(()=>window.__vachiFrameCount);
+        await figure.scrollIntoViewIfNeeded();
+        await page.waitForFunction(count=>window.__vachiFramesByBackend.software>count,beforeLoss.software);
+        const softwareCount=await page.evaluate(()=>window.__vachiFramesByBackend.software);
         // A resize forces a real software draw even after the greeting ends.
         await page.setViewportSize({width:768,height:1024});
-        await page.waitForFunction(count=>window.__vachiFrameCount>count,softwareCount);
+        await figure.scrollIntoViewIfNeeded();
+        await page.waitForFunction(count=>window.__vachiFramesByBackend.software>count,softwareCount);
+        const beforeRestore=await page.evaluate(()=>window.__vachiFramesByBackend.webgl);
         await page.evaluate(()=>window.__vachiLoseContext.restoreContext());
         await page.waitForFunction(()=>document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')==='webgl');
         await page.setViewportSize({width,height});
-        report.checks.push('Real WebGL context loss switches to software, then restores WebGL');
+        await figure.scrollIntoViewIfNeeded();
+        await page.waitForFunction(count=>window.__vachiFramesByBackend.webgl>count,beforeRestore);
+        report.checks.push('Real WebGL context loss draws a software frame, then restores and draws WebGL');
       }else report.checks.push('Context-loss extension unavailable; restoration not exercised in this environment');
     }
     if(label==='desktop'){

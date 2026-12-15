@@ -45,6 +45,6 @@ describe('VACHI skull-following optical surfaces',()=>{
   expect([...edges.values()].every(n=>n===2)).toBe(true);
   expect(Math.max(...indices)).toBe(81);
   expect(readFileSync('src/brand/pasho-renderer.ts','utf8')).toContain('part.geometry.indices===vachiOpticalIndices()?opticalElements');
-  expect(readFileSync('src/brand/pasho-software-renderer.ts','utf8')).toContain('p.geometry??meshes[p.mesh]');
+  expect(readFileSync('src/brand/pasho-software-renderer.ts','utf8')).toContain('p.geometry??meshes.get(p.mesh)');
  });
 });

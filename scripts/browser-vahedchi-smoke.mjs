@@ -23,6 +23,16 @@ const env={...Object.fromEntries(Object.entries(process.env).filter(([key])=>!ke
 const key='darschin_demo_planner_v1';
 async function newContext(){
   const c=await browser.newContext({viewport,deviceScaleFactor:1,hasTouch:mobile,locale:'fa-IR',reducedMotion:'reduce',serviceWorkers:'block',colorScheme:'light'});
+  await c.addInitScript(()=>{
+    // Test-only per-canvas frame witnesses, never product telemetry.
+    const counts=new WeakMap();
+    window.__vachiDrawCount=canvas=>counts.get(canvas)??0;
+    const mark=canvas=>counts.set(canvas,(counts.get(canvas)??0)+1);
+    const clear=WebGLRenderingContext.prototype.clear;
+    WebGLRenderingContext.prototype.clear=function(...args){const result=clear.apply(this,args);mark(this.canvas);return result;};
+    const put=CanvasRenderingContext2D.prototype.putImageData;
+    CanvasRenderingContext2D.prototype.putImageData=function(...args){const result=put.apply(this,args);mark(this.canvas);return result;};
+  });
   await c.route('**/*',route=>{
     const url=new URL(route.request().url());
     if(url.origin!==origin){report.blockedExternalRequests.push(url.origin);return route.abort();}
@@ -37,9 +47,37 @@ async function fit(p,label){
   assert(size.scroll<=size.w+2,label+' page overflow '+JSON.stringify(size));
   assert.equal(size.dir,'rtl');record(label+' RTL and viewport fit');
 }
+// A selected quality button is not proof of a completed draw. Derive
+// expected dimensions from an independent budget and actual CSS size.
+async function waitQuality(p,canvas,mode,quality){
+  const cap=mode==='software'?(quality==='economy'?220:360):({economy:280,balanced:720,detail:960})[quality];
+  const dprCap=mode==='software'||quality==='economy'?1:2;
+  await canvas.scrollIntoViewIfNeeded();
+  const element=await canvas.elementHandle();
+  assert(element,'Missing active quality canvas');
+  try{
+    await p.waitForFunction(({el,cap,dprCap})=>{
+      const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);
+      const scale=Math.min(2,dprCap,devicePixelRatio||1,cap/Math.max(w,h));
+      return window.__vachiDrawCount(el)>0&&el.width===Math.max(1,Math.min(cap,Math.round(w*scale)))&&el.height===Math.max(1,Math.min(cap,Math.round(h*scale)));
+    },{el:element,cap,dprCap},{timeout:5000});
+  }finally{await element.dispose();}
+}
+async function waitDraw(p,canvas,action){
+  await canvas.scrollIntoViewIfNeeded();
+  const element=await canvas.elementHandle();assert(element);
+  try{
+    const before=await element.evaluate(el=>window.__vachiDrawCount(el));
+    await action();
+    await canvas.scrollIntoViewIfNeeded();
+    await p.waitForFunction(({el,before})=>window.__vachiDrawCount(el)>before,{el:element,before},{timeout:5000});
+  }finally{await element.dispose();}
+}
 async function waitHero(p){
   await p.locator('.vc-welcome').waitFor({state:'visible',timeout:30000});
   await p.locator('.vc-character .pasho-model[data-renderer="webgl"], .vc-character .pasho-model[data-renderer="software"]').waitFor({state:'visible',timeout:20000});
+  // Preserve natural initial viewport geometry; do not scroll here.
+  await p.waitForFunction(()=>[...document.querySelectorAll('.vc-character canvas')].some(el=>getComputedStyle(el).visibility==='visible'&&window.__vachiDrawCount(el)>0));
 }
 try{
   // Build into an isolated temporary directory; never replace the legacy suite's dist or publish anything.
@@ -288,17 +326,21 @@ try{
   const model=character.locator('.pasho-model');
   const activeCanvas=character.locator('canvas:visible').first();
   const qualitySize=()=>activeCanvas.evaluate(el=>Math.max(el.width,el.height));
+  const renderMode=await model.getAttribute('data-renderer');
+  await waitQuality(page,activeCanvas,renderMode,'balanced');
   const baselineQualitySize=await qualitySize();
   await studioQuality.getByRole('button',{name:'سبک',exact:true}).click();
   assert.equal(await model.getAttribute('data-quality'),'economy');
-  const renderMode=await model.getAttribute('data-renderer');
+  await waitQuality(page,activeCanvas,renderMode,'economy');
   assert(await qualitySize()<=(renderMode==='software'?220:280));
   assert(await qualitySize()<=baselineQualitySize);
   await studioQuality.getByRole('button',{name:'جزئیات بیشتر',exact:true}).click();
   assert.equal(await model.getAttribute('data-quality'),'detail');
+  await waitQuality(page,activeCanvas,renderMode,'detail');
   assert(await qualitySize()<= (renderMode==='software'?360:960));
   assert(await qualitySize()>=Math.min(baselineQualitySize,renderMode==='software'?360:960));
   await studioQuality.getByRole('button',{name:'متعادل',exact:true}).click();
+  await waitQuality(page,activeCanvas,renderMode,'balanced');
   assert.equal(await qualitySize(),baselineQualitySize);
   await fit(page,'responsive render quality controls');
   record('real canvas quality budgets switch and restore without recreating the studio');
@@ -326,6 +368,7 @@ try{
     assert.equal(await cpu.locator('.vc-character .pasho-model').getAttribute('data-stage'),'true');
     await cpu.locator('.vc-character .pasho-model').screenshot({path:path.join(artifacts,'vahedchi-software.png'),animations:'disabled'});
     const cpuCanvas=cpu.locator('.vc-character canvas:visible').first();
+    await waitQuality(cpu,cpuCanvas,'software','balanced');
     const stats=await cpuCanvas.evaluate(el=>{
       const ctx=el.getContext('2d'),data=ctx.getImageData(0,0,el.width,el.height).data;
       let opaque=0;const colors=new Set();
@@ -336,21 +379,23 @@ try{
     assert(stats.opaque>stats.width*stats.height*.05,'Software renderer has too few visible pixels.');
     assert(stats.colors>128,'Software renderer lacks tonal detail.');
     const beforeCpu=await cpuCanvas.screenshot({animations:'disabled'});
-    await cpu.getByRole('button',{name:'چرخاندن مدل واچی به راست',exact:true}).click();
+    await waitDraw(cpu,cpuCanvas,()=>cpu.getByRole('button',{name:'چرخاندن مدل واچی به راست',exact:true}).click());
     assert(!beforeCpu.equals(await cpuCanvas.screenshot({animations:'disabled'})),'Software orbit must change the actual frame.');
     await cpu.getByRole('button',{name:'توقف حرکت',exact:true}).click();
-    await cpu.getByRole('button',{name:'نمای کامل',exact:true}).click();
+    await waitDraw(cpu,cpuCanvas,()=>cpu.getByRole('button',{name:'نمای کامل',exact:true}).click());
     const fullCpu=await cpuCanvas.screenshot({animations:'disabled'});
-    await cpu.getByRole('button',{name:'نمای نزدیک',exact:true}).click();
+    await waitDraw(cpu,cpuCanvas,()=>cpu.getByRole('button',{name:'نمای نزدیک',exact:true}).click());
     assert(!fullCpu.equals(await cpuCanvas.screenshot({animations:'disabled'})),'CPU close-up must change actual pixels.');
-    await cpu.getByRole('button',{name:'نمای کامل',exact:true}).click();
+    await waitDraw(cpu,cpuCanvas,()=>cpu.getByRole('button',{name:'نمای کامل',exact:true}).click());
     assert(fullCpu.equals(await cpuCanvas.screenshot({animations:'disabled'})),'CPU reset must restore the same paused frame.');
     record('forced WebGL unavailability uses actual CPU renderer');
     record('software depth frame has bounded dimensions, tonal detail and responsive orbit');
     const cpuQuality=cpu.getByRole('group',{name:'کیفیت نمایش سه‌بعدی'});
     await cpuQuality.getByRole('button',{name:'سبک',exact:true}).click();
+    await waitQuality(cpu,cpuCanvas,'software','economy');
     assert(await cpuCanvas.evaluate(el=>Math.max(el.width,el.height))<=220);
     await cpuQuality.getByRole('button',{name:'متعادل',exact:true}).click();
+    await waitQuality(cpu,cpuCanvas,'software','balanced');
     assert.equal(await cpuCanvas.evaluate(el=>Math.max(el.width,el.height)),Math.max(stats.width,stats.height));
     record('forced software renderer honors the same explicit economy control');
   }

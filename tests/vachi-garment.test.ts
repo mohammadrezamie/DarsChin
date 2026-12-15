@@ -52,7 +52,7 @@ describe('VACHI continuous articulated clothing',()=>{
     }
     const gpu=readFileSync('src/brand/pasho-renderer.ts','utf8'),cpu=readFileSync('src/brand/pasho-software-renderer.ts','utf8');
     for(const token of ['withVachiGarments','garmentBuffer','garmentElements','gl!.DYNAMIC_DRAW','part.geometry?.indices.length'])expect(gpu).toContain(token);
-    for(const token of ['withVachiGarments','p.geometry??meshes[p.mesh]'])expect(cpu).toContain(token);
+    for(const token of ['withVachiGarments','p.geometry??meshes.get(p.mesh)'])expect(cpu).toContain(token);
   });
   it('adds sculpted body and paws without changing the ordinary mesh identity',()=>{
     const a=pashoHeroPose('welcome',0,true),b=pashoPose('welcome',0,true);
