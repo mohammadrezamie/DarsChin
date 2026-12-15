@@ -36,8 +36,12 @@ describe('modernization regression guards for existing academic/admin workflows'
 
   it('keeps editable search shortcuts out of user text fields in the admin panel', () => {
     const admin = src('src/components/AdminDashboard.tsx');
-    expect(admin).toContain("key === 'k' && (event.metaKey || event.ctrlKey)");
-    expect(admin).toContain("event.key === '/' && !editable");
+    const shortcuts = src('src/utils/workspace-shortcut.ts');
+    expect(admin).toContain('shouldOpenWorkspaceSearch(event,editable,hasOtherModal())');
+    expect(shortcuts).toContain("event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)");
+    expect(shortcuts).toContain("event.key === '/' && !event.metaKey && !event.ctrlKey");
+    expect(shortcuts).toContain('otherModalOpen || editable');
+    expect(shortcuts).toContain('event.isComposing');
     expect(admin).toContain("desktopNavRef.current?.querySelector<HTMLInputElement>('input[type=\"search\"]')");
     expect(admin).toContain('setMobileMenuOpen(true)');
     expect(admin).toContain("document.removeEventListener('keydown', onNavigationShortcut)");

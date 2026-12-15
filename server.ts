@@ -17,6 +17,7 @@ import { importsRouter } from './server/routes/imports';
 import { syncRouter } from './server/routes/sync';
 import { eligibilityRouter } from './server/routes/eligibility';
 import { demandRouter } from './server/routes/demand';
+import {dispatchAnnouncementBatch} from './server/sms/queue';
 import { smsCenterRouter } from './server/routes/sms-center';
 import { assertTurnstileConfiguration, turnstilePublicConfiguration } from './server/security/turnstile';
 import { adminRouter } from './server/routes/admin';
@@ -31,6 +32,7 @@ import { assertRuntimeSecurityConfiguration } from './server/security/runtime-co
 import { publicExtensionAssets } from './server/security/extension-public-files';
 import { approvedExtensionStaticGate, approvedMockPortalStaticGate } from './server/middleware/approved-static';
 import { apiErrorHandler } from './server/middleware/api-error';
+import {createPeriodicTask,createRuntimeShutdown} from './server/runtime/lifecycle';
 
 async function startServer() {
   // Reject invalid private-instance settings before touching the database.
@@ -55,6 +57,15 @@ async function startServer() {
 
   assertTurnstileConfiguration();
   app.use(securityHeaders);
+  let shutdown:ReturnType<typeof createRuntimeShutdown>|undefined;
+  // A keep-alive request that reaches middleware during drain must not start
+  // new work, even before the listener has finished closing.
+  app.use((_req,res,next)=>{
+    if(!shutdown?.isDraining())return next();
+    res.setHeader('Connection','close');
+    res.setHeader('Cache-Control','no-store');
+    return res.status(503).json({success:false,error:'سرویس در حال توقف ایمن است؛ دوباره تلاش کنید.'});
+  });
   // JSON Body Parser with limit for batch imports (2MB is sufficient for text data and prevents OOM)
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
@@ -64,6 +75,7 @@ async function startServer() {
 
   // Health check route with diagnostics
   app.get('/api/health', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const memoryUsage = process.memoryUsage();
     res.json({ 
       status: 'ok', 
@@ -158,6 +170,7 @@ app.use('/api/admin-management', adminManagementRouter);
 
   // Handle 404 for API routes explicitly to avoid Vite serving index.html
   app.use('/api', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.status(404).json({ success: false, error: 'مسیر مورد نظر یافت نشد' });
   });
 
@@ -183,6 +196,31 @@ app.use('/api/admin-management', adminManagementRouter);
     console.log(`[درس‌چین] Server running on http://${HOST}:${PORT}`);
   });
 
+  // One dispatcher per single-process installation. No provider call without a queued Root-confirmed campaign.
+  const dispatcher=createPeriodicTask(dispatchAnnouncementBatch,()=>logger.warn('SMS dispatch paused after storage failure',{code:'SMS_DISPATCH_ERROR'}));
+  const lifecycle=createRuntimeShutdown(server,()=>dispatcher.stop());
+  shutdown=lifecycle;
+  server.once('close',()=>{void dispatcher.stop();});
+  // Vite development owns its own lifecycle. The direct production process
+  // has a 15-second drain budget inside the systemd 20-second stop window.
+  if(process.env.NODE_ENV==='production'){
+    const stop=()=>{
+      if(lifecycle.isDraining())return;
+      logger.info('Server shutdown started',{code:'SERVER_DRAIN_STARTED'});
+      void lifecycle.stop().then(outcome=>{
+        if(outcome==='drained'){
+          logger.info('Server listener and dispatcher drained',{code:'SERVER_DRAIN_COMPLETE'});
+          // Let other live Node handles finish naturally, under the external
+          // process manager's stop deadline. Do not exit(0) over pending I/O.
+          return;
+        }
+        logger.error('Server drain did not complete',{code:outcome==='deadline'?'SERVER_DRAIN_DEADLINE':'SERVER_DRAIN_FAILED'});
+        process.exit(1);
+      }).catch(()=>{logger.error('Server drain failed',{code:'SERVER_DRAIN_FAILED'});process.exit(1);});
+    };
+    process.on('SIGTERM',stop);
+    process.on('SIGINT',stop);
+  }
   server.on('error', (err) => {
     logger.error('Server listener failed', {
       error: err.message,

@@ -57,3 +57,12 @@ describe('صف فعال و جایگزین‌ها بدون نمایش اطلاع�
     expect(locked).toMatch(/disabled=""[^>]*aria-label="انتخاب استاد g-b به‌عنوان استاد اول درس math"/);
   });
 });
+
+it('retains the original fallback ranks even when earlier reports are missing or duplicated',()=>{
+ const html=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[a,b,{...old,offeringId:'dup',courseId:'math'},{...old,offeringId:'dup',courseId:'math'}]} selectedOfferingIds={['g-a']} coursePriorities={['math']}
+ offeringPriorities={{math:['g-a','absent','g-b','dup']}} chosenCourseIds={['math']} profile={profile} curriculumId="chart" onSelectPrimaryOffering={()=>{}} onEditPriorities={()=>{}} onReorderCourses={()=>{}}/>);
+ expect(html).toContain('data-alternative-state="unverified" data-alternative-rank="2"');
+ expect(html).toContain('data-alternative-rank="3" data-alternative-state="available"');
+ expect(html).toContain('data-alternative-state="unverified" data-alternative-rank="4"');
+ expect(html.match(/تبدیل به استاد اول/g)).toHaveLength(1);
+});

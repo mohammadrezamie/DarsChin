@@ -1,7 +1,12 @@
+import { brandCopy } from './brand/brand-identity';
+import { scrollPreviewSection } from './brand/preview-section-navigation';
+import { vahedchiLandingPreview, vahedchiBrandActive, vahedchiProduct } from './brand/vahedchi-preview';
 import React, { lazy, Suspense, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
+import { SessionRecoveryNotice } from './components/SessionRecoveryNotice';
+import { FirstLoginPassword } from './pages/auth/FirstLoginPassword';
 import { PasswordChangeModal } from './components/PasswordChangeModal';
 import { ExtensionModal } from './components/ExtensionModal';
 
@@ -9,9 +14,14 @@ import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet, useLocation
 import { publicDemoEnabled } from './config/demo-availability';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { SiteFooter } from './components/SiteFooter';
+import { publicProductPages,publicFeatureAliases } from './brand/public-product-pages';
 import { adminWorkspaceAccess } from './utils/admin-navigation';
+import { getStoredToken } from './utils/api';
 import { demandSurveyIdFromSearch } from './utils/demand-survey-link';
+import { PashoPreviewFrame } from './brand/PashoPreviewFrame';
+import { isPashoPreviewEnabled } from './brand/pasho-state';
 const Landing = lazy(() => import('./pages/Landing').then((module) => ({ default: module.Landing })));
+const VahedchiPublicPage = lazy(() => import('./pages/VahedchiPublicPage').then(module=>({default:module.VahedchiPublicPage})));
 const PlannerDemo = lazy(() => import('./pages/PlannerDemo').then((module) => ({ default: module.PlannerDemo })));
 const StudentDemoWorkspace = lazy(() => import('./pages/StudentDemoWorkspace').then((module) => ({ default: module.StudentDemoWorkspace })));
 const AdminDemoWorkspace = lazy(() => import('./pages/AdminDemoWorkspace').then((module) => ({ default: module.AdminDemoWorkspace })));
@@ -31,20 +41,19 @@ const ProtectedRoute = ({ allowedRoles }: { allowedRoles?: string[] }) => {
 
   if (isLoading) return <div className="min-h-screen flex items-center justify-center">درحال بارگذاری...</div>;
 
+  if(!user&&getStoredToken())return <SessionRecoveryNotice/>;
   if (!user) {
     // Preserve only a recognized student demand invitation, never a generic redirect.
     const demandSurveyId = location.pathname === '/dashboard' ? demandSurveyIdFromSearch(location.search) : null;
     return <Navigate to="/login" replace state={demandSurveyId ? { demandSurveyId } : undefined} />;
   }
 
-  if (allowedRoles && allowedRoles.length > 0) {
-    const hasRole = user.roles?.some(role => allowedRoles.includes(role)) || user.roles?.includes('super-admin');
-    const hasPermission = user.permissions?.includes('admin.panel.access');
-    
-    if (allowedRoles.includes('admin') && (!hasRole && !hasPermission)) {
-      return <Navigate to="/dashboard" replace />;
-    }
-  }
+  if(user.mustChangePassword)return <Navigate to="/first-login" replace/>;
+  if(user.staffAccessRequest&&user.staffAccessRequest.status!=='approved')return <Navigate to="/login" replace/>;
+  if(allowedRoles?.includes('admin')&&!adminWorkspaceAccess(user).isAdmin)
+    return <Navigate to={user.roles?.includes('student')?'/dashboard':'/login'} replace/>;
+  if(allowedRoles?.includes('student')&&!user.roles?.includes('student')&&!user.roles?.includes('super-admin'))
+    return <Navigate to={adminWorkspaceAccess(user).isAdmin?'/admin':'/login'} replace/>;
 
   return <Outlet />;
 };
@@ -64,6 +73,7 @@ const DashboardLayout: React.FC = () => {
   const { user } = useAuth();
   const [isPasswordChangeOpen, setPasswordChangeOpen] = useState(false);
   const [isExtModalOpen, setExtModalOpen] = useState(false);
+  if(user?.mustChangePassword)return <Navigate to="/first-login" replace/>;
 
   return (
     <div className="min-h-screen bg-transparent font-sans text-slate-900 dark:text-slate-100 transition-colors">
@@ -97,9 +107,7 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   // viewport while the lazy route loads instead of painting a moving footer.
   const fullViewportPlaceholder = ['/', '/demo', '/demo/student', '/demo/admin'].includes(location.pathname);
 
-  return (
-    <div dir="rtl" className="darschin-app-shell flex min-h-dvh flex-col">
-      <a href="#darschin-page-content" className="darschin-skip-link">رفتن به محتوای اصلی</a>
+  const routeContent = (
       <div id="darschin-page-content" tabIndex={-1} className="min-w-0 flex-1">
         <AppErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={
@@ -111,13 +119,22 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <div className="darschin-loading-pulse h-40 rounded-3xl bg-slate-200 dark:bg-slate-800" />
                 <div className="darschin-loading-pulse hidden h-40 rounded-3xl bg-slate-200 dark:bg-slate-800 lg:block" />
               </div>
-              <span className="text-sm font-bold text-slate-600 dark:text-slate-300">در حال آماده‌سازی فضای درس‌چین…</span>
+              <span className="text-sm font-bold text-slate-600 dark:text-slate-300">{brandCopy('در حال آماده‌سازی فضای درس‌چین…')}</span>
             </div>
           }>
             {children}
           </Suspense>
         </AppErrorBoundary>
       </div>
+  );
+  const pathname = location.pathname;
+  const publicProductMain = vahedchiProduct && (pathname === '/' || pathname === '/help' || publicProductPages.some(page => page.path === pathname));
+  return (
+    <div dir="rtl" className={"darschin-app-shell flex min-h-dvh flex-col"+(vahedchiBrandActive?" vc-app-shell"+(vahedchiProduct?" vh-product-shell":""):"")}>
+      <a href={publicProductMain ? "#vh-main" : "#darschin-page-content"} onClick={event => scrollPreviewSection(event, "darschin-page-content")} className="darschin-skip-link">رفتن به محتوای اصلی</a>
+      {!vahedchiProduct&&!(pathname==='/'&&vahedchiLandingPreview)&&isPashoPreviewEnabled(import.meta.env.VITE_STATIC_PREVIEW, import.meta.env.VITE_PASHO_COMPANION_PREVIEW ?? import.meta.env.VITE_TERMPA_COMPANION_PREVIEW, pathname)
+        ? <PashoPreviewFrame pathname={pathname}>{routeContent}</PashoPreviewFrame>
+        : routeContent}
       <SiteFooter withMobileDock={location.pathname === '/dashboard' || location.pathname === '/demo/student'} />
     </div>
   );
@@ -131,6 +148,8 @@ export default function App() {
           <AppRouteShell>
             <Routes>
               <Route path="/" element={<Landing />} />
+              {vahedchiProduct&&publicProductPages.map(p=><Route key={p.path} path={p.path} element={<VahedchiPublicPage/>}/>)}
+              {vahedchiProduct&&publicFeatureAliases.map(path=><Route key={path} path={path} element={<Navigate to="/features" replace/>}/>)}
               {/* حالت بازبینی موقت؛ با خاموش‌شدن پرچم، این مسیرها نیز غیرفعال می‌شوند. */}
               {publicDemoEnabled && <>
                 <Route path="/demo" element={<PlannerDemo />} />
@@ -140,6 +159,7 @@ export default function App() {
               <Route path="/help" element={<StudentGuide />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/first-login" element={<FirstLoginPassword/>}/>
               <Route path="/forgot-password" element={<ForgotPassword />} />
 
               <Route element={<DashboardLayout />}>

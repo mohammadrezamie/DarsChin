@@ -10,30 +10,27 @@ import { activeDemandTrackIds, demandChartCourseIds } from '../../src/domain/dem
 import { resolveDemandCohortCharts } from '../../src/domain/demand-cohort-charts';
 import { extractSourceCourseIds } from '../../src/utils/academic';
 import { db } from '../db/database';
+import {saveVisibleMutation} from '../db/persist-mutation';
 import { authenticate, requireAdmin, requirePermission } from '../middleware/auth';
 import { University, Province, Campus, DegreeLevel, Major, Track, EntryYear, AcademicTerm, Course } from '../../src/types';
 
 export const academicRouter = Router();
 
-// Every catalogue mutation is a single-process durable write. A failed fsync
-// must not leave partly edited academic definitions visible in memory.
+// Keep memory aligned with the visible file replacement. A late directory
+// flush failure is uncertain, not proof that the old catalogue survived.
 type CatalogCollection = 'provinces' | 'universities' | 'campuses' | 'degreeLevels' |
   'majors' | 'tracks' | 'entryYears' | 'academicTerms' | 'courses';
 function writeCatalog<T>(names: CatalogCollection[], change: () => T):
   { ok: true; value: T } | { ok: false } {
   const store = db.data as unknown as Record<string, unknown>;
   const before = names.map(name => [name, structuredClone(store[name])] as const);
-  try {
-    const value = change();
-    db.save();
-    return { ok: true, value };
-  } catch {
-    for (const [name, snapshot] of before) store[name] = snapshot;
-    return { ok: false };
-  }
+  const rollback=()=>{for(const [name,snapshot] of before)store[name]=snapshot;};
+  let value:T;
+  try{value=change();}catch{rollback();return {ok:false};}
+  return saveVisibleMutation(rollback)==='committed'?{ok:true,value}:{ok:false};
 }
 const saveFailure = (res: import('express').Response) =>
-  res.status(503).json({ success: false, error: 'تغییرات کاتالوگ آموزشی ذخیره نشد؛ دوباره تلاش کنید.' });
+  res.status(503).json({ success: false, error: 'تأیید ذخیرهٔ کاتالوگ آموزشی ممکن نبود؛ ابتدا وضعیت فعلی را دوباره دریافت کنید.' });
 const validText = (value: unknown, max = 180): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max;
 const validAcademicYear = (value: unknown): value is number | string => {
@@ -309,6 +306,7 @@ academicRouter.delete('/tracks/:id', authenticate, requirePermission('system.set
       db.curriculumCourses.some(cc => cc.trackId === req.params.id) ||
       db.academicRules.some(rule=>rule.trackId===req.params.id) ||
       db.courses.some(course=>course.courseCodes?.some(code=>code.trackId===req.params.id)) ||
+      db.demandResponses.some(response=>response.snapshot.selectedTrackId===req.params.id) ||
       db.studentProfiles.some(p => p.selectedTrackId === req.params.id ||
         p.desiredTrackIds?.includes(req.params.id))) {
     return res.status(409).json({
@@ -468,6 +466,10 @@ academicRouter.delete('/courses/:id', authenticate, requirePermission('course.de
   if (db.curriculumCourses.some(c => c.courseId === req.params.id) ||
       db.demandSurveys.some(s => s.courseIds.includes(req.params.id)) ||
       db.studentPassedCourses.some(p => p.courseId === req.params.id) ||
+      (db.data.studentPlans||[]).some(plan=>plan.wishlistCourseIds?.includes(req.params.id)||
+        (Array.isArray(plan.coursePriorities)?plan.coursePriorities.includes(req.params.id):Object.hasOwn(plan.coursePriorities||{},req.params.id))||
+        Object.hasOwn(plan.offeringPriorities||{},req.params.id)) ||
+      db.demandResponses.some(response=>response.courseIds.includes(req.params.id)) ||
       db.courseOfferings.some(o => o.courseId === req.params.id) ||
       db.academicRules.some(r => r.targetCourseId === req.params.id ||
         extractSourceCourseIds(r.expression).includes(req.params.id)) ||

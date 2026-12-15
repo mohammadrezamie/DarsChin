@@ -102,3 +102,23 @@ describe('exact-offering manual registration progress', () => {
     expect([...completedRegistrationCourseIds([current], tokens)]).toEqual(['signals']);
   });
 });
+
+
+it('never restores checklist marks for a known ambiguous course through an unrelated report gap',()=>{
+  const math=step('math','off-math-01'),unknown=step('math','off-math-unknown'),physics=step('physics','off-physics-unknown');
+  const ambiguous:RegistrationStep={...math,offeringId:'',groupCode:'',copyCode:null,ready:false,ambiguousPrimary:true};
+  const marks=[math,unknown,physics].map(registrationProgressToken);
+  const result=reconcileRegistrationTokens([ambiguous],marks,new Set(['off-math-unknown','off-physics-unknown']),new Set(['math','physics']));
+  expect(result).toEqual([registrationProgressToken(physics)]);
+  expect(completedRegistrationCourseIds([ambiguous],[registrationProgressToken(ambiguous)]).size).toBe(0);
+  expect(pruneRegistrationTokens([ambiguous],[registrationProgressToken(ambiguous)])).toEqual([]);
+});
+
+it('does not count missing group or code identity as a manual mark and retains the original during an incomplete report',()=>{
+ const original=step('math','off-math');
+ const missing={...original,groupCode:'',copyCode:null};
+ const tokens=[registrationProgressToken(original),registrationProgressToken(missing)];
+ expect(completedRegistrationCourseIds([missing],tokens).size).toBe(0);
+ expect(reconcileRegistrationTokens([missing],tokens.slice(0,1),new Set(['off-math']),new Set(['math']))).toEqual(tokens.slice(0,1));
+ expect(completedRegistrationCourseIds([original],tokens).size).toBe(1);
+});

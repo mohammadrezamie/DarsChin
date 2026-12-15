@@ -1,5 +1,15 @@
+import { brandIdentity, brandCopy } from '../brand/brand-identity';
 import React from 'react';
-import { ExternalLink, GraduationCap } from 'lucide-react';
+import { vahedchiBrandActive,vahedchiProduct } from '../brand/vahedchi-preview';
+import { BrandMark } from './BrandMark';
+import { ExternalLink, GraduationCap,ShieldCheck } from 'lucide-react';
+import {Link,useLocation} from 'react-router-dom';
+import {publicNavigation} from '../brand/public-product-pages';
+import {VahedchiMark} from '../brand/VahedchiMark';
+import {landingEntry} from '../brand/landing-entry';
+import {publicDemoEnabled} from '../config/demo-availability';
+import {useAuth} from '../context/AuthContext';
+import '../brand/public-journey.css';
 
 /** Canonical footer shared by every DarsChin route, including both isolated demos. */
 export const COMPANY_WEBSITE = 'https://tnacompany.ir/';
@@ -11,17 +21,28 @@ function copyrightYear(): string {
     .format(new Date());
 }
 
-export const SiteFooter: React.FC<{ withMobileDock?: boolean }> = ({ withMobileDock = false }) => (
+export function ProductFooter({withMobileDock=false}:{withMobileDock?:boolean}){
+ const {pathname}=useLocation(),publicPage=pathname==='/'||publicNavigation.some(page=>page.path===pathname);
+ const {user,isLoading}=useAuth(),entry=landingEntry(publicDemoEnabled,user,isLoading);
+ return <footer dir="rtl" aria-label="مالکیت و اطلاعات شرکت سازندهٔ واحدچی" className={"vh-product-footer mt-auto"+(publicPage?" vh-public-footer":"")} data-product-footer="editorial" data-mobile-dock={withMobileDock?'true':undefined}><div className={'vh-product-footer-inner'+(withMobileDock?' pb-28 md:pb-6':'')}>
+  <div className="vh-product-footer-main"><div><Link to="/" className="vh-product-footer-brand" aria-label="بازگشت به صفحه اصلی واحدچی" aria-current={pathname==='/'?'page':undefined}><VahedchiMark/><span><strong translate="no">واحدچی</strong></span></Link><p>همراه دانشجویان و تیم آموزش برای برنامه‌ریزی ترم، مرور سوابق و انتخاب آگاهانه درس.</p></div>
+   <nav className="vh-product-footer-column" aria-label="پیوندهای واحدچی"><h2>پیوندهای کاربردی</h2>{publicNavigation.filter(page=>page.path!=="/about").map(page=><Link key={page.path} to={page.path} aria-current={pathname===page.path?'page':undefined}>{page.path==="/help"?"راهنما و پشتیبانی":page.label}</Link>)}{!publicPage&&<Link to={entry.account}>{entry.account==='/login'?'حساب کاربری':entry.accountLabel}</Link>}</nav>
+   <div className="vh-product-footer-column"><h2>تکین‌پرو</h2><Link to="/about" aria-current={pathname==='/about'?'page':undefined}>درباره ما</Link><a href={COMPANY_WEBSITE} target="_blank" rel="noopener noreferrer" aria-label="بازدید از وب‌سایت شرکت تکین نوآوران آینده، در زبانهٔ جدید">وب‌سایت شرکت <ExternalLink size={15} aria-hidden="true"/></a></div></div>
+  <div className="vh-product-footer-boundary"><ShieldCheck size={19} aria-hidden="true"/><p>برنامه‌ریزی در واحدچی، ثبت نهایی در سامانه رسمی دانشگاه.</p></div>
+  <div className="vh-product-footer-bottom"><span>کلیهٔ حقوق مادی و معنوی سامانهٔ واحدچی متعلق به شرکت {COMPANY_NAME_FA} است.</span><span dir="ltr">© {copyrightYear()}</span></div>
+ </div></footer>;
+}
+export const SiteFooter: React.FC<{ withMobileDock?: boolean }> = ({ withMobileDock = false }) => vahedchiProduct?<ProductFooter withMobileDock={withMobileDock}/>:(
   <footer
     dir="rtl"
-    aria-label="مالکیت و اطلاعات شرکت سازندهٔ درس‌چین"
+    aria-label={brandCopy("مالکیت و اطلاعات شرکت سازندهٔ درس‌چین")}
     className="mt-auto w-full border-t border-slate-800 bg-slate-950 text-slate-300"
   >
     <div className={`mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-center md:flex-row md:gap-8 md:px-6 ${withMobileDock ? 'pb-28 md:pb-6' : ''}`}>
       <div className="min-w-0 shrink-0 text-center md:text-right">
         <p className="inline-flex items-center justify-center gap-2 text-base font-black text-white md:justify-start">
-          <GraduationCap aria-hidden="true" className="h-5 w-5 text-teal-400" />
-          درس‌چین
+          {vahedchiBrandActive?<BrandMark className="h-8 w-8"/>:<GraduationCap aria-hidden="true" className="h-5 w-5 text-teal-400" />}
+          {brandIdentity.name}
         </p>
         <p className="mt-1 text-xs leading-6 text-slate-400">
           پروژه‌ای از شرکت {COMPANY_NAME_FA}
@@ -31,7 +52,7 @@ export const SiteFooter: React.FC<{ withMobileDock?: boolean }> = ({ withMobileD
       <p className="max-w-xl text-center text-xs leading-7 text-slate-300">
         <span dir="ltr" className="inline-block whitespace-nowrap">© {copyrightYear()}</span>
         <span aria-hidden="true" className="mx-2 text-slate-500">·</span>
-        کلیهٔ حقوق مادی و معنوی سامانهٔ درس‌چین متعلق به شرکت {COMPANY_NAME_FA} است.
+        کلیهٔ حقوق مادی و معنوی سامانهٔ {brandIdentity.name} متعلق به شرکت {COMPANY_NAME_FA} است.
       </p>
 
       <a

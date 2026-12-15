@@ -1,3 +1,4 @@
+import {brandCopy} from '../../brand/brand-identity';
 import React, { useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { ArrowLeft, CheckCircle2, Chrome, Database, RefreshCw, ShieldCheck } from 'lucide-react';
@@ -21,7 +22,7 @@ export const SyncSection: React.FC = () => {
         <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 py-1.5 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300"><RefreshCw className="h-3.5 w-3.5" /> مسیر ورود داده</span>
         <h2 className="dc-display-title mb-5 text-3xl font-black text-slate-900 dark:text-white sm:text-4xl md:text-5xl">از داده خام تا برنامه‌ریزی قابل اتکا</h2>
         <p className="text-base leading-8 text-slate-600 dark:text-slate-400 sm:text-lg">
-          افزونه یکی از مسیرهای ورود داده به درس‌چین است. داده دریافتی باید اعتبارسنجی و با اطلاعات آموزشی تطبیق داده شود؛ صرف دریافت فایل به معنی تأیید نهایی یا به‌روز بودن اطلاعات نیست.
+          {brandCopy('افزونه یکی از مسیرهای ورود داده به درس‌چین است. داده دریافتی باید اعتبارسنجی و با اطلاعات آموزشی تطبیق داده شود؛ صرف دریافت فایل به معنی تأیید نهایی یا به‌روز بودن اطلاعات نیست.')}
         </p>
       </div>
 
@@ -44,7 +45,7 @@ export const SyncSection: React.FC = () => {
         <div data-tone="violet" className="dc-landing-panel rounded-3xl border p-6 sm:p-7">
           <div className="mb-5 flex items-center gap-4">
             <div className="dc-workspace-icon !h-14 !w-14 !rounded-2xl"><Database className="h-7 w-7" /></div>
-            <div><h3 className="text-lg font-black text-slate-900 dark:text-white">پردازش در درس‌چین</h3><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">مراحل لازم برای داده معتبر</p></div>
+            <div><h3 className="text-lg font-black text-slate-900 dark:text-white">{brandCopy('پردازش در درس‌چین')}</h3><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">مراحل لازم برای داده معتبر</p></div>
           </div>
           <div className="space-y-3">
             {steps.map(({ icon: Icon, title, description }, index) => <div key={title} className="flex gap-3 rounded-2xl border border-white/90 bg-white/80 p-3.5 dark:border-slate-700/70 dark:bg-slate-900/70"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><Icon className="h-4 w-4" /></div><div><div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white"><span className="text-xs text-slate-400">۰{index + 1}</span>{title}</div><p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">{description}</p></div></div>)}

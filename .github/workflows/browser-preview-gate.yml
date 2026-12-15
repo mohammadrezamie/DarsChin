@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, design/living-student-brand-lab, integration/rebrand-main-sync-20261215, design/student-native-navigation-20261215]
     paths:
       - "src/**"
       - "public/**"
@@ -14,6 +14,12 @@ on:
       - "bun.lock"
       - "scripts/build-pages-preview.mjs"
       - "scripts/browser-preview-smoke.mjs"
+      - "scripts/browser-vahedchi-smoke.mjs"
+      - "scripts/browser-vahedchi-product-smoke.mjs"
+      - "scripts/browser-vachi-product-review.mjs"
+      - "scripts/browser-vachi-model-sheet.mjs"
+      - "scripts/vachi-model-sheet-metrics.mjs"
+      - ".github/workflows/pages-preview.yml"
       - "scripts/configure-browser-apt.sh"
       - ".github/workflows/browser-preview-gate.yml"
   workflow_dispatch:
@@ -56,6 +62,13 @@ jobs:
           bun-version: "1.4.4"
       - name: Install locked application dependencies
         run: bun install --frozen-lockfile
+      - name: Record candidate and integration checkout
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p browser-artifacts
+          printf 'Candidate head: %s\n' "$CANDIDATE_SHA" > browser-artifacts/checkout-evidence.txt
+          printf 'Tested integration checkout: %s\n' "$(git rev-parse HEAD)" >> browser-artifacts/checkout-evidence.txt
       - name: Build the static Pages preview without deployment
         run: node scripts/build-pages-preview.mjs
       - name: Configure the hosted Ubuntu archive

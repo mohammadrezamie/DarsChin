@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, design/student-native-navigation-20261215]
     paths:
       - "src/**"
       - "server/**"
@@ -59,11 +59,17 @@ jobs:
           node "$BROWSER_QA_ROOT/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Exercise actual login and CAPTCHA on disposable backend
         run: node scripts/browser-auth-smoke.mjs
+      - name: Exercise operational VAHEDCHI phase-one bundle
+        env:
+          BROWSER_VAHEDCHI_PHASE_ONE: "true"
+        run: |
+          bun run build:vahedchi-phase-one
+          node scripts/browser-auth-smoke.mjs
       - name: Upload non-sensitive check summary only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: browser-auth-${{ matrix.viewport }}
-          path: browser-auth-artifacts/report.json
+          path: browser-auth-artifacts/report*.json
           if-no-files-found: warn
           retention-days: 7

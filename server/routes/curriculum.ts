@@ -5,6 +5,7 @@
 import { Router, type RequestHandler } from 'express';
 import { createHash, randomUUID } from 'node:crypto';
 import { db } from '../db/database';
+import {saveVisibleMutation} from '../db/persist-mutation';
 import { authenticate, isRootOwner, requireAdmin, requirePermission, type AuthenticatedRequest } from '../middleware/auth';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../../src/domain/student-curriculum';
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../../src/domain/curriculum-rule-scope';
@@ -125,7 +126,7 @@ curriculumRouter.post('/', authenticate, requirePermission('curriculum.manage'),
   };
 
   db.curricula.push(newCurriculum);
-  db.save();
+  if(saveVisibleMutation(()=>{db.curricula.pop();})!=='committed')return res.status(503).json({success:false,error:'تأیید ذخیرهٔ چارت ممکن نبود؛ ابتدا فهرست چارت‌ها را دوباره دریافت کنید.'});
   res.json({ success: true, data: newCurriculum });
 });
 
@@ -212,14 +213,12 @@ curriculumRouter.post('/:id/clone', authenticate, requirePermission('curriculum.
     action:'CURRICULUM_CLONED_DRAFT',entityType:'CURRICULUM',entityId:clone.id,
     createdAt:new Date().toISOString(),
   });
-  try {db.save();}
-  catch {
+  if(saveVisibleMutation(()=>{
     db.data.curricula=db.curricula.filter(row=>row.id!==clone.id);
     db.data.curriculumCourses=db.curriculumCourses.filter(row=>row.curriculumId!==clone.id);
     db.data.academicRules=db.academicRules.filter(row=>row.curriculumId!==clone.id);
     db.auditLogs.splice(auditLen);
-    return res.status(503).json({success:false,error:'کپی چارت ذخیره نشد؛ اطلاعات مبدأ و سایر ورودی‌ها حفظ شده‌اند.'});
-  }
+  })!=='committed')return res.status(503).json({success:false,error:'تأیید ذخیرهٔ کپی چارت ممکن نبود؛ ابتدا فهرست چارت‌ها را دوباره دریافت کنید.'});
   return res.status(201).json({
     success:true,data:{curriculum:clone,copiedCourses:courseCopies.length,copiedRules:ruleCopies.length},
   });
@@ -414,13 +413,11 @@ curriculumRouter.put('/:id', authenticate, requirePermission('curriculum.manage'
       details:JSON.stringify({previousCurriculumId:replacement.id,retainedExistingPins:retainExistingPins===true}),createdAt:new Date().toISOString(),
     });
   }
-  try { db.save(); }
-  catch {
+  if(saveVisibleMutation(()=>{
     Object.assign(db.curricula[idx],before);
     if(replacement)replacement.status='active';
     db.auditLogs.splice(auditLength);
-    return res.status(503).json({success:false,error:'ذخیرهٔ چارت انجام نشد؛ تغییرات قبلی حفظ شده است.'});
-  }
+  })!=='committed')return res.status(503).json({success:false,error:'تأیید ذخیرهٔ تغییر چارت ممکن نبود؛ ابتدا وضعیت فعلی را دوباره دریافت کنید.'});
   res.json({ success: true, data: db.curricula[idx] });
 });
 
@@ -438,7 +435,8 @@ curriculumRouter.delete('/:id', authenticate, requirePermission('curriculum.mana
   if(db.curricula[idx].status!=='draft'){
     return res.status(409).json({success:false,error:'حذف دائمی چارت منتشرشده یا آرشیوشده مجاز نیست.'});
   }
-  // Only unused drafts can be removed. Restore all three collections on a failed write.
+  if(db.studentProfiles.some(profile=>profile.curriculumId===req.params.id)||db.demandResponses.some(response=>response.snapshot.curriculumId===req.params.id))return res.status(409).json({success:false,error:'چارت در سوابق دانشجو ارجاع شده است و قابل حذف مستقیم نیست.'});
+  // Only unused drafts can be removed. Roll back all three collections only before replacement.
   const before={
     curricula:db.data.curricula,
     curriculumCourses:db.data.curriculumCourses,
@@ -447,11 +445,7 @@ curriculumRouter.delete('/:id', authenticate, requirePermission('curriculum.mana
   db.data.curricula=before.curricula.filter(c=>c.id!==req.params.id);
   db.data.curriculumCourses=before.curriculumCourses.filter(c=>c.curriculumId!==req.params.id);
   db.data.academicRules=before.academicRules.filter(c=>c.curriculumId!==req.params.id);
-  try{db.save();}
-  catch{
-    Object.assign(db.data,before);
-    return res.status(503).json({success:false,error:'حذف پیش‌نویس ذخیره نشد؛ دوباره تلاش کنید.'});
-  }
+  if(saveVisibleMutation(()=>{Object.assign(db.data,before);})!=='committed')return res.status(503).json({success:false,error:'تأیید حذف پیش‌نویس ممکن نبود؛ ابتدا فهرست چارت‌ها را دوباره دریافت کنید.'});
   res.json({ success: true, message: 'چارت با موفقیت حذف شد.' });
 });
 
@@ -465,6 +459,7 @@ curriculumRouter.post('/:id/courses', authenticate, requirePermission('curriculu
   if (typeof courseId !== 'string' || !db.courses.some(c => c.id === courseId && c.active)) {
     return res.status(400).json({ success: false, error: 'درس فعال و معتبر انتخاب کنید.' });
   }
+  if(trackId!==undefined&&trackId!==null&&typeof trackId!=='string')return res.status(400).json({success:false,error:'پارامتر گرایش معتبر نیست.'});
   if (trackId && (typeof trackId !== 'string' ||
       !db.tracks.some(t => t.id === trackId && t.majorId === curriculum.majorId && t.active))) {
     return res.status(400).json({ success: false, error: 'گرایش انتخابی متعلق به رشتهٔ این چارت نیست.' });
@@ -496,11 +491,7 @@ curriculumRouter.post('/:id/courses', authenticate, requirePermission('curriculu
   };
 
   db.curriculumCourses.push(newEntry);
-  try{db.save();}
-  catch{
-    db.curriculumCourses.pop();
-    return res.status(503).json({success:false,error:'انتساب درس ذخیره نشد؛ دوباره تلاش کنید.'});
-  }
+  if(saveVisibleMutation(()=>{db.curriculumCourses.pop();})!=='committed')return res.status(503).json({success:false,error:'تأیید ذخیرهٔ انتساب ممکن نبود؛ ابتدا چارت را دوباره دریافت کنید.'});
   res.json({ success: true, data: newEntry });
 });
 
@@ -539,10 +530,7 @@ curriculumRouter.delete('/:id/courses/:courseId', authenticate, requirePermissio
     return res.status(409).json({success:false,error:'حذف این انتساب یکی از پیش‌نیازها یا هم‌نیازهای همان دامنه را نامعتبر می‌کند؛ ابتدا قوانین را بازبینی کنید.'});
   }
   db.data.curriculumCourses=remaining;
-  try{db.save();}catch{
-    db.data.curriculumCourses=before;
-    return res.status(503).json({success:false,error:'حذف انتساب ذخیره نشد؛ دوباره تلاش کنید.'});
-  }
+  if(saveVisibleMutation(()=>{db.data.curriculumCourses=before;})!=='committed')return res.status(503).json({success:false,error:'تأیید حذف انتساب ممکن نبود؛ ابتدا چارت را دوباره دریافت کنید.'});
   res.json({ success: true, message: 'انتساب درس به چارت/گرایش حذف شد.' });
 });
 
@@ -642,11 +630,7 @@ curriculumRouter.post('/rules', authenticate, requirePermission('prerequisite.ma
   };
 
   db.data.academicRules.push(newRule as any);
-  try { db.save(); }
-  catch {
-    db.data.academicRules.pop();
-    return res.status(503).json({success:false,error:'قانون ذخیره نشد؛ دوباره تلاش کنید.'});
-  }
+  if(saveVisibleMutation(()=>{db.data.academicRules.pop();})!=='committed')return res.status(503).json({success:false,error:'تأیید ذخیرهٔ قانون ممکن نبود؛ ابتدا قوانین را دوباره دریافت کنید.'});
   res.json({ success: true, data: newRule });
 });
 
@@ -658,10 +642,6 @@ curriculumRouter.delete('/rules/:ruleId', authenticate, requirePermission('prere
   if(!chart||chart.status!=='draft')return res.status(409).json({success:false,error:'قوانین نسخهٔ منتشرشده، آرشیوشده یا نامعتبر قابل حذف نیستند.'});
   const before=db.data.academicRules;
   db.data.academicRules=before.filter((_,index)=>index!==idx);
-  try{db.save();}
-  catch{
-    db.data.academicRules=before;
-    return res.status(503).json({success:false,error:'حذف قانون ذخیره نشد؛ دوباره تلاش کنید.'});
-  }
+  if(saveVisibleMutation(()=>{db.data.academicRules=before;})!=='committed')return res.status(503).json({success:false,error:'تأیید حذف قانون ممکن نبود؛ ابتدا قوانین را دوباره دریافت کنید.'});
   res.json({ success: true, message: 'قانون حذف شد.' });
 });

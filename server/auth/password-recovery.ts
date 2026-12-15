@@ -1,4 +1,5 @@
 import type { OtpChallenge } from '../../src/types';
+import {otpDeliveryAllowsVerification} from './otp-delivery';
 
 export function canRecoverPasswordWithChallenge(
   challenge: OtpChallenge | undefined,
@@ -7,6 +8,7 @@ export function canRecoverPasswordWithChallenge(
 ): challenge is OtpChallenge {
   return Boolean(
     challenge &&
+      otpDeliveryAllowsVerification(challenge) &&
       challenge.mobile === mobile &&
       challenge.purpose === 'password_recovery' &&
       Number.isFinite(challenge.expiresAt) &&

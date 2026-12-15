@@ -527,3 +527,43 @@ describe('Draft-only curriculum content mutation',()=>{
     expect((await request(app).delete(endpoint+'/'+courseId).set('Authorization',auth)).status).toBe(200);
   });
 });
+
+describe('Curriculum visible replacement and historical references',()=>{
+ const endpoint='/api/curriculum/'+draftId;
+ const late=()=>vi.spyOn(db,'save').mockImplementationOnce(onReplaced=>{onReplaced?.();throw Error('synthetic private disk failure');});
+ it('rolls back a newly created chart before replacement and retains a visible uncertain creation',async()=>{
+  const draft=db.curricula.find(c=>c.id===draftId)!;
+  const body={universityId:draft.universityId,campusId:draft.campusId,degreeLevelId:draft.degreeLevelId,majorId:draft.majorId,entryYearId:draft.entryYearId,version:'synthetic-durable-v1',name:'Synthetic durable draft',status:'draft'};
+  const create=()=>request(app).post('/api/curriculum').set('Authorization',auth).send(body);
+  const before=structuredClone(db.curricula);
+  vi.spyOn(db,'save').mockImplementationOnce(()=>{throw Error('synthetic private disk failure');});
+  expect((await create()).status).toBe(503);expect(db.curricula).toEqual(before);
+  late();const response=await create();expect(response.status).toBe(503);expect(JSON.stringify(response.body)).not.toContain('synthetic private disk failure');
+  expect(db.curricula.filter(c=>c.version===body.version)).toHaveLength(1);
+  expect((await create()).status).toBe(409);
+ });
+ it('does not restore a visibly removed assignment or duplicate a visible attachment',async()=>{
+  const courseId=db.courses.find(c=>c.active)!.id;
+  const add=()=>request(app).post(endpoint+'/courses').set('Authorization',auth).send({courseId});
+  const remove=()=>request(app).delete(endpoint+'/courses/'+courseId).set('Authorization',auth);
+  late();expect((await add()).status).toBe(503);
+  expect(db.curriculumCourses.filter(c=>c.curriculumId===draftId&&c.courseId===courseId)).toHaveLength(1);
+  expect((await add()).status).toBe(400);
+  late();expect((await remove()).status).toBe(503);
+  expect(db.curriculumCourses.some(c=>c.curriculumId===draftId&&c.courseId===courseId)).toBe(false);
+  expect((await remove()).status).toBe(404);
+ });
+ it('rejects malformed track values before assigning a common course',async()=>{
+  const courseId=db.courses.find(c=>c.active)!.id,before=structuredClone(db.curriculumCourses);
+  for(const trackId of [false,0,[],{}]){
+   expect((await request(app).post(endpoint+'/courses').set('Authorization',auth).send({courseId,trackId})).status).toBe(400);
+   expect(db.curriculumCourses).toEqual(before);
+  }
+ });
+ it('protects a chart referenced by a legacy pinned profile even if the draft is inconsistent',async()=>{
+  const chart=db.curricula.find(c=>c.id===draftId)!;
+  db.studentProfiles.push({userId:'synthetic-draft-pin',universityId:chart.universityId,campusId:chart.campusId,degreeLevelId:chart.degreeLevelId,majorId:chart.majorId,entryYearId:chart.entryYearId,curriculumId:chart.id,isTrackSelected:false,desiredTrackIds:[],updatedAt:new Date().toISOString()});
+  const before=structuredClone(db.data);
+  expect((await request(app).delete(endpoint).set('Authorization',auth)).status).toBe(409);expect(db.data).toEqual(before);
+ });
+});

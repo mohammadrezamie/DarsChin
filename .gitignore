@@ -26,3 +26,18 @@ data/**/*.db
 *.p12
 *.pfx
 *.key
+
+# Generated synthetic browser QA evidence, never part of a Pages source snapshot.
+/browser-artifacts/
+
+# Isolated Rust qualification: compiled artifacts and transient SQLite sidecars.
+/research/**/target/
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.db-wal
+*.db-shm
+*.db-journal

@@ -13,6 +13,11 @@ export function registrationProgressToken(
   return JSON.stringify(['v2', step.courseId, step.offeringId, step.groupCode, step.copyCode]);
 }
 
+/** Manual marks need a complete group identity, not an eligibility grant. */
+export function registrationMarkIdentityKnown(step:Pick<RegistrationStep,'courseId'|'offeringId'|'groupCode'|'copyCode'|'ambiguousPrimary'>){
+ return !step.ambiguousPrimary&&[step.courseId,step.offeringId,step.groupCode,step.copyCode].every(value=>typeof value==='string'&&value.trim().length>0);
+}
+
 /** Only exact current offerings count as done; stale and legacy entries never do. */
 export function completedRegistrationCourseIds(
   steps: readonly RegistrationStep[],
@@ -20,7 +25,7 @@ export function completedRegistrationCourseIds(
 ): Set<string> {
   const tokens = new Set(storedTokens);
   return new Set(steps
-    .filter(step => tokens.has(registrationProgressToken(step)))
+    .filter(step => registrationMarkIdentityKnown(step) && tokens.has(registrationProgressToken(step)))
     .map(step => step.courseId));
 }
 
@@ -29,7 +34,7 @@ export function pruneRegistrationTokens(
   steps: readonly RegistrationStep[],
   storedTokens: readonly string[],
 ): string[] {
-  const current = new Set(steps.map(registrationProgressToken));
+  const current = new Set(steps.filter(registrationMarkIdentityKnown).map(registrationProgressToken));
   return storedTokens.filter(token => current.has(token));
 }
 
@@ -43,13 +48,14 @@ export function reconcileRegistrationTokens(
   const current = pruneRegistrationTokens(steps, storedTokens);
   if (!unverifiedOfferingIds.size) return current;
   const retained = new Set(current);
+  const ambiguousCourses=new Set(steps.filter(step=>step.ambiguousPrimary).map(step=>step.courseId));
   return storedTokens.filter(token => {
     if (retained.has(token)) return true;
     try {
       const row: unknown = JSON.parse(token);
       return Array.isArray(row) && row.length === 5 && row[0] === 'v2' &&
         typeof row[1] === 'string' && typeof row[2] === 'string' &&
-        unverifiedOfferingIds.has(row[2]) && (!chosenCourseIds || chosenCourseIds.has(row[1]));
+        !ambiguousCourses.has(row[1]) && unverifiedOfferingIds.has(row[2]) && (!chosenCourseIds || chosenCourseIds.has(row[1]));
     } catch { return false; }
   });
 }

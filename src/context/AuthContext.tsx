@@ -4,7 +4,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, UserRole } from '../types';
-import { apiRequest, getStoredToken, isHostedAdminDemoEntry, refreshHostedAdminDemoSession, setStoredToken } from '../utils/api';
+import { apiRequest, getStoredToken, TOKEN_STORAGE_KEY, isHostedAdminDemoEntry, refreshHostedAdminDemoSession, setStoredToken } from '../utils/api';
 import { createRequestEpoch } from '../utils/request-epoch';
 
 interface AuthContextType {
@@ -18,8 +18,9 @@ interface AuthContextType {
     recoveryKey?: string,
     captchaToken?: string,
     otpChallengeId?: string,
-    otpCode?: string
-  ) => Promise<{ success: boolean; error?: string; recoveryKey?: string }>;
+    otpCode?: string,
+    accountKind?: 'student' | import('../types').StaffRequestKind
+  ) => Promise<{ success: boolean; error?: string; recoveryKey?: string; pendingApproval?: boolean }>;
   recoverPassword: (
     mobile: string,
     recoveryKey: string,
@@ -80,21 +81,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   // A direct hosted admin-demo load must wait for the real session probe
   // before the route gate can redirect or mount the simulated workspace.
-  const [isLoading, setIsLoading] = useState(() => isHostedAdminDemoEntry() || !getStoredToken());
+  const [isLoading, setIsLoading] = useState(true);
   const [logoutWarning,setLogoutWarning]=useState('');
   const authEpoch=useRef(createRequestEpoch());
   const logoutPending=useRef(false);
+  const reconnectNeeded=useRef(false);
+  const backgroundProbe=useRef(false);
 
-  const fetchCurrentUser = async () => {
+  const fetchCurrentUser = async ():Promise<void> => {
     if(logoutPending.current)return;
     const epoch=authEpoch.current.begin();
     const token=getStoredToken();
-    if(!token){setUser(null);setIsLoading(false);return;}
+    if(!token){reconnectNeeded.current=false;setUser(null);setIsLoading(false);return;}
+    reconnectNeeded.current=false;
     setIsLoading(true);
-    const res = await (isHostedAdminDemoEntry()
+    let res = await (isHostedAdminDemoEntry()
       ? refreshHostedAdminDemoSession<User & { token?: string }>()
       : apiRequest<User & { token?: string }>('/api/auth/me'));
-    if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return;
+    if(!authEpoch.current.isCurrent(epoch))return;
+    if(getStoredToken()!==token){void fetchCurrentUser();return;}
+    if(!res.success&&res.code==='AUTH_SESSION_REJECTED'&&!isHostedAdminDemoEntry()){
+      const renew=async()=>{
+        if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return null;
+        const refreshed=await apiRequest<{token:string;user:User}>('/api/auth/refresh',{method:'POST'});
+        if(!authEpoch.current.isCurrent(epoch)||getStoredToken()!==token)return null;
+        if(refreshed.success&&refreshed.data)setStoredToken(refreshed.data.token);
+        return refreshed;
+      };
+      // Serialize rotation in browsers that support cross-tab Web Locks.
+      const refreshed=typeof navigator!=='undefined'&&navigator.locks?await navigator.locks.request('vahedchi-session-renewal',renew):await renew();
+      if(!authEpoch.current.isCurrent(epoch))return;
+      if(!refreshed){void fetchCurrentUser();return;}
+      if(refreshed.success&&refreshed.data){res={success:true,data:{...refreshed.data.user,token:refreshed.data.token}};}
+      else res={success:false,error:refreshed.error,code:refreshed.code};
+    }
     if (res.success && res.data) {
       if (res.data.token) {
         setStoredToken(res.data.token);
@@ -102,7 +122,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(res.data);
     } else {
       setUser(null);
-      setStoredToken(null);
+      if(res.code==='AUTH_SESSION_REJECTED')setStoredToken(null);
+      else reconnectNeeded.current=true;
     }
     setIsLoading(false);
   };
@@ -125,6 +146,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  useEffect(()=>{
+    const check=()=>{
+      if(document.visibilityState!=='visible'||logoutPending.current||backgroundProbe.current)return;
+      if(window.location.pathname==='/demo'||window.location.pathname.startsWith('/demo/')||import.meta.env.VITE_STATIC_PREVIEW==='true')return;
+      const token=getStoredToken();if(!token)return;
+      const claims=decodeJwt(token);
+      if(reconnectNeeded.current||(typeof claims?.exp==='number'&&claims.exp*1000-Date.now()<86400000)){
+        backgroundProbe.current=true;
+        void fetchCurrentUser().finally(()=>{backgroundProbe.current=false;});
+      }
+    };
+    const onStorage=(event:StorageEvent)=>{
+      if(event.key!==TOKEN_STORAGE_KEY)return;
+      if(!event.newValue){reconnectNeeded.current=false;authEpoch.current.invalidate();setUser(null);setIsLoading(false);return;}
+      // Another tab may switch accounts. Never continue displaying the old
+      // account's workspace while using a different browser bearer identity.
+      const previous=event.oldValue?decodeJwt(event.oldValue):null,next=decodeJwt(event.newValue);
+      if(previous?.id!==next?.id){
+        setUser(null);setIsLoading(true);
+        void fetchCurrentUser();
+      }
+    };
+    const timer=window.setInterval(check,30*60*1000);
+    document.addEventListener('visibilitychange',check);
+    window.addEventListener('online',check);
+    window.addEventListener('storage',onStorage);
+    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('online',check);window.removeEventListener('storage',onStorage);};
+  },[]);
+
   const login = async (mobile: string, password: string, captchaToken?: string) => {
     if(logoutPending.current)return {success:false,error:'خروج از حساب هنوز تکمیل نشده است.'};
     const epoch=authEpoch.current.begin();
@@ -136,6 +186,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(false);
     if (res.success && res.data) {
       setLogoutWarning('');
+      reconnectNeeded.current=false;
       setStoredToken(res.data.token);
       setUser(res.data.user);
       return { success: true, user: res.data.user };
@@ -143,16 +194,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: false, error: res.error || 'خطا در ورود به حساب کاربری.' };
   };
 
-  const register = async (mobile: string, password: string, name: string, recoveryKey?: string, captchaToken?: string, otpChallengeId?: string, otpCode?: string) => {
+  const register = async (mobile: string, password: string, name: string, recoveryKey?: string, captchaToken?: string, otpChallengeId?: string, otpCode?: string, accountKind:'student'|import('../types').StaffRequestKind='student') => {
     if(logoutPending.current)return {success:false,error:'خروج از حساب هنوز تکمیل نشده است.'};
     const epoch=authEpoch.current.begin();
-    const res = await apiRequest<{ token: string; user: User & { recoveryKey?: string } }>('/api/auth/register', {
+    const res = await apiRequest<{ token?: string; user?: User & { recoveryKey?: string }; pendingApproval?: boolean }>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ mobile, password, name, recoveryKey, captchaToken, otpChallengeId, otpCode }),
+      body: JSON.stringify({ mobile, password, name, recoveryKey, captchaToken, otpChallengeId, otpCode, accountKind }),
     });
     if(!authEpoch.current.isCurrent(epoch))return {success:false,error:'درخواست ثبت‌نام دیگر معتبر نیست.'};
     setIsLoading(false);
-    if (res.success && res.data) {
+    if(res.success&&res.data?.pendingApproval===true){
+      setStoredToken(null);setUser(null);return {success:true,pendingApproval:true};
+    }
+    if (res.success && res.data?.token && res.data.user) {
       setLogoutWarning('');
       setStoredToken(res.data.token);
       setUser(res.data.user);
@@ -175,7 +229,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const changePassword = async (currentPassword: string, newPassword: string) => {
     if(logoutPending.current)return {success:false,error:'خروج از حساب هنوز تکمیل نشده است.'};
     const epoch=authEpoch.current.begin();
-    const res = await apiRequest<{ message: string; token: string }>('/api/auth/change-password', {
+    const res = await apiRequest<{ message: string; token: string; user?:User }>('/api/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     });
@@ -184,6 +238,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (res.success && typeof res.data?.token === 'string' && res.data.token) {
       // Keep this browser signed in; revoke the older token everywhere else.
       setStoredToken(res.data.token);
+      if(res.data.user)setUser(res.data.user);
       return { success: true, message: res.data.message || 'رمز عبور با موفقیت تغییر یافت.' };
     }
     if (res.success) {
@@ -216,6 +271,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Local logout must still complete offline. Do not claim server
       // revocation unless the authenticated endpoint acknowledged it.
       authEpoch.current.invalidate();
+      reconnectNeeded.current=false;
       setStoredToken(null);
       setUser(null);
       setLogoutWarning(revoked?'':'خروج از این مرورگر انجام شد؛ ابطال نشست‌های قبلی روی سرور تأیید نشد. در اولین فرصت با اتصال امن دوباره وارد و خارج شوید.');

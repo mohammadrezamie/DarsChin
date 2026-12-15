@@ -19,6 +19,7 @@ const environment = {
 };
 
 const steps = [
+  ['Check complete installed skill catalog', ['run', 'skills:check']],
   ['Check official documentation language', ['run', 'docs:check']],
   ['Check tracked public-source safety', ['run', 'repo:public-check']],
   ['Install dependencies using the committed Bun lock', ['install', '--frozen-lockfile']],

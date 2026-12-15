@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {describe,it,expect} from 'vitest';
+import {getBrandIdentity} from '../src/brand/brand-identity';
 
 const css=readFileSync('src/index.css','utf8');
 const readPalette=(selector:string)=>{
@@ -23,10 +24,14 @@ describe('eye-comfort palette',()=>{
     expect(contrast(mode==='dark'?'#2c5eaa':'#2455a6','#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
   it('aligns bootstrap and runtime chrome with the actual canvas',()=>{
-    for(const p of ['index.html','src/context/ThemeContext.tsx']){
+    for(const p of ['index.html']){
       const source=readFileSync(p,'utf8');
       expect(source).toContain('#171c24');expect(source).toContain('#f5f7fa');
     }
+    const old=getBrandIdentity(false),next=getBrandIdentity(true);
+    expect(old.dark).toBe('#171c24');expect(old.light).toBe('#f5f7fa');
+    expect(next.dark).toBe('#081426');expect(next.light).toBe('#f2fafb');
+    expect(readFileSync('src/context/ThemeContext.tsx','utf8')).toContain('isDark ? brandIdentity.dark : brandIdentity.light');
     const manifest=JSON.parse(readFileSync('public/manifest.webmanifest','utf8'));
     expect(manifest.background_color).toBe('#f5f7fa');
   });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { verifyAmbiguousRegistration } from './browser-registration-primary-safety.mjs';
+import { spawn,execFileSync } from 'node:child_process';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -161,12 +162,18 @@ try{
           localStorage.setItem(key, JSON.stringify(demo));
         }, step);
         await seedCoursePicker(4);
-        await view.goto(base+'#/demo/student?tab=registration');
-        await view.reload({waitUntil:'domcontentloaded'});
+        // The previous journey transition changes the hash asynchronously.
+        // Navigate to a fresh document, rather than racing a fragment-only
+        // navigation and reload. The query marks only this synthetic QA page.
+        await view.goto(base+'?qa-fixture=guided-course#/demo/student?tab=registration',{waitUntil:'domcontentloaded'});
+        await view.waitForURL(url=>url.hash==='#/demo/student?tab=registration');
+        await view.waitForFunction(()=>document.querySelector('.dc-stepper button[aria-current="step"]')?.getAttribute('aria-label')==='مرحلهٔ ۴: انتخاب درس‌ها');
         const flow = view.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
         const stages = flow.getByRole('group',{name:'مراحل انتخاب واحد',exact:true});
         const nextTeacher = flow.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
         const editCourses = flow.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first();
+        await nextTeacher.waitFor({state:'visible'});
+        await view.waitForFunction(()=>[...document.querySelectorAll('.dc-registration-flow button')].some(b=>b.textContent?.includes('مرحله بعد: اولویت استاد')&&!b.disabled));
         assert.equal(await stages.count(),0,'The guided course picker must not render a second progress strip');
         await nextTeacher.focus();
         await view.keyboard.press('Enter');
@@ -189,8 +196,10 @@ try{
         await editCourses.waitFor();
         assert.deepEqual(await demoPlan(),saved,'Returning to the confirmed teacher step must not save again');
         await seedCoursePicker(0);
-        await view.reload({waitUntil:'domcontentloaded'});
+        await view.goto(base+'?qa-fixture=direct-course#/demo/student?tab=registration',{waitUntil:'domcontentloaded'});
+        await view.waitForURL(url=>url.hash==='#/demo/student?tab=registration');
         await stages.waitFor();
+        await view.waitForFunction(()=>[...document.querySelectorAll('.dc-registration-flow button')].some(b=>b.textContent?.includes('مرحله بعد: اولویت استاد')&&!b.disabled));
         await nextTeacher.click();
         await editCourses.waitFor();
         assert.equal((await demoPlan()).journeyStep,0,'Direct registration access must not skip the academic profile review');
@@ -310,12 +319,28 @@ try{
   await selectTheme('dark');
   await layout('Dark student workspace');
   await screenshot('03b-student-dark');
-  await page.getByRole('button',{name:'پروندهٔ تحصیلی',exact:true}).click();
+  const profileTrigger=page.getByRole('button',{name:'پروندهٔ تحصیلی',exact:true});
+  await profileTrigger.focus();await page.keyboard.press('Enter');
   const profileDialog=page.getByRole('dialog',{name:'تنظیمات پروندهٔ تحصیلی'});
   await visible(profileDialog,'Academic profile opens with optical dialog');
   assert(await profileDialog.evaluate(el=>el.classList.contains('dc-optical-dialog')&&getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)'));
   await layout('Dark academic profile');
+  await profileDialog.locator('#selectProfileCampus').waitFor({state:'visible'});
+  assert.equal(await profileDialog.getByRole('combobox',{name:'واحد / پردیس دانشگاهی',exact:true}).count(),1);
+  const closeProfile=profileDialog.getByRole('button',{name:'بستن تنظیمات پروندهٔ تحصیلی',exact:true});
+  await closeProfile.focus();await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),'btnSaveAcademicProfile');
+  await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement?.id),'btnCloseProfileModal');
+  await profileDialog.locator('#btnTrackNotSelectedUndeclared').click();
+  const firstTrack=profileDialog.getByRole('checkbox',{name:'قدرت (دمو)',exact:true});
+  const oldTrack=await firstTrack.isChecked();
+  await firstTrack.focus();await page.keyboard.press('Space');assert.equal(await firstTrack.isChecked(),!oldTrack);
+  await page.keyboard.press('Space');assert.equal(await firstTrack.isChecked(),oldTrack);
   await screenshot('03c-profile-dark');
+  await page.keyboard.press('Escape');
+  await profileDialog.waitFor({state:'hidden'});
+  assert.equal(await profileTrigger.evaluate(el=>document.activeElement===el),true);
+  await profileTrigger.click();await profileDialog.waitFor({state:'visible'});
   await profileDialog.getByRole('button',{name:'بستن تنظیمات پروندهٔ تحصیلی'}).click();
   await profileDialog.waitFor({state:'hidden'});
   await selectTheme('light');
@@ -639,6 +664,8 @@ try{
   assert.equal(workbookBytes.readUInt32LE(0),0x04034b50);
   const workbookText=workbookBytes.toString('utf8');
   assert(workbookText.includes('xl/worksheets/sheet2.xml')&&workbookText.includes(secondName)&&workbookText.includes('آمار دروس'));
+  for(const n of [3,4,5])assert(workbookText.includes('xl/worksheets/sheet'+n+'.xml'),'Missing aggregate worksheet '+n);
+  for(const name of ['مشارکت','آمار سؤال‌ها','وابستگی دروس'])assert(workbookText.includes(name),'Missing aggregate worksheet name');
   assert(!workbookText.includes(syntheticText)&&!workbookText.includes(studentNumber),'Private response leaked into workbook');
   report.checks.push('Manager downloads real XLSX aggregate without private answers');
   await page.goto(base+'#/demo/student?tab=demand',{waitUntil:'domcontentloaded'});
@@ -715,7 +742,7 @@ try{
 
   await page.goto(base+'#/demo/student?tab=wishlist',{waitUntil:'domcontentloaded'});
   const wishlist=page.getByRole('region',{name:/سبد|علاقه‌مندی/}).filter({has:page.getByRole('heading',{name:'درس‌های قابل افزودن به سبد',exact:true})});
-  const wishlistSearch=wishlist.getByRole('textbox',{name:'جست‌وجوی درس برای سبد',exact:true});
+  const wishlistSearch=wishlist.getByRole('searchbox',{name:'جست‌وجوی درس برای سبد',exact:true});
   const addCircuits=wishlist.getByRole('button',{name:'افزودن مدارهای الکتریکی ۱ به سبد',exact:true});
   const removeCircuits=wishlist.getByRole('button',{name:'حذف مدارهای الکتریکی ۱ از سبد',exact:true});
   // Inspect only the synthetic browser store, not an authenticated user record.
@@ -732,6 +759,10 @@ try{
   assert.equal(await addCircuits.count(),1,'Wishlist must match the equivalent Persian spelling');
   await wishlistSearch.fill('demo-۱۰۲');
   assert.equal(await addCircuits.count(),1,'Wishlist must match localized course code digits');
+  await wishlist.getByRole('button',{name:'به‌روزرسانی فهرست چارت',exact:true}).click();
+  await addCircuits.waitFor();
+  assert.equal(await wishlistSearch.inputValue(),'demo-۱۰۲','Read-only catalog refresh must retain the query');
+  assert.deepEqual(await readDemoPlan()??startingPlan,startingPlan,'Catalog refresh must not change the stored plan');
   await addCircuits.click();
   await visible(removeCircuits,'The demo can save a wishlist choice separately from the weekly plan');
   const savedDemoPlan=await readDemoPlan();
@@ -855,6 +886,13 @@ try{
       ['#tabPlannerExams', 'تقویم امتحانات'],
     ]) {
       await page.locator(tab).click();
+      // Confirm the actual controlled view transition before switching media.
+      // Do not retry the click or mutate application state: a broken switch must fail.
+      await page.waitForFunction(({selector,view,label}) =>
+        document.querySelector(selector)?.getAttribute('aria-pressed') === 'true' &&
+        document.querySelector('#schedule-planner-container')?.getAttribute('data-planner-view') === view &&
+        document.querySelector('#btnPrintSchedule')?.getAttribute('aria-label') === label,
+      {selector:tab,view:tab === '#tabPlannerExams' ? 'exams' : 'timetable',label:'چاپ '+title});
       const wasDark = await page.evaluate(() => {
         const dark = document.documentElement.classList.contains('dark');
         document.documentElement.classList.add('dark');
@@ -1020,6 +1058,14 @@ try{
   }finally{
     await importContext.close();
   }
+  const ambiguousContext=await newOfflinePreviewContext();
+  try{
+    const registrationPage=await ambiguousContext.newPage();
+    registrationPage.on('pageerror',error=>report.pageErrors.push(error.message));
+    await verifyAmbiguousRegistration(registrationPage,base);
+    await registrationPage.screenshot({path:path.join(artifacts,'ambiguous-primary-repair-'+engine+'-'+viewportName+'.png'),fullPage:true,animations:'disabled'});
+    report.checks.push('Ambiguous legacy groups stay unmarked and uncopiable until an explicit, persisted, keyboard-accessible primary repair');
+  }finally{await ambiguousContext.close();}
   assert.deepEqual(report.pageErrors,[],'Uncaught browser errors');
   assert.deepEqual(report.unexpectedApiRequests,[],'Static preview attempted a live API request');
   console.log('PASS: '+report.checks.length+' browser checks; '+engine+' '+viewportName+'; isolated static preview.');
@@ -1032,4 +1078,16 @@ try{
   await context?.close().catch(()=>{});
   await browser?.close().catch(()=>{});
   server?.kill('SIGTERM');
+}
+
+// Preserve every legacy check above; additionally build and exercise the real opt-in brand.
+execFileSync(process.execPath,['scripts/browser-vahedchi-smoke.mjs'],{stdio:'inherit'});
+
+// Qualify the actual default customer design independently of the archived research build.
+execFileSync(process.execPath,['scripts/browser-vahedchi-product-smoke.mjs'],{stdio:'inherit'});
+
+// Additional private composition evidence; public product remains separately tested.
+if(engine==='chromium'&&viewportName==='desktop'){
+ execFileSync(process.execPath,['scripts/browser-vachi-product-review.mjs'],{stdio:'inherit'});
+ execFileSync(process.execPath,['scripts/browser-vachi-model-sheet.mjs'],{stdio:'inherit'});
 }

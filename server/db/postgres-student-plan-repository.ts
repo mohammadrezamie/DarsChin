@@ -18,15 +18,15 @@ export type PlanReadOutcome<T> =
   | { status: 'found'; value: T }
   | { status: 'missing' | 'denied' | 'invalid' | 'unavailable' };
 export type PlanValidator = (tx: PostgresTransaction, actor: PlanActor, plan: StudentPlan) => Promise<boolean>;
-const MAX_REVISION = 2147483647;
-const validId = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 256;
-const validRevision = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_REVISION;
+export const MAX_REVISION = 2147483647;
+export const validId = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 256;
+export const validRevision = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_REVISION;
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const ids = (v: unknown): v is string[] => Array.isArray(v) && v.every(validId);
-function validActor(actor: PlanActor): boolean {
+export function validActor(actor: PlanActor): boolean {
   return validId(actor.userId) && validId(actor.termId) && validRevision(actor.sessionVersion);
 }
-function validPlan(value: unknown, actor: PlanActor): value is StudentPlan {
+export function validPlan(value: unknown, actor: PlanActor): value is StudentPlan {
   if (!record(value) || !validId(value.id) || value.userId !== actor.userId || value.termId !== actor.termId ||
       !ids(value.selectedOfferingIds) || typeof value.updatedAt !== 'string' || !Number.isFinite(Date.parse(value.updatedAt))) return false;
   const cp = value.coursePriorities;
@@ -40,7 +40,7 @@ function validPlan(value: unknown, actor: PlanActor): value is StudentPlan {
 }
 // Stable JSON retains array order and missing vs empty fields. Reject
 // unsupported values rather than silently dropping them.
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
   if (typeof value === 'number' && Number.isFinite(value)) return JSON.stringify(value);
   if (Array.isArray(value)) {

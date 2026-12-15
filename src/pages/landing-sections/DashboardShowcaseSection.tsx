@@ -1,3 +1,4 @@
+import {brandCopy} from '../../brand/brand-identity';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -26,7 +27,7 @@ export const DashboardShowcaseSection: React.FC = () => {
             میز کار دانشجو؛ از چارت تحصیلی تا برنامهٔ ترم
           </h2>
           <p className="mt-3 text-sm leading-8 text-slate-600 sm:text-base dark:text-slate-300">
-            درس‌چین مسیر انتخاب واحد را ساده‌تر می‌کند؛ بدون اینکه مجبور باشی بین جدول‌های طولانی و کدهای پراکنده سردرگم شوی.
+            {brandCopy('درس‌چین مسیر انتخاب واحد را ساده‌تر می‌کند؛ بدون اینکه مجبور باشی بین جدول‌های طولانی و کدهای پراکنده سردرگم شوی.')}
           </p>
         </div>
         <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">

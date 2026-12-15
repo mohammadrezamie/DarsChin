@@ -1168,3 +1168,15 @@ html, body, .dark body {
   .dc-optical-layer { display: none; }
   .dc-preview-choice[aria-pressed="true"] { background: Highlight; color: HighlightText; border: 1px solid HighlightText; }
 }
+
+/* Native student navigation sheet: same interaction boundary in legacy and
+ * successor shells. No root/body scroll lock or custom keyboard trap. */
+.dc-student-native-sheet{
+ position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,32rem);max-width:100%;
+ max-height:min(85dvh,35rem);overflow:auto;overscroll-behavior:contain;
+}
+.dc-student-native-sheet[open]{display:flex;flex-direction:column}
+.dc-student-native-sheet::backdrop{background:rgb(15 23 42 / .55);overflow:hidden;overscroll-behavior:contain}
+.dc-student-native-sheet [data-student-destination]{overflow-wrap:anywhere}
+.dc-student-native-sheet :is(button,a):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media print{.dc-student-native-sheet,.dc-student-native-sheet::backdrop{display:none!important}}

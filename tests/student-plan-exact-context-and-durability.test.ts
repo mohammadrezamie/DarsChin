@@ -105,6 +105,44 @@ describe('real student term/chart-scoped planning and durable writes',()=>{
     expect(JSON.stringify((await get('/plan')).body)).not.toContain('requestHash');
   });
 
+  it('allows exactly one of six same-version writes and one independent peer write',async()=>{
+    const initial=(await get('/plan')).body.planVersion;
+    const peerInitial=(await get('/plan',otherToken)).body.planVersion;
+    const spy=vi.spyOn(db,'save');
+    const replies=await Promise.all([
+      ...Array.from({length:6},(_,i)=>put('/journey').set(headers(initial,op(i+1))).send({step:i+1})),
+      put('/journey',otherToken).set(headers(peerInitial,op(1))).send({step:0}),
+    ]);
+    const winners=replies.slice(0,6).map((reply,i)=>({reply,i})).filter(x=>x.reply.status===200);
+    expect(winners).toHaveLength(1);
+    expect(replies[6].status).toBe(200);
+    const winner=winners[0];
+    for(let i=0;i<6;i++)if(i!==winner.i){
+      expect(replies[i].status).toBe(412);
+      expect(replies[i].body.code).toBe('PLAN_VERSION_CONFLICT');
+      expect((await get('/plan/receipts/'+op(i+1))).body.data.status).toBe('missing');
+    }
+    const own=await get('/plan'),peer=await get('/plan',otherToken);
+    expect(own.body.data).toMatchObject({userId:studentId,termId,journeyStep:winner.i+1});
+    expect(peer.body.data).toMatchObject({userId:otherId,termId,journeyStep:0});
+    expect(own.body.planVersion).toBe(winner.reply.body.planVersion);
+    expect(peer.body.planVersion).toBe(replies[6].body.planVersion);
+    expect(db.data.studentPlanReceipts).toHaveLength(2);
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('resolves simultaneous identical operation submissions without a second write',async()=>{
+    const version=(await get('/plan')).body.planVersion;
+    const spy=vi.spyOn(db,'save');
+    const send=()=>put('/journey').set(headers(version,op(1))).send({step:4});
+    const results=await Promise.all([send(),send()]);
+    expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+    expect(results.find(r=>r.status===409)?.body.code).toBe('PLAN_OPERATION_RECORDED');
+    expect((await get('/plan/receipts/'+op(1))).body.data.status).toBe('observed');
+    expect(db.data.studentPlanReceipts).toHaveLength(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects repeated or mismatched operation IDs without a write, even after newer commits',async()=>{
     const initial=(await get('/plan')).body.planVersion;
     const original=await put('/journey').set(headers(initial,op(1))).send({step:4});
@@ -504,6 +542,66 @@ describe('real student term/chart-scoped planning and durable writes',()=>{
     db.courseOfferings.find(row=>row.id===alternateId)!.active=false;
     expect((await put('/plan').send({offeringPriorities:{[courseId]:[alternateId]}})).status).toBe(400);
     expect(db.studentPlans).toHaveLength(0);
+  });
+
+  it('keeps already saved inactive and missing alternatives on guarded reorder, but never restores a removed reference',async()=>{
+    const missing='synthetic-former-alternative',third='synthetic-current-third';
+    db.courseOfferings.push({...db.courseOfferings[0],id:missing,groupCode:'44'},{...db.courseOfferings[0],id:third,groupCode:'45'});
+    const saved=await put('/plan').send({selectedOfferingIds:[offeringId],offeringPriorities:{[courseId]:[offeringId,alternateId,missing,third]}});
+    expect(saved.status).toBe(200);
+    db.courseOfferings.find(row=>row.id===alternateId)!.active=false;
+    db.data.courseOfferings=db.courseOfferings.filter(row=>row.id!==missing);
+    const initial=(await get('/plan')).body;
+    const reordered=[offeringId,third,alternateId,missing];
+    const payload={offeringPriorities:{[courseId]:reordered}};
+    expect((await put('/plan').send(payload)).status).toBe(400);
+    const updated=await put('/plan').set(headers(initial.planVersion,op(41))).send(payload);
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.selectedOfferingIds).toEqual([offeringId]);
+    expect(updated.body.data.offeringPriorities[courseId]).toEqual(reordered);
+    expect((await get('/plan/receipts/'+op(41))).body.data.status).toBe('observed');
+    const before=structuredClone(db.data.studentPlans);
+    expect((await put('/plan').set(headers(updated.body.planVersion,op(42))).send({offeringPriorities:{[courseId]:[offeringId,missing,alternateId,third]}})).status).toBe(400);
+    expect((await put('/plan').set(headers(initial.planVersion,op(43))).send(payload)).status).toBe(412);
+    expect(db.data.studentPlans).toEqual(before);
+    const cleaned=await put('/plan').set(headers(updated.body.planVersion,op(44))).send({offeringPriorities:{[courseId]:[offeringId,third,missing]}});
+    expect(cleaned.status).toBe(200);
+    expect((await put('/plan').set(headers(cleaned.body.planVersion,op(45))).send(payload)).status).toBe(400);
+    expect((await get('/plan')).body.data.offeringPriorities[courseId]).toEqual([offeringId,third,missing]);
+  });
+
+  it('never borrows historical references from another student or permits known foreign identities',async()=>{
+    const saved=await put('/plan').send({offeringPriorities:{[courseId]:[offeringId,alternateId]}});
+    expect(saved.status).toBe(200);
+    db.courseOfferings.find(row=>row.id===alternateId)!.active=false;
+    const peer=(await get('/plan',otherToken)).body;
+    const denied=await put('/plan',otherToken).set(headers(peer.planVersion,op(46))).send({offeringPriorities:{[courseId]:[alternateId]}});
+    expect(denied.status).toBe(400);
+    expect((await get('/plan',otherToken)).body.data.offeringPriorities).toEqual({});
+    // Simulate corrupt legacy data without granting a cross-scope exception.
+    db.studentPlans[0].offeringPriorities![courseId].push(foreignId);
+    const own=(await get('/plan')).body;
+    const prior=structuredClone(db.data.studentPlans);
+    expect((await put('/plan').set(headers(own.planVersion,op(47))).send({offeringPriorities:{[courseId]:[offeringId,alternateId,foreignId]}})).status).toBe(400);
+    expect(db.data.studentPlans).toEqual(prior);
+    expect((await put('/plan').set(headers(own.planVersion,op(48))).send({offeringPriorities:{[courseId]:[offeringId,alternateId]}})).status).toBe(200);
+  });
+
+  it('does not make a historical alternative selectable and restores plan and receipt on failed guarded cleanup',async()=>{
+    const saved=await put('/plan').send({selectedOfferingIds:[offeringId],offeringPriorities:{[courseId]:[offeringId,alternateId]}});
+    expect(saved.status).toBe(200);
+    db.courseOfferings.find(row=>row.id===alternateId)!.active=false;
+    const initial=(await get('/plan')).body;
+    expect((await put('/plan').set(headers(initial.planVersion,op(49))).send({selectedOfferingIds:[alternateId],offeringPriorities:{[courseId]:[offeringId,alternateId]}})).status).toBe(400);
+    const before=structuredClone(db.data.studentPlans);
+    const receipts=structuredClone(db.data.studentPlanReceipts);
+    const fail=failedSave();
+    const result=await put('/plan').set(headers(initial.planVersion,op(50))).send({offeringPriorities:{[courseId]:[offeringId]}});
+    fail.mockRestore();
+    expect(result.status).toBe(503);noLeak(result);
+    expect(db.data.studentPlans).toEqual(before);expect(db.data.studentPlanReceipts).toEqual(receipts);
+    expect((await get('/plan/receipts/'+op(50))).body.data.status).toBe('missing');
+    expect((await get('/plan')).body.planVersion).toBe(initial.planVersion);
   });
 
   it('preserves valid scoped section alternatives and both priority formats',async()=>{

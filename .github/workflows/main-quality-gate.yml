@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, design/living-student-brand-lab, integration/rebrand-main-sync-20261215, design/student-native-navigation-20261215]
     paths:
       - "server/**"
       - "src/**"
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout main commit
+      - name: Checkout isolated quality candidate
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
@@ -54,6 +54,12 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
+      - name: Record candidate and integration checkout
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          printf 'Candidate head: %s\n' "$CANDIDATE_SHA"
+          printf 'Tested integration checkout: %s\n' "$(git rev-parse HEAD)"
       - name: Verify isolated synthetic test database and production bundle
         run: bun run verify
       - name: Exercise bundled API lifecycle in isolated production mode

@@ -11,6 +11,8 @@ interface Props {
   evaluations: CourseEligibilityResult[];
   offeringPriorities: Record<string,string[]>;
   busy: boolean;
+  analysisRefreshing?: boolean;
+  reportAmbiguous?: boolean;
   academicMaxUnits?: number | null;
   courseNames?: ReadonlyMap<string, string>;
   onReviewCourse?: (courseId: string) => void;
@@ -38,9 +40,11 @@ export function smartScheduleEmptyMessage(maxDays: PresenceDays, approximate: bo
 
 /** A suggestion is a local preview until the student explicitly confirms it. */
 export const SmartScheduleBuilder: React.FC<Props> = ({
-  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy,academicMaxUnits,onPreview,onApply,courseNames,onReviewCourse,
+  chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations,offeringPriorities,busy: parentBusy,analysisRefreshing=false,reportAmbiguous=false,academicMaxUnits,onPreview,onApply,courseNames,onReviewCourse,
 }) => {
   const attendanceScopeId = useId();
+  const freshnessId = `${attendanceScopeId}-analysis-freshness`;
+  const busy=parentBusy||analysisRefreshing||reportAmbiguous;
   const [maxDays,setMaxDays]=useState<PresenceDays>(3);
   const [criterion,setCriterion]=useState<ScheduleCriterion>('fewest-days');
   const [applying,setApplying]=useState(false);
@@ -81,7 +85,9 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     : generation?.snapshot===snapshot?generation:null;
   const checking=currentGeneration?.kind==='pending';
   const previewRows=currentGeneration?.kind==='confirmed'?currentGeneration.rows:null;
-  const scheduleRows=currentGeneration?.kind==='local'&&!confirmedPreview?evaluations:previewRows;
+  // Keep the mounted workspace and its local controls during refresh, but
+  // never derive proposals from a report with ambiguous group identities.
+  const scheduleRows=reportAmbiguous?null:currentGeneration?.kind==='local'&&!confirmedPreview?evaluations:previewRows;
   const results=useMemo(()=>scheduleRows?suggestSmartSchedules({
     chosenCourseIds,coursePriorities,selectedOfferingIds,evaluations:scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits,
   }):null,[chosenCourseIds,coursePriorities,selectedOfferingIds,scheduleRows,offeringPriorities,maxDays,criterion,academicMaxUnits]);
@@ -148,6 +154,9 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
       </div>
       <span className="rounded-full bg-white px-2 py-1 text-[11px] font-bold text-teal-900 dark:bg-slate-900 dark:text-teal-200">بدون ثبت خودکار دانشگاه</span>
     </div>
+    {(analysisRefreshing||reportAmbiguous)&&<p id={freshnessId} role="status" className="mt-3 rounded-xl border border-amber-300 p-3 text-xs leading-6 text-amber-950 dark:border-amber-800 dark:text-amber-200">
+      {reportAmbiguous?'گزارش گروه‌ها مبهم است؛ تا دریافت گزارش معتبر، پیشنهاد و تغییر برنامه متوقف است.':'تحلیل برنامه در حال به‌روزرسانی است؛ نتیجهٔ قبلی موقت و قابل اعمال نیست. انتخاب‌های ذخیره‌شده و تنظیمات این بخش حفظ می‌شوند.'}
+    </p>}
     <fieldset className="mt-3 flex flex-wrap gap-1.5" aria-label="حداکثر روز حضور برای درس‌های فهرست" aria-describedby={attendanceScopeId}>
       {presenceDayOptions.map(n=><button key={n} type="button" disabled={busy||applying}
         aria-pressed={maxDays===n} onClick={()=>{setMaxDays(n);setFeedback(null);}}
@@ -158,11 +167,11 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     <p id={attendanceScopeId} className="mt-1 text-[11px] leading-6 text-slate-600 dark:text-slate-300">
       سقف روز و فاصلهٔ کلاس‌ها فقط برای درس‌های همین فهرست محاسبه می‌شود. گروه‌های ذخیره‌شدهٔ خارج از فهرست در برنامه می‌مانند و ممکن است روزهای حضور بیشتر شود.
     </p>
-    <label className="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+    <label className="mt-2 grid min-w-0 items-center gap-2 text-xs font-bold text-slate-700 sm:grid-cols-[auto_minmax(0,1fr)] dark:text-slate-200">
       شیوهٔ اولویت‌بندی
       <select value={criterion} disabled={busy||applying}
         onChange={e=>{setCriterion(e.target.value as ScheduleCriterion);setFeedback(null);}}
-        className="min-h-11 min-w-0 flex-1 rounded-xl border border-teal-300 bg-white px-3 text-xs text-slate-900 dark:border-teal-800 dark:bg-slate-900 dark:text-white">
+        className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-teal-300 bg-white px-3 text-xs text-slate-900 dark:border-teal-800 dark:bg-slate-900 dark:text-white">
         <option value="fewest-days">کمترین روز و فاصلهٔ بین کلاس‌ها</option>
         <option value="my-teachers">اولویت استادهایی که خودم تعیین کردم</option>
       </select>
@@ -178,7 +187,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     </button>
     {checking&&<p role="status" className="mt-2 text-xs">در حال بررسی شرایط آموزشی این ترکیب؛ برنامهٔ ذخیره‌شده تغییر نمی‌کند.</p>}
     {currentGeneration?.kind==='failed'&&<p role="alert" className="mt-2 text-xs text-amber-900 dark:text-amber-200">بررسی شرایط آموزشی انجام نشد. دوباره پیشنهاد برنامه‌ها را بزن؛ هیچ گروهی ذخیره نشده است.</p>}
-    {results&&<div className="mt-3 space-y-2" aria-live="polite">
+    {results&&<div className="mt-3 space-y-2" aria-live="polite" data-schedule-freshness={analysisRefreshing?'refreshing':'current'} aria-describedby={analysisRefreshing?freshnessId:undefined}>
       {previewRows&&results.options.length>0&&<p className="text-xs leading-5 text-slate-700 dark:text-slate-200">هم‌نیازها برای همین فهرست بررسی شده‌اند. فقط تأیید ترکیب، گروه‌ها را با بررسی سرور ذخیره می‌کند.</p>}
       {(results.missingCourseIds.length > 0 || results.unverifiedTimeCourseIds.length > 0) && (
         <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
@@ -286,6 +295,7 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
         const examEndReviewId = option.examEndsToVerify.length
           ? `${attendanceScopeId}-exam-end-review-${index}` : undefined;
         const describedBy = [
+          analysisRefreshing?freshnessId:'',
           wholePlanId,
           results.retainedTimingsToVerify.length ? retainedTimeReviewId : '',
           examTimeReviewId,

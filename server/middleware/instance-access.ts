@@ -47,6 +47,8 @@ export const instanceAccessGate: RequestHandler = (req, res, next) => {
     res.status(403).json({ success: false, error: 'ثبت‌نام در این نصب خصوصی غیرفعال است.' });
     return;
   }
+  // Refresh validates the persisted reserved Root identity itself in owner-only mode.
+  if(req.method==='POST'&&apiPath==='/api/auth/refresh'){next();return;}
   if (OWNER_GUEST_ENDPOINTS.has(req.method + ' ' + apiPath)) {
     const mobile = req.body?.mobile;
     const configured = process.env.ROOT_OWNER_MOBILE;

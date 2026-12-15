@@ -96,6 +96,20 @@ describe('opt-in proof of phone ownership during registration', () => {
     expect(db.users.some(u => u.mobile === phone)).toBe(false);
   });
 
+  it('does not accept an unconfirmed registration verifier even with the correct code',async()=>{
+    vi.stubEnv('DARSCHYN_REGISTRATION_OTP_REQUIRED','true');vi.stubEnv('SMS_PROVIDER','log');vi.stubEnv('MOCK_OTP_CODE',code);
+    const phone=mobile(),issued=await sendRegistrationCode(phone);
+    expect(issued.status).toBe(200);
+    const id=issued.body.data.challengeId,row=db.otpChallenges.find(c=>c.id===id)!;
+    expect(row.deliveryState).toBe('accepted');
+    for(const state of ['pending','decoy'] as const){
+      row.deliveryState=state;
+      expect((await registerWithCaptcha(phone,{otpChallengeId:id,otpCode:code})).status).toBe(403);
+      expect(db.users.some(u=>u.mobile===phone)).toBe(false);expect(row.consumedAt).toBeUndefined();
+    }
+    row.deliveryState='accepted';
+    expect((await registerWithCaptcha(phone,{otpChallengeId:id,otpCode:code})).status).toBe(201);
+  });
   it('cannot consume registration OTP on generic verify or substitute another OTP purpose', async () => {
     vi.stubEnv('DARSCHYN_REGISTRATION_OTP_REQUIRED', 'true');
     vi.stubEnv('MOCK_OTP_CODE', code);

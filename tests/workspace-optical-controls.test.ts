@@ -9,7 +9,8 @@ describe('workspace optical controls',()=>{
   expect(schedule).toContain('aria-pressed={maxDays===n}');
   expect(schedule).toContain('dc-primary-action');
   expect(queue).toContain('aria-pressed={sortMode}');
-  expect(queue).toContain('disabled={sortMode||!rulesReady||!next?.copyCode||planBusy}');
+  expect(queue).toContain('const copyReady=rulesReady&&progressReady&&!analysisRefreshing&&!planBusy&&!sortMode;');
+  expect(queue).toContain('disabled={!copyReady||!next?.copyCode}');
   expect(queue).toContain('dc-secondary-action');
   expect(read('src/components/StudentMobileDock.tsx')).toContain('dc-dock-more');
  });

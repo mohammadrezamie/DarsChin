@@ -1,3 +1,7 @@
+import { vahedchiLandingPreview, vahedchiProduct } from '../brand/vahedchi-preview';
+import { brandCopy } from '../brand/brand-identity';
+import { VahedchiAdminCockpit } from '../brand/VahedchiWorkspaceCockpit';
+import {VahedchiAdminOverview} from './VahedchiAdminOverview';
 import {workspaceTone} from '../domain/workspace-tone';
 // ============================================================================
 // DARSCHYN (درس‌چین) - Core Admin & Educational Management Dashboard
@@ -6,6 +10,7 @@ import {workspaceTone} from '../domain/workspace-tone';
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { resolveAdminTab, adminWorkspaceAccess, type AdminTab } from '../utils/admin-navigation';
+import {filterAdminNavigation,normalizeAdminSearch,recentAdminItems,rememberAdminDestination,type AdminRecentNavigation} from '../utils/admin-navigation-search';
 import { useAuth } from '../context/AuthContext';
 import {
   Shield,
@@ -51,6 +56,10 @@ import { ContextualHelp } from './ContextualHelp';
 import { adminSectionHelp } from '../help/admin-sections';
 import { AdminImportCenter } from './AdminImportCenter';
 import { DemandWorkspace } from './DemandWorkspace';
+import { DepartmentPlanningPreview } from './DepartmentPlanningPreview';
+import { CohortAllocationPreview } from './CohortAllocationPreview';
+import { canShowDepartmentPlanningPreview } from '../utils/department-preview-access';
+import { shouldOpenWorkspaceSearch } from '../utils/workspace-shortcut';
 import { AdminSmsCenter } from './AdminSmsCenter';
 import { apiRequest } from '../utils/api';
 
@@ -69,9 +78,11 @@ interface AdminStats {
 
 export const AdminDashboard: React.FC = () => {
   const { user } = useAuth();
-  const isBrowserDemo = useLocation().pathname.startsWith('/demo/');
+  const pathname = useLocation().pathname;
+  const isBrowserDemo = pathname.startsWith('/demo/');
   const [searchParams, setSearchParams] = useSearchParams();
   const [navigationSearch, setNavigationSearch] = useState('');
+  const [recentNavigation,setRecentNavigation]=useState<AdminRecentNavigation>({scope:'',ids:[]});
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
   const [statsError, setStatsError] = useState<string | null>(null);
@@ -81,12 +92,41 @@ export const AdminDashboard: React.FC = () => {
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
   const sectionHeadingRef = useRef<HTMLHeadingElement>(null);
   const desktopNavRef = useRef<HTMLElement>(null);
+  const focusSearchOnOpen=useRef(false);
+  const hasOtherModal=()=>Array.from(document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]')).some(el=>el!==mobileDialogRef.current&&el.getClientRects().length>0);
+  const focusNavigationSearch=()=>{
+    if(hasOtherModal())return;
+    if(window.matchMedia('(min-width: 1024px)').matches){
+      desktopNavRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    }else if(mobileDialogRef.current){
+      mobileDialogRef.current.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    }else{
+      focusSearchOnOpen.current=true;
+      setMobileMenuOpen(true);
+    }
+  };
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
+    const desktop=window.matchMedia('(min-width: 1024px)');
+    const focusDesktop=()=>{
+      const nav=desktopNavRef.current;
+      (nav?.querySelector<HTMLElement>('[aria-current="page"]')??nav?.querySelector<HTMLInputElement>('input[type="search"]'))?.focus({preventScroll:true});
+    };
+    if(desktop.matches){focusSearchOnOpen.current=false;setMobileMenuOpen(false);focusDesktop();return;}
+    const onDesktop=()=>{
+      if(!desktop.matches)return;
+      focusSearchOnOpen.current=false;
+      setMobileMenuOpen(false);
+      focusDesktop();
+    };
+    desktop.addEventListener('change',onDesktop);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    mobileCloseRef.current?.focus();
+    if(focusSearchOnOpen.current){
+      focusSearchOnOpen.current=false;
+      mobileDialogRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    }else mobileCloseRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -94,9 +134,9 @@ export const AdminDashboard: React.FC = () => {
         menuTriggerRef.current?.focus();
       }
       if (event.key !== 'Tab') return;
-      const focusable = mobileDialogRef.current?.querySelectorAll<HTMLElement>(
+      const focusable = Array.from(mobileDialogRef.current?.querySelectorAll<HTMLElement>(
         'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
+      )??[]).filter(el=>el.tabIndex>=0&&el.getClientRects().length>0);
       if (!focusable?.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -111,6 +151,7 @@ export const AdminDashboard: React.FC = () => {
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      desktop.removeEventListener('change',onDesktop);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [mobileMenuOpen]);
@@ -119,27 +160,20 @@ export const AdminDashboard: React.FC = () => {
   // only outside editable controls, preserving normal typing in forms.
   useEffect(() => {
     const onNavigationShortcut = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
       const editable = event.target instanceof HTMLElement &&
-        (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName));
-      if (!((key === 'k' && (event.metaKey || event.ctrlKey)) ||
-          (event.key === '/' && !editable && !event.metaKey && !event.ctrlKey && !event.altKey))) return;
+        (event.target.isContentEditable || Boolean(event.target.closest('input,textarea,select,[role="textbox"]')));
+      if (!shouldOpenWorkspaceSearch(event,editable,hasOtherModal())) return;
       event.preventDefault();
-      if (window.matchMedia('(min-width: 1024px)').matches) {
-        desktopNavRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
-      } else {
-        setMobileMenuOpen(true);
-        requestAnimationFrame(() =>
-          mobileDialogRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus());
-      }
+      focusNavigationSearch();
     };
     document.addEventListener('keydown', onNavigationShortcut);
     return () => document.removeEventListener('keydown', onNavigationShortcut);
   }, []);
 
   // A department manager receives only the survey workspace, not global admin menus.
-  const { isSuperAdmin, demandOnly, isAdmin } = adminWorkspaceAccess(user);
+  const { isSuperAdmin, demandOnly, isAdmin, hasFullPanel } = adminWorkspaceAccess(user);
   const activeTab = demandOnly ? 'demand' : resolveAdminTab(searchParams.get('tab'), isSuperAdmin);
+  const compactProductHeader=vahedchiProduct&&activeTab!=='overview';
 
   const fetchStats = async () => {
     setLoadingStats(true);
@@ -235,17 +269,17 @@ export const AdminDashboard: React.FC = () => {
     : group
   ).filter(group => group.items.length > 0);
 
-  const activeNavigation = navGroups.flatMap(group => group.items).find(item => item.id === activeTab);
-  const filteredNavGroups = navGroups
-    .map(group => ({
-      ...group,
-      items: group.items.filter(item =>
-        (group.title + ' ' + item.label).toLocaleLowerCase('fa').includes(navigationSearch.trim().toLocaleLowerCase('fa')),
-      ),
-    }))
-    .filter(group => group.items.length > 0);
+  const allowedNavigation=navGroups.flatMap(group=>group.items);
+  const activeNavigation = allowedNavigation.find(item => item.id === activeTab);
+  const filteredNavGroups=filterAdminNavigation(navGroups,navigationSearch);
+  const matchingNavigation=filteredNavGroups.flatMap(group=>group.items);
+  const hasSearch=Boolean(normalizeAdminSearch(navigationSearch));
+  const recentScope=JSON.stringify([user.id,allowedNavigation.map(item=>item.id)]);
+  const recentItems=recentAdminItems(recentNavigation,recentScope,allowedNavigation);
 
   const selectTab = (id: AdminTab) => {
+    if(!allowedNavigation.some(item=>item.id===id))return;
+    setRecentNavigation(previous=>rememberAdminDestination(previous,recentScope,id,allowedNavigation));
     setSearchParams(current => {
       const next = new URLSearchParams(current);
       if (id === 'overview') next.delete('tab');
@@ -267,10 +301,23 @@ export const AdminDashboard: React.FC = () => {
           placeholder="جست‌وجوی بخش‌ها…"
           value={navigationSearch}
           onChange={event => setNavigationSearch(event.target.value)}
+          maxLength={120}
+          aria-keyshortcuts="Control+K Meta+K /"
+          onKeyDown={event=>{
+            if(event.key==='Enter'&&!event.nativeEvent.isComposing&&hasSearch&&matchingNavigation.length===1){
+              event.preventDefault();selectTab(matchingNavigation[0].id);
+            }
+            if(event.key==='Escape'&&navigationSearch){event.preventDefault();event.stopPropagation();setNavigationSearch('');}
+          }}
           className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-14 pr-10 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         />
         <kbd aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">⌘ K</kbd>
       </div>
+      {hasSearch&&matchingNavigation.length>0&&<p role="status" className="vc-admin-search-summary text-xs leading-6 text-slate-600 dark:text-slate-300">{new Intl.NumberFormat('fa-IR').format(matchingNavigation.length)} بخش{matchingNavigation.length===1?' · برای ورود Enter را بزنید.':' · بخش مورد نظر را انتخاب کنید.'}</p>}
+      {!hasSearch&&recentItems.length>0&&<div className="vc-admin-recent" aria-label="بخش‌های اخیراً بازشده">
+        <h3 className="mb-2 px-3 text-[11px] font-bold text-slate-500 dark:text-slate-400">اخیراً بازشده</h3>
+        <div className="space-y-1">{recentItems.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" data-admin-recent={item.id} onClick={()=>selectTab(item.id)} className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-slate-200 px-3 text-right text-xs font-semibold text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Icon size={16} aria-hidden="true"/><span className="flex-1">{item.label}</span>{activeTab===item.id&&<ChevronLeft size={15} aria-hidden="true"/>}</button>;})}</div>
+      </div>}
       {filteredNavGroups.length === 0 && (
         <p role="status" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">بخشی با این عبارت پیدا نشد.</p>
       )}
@@ -304,31 +351,32 @@ export const AdminDashboard: React.FC = () => {
   );
 
   return (
-    <div dir="rtl" className="darschin-page darschin-admin space-y-5">
-      <header className="dc-workspace-hero relative overflow-hidden rounded-[1.25rem] border px-3.5 py-3.5 sm:px-6 sm:py-5">
+    <div dir="rtl" className={"darschin-page darschin-admin "+(vahedchiProduct?"space-y-3 vh-admin-workspace":"space-y-5")} data-product-workspace={vahedchiProduct?"management":undefined} data-admin-density={vahedchiProduct?(compactProductHeader?'compact':'overview'):undefined}>
+      <header className={"dc-workspace-hero relative overflow-hidden rounded-[1.25rem] border px-3.5 py-3.5 sm:px-6 sm:py-5"+(compactProductHeader?' vh-admin-header-compact':'')}>
 
         <div className="relative flex flex-col justify-between gap-3 sm:flex-row sm:items-end sm:gap-5">
           <div className="max-w-2xl">
-            <div className="mb-1.5 inline-flex items-center gap-2 text-[11px] font-bold text-teal-800 dark:text-teal-200 sm:mb-3">
+            {!compactProductHeader&&<div className="mb-1.5 inline-flex items-center gap-2 text-[11px] font-bold text-teal-800 dark:text-teal-200 sm:mb-3">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg dc-workspace-icon" data-tone="violet">
                 <Shield aria-hidden="true" className="h-4 w-4" />
               </span>
               سامانهٔ مدیریت آموزشی
-            </div>
-            <h1 className="text-xl font-extrabold leading-relaxed tracking-tight sm:text-2xl">مرکز مدیریت درس‌چین</h1>
-            <p className="mt-2 hidden max-w-xl text-sm leading-7 text-slate-600 dark:text-slate-300 sm:block">
+            </div>}
+            <h1 className="text-xl font-extrabold leading-relaxed tracking-tight sm:text-2xl">{brandCopy('مرکز مدیریت درس‌چین')}</h1>
+            {!compactProductHeader&&<p className="mt-2 hidden max-w-xl text-sm leading-7 text-slate-600 dark:text-slate-300 sm:block">
               {demandOnly
                 ? 'برنامه‌ریزی تقاضای دروس و گزارش‌های حوزهٔ تعیین‌شده توسط مدیر ارشد.'
                 : 'داده‌های آموزشی، ساختار دانشگاه، ارائه‌های ترمی و پشتیبانی در یک محیط منظم.'}
-            </p>
+            </p>}
             <span className="mt-2 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-[11px] font-bold text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-200 sm:mt-3 sm:px-3 sm:text-xs">
               <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
               {isBrowserDemo ? 'نمایش آزمایشی، بدون سرور' : demandOnly ? 'محدودهٔ مدیر گروه' : 'پنل مدیریتی'}
               {isSuperAdmin ? ' · مدیر ارشد' : ''}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            {!demandOnly && <button
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={focusNavigationSearch} aria-label="جست‌وجوی سریع بخش‌های مدیریت" aria-keyshortcuts="Control+K Meta+K" className="vc-admin-search-trigger inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><Search size={16} aria-hidden="true"/> جست‌وجوی بخش‌ها</button>
+            {!demandOnly && !compactProductHeader && <button
               type="button"
               onClick={fetchStats}
               disabled={loadingStats}
@@ -341,6 +389,8 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </header>
 
+      {vahedchiLandingPreview&&!vahedchiProduct&&isBrowserDemo&&<VahedchiAdminCockpit allowed={navGroups.flatMap(group=>group.items)} active={activeTab} demandOnly={demandOnly} stats={loadingStats||statsError?null:stats} onSelect={selectTab}/>}
+
       {/* On a long admin table, the old header-only drawer trigger scrolled away.
           Keep workspace switching reachable, with the actual section labelled. */}
       <div aria-label="ناوبری سریع مدیریت"
@@ -351,7 +401,7 @@ export const AdminDashboard: React.FC = () => {
           aria-label="بازکردن فهرست بخش‌های مدیریت"
           aria-expanded={mobileMenuOpen}
           aria-controls="admin-mobile-navigation"
-          onClick={() => setMobileMenuOpen(true)}
+          onClick={() => {if(!hasOtherModal())setMobileMenuOpen(true);}}
           className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full dc-primary-action px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-teal-400">
           <Menu aria-hidden="true" className="h-5 w-5" />
           بخش‌ها
@@ -402,13 +452,14 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         <section aria-label="محتوای مدیریت" className="min-w-0 space-y-4">
-          <ContextualHelp key={activeTab} audience="admin" content={adminSectionHelp(activeTab)} />
+          {!vahedchiProduct&&<ContextualHelp key={activeTab} audience="admin" content={adminSectionHelp(activeTab)} />}
           <div className="dc-workspace-section darschin-admin-panel flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5" data-tone={workspaceTone(activeTab)}>
             <div>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">مدیریت / {navGroups.find(group => group.items.some(item => item.id === activeTab))?.title}</p>
               <h2 ref={sectionHeadingRef} tabIndex={-1} className="mt-1 rounded-lg text-xl font-black leading-relaxed text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-white">{activeNavigation?.label}</h2>
             </div>
             <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">{isBrowserDemo ? 'اطلاعات نمونه' : 'محیط مدیریت'}</span>
+            {vahedchiProduct&&<div className="vh-admin-context-help"><ContextualHelp key={activeTab} audience="admin" content={adminSectionHelp(activeTab)} compact /></div>}
           </div>
       {statsError && activeTab === 'overview' && (
         <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200">
@@ -419,7 +470,8 @@ export const AdminDashboard: React.FC = () => {
       {/* Main Tab Content Area */}
       <div className="pt-1">
         {/* 1. OVERVIEW TAB */}
-        {activeTab === 'overview' && (
+        {activeTab === 'overview' && vahedchiProduct&&<VahedchiAdminOverview allowed={allowedNavigation} stats={stats} loading={loadingStats} failed={!!statsError} demo={isBrowserDemo} onSelect={selectTab}/>}
+        {activeTab === 'overview' && !vahedchiProduct && (
           <div className="space-y-6 animate-in fade-in duration-200">
             {/* KPI Cards Grid */}
             <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -769,6 +821,8 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {activeTab === 'offerings' && (
+          <>
+          {canShowDepartmentPlanningPreview({productPreview:vahedchiProduct,pathname,userId:user.id,hasFullPanel})&&<><DepartmentPlanningPreview/><CohortAllocationPreview/></>}
           <AdminCrudTable
             title="مدیریت ارائه‌های ترمی دروس (Course Offerings)"
             description="زمان کلاس می‌تواند هنوز اعلام نشده باشد؛ ساعت شروع و پایان را هر دو خالی بگذارید و پس از اعلام تکمیل کنید."
@@ -790,6 +844,7 @@ export const AdminDashboard: React.FC = () => {
               { key: 'active', label: 'وضعیت', type: 'boolean' },
             ]}
           />
+          </>
         )}
 
         {/* Department demand collection is independent from live course registration. */}

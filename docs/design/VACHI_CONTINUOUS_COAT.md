@@ -1,0 +1,7 @@
+# VACHI continuous coat and tail topology
+
+December 13, 2026. Parent 1407e742 passed all five exact-head gates, including browser run 49108767783. Chromium desktop artifact 16673867950 downloaded; no new candidate screenshot inspection claimed. Prior visual review in VACHI_PORTRAIT_SILHOUETTE.md identified hard tail boundary and artificial facial finish.
+
+Replace overlapping portrait tail meshes with one closed articulated tail, fixed at its actual local positive-X root relative to torso breathing. The fur marking is a bounded continuous local-space color field with a softly irregular edge; both render paths use matching formulas (GPU per fragment, CPU per vertex). Add dark outer ear tips and iris limbal color without more geometry or texture fetches. Ordinary companion poses and approved brand assets unchanged. No image, new dependency, public activation or deployment. This is shading and geometry, not hair simulation.
+
+Tests replace obsolete two-piece portrait expectations with a continuous tail and planted pivot requirement; ordinary two-piece companion assertions remain. Added root invariance, monotonic cream transition, mode isolation, material and wiring coverage. New exact-head CI and actual visual review required. Graphify 6ced4ad9 matched base but returned browser infrastructure rather than branch geometry; exact renderer, pose, material, and reference test sources reviewed. Prior skill guidance recorded in VACHI_INDEXED_RENDERING.md; no new full upstream study claim. Keep PR draft; rollback by reverting this commit.

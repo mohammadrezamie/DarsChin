@@ -1,0 +1,9 @@
+# VACHI portrait detail milestone
+
+December 13, 2026. Owner directs actual 3D development, not generated images. The supplied reference defines the quality target. Preserve approved identity and logo.
+
+The signature portrait adds 29 original geometric parts: second eye catchlights, layered sneaker details, cargo flaps and hardware, headphone and backpack details, strap stitching and hoodie seams. All follow solved parent transforms; ordinary companion poses retain their previous part count. No new dependencies, assets, controls, API, data, or public activation. Both rendering paths use the shared pose. The rejected portrait remains behind the existing internal build boundary.
+
+Tests cover unique finite geometry, bounded detail count, attachment transforms, shoe clearance, material classification, wink scaling and reduced motion. Parent 7ad2b079 passed five exact-head gates. New candidate CI and actual visual/mobile performance review are outstanding. This is not photoreal fur, final visual acceptance or merge approval. Rollback: revert this commit.
+
+Graphify indexed main 6ced4ad9; Vachi search empty, graph query surfaced lazy Landing and browser smoke helper. Exact branch model, rig, spatial, expression and both render paths and regression contracts were inspected. Consulted local SKILL.md files: vahedchi-quality-engineering, vahedchi-secure-engineering, darschin-quality-gate, darschin-security-review, frontend-design, vahedchi-product-design, vahedchi-modern-web, vahedchi-web-interface-audit, vahedchi-visual-qa, darschin-visual-design, darschin-mobile-accessibility, darschin-browser-qa, international-typography. Applied bounded original assets, stable identity, no new privileges or controls, deterministic tests and separate visual approval. Full upstream study and actual rendered review not claimed.

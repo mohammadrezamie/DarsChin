@@ -11,23 +11,20 @@
     <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
     <title>درس‌چین - سامانه هوشمند تصمیم‌یار انتخاب واحد</title>
     <meta name="description" content="سامانه تصمیم‌یار انتخاب واحد دانشگاهی و بررسی تطبیقی پیش‌نیازها و هم‌نیازها" />
-    <meta name="theme-color" content="#f5f7fa" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f5f7fa" data-dark="#171c24" />
     <script>
-      // Apply the saved display preference before rendering React to avoid
-      // the wrong light/dark background flashing on small screens.
+      // Restore only an explicit preference before the app and its styles load.
+      let dark = false;
       try {
-        const mode = localStorage.getItem('darschyn_theme_mode') || 'system';
-        const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-        const dark = mode === 'dark' || (mode === 'system' && prefersDark);
-        document.documentElement.classList.toggle('dark', dark);
-        document.querySelector('meta[name="theme-color"]')
-          ?.setAttribute('content', dark ? '#171c24' : '#f5f7fa');
+        dark = localStorage.getItem('darschyn_theme_mode') === 'dark';
       } catch {
-        // Storage may be inaccessible in private browser contexts.
-        const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-        document.documentElement.classList.toggle('dark', dark);
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171c24' : '#f5f7fa');
+        // A blocked storage read leaves the first visit in day mode.
       }
+      document.documentElement.classList.toggle('dark', dark);
+      document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', dark ? 'dark' : 'light');
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      if (dark && themeColor?.dataset.dark) themeColor.content = themeColor.dataset.dark;
     </script>
     
     

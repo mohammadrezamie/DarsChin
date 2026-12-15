@@ -8,7 +8,12 @@ describe('private participant exports',()=>{
   const zip=new AdmZip(Buffer.from(buildParticipantWorkbook('s',rows)));
   expect(zip.test()).toBe(true);
   const sheet=zip.readAsText('xl/worksheets/sheet2.xml');
-  expect(sheet).toContain('rightToLeft="1"');expect(sheet).toContain('001234');expect(sheet).toContain('بدون درس درخواستی');expect(sheet).toContain('=formula');expect(sheet).not.toMatch(/<f(?:\s|>)/);
+  const empty=zip.readAsText('xl/worksheets/sheet3.xml');
+  expect(sheet).toContain('rightToLeft="1"');expect(empty).toContain('rightToLeft="1"');
+  expect(sheet).toContain('001234');expect(sheet).not.toContain('009999');
+  expect(empty).toContain('009999');expect(empty).not.toContain('001234');
+  expect(sheet).not.toContain('بدون درس درخواستی');expect(empty).toContain('بدون درس درخواستی');
+  expect(sheet).toContain('=formula');expect(sheet).not.toMatch(/<f(?:\s|>)/);expect(empty).not.toMatch(/<f(?:\s|>)/);
  });
  it('guards CSV formulas and limits a selected course to matching course rows',()=>{
   const csv=participantCsv(rows.slice(0,1),'a');

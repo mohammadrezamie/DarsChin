@@ -161,9 +161,11 @@ describe('academic and personal operations fail without phantom records', () => 
     expect(db.studentProfiles[0].studentNumber).toBe(originalStudentNumber);
   });
   it('never changes SMS provider settings or records an audit without a successful save', async () => {
+    const denied=await request(app).put('/api/sms-center/settings').set('Authorization',adminAuth).send({mode:'log',senderLine:'',otpTemplate:''});
+    expect(denied.status).toBe(403);
     const spy = failure();
     const response = await request(app).put('/api/sms-center/settings')
-      .set('Authorization', adminAuth).send({
+      .set('Authorization', rootAuth).send({
         mode: 'niazpardaz', senderLine: '50001234', otpTemplate: 'کد تأیید شما: {code}',
       });
     spy.mockRestore();

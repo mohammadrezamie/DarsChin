@@ -67,7 +67,9 @@ describe('responsive fault-tolerant UI foundation', () => {
     expect(app).toContain('<AppErrorBoundary resetKey={location.pathname}>');
     expect(app).toContain('<Suspense fallback={');
     expect(app).toContain('<AuthProvider>');
-    expect(app).toContain('href="#darschin-page-content"');
+    expect(app.match(/className="darschin-skip-link"/g)).toHaveLength(1);
+    expect(app).toContain('publicProductMain ? "#vh-main" : "#darschin-page-content"');
+    expect(app).toContain('scrollPreviewSection(event, "darschin-page-content")');
     expect(app).toContain('role="status" aria-live="polite"');
     expect(app).toContain('darschin-loading-pulse');
   });

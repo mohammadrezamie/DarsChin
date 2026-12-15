@@ -104,3 +104,89 @@ describe('first actionable teacher choice', () => {
     expect(html.match(/<button[^>]*aria-expanded="true"[^>]*aria-controls="course-teachers-physics"/)).not.toBeNull();
   });
 });
+
+ it('renders the exam and a replacement conflict against a retained saved group without changing the existing choices',()=>{
+  const other={...section,courseId:'other',offeringId:'other-group',courseName:'درس دیگر',examDate:'1405/10/22 09:00'};
+  const candidate={...section,examDate:'1405/10/22 09:00'};
+  const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" evaluations={[candidate,other]} selectedOfferingIds={['other-group']}/>);
+  expect(html).toContain('آمادگی انتخاب استاد');
+  expect(html).toContain('تداخل کلاس با درس دیگر');
+  expect(html).toContain('تداخل قطعی امتحان با درس دیگر');
+  expect(html).toContain('1405/10/22 09:00');
+  expect(html).toContain('بررسی درس بعدی نیازمند استاد');
+ });
+
+ it('renders searchable teacher groups and readable selected choice state',()=>{
+  const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" selectedOfferingIds={['offer-m1']}/>);
+  expect(html).toContain('جست‌وجوی استاد یا شماره گروه');expect(html).toContain('فیلتر گروه‌های استاد');expect(html).toContain('data-choice-state="primary"');expect(html).toContain('اولویت‌های ذخیره‌شده همیشه نمایش داده می‌شوند');
+ });
+
+it('retains the saved groups, exposes actual search and never marks unavailable timing as safe',()=>{
+ const alternate={...section,offeringId:'alt',instructor:'Synthetic alternate',groupCode:'02',examDate:'1405/10/22'};
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" evaluations={[section,alternate]} selectedOfferingIds={['offer-m1']} offeringPriorities={{math:['offer-m1','alt']}}/>);
+ expect(html).toContain('data-teacher-course="math"');expect(html).toContain('data-teacher-offering="alt"');expect(html).toContain('data-choice-state="alternative"');
+ expect(html).toContain('type="search"');expect(html).toContain('اطلاعات زمانی یا گروه‌های ذخیره‌شده برای بررسی کامل کافی نیست.');
+ expect(html).not.toContain('در داده‌های زمانی فعلی تداخل شناسایی نشد');
+});
+
+
+it('does not infer a primary from two saved groups and labels both for explicit repair',()=>{
+  const second={...section,offeringId:'alt',instructor:'Synthetic alternate',groupCode:'02'};
+  const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences"
+    preferenceView="teachers" evaluations={[section,second]} selectedOfferingIds={['offer-m1','alt']}
+    offeringPriorities={{math:['offer-m1','alt']}}/>);
+  expect(html).toContain('چند گروه ذخیره شده؛ گروه اول را مشخص کن');
+  expect(html).toContain('هیچ‌کدام استاد اول فرض نمی‌شوند');
+  expect(html.match(/data-choice-state="saved-ambiguous"/g)).toHaveLength(2);
+  expect(html).not.toContain('data-choice-state="primary"');
+});
+
+
+it('discloses missing saved alternatives, retains their rank and offers explicit removal only for an unselected group',()=>{
+ const a={...section,offeringId:'alt-a',instructor:'Fixture A'},b={...section,offeringId:'alt-b',instructor:'Fixture B'};
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers"
+  evaluations={[section,a,b]} selectedOfferingIds={['offer-m1','missing-selected']}
+  offeringPriorities={{math:['offer-m1','alt-a','missing-alternative','alt-b','missing-selected']}}/>);
+ expect(html).toContain('اولویت‌های بدون اطلاعات فعلی');
+ expect(html).toContain('با جابه‌جایی گروه‌های دیگر حذف نمی‌شوند');
+ expect(html).toContain('aria-label="حذف اولویت بدون اطلاعات missing-alternative"');
+ expect(html).not.toContain('aria-label="حذف اولویت بدون اطلاعات missing-selected"');
+ expect(html).toContain('در برنامه ذخیره شده؛ از برنامه بررسی کن.');
+ const second=html.split('data-teacher-offering="alt-b"')[1].split('data-teacher-offering=')[0];
+ expect(second).toContain('۴');
+});
+
+it('never reports stale teacher readiness or timing assurance while analysis refreshes',()=>{
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers" selectedOfferingIds={['offer-m1']} analysisRefreshing/>);
+ expect(html).toContain('آمادگی استاد اول هنوز تأیید نشده است');
+ expect(html).toContain('انتخاب‌ها حفظ شده‌اند');
+ expect(html).not.toContain('۱ از ۱ درس دارای استاد اولِ مجاز');
+ expect(html).not.toContain('در داده‌های زمانی فعلی تداخل شناسایی نشد');
+ expect(html).not.toContain('اطلاعات زمانی یا گروه‌های ذخیره‌شده برای بررسی کامل کافی نیست.');
+ expect(html).toContain('data-choice-state="primary"');
+});
+it('excludes conflicting duplicate offering rows without treating either as a confirmed primary',()=>{
+ const duplicate={...section,instructor:'Duplicate synthetic name',isEligible:false};
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers" evaluations={[section,duplicate]} selectedOfferingIds={['offer-m1']}/>);
+ expect(html).toContain('گزارش گروه‌های تکراری دارد');
+ expect(html).toContain('برخی گروه‌های ذخیره‌شده نیز نیازمند بررسی‌اند');
+ expect(html).toContain('۰ از ۱ درس دارای استاد اولِ مجاز');
+ expect(html).not.toContain('data-teacher-offering="offer-m1"');
+ expect(html).not.toContain('data-choice-state="primary"');
+});
+
+it('keeps schedule workspace visible and locked while a committed plan is being refreshed',()=>{
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers" selectedOfferingIds={['offer-m1']} analysisRefreshing onApplySuggestedSchedule={async()=>true}/>);
+ expect(html).toContain('aria-label="ساخت برنامهٔ پیشنهادی"');
+ expect(html).not.toContain('<div hidden=""><section dir="rtl" aria-label="ساخت برنامهٔ پیشنهادی"');
+ expect(html).toContain('نتیجهٔ قبلی موقت و قابل اعمال نیست');
+ expect(html).toMatch(/<button[^>]*disabled[^>]*>[^<]*<svg[^>]*>[\s\S]*?پیشنهاد برنامه‌ها<\/button>/);
+});
+
+it('keeps schedule workspace accessible but blocks ambiguous report proposals',()=>{
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers" evaluations={[section,{...section,instructor:'Synthetic duplicate'}]} onApplySuggestedSchedule={async()=>true}/>);
+ expect(html).toContain('aria-label="ساخت برنامهٔ پیشنهادی"');
+ expect(html).not.toContain('<div hidden=""><section dir="rtl" aria-label="ساخت برنامهٔ پیشنهادی"');
+ expect(html).toContain('تا دریافت گزارش معتبر، پیشنهاد و تغییر برنامه متوقف است');
+ expect(html).not.toContain('اعمال این ترکیب در برنامه من');
+});

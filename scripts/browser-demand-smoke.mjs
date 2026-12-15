@@ -273,31 +273,19 @@ try{
     return result;
   })();
   pass('Five independent real browser identities authenticate');
-  stage='account-free administrator demo requires sign-in outside the static preview';
+  stage='production demo routes are disabled by default for every identity';
   const demoAdminRoute='/demo/admin?tab=demand';
   const anonymous=await browser.newContext({serviceWorkers:'block'});
   contexts.push(anonymous);
   await anonymous.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   const anonymousPage=await anonymous.newPage();
-  await anonymousPage.goto(origin+demoAdminRoute);
-  await anonymousPage.waitForURL(origin+'/login');
-  stage='student session is redirected from hosted-style administrator demo';
-  await first.page.goto(origin+demoAdminRoute);
-  await first.page.waitForURL(origin+'/dashboard');
-  stage='existing real manager session is revalidated before the synthetic workspace';
-  const liveDemoRequests=[];
-  const trackDemoRequests=request=>{
-    const route=new URL(request.url()).pathname;
-    if(route.startsWith('/api/'))liveDemoRequests.push(route);
-  };
-  manager.page.on('request',trackDemoRequests);
-  const simulatedHeading=manager.page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true});
-  await manager.page.goto(origin+demoAdminRoute);
-  await simulatedHeading.waitFor();
-  assert.equal(manager.page.url(),origin+demoAdminRoute);
-  assert(liveDemoRequests.length>0&&liveDemoRequests.every(route=>route==='/api/auth/me'));
-  manager.page.off('request',trackDemoRequests);
-  pass('Hosted-style admin demo redirects anonymous and student sessions and opens for an authorized manager');
+  for(const page of [anonymousPage,first.page,manager.page]){
+    await page.goto(origin+demoAdminRoute);
+    await page.waitForURL(origin+'/');
+    assert.equal(await page.getByRole('heading',{name:'نیازسنجی دروس ترم آینده',exact:true}).count(),0);
+    assert.equal(await page.locator('a[href^="/demo"]').count(),0);
+  }
+  pass('Production rejects direct demo routes for anonymous, student and authorized manager sessions');
   stage='student profiles and manager draft';
   const profile={...scope,currentTermId:termId,isTrackSelected:false,desiredTrackIds:[]};
   await api(first.token,'/api/student/profile',200,'PUT',profile);
@@ -702,7 +690,7 @@ try{
   await firstCourseButton.waitFor();
   stage='wishlist lookup handles course names and codes from different keyboards';
   const verifyWishlistSearch=async()=>{
-    const search=first.page.getByRole('textbox',{name:'جست‌وجوی درس برای سبد',exact:true});
+    const search=first.page.getByRole('searchbox',{name:'جست‌وجوی درس برای سبد',exact:true});
     const addButtons=first.page.getByRole('button',{name:/^افزودن .+ به سبد$/});
     for(const query of ['كيفيت سنجي','کیفیت‌سنجی','qa-plan-۰۱','QA-PLAN-٠١','QA-PLAN-01']){
       await search.fill(query);
@@ -711,7 +699,9 @@ try{
     }
     await search.fill('QA-PLAN-99');
     assert.equal(await addButtons.count(),0,'An unmatched code must not pick a different course');
+    await first.page.locator('[data-discovery-empty="filtered"]').waitFor();
     await search.clear();
+    await firstCourseButton.waitFor();
   };
   await verifyWishlistSearch();
   let openWishlistWrite=()=>{};
@@ -789,7 +779,7 @@ try{
     assert.equal(await first.page.getByText('۲ درس ذخیره‌شده',{exact:true}).isVisible(),true);
     assert.equal(await first.page.getByRole('button',{name:'پاک‌کردن موارد نامعتبر',exact:true}).count(),0);
     assert.equal(await first.page.getByRole('button',{name:/حذف Synthetic planner recovery course/}).count(),0);
-    assert.equal(await first.page.getByText('درسی با این نام پیدا نشد یا همه به سبد افزوده شده‌اند.',{exact:true}).count(),0);
+    assert.equal(await first.page.locator('[data-discovery-empty]').count(),0,'An invalid catalog must not masquerade as an empty search result');
     assert.deepEqual((await api(first.token,'/api/student/plan')).wishlistCourseIds,[plannerCourseId,courseId]);
   }
   catalogMode='valid';
@@ -1414,6 +1404,21 @@ try{
   await groupReport.getByRole('button',{name:/^ورودی .*سابقهٔ پاسخ$/}).first().waitFor();
   await groupReport.getByText('درس‌های درخواستی · ۲ درس',{exact:true}).waitFor();
   await groupReport.getByText('درس‌های درخواستی · ۱ درس',{exact:true}).waitFor();
+  const sortControl=groupReport.getByRole('combobox',{name:'ترتیب دانشجویان'});
+  const sortResponse=exporterPage.waitForResponse(r=>new URL(r.url()).pathname===groupDetailPath&&r.request().method()==='POST'&&r.request().postDataJSON().sort==='courses-desc');
+  await sortControl.selectOption('courses-desc');
+  assert.equal((await sortResponse).status(),200);
+  const groupSorted=await api(exporter.token,groupDetailPath,200,'POST',{page:1,sort:'courses-desc'});
+  assert.deepEqual(groupSorted.rows.map(row=>row.courses.length),[2,1]);
+  const sortedExport=await api(exporter.token,groupDetailPath+'/export',200,'POST',{page:1,sort:'courses-desc'});
+  assert.deepEqual(sortedExport.rows,groupSorted.rows);
+  await groupReportStatus.waitFor();
+  assert.deepEqual(await groupReport.locator('li > p.font-bold > bdi').allTextContents(),groupSorted.rows.map(row=>row.studentNumber));
+  await api(exporter.token,groupDetailPath,400,'POST',{page:1,sort:'invalid'});
+  await api(exporter.token,groupDetailPath+'/export',400,'POST',{page:1,sort:'invalid'});
+  await sortControl.selectOption('name');
+  await groupReportStatus.waitFor();
+  pass('Private roster sort is applied before pagination, matches full export and rejects unknown modes');
   await groupReport.getByText(/یک دانشجو ممکن است در چند سابقهٔ تاریخی حضور داشته باشد/).waitFor();
 
   await groupReport.getByRole('combobox',{name:'درس درخواستی'}).selectOption(electiveId);
@@ -2590,6 +2595,28 @@ try{
   const firstName=privateReport.getByText('Synthetic student one',{exact:false});
   const secondName=privateReport.getByText('Synthetic student two',{exact:false});
   await firstName.waitFor();await secondName.waitFor();
+  stage='private report rejects a foreign response before disclosure';
+  const privateRosterUrl=origin+endpoint+'/participants';
+  const foreignRoster=async route=>{
+    const response=await route.fetch();
+    const payload=await response.json();
+    await route.fulfill({status:200,json:{...payload,data:{...payload.data,surveyId:'synthetic-foreign-survey'}}});
+  };
+  await privatePage.route(privateRosterUrl,foreignRoster);
+  try{
+    await privateReport.getByRole('button',{name:'بستن گزارش خصوصی',exact:true}).click();
+    await showPrivate.click();
+    await privateReport.getByRole('alert').filter({hasText:'گزارش خصوصی با محدودهٔ انتخاب‌شده سازگار نیست'}).waitFor();
+    assert.equal(await firstName.count(),0);assert.equal(await secondName.count(),0);
+    assert.equal(await privateReport.getByRole('button',{name:'دریافت اکسل فیلترشده',exact:true}).count(),0);
+  }finally{await privatePage.unroute(privateRosterUrl,foreignRoster);}
+  const privateRetry=privateReport.getByRole('button',{name:'تلاش دوباره',exact:true});
+  const privateResultsHeading=privateReport.getByRole('heading',{name:/نتایج گزارش خصوصی/});
+  await privateRetry.focus();
+  await privateRetry.press('Enter');
+  await firstName.waitFor();await secondName.waitFor();
+  assert(await privateResultsHeading.evaluate(el=>el===document.activeElement),'Retry must preserve keyboard focus on the stable private results heading');
+  pass('Foreign private report identity never renders rows or exposes export controls; keyboard retry retains focus');
   stage='opt-in private custom-question details';
   const detailsPath=endpoint+'/participants';
   const defaultRoster=await api(exporter.token,detailsPath,200,'POST',{page:1});
@@ -2641,6 +2668,20 @@ try{
     await secondName.waitFor({state:'hidden'});
     assert.equal(await csvExport.isEnabled(),true);
     assert.equal(await excelExport.isEnabled(),true);
+    const foreignExport=async route=>{
+      const response=await route.fetch();const payload=await response.json();
+      await route.fulfill({status:200,json:{...payload,data:{...payload.data,surveyId:'synthetic-foreign-export'}}});
+    };
+    await privatePage.route(exportUrl,foreignExport);
+    let rejectedDownloads=0;
+    const countDownload=()=>{rejectedDownloads++;};
+    privatePage.on('download',countDownload);
+    try{
+      await excelExport.click();
+      await privateReport.getByRole('alert').filter({hasText:'فایل گزارش با محدودهٔ انتخاب‌شده سازگار نیست'}).waitFor();
+      assert.equal(rejectedDownloads,0);
+    }finally{privatePage.off('download',countDownload);await privatePage.unroute(exportUrl,foreignExport);}
+    assert.equal(exportFilters.length,1);exportFilters.length=0;
     const download=privatePage.waitForEvent('download');
     await csvExport.click();
     const file=await download;
@@ -2994,7 +3035,12 @@ try{
     assert.equal((await saved).status(),200);
     await requested;
     assert.equal(await smart.isVisible(),true,'Refreshing the confirmed plan must keep the suggestion workspace mounted.');
+    await smart.getByRole('status').filter({hasText:'نتیجهٔ قبلی موقت و قابل اعمال نیست'}).waitFor();
     assert.equal(await proposal.isDisabled(),true,'A second apply must wait for current analysis.');
+    assert.equal(await one.getAttribute('aria-pressed'),'true','Keep the explicit attendance preference during refresh');
+    assert.equal(await one.isDisabled(),true);
+    assert.equal(await generate.isDisabled(),true);
+    assert.equal(await smart.locator('[data-schedule-freshness]').getAttribute('data-schedule-freshness'),'refreshing');
     assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,suggestedIds);
     assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,previousPlans[1].selectedOfferingIds);
   }finally{releaseAnalysis();}

@@ -1,5 +1,10 @@
 import { Router } from 'express';
 import { db } from '../db/database';
+import {saveVisibleMutation} from '../db/persist-mutation';
+import {otpDeliveryAllowsVerification} from '../auth/otp-delivery';
+import type {OtpChallenge} from '../../src/types';
+import {staffAccessBlocked,staffAccessMessage} from '../auth/staff-access';
+import {issueRefreshSession} from '../auth/refresh-session';
 import { generateToken } from '../middleware/auth';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -181,41 +186,38 @@ otpRouter.post('/send', async (req, res) => {
     const hashedOtp = bcrypt.hashSync(otpCode, 10);
     const id = crypto.randomUUID();
     
-    // Test mode fixed OTP override
-    let finalOtp = otpCode;
-    if (sendToAccount && process.env.NODE_ENV === 'test' && process.env.MOCK_OTP_CODE) {
-         finalOtp = process.env.MOCK_OTP_CODE;
-         // Override hash to match the mock
-         db.otpChallenges.push({
-            id, mobile, purpose,
-            hashedOtp: bcrypt.hashSync(finalOtp, 10),
-            createdAt: Date.now(), expiresAt: Date.now() + OTP_EXPIRY_MS, attempts: 0
-         });
-    } else {
-         db.otpChallenges.push({
-            id, mobile, purpose, hashedOtp,
-            createdAt: Date.now(), expiresAt: Date.now() + OTP_EXPIRY_MS, attempts: 0
-         });
-    }
-    try {
-        db.save();
-    } catch {
-        // Do not issue or send an OTP unless its verifier was persisted.
-        db.data.otpChallenges = db.otpChallenges.filter(row => row.id !== id);
-        return res.status(500).json({ success: false, error: 'ثبت کد تأیید ناموفق بود؛ لطفاً دوباره تلاش کنید.' });
+    const finalOtp=sendToAccount&&process.env.NODE_ENV==='test'&&process.env.MOCK_OTP_CODE
+      ? process.env.MOCK_OTP_CODE : otpCode;
+    const challenge:OtpChallenge={
+      id,mobile,purpose,hashedOtp:finalOtp===otpCode?hashedOtp:bcrypt.hashSync(finalOtp,10),
+      createdAt:Date.now(),expiresAt:Date.now()+OTP_EXPIRY_MS,attempts:0,
+      deliveryState:sendToAccount?'pending':'decoy',
+    };
+    const previous=db.data.otpChallenges;
+    db.data.otpChallenges=[...db.otpChallenges,challenge];
+    if(saveVisibleMutation(()=>{db.data.otpChallenges=previous;})!=='committed'){
+      // An uncertain replacement may already contain the pending verifier.
+      // Neither outcome permits a provider call or returning a challenge ID.
+      return res.status(500).json({success:false,error:'ثبت کد تأیید ناموفق بود؛ لطفاً دوباره تلاش کنید.'});
     }
 
-    try {
-        if (sendToAccount) await sendOtpSms(mobile, finalOtp, purpose);
-    } catch {
-        // A code with no confirmed delivery must not become usable or consume
-        // the student's resend quota. An uncertain provider response is NOT retried.
-        db.data.otpChallenges = db.otpChallenges.filter(challenge => challenge.id !== id);
-        db.save();
-        return res.status(503).json({
-            success: false,
-            error: 'ارسال پیامک در دسترس نیست؛ تنظیمات پنل پیامک و سرویس‌دهنده را بررسی کنید.',
-        });
+    if(sendToAccount){
+      try{await sendOtpSms(mobile,finalOtp,purpose);}
+      catch{
+        // A provider or history failure cannot activate a verifier. Remove
+        // the pending row if possible; a retained row stays unusable.
+        const before=db.data.otpChallenges;
+        db.data.otpChallenges=db.otpChallenges.filter(row=>row.id!==id);
+        saveVisibleMutation(()=>{db.data.otpChallenges=before;});
+        return res.status(503).json({success:false,error:'ارسال پیامک در دسترس نیست؛ تنظیمات پنل پیامک و سرویس‌دهنده را بررسی کنید.'});
+      }
+      if(!db.otpChallenges.includes(challenge)||challenge.expiresAt<=Date.now()){
+        return res.status(503).json({success:false,error:'اعتبار کد تأیید پایان یافته است؛ دوباره درخواست دهید.'});
+      }
+      challenge.deliveryState='accepted';
+      if(saveVisibleMutation(()=>{challenge.deliveryState='pending';})!=='committed'){
+        return res.status(503).json({success:false,error:'ثبت نتیجه ارسال قطعی نیست؛ پس از پایان اعتبار دوباره درخواست دهید.'});
+      }
     }
 
     // Do NOT return the OTP code
@@ -255,7 +257,7 @@ otpRouter.post('/verify', (req, res) => {
         return res.status(400).json({ success: false, error: 'تأیید ثبت‌نام فقط در فرم ایجاد حساب انجام می‌شود.' });
     }
     const challenge = db.otpChallenges.find(c => c.id === challengeId && c.mobile === mobile);
-    if (!challenge || challenge.expiresAt <= Date.now() || challenge.consumedAt) {
+    if (!challenge || !otpDeliveryAllowsVerification(challenge) || challenge.expiresAt <= Date.now() || challenge.consumedAt) {
         return res.status(400).json({ success: false, error: 'کد تایید نامعتبر یا منقضی شده است.' });
     }
     
@@ -270,10 +272,7 @@ otpRouter.post('/verify', (req, res) => {
     if (!bcrypt.compareSync(code.toString(), challenge.hashedOtp)) {
         const previousAttempts = challenge.attempts;
         challenge.attempts++;
-        try {
-            db.save();
-        } catch {
-            challenge.attempts = previousAttempts;
+        if(saveVisibleMutation(()=>{challenge.attempts=previousAttempts;})!=='committed'){
             return res.status(500).json({ success: false, error: 'ذخیرهٔ تلاش تأیید ناموفق بود.' });
         }
         return res.status(400).json({ success: false, error: 'کد تایید اشتباه است.' });
@@ -288,6 +287,14 @@ otpRouter.post('/verify', (req, res) => {
         return res.status(400).json({ success: false, error: 'کد تایید نامعتبر یا منقضی شده است.' });
     }
 
+    if(user&&staffAccessBlocked(user)){
+        // A verified OTP does not authorize an unapproved account.
+        const old=challenge.consumedAt;
+        challenge.consumedAt=Date.now();
+        if(saveVisibleMutation(()=>{challenge.consumedAt=old;})!=='committed')return res.status(503).json({success:false,error:'ثبت تأیید کد ناموفق بود.'});
+        res.setHeader('Cache-Control','private, no-store');
+        return res.status(403).json({success:false,error:staffAccessMessage(user)});
+    }
     const previousConsumedAt = challenge.consumedAt;
     const auditCount = db.auditLogs.length;
     challenge.consumedAt = Date.now();
@@ -303,21 +310,19 @@ otpRouter.post('/verify', (req, res) => {
         });
     }
 
-    try {
-        db.save();
-    } catch {
-        challenge.consumedAt = previousConsumedAt;
-        db.auditLogs.splice(auditCount);
+    if(saveVisibleMutation(()=>{challenge.consumedAt=previousConsumedAt;db.auditLogs.splice(auditCount);})!=='committed'){
         return res.status(500).json({ success: false, error: 'ثبت تأیید کد ناموفق بود؛ لطفاً دوباره تلاش کنید.' });
     }
 
     if (user) {
+        res.setHeader('Cache-Control','private, no-store');
+        issueRefreshSession(req,res,user);
         const token = generateToken({ id: user.id, roles: user.roles, permissions: user.permissions });
         return res.json({
             success: true,
             data: {
                 token,
-                user: { id: user.id, mobile: user.mobile, name: user.name, roles: user.roles, permissions: user.permissions }
+                user: { id: user.id, mobile: user.mobile, name: user.name, roles: user.roles, mustChangePassword:!!user.mustChangePassword, permissions: user.permissions, demandScopes: user.roles.includes('admin')?(user.demandScopes||[]):[] }
             }
         });
     }

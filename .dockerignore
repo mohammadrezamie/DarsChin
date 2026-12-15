@@ -27,3 +27,15 @@ cache
 *.p12
 *.pfx
 *.key
+
+# Test-only Rust crate and local database sidecars are not runtime inputs.
+research/**/target
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.db-wal
+*.db-shm
+*.db-journal

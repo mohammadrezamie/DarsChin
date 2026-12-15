@@ -1,6 +1,92 @@
+> **Legacy Persian-language historical ledger.** Current binding owner decisions are indexed in [OWNER_DECISIONS.md](OWNER_DECISIONS.md). Do not add new Persian prose here; new GitHub decision records must be written in English under [the publication policy](GITHUB_PUBLICATION_LANGUAGE.md).
+
 # دفتر دائمی درخواست‌ها و تصمیمات مالک درس‌چین
 
+## OWN-DESIGN-AUTONOMY-20261212 — Full visual and frontend design autonomy
+
+The owner delegates all visual design, UI/UX, usability, and frontend architecture decisions to the development team and its agents. No mandatory visual style, palette, typography, layout, motion language, or frontend framework is prescribed. Liquid Glass and Apple-inspired styling are optional, not requirements. Full redesign or frontend replacement is permitted when justified by evidence, with no arbitrary deadline. Preserve academic meaning, Persian RTL, access controls, saved data, security, licensing, Graphify, exact-head verification, and separate production authorization. The subsequent December 13 identity decision locks the approved VAHEDCHI name, logo, and VACHI character; only the remaining product visual language is delegated. See [design autonomy charter](DESIGN_AUTONOMY_20261212.md) and [approved identity](design/APPROVED_IDENTITY.md). Status: binding owner direction; design selection and release acceptance remain evidence-based.
+
+## OWN-SKILLS-021 — mandatory agent learning and skill provenance
+
+The owner authorized read-only review of TakinTech and adaptation of relevant skills for DarsChin. The approved skill library is version-controlled in .agents/skills; no external installer, private data, secrets, or unrelated infrastructure is transferred. All agents must read the study protocol and relevant skills before work and record applied lessons in PRs. See docs/design/AGENT_SKILLS_TOOLKIT.md and docs/design/WEB_PRODUCT_DESIGN_HANDBOOK.md.
+
+## OWN-VAHEDCHI-LEARNING-AND-HYGIENE-20261213
+
+Owner directs mandatory study and use of relevant design skills for all agents, licensed learning material kept in repository, and cleanup of PRs, issues, README, files and directories. Approved name, logo and character remain unchanged. Hosted GitHub Actions allowed without owner-imposed budget on this public repository. Preserve security, unique work and existing links; no forced history rewrite, deployment or unverified merge. See [study protocol](design/AGENT_STUDY_PROTOCOL.md) and [work register](maintenance/WORK_REGISTER.md).
+
 > **منبع عملیاتی و قابل ردیابی** برای تمام دستورها و پلن‌های محصول. این سند از ۲۰۲۶/۱۰/۲۵ آغاز شده و علاوه بر اسناد تخصصی نگهداری می‌شود؛ هدفش جلوگیری از فراموشی خواسته‌ها با عوض‌شدن چت، مدل، همکار یا محیط توسعه است. **ثبت خواسته ≠ پیاده‌سازی ≠ تأیید قانون آموزشی ≠ انتشار.**
+
+## Archived December 12–13 design decisions
+
+The following entries retain their original wording and historical status. Read the canonical English ledger first; the later locked identity, mandatory learning and sustained transformation directions prevail over older proposals. This archive does not approve any rejected render or production release.
+
+## OWN-VAHEDCHI-IDENTITY-LOCK-20261213: Final identity and learning-first development
+
+The owner confirms the approved VAHEDCHI name, original calendar logo and VACHI fox character are final. Do not replace them, add unnecessary controls or interpret redesign as a brand-asset rename. Improve implementation and rendering of the same identity. Vendor explicitly licensed design skills/guides with pinned source and attribution, study before implementation, and preserve an actionable research library. Owner authorizes comprehensive GitHub-hosted Actions on this public repository with no owner-imposed minutes budget; no permission to alter other repos or bypass gates/deployment protection. See [identity](design/APPROVED_IDENTITY.md) and [learning library](design/LEARNING_SOURCES.md).
+
+## OWN-VAHEDCHI-PRODUCT-RESET-20261213: Full commercial redesign
+
+Owner explicitly rejects the current mixed visual design, mascot and excessive technical controls, estimates it at roughly 10% of the intended product, and directs a complete site-wide redesign under VAHEDCHI. Research current professional web-product design; preserve reusable design skills in the repository. Use modern technology where it materially serves UX, with no owner-imposed hardware limit. Remove mascot camera/orbit/pose/quality/pause controls and do not expose the rejected rendering as the customer experience; retain the final approved character identity. All routes, including real student and professional administration, must ultimately share one coherent design language. Status: first replacement implementation in development, not visual acceptance or release. See [product reset and migration inventory](VAHEDCHI_PRODUCT_RESET.md) and PR #506. Supersedes conflicting prior visual decisions; security and release gates unchanged.
+
+## OWN-VAHEDCHI-PHASE-ONE-20261213: Complete the rebrand before preview troubleshooting
+
+Owner reports the separate Pages settings link returns 404 and requests deferring independent preview troubleshooting until phase one is integrated into main through the normal review path. Broad discretion to add useful technologies without unnecessary complexity or paid dependencies; prioritize quality. Keep security, exact-head gates, permissions and separate production authorization. See [technology inventory and phase-one exit criteria](VAHEDCHI_PHASE_ONE_TECHNOLOGY.md), PR #506. No release or live activation claimed.
+
+## OWN-VAHEDCHI-AUDIENCE-DESIGN-20261213: Student engagement and professional operations
+
+Owner explicitly requests mouse-dependent animation for student experiences and rejects childish design for department heads, representatives, educational administration and academic specialists. Professional workspaces prioritize clean design, direct access to tasks and usability. This is binding design direction, not permission to invent roles or change authorization. Implemented in PR #506's isolated brand preview: scoped student pointer lighting and icon parallax; admin demo no longer mounts VACHI or a mascot rail; compact flat professional cockpit. See [audience design contract](VAHEDCHI_AUDIENCE_DESIGN.md). Pending exact-head CI and visual acceptance; separate role interfaces not claimed implemented.
+
+## OWN-VAHEDCHI-REFERENCE-CODE-20261213: Implement the supplied reference, do not generate more concepts
+
+Owner requires the supplied VAHEDCHI mascot/landing illustration as the visual benchmark and explicitly rejects further concept image generation as a substitute for development. Implement actual live UI and original 3D assets, use images only when genuinely needed for the product, and distinguish visual similarity from passing functional tests. See [owner-reference implementation](VAHEDCHI_OWNER_REFERENCE.md), PR #506. Draft implementation; visual acceptance pending.
+
+## OWN-VAHEDCHI-QUALITY-FIRST-20261213: Rebrand before release acceleration
+
+Owner clarifies that the current task is the rebrand and exceptional site quality, not rushing initial launch or expanding infrastructure work. Supersedes the suggested infrastructure-heavy allocation in the prior discussion, but does not waive security or release gates. Preserve approved brand and VACHI, prioritize visual excellence, usability and free technology. See [signature visual finish](VAHEDCHI_SIGNATURE_FINISH.md).
+
+## OWN-VAHEDCHI-LAUNCH-INFRA-20261213: Initial release infrastructure priority
+
+Owner requests continued product development with increased infrastructure focus and an initial-launch progress estimate. See [release readiness and evidence gate](VAHEDCHI_RELEASE_READINESS.md): subjective weighted pilot estimate 70 percent; actual operational P0 gates still open. New offline inventory and stricter read-only health gate do not authorize deployment. Preserve exact-SHA evidence, independent staging, private data, approved academic scope and separate owner/operator approval. Related #150, #151, #157, #158, #160, #505 and PR #506.
+
+## OWN-VAHEDCHI-CAMPUS-STUDIO-20261213: Cohesive transformation milestone
+
+Owner reiterated the mandatory large, substantial transformation cadence and asked for sustained development. The current [campus studio milestone](VAHEDCHI_CAMPUS_STUDIO.md) connects actual sample planning, explicit handoff, responsive product entry and VACHI reactions; preserve independent main academic work and free/local technologies. This is a draft implementation, not permission to deploy production or claim unattended ongoing work.
+
+## OWN-VAHEDCHI-LIVE-PREVIEW-20261213: Latest landing review
+
+Owner requests the newest landing preview URL and continued development. Isolate the branch preview from production and preserve protection; add the real synthetic quick planner and verify the exact deployed SHA. See [landing preview delivery](VAHEDCHI_LANDING_DELIVERY.md). No production deployment approval.
+
+## OWN-VAHEDCHI-VACHI-FINAL-20261213: Final mascot name and free 3D technology
+
+Owner approved VACHI as the final mascot name, authorized extensive creative and technology choices, and requires free tools and dependencies. Keep VAHEDCHI product identity and approved calendar/fox direction. Use local, accessible 3D where it improves the experience, not as a requirement for essential academic controls. Free/open-source candidates include Blender for original rigged asset authoring, glTF/GLB for transport, Three.js for future runtime integration; do not claim these are installed until actually integrated and tested. Existing procedural renderer now adds depth-aware arm segments, pitch rotations, material roughness, smooth blinking and a measured CPU frame budget. No new paid service or dependency. Fresh official IRNIC WHOIS returned no entries for vahedchi.ir; owner plans to register it. Do not purchase or activate domain. Preserve historic MIT and stable internal IDs. See [visual quality and migration plan](VAHEDCHI_3D_QUALITY.md).
+
+## OWN-VAHEDCHI-LICENSE-MASCOT-20261213: Stronger license and living character
+
+Owner requests a more restrictive license than MIT, repository identity update, a cooler companion name, and genuinely lively secondary animation (including hair). Proposed AGPL-3.0-only migration is documented in [licensing and repository migration](VAHEDCHI_LICENSE_MIGRATION.md); current MIT grants remain in force until a rights/compatibility-reviewed transition. No repository slug or visibility changes yet. VACHI is a provisional display-name candidate in synthetic previews only, not a confirmed trademark or owner-final name. Stable internal Pasho identifiers retained. Procedural attached secondary motion adds hair highlights, independent hair/ear/tail/drawstring rotation and facial motion with deterministic reduced-motion/idle mode. GPU and software renderers share the pose. No image generation, network, real student data or production deployment. Previous candidate c0185cf8 passed all four CI gates; new candidate tests pending.
+
+## OWN-VAHEDCHI-CREATIVE-ASSETS-20261213: Asset generation permission and implementation focus
+
+Owner approved the upgraded VAHEDCHI landing reference and higher-fidelity orange student fox direction. The owner authorizes image generation whenever useful for project assets, preferably text-free illustrations or decorative imagery; use real HTML/CSS and accessible Persian typography for interface copy, labels and controls. Keep copy brief. Do not generate repeated concept images instead of implementing the product; use existing assets where appropriate and record provenance and license/approval. This supersedes the earlier blanket prohibition on generated artwork, not the requirement for functional code or an actually animated 3D companion. The owner requests a cooler replacement name for Pasho; naming is open for the mascot only, retain provisional identifiers until selected. Approved VAHEDCHI product name and logo remain unchanged. Current scope: integrated opt-in React landing, not a production rename. See [identity specification](VAHEDCHI_BRAND_IDENTITY.md) and [PR #506](https://github.com/mohammadrezamie/DarsChin/pull/506).
+
+## OWN-VAHEDCHI-IDENTITY-LOCK-20261212: Final creative identity approval
+
+Owner selected VAHEDCHI and explicitly approved the complete brand board, including the calendar logo and Pasho fox mascot, on December 12, 2026. The creative naming phase is closed. Freeze these three directions; resume implementation using [the approved identity specification](VAHEDCHI_BRAND_IDENTITY.md). Do not redesign them without owner approval. Vector master and faithful real-time 3D implementation are still pending. Domain/trademark and release gates remain open; no production rename, purchase, merge or deployment. This supersedes previous naming explorations and rejected TERMPA direction.
+
+## OWN-REBRAND-NAME-REOPENED-20261212: Withdraw TERMPA and keep Pasho independent
+
+Owner clarification, December 12, 2026: TERMPA is rejected. Reopen naming without undoing accepted Pasho character, 3D requirement or ongoing development. Product name and associated domain remain undecided; do not activate any candidate publicly, purchase a domain or rename the repository. Prefer short, memorable names that cover broader student life. Registry checks on December 12 returned no entries for daneshura.ir, unizi.ir, yunesta.ir, univana.ir and several other exploratory names; these are not guarantees of registration eligibility or trademark clearance. Existing educational names Univara, Univoo, Dan-sho and Danva were screened out. Unizi is already used by an unrelated design business; Yunesta is an existing UK company name; avoid assuming exclusivity. The second logo is retained as a historical exploratory direction, not a finalized mark for the new name. The mascot preview now uses a name-neutral VITE_PASHO_COMPANION_PREVIEW flag (legacy alias retained) and adds a timed local life cycle (study, coffee, laptop, rest), quiet manager mode and canvas-local gaze. No global pointer tracking, student records, telemetry or network. [Issue #505](https://github.com/mohammadrezamie/DarsChin/issues/505). Status: direction recorded and experimental implementation on draft branch; new tests and browser validation pending; no public release.
+
+## OWN-PASHO-3D-20261212: Real three-dimensional living companion
+
+Owner clarification, December 12, 2026: the evolving TERMPA visual direction is positively received; Pasho must be a true 3D animated character, not a flat illustration with depth effects. Preserve accepted fox identity, headphones, hoodie and backpack; use coded geometry, lighting, pose changes and local interaction. The prototype uses procedural sphere/cone meshes and a local WebGL renderer with depth testing, arrival, wave, study notebook, blink, breathing and desktop orbit controls. The 2D rig remains a fallback only for unavailable WebGL. Honor pause, reduced motion, visibility and synthetic preview boundary. The owner has not explicitly finalized the second logo. Status: implemented on draft branch; new candidate tests and visual review pending. No new dependency, network, real data or deployment. [#505](https://github.com/mohammadrezamie/DarsChin/issues/505), [#506](https://github.com/mohammadrezamie/DarsChin/pull/506).
+
+## OWN-TERMPA-COMPANION-20261212: Approved name and character; replace logo
+
+Owner clarification, December 12, 2026: TERMPA and Pasho are accepted as the design direction; the initial logo is rejected. Redesign the logo with an original, stronger visual identity and make the student companion follow the user through the website with varied living actions. This supersedes the earlier exploratory naming and mascot status, not domain/trademark clearance or release gates. [Companion prototype v2](prototypes/termpa-companion-lab.html) preserves the accepted mascot silhouette and offers an exploratory parallel-path mark, persistent companion in five simulated views, contextual step reactions, motion controls, hide/restore, dark theme and responsive reserved placement. Status: design prototype committed; new logo awaits owner review, real React route/event integration and exact-head browser tests pending. [Issue #505](https://github.com/mohammadrezamie/DarsChin/issues/505), [Draft PR #506](https://github.com/mohammadrezamie/DarsChin/pull/506). No data, official enrollment, purchase, merge or deployment.
+
+## OWN-FULL-REBRAND-20261212: Original identity and living student companion
+
+Owner directive, December 12, 2026: replace the public product name, logo, mascot and visual language; verify the availability of the matching .ir domain before commitment. The owner delegates color and visual design, with no fixed palette or required glass aesthetic. All identity artwork and character behavior must be coded, not AI-generated images. The fictional student companion should live across landing, onboarding, guidance and authenticated pages, reacting to real verified product events without obstructing the user, altering academic rules or exposing student data. Scope and domain evidence: [issue #505](https://github.com/mohammadrezamie/DarsChin/issues/505). Candidate TERMPA and Pasho are exploratory, not approved; official WHOIS returned no entries for termpa.ir on December 12, but registration and trademark eligibility are unverified. [Coded prototype](prototypes/termpa-brand-lab.html). Status: requested; isolated prototype committed, no integration, test, public rebrand, domain purchase, merge or deployment. Supersedes any earlier requirement to retain the current product name or fixed colors; technical, academic, privacy and approval gates remain unchanged.
 
 ## OWN-BATCH-DEVELOPMENT-20261210: Cohesive development batches
 

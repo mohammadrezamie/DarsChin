@@ -1,5 +1,9 @@
+import { brandIdentity } from '../brand/brand-identity';
+import { BrandMark } from '../components/BrandMark';
+import { vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link,useLocation,useNavigate } from 'react-router-dom';
+import {readDemoPlanHandoff} from '../demo/vahedchi-plan-studio';
 import { DemoFeedback } from '../components/DemoFeedback';
 import { FluidWeekTimetable } from '../components/FluidWeekTimetable';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -20,6 +24,8 @@ import {
 const fa = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 
 export const PlannerDemo: React.FC = () => {
+  const location=useLocation(),navigate=useNavigate();
+  const handoff=vahedchiLandingPreview?readDemoPlanHandoff(location.state):null;
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
     try {
       return readDemoSelection(typeof window === 'undefined' ? undefined : window.localStorage);
@@ -56,7 +62,7 @@ export const PlannerDemo: React.FC = () => {
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <Link to="/" className="inline-flex items-center gap-2 font-extrabold text-teal-800 hover:underline dark:text-teal-300">
-            <GraduationCap className="h-6 w-6" aria-hidden="true" /> درس‌چین
+            {vahedchiLandingPreview?<BrandMark className="h-8 w-8"/>:<GraduationCap className="h-6 w-6" aria-hidden="true" />} {brandIdentity.name}
           </Link>
           <div className="flex flex-wrap items-center gap-2"><ThemeToggle /><DemoFeedback area="planner" /></div>
           <Link to="/" className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-slate-300 dark:hover:bg-slate-800">
@@ -66,8 +72,14 @@ export const PlannerDemo: React.FC = () => {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-6 sm:py-12">
+        {handoff!==null&&<section aria-label="تأیید انتقال برنامه نمونه" className="rounded-3xl border-2 border-teal-500 bg-white p-5 dark:bg-slate-900">
+          <h2 className="text-xl font-black">برنامه پیشنهادی از لندینگ</h2>
+          <p className="mt-2 text-sm leading-7">{fa(handoff.length)} درس · {fa(getDemoTotalUnits(handoff))} واحد · {fa(getDemoTimeConflicts(handoff).length)} تداخل ساعت. برنامه فعلی تا زمانی که تأیید نکنی تغییر نمی‌کند.</p>
+          <p className="mt-2 text-sm leading-7">{getSelectedCourses(handoff).map(c=>c.name).join('، ')||'برنامه خالی'}</p>
+          <div className="mt-4 flex flex-wrap gap-2"><button type="button" className="min-h-11 rounded-xl bg-teal-800 px-4 font-bold text-white" onClick={()=>{setSelectedIds(handoff);navigate('/demo',{replace:true,state:null});}}>تأیید و جایگزینی برنامه</button><button type="button" className="min-h-11 rounded-xl border border-slate-400 px-4 font-bold" onClick={()=>navigate('/demo',{replace:true,state:null})}>حفظ برنامه فعلی</button></div>
+        </section>}
         <div className="rounded-2xl border border-teal-200 bg-white p-4 shadow-sm dark:border-teal-950 dark:bg-slate-900">
-          <h2 className="font-black text-slate-950 dark:text-white">می‌خواهی پنل‌های اصلی درس‌چین را تست کنی؟</h2>
+          <h2 className="font-black text-slate-950 dark:text-white">می‌خواهی پنل‌های اصلی {brandIdentity.name} را تست کنی؟</h2>
           <p className="mt-1 text-sm leading-7 text-slate-600 dark:text-slate-300">نسخهٔ ساختگیِ همان رابط کاربری دانشجو و مدیر برای بررسی تب‌ها، فرم‌ها و ذخیرهٔ محلی آماده است. به سرور وصل نمی‌شود.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link to="/demo/student" className="inline-flex min-h-11 items-center rounded-xl bg-teal-800 px-5 text-sm font-black text-white focus-visible:ring-2 focus-visible:ring-teal-600">آزمایش میز کار دانشجو</Link>
@@ -78,7 +90,7 @@ export const PlannerDemo: React.FC = () => {
           <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800 dark:border-teal-950 dark:bg-teal-950 dark:text-teal-300">
             <BookOpen aria-hidden="true" className="h-4 w-4" /> محیط تعاملیِ آزمایشی
           </span>
-          <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">برنامه‌ریز هفتگی درس‌چین را امتحان کن</h1>
+          <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">برنامه‌ریز هفتگی {brandIdentity.name} را امتحان کن</h1>
           <p className="mt-4 max-w-2xl text-base leading-8 text-slate-600 dark:text-slate-300">
             درس‌های نمونه را انتخاب یا حذف کن و هم‌پوشانی ساعت کلاس‌ها را ببین. برنامه فقط در همین مرورگر ذخیره می‌شود؛
             به حساب کاربری یا سرور وصل نیست و هیچ قانون آموزشی یا مجوز انتخاب واحد را تأیید نمی‌کند.
@@ -199,7 +211,7 @@ export const PlannerDemo: React.FC = () => {
         </div>
       </main>
       <aside role="note" className="border-t border-slate-200 px-4 py-5 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        محیط دمو · اطلاعات نمونه · ذخیرهٔ محلی روی همین دستگاه، نه پایگاه دادهٔ درس‌چین
+        محیط دمو · اطلاعات نمونه · ذخیرهٔ محلی روی همین دستگاه، نه پایگاه دادهٔ {brandIdentity.name}
       </aside>
     </div>
   );
