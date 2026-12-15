@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {rehearseStudentPlanImport,readUnchangedStudentBaseline} from './sqlite-student-plan-migration.ts';
+import {rehearseStudentPlanImport,readUnchangedStudentBaseline,reconcileStudentPlanSuccessor} from './sqlite-student-plan-migration.ts';
 import {SqliteStudentPlanRepository} from './sqlite-student-plan-repository.ts';
 const actor={userId:'fictional-a',termId:'term-a',sessionVersion:0};
 const receipt={userId:actor.userId,termId:actor.termId,operationId:'a'.repeat(32),requestHash:'b'.repeat(64),planVersion:'c'.repeat(64)};
@@ -73,5 +73,74 @@ test('index tampering fails reconciliation even when archived payload bytes are 
  db.exec("UPDATE successor_legacy_receipt SET operation_id='different'");
  assert.throws(()=>readUnchangedStudentBaseline(db,first.digest));
  assert.throws(()=>rehearseStudentPlanImport(db,fixture()));
+ }finally{db.close();}
+}));
+
+
+test('post-import reconciliation verifies mixed historical and new scopes without disclosing records',()=>isolated(file=>{
+ const src=fixture();let db=connect(file);
+ try{
+  rehearseStudentPlanImport(db,src);
+  assert.deepEqual(reconcileStudentPlanSuccessor(db,src),{plans:2,legacyReceipts:1,newReceipts:0,newPlans:0,changedImportedPlans:0,baselineUnchanged:true});
+  const repo=new SqliteStudentPlanRepository(db,()=>true);
+  assert.equal(repo.commit(actor,{operationId:'new-a',expectedRevision:1,plan:{...src.studentPlans[0],selectedOfferingIds:['g1']}}).status,'committed');
+  assert.equal(repo.commit(actor,{operationId:'new-b',expectedRevision:2,plan:{...src.studentPlans[0],selectedOfferingIds:[]}}).status,'committed');
+  db.exec("INSERT INTO successor_actor VALUES('fictional-b','term-a',0,1)");
+  const second={...actor,userId:'fictional-b'};
+  assert.equal(repo.commit(second,{operationId:'new-a',expectedRevision:0,plan:{id:'new-plan',userId:second.userId,termId:second.termId,selectedOfferingIds:[],updatedAt:'2026-01-03T00:00:00Z'}}).status,'committed');
+ }finally{db.close();}
+ db=connect(file);
+ try{
+  assert.deepEqual(reconcileStudentPlanSuccessor(db,src),{plans:3,legacyReceipts:1,newReceipts:3,newPlans:1,changedImportedPlans:1,baselineUnchanged:false});
+  assert.deepEqual(counts(db),[3,1,2,1,3,3]);
+  assert.throws(()=>readUnchangedStudentBaseline(db,'a'.repeat(64)));
+  const different=fixture();different.studentPlans[0].unknownHistoricalField.value=0;
+  assert.throws(()=>reconcileStudentPlanSuccessor(db,different));
+ }finally{db.close();}
+}));
+
+test('reconciliation rejects valid-looking changed latest payload and preserves the database',()=>isolated(file=>{
+ const db=connect(file);try{
+  const src=fixture();rehearseStudentPlanImport(db,src);
+  const repo=new SqliteStudentPlanRepository(db,()=>true);
+  assert.equal(repo.commit(actor,{operationId:'new',expectedRevision:1,plan:{...src.studentPlans[0],selectedOfferingIds:['g1']}}).status,'committed');
+  db.exec("UPDATE successor_plan SET payload=json_set(payload,'$.selectedOfferingIds',json('[]')) WHERE term_id='term-a'");
+  const before=db.prepare('SELECT payload FROM successor_plan ORDER BY term_id').all();
+  assert.throws(()=>reconcileStudentPlanSuccessor(db,src));
+  assert.deepEqual(db.prepare('SELECT payload FROM successor_plan ORDER BY term_id').all(),before);
+  assert.deepEqual(counts(db),[2,1,2,1,1,1]);
+ }finally{db.close();}
+}));
+
+test('reconciliation rejects audit mismatch, missing receipt chain and altered historical archive',()=>isolated(file=>{
+ const db=connect(file);try{
+  const src=fixture();rehearseStudentPlanImport(db,src);
+  const repo=new SqliteStudentPlanRepository(db,()=>true);
+  assert.equal(repo.commit(actor,{operationId:'new-1',expectedRevision:1,plan:{...src.studentPlans[0],selectedOfferingIds:['g1']}}).status,'committed');
+  assert.equal(repo.commit(actor,{operationId:'new-2',expectedRevision:2,plan:{...src.studentPlans[0],selectedOfferingIds:[]}}).status,'committed');
+  const corruptions=[
+   "UPDATE successor_audit SET revision=7 WHERE operation_id='new-1'",
+   "DELETE FROM successor_audit WHERE operation_id='new-1';DELETE FROM successor_receipt WHERE operation_id='new-1'",
+   "UPDATE successor_legacy_receipt SET payload=json_set(payload,'$.requestHash','"+"d".repeat(64)+"')",
+   "UPDATE successor_import_order SET ordinal=8 WHERE ordinal=0",
+   "UPDATE successor_import_manifest SET plan_count=3 WHERE id=1",
+   "UPDATE successor_plan SET payload=json_set(payload,'$.unknownHistoricalField',0) WHERE term_id='term-b'"
+  ];
+  // Test actual committed corruptions using a separate in-memory exact copy
+  // of the schema and data for every variant (no live file or writer involved).
+  for(const sql of corruptions){
+   const copy=new DatabaseSync(':memory:');
+   try{
+    copy.exec('PRAGMA foreign_keys=ON;');
+    copy.exec(readFileSync(new URL('./sqlite-student-plan-schema.sql',import.meta.url),'utf8'));
+    copy.exec("INSERT INTO successor_actor VALUES('fictional-a','term-a',0,1)");
+    rehearseStudentPlanImport(copy,src);
+    const r=new SqliteStudentPlanRepository(copy,()=>true);
+    assert.equal(r.commit(actor,{operationId:'new-1',expectedRevision:1,plan:{...src.studentPlans[0],selectedOfferingIds:['g1']}}).status,'committed');
+    assert.equal(r.commit(actor,{operationId:'new-2',expectedRevision:2,plan:{...src.studentPlans[0],selectedOfferingIds:[]}}).status,'committed');
+    copy.exec(sql);assert.throws(()=>reconcileStudentPlanSuccessor(copy,src),undefined,sql);
+   }finally{copy.close();}
+  }
+  assert.equal(reconcileStudentPlanSuccessor(db,src).newReceipts,2);
  }finally{db.close();}
 }));
