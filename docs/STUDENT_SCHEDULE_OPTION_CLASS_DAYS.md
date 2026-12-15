@@ -21,7 +21,9 @@ classes and the overlap policy are unchanged.
 Off-grid cards keep full course names and group details readable, even for long
 labels on narrow screens. The printed exception list uses one column and keeps
 each card together where page space permits. Confirmed clock ranges remain exact;
-an unconfirmed day or time stays explicitly marked rather than being guessed.
+an unconfirmed day or time stays explicitly marked rather than being guessed. The printed
+planner always uses dark ink regardless of the selected screen theme; warnings
+remain explicit in text instead of relying on color.
 
 ## Exam end times in a proposed plan
 
