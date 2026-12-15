@@ -18,6 +18,11 @@ agenda keep short entries' names and full published times available without
 requiring removal permissions. This affects drawing and reading only; saved
 classes and the overlap policy are unchanged.
 
+Off-grid cards keep full course names and group details readable, even for long
+labels on narrow screens. The printed exception list uses one column and keeps
+each card together where page space permits. Confirmed clock ranges remain exact;
+an unconfirmed day or time stays explicitly marked rather than being guessed.
+
 ## Exam end times in a proposed plan
 
 Before confirming a suggestion, separately list classes with a usable
