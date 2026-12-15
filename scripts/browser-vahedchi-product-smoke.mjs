@@ -522,6 +522,18 @@ try{
   const discovery=registration.getByRole('group',{name:'فیلتر درس‌های پیشنهادی',exact:true});
   await discovery.waitFor();
   const beforeDiscovery=await readDemoPlan();
+  const orderControl=registration.getByLabel('ترتیب نمایش درس‌ها',{exact:true});
+  await orderControl.selectOption('name');
+  const courseOrder=await registration.locator('[data-discovery-course] .vh-wishlist-course-name').allTextContents();
+  assert.deepEqual(courseOrder,[...courseOrder].sort((a,b)=>a.localeCompare(b,'fa')));
+  await orderControl.selectOption('semester');
+  assert.equal(await orderControl.inputValue(),'semester');
+  const reviewNav=registration.getByRole('navigation',{name:'مرور فهرست درس‌ها و سبد'});
+  await reviewNav.getByRole('button',{name:/^مرور سبد/}).click();
+  assert.equal(await registration.getByRole('heading',{name:'درس‌های انتخاب‌شده',exact:true}).evaluate(el=>document.activeElement===el),true);
+  await reviewNav.getByRole('button',{name:'مرور درس‌های چارت',exact:true}).click();
+  assert.equal(await registration.getByRole('heading',{name:'درس‌های قابل افزودن به سبد',exact:true}).evaluate(el=>document.activeElement===el),true);
+  assert.deepEqual(await readDemoPlan(),beforeDiscovery,'Sort and section review must not mutate saved choices');
   await discovery.getByRole('button',{name:/^بدون گروه در گزارش/}).click();
   assert.equal(await registration.locator('[data-discovery-course]:not([data-discovery-availability="not-offered"])').count(),0);
   const courseSearch=registration.getByRole('searchbox',{name:'جست‌وجوی درس برای سبد',exact:true});
@@ -529,6 +541,7 @@ try{
   await registration.getByText('درسی با جست‌وجو و فیلتر فعلی پیدا نشد. فیلترها را پاک کن.',{exact:true}).waitFor();
   await registration.getByRole('button',{name:'پاک‌کردن فیلتر درس‌ها',exact:true}).click();
   assert.equal(await courseSearch.inputValue(),'');
+  assert.equal(await orderControl.inputValue(),'priority');
   assert.equal(await discovery.getByRole('button',{name:/^همه/}).getAttribute('aria-pressed'),'true');
   assert.deepEqual(await readDemoPlan(),beforeDiscovery,'Discovery filters must never alter saved choices');
   await fit('student course discovery');
@@ -541,7 +554,7 @@ try{
   assert.deepEqual(await readDemoPlan(),beforeBatch,'Batch selection is local until explicitly saved');
   await wishlistBatch.getByRole('button',{name:'انصراف از انتخاب چندتایی'}).click();
   assert.deepEqual(await readDemoPlan(),beforeBatch,'Cancelling batch must not change saved plan');
-  record('course discovery: status filter, empty search, reset, unchanged plan, local batch cancellation and RTL fit');
+  record('course discovery: three sorting modes, section focus, status filter, empty search, reset, unchanged plan, local batch cancellation and RTL fit');
   if(!(await readDemoPlan()).wishlistCourseIds?.includes('math2')){
     await registration.getByRole('button',{name:'انتخاب چند درس',exact:true}).click();
     await registration.getByRole('checkbox',{name:'انتخاب چندتایی ریاضی عمومی ۲',exact:true}).check();

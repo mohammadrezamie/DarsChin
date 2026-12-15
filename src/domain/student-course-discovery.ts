@@ -6,12 +6,16 @@ export interface DiscoveryCourse {
  id:string;name:string;code:string;units:number;suggestedSemester?:number|null;
 }
 export type CourseDiscoveryFilter='all'|'recommended'|'selectable'|'unconfirmed'|'not-offered';
+export type CourseDiscoverySort='priority'|'semester'|'name';
+export function effectiveCourseDiscoverySort(sort:CourseDiscoverySort,analysisRefreshing:boolean):CourseDiscoverySort{
+ return analysisRefreshing&&sort==='priority'?'semester':sort;
+}
 export function courseAvailability(groups:readonly CourseEligibilityResult[]){
  if(!groups.length)return 'not-offered' as const;
  return groups.some(canPrioritizeOffering)?'selectable' as const:'unconfirmed' as const;
 }
 /** Read-only view of the current chart and analysis, not enrollment advice. */
-export function discoverCourses<T extends DiscoveryCourse>(catalog:readonly T[],selectedIds:readonly string[],evaluations:readonly CourseEligibilityResult[],recommendations:readonly CourseRecommendation[],query:string){
+export function discoverCourses<T extends DiscoveryCourse>(catalog:readonly T[],selectedIds:readonly string[],evaluations:readonly CourseEligibilityResult[],recommendations:readonly CourseRecommendation[],query:string,sort:CourseDiscoverySort='priority'){
  const selected=new Set(selectedIds),groups=new Map<string,CourseEligibilityResult[]>();
  const frequency=new Map<string,number>();
  for(const row of evaluations)frequency.set(row.offeringId,(frequency.get(row.offeringId)??0)+1);
@@ -29,7 +33,12 @@ export function discoverCourses<T extends DiscoveryCourse>(catalog:readonly T[],
    // A conflicting duplicate group cannot establish confirmed eligibility.
    const uniqueRows=rows.filter(row=>frequency.get(row.offeringId)===1);
    return {course,groups:rows,recommendation:recs.get(course.id),availability:rows.length?uniqueRows.some(canPrioritizeOffering)?'selectable' as const:'unconfirmed' as const:'not-offered' as const};
-  }).sort((a,b)=>score(b.recommendation)-score(a.recommendation)||semester(a.course.suggestedSemester)-semester(b.course.suggestedSemester)||a.course.name.localeCompare(b.course.name,'fa')||a.course.id.localeCompare(b.course.id));
+  }).sort((a,b)=>{
+   const byName=()=>a.course.name.localeCompare(b.course.name,'fa')||a.course.id.localeCompare(b.course.id);
+   if(sort==='name')return byName();
+   const bySemester=semester(a.course.suggestedSemester)-semester(b.course.suggestedSemester);
+   return (sort==='priority'?score(b.recommendation)-score(a.recommendation):0)||bySemester||byName();
+  });
 }
 export type DiscoveredCourse=ReturnType<typeof discoverCourses>[number];
 export function matchesDiscoveryFilter(row:DiscoveredCourse,filter:CourseDiscoveryFilter){

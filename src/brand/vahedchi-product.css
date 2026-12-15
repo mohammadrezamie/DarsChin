@@ -985,3 +985,17 @@ html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-lis
 @media(max-width:767px){
  .vh-rebuild .vh-header .vh-nav{display:none}
 }
+
+/* Course discovery: a single selection workspace, legible full names and
+ * accessible list review. Keep the saved list separate from search/filter state. */
+.vh-wishlist-workspace .vh-wishlist-jump{display:flex;flex-wrap:wrap;gap:.5rem}
+.vh-wishlist-jump button{min-height:44px;padding:.45rem .8rem;flex:1 1 11rem;font-weight:750}
+.vh-wishlist-workspace .vh-wishlist-heading{scroll-margin-block-start:5rem;overflow-wrap:anywhere}
+.vh-wishlist-heading:focus-visible,.vh-wishlist-list:focus-visible{outline:2px solid var(--vh-focus);outline-offset:3px}
+.vh-wishlist-sort{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35rem .7rem;margin-block-end:.65rem;color:var(--vh-muted);font-size:.82rem}
+.vh-wishlist-sort select{min-height:44px;min-width:0;max-width:100%;padding:.4rem .65rem;background:var(--vh-paper);color:var(--vh-ink);border:1px solid var(--vh-border);border-radius:8px;font-weight:700}
+.vh-wishlist-sort select:focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
+.vh-wishlist-course-name{white-space:normal;overflow-wrap:anywhere;line-height:1.75;color:var(--vh-ink)}
+.vh-wishlist-workspace .vh-wishlist-columns>div{background:var(--vh-paper);border-color:var(--vh-border)}
+.vh-wishlist-workspace .vh-wishlist-list{padding:3px;scroll-padding-block:3px;overscroll-behavior:contain}
+@media(min-width:1024px){.vh-wishlist-workspace .vh-wishlist-columns{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}

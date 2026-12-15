@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {discoverCourses,courseAvailability,matchesDiscoveryFilter,candidateCreditSummary} from '../src/domain/student-course-discovery';
+import {discoverCourses,courseAvailability,matchesDiscoveryFilter,candidateCreditSummary,effectiveCourseDiscoverySort} from '../src/domain/student-course-discovery';
 import type {CourseEligibilityResult,CourseRecommendation} from '../src/types';
 const catalog=[{id:'a',name:'مدارهای الکتریکی ۱',code:'DEMO-102',units:3},{id:'b',name:'فیزیک',code:'DEMO-103',units:2},{id:'c',name:'ریاضی',code:'DEMO-104',units:4}];
 const row=(courseId:string,status:CourseEligibilityResult['overallStatus']='AVAILABLE')=>({courseId,offeringId:'off-'+courseId,canSelect:status==='AVAILABLE',isEligible:status==='AVAILABLE',overallStatus:status} as CourseEligibilityResult);
@@ -69,4 +69,23 @@ it('summarizes saved courses without counting duplicated groups as selectable',a
  const {summarizeSavedWishlist}=await import('../src/domain/student-course-discovery');
  const result=summarizeSavedWishlist(catalog,['a','b','c','missing'],[row('a'),row('a'),row('b')],[]);
  expect(result).toMatchObject({selectable:1,unconfirmed:1,notOffered:1,missing:['missing']});
+});
+
+describe('course discovery presentation order is independent of the saved plan',()=>{
+ it('switches among recommendation, chart semester and name without mutating source arrays',()=>{
+  const courses=[{...catalog[0],suggestedSemester:4},{...catalog[1],suggestedSemester:1},{...catalog[2],suggestedSemester:null}];
+  const evaluations=[row('a'),row('b','BLOCKED_PREREQUISITE')],recommendations=[rec('a',90),rec('c',100)];
+  const snapshot=JSON.stringify([courses,evaluations,recommendations]);
+  expect(discoverCourses(courses,[],evaluations,recommendations,'','priority').map(r=>r.course.id)).toEqual(['c','a','b']);
+  expect(discoverCourses(courses,[],evaluations,recommendations,'','semester').map(r=>r.course.id)).toEqual(['b','a','c']);
+  expect(discoverCourses(courses,[],evaluations,recommendations,'','name').map(r=>r.course.name)).toEqual(courses.map(c=>c.name).sort((a,b)=>a.localeCompare(b,'fa')));
+  expect(discoverCourses(courses,['a'],evaluations,recommendations,'demo-۱۰۳','semester').map(r=>r.course.id)).toEqual(['b']);
+  expect(JSON.stringify([courses,evaluations,recommendations])).toBe(snapshot);
+ });
+ it('cannot sort by stale recommendations during analysis refresh',()=>{
+  expect(effectiveCourseDiscoverySort('priority',true)).toBe('semester');
+  expect(effectiveCourseDiscoverySort('priority',false)).toBe('priority');
+  expect(effectiveCourseDiscoverySort('name',true)).toBe('name');
+  expect(effectiveCourseDiscoverySort('semester',true)).toBe('semester');
+ });
 });

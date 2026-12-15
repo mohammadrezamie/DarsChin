@@ -174,3 +174,15 @@ it('does not expose a refresh action before a chart catalog is available',()=>{
  const flow=source('src/components/CourseRegistrationFlow.tsx');
  for(const component of [dashboard,flow])expect(component).toContain('key={studentCatalogContextKey(profile,curriculumId)}');
 });
+
+it('keeps stale analysis out of discovery ranking, credit limit and recommendation copy',()=>{
+ const s=source('src/components/StudentWishlistBuilder.tsx');
+ expect(s).toContain('analysisRefreshing?emptyEvaluations:evaluations');
+ expect(s).toContain('analysisRefreshing?emptyRecommendations:recommendations');
+ expect(s).toContain('analysisRefreshing?null:academicMaxUnits');
+ expect(s).toContain('effectiveCourseDiscoverySort(sort,analysisRefreshing)');
+ expect(s).toContain('!analysisRefreshing&&rec?.reasons?.length');
+ expect(s).toContain('onClick={()=>jumpTo(savedHeading.current)}');
+ expect(s).toContain('aria-label="سبد ذخیره‌شده"');
+ expect(s).toContain('vh-wishlist-course-name');
+});

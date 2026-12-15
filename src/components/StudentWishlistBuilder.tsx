@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
-import { candidateCreditSummary, discoverCourses, matchesDiscoveryFilter, previewWishlistAddition, summarizeSavedWishlist, type CourseDiscoveryFilter } from '../domain/student-course-discovery';
+import { candidateCreditSummary, discoverCourses, effectiveCourseDiscoverySort, matchesDiscoveryFilter, previewWishlistAddition, summarizeSavedWishlist, type CourseDiscoveryFilter, type CourseDiscoverySort } from '../domain/student-course-discovery';
 import type { CourseEligibilityResult, CourseRecommendation } from '../types';
 const discoveryFilters:readonly {id:CourseDiscoveryFilter;label:string}[]=[
  {id:'all',label:'همه'}, {id:'recommended',label:'پیشنهادها'}, {id:'selectable',label:'گروه مجاز'},
@@ -17,6 +17,8 @@ interface BasketCourse {
 }
 
 const emptyCatalog: readonly BasketCourse[] = [];
+const emptyEvaluations: CourseEligibilityResult[]=[];
+const emptyRecommendations: CourseRecommendation[]=[];
 const invalidCatalogMessage = 'فهرست درس‌های چارت ناقص یا ناسازگار است.';
 
 function isWishlistCatalog(data: unknown): data is BasketCourse[] {
@@ -57,6 +59,9 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const [saveError, setSaveError] = useState('');
   const [search, setSearch] = useState('');
   const [filter,setFilter]=useState<CourseDiscoveryFilter>('all');
+  const [sort,setSort]=useState<CourseDiscoverySort>('priority');
+  const discoveryHeading=useRef<HTMLHeadingElement>(null),savedHeading=useRef<HTMLHeadingElement>(null);
+  const jumpTo=(target:HTMLHeadingElement|null)=>{target?.focus({preventScroll:true});target?.scrollIntoView({block:'start',behavior:'instant'});};
   const [saving, setSaving] = useState(false);
   const [batch,setBatch]=useState<{base:string[];ids:string[];catalog:readonly BasketCourse[]}|null>(null);
   const headingId=useId();
@@ -98,16 +103,22 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const selected = wishlistCourseIds.map(id => byId.get(id)).filter((c): c is BasketCourse => !!c);
   const outdatedIds = currentCatalog?.courses ? wishlistCourseIds.filter(id => !byId.has(id)) : [];
   const editsDisabled = locked || saving || !currentCatalog?.courses || outdatedIds.length > 0;
-  const credits=candidateCreditSummary(currentCatalog?.courses??null,wishlistCourseIds,academicMaxUnits);
-  const discovered=useMemo(()=>discoverCourses(catalog,wishlistCourseIds,evaluations,recommendations,search),[catalog,wishlistCourseIds,evaluations,recommendations,search]);
+  // A refresh invalidates recommendation and eligibility presentation, not
+  // the saved basket. Do not rank with or reveal stale analysis in this state.
+  const currentEvaluations=analysisRefreshing?emptyEvaluations:evaluations;
+  const currentRecommendations=analysisRefreshing?emptyRecommendations:recommendations;
+  const currentLimit=analysisRefreshing?null:academicMaxUnits;
+  const activeSort=effectiveCourseDiscoverySort(sort,analysisRefreshing);
+  const credits=candidateCreditSummary(currentCatalog?.courses??null,wishlistCourseIds,currentLimit);
+  const discovered=useMemo(()=>discoverCourses(catalog,wishlistCourseIds,currentEvaluations,currentRecommendations,search,activeSort),[catalog,wishlistCourseIds,currentEvaluations,currentRecommendations,search,activeSort]);
   const activeFilter=courseFirst&&!analysisRefreshing?filter:'all';
   const available=discovered.filter(row=>matchesDiscoveryFilter(row,activeFilter));
   const counts=Object.fromEntries(discoveryFilters.map(item=>[item.id,discovered.filter(row=>matchesDiscoveryFilter(row,item.id)).length]));
   const fa=(n:number)=>n.toLocaleString('fa-IR');
-  const savedSummary=useMemo(()=>summarizeSavedWishlist(catalog,wishlistCourseIds,evaluations,recommendations),[catalog,wishlistCourseIds,evaluations,recommendations]);
+  const savedSummary=useMemo(()=>summarizeSavedWishlist(catalog,wishlistCourseIds,currentEvaluations,currentRecommendations),[catalog,wishlistCourseIds,currentEvaluations,currentRecommendations]);
   const savedById=new Map(savedSummary.rows.map(row=>[row.course.id,row]));
   const batchCurrent=Boolean(batch&&batch.catalog===catalog&&JSON.stringify(batch.base)===JSON.stringify(wishlistCourseIds));
-  const batchPreview=batchCurrent&&batch?previewWishlistAddition(catalog,wishlistCourseIds,batch.ids,academicMaxUnits):null;
+  const batchPreview=batchCurrent&&batch?previewWishlistAddition(catalog,wishlistCourseIds,batch.ids,currentLimit):null;
   const batchBlocked=editsDisabled||analysisRefreshing;
   const toggleBatch=(id:string)=>setBatch(old=>old&&old.catalog===catalog?{...old,ids:old.ids.includes(id)?old.ids.filter(x=>x!==id):[...old.ids,id]}:old);
 
@@ -196,10 +207,14 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
           </>}
         </>}
       </section>}
-      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      {courseFirst&&currentCatalog?.courses&&<nav className="vh-wishlist-jump" aria-label="مرور فهرست درس‌ها و سبد">
+        <button type="button" className="dc-secondary-action" onClick={()=>jumpTo(discoveryHeading.current)}>مرور درس‌های چارت</button>
+        <button type="button" className="dc-secondary-action" onClick={()=>jumpTo(savedHeading.current)}>مرور سبد · {fa(wishlistCourseIds.length)} درس</button>
+      </nav>}
+      <div className={"grid min-w-0 gap-4 lg:grid-cols-2"+(courseFirst?" vh-wishlist-columns":"")}>
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-sm font-bold">درس‌های قابل افزودن به سبد</h4>
+            <h4 ref={discoveryHeading} tabIndex={-1} className="text-sm font-bold vh-wishlist-heading">درس‌های قابل افزودن به سبد</h4>
             {currentCatalog?.courses&&<button type="button" disabled={saving||locked} onClick={retryCatalog}
               className="min-h-11 rounded-lg border border-slate-200 px-3 text-xs font-bold hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-45 dark:border-slate-700 dark:hover:bg-slate-800">به‌روزرسانی فهرست چارت</button>}
           </div>
@@ -209,6 +224,12 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
               placeholder="جست‌وجوی نام یا کد درس" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
           </label>
           {courseFirst&&currentCatalog?.courses&&<>
+            <label className="vh-wishlist-sort">
+              <span>ترتیب نمایش درس‌ها</span>
+              <select name="wishlist-sort" value={activeSort} disabled={analysisRefreshing} onChange={event=>setSort(event.currentTarget.value as CourseDiscoverySort)}>
+                <option value="priority">اولویت پیشنهادها</option><option value="semester">ترم پیشنهادی چارت</option><option value="name">نام درس</option>
+              </select>
+            </label>
             <div role="group" aria-label="فیلتر درس‌های پیشنهادی" className="mb-2 flex flex-wrap gap-1.5">
               {discoveryFilters.map(item=><button type="button" key={item.id} aria-pressed={activeFilter===item.id}
                 disabled={analysisRefreshing&&item.id!=='all'} onClick={()=>setFilter(item.id)}
@@ -218,22 +239,22 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
             </div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <p role="status" data-discovery-count>{analysisRefreshing?'در حال بررسی مجدد گروه‌ها…':fa(available.length)+' درس در نتیجهٔ فعلی'}</p>
-              {(search||filter!=='all')&&<button type="button" onClick={()=>{setSearch('');setFilter('all');}} className="min-h-11 rounded-lg px-2 font-bold underline focus-visible:ring-2 focus-visible:ring-emerald-600">پاک‌کردن فیلتر درس‌ها</button>}
+              {(search||filter!=='all'||sort!=='priority')&&<button type="button" onClick={()=>{setSearch('');setFilter('all');setSort('priority');}} className="min-h-11 rounded-lg px-2 font-bold underline focus-visible:ring-2 focus-visible:ring-emerald-600">پاک‌کردن فیلتر درس‌ها</button>}
             </div>
           </>}
-          <div className="max-h-[28rem] space-y-2 overflow-y-auto">
+          <div className="vh-wishlist-list max-h-[28rem] space-y-2 overflow-y-auto" role="region" aria-label="نتایج جست‌وجوی درس" tabIndex={0}>
             {available.map(({course:c,recommendation:rec,groups,availability}) => {
               const selectable=availability==='selectable';
               const reason=groups.find(g=>g.primaryReason)?.primaryReason;
               return <div key={c.id} data-discovery-course={c.id} data-discovery-availability={analysisRefreshing?'checking':availability} className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-100 p-2.5 dark:border-slate-800">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-bold" title={c.name}>{c.name}</div>
+                  <div className={courseFirst?"vh-wishlist-course-name text-sm font-bold":"truncate text-sm font-bold"} title={c.name}>{c.name}</div>
                   <div className="text-[11px] leading-6 text-slate-500 dark:text-slate-400">
                     {c.units.toLocaleString('fa-IR')} واحد · <bdi dir="ltr" translate="no">{c.code}</bdi>
-                    {rec ? ' · اهمیت پیشنهادی: ' + ({ HIGH: 'زیاد', MEDIUM: 'متوسط', LOW: 'کم' }[rec.priority] || 'نامشخص') : ''}
+                    {!analysisRefreshing&&rec ? ' · اهمیت پیشنهادی: ' + ({ HIGH: 'زیاد', MEDIUM: 'متوسط', LOW: 'کم' }[rec.priority] || 'نامشخص') : ''}
                     {!analysisRefreshing&&availability==='not-offered' ? ' · گروهی در گزارش فعلی یافت نشد' : ''}
                   </div>
-                  {courseFirst&&<div className="text-[11px] leading-5"><p className={selectable?'text-emerald-700 dark:text-emerald-300':'text-amber-800 dark:text-amber-200'}>{analysisRefreshing?'وضعیت گروه در حال بررسی است':selectable?'گروه قابل انتخاب در گزارش فعلی دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده'+(reason?'؛ '+reason:''):'وضعیت اخذ نامشخص؛ گروهی در گزارش فعلی یافت نشد'}</p>{rec?.reasons?.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}</div>}
+                  {courseFirst&&<div className="text-[11px] leading-5"><p className={selectable?'text-emerald-700 dark:text-emerald-300':'text-amber-800 dark:text-amber-200'}>{analysisRefreshing?'وضعیت گروه در حال بررسی است':selectable?'گروه قابل انتخاب در گزارش فعلی دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده'+(reason?'؛ '+reason:''):'وضعیت اخذ نامشخص؛ گروهی در گزارش فعلی یافت نشد'}</p>{!analysisRefreshing&&rec?.reasons?.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}</div>}
                 </div>
                 {batch?<label className="flex min-h-11 min-w-11 items-center justify-center"><input type="checkbox" aria-label={'انتخاب چندتایی '+c.name} checked={batch.ids.includes(c.id)} disabled={batchBlocked||!batchPreview} onChange={()=>toggleBatch(c.id)}/></label>:<button type="button" disabled={editsDisabled} onClick={() => void mutate([...wishlistCourseIds, c.id])}
                   aria-label={'افزودن ' + c.name + ' به سبد'}
@@ -244,14 +265,14 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
           </div>
         </div>
         <div className="min-w-0 rounded-2xl border border-emerald-200 bg-white p-3 dark:border-emerald-950 dark:bg-slate-900">
-          <h4 className="mb-3 text-sm font-bold">{courseFirst ? 'درس‌های انتخاب‌شده' : 'ترتیب علاقه‌مندی‌ها'}</h4>
+          <h4 ref={savedHeading} tabIndex={-1} className="mb-3 text-sm font-bold vh-wishlist-heading">{courseFirst ? 'درس‌های انتخاب‌شده' : 'ترتیب علاقه‌مندی‌ها'}</h4>
           {courseFirst && <p className="mb-3 text-[11px] leading-6 text-slate-600 dark:text-slate-300">ترتیب نهایی را در صف مرحلهٔ بعد می‌چینی؛ اینجا فقط درس‌ها را اضافه یا حذف کن.</p>}
-          <div className="max-h-[28rem] space-y-2 overflow-y-auto">
+          <div className="vh-wishlist-list max-h-[28rem] space-y-2 overflow-y-auto" role="region" aria-label="سبد ذخیره‌شده" tabIndex={0}>
             {selected.map((c, index) => (
               <div key={c.id} data-saved-wishlist-course={c.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-emerald-50/70 p-2.5 dark:bg-emerald-950/30">
                 <span className="w-5 shrink-0 text-xs font-bold text-emerald-800 dark:text-emerald-300">{(index + 1).toLocaleString('fa-IR')}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-bold" title={c.name}>{c.name}</div>
+                  <div className={courseFirst?"vh-wishlist-course-name text-sm font-bold":"truncate text-sm font-bold"} title={c.name}>{c.name}</div>
                   <div className="text-xs text-slate-600 dark:text-slate-400">{c.units.toLocaleString('fa-IR')} واحد</div>
                   {courseFirst&&<p className="text-xs leading-6" data-saved-availability={analysisRefreshing?'checking':savedById.get(c.id)?.availability}>{analysisRefreshing?'در حال بررسی':savedById.get(c.id)?.availability==='selectable'?'دارای گروه مجاز در گزارش':savedById.get(c.id)?.availability==='unconfirmed'?'نیازمند بررسی گروه':'بدون گروه در گزارش فعلی'}</p>}
                 </div>
