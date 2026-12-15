@@ -109,6 +109,36 @@ mod tests {
         }).await
     }
 
+
+    // Trusted synthetic actor boundary. Read and receipt lookup check current
+    // account, term and session generation inside the same read transaction.
+    async fn lookup(conn:&db::Connection,a:&Value,operation:Option<&str>)->laravel::Result<Value>{
+        if !id(&a["userId"])||!id(&a["termId"])||operation.is_some_and(|s|!id(&json!(s))){return Ok(status("invalid"));}
+        let Some(generation)=a["sessionVersion"].as_i64().filter(|n|(0..=MAX_REV).contains(n)) else {return Ok(status("invalid"));};
+        let user=a["userId"].as_str().expect("checked");
+        let term=a["termId"].as_str().expect("checked");
+        conn.transaction(async |tx|{
+            let auth=tx.query("SELECT 1 FROM successor_actor WHERE user_id=? AND term_id=? AND session_version=? AND active=1").bind(user).bind(term).bind(generation).scalar::<i64>().await?;
+            if auth.is_none(){return Ok(status("denied"));}
+            if let Some(op)=operation{
+                let legacy=tx.query("SELECT 1 FROM successor_legacy_receipt WHERE user_id=? AND term_id=? AND operation_id=?").bind(user).bind(term).bind(op).scalar::<i64>().await?;
+                if legacy.is_some(){return Ok(status("unavailable"));}
+                let row=tx.query("SELECT revision FROM successor_receipt WHERE user_id=? AND term_id=? AND operation_id=?").bind(user).bind(term).bind(op).select_one().await?;
+                return Ok(if let Some(row)=row{json!({"status":"found","value":{"operationId":op,"revision":row.try_get::<i64>("revision")?}})}else{status("missing")});
+            }
+            let row=tx.query("SELECT plan_id,revision,payload FROM successor_plan WHERE user_id=? AND term_id=?").bind(user).bind(term).select_one().await?;
+            let Some(row)=row else{return Ok(status("missing"));};
+            let plan:Value=serde_json::from_str(&row.try_get::<String>("payload")?)?;
+            let plan_id:String=row.try_get("plan_id")?;
+            let revision:i64=row.try_get("revision")?;
+            // Reads never normalize or discard unknown historical JSON fields.
+            if plan["id"]!=plan_id||plan["userId"]!=user||plan["termId"]!=term||!(1..=MAX_REV).contains(&revision){
+                return Ok(status("unavailable"));
+            }
+            Ok(json!({"status":"found","value":{"revision":revision,"plan":plan}}))
+        }).await
+    }
+
     async fn connection(app:&Application)->laravel::Result<db::Connection>{
         app.resolve::<db::DatabaseManager>().await.default_connection()
     }
@@ -212,6 +242,73 @@ mod tests {
         assert_eq!(conn.query("SELECT count(*) FROM successor_audit").scalar::<i64>().await?,Some(5));
         assert_eq!(conn.query("SELECT count(*) FROM successor_plan").scalar::<i64>().await?,Some(2));
         conn.close().await;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn imported_legacy_plan_backup_restore_and_scoped_receipts()->laravel::Result<()>{
+        let fixture:Value=serde_json::from_str(include_str!("../../../scripts/research/student-plan-recovery-v1.json"))?;
+        assert_eq!(fixture["version"],1);
+        let source=&fixture["source"];
+        let a=&fixture["actor"];
+        let old=&source["studentPlanReceipts"][0];
+        let op=old["operationId"].as_str().expect("fixture");
+        let dir=tempfile::Builder::new().prefix("vahedchi-student-handoff-").tempdir()?;
+        let first=app(dir.path(),true);
+        first.command("migrate").await.assert_successful();
+        let conn=connection(&first).await?;
+        seed(&conn).await?;
+        conn.close().await;
+        drop(first);
+        node_phase(dir.path(),"legacy-import");
+        let second=app(dir.path(),false);
+        let conn=connection(&second).await?;
+        assert_eq!(lookup(&conn,a,None).await?,json!({"status":"found","value":{"revision":1,"plan":source["studentPlans"][0]}}));
+        assert_eq!(lookup(&conn,a,Some(op)).await?,status("unavailable"));
+        let archived=json!({"userId":"fictional-a","termId":"term-b","sessionVersion":0});
+        assert_eq!(lookup(&conn,&archived,None).await?,status("denied"));
+        assert_eq!(lookup(&conn,&archived,Some(op)).await?,status("denied"));
+        let foreign=json!({"userId":"fictional-unknown","termId":"term-a","sessionVersion":0});
+        assert_eq!(lookup(&conn,&foreign,None).await?,status("denied"));
+        let legacy=json!({"operationId":op,"expectedRevision":1,"plan":fixture["command"]["plan"]});
+        assert_eq!(commit(&conn,a,&legacy).await?,status("operation-mismatch"));
+        assert_eq!(lookup(&conn,a,Some("after-legacy")).await?,status("missing"));
+        assert_eq!(commit(&conn,a,&fixture["command"]).await?,committed("after-legacy",2));
+        assert_eq!(lookup(&conn,a,Some("after-legacy")).await?,json!({"status":"found","value":{"operationId":"after-legacy","revision":2}}));
+        conn.close().await;
+        drop(second);
+        node_phase(dir.path(),"legacy-backup");
+        // The source is not overwritten; restore into a fresh isolated file.
+        let restored=tempfile::Builder::new().prefix("vahedchi-student-handoff-").tempdir()?;
+        std::fs::copy(dir.path().join("backup.sqlite"),restored.path().join("student-plan.sqlite"))?;
+        let third=app(restored.path(),false);
+        let conn=connection(&third).await?;
+        assert_eq!(lookup(&conn,a,None).await?,json!({"status":"found","value":{"revision":2,"plan":fixture["command"]["plan"]}}));
+        assert_eq!(lookup(&conn,a,Some(op)).await?,status("unavailable"));
+        assert_eq!(commit(&conn,a,&fixture["command"]).await?,committed("after-legacy",2));
+        assert_eq!(commit(&conn,a,&legacy).await?,status("operation-mismatch"));
+        let row=conn.query("SELECT payload FROM successor_legacy_receipt WHERE user_id='fictional-a' AND term_id='term-a'").select_one().await?.expect("receipt");
+        assert_eq!(serde_json::from_str::<Value>(&row.try_get::<String>("payload")?)?,*old);
+        assert_eq!(conn.query("SELECT count(*) FROM successor_plan").scalar::<i64>().await?,Some(3));
+        assert_eq!(conn.query("SELECT count(*) FROM successor_receipt").scalar::<i64>().await?,Some(1));
+        assert_eq!(conn.query("SELECT count(*) FROM successor_audit").scalar::<i64>().await?,Some(1));
+        assert_eq!(conn.query("SELECT count(*) FROM successor_import_manifest").scalar::<i64>().await?,Some(1));
+        // Revocation and term switch: old scope and receipt inaccessible,
+        // archived historical payload retained but only under current scope.
+        conn.query("UPDATE successor_actor SET active=0 WHERE user_id='fictional-a'").update().await?;
+        assert_eq!(lookup(&conn,a,None).await?,status("denied"));
+        assert_eq!(lookup(&conn,a,Some("after-legacy")).await?,status("denied"));
+        conn.query("UPDATE successor_actor SET active=1,term_id='term-b',session_version=1 WHERE user_id='fictional-a'").update().await?;
+        assert_eq!(lookup(&conn,a,None).await?,status("denied"));
+        assert_eq!(lookup(&conn,&archived,None).await?,status("denied"));
+        let renewed=json!({"userId":"fictional-a","termId":"term-b","sessionVersion":1});
+        assert_eq!(lookup(&conn,&renewed,None).await?,json!({"status":"found","value":{"revision":1,"plan":source["studentPlans"][1]}}));
+        let other=json!({"userId":"fictional-b","termId":"term-a","sessionVersion":0});
+        assert_eq!(lookup(&conn,&other,None).await?,json!({"status":"found","value":{"revision":1,"plan":source["studentPlans"][2]}}));
+        conn.close().await;
+        drop(third);
+        // Original still has the exact pre-restore state and remains readable.
+        node_phase(dir.path(),"legacy-verify");
         Ok(())
     }
 }

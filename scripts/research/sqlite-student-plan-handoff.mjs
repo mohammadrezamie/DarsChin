@@ -1,13 +1,14 @@
 // Test-owned sequential handoff only. Never accept production database paths.
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {lstatSync,readFileSync,realpathSync} from 'node:fs';
+import {existsSync,lstatSync,readFileSync,realpathSync} from 'node:fs';
 import {basename,dirname,join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {SqliteStudentPlanRepository} from './sqlite-student-plan-repository.ts';
+import {rehearseStudentPlanImport,readUnchangedStudentBaseline} from './sqlite-student-plan-migration.ts';
 assert.equal(process.argv.length,4);
 const dir=realpathSync(process.argv[2]),phase=process.argv[3];
-assert.ok(['prefix','finish'].includes(phase));
+assert.ok(['prefix','finish','legacy-import','legacy-backup','legacy-verify'].includes(phase));
 assert.equal(dirname(dir),realpathSync(tmpdir()));
 assert.match(basename(dir),/^vahedchi-student-handoff-[A-Za-z0-9]+$/);
 assert.equal(resolve(process.argv[2]),dir);
@@ -31,7 +32,7 @@ try{
   assert.deepEqual(counts(),[0,0,0,0,0]);
   const c=fixture.cases[0];assert.deepEqual(repository.commit(c.actor,c.command),c.expected);
   assert.deepEqual(counts(),[1,1,1,0,0]);
- }else{
+ }else if(phase==='finish'){
   assert.deepEqual(counts(),[2,4,4,0,0]);
   // Only successful operations should replay; failed stale operations need not
   // have the same outcome after later revisions. No re-execution of denials.
@@ -42,6 +43,48 @@ try{
   const {actor,plan}=fixture.final[0];
   assert.deepEqual(repository.commit(actor,{operationId:'handoff-node',expectedRevision:3,plan:{...plan,wishlistCourseIds:['handoff-course']}}),{status:'committed',receipt:{operationId:'handoff-node',revision:4}});
   assert.deepEqual(counts(),[2,5,5,0,0]);
+ }else{
+  const recovery=JSON.parse(readFileSync(new URL('./student-plan-recovery-v1.json',import.meta.url),'utf8'));
+  assert.equal(recovery.version,1);
+  const {source,actor,command}=recovery;
+  const legacy=source.studentPlanReceipts[0];
+  if(phase==='legacy-import'){
+   assert.deepEqual(counts(),[0,0,0,0,0]);
+   const result=rehearseStudentPlanImport(db,source);
+   assert.equal(result.status,'imported');
+   assert.deepEqual(counts(),[3,0,0,1,1]);
+   assert.deepEqual(readUnchangedStudentBaseline(db,result.digest),{studentPlans:source.studentPlans,studentPlanReceipts:source.studentPlanReceipts});
+   assert.deepEqual(rehearseStudentPlanImport(db,source),{...result,status:'already-imported'});
+  }else{
+   assert.deepEqual(counts(),[3,1,1,1,1]);
+   assert.deepEqual(repository.read(actor),{status:'found',value:{revision:2,plan:command.plan}});
+   assert.deepEqual(repository.receipt(actor,legacy.operationId),{status:'unavailable'});
+   assert.deepEqual(repository.commit(actor,command),{status:'committed',receipt:{operationId:command.operationId,revision:2}});
+   assert.deepEqual(repository.commit(actor,{...command,operationId:legacy.operationId}),{status:'operation-mismatch'});
+   const manifest=db.prepare('SELECT digest FROM successor_import_manifest WHERE id=1').get();
+   assert.throws(()=>readUnchangedStudentBaseline(db,manifest.digest));
+   assert.throws(()=>rehearseStudentPlanImport(db,source));
+   const stored=db.prepare('SELECT payload FROM successor_legacy_receipt').get();
+   assert.deepEqual(JSON.parse(stored.payload),legacy);
+   const archive=db.prepare("SELECT payload,revision FROM successor_plan WHERE user_id='fictional-a' AND term_id='term-b'").get();
+   assert.equal(archive.revision,1);assert.deepEqual(JSON.parse(archive.payload),source.studentPlans[1]);
+   const backup=join(dir,'backup.sqlite');
+   if(phase==='legacy-backup'){
+    assert.equal(existsSync(backup),false);
+    // SQLite itself snapshots the committed database including WAL state.
+    db.prepare('VACUUM INTO ?').run(backup);
+    assert.ok(lstatSync(backup).isFile());assert.equal(realpathSync(backup),backup);
+    const copy=new DatabaseSync(backup,{readOnly:true});
+    try{
+     assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+     assert.deepEqual(copy.prepare('PRAGMA foreign_key_check').all(),[]);
+     for(const table of ['successor_actor','successor_plan','successor_receipt','successor_audit','successor_legacy_receipt','successor_import_manifest','successor_import_order','successor_allowed_group']){
+      const rows=connection=>connection.prepare('SELECT * FROM '+table).all().map(row=>JSON.stringify({...row})).sort();
+      assert.deepEqual(rows(copy),rows(db),table);
+     }
+    }finally{copy.close();}
+   }else{assert.ok(lstatSync(backup).isFile());}
+  }
  }
  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
