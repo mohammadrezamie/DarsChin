@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {pashoHeroPose,pashoPose,type Vec3} from '../src/brand/pasho-model';
 import {rotateModelPoint} from '../src/brand/vachi-spatial';
-import {vachiCoatColor,vachiCoatMode,vachiTailCreamWeight,VACHI_CREAM} from '../src/brand/vachi-coat';
+import {vachiCoatColor,vachiCoatMode,vachiTailCreamWeight,vachiFaceCreamWeight,vachiCoatGLSL,VACHI_CREAM} from '../src/brand/vachi-coat';
 import {resolveVachiDrawFrame} from '../src/brand/vachi-camera';
 import {readFileSync} from 'node:fs';
 describe('VACHI continuous coat and rooted tail',()=>{
@@ -54,4 +54,19 @@ describe('VACHI continuous coat and rooted tail',()=>{
     for(const token of ['vachiCoatGLSL','coatColor(uColor,vLocal,uCoatMode)','vachiCoatMode(part.name,portrait)'])expect(gpu).toContain(token);
     for(const token of ['vachiCoatColor(p.color','vachiCoatMode(p.name,portrait)'])expect(cpu).toContain(token);
   });
+});
+
+it('softens cream boundaries while preserving local pigment and matching shader constants',()=>{
+ expect(vachiFaceCreamWeight([0,-.8,.7])).toBe(1);
+ expect(vachiFaceCreamWeight([.7,.5,.7])).toBe(0);
+ expect(vachiFaceCreamWeight([.6,-.6,-.5])).toBe(0);
+ for(const x of [0,.3,.7])for(const z of [.2,.7]){
+  let last=1;
+  for(let i=0;i<=200;i++){
+   const weight=vachiFaceCreamWeight([x,-1+i*.01,z]);
+   expect(weight).toBeLessThanOrEqual(last+1e-10);last=weight;
+  }
+ }
+ expect(vachiCoatGLSL).toContain('edge-.16,edge+.16');
+ expect(vachiCoatGLSL).toContain('boundary-.115,boundary+.115');
 });

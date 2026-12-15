@@ -19,7 +19,10 @@ export function vachiTailVertex(x:number,y:number,z:number):Vertex{
   const dy=.15-.36*x,dz=.12-.24*x,db=-.44*x+.13*(3*x*x-2*x-1)-.19*(1-x*x)*(1-5*x*x);
   return {p:[x,y*fy+bend,z*fz],n:unit([x-y*(y*dy+db)/fy-z*z*dz/fz,y/fy,z/fz])};
 }
-export const VACHI_FUR_SAMPLE_LIMIT={full:{'tail-fur':320,'face-fur':640},low:{'tail-fur':112,'face-fur':224}} as const;
+// Eight triangles per closed tuft instead of four; halve the deterministic
+// sampling ceiling so the maximum triangle stream cannot grow.
+export const VACHI_FUR_SAMPLE_LIMIT={full:{'tail-fur':160,'face-fur':320},low:{'tail-fur':56,'face-fur':112}} as const;
+export const VACHI_FUR_TRIANGLES_PER_ANCHOR=8;
 export type VachiFurAnchor={point:Vec3;normal:Vec3;flow:Vec3;length:number;width:number;height:number};
 /** Deterministic local surface samples. Restrict facial clumps to cheeks, away from eyes and mouth. */
 export function vachiFurAnchors(kind:VachiFurKind,quality:Quality):VachiFurAnchor[]{
@@ -33,26 +36,37 @@ export function vachiFurAnchors(kind:VachiFurKind,quality:Quality):VachiFurAncho
     const projected=add(desired,mul(vertex.n,-dot(desired,vertex.n)));
     if(Math.hypot(...projected)<.08)continue;
     const jitter=fract(Math.sin((i+1)*127.1)*43758.5453);
-    out.push({point:vertex.p,normal:vertex.n,flow:unit(projected),length:(tail?.105:.055)*(1+.40*jitter),width:(tail?.038:.021)*(1+.3*jitter),height:(tail?.027:.019)*(1+.3*jitter)});
+    // Keep tips low and swept, with root/edge overlap under the continuous
+    // coat. Subtle side variation follows the same tangent frame.
+    const flow=unit(add(unit(projected),mul(unit(cross(vertex.n,projected)),(jitter-.5)*.24)));
+    out.push({point:vertex.p,normal:vertex.n,flow,length:(tail?.128:.066)*(1+.25*jitter),width:(tail?.042:.024)*(1+.25*jitter),height:(tail?.016:.011)*(1+.3*jitter)});
   }
   return out;
 }
-/** Four shared vertices per tapered, closed wedge. Smooth normals approximate fur clumps. */
+/** Six shared vertices form a closed, leaf-like tuft. Four smooth upper
+ * facets and four buried lower facets taper to a low forward tip instead
+ * of a raised tetrahedral spike. All points stay in the solved tangent frame. */
+export function vachiFurClump(a:VachiFurAnchor):{vertices:Vertex[];indices:readonly number[]}{
+ const side=unit(cross(a.normal,a.flow));
+ const p=(along:number,across:number,relief:number)=>add(add(add(a.point,mul(a.flow,a.length*along)),mul(side,a.width*across)),mul(a.normal,relief));
+ const n=(along:number,across:number)=>unit(add(add(a.normal,mul(a.flow,along)),mul(side,across)));
+ const vertices:Vertex[]=[
+  {p:p(-.12,0,-.013),n:n(-.10,0)},
+  {p:p(.25,1,-.008),n:n(0,.18)},
+  {p:p(1,0,-.002),n:n(.10,0)},
+  {p:p(.25,-1,-.008),n:n(0,-.18)},
+  {p:p(.33,0,a.height),n:n(-.04,0)},
+  {p:p(.30,0,-.026),n:mul(a.normal,-1)},
+ ];
+ return {vertices,indices:[0,4,1,1,4,2,2,4,3,3,4,0,0,1,5,1,2,5,2,3,5,3,0,5]};
+}
 export function buildVachiFur(kind:VachiFurKind,quality:Quality):Float32Array{
-  const out:number[]=[];
-  for(const a of vachiFurAnchors(kind,quality)){
-    const side=unit(cross(a.normal,a.flow)),base=add(a.point,mul(a.normal,-.012)),forward=add(base,mul(a.flow,a.length*.66));
-    const vertices:Vertex[]=[
-      {p:add(base,mul(side,a.width)),n:unit(add(a.normal,mul(side,.23)))},
-      {p:add(base,mul(side,-a.width)),n:unit(add(a.normal,mul(side,-.23)))},
-      {p:add(forward,mul(a.flow,a.length*.34)),n:unit(add(a.normal,mul(a.flow,.22)))},
-      {p:add(forward,mul(a.normal,a.height+.012)),n:unit(add(a.normal,mul(a.flow,-.16)))},
-    ];
-    for(const i of [0,1,2,0,3,1,1,3,2,2,3,0]){
-      const v=vertices[i];out.push(...v.p,...v.n);
-    }
-  }
-  return new Float32Array(out);
+ const out:number[]=[];
+ for(const a of vachiFurAnchors(kind,quality)){
+  const {vertices,indices}=vachiFurClump(a);
+  for(const i of indices){const v=vertices[i];out.push(...v.p,...v.n);}
+ }
+ return new Float32Array(out);
 }
 /** Draw-only meshes share the exact solved parent frame; no changes to canonical poses. */
 export function withVachiFur<T extends Part>(parts:T[],portrait:boolean):T[]{

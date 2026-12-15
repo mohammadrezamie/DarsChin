@@ -14,13 +14,13 @@ export function vachiCoatMode(name:string,portrait:boolean):VachiCoatMode{
   return 0;
 }
 export function vachiTailCreamWeight(local:Vec3):number{
-  const [x,y,z]=local,edge=-.43+.06*Math.sin(13*y+5*z)+.045*Math.sin(23*z-4*y);
-  return 1-smooth(edge-.13,edge+.13,x);
+  const [x,y,z]=local,edge=-.43+.038*Math.sin(9*y+4*z)+.025*Math.sin(15*z-3*y);
+  return 1-smooth(edge-.16,edge+.16,x);
 }
 /** Cream cheeks and muzzle merge into the orange face with a softly irregular edge. */
 export function vachiFaceCreamWeight([x,y,z]:Vec3):number{
-  const boundary=-.20+.10*Math.abs(x)+.035*Math.sin(16*x+5*z);
-  return (1-smooth(boundary-.10,boundary+.10,y))*smooth(-.06,.40,z);
+  const boundary=-.22+.16*Math.abs(x)+.018*Math.sin(10*x+4*z);
+  return (1-smooth(boundary-.115,boundary+.115,y))*smooth(-.06,.40,z);
 }
 /** Pigment follows recessed ear surface, with a cream border and pink center. */
 export function vachiEarWeights([x,y,z]:Vec3):{inner:number;pink:number}{
@@ -51,8 +51,8 @@ export const vachiCoatGLSL=`
 vec3 coatColor(vec3 base,vec3 p,float mode){
  if(mode<.5)return base;
  if(mode<1.5){
-   float edge=-.43+.06*sin(13.0*p.y+5.0*p.z)+.045*sin(23.0*p.z-4.0*p.y);
-   return mix(base,vec3(1.,.89,.76),1.0-smoothstep(edge-.13,edge+.13,p.x));
+   float edge=-.43+.038*sin(9.0*p.y+4.0*p.z)+.025*sin(15.0*p.z-3.0*p.y);
+   return mix(base,vec3(1.,.89,.76),1.0-smoothstep(edge-.16,edge+.16,p.x));
  }
  if(mode<2.5){
    float width=max(.15,.79-.45*p.y),t=(p.y+1.)*.5;
@@ -71,7 +71,7 @@ vec3 coatColor(vec3 base,vec3 p,float mode){
    float light=.36*smoothstep(-.2,.9,p.y)*smoothstep(-.15,.42,p.z)*(.5+.5*cos(9.*p.x+2.*p.y));
    return mix(mix(base,vec3(.69,.23,.045),.30*(1.-smoothstep(-.85,.35,p.y))),vec3(1.,.60,.21),light);
  }
- float boundary=-.20+.10*abs(p.x)+.035*sin(16.0*p.x+5.0*p.z);
- return mix(base,vec3(1.,.89,.76),(1.0-smoothstep(boundary-.10,boundary+.10,p.y))*smoothstep(-.06,.40,p.z));
+ float boundary=-.22+.16*abs(p.x)+.018*sin(10.0*p.x+4.0*p.z);
+ return mix(base,vec3(1.,.89,.76),(1.0-smoothstep(boundary-.115,boundary+.115,p.y))*smoothstep(-.06,.40,p.z));
 }
 `;

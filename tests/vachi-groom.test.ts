@@ -75,3 +75,15 @@ it('sweeps the closed forelock from a rooted base into a narrow tip, without inc
   expect(locks).toHaveLength(5);expect(locks.every(p=>p.roll<0)).toBe(true);
  }
 });
+
+it('keeps the more swept forelock rooted and limits groove variation without new mesh parts',()=>{
+ const center=vachiGroomPoint('groom-lock',0,1,0);
+ expect(center[0]).toBeCloseTo(.46,6);
+ expect(vachiGroomPoint('groom-lock',0,-1,0)).toEqual([0,-1,0]);
+ expect(vachiGroomPoint('groom-cheek',0,-1,0)).toEqual([0,-1,0]);
+ for(const kind of ['groom-lock','groom-cheek'] as const){
+  const upper=vachiGroomVertex(kind,.25,.5,Math.sqrt(1-.25**2-.5**2));
+  expect(upper.p.every(Number.isFinite)).toBe(true);
+  expect(Math.hypot(...upper.n)).toBeCloseTo(1,8);
+ }
+});

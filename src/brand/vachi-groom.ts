@@ -16,11 +16,11 @@ export function vachiGroomPoint(kind:VachiGroomKind,x:number,y:number,z:number):
   }
   if(kind==='groom-lock'){
     const taper=.82-.52*y,depth=.76-.30*y;
-    const wave=1+.065*Math.cos(12*x+4*y)*Math.max(0,z)*Math.max(0,1-y*y);
-    return [x*taper+.49*t*t*t-.09*t,y,z*depth*wave-.34*t*t];
+    const wave=1+.028*Math.cos(8*x+3*y)*Math.max(0,z)*Math.max(0,1-y*y);
+    return [x*taper+.55*t*t*t-.09*t,y,z*depth*wave-.34*t*t];
   }
-  const taper=.76-.55*y;
-  const groove=1+.050*Math.cos(13*x+5*y)*Math.max(0,1-y*y);
+  const taper=.76-.49*y;
+  const groove=1+.025*Math.cos(9*x+4*y)*Math.max(0,1-y*y);
   return [x*taper+.18*t*t*t,y,z*(.64-.24*y)*groove-.15*t*t];
 }
 /** Inverse-transpose cofactor normal, computed only while constructing meshes. */
