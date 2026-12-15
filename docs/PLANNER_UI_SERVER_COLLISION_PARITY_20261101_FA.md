@@ -24,3 +24,9 @@ The timetable keeps its last confirmed rows and print action during the follow-u
 ## Printed weekly timetable and exam calendar
 
 The printout contains the active planner rather than dashboard navigation and onboarding. It is titled for the active view and identified as a planning aid, not a registration receipt. Public demo printouts explicitly identify synthetic data. Confirmed collision details, unresolved same-day exam pairs and incomplete report coverage remain visible without relying on ink color. If a student prints retained rows during an analysis refresh, the printout labels that interim view. This does not change the stored plan, server validation, or the ICS download.
+
+## Export coverage and reminders
+
+The student planner explains what it will place in the downloaded calendar: a verified start/end interval, a start-only reminder, or a date-only reminder. The explanation and the download consume the same prepared snapshot of the visible selected offerings. Multiple candidate dates and unusable dates are omitted, and the existing warning for unavailable saved groups remains distinct. No exam end is inferred.
+
+Only an interval with two verified Tehran time instants is exported as a busy block. If the end is missing or cannot be mapped uniquely, the file preserves the verified start as a transparent reminder. If the start itself cannot be mapped uniquely, the verified day remains a transparent date reminder. This is a local calendar file, not confirmed registration or calendar synchronization. Stable event identifiers, byte folding, announced clocks, exam-conflict rules, and saved plan data are unchanged. See [RFC 5545 sections 3.6.1 and 3.8.2.7](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.6.1).

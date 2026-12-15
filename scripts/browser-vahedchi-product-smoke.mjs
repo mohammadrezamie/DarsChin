@@ -1,3 +1,5 @@
+import {assertStudentDockFocusIsolation} from "./check-student-dock-modal.mjs";
+import {assertCurriculumVersionReflow} from "./check-curriculum-version-reflow.mjs";
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
@@ -15,6 +17,53 @@ const report={engine,viewport,checks:[],pageErrors:[],unexpectedApiRequests:[],b
 let server,browser,context,page;
 const record=name=>{report.checks.push(name);console.log('VAHEDCHI PRODUCT PASS: '+name);};
 const env={...Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('VITE_'))),NODE_ENV:'production'};
+// Browser-side timing starts at the real keydown and records focusin itself.
+// Playwright's animation-frame polling can time out even after that event.
+async function followPublicLink(link,hash,destination,firstFrame=false){
+  const limit=2500;
+  await link.focus();
+  await page.evaluate(({hash,destination,limit,firstFrame})=>{
+    const routeIsReady=()=>location.hash===hash&&document.querySelector(destination);
+    window.vahedchiFocusReceipt=new Promise(resolve=>{
+      let started=null,focussed=null,frame=null,timer=null,raf=null;
+      function finish(){
+        clearTimeout(timer);
+        if(raf!==null)cancelAnimationFrame(raf);
+        document.removeEventListener('keydown',begin,true);
+        document.removeEventListener('focusin',onFocus,true);
+        resolve({focussed,frame});
+      }
+      function onFocus(event){
+        if(started===null||focussed!==null||!routeIsReady()||event.target!==document.getElementById('vh-main'))return;
+        focussed=performance.now()-started;
+        if(!firstFrame||frame!==null)finish();
+      }
+      function observeFrame(){
+        if(!routeIsReady()){raf=requestAnimationFrame(observeFrame);return;}
+        frame={mainFocused:document.activeElement===document.getElementById('vh-main'),elapsed:performance.now()-started};
+        if(focussed!==null)finish();
+      }
+      function begin(event){
+        if(event.key!=='Enter'||started!==null)return;
+        started=performance.now();
+        clearTimeout(timer);
+        timer=setTimeout(finish,limit);
+        if(firstFrame)raf=requestAnimationFrame(observeFrame);
+      }
+      document.addEventListener('keydown',begin,true);
+      document.addEventListener('focusin',onFocus,true);
+      timer=setTimeout(finish,limit);
+    });
+  },{hash,destination,limit,firstFrame});
+  await page.keyboard.press('Enter');
+  const observed=await page.evaluate(()=>window.vahedchiFocusReceipt);
+  assert(observed.focussed!==null&&observed.focussed<=limit,'Named destination did not receive focus within '+limit+'ms: '+JSON.stringify(observed));
+  if(firstFrame)assert(observed.frame?.mainFocused&&observed.frame.elapsed<=limit,'Named destination did not own focus at its first frame: '+JSON.stringify(observed));
+  assert.equal(new URL(page.url()).hash,hash);
+  assert.equal(await page.locator('#vh-main').evaluate(el=>document.activeElement===el),true);
+  report.publicFocus??=[];
+  report.publicFocus.push({hash,...observed});
+}
 async function fit(label){const geometry=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,dir:getComputedStyle(document.querySelector('.darschin-app-shell')).direction}));assert(geometry.scroll<=geometry.w+2,label+' '+JSON.stringify(geometry));assert.equal(geometry.dir,'rtl');}
 try{
   buildPagesPreview({brand:'vahedchi',output,env});
@@ -103,9 +152,8 @@ try{
   await hamburger.focus();
   await page.keyboard.press('Enter');await menu.waitFor();
   assert.equal(await menu.getByRole('button',{name:'بستن منوی سایت'}).evaluate(el=>document.activeElement===el),true);
-  await menu.getByRole('link',{name:'راهنما',exact:true}).focus();await page.keyboard.press('Enter');
-  await page.locator('[data-public-product-page="/help"]').waitFor();await menu.waitFor({state:'hidden'});
-  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
+  await followPublicLink(menu.getByRole('link',{name:'راهنما',exact:true}),'#/help','[data-public-product-page="/help"]');
+  await menu.waitFor({state:'hidden'});
   assert.equal(await publicMain.getByRole('heading',{level:1}).innerText(),'راهنمای واحدچی');
   assert.equal(await publicSkip.count(),1);
   await publicSkip.focus();await page.keyboard.press('Enter');
@@ -120,12 +168,8 @@ try{
   const currentDesktop=page.locator('.vh-nav a[aria-current=page]');
   assert.equal(await currentDesktop.innerText(),'راهنما');
   assert.equal(await currentDesktop.evaluate(el=>document.activeElement===el),true,'Breakpoint handoff must favor the current route');
-  await page.locator('.vh-nav').getByRole('link',{name:'درباره ما',exact:true}).focus();await page.keyboard.press('Enter');
-  await page.locator('[data-public-product-page="/about"]').waitFor();
-  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
-  await page.getByRole('link',{name:'صفحه اصلی واحدچی',exact:true}).focus();await page.keyboard.press('Enter');
-  await page.locator('[data-product-design="vahedchi"]').waitFor();
-  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
+  await followPublicLink(page.locator('.vh-nav').getByRole('link',{name:'درباره ما',exact:true}),'#/about','[data-public-product-page="/about"]');
+  await followPublicLink(page.getByRole('link',{name:'صفحه اصلی واحدچی',exact:true}),'#/','[data-product-design="vahedchi"]',true);
   assert.equal(await publicSkip.count(),1);
   await page.setViewportSize({width:320,height:780});
   await hamburger.focus();await page.keyboard.press('Enter');await menu.waitFor();
@@ -154,6 +198,14 @@ try{
   assert.equal(await sample.locator('[data-week-course]').count(),4);
   assert.equal(await sample.locator('[data-week-course=math2]').getAttribute('data-lanes'),'2');
   assert.equal(await sample.locator('[data-week-course=circuits]').getAttribute('data-lane'),'1');
+  if(page.viewportSize().width>=1120){
+    const cards=await sample.locator('[data-week-course=math2],[data-week-course=circuits]').evaluateAll(nodes=>nodes.map(node=>{
+      const rect=node.getBoundingClientRect(),track=node.parentElement.getBoundingClientRect();
+      return {left:rect.left,right:rect.right,width:rect.width,track:track.width};
+    }));
+    assert(cards.every(card=>card.width>=card.track*.42&&card.track>=100),JSON.stringify(cards));
+    assert(cards[0].right<=cards[1].left+1||cards[1].right<=cards[0].left+1,JSON.stringify(cards));
+  }
   assert.equal(await sample.locator('.vh-preview-list').count(),0);
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await circuits.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
@@ -177,6 +229,11 @@ try{
     await page.setViewportSize({width,height:844});await fit('landing '+width);
     assert.equal(await sample.locator('.vh-public-week-axis').isVisible(),width>=1120);
     assert.equal(await sample.locator('[data-week-course]').count(),3);
+    const geometry=await sample.locator('[data-week-course]').evaluateAll(nodes=>nodes.map(node=>{
+      const card=node.getBoundingClientRect(),track=node.parentElement.getBoundingClientRect(),day=node.parentElement.parentElement.getBoundingClientRect();
+      return {width:card.width,track:track.width,day:day.width};
+    }));
+    assert(geometry.every(card=>card.track>=card.day*(width<=600?.57:.9)&&card.width>=card.track*.8),JSON.stringify({width,geometry}));
     await sampleEditor.locator('summary').click();await fit('expanded sample '+width);
     await sampleEditor.locator('summary').click();
   }
@@ -249,29 +306,63 @@ try{
   if(mobile){
     const dock=page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}),more=dock.getByRole('button',{name:'بخش‌های بیشتر میز کار'});
     const sheet=page.getByRole('dialog',{name:'سایر بخش‌های میز کار دانشجو'});
-    const beforeOverflow=await page.evaluate(()=>document.body.style.overflow);
-    await more.click();await sheet.waitFor({state:'visible'});
+    const nativeSheet=page.locator('.dc-student-dock-dialog');
+    const scrollState=()=>page.evaluate(()=>{
+      const body=document.body,style=getComputedStyle(body);
+      return {x:style.overflowX,y:style.overflowY,inline:body.style.overflow};
+    });
+    const beforeOverflow=await scrollState();
+    const checkReleasedScroll=async()=>assert.deepEqual(
+      await scrollState(),beforeOverflow,'A closed sheet must restore the previous body scroll state',
+    );
+    const openSheet=async()=>{
+      await more.click();await sheet.waitFor({state:'visible'});
+      const locked=await scrollState();
+      assert.equal(locked.y,'hidden','An open mobile sheet must lock background scrolling');
+      assert.equal(locked.inline,beforeOverflow.inline,'The sheet must not overwrite body inline styles');
+    };
+    await openSheet();
     assert.equal(await sheet.locator('[data-student-destination]').count(),5);
-    await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});
+    await assertStudentDockFocusIsolation(page,sheet);
+    await page.keyboard.press('Escape');await nativeSheet.waitFor({state:'detached'});
+    await checkReleasedScroll();
     assert.equal(await more.evaluate(el=>document.activeElement===el),true);
-    assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
-    await more.click();await sheet.waitFor({state:'visible'});
+    await openSheet();
     const size=page.viewportSize();
     if(size){
-      await page.setViewportSize({width:900,height:size.height});
-      await sheet.waitFor({state:'detached'});
+      await page.evaluate(()=>{
+        window.studentDesktopEntry=new Promise(resolve=>{
+          // Observe the responsive styles before the sheet's resize listener can close it.
+          const onResize=()=>{
+            if(!matchMedia('(min-width: 768px)').matches)return;
+            window.removeEventListener('resize',onResize,true);
+            const style=getComputedStyle(document.body);
+            resolve({x:style.overflowX,y:style.overflowY,inline:document.body.style.overflow});
+          };
+          window.addEventListener('resize',onResize,true);
+        });
+      });
+      await page.setViewportSize({width:768,height:size.height});
+      await nativeSheet.waitFor({state:'detached'});
       const desktopNav=page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'});
       await desktopNav.waitFor({state:'visible'});
-      assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
+      const onDesktop=await page.evaluate(()=>Promise.race([
+        window.studentDesktopEntry,
+        new Promise(resolve=>setTimeout(()=>resolve(null),2500)),
+      ]));
+      assert.deepEqual(onDesktop,beforeOverflow,'The desktop breakpoint must unlock scroll independently of JavaScript dismissal');
+      await checkReleasedScroll();
       await page.waitForFunction(()=>document.querySelector('.vh-student-desktop-nav button[aria-current="page"]')===document.activeElement);
       await page.setViewportSize(size);
       await dock.waitFor({state:'visible'});
-    }else{await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});}
-    await more.click();await sheet.waitFor({state:'visible'});
+    }else{await page.keyboard.press('Escape');await nativeSheet.waitFor({state:'detached'});await checkReleasedScroll();}
+    await openSheet();
     await page.screenshot({path:path.join(artifacts,'vahedchi-product-student-dock.png'),animations:'disabled'});
     await sheet.locator('[data-student-destination="wishlist"]').click();
+    await nativeSheet.waitFor({state:'detached'});
     await page.locator('[data-student-section="wishlist"]').waitFor({state:'visible'});
     assert.equal(await more.getAttribute('aria-current'),'page');
+    await checkReleasedScroll();
     await dock.getByRole('button',{name:'برنامه',exact:true}).click();
     record('student mobile secondary sheet: Escape, resize, scroll lock, focus handoff and real wishlist route');
   }else{
@@ -515,6 +606,76 @@ try{
   // Run this fixture after the existing confirmed journey/teacher checks materialize it.
   const priorWeek=await page.evaluate(()=>localStorage.getItem('darschin_browser_mock_pilot_v4'));
   assert(priorWeek);
+  try {
+    await page.evaluate(prior=>{
+      const fixture=JSON.parse(prior);
+      if(fixture.profile?.userId!=='demo-student')throw Error('Expected only the isolated student fixture');
+      const math=fixture.collections['/api/offerings'].find(row=>row.id==='off-math2');
+      math.groupCode='---';
+      // A disposable, explicitly non-portal code that exercises the supported imported-code path.
+      fixture.collections['/api/offerings'].find(row=>row.id==='off-logic').rawCourseCode='9990105';
+      Object.assign(fixture.plan,{wishlistCourseIds:['math2','logic'],journeyStep:6,selectedOfferingIds:['off-math2','off-logic']});
+      localStorage.setItem('darschin_browser_mock_pilot_v4',JSON.stringify(fixture));
+    },priorWeek);
+    await page.goto(base+'?queueProof=1#/demo/student?tab=registration',{waitUntil:'domcontentloaded'});
+    const queue=page.getByRole('region',{name:'صف سریع ثبت دروس',exact:true});
+    const rows=queue.getByRole('list',{name:'ترتیب ثبت دروس',exact:true}).getByRole('listitem');
+    const unknown=rows.filter({hasText:'ریاضی عمومی ۲'});
+    const blockedMark=unknown.getByRole('button',{name:/^علامت ثبت ریاضی عمومی ۲ در دسترس نیست/});
+    await blockedMark.waitFor({state:'visible'});
+    assert(await blockedMark.isDisabled());
+    assert(await unknown.getByRole('button',{name:'کپی کد ریاضی عمومی ۲',exact:true}).isDisabled());
+    await unknown.locator('summary').filter({hasText:'جزئیات کد و وابستگی‌ها'}).press('Enter');
+    await unknown.getByText('شمارهٔ گروه ارائه نامشخص است؛ ابتدا شمارهٔ واقعی گروه را بررسی کن.',{exact:true}).waitFor({state:'visible'});
+    assert.equal(await unknown.getAttribute('data-registration-state'),'review');
+    const before=await readDemoPlan();
+    const logic=rows.filter({hasText:'مدارهای منطقی'});
+    await logic.locator('summary').filter({hasText:'جزئیات کد و وابستگی‌ها'}).press('Enter');
+    const copyCourse=logic.getByRole('button',{name:'کپی کد مدارهای منطقی',exact:true});
+    const copyGroup=logic.getByRole('button',{name:'کپی شماره گروه مدارهای منطقی',exact:true});
+    await page.evaluate(()=>{
+      const pending=[];
+      window.queueClipboardProof={values:[],complete:()=>pending.shift()?.()};
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText(value){
+        window.queueClipboardProof.values.push(value);
+        return new Promise(resolve=>pending.push(resolve));
+      }}});
+    });
+    try {
+      await copyCourse.press('Enter');
+      await page.waitForFunction(()=>window.queueClipboardProof.values.length===1);
+      await copyGroup.press('Enter');
+      assert.deepEqual(await page.evaluate(()=>window.queueClipboardProof.values),['9990105'],
+        'An unresolved course-code write must block a second clipboard write');
+      assert.equal(await copyGroup.evaluate(el=>document.activeElement===el),true);
+      await page.evaluate(()=>window.queueClipboardProof.complete());
+      await queue.getByText('کد «مدارهای منطقی» کپی شد.',{exact:true}).waitFor();
+      await copyGroup.press('Enter');
+      await page.waitForFunction(()=>window.queueClipboardProof.values.length===2);
+      assert.deepEqual(await page.evaluate(()=>window.queueClipboardProof.values),['9990105','01']);
+      await page.evaluate(()=>window.queueClipboardProof.complete());
+      await queue.getByText('کد «شمارهٔ گروه مدارهای منطقی» کپی شد.',{exact:true}).waitFor();
+      assert.equal(await copyGroup.evaluate(el=>document.activeElement===el),true);
+    } finally {await page.evaluate(()=>{delete navigator.clipboard;delete window.queueClipboardProof;});}
+    const knownMark=rows.getByRole('button',{name:/^علامت ثبت (?!ریاضی عمومی ۲).+ گروه 01$/});
+    await knownMark.focus();
+    await page.keyboard.press('Space');
+    const undo=rows.getByRole('button',{name:/^لغو علامت ثبت .+ گروه 01$/});
+    await undo.waitFor({state:'visible'});
+    assert.equal(await undo.getAttribute('aria-pressed'),'true');
+    const filters=queue.getByRole('group',{name:'فیلتر وضعیت صف ثبت'});
+    await filters.getByRole('button',{name:/^علامت‌خورده/}).press('Enter');
+    assert.equal(await rows.count(),1);
+    assert.equal(await rows.first().getAttribute('data-registration-state'),'marked');
+    await undo.press('Space');
+    await filters.getByRole('button',{name:/^همه/}).press('Enter');
+    assert.equal(await rows.count(),2);
+    assert.deepEqual(await readDemoPlan(),before,'Manual check and queue filters must never modify the saved plan');
+    await fit('registration queue identity');
+    record('manual queue: unknown group cannot be copied or marked, exact group keyboard checklist/filter, no plan change');
+  } finally {
+    await page.evaluate(prior=>localStorage.setItem('darschin_browser_mock_pilot_v4',prior),priorWeek);
+  }
   try{
     await page.evaluate(prior=>{
       const fixture=JSON.parse(prior);
@@ -576,6 +737,9 @@ try{
   await page.goto(base+'#/demo/admin',{waitUntil:'domcontentloaded'});
   await overviewOps.waitFor();
   record('Management operations overview: grouped actual metric data and authorized keyboard task routing');
+  await assertCurriculumVersionReflow(page,base,viewport,fit);
+  await overviewOps.waitFor();
+  record('chart comparison: exact cohort, resilient native selector and read-only reflow at six widths');
   const demoTools=page.locator('[data-management-demo-tools]');
   assert.equal(await demoTools.evaluate(el=>el.open),false);
   await demoTools.locator('summary').click();
@@ -754,6 +918,12 @@ try{
     report.failureContext=await page.evaluate(()=>({
       // Static synthetic preview only: record route and stable markers, never form values or student records.
       hash:location.hash,
+      publicKeyboard:{
+        activeTag:document.activeElement?.tagName??null,
+        onDestination:document.activeElement===document.getElementById('vh-main'),
+        destinationCount:document.querySelectorAll('main#vh-main').length,
+        documentVisibility:document.visibilityState,
+      },
       section:document.querySelector('[data-student-section]')?.getAttribute('data-student-section')||null,
       step:document.querySelector('.dc-stepper button[aria-current="step"]')?.getAttribute('aria-label')||null,
       catalogueMounted:Boolean(document.querySelector('[data-student-offerings]')),

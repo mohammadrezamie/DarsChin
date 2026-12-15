@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import assert from 'node:assert/strict';
+import { describe, it } from 'vitest';
 import { CLASS_DAYS, HOUR_HEIGHT, placeTimedClasses } from '../src/components/FluidWeekTimetable';
 import { timetableBlock } from '../src/components/timetable-block';
 
@@ -35,20 +36,23 @@ function check(configs: Config[], style: number) {
   const result = placeTimedClasses(configs.map(c => ({ id: c.id, title: c.id,
     day: label(c.day), start: format(c.start, style), end: format(c.end, (style + 1) % 3) })));
   const byId = new Map(result.map(r => [r.id, r]));
-  expect(byId.size).toBe(configs.length);
-  for (const set of oracle.active.values()) {
+  assert.equal(byId.size, configs.length, 'all classes must have a unique result');
+  // A direct assertion retains every minute while avoiding matcher allocation
+  // for every success across the 1,440-case matrix.
+  for (const [minute, set] of oracle.active) {
     const lanes = [...set].map(id => byId.get(id)!.lane);
-    expect(new Set(lanes).size).toBe(lanes.length);
+    if (new Set(lanes).size !== lanes.length) {
+      assert.fail(`Shared lane at ${minute} for classes ${[...set].join(', ')} (clock style ${style})`);
+    }
   }
   configs.forEach(c => {
     const r = byId.get(c.id)!;
     const bounds = timetableBlock(r);
-    expect(r.lanes).toBe(oracle.maxima.get(oracle.groups.get(c.id)!));
-    expect(r.lane).toBeGreaterThanOrEqual(0);
-    expect(r.lane).toBeLessThan(r.lanes);
-    expect(bounds.height).toBeGreaterThan(0);
-    expect(bounds.top + 1e-8).toBeGreaterThanOrEqual((c.start - 420) * HOUR_HEIGHT / 60);
-    expect(bounds.top + bounds.height - 1e-8).toBeLessThanOrEqual((c.end - 420) * HOUR_HEIGHT / 60);
+    assert.equal(r.lanes, oracle.maxima.get(oracle.groups.get(c.id)!), c.id + ': exact component lane count');
+    assert(r.lane >= 0 && r.lane < r.lanes, c.id + ': lane index within the component');
+    assert(bounds.height > 0, c.id + ': positive block height');
+    assert(bounds.top + 1e-8 >= (c.start - 420) * HOUR_HEIGHT / 60, c.id + ': starts inside its interval');
+    assert(bounds.top + bounds.height - 1e-8 <= (c.end - 420) * HOUR_HEIGHT / 60, c.id + ': ends inside its interval');
   });
 }
 
@@ -67,6 +71,6 @@ describe('Independent weekly timetable lane contract', () => {
         count++;
       }
     }
-    expect(count).toBe(1440);
+    assert.equal(count, 1440);
   });
 });

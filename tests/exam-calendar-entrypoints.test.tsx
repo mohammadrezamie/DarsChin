@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ExamCalendar } from '../src/components/ExamCalendar';
 import { SchedulePlanner } from '../src/components/SchedulePlanner';
 import type { CourseEligibilityResult } from '../src/types';
-import { generateExamsICS } from '../src/utils/calendar';
+import { generateExamsICS, prepareExamCalendarExport, serializeExamCalendar } from '../src/utils/calendar';
 
 const event = (id: string, examDate: string): CourseEligibilityResult => ({
   offeringId: id, courseId: id, courseName: 'Synthetic ' + id, courseCode: 'SYN-' + id,
@@ -91,6 +91,18 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(calendar).not.toContain('Synthetic Overflow');
     expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(3);
   });
+  it('exports a verified start without an end as a transparent timed reminder', () => {
+    const row = event('Start only', '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰');
+    const calendar = generateExamsICS([row]).replace(/\r\n[ \t]/g, '');
+    expect(calendar).toContain('DTSTART:20260410T053000Z');
+    expect(calendar).not.toContain('DTEND:');
+    expect(calendar).toContain('TRANSP:TRANSPARENT');
+    expect(calendar).toContain('ساعت پایان اعلام نشده');
+    const html = renderToStaticMarkup(<ExamCalendar selectedItems={[row]} />);
+    expect(html).toContain('۰۹:۰۰');
+    expect(html).toContain('ساعت پایان اعلام نشده');
+  });
+
   it('keeps an announced exam end in the visible local range and in the calendar download', () => {
     const row = event('Announced range', '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۳۰');
     const html = renderToStaticMarkup(<ExamCalendar selectedItems={[row]} />);
@@ -122,7 +134,7 @@ describe('student exam calendar and downloadable ICS', () => {
       value.toLowerCase() === 'n' ? '\n' : value);
     const properties = unfolded.split('\r\n');
     expect(unescape(properties.find(line => line.startsWith('SUMMARY:')) ?? '')).toBe(`SUMMARY:امتحان ${title}`);
-    expect(unescape(properties.find(line => line.startsWith('DESCRIPTION:')) ?? '')).toBe(`DESCRIPTION:تاریخ امتحان: ${raw} - استاد: ${instructor}`);
+    expect(unescape(properties.find(line => line.startsWith('DESCRIPTION:')) ?? '')).toBe(`DESCRIPTION:تاریخ امتحان: ${raw} - استاد: ${instructor} - ساعت پایان اعلام نشده؛ این فقط یادآور ساعت شروع است.`);
     expect(properties).toContain('DTSTART:20260410T053000Z');
   });
 
@@ -139,8 +151,14 @@ describe('student exam calendar and downloadable ICS', () => {
     expect(calendar).toContain('DTSTART;VALUE=DATE:20210322');
     expect(calendar).toContain('DTSTART;VALUE=DATE:20210921');
     expect(calendar).not.toContain('TZID=');
-    expect(calendar.match(/TRANSP:TRANSPARENT/g)).toHaveLength(2);
+    const reminders = calendar.split('BEGIN:VEVENT').slice(1);
+    expect(reminders).toHaveLength(4);
+    for (const reminder of reminders) {
+      expect(reminder).toContain('TRANSP:TRANSPARENT');
+      expect(reminder).not.toContain('DTEND:');
+    }
     expect(unfolded.match(/تبدیل زمان محلی تهران به زمان دقیق قابل تأیید نیست/g)).toHaveLength(2);
+    expect(unfolded.match(/ساعت پایان اعلام نشده/g)).toHaveLength(2);
   });
 
   it('exports an offset-bearing space-separated timestamp only as a transparent date reminder', () => {
@@ -204,6 +222,28 @@ describe('student planner exam calendar download', () => {
     expect(exportButton(html)).toBeDefined();
     expect(exportButton(html)).not.toContain('disabled=""');
     expect(html).toContain('درس بدون تاریخ معتبر در فایل تقویم قرار نمی‌گیرد');
+  });
+
+  it('shows exactly what the shared export snapshot includes before download', () => {
+    const rows = [
+      event('Window complete', '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ – ۱۰:۰۰'),
+      event('Start only', '2026-04-11 08:15'),
+      event('Date only', '2026-04-12'),
+      event('Time zone ambiguity', '2021-09-21T23:30'),
+      event('Unverified date', '۱۴۰۵/۰۱/۲۱ یا ۱۴۰۵/۰۱/۲۲'),
+    ];
+    const snapshot = prepareExamCalendarExport(rows);
+    expect(snapshot.counts).toEqual({ interval: 1, startOnly: 1, dateOnly: 2, omitted: 1 });
+    const output = serializeExamCalendar(snapshot);
+    expect(output.match(/BEGIN:VEVENT/g)).toHaveLength(4);
+    expect(output.match(/TRANSP:TRANSPARENT/g)).toHaveLength(3);
+    expect(output.match(/DTEND:/g)).toHaveLength(1);
+    expect(output).not.toContain('Unverified date');
+    const html = planner(rows);
+    expect(exportButton(html)).toContain('aria-describedby="exam-export-coverage"');
+    for (const text of ['۱ امتحان با شروع و پایان', '۱ یادآور ساعت شروع', '۲ یادآور فقط تاریخ', '۱ درس بدون تاریخ معتبر']) {
+      expect(html).toContain(text);
+    }
   });
 
   it('does not imply missing dates for an empty student plan', () => {
