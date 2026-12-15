@@ -37,7 +37,7 @@
 .vh-public-week-axis{display:grid;grid-template-rows:48px var(--week-track-height);color:var(--vh-muted);font-size:.7rem;direction:ltr;text-align:center;align-items:center;font-variant-numeric:tabular-nums}
 .vh-public-week-clock{height:100%;position:relative}.vh-public-week-clock span{position:absolute;inset-inline:0;transform:translateY(-50%)}
 .vh-timetable-preview .vh-week-strip.vh-public-week-days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.35rem;margin:0;padding:0;list-style:none;min-width:0;overflow:visible}
-.vh-timetable-preview .vh-week-strip .vh-public-week-day{display:grid;grid-template-rows:48px var(--week-track-height);padding:0;gap:0;min-width:0;min-height:0;border:1px solid var(--vh-border);border-radius:10px;background:var(--vh-canvas);overflow:hidden;text-align:start}
+.vh-timetable-preview .vh-week-strip .vh-public-week-day{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:48px var(--week-track-height);justify-items:stretch;align-content:stretch;padding:0;gap:0;min-width:0;min-height:0;border:1px solid var(--vh-border);border-radius:10px;background:var(--vh-canvas);overflow:hidden;text-align:start}
 .vh-public-day-heading{display:grid;align-content:center;justify-items:center;gap:.1rem;padding:.2rem;border-bottom:1px solid var(--vh-border);font-size:.8rem;text-align:center}
 .vh-timetable-preview .vh-public-day-heading strong{font-size:.83rem;color:var(--vh-ink)}.vh-public-day-heading small{font-size:.65rem;color:var(--vh-muted)}
 .vh-timetable-preview .vh-public-week-day[data-state=conflict] .vh-public-day-heading{background:var(--vh-landing-warm);color:var(--vh-landing-warm-ink)}
@@ -55,7 +55,7 @@
  .vh-timetable-preview .vh-week-strip .vh-public-week-day{grid-template-rows:auto 1fr}
  .vh-public-day-heading{justify-items:start;text-align:start;padding:.45rem .65rem}
  .vh-public-day-track{height:auto;min-height:0;display:grid;gap:.3rem;background:none;padding:.35rem}
- .vh-timetable-preview .vh-public-week-event{position:static;width:auto;height:auto;min-height:70px;padding:.5rem}
+ .vh-timetable-preview .vh-public-week-event{position:static;inline-size:auto;height:auto;min-height:70px;padding:.5rem}
  .vh-timetable-preview .vh-public-week-event strong{font-size:.85rem}.vh-timetable-preview .vh-public-week-event time,.vh-timetable-preview .vh-public-week-event small{font-size:.74rem}
 }
 @media(max-width:600px){
