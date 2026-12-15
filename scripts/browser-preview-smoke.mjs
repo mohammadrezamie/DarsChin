@@ -160,13 +160,25 @@ try{
           demo.plan.wishlistCourseIds = ['math2'];
           localStorage.setItem(key, JSON.stringify(demo));
         }, step);
-        await seedCoursePicker(4);
-        await view.goto(base+'#/demo/student?tab=registration');
-        await view.reload({waitUntil:'domcontentloaded'});
+        async function openCourseFixture(step,fixture){
+          await seedCoursePicker(step);
+          // A new document prevents an older journey hash update from
+          // winning over the test's fragment-only navigation.
+          const target=base+'?qa-fixture='+fixture+'#/demo/student?tab=registration';
+          await view.goto(target,{waitUntil:'domcontentloaded'});
+          await view.waitForURL(target);
+        }
+        await openCourseFixture(4,'guided-course');
+        const courseStep=journey.getByRole('button',{name:'مرحلهٔ ۴: انتخاب درس‌ها',exact:true});
+        await courseStep.waitFor();
+        assert.equal(await courseStep.getAttribute('aria-current'),'step');
         const flow = view.getByRole('region',{name:'انتخاب درس و صف ثبت یکپارچه',exact:true});
         const stages = flow.getByRole('group',{name:'مراحل انتخاب واحد',exact:true});
         const nextTeacher = flow.getByRole('button',{name:'مرحله بعد: اولویت استاد',exact:true});
         const editCourses = flow.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).first();
+        await nextTeacher.waitFor({state:'visible'});
+        await view.waitForFunction(()=>[...document.querySelectorAll('.dc-registration-flow button')].some(button=>
+          button.textContent?.trim()==='مرحله بعد: اولویت استاد'&&!button.disabled));
         assert.equal(await stages.count(),0,'The guided course picker must not render a second progress strip');
         await nextTeacher.focus();
         await view.keyboard.press('Enter');
@@ -188,8 +200,7 @@ try{
         await nextTeacher.click();
         await editCourses.waitFor();
         assert.deepEqual(await demoPlan(),saved,'Returning to the confirmed teacher step must not save again');
-        await seedCoursePicker(0);
-        await view.reload({waitUntil:'domcontentloaded'});
+        await openCourseFixture(0,'direct-course');
         await stages.waitFor();
         await nextTeacher.click();
         await editCourses.waitFor();
