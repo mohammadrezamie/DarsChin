@@ -12,6 +12,16 @@ export function vachiRenderBudget(mode:VachiRenderMode,studio:boolean,quality:Va
   return mode==='software'?{pixelCap:360,fps:12,dprCap:1}:{pixelCap:720,fps:30,dprCap:2};
 }
 
+/** IntersectionObserver callbacks can arrive after a queued paint. */
+export function vachiCanvasInViewport(
+ rect:Pick<DOMRectReadOnly,'width'|'height'|'top'|'right'|'bottom'|'left'>,
+ viewportWidth:number,
+ viewportHeight:number,
+){
+ return rect.width>0&&rect.height>0&&viewportWidth>0&&viewportHeight>0&&
+  rect.bottom>0&&rect.right>0&&rect.top<viewportHeight&&rect.left<viewportWidth;
+}
+
 /** One scheduled frame at a time; cancelling or replacing the lease also
  * invalidates callbacks already dispatched by an animation-frame provider. */
 export function createVachiFrameLease(request:(callback:(now:number)=>void)=>number,cancel:(id:number)=>void){
