@@ -145,3 +145,18 @@ it('preserves a long account label as the native link and does not duplicate it 
  expect(css).toContain('flex-wrap:wrap;align-items:center;justify-content:space-between');
  expect(css).toContain('overflow-wrap:anywhere');
 });
+
+it('gives the real planner a full-width editorial section and groups five tasks into the same three stages',()=>{
+ const home=renderToStaticMarkup(<MemoryRouter><VahedchiProductLanding/></MemoryRouter>);
+ expect(home).toContain('vh-hero-kicker');
+ expect(home).toContain('vh-home-section-copy');
+ expect(home.match(/class="vh-editorial-index"/g)).toHaveLength(2);
+ expect(home).toContain('aria-labelledby="vh-education-title"');
+ const page=readFileSync('src/pages/VahedchiPublicPage.tsx','utf8');
+ expect(page).toContain('semesterStages.map');
+ expect(page).toContain('studentTools.indexOf(tool)+1');
+ expect(page).toContain('data-public-task-stage');
+ const css=readFileSync('src/brand/public-experience.css','utf8');
+ expect(css).toContain('.vh-clean-home .vh-studio{grid-template-columns:minmax(0,1fr)');
+ expect(css).toContain('.vh-public-stage-group');
+});

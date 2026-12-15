@@ -83,7 +83,14 @@ try{
   assert.equal(await footer.locator('a[aria-current=page]').count(),1);
   assert.match(await footer.locator('a[aria-current=page]').getAttribute('href'),/features$/);
   assert.equal(await page.locator('[data-public-tour]').count(),0);
+  assert.deepEqual(await page.locator('[data-public-task-stage]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-public-task-stage'))),['prepare','choose','register']);
+  assert.deepEqual(await page.locator('[data-public-task-stage]').evaluateAll(nodes=>nodes.map(node=>node.querySelectorAll('[data-student-step]').length)),[2,2,1]);
   await fit('compact public features');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-product-feature-stages-mobile.png'),fullPage:true,animations:'disabled'});
+  await page.setViewportSize({width:1440,height:900});
+  await fit('desktop public features');
+  await page.screenshot({path:path.join(artifacts,'vahedchi-product-feature-stages-desktop.png'),fullPage:true,animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
   await page.goto(base+'#/features/registration',{waitUntil:'domcontentloaded'});
   await page.locator('[data-public-product-page="/features"]').waitFor();
   await page.goto(base+'#/for-universities',{waitUntil:'domcontentloaded'});
@@ -93,6 +100,13 @@ try{
   await page.goto(base+'#/',{waitUntil:'domcontentloaded'});
   await page.locator('[data-product-design="vahedchi"]').waitFor();
   const prereq=page.locator('[data-public-proof=prerequisite]');
+  for(const width of [320,390,768,1024,1440]){
+   await page.setViewportSize({width,height:844});
+   await fit('public editorial composition '+width);
+   const studio=await page.locator('.vh-studio').boundingBox(),planner=await page.locator('.vh-studio .vh-product-visual').boundingBox();
+   assert(studio&&planner&&planner.width>=studio.width-12,'Planner must use the full available section width');
+  }
+  await page.setViewportSize(initialViewport);
   await prereq.getByRole('checkbox').uncheck();
   assert.equal(await prereq.locator('[data-state=blocked]').count(),2);
   assert.equal(await page.locator('[data-public-tour=week]').count(),1);
