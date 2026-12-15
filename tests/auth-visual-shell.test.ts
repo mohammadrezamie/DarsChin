@@ -16,3 +16,10 @@ describe('shared accessible auth visual shell',()=>{
   expect(read('src/components/AuthPageFrame.tsx')).toContain("BASE_URL+'art/academic-layers.svg'");
  });
 });
+
+it('uses the product semantic accent on account actions with a forced-colors fallback',()=>{
+ const css=read('src/brand/vahedchi-product.css');
+ expect(css).toContain('html[data-design-system=vahedchi] .vh-auth .dc-auth-form .dc-primary-action{');
+ expect(css).toContain('background:var(--vh-accent);color:var(--vh-on-accent);border:1px solid var(--vh-accent)');
+ expect(css).toContain('background:ButtonFace;color:ButtonText;border-color:ButtonText;filter:none');
+});

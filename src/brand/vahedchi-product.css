@@ -1019,3 +1019,15 @@ html.dark .vh-auth .dc-auth-form input[aria-invalid=true]{outline-color:#fca5a5}
 .vh-auth .vh-auth-aside h2{line-height:1.6;text-wrap:balance}
 @media(max-width:400px){.vh-auth{padding-inline:clamp(.65rem,3vw,1.25rem)}.vh-auth .dc-auth-form{padding-inline:clamp(.75rem,3vw,1.25rem)}}
 @media(forced-colors:active){.vh-auth .dc-auth-form input[aria-invalid=true]{outline:2px solid Highlight}}
+
+/* Match account actions to the approved product CTA, not the legacy
+ * glass gradient. Keep native disabled and focus semantics. */
+html[data-design-system=vahedchi] .vh-auth .dc-auth-form .dc-primary-action{
+ background:var(--vh-accent);color:var(--vh-on-accent);border:1px solid var(--vh-accent);
+ border-radius:12px;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+ min-block-size:48px
+}
+html[data-design-system=vahedchi] .vh-auth .dc-auth-form .dc-primary-action:not(:disabled):hover{background:var(--vh-accent);color:var(--vh-on-accent);filter:brightness(.94)}
+html[data-design-system=vahedchi] .vh-auth .dc-auth-form .dc-secondary-action{background:var(--vh-paper);color:var(--vh-ink);border:1px solid var(--vh-border);border-radius:12px;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-design-system=vahedchi] .vh-auth .dc-auth-form .dc-primary-action:disabled{opacity:.55}
+@media(forced-colors:active){html[data-design-system=vahedchi] .vh-auth .dc-auth-form :is(.dc-primary-action,.dc-secondary-action){background:ButtonFace;color:ButtonText;border-color:ButtonText;filter:none}}

@@ -17,7 +17,7 @@ const educationTools=[
  {icon:CalendarDays,title:'مدیریت ارائهٔ دروس',desc:'گروه‌ها، استادان و برنامهٔ ارائه را در محدودهٔ دسترسی مرور کن.',tab:'offerings'},
 ] as const;
 function PublicTaskRow({icon:Icon,title,desc,target,step,id}:{icon:LucideIcon;title:string;desc:string;target:string|null;step?:number;id:string}){
- const content=<><span className="vh-public-tool-icon"><Icon size={26} aria-hidden="true"/></span><div className="vh-tool-copy">{step!==undefined&&<span className="vh-tool-step" aria-hidden="true">گام {step.toLocaleString('fa-IR')}</span>}{step!==undefined?<h3>{title}</h3>:<h2>{title}</h2>}<p>{desc}</p></div></>;
+ const content=<><span className="vh-public-tool-icon"><Icon size={26} aria-hidden="true"/></span><div className="vh-tool-copy">{step!==undefined?<h3>{title}</h3>:<h2>{title}</h2>}<p>{desc}</p></div></>;
  return <article data-public-task={id} data-task-available={target?'true':'false'}>{target?<Link className="vh-public-tool-link" to={target} aria-label={'ورود به '+title}>{content}<span className="vh-public-tool-arrow"><ArrowLeft size={20} aria-hidden="true"/></span></Link>:<div className="vh-public-tool-static">{content}</div>}</article>;
 }
 export function VahedchiPublicPage(){
@@ -27,7 +27,7 @@ export function VahedchiPublicPage(){
   <VahedchiPublicMain>
    {pathname==='/features'?<>
     <div className="vh-clean-title"><h1 id="vh-title">امکانات واحدچی</h1><p>از بررسی چارت تا آماده‌سازی انتخاب واحد؛ ابزارهای موردنیاز دانشجو در یک مسیر.</p></div>
-    <div className="vh-public-stage-list" aria-label="مسیر برنامه‌ریزی دانشجو">{semesterStages.map((stage,ordinal)=><section key={stage.id} className="vh-public-stage-group" data-public-task-stage={stage.id} aria-labelledby={'vh-stage-'+stage.id}><div className="vh-public-stage-heading"><span aria-hidden="true">{(ordinal+1).toLocaleString('fa-IR')}</span><h2 id={'vh-stage-'+stage.id}>{stage.title}</h2></div><ol className="vh-clean-tools vh-journey-list" role="list" aria-label={stage.title}>{studentTools.filter(tool=>tool.stage===stage.id).map(tool=>{const step=studentTools.indexOf(tool)+1;return <li key={tool.tab} data-student-step={step}><PublicTaskRow icon={tool.icon} title={tool.title} desc={tool.desc} id={tool.tab} step={step} target={entry.studentTask(tool.tab)}/></li>})}</ol></section>)}</div>
+    <div className="vh-public-stage-list" aria-label="مسیر برنامه‌ریزی دانشجو">{semesterStages.map((stage,ordinal)=><section key={stage.id} className="vh-public-stage-group" data-public-task-stage={stage.id} aria-labelledby={'vh-stage-'+stage.id}><div className="vh-public-stage-heading"><span aria-hidden="true">{(ordinal+1).toLocaleString('fa-IR')}</span><h2 id={'vh-stage-'+stage.id}>{stage.title}</h2></div><ol className="vh-clean-tools vh-journey-list" start={studentTools.findIndex(tool=>tool.stage===stage.id)+1} role="list" aria-label={stage.title}>{studentTools.filter(tool=>tool.stage===stage.id).map(tool=>{const step=studentTools.indexOf(tool)+1;return <li key={tool.tab} data-student-step={step}><PublicTaskRow icon={tool.icon} title={tool.title} desc={tool.desc} id={tool.tab} step={step} target={entry.studentTask(tool.tab)}/></li>})}</ol></section>)}</div>
     {!entry.studentTask('passed')&&<p className="vh-public-access-note">دسترسی مستقیم به ابزارها پس از ورود به میز کار دانشجویی فراهم می‌شود.</p>}
     <Link className="vh-primary" to={entry.start}>{entry.label}<ArrowLeft size={19} aria-hidden="true"/></Link>
    </>:pathname==='/for-universities'?<>

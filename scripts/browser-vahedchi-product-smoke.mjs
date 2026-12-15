@@ -89,6 +89,12 @@ try{
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-feature-stages-mobile.png'),fullPage:true,animations:'disabled'});
   await page.setViewportSize({width:1440,height:900});
   await fit('desktop public features');
+  const stageGeometry=await page.locator('[data-public-task-stage]').evaluateAll(stages=>stages.map(stage=>{
+   const rows=[...stage.querySelectorAll('[data-student-step]')].map(row=>row.getBoundingClientRect());
+   return {count:rows.length,sameRow:rows.length===2?Math.abs(rows[0].top-rows[1].top)<2:true};
+  }));
+  assert.deepEqual(stageGeometry,[{count:2,sameRow:true},{count:2,sameRow:true},{count:1,sameRow:true}]);
+  assert.equal(await page.locator('.vh-tool-step').count(),0);
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-feature-stages-desktop.png'),fullPage:true,animations:'disabled'});
   await page.setViewportSize({width:390,height:844});
   await page.goto(base+'#/features/registration',{waitUntil:'domcontentloaded'});
@@ -246,7 +252,9 @@ try{
   assert.equal(await page.locator('.vh-clean-education a').count(),1);
   record('interactive timetable sample: keyboard, real collision, empty/reset, no plan mutation, four widths and skip link');
   assert.equal(await page.locator('#vh-questions').count(),0);
-  await page.evaluate(()=>window.scrollTo(0,0));
+  // Capture an idle visual state after the separately asserted keyboard
+  // checks; a focused skip link is valid but must not obscure the visual review.
+  await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();window.scrollTo(0,0);});
   await fit('product home');await page.screenshot({path:path.join(artifacts,'vahedchi-product-home-light.png'),fullPage:true,animations:'disabled'});
   record('default Pages product: concise home, real sample, one primary action and one footer');
   const theme=page.locator('.vh-header .vh-theme-switch');
@@ -300,7 +308,7 @@ try{
   }finally{await themeTab.close();}
   await theme.getByRole('radio',{name:'شب',exact:true}).check();
   record('landing theme: two manual choices, persisted reload and independent system preference, with live browser chrome and cross-tab synchronization');
-  await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));await actor.waitFor({state:'visible',timeout:30000});await page.evaluate(()=>window.scrollTo(0,0));await fit('dark product');await page.screenshot({path:path.join(artifacts,'vahedchi-product-home-dark.png'),fullPage:true,animations:'disabled'});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));await actor.waitFor({state:'visible',timeout:30000});await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();window.scrollTo(0,0);});await fit('dark product');await page.screenshot({path:path.join(artifacts,'vahedchi-product-home-dark.png'),fullPage:true,animations:'disabled'});
   await page.locator('.vh-hero .vh-primary').click();await page.locator('[data-product-workspace="student"]').waitFor({state:'visible',timeout:30000});
   assert.equal(await page.locator('.pasho-companion,.pasho-orbit,.vc-cockpit-orbit').count(),0);await fit('student shell');
   assert.equal(await page.locator('.vc-cockpit,.darschin-mobile-home').count(),0);
@@ -816,9 +824,22 @@ try{
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-cohort-allocation.png'),fullPage:true,animations:'disabled'});
   await cohortPreview.locator('summary').first().click();
   record('cohort preview: 400 synthetic entrants, explicit batch apply, capacity rejection and local CSV download');
-  for(const route of ['/login','/register','/forgot-password']){await page.goto(base+'#'+route,{waitUntil:'domcontentloaded'});await page.locator('[data-product-auth]').waitFor();await page.locator('form').first().waitFor();await page.locator('h1').first().waitFor();assert.equal(await page.locator('h1').count(),1);assert.equal(await page.locator('.vh-auth-progress [aria-current=step]').count(),1);assert.equal(await page.locator('.vh-auth-theme input[type=radio]').count(),2);assert.equal(await page.locator('.vh-auth-preview-note').count(),1);await fit(route);assert.equal(await page.locator('.pasho-companion,.pasho-orbit').count(),0);await page.screenshot({path:path.join(artifacts,'vahedchi-product-'+route.slice(1)+'.png'),animations:'disabled'});}
+  for(const route of ['/login','/register','/forgot-password']){await page.goto(base+'#'+route,{waitUntil:'domcontentloaded'});await page.locator('[data-product-auth]').waitFor();await page.locator('form').first().waitFor();await page.locator('h1').first().waitFor();assert.equal(await page.locator('h1').count(),1);assert.equal(await page.locator('.vh-auth-progress [aria-current=step]').count(),1);assert.equal(await page.locator('.vh-auth-theme input[type=radio]').count(),2);assert.equal(await page.locator('.vh-auth-preview-note').count(),1);await fit(route);assert.equal(await page.locator('.pasho-companion,.pasho-orbit').count(),0);await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();window.scrollTo(0,0);});await page.screenshot({path:path.join(artifacts,'vahedchi-product-'+route.slice(1)+'.png'),fullPage:true,animations:'disabled'});}
   await page.goto(base+'#/login',{waitUntil:'domcontentloaded'});
   const invalidMobile=page.locator('#login-mobile');
+  const authTheme=page.locator('.vh-auth-theme');
+  for(const name of ['روز','شب']){
+   await authTheme.getByRole('radio',{name,exact:true}).check();
+   await page.waitForFunction(expected=>document.documentElement.classList.contains('dark')===expected,name==='شب');
+   const palette=await page.locator('.vh-auth .dc-auth-form button[type=submit]').evaluate(el=>{
+    const style=getComputedStyle(el),expected=document.createElement('span');
+    expected.style.backgroundColor='var(--vh-accent)';expected.style.color='var(--vh-on-accent)';el.append(expected);
+    const token=getComputedStyle(expected),result={background:style.backgroundColor,expectedBackground:token.backgroundColor,color:style.color,expectedColor:token.color,image:style.backgroundImage};expected.remove();return result;
+   });
+   assert.equal(palette.background,palette.expectedBackground);assert.equal(palette.color,palette.expectedColor);assert.equal(palette.image,'none');
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.screenshot({path:path.join(artifacts,'vahedchi-product-login-'+(name==='روز'?'light':'dark')+'.png'),fullPage:true,animations:'disabled'});
+  }
   await invalidMobile.fill('123');
   await page.getByRole('button',{name:'ادامه',exact:true}).click();
   await page.locator('#auth-form-error').waitFor();

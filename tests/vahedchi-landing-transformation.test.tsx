@@ -160,3 +160,12 @@ it('gives the real planner a full-width editorial section and groups five tasks 
  expect(css).toContain('.vh-clean-home .vh-studio{grid-template-columns:minmax(0,1fr)');
  expect(css).toContain('.vh-public-stage-group');
 });
+
+it('preserves ordered feature tasks without displaying redundant task numbers',()=>{
+ const source=readFileSync('src/pages/VahedchiPublicPage.tsx','utf8');
+ expect(source).toContain('start={studentTools.findIndex(tool=>tool.stage===stage.id)+1}');
+ expect(source).not.toContain('className="vh-tool-step"');
+ const css=readFileSync('src/brand/public-experience.css','utf8');
+ expect(css).toContain('.vh-clean-public .vh-public-stage-group .vh-journey-list{grid-template-columns:repeat(2,minmax(0,1fr))');
+ expect(css).toContain('li:only-child{grid-column:1/-1}');
+});
