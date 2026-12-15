@@ -5,7 +5,8 @@ import {VahedchiLandingHeader} from '../brand/VahedchiLandingHeader';
 import {VahedchiPublicMain} from '../brand/VahedchiPublicMain';
 import { vahedchiProduct, vahedchiLandingPreview } from '../brand/vahedchi-preview';
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { studentGuideReturn } from '../utils/student-workspace-navigation';
 import { ArrowLeft, BookOpenText, HelpCircle, Search, ShieldCheck, ChevronDown, X } from 'lucide-react';
 import { studentSectionHelp } from '../help/student-sections';
 import { usePashoHelp } from '../brand/PashoPreviewFrame';
@@ -27,15 +28,21 @@ const questions = [
 const categories = [
   ['offerings', 'بررسی درس‌ها'], ['schedule', 'برنامهٔ هفتگی'],
   ['registration', 'صف ثبت'], ['recommendations', 'پیشنهادها'],
-  ['passed', 'درس‌های پاس‌شده'], ['demand', 'نیازسنجی'], ['support', 'پشتیبانی'],
+  ['wishlist', 'سبد علاقه‌مندی'], ['passed', 'درس‌های پاس‌شده'], ['demand', 'نیازسنجی'], ['support', 'پشتیبانی'],
 ] as const;
 
 export const StudentGuide: React.FC = () => {
   const [query, setQuery] = useState('');
   const pashoHelp = usePashoHelp();
   const {user,isLoading}=useAuth();
+  const {state}=useLocation();
+  const returnTo=studentGuideReturn(state,{demo:publicDemoEnabled,workspace:!isLoading&&!!user?.roles.includes('student')&&!user?.mustChangePassword});
   const entry=landingEntry(publicDemoEnabled,user,isLoading);
   const normalized = normalizeHelpSearch(query);
+  const returnLink = returnTo && <Link to={returnTo.to}
+    className={vahedchiProduct?'vh-secondary vh-guide-return':'mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-teal-300 px-4 font-bold text-teal-900 focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-teal-700 dark:text-teal-100'}>
+    بازگشت به بخش قبلی میز کار <ArrowLeft size={17} aria-hidden="true"/>
+  </Link>;
   const filteredCategories = useMemo(() => categories.filter(([id, label]) => {
     const item = studentSectionHelp[id];
     return matchesHelpSearch(normalized,[label,item.title,item.purpose,...item.steps,'note' in item?item.note:'']);
@@ -46,9 +53,9 @@ export const StudentGuide: React.FC = () => {
   if(vahedchiProduct)return <div dir="rtl" lang="fa" className="vh-home vh-rebuild vh-clean-public vh-guide" data-public-product-page="/help">
     <VahedchiLandingHeader account={entry.account} accountLabel={entry.accountLabel}/>
     <VahedchiPublicMain>
-      <div className="vh-clean-title vh-guide-title"><h1 id="vh-title">راهنمای واحدچی</h1><p>پاسخ سؤال‌ها و مراحل کار با ابزارهای انتخاب واحد.</p></div>
+      <div className="vh-clean-title vh-guide-title"><h1 id="vh-title">راهنمای واحدچی</h1><p>پاسخ سؤال‌ها و مراحل کار با ابزارهای انتخاب واحد.</p>{returnLink}</div>
       <div className="vh-guide-search"><label htmlFor="darschin-guide-search">دنبال چه چیزی هستی؟</label><div className="vh-guide-field"><Search size={22} aria-hidden="true"/><input id="darschin-guide-search" type="search" value={query} onChange={event=>setQuery(event.currentTarget.value)} placeholder="مثلاً پیش‌نیاز، تداخل یا کد درس"/>{query&&<button type="button" aria-label="پاک کردن جست‌وجو" onClick={()=>{setQuery('');document.getElementById('darschin-guide-search')?.focus();}}><X size={20} aria-hidden="true"/></button>}</div>{normalized&&<p role="status" className="vh-guide-count">{(filteredCategories.length+filteredQuestions.length).toLocaleString('fa-IR')} نتیجه</p>}</div>
-      {filteredCategories.length>0&&<section aria-labelledby="help-sections-title" className="vh-guide-group"><h2 id="help-sections-title">راهنمای ابزارها</h2><div className="vh-guide-list">{filteredCategories.map(([id])=>{const item=studentSectionHelp[id];return <details key={id} onToggle={event=>{if(event.currentTarget.open)pashoHelp(id);}}><summary><span><strong>{item.title}</strong><small>{item.purpose}</small></span><ChevronDown size={20} aria-hidden="true"/></summary><div className="vh-guide-answer"><ol>{item.steps.map(step=><li key={step}>{step}</li>)}</ol>{'note' in item&&<p className="vh-guide-note">{brandCopy(item.note)}</p>}<Link className="vh-guide-task" to={entry.student(id)}>رفتن به این بخش <ArrowLeft size={17} aria-hidden="true"/></Link></div></details>;})}</div></section>}
+      {filteredCategories.length>0&&<section aria-labelledby="help-sections-title" className="vh-guide-group"><h2 id="help-sections-title">راهنمای ابزارها</h2><div className="vh-guide-list">{filteredCategories.map(([id])=>{const item=studentSectionHelp[id];return <details key={id} onToggle={event=>{if(event.currentTarget.open&&id!=='wishlist')pashoHelp(id);}}><summary><span><strong>{item.title}</strong><small>{item.purpose}</small></span><ChevronDown size={20} aria-hidden="true"/></summary><div className="vh-guide-answer"><ol>{item.steps.map(step=><li key={step}>{step}</li>)}</ol>{'note' in item&&<p className="vh-guide-note">{brandCopy(item.note)}</p>}<Link className="vh-guide-task" to={entry.student(id)}>رفتن به این بخش <ArrowLeft size={17} aria-hidden="true"/></Link></div></details>;})}</div></section>}
       {filteredQuestions.length>0&&<section className="vh-guide-group" aria-labelledby="help-faq-title"><h2 id="help-faq-title">سؤال‌های متداول</h2><div className="vh-guide-list">{filteredQuestions.map(({q,a})=><details key={q}><summary><strong>{q}</strong><ChevronDown size={20} aria-hidden="true"/></summary><div className="vh-guide-answer"><p>{a}</p></div></details>)}</div></section>}
       {!filteredCategories.length&&!filteredQuestions.length&&<div className="vh-guide-empty"><Search size={28} aria-hidden="true"/><h2>نتیجه‌ای پیدا نشد</h2><p>یک کلمه کوتاه‌تر یا نام ابزار را امتحان کن.</p></div>}
       <div className="vh-guide-support"><div><h2>مشکل حل نشد؟</h2><p>از بخش پشتیبانی میز کار، درخواست خودت را ثبت کن.</p></div><Link to={entry.student('support')} className="vh-secondary">پشتیبانی <ArrowLeft size={18} aria-hidden="true"/></Link></div>
@@ -70,6 +77,7 @@ export const StudentGuide: React.FC = () => {
         <span className="text-xs font-black text-teal-800 dark:text-teal-300">راهنمای جامع دانشجو</span>
         <h1 className="mt-2 text-[clamp(1.7rem,5vw,2.7rem)] font-black leading-[1.65]">از اولین ورود تا آماده‌شدن برای انتخاب واحد</h1>
         <p className="mt-3 max-w-3xl text-sm leading-8 text-slate-600 dark:text-slate-300 sm:text-base">برای هر ابزار توضیح کوتاه و کاربردی، مراحل شروع و پاسخ سؤال‌های پرتکرار آماده کرده‌ایم. لازم نیست تمام بخش‌ها را یک‌جا یاد بگیری؛ از همان قسمت که لازم داری شروع کن.</p>
+        {returnLink}
         <label htmlFor="darschin-guide-search" className="mt-6 block text-xs font-bold text-slate-600 dark:text-slate-300">جست‌وجو در راهنما و سؤال‌ها</label>
         <div className="relative mt-2">
           <Search aria-hidden="true" className="pointer-events-none absolute right-4 top-3.5 h-5 w-5 text-slate-400" />
@@ -87,7 +95,7 @@ export const StudentGuide: React.FC = () => {
               <span className="text-xs font-black text-teal-800 dark:text-teal-300">{label}</span>
               <h3 className="mt-1 text-lg font-black">{item.title}</h3>
               <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{item.purpose}</p>
-              <details onToggle={event => { if (event.currentTarget.open) pashoHelp(id); }} className="mt-3 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
+              <details onToggle={event => { if (event.currentTarget.open && id !== 'wishlist') pashoHelp(id); }} className="mt-3 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
                 <summary className="min-h-11 cursor-pointer py-2 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">چطور از این بخش استفاده کنم؟</summary>
                 <ol className="space-y-2 pb-2 pt-2 text-sm leading-7 text-slate-700 dark:text-slate-200">
                   {item.steps.map(step => <li key={step}>• {step}</li>)}

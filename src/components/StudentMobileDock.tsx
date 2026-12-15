@@ -4,13 +4,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, MoreHorizontal } from 'lucide-react';
 import {studentDockItems} from './student-workspace-items';
-import type {StudentWorkspaceId} from '../utils/student-workspace-navigation';
+import type {StudentWorkspaceId,studentGuideState} from '../utils/student-workspace-navigation';
 
 export type StudentDestination = StudentWorkspaceId;
 
 interface Props {
   active: StudentDestination;
   demandAvailable: boolean;
+  guideState?: ReturnType<typeof studentGuideState>;
   onSelect: (destination: StudentDestination) => void;
 }
 
@@ -19,7 +20,7 @@ interface Props {
  * used workspaces are permanent; the secondary destinations are still
  * discoverable by a labelled, keyboard-accessible sheet.
  */
-export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, onSelect }) => {
+export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, onSelect, guideState }) => {
   const [expanded, setExpanded] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -150,7 +151,7 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
                   </button>
                 );
               })}
-              <Link to="/help" onClick={() => {closeReason.current='navigate';setExpanded(false);}}
+              <Link to="/help" state={guideState} onClick={() => {closeReason.current='navigate';setExpanded(false);}}
                 className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-2 text-right text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-teal-900 dark:bg-teal-950/30 dark:text-teal-200">
                 <BookOpen aria-hidden="true" className="h-5 w-5 shrink-0" />
                 <span className="min-w-0"><span className="block text-sm font-extrabold">راهنمای استفاده</span><span className="block text-xs leading-6">آموزش همهٔ بخش‌ها و پاسخ سؤال‌های متداول</span></span>
