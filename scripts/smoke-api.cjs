@@ -111,6 +111,7 @@ async function main() {
   const health = await requestJson('/api/health');
   if (health.status !== 200 || health.body.status !== 'ok') throw new Error('Health response failed');
   if (health.body.releaseSha !== testReleaseSha) throw new Error('Release fingerprint mismatch');
+  await require('./verify-extension-delivery.cjs').verifyExtensionDelivery(baseUrl, root);
 
   const missing = await requestJson('/api/not-a-real-route');
   if (missing.status !== 404 || missing.body.success !== false) throw new Error('API 404 contract failed');

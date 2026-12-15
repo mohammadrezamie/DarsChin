@@ -2,9 +2,17 @@
 
 This unpacked Chromium extension was built for the legacy Educationalyar offering workflow. It is not required for DarsChin planning and has not established compatibility with Me'yar, Golestan, or any live university portal. It does not enroll students or replace their university's official registration process.
 
+## Obtain the supported package
+
+Use the application's download action when the Express API is available, or
+build an archive from the current source as described below. Old ZIPs in Git
+are historical snapshots, not the current extension. Static frontend builds
+do not deliver those snapshots. Manual JSON intake remains available when
+there is no extension download.
+
 ## Load an unpacked build
 
-1. Build the [repository](https://github.com/mohammadrezamie/DarsChin#local-development) with `bun run build` and extract the generated `darschyn-chrome-extension-v*.zip` to a new folder. Use a package you built or trust; do not load an unknown archive.
+1. Build the [repository](https://github.com/mohammadrezamie/DarsChin#local-development) with `bun run build` and extract the generated `build/extension/darschyn-chrome-extension-v*.zip` to a new folder. Use a package you built or trust; do not load an unknown archive.
 2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, enable **Developer mode**, and choose **Load unpacked**.
 3. Choose the extracted folder containing `manifest.json`. The current manifest name is **Darschyn Educationalyar Extension**; the popup remains Persian.
 4. Disable or remove this unpacked extension when you no longer need it. This guide does not certify browser-store publication or every Chromium variant.
