@@ -59,7 +59,12 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const [filter,setFilter]=useState<CourseDiscoveryFilter>('all');
   const [saving, setSaving] = useState(false);
   const [batch,setBatch]=useState<{base:string[];ids:string[];catalog:readonly BasketCourse[]}|null>(null);
+  const [repair,setRepair]=useState<{base:string[];catalog:readonly BasketCourse[]}|null>(null);
+  const repairRegion=useRef<HTMLDivElement>(null);
+  const repairTrigger=useRef<HTMLButtonElement>(null);
+  const selectedHeading=useRef<HTMLHeadingElement>(null);
   const headingId=useId();
+  const repairId=useId();
   const saveInFlight=useRef(false);
   useEffect(() => {
     let active = true;
@@ -109,6 +114,17 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const batchCurrent=Boolean(batch&&batch.catalog===catalog&&JSON.stringify(batch.base)===JSON.stringify(wishlistCourseIds));
   const batchPreview=batchCurrent&&batch?previewWishlistAddition(catalog,wishlistCourseIds,batch.ids,academicMaxUnits):null;
   const batchBlocked=editsDisabled||analysisRefreshing;
+  const repairCurrent=Boolean(repair&&repair.catalog===catalog&&JSON.stringify(repair.base)===JSON.stringify(wishlistCourseIds));
+  const repairBlocked=saving||locked||analysisRefreshing||Boolean(batch);
+  const confirmRepair=async()=>{
+    if(!repairCurrent||repairBlocked||!outdatedIds.length)return;
+    const ownsFocus=()=>Boolean(repairRegion.current?.contains(document.activeElement));
+    const owner=ownsFocus()?document.activeElement:null;
+    if(await mutate(selected.map(item=>item.id))){
+      setRepair(null);
+      if(owner&&(!owner.isConnected&&document.activeElement===document.body||ownsFocus()))selectedHeading.current?.focus();
+    }
+  };
   const toggleBatch=(id:string)=>setBatch(old=>old&&old.catalog===catalog?{...old,ids:old.ids.includes(id)?old.ids.filter(x=>x!==id):[...old.ids,id]}:old);
 
   const mutate = async (ids: string[]) => {
@@ -176,12 +192,21 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
         </div>
       )}
       {!loading && !error && outdatedIds.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-          <p>{outdatedIds.length.toLocaleString('fa-IR')} درس سبد متعلق به چارت فعلی نیست یا قبلاً پاس شده؛ هیچ‌چیز خودکار پاک نشده است. برای ویرایش سبد، اول این موارد را پاک کن.</p>
-          <button type="button" disabled={saving || locked} onClick={() => void mutate(selected.map(item => item.id))}
+        <div ref={repairRegion} data-wishlist-repair className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-7 text-amber-950 dark:border-amber-950 dark:bg-amber-950/30 dark:text-amber-200">
+          <p role="status">{fa(outdatedIds.length)} درس ذخیره‌شده در فهرست فعلی چارت دیده نمی‌شود. برنامه و سبدت هنوز تغییر نکرده‌اند.</p>
+          <button ref={repairTrigger} type="button" disabled={repairBlocked} aria-expanded={Boolean(repair)}
+            aria-controls={repair?repairId:undefined} onClick={()=>setRepair(repair?null:{base:[...wishlistCourseIds],catalog})}
             className="min-h-11 rounded-xl border border-amber-400 px-3 font-bold focus-visible:ring-2 focus-visible:ring-amber-500">
-            پاک‌کردن موارد نامعتبر
+            بررسی اصلاح سبد
           </button>
+          {repair&&<div id={repairId} role="group" aria-label="بازبینی درس‌های خارج از فهرست" className="space-y-2 border-t border-amber-300 pt-2 dark:border-amber-800">
+            {repairCurrent?<p><strong>{fa(outdatedIds.length)} مورد خارج از فهرست</strong> از سبد حذف می‌شود و {fa(selected.length)} درس فعلی می‌ماند. سابقهٔ دروس و گروه‌های ذخیره‌شده در برنامه تغییر نمی‌کند.</p>:
+              <p role="status">چارت یا سبد عوض شده است. این بازبینی دیگر معتبر نیست؛ دوباره آن را باز کن.</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={repairBlocked||!repairCurrent} onClick={()=>void confirmRepair()} className="dc-primary-action min-h-11 px-3 text-xs">تأیید حذف موارد خارج از فهرست</button>
+              <button type="button" disabled={saving} onClick={()=>{setRepair(null);repairTrigger.current?.focus();}} className="dc-secondary-action min-h-11 px-3 text-xs">حفظ سبد فعلی</button>
+            </div>
+          </div>}
         </div>
       )}
       {loading && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">در حال دریافت درس‌های چارت…</p>}
@@ -244,7 +269,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
           </div>
         </div>
         <div className="min-w-0 rounded-2xl border border-emerald-200 bg-white p-3 dark:border-emerald-950 dark:bg-slate-900">
-          <h4 className="mb-3 text-sm font-bold">{courseFirst ? 'درس‌های انتخاب‌شده' : 'ترتیب علاقه‌مندی‌ها'}</h4>
+          <h4 ref={selectedHeading} tabIndex={-1} className="mb-3 text-sm font-bold">{courseFirst ? 'درس‌های انتخاب‌شده' : 'ترتیب علاقه‌مندی‌ها'}</h4>
           {courseFirst && <p className="mb-3 text-[11px] leading-6 text-slate-600 dark:text-slate-300">ترتیب نهایی را در صف مرحلهٔ بعد می‌چینی؛ اینجا فقط درس‌ها را اضافه یا حذف کن.</p>}
           <div className="max-h-[28rem] space-y-2 overflow-y-auto">
             {selected.map((c, index) => (
