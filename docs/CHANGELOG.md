@@ -33,3 +33,6 @@ At the time, the owner designated Persian for GitHub documentation, including th
 - Distinguished successful and unsuccessful states in admin monitoring instead of showing only “received.” Some tests had not run when these notes were recorded.
 
 For current evidence, see the [project status checklist](PROJECT_STATUS.md) and [documentation guide](START_HERE.md). The [historical security incident](https://github.com/mohammadrezamie/DarsChin/issues/4) remains separate.
+
+## Unreleased — scheduler component coverage foundation
+- Record the University Course Scheduler's exact-credit component model candidate in [PR #89](https://github.com/mohammadrezamie/university-course-scheduler/pull/89). This is documentation-only in DarsChin; no successor runtime, data or deployment change. The scheduler PR's documentation check passed after its evidence-ledger correction; Rust CI is still in progress. Component-level session assignment, institutional approval and workload are not yet qualified.
