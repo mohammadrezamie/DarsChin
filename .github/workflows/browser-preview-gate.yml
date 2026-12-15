@@ -58,14 +58,12 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Build the static Pages preview without deployment
         run: node scripts/build-pages-preview.mjs
-      - name: Configure the hosted Ubuntu archive
-        run: bash scripts/configure-browser-apt.sh
       - name: Install isolated pinned browser tooling
         run: |
           BROWSER_QA_ROOT="$RUNNER_TEMP/darschin-browser-runtime"
           echo "BROWSER_QA_ROOT=$BROWSER_QA_ROOT" >> "$GITHUB_ENV"
           npm install --prefix "$BROWSER_QA_ROOT" --no-audit --no-fund --ignore-scripts --package-lock=false playwright@1.61.1
-          node "$BROWSER_QA_ROOT/node_modules/playwright/cli.js" install --with-deps "$BROWSER_ENGINE"
+          node scripts/provision-browser-runtime.mjs "$BROWSER_ENGINE" "$BROWSER_QA_ROOT"
       - name: Run real browser smoke and responsive checks
         run: node scripts/browser-preview-smoke.mjs
       - name: Preserve synthetic screenshots and diagnostics
