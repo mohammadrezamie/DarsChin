@@ -20,3 +20,7 @@ export const demoSections:DraftSection[]=[
 // Explicit synthetic section templates; credits never determine teaching minutes.
 import type {SectionTemplate} from '../domain/department-offering-suggestions';
 export const demoSectionTemplates:SectionTemplate[]=[{courseId:'circuits',capacity:30,sessionDurations:[60,60],distinctDays:true},{courseId:'signals',capacity:35,sessionMinutes:120}];
+
+// Deliberately separate synthetic rule profile. Verified means accepted within
+// this fixture only; no institutional approval or inference from actual credits.
+export const demoFixedSectionTemplates:SectionTemplate[]=['circuits','signals'].map(courseId=>({courseId,capacity:courseId==='circuits'?30:35,sessionMinutes:150,fixedSlotRule:{days:['شنبه','دوشنبه'],rule:{credits:3,minutesPerCredit:50,start:'08:00',end:'18:30',breakRule:{kind:'interval',start:'12:10',end:'12:40'},verified:true}}}));

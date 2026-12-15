@@ -11,6 +11,7 @@ import { summarizeCourseTeachers, validRatingScores, type TeacherRating } from '
 import { ruleScopeCourseIds, rulesBlockingAssignmentRemoval, scopedDependencyErrors } from '../domain/curriculum-rule-scope';
 import type { Curriculum, CurriculumCourse, EntryYear } from '../types';
 import { sameCurriculumScope, studentCurriculumCandidates } from '../domain/student-curriculum';
+import {summarizeStudentChartProgress} from '../domain/student-chart-progress';
 import { demandResponseMatchesBinding } from '../domain/demand-cohort-charts';
 import { readDependencySources } from '../domain/course-dependency-insights';
 import { demandDependencyReport } from '../domain/demand-dependency';
@@ -354,7 +355,7 @@ function academicLimits(s: DemoStore): AcademicLimitInfo {
     progress[key]+=c.units;
   }
   return {
-    ...defaults, effectiveMinUnits: 0, effectiveMaxUnits: 99,
+    ...defaults, chartProgress:summarizeStudentChartProgress(s.profile,(s.collections['/api/curriculum']||[]) as Curriculum[],demoAssignments(s,true),currentCourses(s),earned), effectiveMinUnits: 0, effectiveMaxUnits: 99,
     isFinalSemester: s.profile.isFinalSemesterOverride === true,
     isGradeA: false, isSummer: false,
     totalCurriculumUnits: total, passedUnits: passed, remainingUnits: total - passed,

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { CourseRecommendation, CourseEligibilityResult } from '../types';
 import { catalogSearchKey } from '../utils/catalog-search';
+import {CourseRecommendationsPanel} from './CourseRecommendationsPanel';
 
 export type RecommendationSelectionFilter = 'all' | 'selected' | 'unselected';
 export type RecommendationPriorityFilter = 'all' | CourseRecommendation['priority'];
@@ -34,7 +35,11 @@ export function filterRecommendationRows(
   });
 }
 
-interface RecommendationsPanelProps {
+export interface RecommendationsPanelProps {
+  courseFirst?: boolean;
+  locked?: boolean;
+  analysisRefreshing?: boolean;
+  onOpenSchedule?: () => void;
   recommendations: CourseRecommendation[];
   evaluations: CourseEligibilityResult[];
   selectedOfferingIds: string[];
@@ -45,7 +50,7 @@ interface RecommendationsPanelProps {
   onOpenDemand?: () => void;
 }
 
-export const RecommendationsPanel: React.FC<RecommendationsPanelProps> = ({
+const LegacyRecommendationsPanel: React.FC<RecommendationsPanelProps> = ({
   recommendations,
   evaluations,
   selectedOfferingIds,
@@ -53,6 +58,8 @@ export const RecommendationsPanel: React.FC<RecommendationsPanelProps> = ({
   demandCourseIds = [],
   demandSurveyAvailable = false,
   onOpenDemand,
+  locked=false,
+  analysisRefreshing=false,
 }) => {
   const [search, setSearch] = useState('');
   const [priority, setPriority] = useState<RecommendationPriorityFilter>('all');
@@ -241,6 +248,7 @@ export const RecommendationsPanel: React.FC<RecommendationsPanelProps> = ({
                       <button
                         type="button"
                         aria-pressed={isSelected}
+                        disabled={locked||analysisRefreshing}
                         onClick={() => onToggleScheduleOffering(rec.offeringId!)}
                         className={`vh-recommendation-action min-h-11 flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl transition-all ${
                           isSelected
@@ -271,3 +279,6 @@ export const RecommendationsPanel: React.FC<RecommendationsPanelProps> = ({
     </div>
   );
 };
+
+/** Product workspace uses course-first comparison; retain legacy contracts. */
+export const RecommendationsPanel:React.FC<RecommendationsPanelProps>=(props)=>props.courseFirst?<CourseRecommendationsPanel {...props}/>:<LegacyRecommendationsPanel {...props}/>;

@@ -55,3 +55,18 @@ it('scopes catalog identity to the student, academic context, track and profile 
  expect(studentCatalogContextKey(profile,'chart2')).not.toBe(key);
  expect(studentCatalogContextKey(null,'chart')).not.toBe(key);
 });
+
+it('previews explicit additive batches without losing existing order or inferring eligibility',async()=>{
+ const {previewWishlistAddition}=await import('../src/domain/student-course-discovery');
+ const existing=['a'],proposed=['b','b','a','c'];
+ expect(previewWishlistAddition(catalog,existing,proposed,4)).toEqual({ids:['a','b','c'],additions:['b','c'],credits:{units:9,limit:4,delta:-5}});
+ expect(existing).toEqual(['a']);expect(proposed).toEqual(['b','b','a','c']);
+ expect(previewWishlistAddition(catalog,['missing'],['a'],4)).toBeNull();
+ expect(previewWishlistAddition(catalog,['a'],['missing'],4)).toBeNull();
+ expect(previewWishlistAddition(catalog,['a','a'],['b'],4)).toBeNull();
+});
+it('summarizes saved courses without counting duplicated groups as selectable',async()=>{
+ const {summarizeSavedWishlist}=await import('../src/domain/student-course-discovery');
+ const result=summarizeSavedWishlist(catalog,['a','b','c','missing'],[row('a'),row('a'),row('b')],[]);
+ expect(result).toMatchObject({selectable:1,unconfirmed:1,notOffered:1,missing:['missing']});
+});

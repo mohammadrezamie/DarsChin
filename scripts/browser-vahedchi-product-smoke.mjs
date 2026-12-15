@@ -16,6 +16,53 @@ const report={engine,viewport,checks:[],pageErrors:[],unexpectedApiRequests:[],b
 let server,browser,context,page;
 const record=name=>{report.checks.push(name);console.log('VAHEDCHI PRODUCT PASS: '+name);};
 const env={...Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('VITE_'))),NODE_ENV:'production'};
+// Browser-side timing starts at the real keydown and records focusin itself.
+// Playwright's animation-frame polling can time out even after that event.
+async function followPublicLink(link,hash,destination,firstFrame=false){
+  const limit=2500;
+  await link.focus();
+  await page.evaluate(({hash,destination,limit,firstFrame})=>{
+    const routeIsReady=()=>location.hash===hash&&document.querySelector(destination);
+    window.vahedchiFocusReceipt=new Promise(resolve=>{
+      let started=null,focussed=null,frame=null,timer=null,raf=null;
+      function finish(){
+        clearTimeout(timer);
+        if(raf!==null)cancelAnimationFrame(raf);
+        document.removeEventListener('keydown',begin,true);
+        document.removeEventListener('focusin',onFocus,true);
+        resolve({focussed,frame});
+      }
+      function onFocus(event){
+        if(started===null||focussed!==null||!routeIsReady()||event.target!==document.getElementById('vh-main'))return;
+        focussed=performance.now()-started;
+        if(!firstFrame||frame!==null)finish();
+      }
+      function observeFrame(){
+        if(!routeIsReady()){raf=requestAnimationFrame(observeFrame);return;}
+        frame={mainFocused:document.activeElement===document.getElementById('vh-main'),elapsed:performance.now()-started};
+        if(focussed!==null)finish();
+      }
+      function begin(event){
+        if(event.key!=='Enter'||started!==null)return;
+        started=performance.now();
+        clearTimeout(timer);
+        timer=setTimeout(finish,limit);
+        if(firstFrame)raf=requestAnimationFrame(observeFrame);
+      }
+      document.addEventListener('keydown',begin,true);
+      document.addEventListener('focusin',onFocus,true);
+      timer=setTimeout(finish,limit);
+    });
+  },{hash,destination,limit,firstFrame});
+  await page.keyboard.press('Enter');
+  const observed=await page.evaluate(()=>window.vahedchiFocusReceipt);
+  assert(observed.focussed!==null&&observed.focussed<=limit,'Named destination did not receive focus within '+limit+'ms: '+JSON.stringify(observed));
+  if(firstFrame)assert(observed.frame?.mainFocused&&observed.frame.elapsed<=limit,'Named destination did not own focus at its first frame: '+JSON.stringify(observed));
+  assert.equal(new URL(page.url()).hash,hash);
+  assert.equal(await page.locator('#vh-main').evaluate(el=>document.activeElement===el),true);
+  report.publicFocus??=[];
+  report.publicFocus.push({hash,...observed});
+}
 async function fit(label){const geometry=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,dir:getComputedStyle(document.querySelector('.darschin-app-shell')).direction}));assert(geometry.scroll<=geometry.w+2,label+' '+JSON.stringify(geometry));assert.equal(geometry.dir,'rtl');}
 try{
   buildPagesPreview({brand:'vahedchi',output,env});
@@ -104,9 +151,8 @@ try{
   await hamburger.focus();
   await page.keyboard.press('Enter');await menu.waitFor();
   assert.equal(await menu.getByRole('button',{name:'بستن منوی سایت'}).evaluate(el=>document.activeElement===el),true);
-  await menu.getByRole('link',{name:'راهنما',exact:true}).focus();await page.keyboard.press('Enter');
-  await page.locator('[data-public-product-page="/help"]').waitFor();await menu.waitFor({state:'hidden'});
-  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
+  await followPublicLink(menu.getByRole('link',{name:'راهنما',exact:true}),'#/help','[data-public-product-page="/help"]');
+  await menu.waitFor({state:'hidden'});
   assert.equal(await publicMain.getByRole('heading',{level:1}).innerText(),'راهنمای واحدچی');
   assert.equal(await publicSkip.count(),1);
   await publicSkip.focus();await page.keyboard.press('Enter');
@@ -121,12 +167,8 @@ try{
   const currentDesktop=page.locator('.vh-nav a[aria-current=page]');
   assert.equal(await currentDesktop.innerText(),'راهنما');
   assert.equal(await currentDesktop.evaluate(el=>document.activeElement===el),true,'Breakpoint handoff must favor the current route');
-  await page.locator('.vh-nav').getByRole('link',{name:'درباره ما',exact:true}).focus();await page.keyboard.press('Enter');
-  await page.locator('[data-public-product-page="/about"]').waitFor();
-  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
-  await page.getByRole('link',{name:'صفحه اصلی واحدچی',exact:true}).focus();await page.keyboard.press('Enter');
-  await page.locator('[data-product-design="vahedchi"]').waitFor();
-  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
+  await followPublicLink(page.locator('.vh-nav').getByRole('link',{name:'درباره ما',exact:true}),'#/about','[data-public-product-page="/about"]');
+  await followPublicLink(page.getByRole('link',{name:'صفحه اصلی واحدچی',exact:true}),'#/','[data-product-design="vahedchi"]',true);
   assert.equal(await publicSkip.count(),1);
   await page.setViewportSize({width:320,height:780});
   await hamburger.focus();await page.keyboard.press('Enter');await menu.waitFor();
@@ -251,10 +293,24 @@ try{
     const dock=page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}),more=dock.getByRole('button',{name:'بخش‌های بیشتر میز کار'});
     const sheet=page.getByRole('dialog',{name:'سایر بخش‌های میز کار دانشجو'});
     const beforeOverflow=await page.evaluate(()=>document.body.style.overflow);
+    await page.evaluate(()=>{
+      const close=HTMLDialogElement.prototype.close;
+      window.studentSheetOverflowAtClose=[];
+      HTMLDialogElement.prototype.close=function(...args){
+        if(this.open&&this.getAttribute('aria-label')==='سایر بخش‌های میز کار دانشجو')
+          window.studentSheetOverflowAtClose.push(document.body.style.overflow);
+        return close.apply(this,args);
+      };
+    });
+    const checkReleasedScroll=async()=>assert.equal(
+      await page.evaluate(()=>window.studentSheetOverflowAtClose.at(-1)),beforeOverflow,
+      'Dismissal must release the body before the native dialog closes',
+    );
     await more.click();await sheet.waitFor({state:'visible'});
     assert.equal(await sheet.locator('[data-student-destination]').count(),5);
     await assertStudentDockFocusIsolation(page,sheet);
     await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});
+    await checkReleasedScroll();
     assert.equal(await more.evaluate(el=>document.activeElement===el),true);
     assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
     await more.click();await sheet.waitFor({state:'visible'});
@@ -265,6 +321,7 @@ try{
       const desktopNav=page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'});
       await desktopNav.waitFor({state:'visible'});
       assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
+      await checkReleasedScroll();
       await page.waitForFunction(()=>document.querySelector('.vh-student-desktop-nav button[aria-current="page"]')===document.activeElement);
       await page.setViewportSize(size);
       await dock.waitFor({state:'visible'});
@@ -274,6 +331,7 @@ try{
     await sheet.locator('[data-student-destination="wishlist"]').click();
     await page.locator('[data-student-section="wishlist"]').waitFor({state:'visible'});
     assert.equal(await more.getAttribute('aria-current'),'page');
+    await checkReleasedScroll();
     await dock.getByRole('button',{name:'برنامه',exact:true}).click();
     record('student mobile secondary sheet: Escape, resize, scroll lock, focus handoff and real wishlist route');
   }else{
@@ -318,6 +376,10 @@ try{
   const records=page.locator('[data-student-records]');
   await records.locator('[data-record-course-id]').first().waitFor({state:'visible',timeout:30000});
   const allCount=await records.locator('[data-record-course-id]').count();assert(allCount>0);
+  const chartProgress=page.locator('[data-chart-progress]:not(.vh-chart-progress-compact)');
+  await chartProgress.waitFor({state:'visible'});
+  assert((await chartProgress.locator('[data-chart-category]').count())>0);
+  await chartProgress.getByText('این نمای پوشش فهرست چارت است، نه درصد قطعی فارغ‌التحصیلی.',{exact:false}).waitFor();
   const completion=records.getByRole('combobox',{name:'وضعیت ثبت قبولی',exact:true});
   await completion.selectOption('passed');
   assert.equal(await records.locator('[data-record-course-id][aria-pressed=false]').count(),0);
@@ -340,6 +402,13 @@ try{
   const recs=page.locator('[data-student-recommendations]');
   await recs.locator('[data-recommendation-row]').first().waitFor({state:'visible',timeout:30000});
   const recCount=await recs.locator('[data-recommendation-row]').count();assert(recCount>0);
+  assert.equal(await recs.locator('[data-recommendation-course]').count(),recCount);
+  const courseIds=await recs.locator('[data-recommendation-course]').evaluateAll(els=>els.map(el=>el.getAttribute('data-recommendation-course')));
+  assert.equal(new Set(courseIds).size,recCount);
+  const firstComparison=recs.locator('[data-recommendation-groups]').first();
+  await firstComparison.locator('summary').click();
+  assert.equal(await firstComparison.getAttribute('open'),'');
+  await firstComparison.locator('summary').click();
   await recs.getByRole('combobox',{name:'وضعیت در برنامه',exact:true}).selectOption('selected');
   assert.equal(await recs.locator('[data-recommendation-row][data-selected=false]').count(),0);
   await recs.getByRole('combobox',{name:'وضعیت در برنامه',exact:true}).selectOption('unselected');
@@ -363,7 +432,11 @@ try{
   await fit('guided student milestone track');
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-journey-start.png'),animations:'disabled'});
   await journey.getByRole('button',{name:'پرونده‌ام را بررسی و تأیید کردم',exact:true}).click();
+  await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]||'').get('tab')==='passed');
+  await journey.locator('[aria-current=step][aria-label="مرحلهٔ ۲: سوابق درس‌ها"]').waitFor({state:'visible'});
   await journey.getByRole('button',{name:'سوابق ثبت‌شده را بررسی کردم',exact:true}).click();
+  await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]||'').get('tab')==='offerings');
+  await journey.locator('[aria-current=step][aria-label="مرحلهٔ ۳: شرایط این ترم"]').waitFor({state:'visible'});
   await journey.getByRole('button',{name:'انتخاب درس‌ها و پیشنهادها',exact:true}).click();
   // A URL change alone is not evidence that the confirmed step has rendered.
   const currentStep=journey.locator('button[aria-current="step"]');
@@ -457,10 +530,21 @@ try{
   assert.deepEqual(await readDemoPlan(),beforeDiscovery,'Discovery filters must never alter saved choices');
   await fit('student course discovery');
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-course-discovery.png'),fullPage:true,animations:'disabled'});
-  record('course discovery: status filter, empty search, reset, unchanged plan and RTL fit');
+  const beforeBatch=await readDemoPlan();
+  await registration.getByRole('button',{name:'انتخاب چند درس',exact:true}).click();
+  const wishlistBatch=registration.locator('[data-wishlist-batch]');
+  const choices=registration.locator('input[aria-label^="انتخاب چندتایی "]');
+  if(await choices.count()>0){await choices.first().check();assert.equal(await wishlistBatch.getByRole('button',{name:'تأیید افزودن درس‌های منتخب'}).isEnabled(),true);}
+  assert.deepEqual(await readDemoPlan(),beforeBatch,'Batch selection is local until explicitly saved');
+  await wishlistBatch.getByRole('button',{name:'انصراف از انتخاب چندتایی'}).click();
+  assert.deepEqual(await readDemoPlan(),beforeBatch,'Cancelling batch must not change saved plan');
+  record('course discovery: status filter, empty search, reset, unchanged plan, local batch cancellation and RTL fit');
   if(!(await readDemoPlan()).wishlistCourseIds?.includes('math2')){
-    await registration.getByRole('button',{name:'افزودن ریاضی عمومی ۲ به سبد',exact:true}).click();
+    await registration.getByRole('button',{name:'انتخاب چند درس',exact:true}).click();
+    await registration.getByRole('checkbox',{name:'انتخاب چندتایی ریاضی عمومی ۲',exact:true}).check();
+    await wishlistBatch.getByRole('button',{name:'تأیید افزودن درس‌های منتخب',exact:true}).click();
     await registration.getByRole('button',{name:'حذف ریاضی عمومی ۲ از سبد',exact:true}).waitFor();
+    assert((await readDemoPlan()).wishlistCourseIds.includes('math2'));
   }
   await courseNext.click();
   const mathTeachers=registration.locator('[data-teacher-course="math2"]');
@@ -629,6 +713,13 @@ try{
   await department.getByRole('button',{name:'افزودن گروه نمونه',exact:true}).click();
   await department.getByRole('article',{name:'گروه نمونه ۳',exact:true}).getByText('استاد نامشخص',{exact:true}).waitFor();
   await department.getByRole('button',{name:'حذف گروه نمونه ۳',exact:true}).click();
+  const method=department.getByRole('combobox',{name:'روش ساعت‌بندی پیشنهاد'});
+  await method.selectOption('fixed');
+  await department.getByRole('button',{name:'محاسبه پیشنهاد نمونه',exact:true}).click();
+  const fixedProposal=department.getByRole('region',{name:'نتیجه پیشنهاد گروه‌ها',exact:true});
+  await fixedProposal.getByText('آزمایشگاه مدار: تقاضا نامشخص',{exact:true}).waitFor();
+  assert.equal(await fixedProposal.getByRole('button',{name:'افزودن پیشنهاد به پیش‌نویس نمونه',exact:true}).count(),1);
+  await method.selectOption('flexible');await fixedProposal.waitFor({state:'hidden'});
   await department.getByRole('button',{name:'محاسبه پیشنهاد نمونه',exact:true}).click();
   const proposal=department.getByRole('region',{name:'نتیجه پیشنهاد گروه‌ها',exact:true});
   await proposal.getByText('آزمایشگاه مدار: تقاضا نامشخص',{exact:true}).waitFor();
@@ -658,6 +749,10 @@ try{
   await draft.getByRole('button',{name:'ارسال نمونه برای بررسی',exact:true}).click();
   await draft.getByRole('button',{name:'تأیید نسخه نمونه توسط آموزش',exact:true}).click();
   await draft.getByText('نسخه تأییدشده ثابت است. تغییرات جاری در آن اعمال نمی‌شوند.',{exact:true}).waitFor();
+  for(const [label,ext] of [['دریافت CSV برنامه نمونه','csv'],['دریافت جدول HTML نمونه','html']]){
+   const file=page.waitForEvent('download');await draft.getByRole('button',{name:label,exact:true}).click();
+   assert((await file).suggestedFilename().endsWith('.'+ext));
+  }
   await fit('department planning preview');
   await page.screenshot({path:path.join(artifacts,'vahedchi-product-department-planner.png'),fullPage:true,animations:'disabled'});
   await planningPreview.locator('summary').first().click();

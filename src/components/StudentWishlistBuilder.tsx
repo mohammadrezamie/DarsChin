@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
-import { candidateCreditSummary, discoverCourses, matchesDiscoveryFilter, type CourseDiscoveryFilter } from '../domain/student-course-discovery';
+import { candidateCreditSummary, discoverCourses, matchesDiscoveryFilter, previewWishlistAddition, summarizeSavedWishlist, type CourseDiscoveryFilter } from '../domain/student-course-discovery';
 import type { CourseEligibilityResult, CourseRecommendation } from '../types';
 const discoveryFilters:readonly {id:CourseDiscoveryFilter;label:string}[]=[
  {id:'all',label:'همه'}, {id:'recommended',label:'پیشنهادها'}, {id:'selectable',label:'گروه مجاز'},
@@ -58,6 +58,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const [search, setSearch] = useState('');
   const [filter,setFilter]=useState<CourseDiscoveryFilter>('all');
   const [saving, setSaving] = useState(false);
+  const [batch,setBatch]=useState<{base:string[];ids:string[];catalog:readonly BasketCourse[]}|null>(null);
   const headingId=useId();
   const saveInFlight=useRef(false);
   useEffect(() => {
@@ -103,9 +104,15 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   const available=discovered.filter(row=>matchesDiscoveryFilter(row,activeFilter));
   const counts=Object.fromEntries(discoveryFilters.map(item=>[item.id,discovered.filter(row=>matchesDiscoveryFilter(row,item.id)).length]));
   const fa=(n:number)=>n.toLocaleString('fa-IR');
+  const savedSummary=useMemo(()=>summarizeSavedWishlist(catalog,wishlistCourseIds,evaluations,recommendations),[catalog,wishlistCourseIds,evaluations,recommendations]);
+  const savedById=new Map(savedSummary.rows.map(row=>[row.course.id,row]));
+  const batchCurrent=Boolean(batch&&batch.catalog===catalog&&JSON.stringify(batch.base)===JSON.stringify(wishlistCourseIds));
+  const batchPreview=batchCurrent&&batch?previewWishlistAddition(catalog,wishlistCourseIds,batch.ids,academicMaxUnits):null;
+  const batchBlocked=editsDisabled||analysisRefreshing;
+  const toggleBatch=(id:string)=>setBatch(old=>old&&old.catalog===catalog?{...old,ids:old.ids.includes(id)?old.ids.filter(x=>x!==id):[...old.ids,id]}:old);
 
   const mutate = async (ids: string[]) => {
-    if (locked || saving || saveInFlight.current || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return;
+    if (locked || saving || saveInFlight.current || !currentCatalog?.courses || ids.some(id => !byId.has(id))) return false;
     saveInFlight.current=true;
     setSaveError('');
     setSaving(true);
@@ -113,8 +120,10 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
     try {
       const saved = await onSave(ids);
       if (!saved) setSaveError('درس‌ها ذخیره نشدند؛ فهرست قبلی حفظ شده است.');
+      return saved;
     } catch {
       setSaveError('ارتباط هنگام ذخیرهٔ درس‌ها برقرار نشد؛ دوباره تلاش کن.');
+      return false;
     } finally {
       saveInFlight.current=false;
       setSaving(false);
@@ -123,8 +132,8 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
   };
 
   return (
-    <section dir="rtl" aria-labelledby={headingId} className="space-y-4">
-      <header className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-950 dark:bg-emerald-950/30">
+    <section dir="rtl" aria-labelledby={headingId} className={"space-y-4"+(courseFirst?" vh-wishlist-workspace":"")}>
+      <header className="vh-wishlist-intro rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-950 dark:bg-emerald-950/30">
         <h3 id={headingId} className="flex items-center gap-2 text-base font-extrabold text-emerald-950 dark:text-emerald-100">
           <BookOpenCheck className="h-5 w-5" aria-hidden="true" /> {courseFirst ? 'انتخاب درس و پیشنهاد هوشمند' : 'سبد علاقه‌مندی به درس‌ها'}
         </h3>
@@ -154,6 +163,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
         </div>}
       </header>
 
+      {courseFirst&&currentCatalog?.courses&&!analysisRefreshing&&<div className="vh-wishlist-summary" aria-label="وضعیت درس‌های ذخیره‌شده" data-wishlist-summary>{[["دارای گروه مجاز",savedSummary.selectable],["نیازمند بررسی",savedSummary.unconfirmed],["بدون گروه در گزارش",savedSummary.notOffered],["خارج از فهرست فعلی",savedSummary.missing.length]].map(([label,count])=><div key={label}><strong>{fa(Number(count))}</strong><span>{label}</span></div>)}</div>}
       {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs dark:border-rose-900 dark:bg-rose-950/30">{saveError}</p>}
       {error && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
@@ -176,6 +186,16 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
       )}
       {loading && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">در حال دریافت درس‌های چارت…</p>}
 
+      {courseFirst&&currentCatalog?.courses&&<section className="vh-wishlist-batch" aria-label="افزودن چند درس" data-wishlist-batch>
+        {!batch?<button type="button" disabled={batchBlocked} className="dc-secondary-action min-h-11 px-3 text-xs" onClick={()=>setBatch({base:[...wishlistCourseIds],ids:[],catalog})}>انتخاب چند درس</button>:<>
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">پیش‌نویس افزودن چند درس</strong><button type="button" disabled={saving} className="dc-secondary-action min-h-11 px-3 text-xs" onClick={()=>setBatch(null)}>انصراف از انتخاب چندتایی</button></div>
+          {!batchPreview?<p role="status" className="text-xs">فهرست چارت یا سبد تغییر کرده؛ این پیش‌نویس قابل ثبت نیست. انصراف بده و دوباره انتخاب کن.</p>:<>
+            <p className="text-xs leading-7" role="status">{fa(batchPreview.additions.length)} درس جدید · مجموع پیشنهادی پس از ثبت: {batchPreview.credits.units===null?'نامشخص':fa(batchPreview.credits.units)+' واحد'}. هیچ درس قبلی حذف نمی‌شود.</p>
+            {batchPreview.additions.length>0&&<ul className="text-xs leading-7 list-disc ps-5">{batchPreview.additions.map(id=><li key={id}>{byId.get(id)?.name}</li>)}</ul>}
+            <button type="button" disabled={batchBlocked||!batchPreview.additions.length} className="dc-primary-action min-h-11 px-3 text-xs" onClick={async()=>{if(batchBlocked||!batchPreview.additions.length)return;if(await mutate(batchPreview.ids))setBatch(null);}}>تأیید افزودن درس‌های منتخب</button>
+          </>}
+        </>}
+      </section>}
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -215,9 +235,9 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
                   </div>
                   {courseFirst&&<div className="text-[11px] leading-5"><p className={selectable?'text-emerald-700 dark:text-emerald-300':'text-amber-800 dark:text-amber-200'}>{analysisRefreshing?'وضعیت گروه در حال بررسی است':selectable?'گروه قابل انتخاب در گزارش فعلی دارد':groups.length?'هیچ گروه قابل انتخاب تأیید نشده'+(reason?'؛ '+reason:''):'وضعیت اخذ نامشخص؛ گروهی در گزارش فعلی یافت نشد'}</p>{rec?.reasons?.length>0&&<p className="text-slate-600 dark:text-slate-300">{rec.reasons.slice(0,2).join(' · ')}</p>}</div>}
                 </div>
-                <button type="button" disabled={editsDisabled} onClick={() => void mutate([...wishlistCourseIds, c.id])}
+                {batch?<label className="flex min-h-11 min-w-11 items-center justify-center"><input type="checkbox" aria-label={'انتخاب چندتایی '+c.name} checked={batch.ids.includes(c.id)} disabled={batchBlocked||!batchPreview} onChange={()=>toggleBatch(c.id)}/></label>:<button type="button" disabled={editsDisabled} onClick={() => void mutate([...wishlistCourseIds, c.id])}
                   aria-label={'افزودن ' + c.name + ' به سبد'}
-                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"><Plus className="h-5 w-5" aria-hidden="true" /></button>
+                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"><Plus className="h-5 w-5" aria-hidden="true" /></button>}
               </div>;
             })}
             {currentCatalog?.courses && !available.length && <p data-discovery-empty={search||activeFilter!=='all'?'filtered':'catalog'} role="status" className="p-4 text-xs text-slate-500 dark:text-slate-400">{search||activeFilter!=='all'?'درسی با جست‌وجو و فیلتر فعلی پیدا نشد. فیلترها را پاک کن.':'همهٔ درس‌های موجود به سبد افزوده شده‌اند یا چارت درس دیگری ندارد.'}</p>}
@@ -228,11 +248,12 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
           {courseFirst && <p className="mb-3 text-[11px] leading-6 text-slate-600 dark:text-slate-300">ترتیب نهایی را در صف مرحلهٔ بعد می‌چینی؛ اینجا فقط درس‌ها را اضافه یا حذف کن.</p>}
           <div className="max-h-[28rem] space-y-2 overflow-y-auto">
             {selected.map((c, index) => (
-              <div key={c.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-emerald-50/70 p-2.5 dark:bg-emerald-950/30">
+              <div key={c.id} data-saved-wishlist-course={c.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-emerald-50/70 p-2.5 dark:bg-emerald-950/30">
                 <span className="w-5 shrink-0 text-xs font-bold text-emerald-800 dark:text-emerald-300">{(index + 1).toLocaleString('fa-IR')}</span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-bold" title={c.name}>{c.name}</div>
                   <div className="text-xs text-slate-600 dark:text-slate-400">{c.units.toLocaleString('fa-IR')} واحد</div>
+                  {courseFirst&&<p className="text-xs leading-6" data-saved-availability={analysisRefreshing?'checking':savedById.get(c.id)?.availability}>{analysisRefreshing?'در حال بررسی':savedById.get(c.id)?.availability==='selectable'?'دارای گروه مجاز در گزارش':savedById.get(c.id)?.availability==='unconfirmed'?'نیازمند بررسی گروه':'بدون گروه در گزارش فعلی'}</p>}
                 </div>
                 {!courseFirst && <>
                 <button type="button" disabled={editsDisabled || index === 0} aria-label={'بالابردن اولویت ' + c.name}
@@ -242,7 +263,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
                   onClick={() => { const ids = [...wishlistCourseIds]; [ids[index], ids[index+1]] = [ids[index+1], ids[index]]; void mutate(ids); }}
                   className="grid min-h-11 min-w-9 place-items-center rounded-lg hover:bg-white disabled:opacity-30 dark:hover:bg-slate-800"><ArrowDown size={17} /></button>
                 </>}
-                <button type="button" disabled={editsDisabled} aria-label={'حذف ' + c.name + ' از سبد'}
+                <button type="button" disabled={editsDisabled||Boolean(batch)} aria-label={'حذف ' + c.name + ' از سبد'}
                   onClick={() => void mutate(wishlistCourseIds.filter(id => id !== c.id))}
                   className="grid min-h-11 min-w-9 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950/40"><Trash2 size={17} /></button>
               </div>

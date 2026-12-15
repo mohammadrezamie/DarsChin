@@ -197,3 +197,10 @@ it('does not advertise a complete queue when selected courses lack groups',()=>{
  expect(html).toMatch(/disabled=""[^>]*aria-label="کپی کد مدارهای الکتریکی"/);
  expect(html).toMatch(/disabled=""[^>]*aria-label="علامت ثبت مدارهای الکتریکی گروه 02"/);
 });
+
+it('offers a read-only status filter and quarantines conflicting report rows',()=>{
+ const html=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[offering]} selectedOfferingIds={[offering.offeringId]} coursePriorities={['test-course']} profile={profile} curriculumId="chart-example" onEditPriorities={()=>{}} onReorderCourses={()=>{}}/>);
+ expect(html).toContain('فیلتر وضعیت صف ثبت');expect(html).toContain('data-registration-state="checking"');
+ const duplicate=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[offering,{...offering,courseId:'other'}]} selectedOfferingIds={[offering.offeringId]} coursePriorities={['test-course']} profile={profile} curriculumId="chart-example" onEditPriorities={()=>{}} onReorderCourses={()=>{}}/>);
+ expect(duplicate).toContain('شناسهٔ گروه تکراری');expect(duplicate).not.toContain('کپی کد مدارهای الکتریکی');
+});

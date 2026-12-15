@@ -24,13 +24,23 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
   const sheetRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const releaseScrollRef = useRef<(() => void) | null>(null);
   const closeReason=useRef<'dismiss'|'navigate'|'desktop'>('dismiss');
   const {primary,secondary}=studentDockItems(vahedchiProduct);
   const secondaryItem=secondary.find(item=>item.id===active);
   const activeSecondary = Boolean(secondaryItem);
 
+  function releaseScroll() {
+    const restore = releaseScrollRef.current;
+    releaseScrollRef.current = null;
+    restore?.();
+  }
+
   function closeSheet(reason: 'dismiss' | 'navigate' | 'desktop') {
     closeReason.current = reason;
+    // A native close becomes observable before React commits the unmount.
+    // Restore the page's scroll state before the sheet leaves the top layer.
+    releaseScroll();
     // Unblock the destination before navigation tries to focus it.
     if (sheetRef.current?.open) sheetRef.current.close();
     setExpanded(false);
@@ -45,6 +55,7 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
     const oldOverflow = document.body.style.overflow;
     sheet.showModal();
     document.body.style.overflow = 'hidden';
+    releaseScrollRef.current = () => { document.body.style.overflow = oldOverflow; };
     closeRef.current?.focus({ preventScroll: true });
     const onResize = () => {
       if (desktop.matches || window.innerWidth >= 768) closeSheet('desktop');
@@ -52,8 +63,8 @@ export const StudentMobileDock: React.FC<Props> = ({ active, demandAvailable, on
     desktop.addEventListener('change', onResize);
     window.addEventListener('resize', onResize);
     return () => {
+      releaseScroll();
       if (sheet.open) sheet.close();
-      document.body.style.overflow = oldOverflow;
       desktop.removeEventListener('change', onResize);
       window.removeEventListener('resize', onResize);
       if (closeReason.current === 'desktop') {

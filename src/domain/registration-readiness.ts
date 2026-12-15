@@ -13,3 +13,15 @@ export function registrationReadiness(steps:readonly RegistrationStep[],chosenId
   waitingForDependency:verified?visible.filter(step=>canCopy(step)&&!usableMarks.has(step.courseId)&&step.dependencyCourseIds.some(id=>!usableMarks.has(id))).length:null,
   next:actionable[0]};
 }
+
+export type RegistrationRowState='marked'|'ready'|'waiting'|'review'|'checking';
+/** A single read-only status model for the visible checklist and its filters.
+ * Manual marks remain manual, not proof of official enrollment. */
+export function registrationRowState(step:RegistrationStep,marked:ReadonlySet<string>,verified:boolean):RegistrationRowState{
+ if(step.ambiguousPrimary)return 'review';
+ if(marked.has(step.courseId))return 'marked';
+ if(!verified)return 'checking';
+ if(!step.ready||!step.copyCode||!step.groupCode)return 'review';
+ if(step.dependencyCourseIds.some(id=>!marked.has(id)))return 'waiting';
+ return 'ready';
+}

@@ -891,3 +891,79 @@ html[data-design-system=vahedchi] .vh-student-desktop-nav{padding:.5rem;min-widt
 .vh-department-week-block[data-resource-valid=false]>div{border:2px dashed var(--vh-muted);background:var(--vh-canvas)}
 .vh-department-week-block strong{font-size:.77rem;overflow-wrap:anywhere}
 .vh-department-week-block bdi{direction:ltr;text-align:start;font-variant-numeric:tabular-nums;color:var(--vh-accent)}
+
+/* Course-first recommendations: score belongs to the course, not its first instructor. */
+.vh-course-rec-intro{display:grid;gap:1rem}
+.vh-course-rec-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.vh-course-rec-metrics>div{background:var(--vh-canvas);border:1px solid var(--vh-border);border-radius:10px;padding:.7rem;display:grid;gap:.2rem;min-width:0}
+.vh-course-rec-metrics strong{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.vh-course-rec-metrics span,.vh-course-rec-meta{font-size:.76rem;color:var(--vh-muted)}
+.vh-course-rec-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem}
+.vh-course-rec-score{display:grid;gap:.1rem;text-align:center;flex:none;padding:.45rem .65rem;background:var(--vh-canvas);border:1px solid var(--vh-border);border-radius:9px}
+.vh-course-rec-score strong{font-size:1.35rem;font-variant-numeric:tabular-nums;color:var(--vh-accent)}
+.vh-course-rec-score span{font-size:.72rem;color:var(--vh-muted)}
+.vh-course-rec-meta{display:flex;flex-wrap:wrap;gap:.45rem .8rem}
+.vh-course-rec-meta span{display:inline-flex;align-items:center;gap:.25rem}
+.vh-course-rec-details{border-top:1px solid var(--vh-border);padding-block:.25rem}
+.vh-course-rec-details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;font-weight:700;font-size:.85rem}
+.vh-course-rec-details>summary::-webkit-details-marker{display:none}
+.vh-course-rec-details[open]>summary svg{transform:rotate(180deg)}
+.vh-course-rec-group-list{display:grid;gap:.5rem}
+.vh-course-rec-group{display:flex;align-items:center;justify-content:space-between;gap:.7rem;border:1px solid var(--vh-border);border-radius:10px;background:var(--vh-paper);padding:.75rem;min-width:0}
+.vh-course-rec-group button{flex:none;max-width:100%}
+.vh-course-rec-group button:disabled{opacity:.55;cursor:not-allowed}
+.vh-course-rec-group button[aria-pressed=true]:not(:disabled){background:var(--vh-canvas);border:1px solid var(--vh-border);color:var(--vh-ink)}
+.vh-course-rec-details :is(summary,button):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
+@media(max-width:639px){.vh-course-rec-group{align-items:stretch;flex-direction:column}.vh-course-rec-group button{justify-content:center}.vh-course-rec-metrics>div{padding:.45rem}}
+
+.vh-wishlist-workspace .vh-wishlist-intro{background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-ink)}
+.vh-wishlist-workspace .vh-wishlist-intro :is(h3,p,span){color:var(--vh-ink)}
+.vh-wishlist-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.vh-wishlist-summary>div{display:grid;gap:.2rem;padding:.65rem;background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:10px;min-width:0}
+.vh-wishlist-summary strong{font-size:1.2rem;font-variant-numeric:tabular-nums;color:var(--vh-ink)}
+.vh-wishlist-summary span{font-size:.75rem;color:var(--vh-muted);overflow-wrap:anywhere}
+.vh-wishlist-batch{display:grid;gap:.6rem;padding:.75rem;border:1px solid var(--vh-border);border-radius:10px;background:var(--vh-paper)}
+.vh-wishlist-workspace input[type=checkbox]{width:20px;height:20px;accent-color:var(--vh-accent)}
+.vh-wishlist-workspace [data-saved-wishlist-course]{background:var(--vh-canvas);border:1px solid var(--vh-border)}
+@media(max-width:640px){.vh-wishlist-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Academic progress describes the actual chart list, never a graduation promise. */
+.vh-chart-progress{display:grid;gap:.8rem;padding:1rem;border:1px solid var(--vh-border);border-radius:var(--vh-radius);background:var(--vh-paper);color:var(--vh-ink);min-width:0}
+.vh-chart-progress-compact{border:0;border-top:1px solid var(--vh-border);border-radius:0}
+.vh-chart-progress header{display:flex;align-items:flex-start;gap:.6rem}
+.vh-chart-progress header svg{color:var(--vh-accent);flex:none}
+.vh-chart-progress h3{font-size:1rem;font-weight:800}
+.vh-chart-progress header p,.vh-chart-progress-note{font-size:.77rem;line-height:1.9;color:var(--vh-muted);overflow-wrap:anywhere}
+.vh-chart-progress-totals,.vh-chart-progress-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.vh-chart-progress-totals>div,.vh-chart-progress-categories>div{display:grid;gap:.35rem;border:1px solid var(--vh-border);border-radius:9px;padding:.65rem;background:var(--vh-canvas);min-width:0}
+.vh-chart-progress-totals strong{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.vh-chart-progress-categories strong{font-size:.85rem}
+.vh-chart-progress :is(span){font-size:.75rem;line-height:1.6;color:var(--vh-muted)}
+.vh-chart-progress-bar{display:flex;align-items:center;gap:.5rem}
+.vh-chart-progress progress{width:100%;height:.55rem;accent-color:var(--vh-accent)}
+
+/* Manual queue: state is textual; filter does not alter saved priority. */
+.vh-registration-queue .vh-queue-next{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;padding:.85rem;border:1px solid var(--vh-accent);background:var(--vh-accent-soft);border-radius:var(--vh-radius);color:var(--vh-ink)}
+.vh-queue-next>div{display:grid;gap:.2rem;min-width:0}
+.vh-queue-next span,.vh-queue-next p,.vh-queue-row-status{font-size:.75rem;line-height:1.75;color:var(--vh-muted)}
+.vh-queue-next strong{overflow-wrap:anywhere;font-size:1rem}
+.vh-queue-next p{grid-column:1/-1}
+.vh-queue-filters{display:flex;flex-wrap:wrap;gap:.4rem}
+.vh-queue-filters button{border-color:var(--vh-border);background:var(--vh-paper);color:var(--vh-ink)}
+.vh-queue-filters button[aria-pressed=true]{border-color:var(--vh-accent);background:var(--vh-accent-soft);color:var(--vh-ink)}
+.vh-queue-filters button:focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
+html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-list>li{background:var(--vh-paper);border-color:var(--vh-border)}
+html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-list>li[data-registration-state=marked]{background:var(--vh-accent-soft);border-color:var(--vh-accent)}
+
+/* Academic chart review: compact, read-only and independently scoped. */
+.vh-curriculum-review{background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-ink)}
+.vh-curriculum-review-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.vh-curriculum-review-metrics>div,.vh-curriculum-semester{display:grid;gap:.3rem;min-width:0;background:var(--vh-canvas);border:1px solid var(--vh-border);border-radius:8px;padding:.65rem}
+.vh-curriculum-review-metrics span,.vh-curriculum-semester span{font-size:.76rem;line-height:1.75;color:var(--vh-muted)}
+.vh-curriculum-review-metrics strong{font-size:1.2rem;font-variant-numeric:tabular-nums}
+.vh-curriculum-semester strong{font-size:.85rem}
+@media(max-width:640px){.vh-curriculum-review-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.vh-curriculum-review details{border-top:1px solid var(--vh-border);padding-block:.25rem}
+.vh-curriculum-review details li{overflow-wrap:anywhere}
+.vh-curriculum-review :is(summary,button,select):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
