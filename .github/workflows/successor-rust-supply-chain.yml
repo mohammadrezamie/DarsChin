@@ -25,7 +25,7 @@ jobs:
           sha256sum research/laravel-student-plan/Cargo.lock > "$RUNNER_TEMP/successor-rust-review/lock-sha256.txt"
       - run: rustup toolchain install 1.100.1 --profile minimal
       - name: Verify inventory privacy and fail-closed behavior
-        run: node --test scripts/research/student-plan-rust-inventory.test.mjs
+        run: node --test scripts/research/student-plan-rust-inventory-probe.mjs
       - name: Install pinned audit tool in disposable runner
         run: cargo +1.100.1 install cargo-audit --version 0.23.0 --locked
       - name: Check exact lock with fresh RustSec advisory database

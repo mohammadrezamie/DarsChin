@@ -355,6 +355,14 @@ mod tests {
         // The source is not overwritten; restore into a fresh isolated file.
         let restored=tempfile::Builder::new().prefix("vahedchi-student-handoff-").tempdir()?;
         std::fs::copy(dir.path().join("backup.sqlite"),restored.path().join("student-plan.sqlite"))?;
+        // Carry the checkpoint separately from the independently restored DB.
+        std::fs::copy(dir.path().join("trusted-checkpoint.json"),restored.path().join("trusted-checkpoint.json"))?;
+        node_phase(restored.path(),"legacy-restore-verify");
+        // A physically valid earlier backup must not pass the newer checkpoint.
+        let stale=tempfile::Builder::new().prefix("vahedchi-student-handoff-").tempdir()?;
+        std::fs::copy(dir.path().join("baseline.sqlite"),stale.path().join("student-plan.sqlite"))?;
+        std::fs::copy(dir.path().join("trusted-checkpoint.json"),stale.path().join("trusted-checkpoint.json"))?;
+        node_phase(stale.path(),"legacy-stale-verify");
         let third=app(restored.path(),false);
         let conn=connection(&third).await?;
         assert_eq!(lookup(&conn,a,None).await?,json!({"status":"found","value":{"revision":2,"plan":fixture["command"]["plan"]}}));
