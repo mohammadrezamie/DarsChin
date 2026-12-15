@@ -103,3 +103,5 @@ No changes to academic eligibility rules without the owner's explicit confirmati
 - [Conditional forms and complete course and minimum-value editing in demand drafts](SMART_DEMAND_DRAFT_EDITOR_20261115_FA.md).
 - [Department-wide next-term teaching allocation and timetable planner](DEPARTMENT_OFFERING_PLANNER.md) — owner directive OWN-DEPARTMENT-OFFERINGS-20261209, issue #418; requested, not implemented.
 - [Product-wide UX and design-system roadmap](PRODUCT_UX_DESIGN_SYSTEM_ROADMAP.md) — OWN-PRODUCT-UX-20261209, #423; requested, parallel v1 track.
+
+- [Vahedchi Version 1 and full successor contract](VAHEDCHI_V1_SUCCESSOR.md) — December 15, 2026 reciprocal owner decision and migration gate.

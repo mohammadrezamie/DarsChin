@@ -2,6 +2,10 @@
 
 Use this English guide for current repository navigation. The [historical document index](INDEX.md), dated reports, and [owner decision log](OWNER_DECISIONS_FA.md) remain available at their existing paths. A successful old test or preview does not qualify a newer commit.
 
+## Cross-repository Vahedchi release plan
+
+The owner has designated [University Course Scheduler](https://github.com/mohammadrezamie/university-course-scheduler) as the initial Vahedchi Version 1 department scheduler; DarsChin continues the complete successor. Read [the transition and preservation contract](VAHEDCHI_V1_SUCCESSOR.md) before any integration, branding or release change. Do not pause current full-product development or overwrite initial-release data.
+
 ## Try DarsChin
 
 - [Open the public frontend](https://dars-chin.vercel.app/) for the student demo or sample planner. The hosted administrator demo requires an authorized admin session; use the [isolated static build](GITHUB_PAGES_PREVIEW_FA.md#local-build) for a synthetic, account-free admin walkthrough.
