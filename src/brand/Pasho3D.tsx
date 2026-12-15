@@ -68,7 +68,7 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     if(!session||!node)return;
     const engine=session.engine;
     const ownsRenderer=()=>activeSession.current===session;
-    const frames=createVachiFrameLease(requestAnimationFrame,cancelAnimationFrame);
+    const frames=createVachiFrameLease(callback=>window.requestAnimationFrame(callback),id=>window.cancelAnimationFrame(id));
     const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
     const key=[mood,visit,cueKey,dock,presentation].join('|');
     if(playhead.current.key!==key)playhead.current={key,elapsed:0};

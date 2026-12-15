@@ -39,6 +39,7 @@ it('coalesces dirty frames and rejects callbacks from cancelled or disposed leas
  lease.cancel();lease.schedule(now=>{drawn.push(now);lease.schedule(n=>drawn.push(n));});
  callbacks.get(1)!(1);expect(drawn).toEqual([]);
  callbacks.get(2)!(2);expect(drawn).toEqual([2]);expect(next).toBe(3);
+ callbacks.get(2)!(99);expect(drawn).toEqual([2]);
  lease.close();callbacks.get(3)!(3);lease.schedule(now=>drawn.push(now));
  expect(drawn).toEqual([2]);expect(cancelled).toEqual([1,3]);expect(next).toBe(3);
 });

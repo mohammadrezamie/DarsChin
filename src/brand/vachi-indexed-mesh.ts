@@ -22,3 +22,18 @@ export function indexVachiMesh(source:Float32Array):VachiIndexedMesh{
   }
   return {vertices:new Float32Array(vertices),indices};
 }
+
+/** Renderer-owned lazy static geometry. Each key is constructed at most
+ * once per live cache; failed builds do not poison a later retry. No
+ * mutable geometry, user data or GPU handles are shared across scenes. */
+export function createVachiMeshCache<Key>(build:(key:Key)=>VachiIndexedMesh){
+ const meshes=new Map<Key,VachiIndexedMesh>();
+ return {
+  get(key:Key):VachiIndexedMesh{
+   const existing=meshes.get(key);
+   if(existing)return existing;
+   const mesh=build(key);meshes.set(key,mesh);return mesh;
+  },
+  clear(){meshes.clear();},
+ };
+}

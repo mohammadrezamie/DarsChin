@@ -2,9 +2,9 @@ import {withVachiFur} from './vachi-fur';
 import {withVachiFace} from './vachi-face';
 import {withVachiGarments} from './vachi-garment';
 import {vachiCoatColor,vachiCoatMode} from './vachi-coat';
-import {indexVachiMesh,type VachiIndexedMesh} from './vachi-indexed-mesh';
+import {indexVachiMesh,createVachiMeshCache} from './vachi-indexed-mesh';
 import {vachiRenderBudget,type VachiQuality} from './vachi-render-budget';
-import { buildMesh,pashoPose,pashoHeroPose,pashoProductPose,vachiReviewPose,meshKinds,type MeshKind } from './pasho-model';
+import { buildMesh,pashoPose,pashoHeroPose,pashoProductPose,vachiReviewPose,type MeshKind } from './pasho-model';
 import { centeredGaze,type Gaze } from './pasho-life';
 import type { PashoMood } from './pasho-state';
 import {withVachiStage,isFixedVachiStagePart} from './vachi-stage';
@@ -17,7 +17,9 @@ import {createVachiRaster,type RasterVertex} from './vachi-raster';
 /** Bounded true software rendering: depth buffer + interpolated vertex lighting. */
 export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
   const ctx=canvas.getContext('2d');if(!ctx)return null;
-  const meshes=Object.fromEntries(meshKinds.map(kind=>[kind,indexVachiMesh(buildMesh(kind,'low'))])) as Record<MeshKind,VachiIndexedMesh>;
+  // Build only the static meshes actually drawn in this scene. The
+  // fallback does not eagerly construct the whole research mesh library.
+  const meshes=createVachiMeshCache<MeshKind>(kind=>indexVachiMesh(buildMesh(kind,'low')));
   // Reuse a single scratch array of projected vertices. Every instance still
   // receives its own pose, normal transform and lighting before rasterizing.
   const projected:RasterVertex[]=[];
@@ -30,7 +32,7 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     raster.clear();
     const {camera,studio,portrait,travel}=resolveVachiDrawFrame({mood,time,reduced,stage,preset,productPresentation,review}),aspect=w/h;
     for(const p of withVachiFur(withVachiFace(withVachiGarments(withVachiStage(review?vachiReviewPose(review,mood,time,reduced,gaze):(productPresentation?pashoProductPose:studio?pashoHeroPose:pashoPose)(mood,time,reduced,gaze),studio),portrait,'low'),portrait),portrait)){
-      const offset=isFixedVachiStagePart(p.name)?0:travel,{vertices:v,indices}=p.geometry??meshes[p.mesh];
+      const offset=isFixedVachiStagePart(p.name)?0:travel,{vertices:v,indices}=p.geometry??meshes.get(p.mesh);
       const material=surfaceFor(p.name),roughness=surfaceRoughness[material],emission=vachiStageEmission(p.name,studio);
       const coat=vachiCoatMode(p.name,portrait);
       const transform=(i:number):RasterVertex=>{
@@ -52,5 +54,5 @@ export function createPashoSoftwareRenderer(canvas:HTMLCanvasElement){
     }
     frame.data.set(raster.pixels);ctx!.putImageData(frame,0,0);
   }
-  return {draw,dispose:()=>{raster=null;frame=null;projected.length=0;ctx.clearRect(0,0,canvas.width,canvas.height);}};
+  return {draw,dispose:()=>{raster=null;frame=null;projected.length=0;meshes.clear();ctx.clearRect(0,0,canvas.width,canvas.height);}};
 }

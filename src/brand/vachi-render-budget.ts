@@ -22,7 +22,7 @@ export function createVachiFrameLease(request:(callback:(now:number)=>void)=>num
    const ticket=++version;
    pending=request(now=>{
     if(closed||ticket!==version)return;
-    pending=null;callback(now);
+    pending=null;version++;callback(now);
    });
   },
   cancel(){version++;if(pending!==null)cancel(pending);pending=null;},

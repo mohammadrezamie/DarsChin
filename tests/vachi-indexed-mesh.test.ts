@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {indexVachiMesh} from '../src/brand/vachi-indexed-mesh';
+import {indexVachiMesh,createVachiMeshCache} from '../src/brand/vachi-indexed-mesh';
 import {buildMesh,meshKinds,pashoHeroPose} from '../src/brand/pasho-model';
 import {withVachiStage} from '../src/brand/vachi-stage';
 import {createVachiRaster,type RasterVertex} from '../src/brand/vachi-raster';
@@ -50,4 +50,29 @@ describe('VACHI exact indexed mesh rendering',()=>{
     for(const token of ['indexVachiMesh(buildMesh(kind))','gl.ELEMENT_ARRAY_BUFFER','gl!.drawElements','gl!.UNSIGNED_SHORT','gl!.deleteBuffer(b)'])expect(gpu).toContain(token);
     for(const token of ["indexVachiMesh(buildMesh(kind,'low'))",'for(let i=0;i<v.length;i+=6)transform(i)','projected[indices[i]]'])expect(cpu).toContain(token);
   });
+});
+
+it('builds only requested static meshes once per scene and releases the cache independently',()=>{
+ const calls:string[]=[];
+ const build=(kind:typeof meshKinds[number])=>{calls.push(kind);return indexVachiMesh(buildMesh(kind,'low'));};
+ const first=createVachiMeshCache(build),second=createVachiMeshCache(build);
+ expect(calls).toEqual([]);
+ const head=first.get('fox-head');
+ expect(first.get('fox-head')).toBe(head);
+ expect(calls).toEqual(['fox-head']);
+ const another=second.get('fox-head');
+ expect(another).not.toBe(head);expect(another).toEqual(head);
+ first.clear();
+ expect(second.get('fox-head')).toBe(another);
+ expect(first.get('fox-head')).not.toBe(head);
+ expect(calls).toEqual(['fox-head','fox-head','fox-head']);
+ expect(calls.length).toBeLessThan(meshKinds.length);
+ let attempts=0;
+ const retry=createVachiMeshCache<string>(()=>{if(++attempts===1)throw Error('fixture');return head;});
+ expect(()=>retry.get('x')).toThrow('fixture');
+ expect(retry.get('x')).toBe(head);expect(retry.get('x')).toBe(head);expect(attempts).toBe(2);
+ const source=readFileSync('src/brand/pasho-software-renderer.ts','utf8');
+ expect(source).toContain('p.geometry??meshes.get(p.mesh)');
+ expect(source).toContain('meshes.clear()');
+ expect(source).not.toContain('meshKinds.map');
 });

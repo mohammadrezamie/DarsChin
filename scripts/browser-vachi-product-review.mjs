@@ -32,7 +32,13 @@ try{
     if(label==='desktop')await context.addInitScript(()=>{
       // Test-only draw counters; no instrumentation in the product runtime.
       window.__vachiFrameCount=0;
-      const count=canvas=>{if(canvas.closest?.('[data-presentation=true]'))window.__vachiFrameCount++;};
+      // Remember the canvas identity even after detachment. A selector-only
+      // counter would miss an orphan callback drawing to a detached canvas.
+      const portraitCanvases=new WeakSet();
+      const count=canvas=>{
+        if(canvas.closest?.('[data-presentation=true]'))portraitCanvases.add(canvas);
+        if(portraitCanvases.has(canvas))window.__vachiFrameCount++;
+      };
       const clear=WebGLRenderingContext.prototype.clear;
       WebGLRenderingContext.prototype.clear=function(...args){count(this.canvas);return clear.apply(this,args);};
       const put=CanvasRenderingContext2D.prototype.putImageData;
@@ -120,7 +126,7 @@ try{
         await page.waitForFunction(()=>document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')==='software');
         const softwareCount=await page.evaluate(()=>window.__vachiFrameCount);
         // A resize forces a real software draw even after the greeting ends.
-        await page.setViewportSize({width:1400,height:900});
+        await page.setViewportSize({width:768,height:1024});
         await page.waitForFunction(count=>window.__vachiFrameCount>count,softwareCount);
         await page.evaluate(()=>window.__vachiLoseContext.restoreContext());
         await page.waitForFunction(()=>document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')==='webgl');
