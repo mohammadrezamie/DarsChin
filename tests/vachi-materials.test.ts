@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {describe,it,expect} from 'vitest';
 import {buildVachiTexture,sampleVachiTexture,VACHI_TILE_SIZE,vachiTextureKinds,vachiMaterials,vachiBroadTone} from '../src/brand/vachi-materials';
 import {surfaceFor,surfaceRoughness} from '../src/brand/vachi-spatial';
@@ -9,9 +10,15 @@ describe('VACHI original material finish',()=>{
     expect(VACHI_TILE_SIZE&(VACHI_TILE_SIZE-1)).toBe(0);
     for(const kind of vachiTextureKinds){
       const a=buildVachiTexture(kind),b=buildVachiTexture(kind);
-      expect(a).toEqual(b);expect(a.length).toBe(VACHI_TILE_SIZE**2*4);
+      // Compare the complete typed arrays and inspect every alpha byte
+      // without allocating a JavaScript test matcher for each texel.
+      assert.deepEqual(a,b,kind+': exact deterministic RGBA bytes');
+      assert.equal(a.length,VACHI_TILE_SIZE**2*4,kind+': exact texture dimensions');
       const tones=new Set<number>();
-      for(let i=0;i<a.length;i+=4){tones.add(a[i]);expect(a[i+3]).toBe(255);}
+      for(let i=0;i<a.length;i+=4){
+        tones.add(a[i]);
+        if(a[i+3]!==255)assert.fail(kind+': expected opaque alpha at texel '+i/4);
+      }
       expect(tones.size).toBeGreaterThanOrEqual(kind==='smooth'?1:32);
     }
   });
