@@ -27,3 +27,47 @@ test('actual committed lock has only reviewed registry and local package identit
  const locked=lockInventory(raw);
  assert.equal(locked.size,369);assert.equal([...locked.values()].filter(x=>x.source==='local-research-package').length,1);
 });
+
+test('legacy Cargo declarations are recorded without guessing SPDX operators or accepting paths',()=>{
+ const m=metadata();m.packages[1].license='MIT/Apache-2.0';
+ const r=dependencyInventory(m,lock);
+ assert.equal(r.schemaVersion,2);assert.equal(r.metadataComplete,true);
+ assert.equal(r.manualLicenseAcceptanceRequired,true);
+ assert.deepEqual(r.legacyDeclarations,['example-dep@1.2.3']);
+ assert.equal(r.packages.find(p=>p.name==='example-dep').license,'MIT / Apache-2.0');
+ for(const value of ['/private/path','MIT/secret-marker','MIT//Apache-2.0','MIT/Apache-2.0/unknown-token','https://example.invalid/license','MIT\\private']){
+  m.packages[1].license=value;
+  const rejected=dependencyInventory(m,lock);
+  assert.equal(rejected.metadataComplete,false);
+  assert.deepEqual(rejected.unsupportedDeclarations,['example-dep@1.2.3']);
+  assert.ok(!JSON.stringify(rejected).includes(value));
+ }
+});
+
+test('missing, unsupported and file-only declarations have distinct fail-closed outcomes',()=>{
+ const m=metadata();m.packages[0].license=null;m.packages[0].license_file='/private/license-file-marker';
+ m.packages[1].license=null;
+ const r=dependencyInventory(m,lock);
+ assert.equal(r.metadataComplete,false);
+ assert.equal(r.manualLicenseAcceptanceRequired,true);
+ assert.deepEqual(r.licenseFileOnly,[local+'@0.1.0']);
+ assert.deepEqual(r.missingDeclarations,['example-dep@1.2.3']);
+ assert.ok(!JSON.stringify(r).includes('license-file-marker'));
+ assert.equal(r.packages.find(p=>p.name===local).licenseFileDeclared,true);
+ m.packages[1].license='MIT OR Apache-2.0';m.packages[1].license_file='/private/another-marker';
+ const partial=dependencyInventory(m,lock);
+ assert.equal(partial.metadataComplete,false);
+ assert.deepEqual(partial.licenseFileOnly,[local+'@0.1.0']);
+ assert.ok(!JSON.stringify(partial).includes('another-marker'));
+});
+
+test('all observed declarations do not imply legal acceptance and file paths are never retained',()=>{
+ const m=metadata();m.packages[1].license='Apache-2.0 WITH LLVM-exception';
+ m.packages[1].license_file='secret-file-marker';
+ const r=dependencyInventory(m,lock);
+ assert.equal(r.metadataComplete,true);
+ assert.equal(r.manualLicenseAcceptanceRequired,true);
+ assert.deepEqual(r.legacyDeclarations,[]);
+ assert.deepEqual(r.missingLicense,[]);
+ assert.ok(!JSON.stringify(r).includes('secret-file-marker'));
+});
