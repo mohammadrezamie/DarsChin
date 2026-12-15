@@ -75,11 +75,11 @@ describe('compact manual Me’yar registration queue', () => {
     expect(component).toContain('const saved=await onReorderCourses(order)');
     expect(component).toContain('if(saved===false)throw');
     expect(component).toContain('if(reorderLock.current||');
-    expect(component).toContain('disabled={reordering||planBusy||index===0}');
+    expect(component).toContain('disabled={reordering||planBusy||analysisRefreshing||index===0}');
     expect(component).toContain('const [sortMode,setSortMode]=useState(false)');
     expect(component).toContain('{sortMode ? <>');
     expect(component).toContain("setSortMode(value=>!value)");
-    expect(component).toContain('disabled={reordering||planBusy||queue.steps.length<2}');
+    expect(component).toContain('disabled={reordering||planBusy||analysisRefreshing||queue.steps.length<2}');
     expect(component).toContain('ترتیب ذخیره نشد');
     expect(dashboard).toContain('Promise<boolean>');
     expect(dashboard).toContain('return saved;');
@@ -118,7 +118,7 @@ describe('compact manual Me’yar registration queue', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/components/RegistrationLaunchpad.tsx'), 'utf8');
     expect(registrationReadiness(queue.steps,['test-course'],new Set(),true)).toMatchObject({actionable:0,needsReview:1,next:undefined});
     expect(source).toContain('const next=readiness.next;');
-    expect(source).toContain('disabled={!copyReady||!step.ready||!step.copyCode||locked||step.ambiguousPrimary}');
+    expect(source).toContain('disabled={!copyReady||!registrationStepCopyable(step)||locked}');
   });
 
   it('keeps quick-copy fail-closed until chart and passed-course rules resolve', () => {
@@ -130,8 +130,8 @@ describe('compact manual Me’yar registration queue', () => {
     expect(component).toContain('if(!value||!copyReady)');
     expect(component).toContain('[academicContextKey,queue,copyReady,activeDoneTokens,next?.offeringId]');
     expect(component).toContain('disabled={!copyReady||!next?.copyCode}');
-    expect(component).toContain('disabled={!copyReady||!step.ready||!step.copyCode||locked||step.ambiguousPrimary}');
-    expect(component).toContain('disabled={!copyReady||!step.ready||locked||step.ambiguousPrimary}');
+    expect(component).toContain('disabled={!copyReady||!registrationStepCopyable(step)||locked}');
+    expect(component).toContain('disabled={!copyReady||!registrationStepCopyable(step)||locked}');
     expect(component).toContain('aria-label={`کپی شماره گروه ${step.courseName}`}');
     expect(component).toContain('کپی سریع تا دریافت اطلاعات غیرفعال است');
     expect(component).toContain('کپی سریع پس از بررسی فعال می‌شود');
@@ -149,12 +149,12 @@ describe('compact manual Me’yar registration queue', () => {
     expect(component).toContain('ambiguousCount:queue.steps.filter(step=>step.ambiguousPrimary).length');
     expect(component).toContain('onResolvePrimary(step.courseId,event.detail===0)');
     expect(component).toContain('data-ambiguous-primary');
-    expect(component).toContain('const done=!step.ambiguousPrimary&&activeDoneTokens.includes(registrationProgressToken(step));');
+    expect(component).toContain('const done=registrationMarkIdentityKnown(step)&&activeDoneTokens.includes(registrationProgressToken(step));');
     expect(component).toContain('const locked=step.dependencyCourseIds.some(id=>!completedCourses.has(id));');
-    expect(component).toContain('disabled={!progressReady||(!done&&locked)||planBusy||analysisRefreshing||step.ambiguousPrimary}');
+    expect(component).toContain('disabled={!progressReady||(!done&&(!rulesReady||locked))||planBusy||analysisRefreshing||!registrationMarkIdentityKnown(step)}');
     expect(component).toContain('!Array.isArray(history.data.passedCourses)');
     expect(component).toContain('parseStoredRegistrationTokens(window.sessionStorage.getItem(progressKey))');
-    expect(component).toContain('if(!rulesReady||!progressReady||planBusy)return;');
+    expect(component).toContain('if(!rulesReady||!progressReady||planBusy||analysisRefreshing)return;');
     expect(component).toContain('const current=reconcileRegistrationTokens(queue.steps,previous,unverifiedOfferingIds,chosenSet);');
     expect(component).toContain('if(queue.steps.length>0)hasObservedLoadedQueue.current=true;');
     expect(component).toContain('if(!hasObservedLoadedQueue.current)return;');
@@ -203,4 +203,15 @@ it('offers a read-only status filter and quarantines conflicting report rows',()
  expect(html).toContain('فیلتر وضعیت صف ثبت');expect(html).toContain('data-registration-state="checking"');
  const duplicate=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[offering,{...offering,courseId:'other'}]} selectedOfferingIds={[offering.offeringId]} coursePriorities={['test-course']} profile={profile} curriculumId="chart-example" onEditPriorities={()=>{}} onReorderCourses={()=>{}}/>);
  expect(duplicate).toContain('شناسهٔ گروه تکراری');expect(duplicate).not.toContain('کپی کد مدارهای الکتریکی');
+});
+
+it('keeps marks and course ordering read-only during an analysis refresh and suppresses previous-context rules',()=>{
+ const component=readFileSync(resolve(process.cwd(),'src/components/RegistrationLaunchpad.tsx'),'utf8');
+ expect(component).toContain('contextVerified?rules:emptyRules');
+ expect(component).toContain('contextVerified?passed:emptyPassed');
+ expect(component).toContain('if(!rulesReady||!progressReady||planBusy||analysisRefreshing)return;');
+ expect(component).toContain('if(reorderLock.current||planBusy||analysisRefreshing||');
+ const html=renderQueue({...offering,groupCode:''});
+ expect(html).toContain('کد یا شماره گروه کامل نیست');
+ expect(html).toMatch(/disabled=""[^>]*aria-label="علامت ثبت مدارهای الکتریکی گروه "/);
 });

@@ -113,3 +113,12 @@ it('never restores checklist marks for a known ambiguous course through an unrel
   expect(completedRegistrationCourseIds([ambiguous],[registrationProgressToken(ambiguous)]).size).toBe(0);
   expect(pruneRegistrationTokens([ambiguous],[registrationProgressToken(ambiguous)])).toEqual([]);
 });
+
+it('does not count missing group or code identity as a manual mark and retains the original during an incomplete report',()=>{
+ const original=step('math','off-math');
+ const missing={...original,groupCode:'',copyCode:null};
+ const tokens=[registrationProgressToken(original),registrationProgressToken(missing)];
+ expect(completedRegistrationCourseIds([missing],tokens).size).toBe(0);
+ expect(reconcileRegistrationTokens([missing],tokens.slice(0,1),new Set(['off-math']),new Set(['math']))).toEqual(tokens.slice(0,1));
+ expect(completedRegistrationCourseIds([original],tokens).size).toBe(1);
+});

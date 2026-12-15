@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {registrationReadiness} from '../src/domain/registration-readiness';
 import type {RegistrationStep} from '../src/domain/registration-queue';
-const row=(id:string,patch:Partial<RegistrationStep>={})=>({courseId:id,courseName:id,offeringId:id,ready:true,copyCode:'123',dependencyCourseIds:[],...patch} as RegistrationStep);
+const row=(id:string,patch:Partial<RegistrationStep>={})=>({courseId:id,courseName:id,offeringId:id,ready:true,copyCode:'123',groupCode:'01',dependencyCourseIds:[],...patch} as RegistrationStep);
 describe('registration checklist readiness',()=>{
  it('does not advertise a ready action before verification',()=>{
   expect(registrationReadiness([row('a')],['a','b'],new Set(),false)).toMatchObject({chosen:2,queued:1,missing:['b'],actionable:null,needsReview:null,next:undefined});
@@ -33,4 +33,21 @@ it('classifies checklist display without changing manual marks or sequence',asyn
  expect(registrationRowState({...base,groupCode:''},new Set(),true)).toBe('review');
  expect(registrationRowState(base,new Set(['a']),true)).toBe('marked');
  expect(registrationRowState({...base,ambiguousPrimary:true},new Set(['a']),true)).toBe('review');
+});
+
+it('never offers an incomplete group identity for copy or dependency proof',()=>{
+ const rows=[row('a',{groupCode:''}),row('b',{dependencyCourseIds:['a']})];
+ expect(registrationReadiness(rows,undefined,new Set(['a']),true)).toMatchObject({manualMarks:0,actionable:0,needsReview:1,waitingForDependency:1,next:undefined});
+});
+
+it('preserves fallback slots with absent, foreign and duplicate report identities',async()=>{
+ const {registrationAlternativeSlots}=await import('../src/domain/registration-readiness');
+ const {courseId,offeringId}=row('a');
+ const eligible={courseId,offeringId:'known',canSelect:true,isEligible:true,overallStatus:'AVAILABLE'} as import('../src/types').CourseEligibilityResult;
+ const stored=[offeringId,'missing','known','dup','foreign','known'];
+ const report=[eligible,{...eligible,offeringId:'dup'},{...eligible,offeringId:'dup'},{...eligible,offeringId:'foreign',courseId:'other'}];
+ const result=registrationAlternativeSlots(courseId,offeringId,stored,report);
+ expect(result.map(x=>[x.id,x.rank,x.eligible])).toEqual([['missing',2,false],['known',3,true],['dup',4,false],['foreign',5,false]]);
+ expect(result.filter(x=>x.row!==null)).toHaveLength(1);
+ expect(stored).toEqual([offeringId,'missing','known','dup','foreign','known']);
 });

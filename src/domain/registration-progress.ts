@@ -13,6 +13,11 @@ export function registrationProgressToken(
   return JSON.stringify(['v2', step.courseId, step.offeringId, step.groupCode, step.copyCode]);
 }
 
+/** Manual marks need a complete group identity, not an eligibility grant. */
+export function registrationMarkIdentityKnown(step:Pick<RegistrationStep,'courseId'|'offeringId'|'groupCode'|'copyCode'|'ambiguousPrimary'>){
+ return !step.ambiguousPrimary&&[step.courseId,step.offeringId,step.groupCode,step.copyCode].every(value=>typeof value==='string'&&value.trim().length>0);
+}
+
 /** Only exact current offerings count as done; stale and legacy entries never do. */
 export function completedRegistrationCourseIds(
   steps: readonly RegistrationStep[],
@@ -20,7 +25,7 @@ export function completedRegistrationCourseIds(
 ): Set<string> {
   const tokens = new Set(storedTokens);
   return new Set(steps
-    .filter(step => !step.ambiguousPrimary && tokens.has(registrationProgressToken(step)))
+    .filter(step => registrationMarkIdentityKnown(step) && tokens.has(registrationProgressToken(step)))
     .map(step => step.courseId));
 }
 
@@ -29,7 +34,7 @@ export function pruneRegistrationTokens(
   steps: readonly RegistrationStep[],
   storedTokens: readonly string[],
 ): string[] {
-  const current = new Set(steps.filter(step=>!step.ambiguousPrimary).map(registrationProgressToken));
+  const current = new Set(steps.filter(registrationMarkIdentityKnown).map(registrationProgressToken));
   return storedTokens.filter(token => current.has(token));
 }
 
