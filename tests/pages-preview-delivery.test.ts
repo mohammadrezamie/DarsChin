@@ -83,3 +83,25 @@ describe('main-only manual Pages preview delivery',()=>{
     expect(workflow).toContain('needs: build-preview');expect(workflow).toContain('default: vahedchi');
   });
 });
+
+describe('stacked redesign qualification without publication',()=>{
+  it('runs the existing isolated quality and browser gates for the canonical review branch only',()=>{
+    for(const file of ['main-quality-gate.yml','browser-preview-gate.yml']){
+      const workflow=readFileSync('.github/workflows/'+file,'utf8');
+      expect(workflow).toMatch(/push:\s*\n\s*branches: \[main\]/);
+      expect(workflow).toMatch(/pull_request:\s*\n\s*branches: \[main, design\/living-student-brand-lab\]/);
+      expect(workflow).toContain('contents: read');
+      expect(workflow).toContain('persist-credentials: false');
+      expect(workflow).toContain('Candidate head:');
+      expect(workflow).toContain('Tested integration checkout:');
+      expect(workflow).not.toContain('pull_request_target:');
+      expect(workflow).not.toContain('deploy-pages');
+    }
+    const browser=readFileSync('.github/workflows/browser-preview-gate.yml','utf8');
+    for(const engine of ['chromium','firefox','webkit'])expect(browser).toContain('engine: '+engine);
+    expect(browser).toContain('checkout-evidence.txt');
+    const publish=readFileSync('.github/workflows/pages-preview.yml','utf8');
+    expect(publish).not.toMatch(/^  (push|pull_request):/m);
+    expect(publish.match(/github.ref == 'refs\/heads\/main'/g)).toHaveLength(2);
+  });
+});
