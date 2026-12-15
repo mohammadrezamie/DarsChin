@@ -38,6 +38,8 @@ it('binds draw eligibility to the current renderer lease and actual intersection
  expect(ui).toContain("visible=typeof IntersectionObserver==='undefined'");
  expect(ui).toContain('const canDraw=()=>ownsRenderer()&&visible&&!document.hidden');
  expect(ui).toContain('if(next===visible)return');
+ expect(ui).toContain('if(canDraw()&&canvasVisibleNow())');
+ expect(ui).toContain('if(now-last>=interval&&canvasVisibleNow())');
  expect(ui).toContain('frames.close()');
  expect(ui).not.toContain('setEngine(');
  expect(ui).not.toContain('setMode(');

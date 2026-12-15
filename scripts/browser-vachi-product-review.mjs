@@ -43,6 +43,39 @@ try{
       WebGLRenderingContext.prototype.clear=function(...args){const result=clear.apply(this,args);count(this.canvas,'webgl');return result;};
       const put=CanvasRenderingContext2D.prototype.putImageData;
       CanvasRenderingContext2D.prototype.putImageData=function(...args){const result=put.apply(this,args);count(this.canvas,'software');return result;};
+      const Observer=window.IntersectionObserver;
+      const held=[];
+      window.__vachiHoldOffscreen=false;
+      window.__vachiHeldIntersections=()=>held.length;
+      window.__vachiReleaseOffscreen=()=>{
+        window.__vachiHoldOffscreen=false;
+        for(const deliver of held.splice(0))deliver();
+      };
+      const Resize=window.ResizeObserver;
+      window.__vachiResizeCount=0;
+      window.ResizeObserver=class extends Resize{
+        constructor(callback){
+          super((entries,observer)=>{
+            for(const entry of entries){
+              if(entry.target instanceof HTMLCanvasElement&&entry.target.closest('[data-presentation=true]'))window.__vachiResizeCount++;
+            }
+            callback(entries,observer);
+          });
+        }
+      };
+      window.IntersectionObserver=class extends Observer{
+        constructor(callback,options){
+          super((entries,observer)=>{
+            const immediate=[];
+            for(const entry of entries){
+              const delayed=window.__vachiHoldOffscreen&&!entry.isIntersecting&&
+                entry.target instanceof HTMLCanvasElement&&entry.target.closest('[data-presentation=true]');
+              if(delayed)held.push(()=>callback([entry],observer));else immediate.push(entry);
+            }
+            if(immediate.length)callback(immediate,observer);
+          },options);
+        }
+      };
     });
     if(label==='narrow-software')await context.addInitScript(()=>{
       const get=HTMLCanvasElement.prototype.getContext;
@@ -97,21 +130,35 @@ try{
     await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
     await page.screenshot({path:path.join(artifacts,'vachi-product-review-'+label+'-dark.png'),fullPage:true,animations:'disabled'});
     if(label==='desktop'){
+      // Trigger a real resize repaint while the actor is offscreen and
+      // the intersection notification is held. Reduced motion keeps the
+      // check independent of the greeting length or renderer frame rate.
       await figure.scrollIntoViewIfNeeded();
-      await page.emulateMedia({reducedMotion:'no-preference'});
-      const initial=await page.evaluate(()=>window.__vachiFrameCount);
-      await page.waitForFunction(count=>window.__vachiFrameCount>count,initial);
-      await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
-      await page.waitForFunction(()=>document.querySelector('[data-presentation=true]').getBoundingClientRect().bottom<=0);
-      // Allow the real intersection callback to deliver, then measure a
-      // quiet interval while the greeting would otherwise still be active.
-      await page.waitForTimeout(200);
+      await page.evaluate(()=>{
+        window.__vachiHoldOffscreen=true;
+        window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
+      });
+      await page.waitForFunction(()=>window.__vachiHeldIntersections()>0&&
+        document.querySelector('[data-presentation=true]').getBoundingClientRect().bottom<=0);
       const offscreen=await page.evaluate(()=>window.__vachiFrameCount);
+      const resizeCount=await page.evaluate(()=>window.__vachiResizeCount);
+      const priorWidth=await canvas.evaluate(node=>{
+        const old=node.style.width;
+        node.style.width=Math.floor(node.getBoundingClientRect().width*.75)+'px';
+        return old;
+      });
+      await page.waitForFunction(count=>window.__vachiResizeCount>count,resizeCount);
       await page.waitForTimeout(400);
-      assert.equal(await page.evaluate(()=>window.__vachiFrameCount),offscreen,'Offscreen portrait must not draw');
+      assert.equal(await page.evaluate(()=>window.__vachiFrameCount),offscreen,'Offscreen portrait must not draw before the intersection callback');
+      await page.evaluate(()=>window.__vachiReleaseOffscreen());
+      await canvas.evaluate((node,width)=>{node.style.width=width;},priorWidth);
       await figure.scrollIntoViewIfNeeded();
       await page.waitForFunction(count=>window.__vachiFrameCount>count,offscreen);
-      report.checks.push('Actual portrait draw calls stop offscreen and resume when visible');
+      report.checks.push('Actual portrait skips an offscreen resize repaint before delayed intersection and resumes on return');
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.reload({waitUntil:'domcontentloaded'});
+      await figure.scrollIntoViewIfNeeded();
+      await canvas.waitFor({state:'visible'});
       await page.waitForTimeout(5300);
       const frozen=await canvas.screenshot({animations:'disabled'});
       await page.waitForTimeout(350);
@@ -129,10 +176,11 @@ try{
         await figure.scrollIntoViewIfNeeded();
         await page.waitForFunction(count=>window.__vachiFramesByBackend.software>count,beforeLoss.software);
         const softwareCount=await page.evaluate(()=>window.__vachiFramesByBackend.software);
-        // A resize forces a real software draw even after the greeting ends.
-        await page.setViewportSize({width:768,height:1024});
-        await figure.scrollIntoViewIfNeeded();
+        // Resize the actual CSS-sized fallback canvas; changing only the
+        // viewport can leave its capped desktop dimensions unchanged.
+        await canvas.evaluate(node=>{node.style.width=Math.floor(node.getBoundingClientRect().width*.75)+'px';});
         await page.waitForFunction(count=>window.__vachiFramesByBackend.software>count,softwareCount);
+        await canvas.evaluate(node=>{node.style.width='';});
         const beforeRestore=await page.evaluate(()=>window.__vachiFramesByBackend.webgl);
         await page.evaluate(()=>window.__vachiLoseContext.restoreContext());
         await page.waitForFunction(()=>document.querySelector('[data-presentation=true]')?.getAttribute('data-renderer')==='webgl');

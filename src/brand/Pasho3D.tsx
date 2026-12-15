@@ -1,5 +1,5 @@
 import {vachiPresentationTime,vachiPresentationCanRun} from './vachi-presentation';
-import {vachiQualityKeys,vachiRenderBudget,createVachiFrameLease,type VachiQuality} from './vachi-render-budget';
+import {vachiQualityKeys,vachiRenderBudget,createVachiFrameLease,vachiCanvasInViewport,type VachiQuality} from './vachi-render-budget';
 import {vachiCameraKeys,type VachiCameraPreset} from './vachi-camera';
 import { smoothVachiGaze } from './vachi-performance';
 import { normalizeOrbit,orbitFromDrag } from './vachi-orbit';
@@ -74,15 +74,17 @@ export function Pasho3D({mood,paused,visit,cueKey,dock,fallback,interactive=fals
     if(playhead.current.key!==key)playhead.current={key,elapsed:0};
     let start=performance.now(), last=-Infinity, visible=typeof IntersectionObserver==='undefined', running=false, cost=0;
     const canDraw=()=>ownsRenderer()&&visible&&!document.hidden;
+    // Gate the actual paint even if the cached intersection has not updated.
+    const canvasVisibleNow=()=>vachiCanvasInViewport(node.getBoundingClientRect(),window.innerWidth,window.innerHeight);
     const phase=()=>vachiPresentationTime(playhead.current.elapsed+(running?Math.max(0,(performance.now()-start)/1000):0),presentation);
     const stop=()=>{if(running)playhead.current.elapsed=phase();running=false;frames.cancel();};
-    const still=()=>{if(canDraw())engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,stage,camera.current,quality.current,presentation);};
+    const still=()=>{if(canDraw()&&canvasVisibleNow())engine.draw(mood,playhead.current.elapsed,yaw.current,preference.matches||mood==='idle',renderedGaze.current,stage,camera.current,quality.current,presentation);};
     const tick=(now:number)=>{
       if(paused||preference.matches||!canDraw()||mood==='idle'){stop();return;}
       if(!vachiPresentationCanRun(phase(),presentation)){stop();still();return;}
       const budget=vachiRenderBudget(mode==='software'?'software':'webgl',stage,quality.current);
       const interval=Math.max(1000/budget.fps,cost*2.5);
-      if(now-last>=interval){
+      if(now-last>=interval&&canvasVisibleNow()){
         const dt=Number.isFinite(last)?Math.max(0,(now-last)/1000):1/30;
         renderedGaze.current=smoothVachiGaze(renderedGaze.current,gaze.current,dt);
         const before=performance.now();engine.draw(mood,phase(),yaw.current,false,renderedGaze.current,stage,camera.current,quality.current,presentation);
