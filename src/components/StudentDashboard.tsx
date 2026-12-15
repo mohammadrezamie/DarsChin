@@ -13,7 +13,7 @@ import {studentCatalogContextKey} from '../domain/student-course-discovery';
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { studentRegistrationViewFromSearch, studentWorkspaceFromSearch, type StudentRegistrationView, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
+import { studentGuideState, studentRegistrationViewFromSearch, studentWorkspaceFromSearch, type StudentRegistrationView, type StudentWorkspaceId } from '../utils/student-workspace-navigation';
 import { detectPlanConflicts, normalizedExamDay, unverifiedSameDayExam } from '../domain/plan-conflicts';
 import {
   UploadCloud,
@@ -1365,7 +1365,8 @@ export const StudentDashboard: React.FC = () => {
         )}
       </section>
 
-      <StudentMobileDock active={activeTab} demandAvailable={demandHistoryAccessible} onSelect={selectMobileWorkspace} />
+      <StudentMobileDock active={activeTab} demandAvailable={demandHistoryAccessible} onSelect={selectMobileWorkspace}
+        guideState={studentGuideState(location.pathname, location.search)} />
 
       {isProfileModalOpen&&<AcademicProfileModal
         key={user.id}

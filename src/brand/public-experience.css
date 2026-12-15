@@ -93,6 +93,7 @@
    public account links, or decorative navigation controls. */
 .vh-guide main{max-width:980px;padding-block:clamp(1.5rem,4vw,3.5rem)}
 .vh-guide .vh-guide-title{padding-block-end:0;margin-block-end:1.5rem}
+.vh-guide .vh-guide-return{margin-block-start:1rem;min-height:44px}
 .vh-guide-search{display:grid;gap:.45rem;margin-block-end:clamp(1.5rem,4vw,2.7rem)}
 .vh-guide-search>label{font-weight:750;color:var(--vh-ink)}
 .vh-guide-field{display:flex;align-items:center;gap:.7rem;min-height:60px;padding:.3rem .8rem;background:var(--vh-paper);border:1px solid var(--vh-border);border-radius:14px;color:var(--vh-accent)}
