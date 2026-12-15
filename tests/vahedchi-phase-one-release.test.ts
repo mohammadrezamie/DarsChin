@@ -45,3 +45,23 @@ it('keeps the same portrait body, accessories and ground contact across product 
  }
  expect(pashoProductPose('review',0,true).find(p=>p.name==='signature-mouth')?.scale[1]).toBeLessThan(reference.find(p=>p.name==='signature-mouth')!.scale[1]);
 });
+
+import {operationalDemoModules} from '../scripts/operational-browser-boundary.mjs';
+it('rejects fixture modules even when hidden inside an ordinary executable chunk',()=>{
+ const modules={
+  '/work/darschin/src/demo/mock-api.ts?module':{},
+  '/work/darschin/src/pages/AdminDemoWorkspace.tsx':{},
+  '/work/darschin/src/components/DepartmentPlanningDemo.tsx':{},
+  '/work/darschin/src/components/CohortAllocationDemo.tsx':{},
+  '/work/darschin/src/components/DepartmentPlanningPreview.tsx':{},
+  '/work/darschin/src/brand/VachiProductPortrait.tsx':{},
+  '/work/darschin/src/pages/auth/Login.tsx':{},
+  '/work/vendor/src/demo/mock-api.ts':{},
+  '/work/darschin/src/demo/course-planner.ts':{},
+  '/work/darschin/src/demo/vahedchi-plan-studio.ts':{},
+ };
+ expect(operationalDemoModules([{type:'chunk',fileName:'index.js',modules},{type:'asset',fileName:'manifest.webmanifest'}],'/work/darschin')).toEqual([
+  'src/components/CohortAllocationDemo.tsx','src/components/DepartmentPlanningDemo.tsx','src/demo/mock-api.ts','src/pages/AdminDemoWorkspace.tsx',
+ ]);
+ expect(operationalDemoModules([{type:'chunk',modules:{'C:\\work\\darschin\\src\\demo\\mock-api.ts':{}}}],'C:\\work\\darschin')).toEqual(['src/demo/mock-api.ts']);
+});

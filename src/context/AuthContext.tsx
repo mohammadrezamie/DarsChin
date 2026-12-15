@@ -4,6 +4,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, UserRole } from '../types';
+import { publicDemoEnabled } from '../config/demo-availability';
 import { apiRequest, getStoredToken, TOKEN_STORAGE_KEY, isHostedAdminDemoEntry, refreshHostedAdminDemoSession, setStoredToken } from '../utils/api';
 import { createRequestEpoch } from '../utils/request-epoch';
 
@@ -131,7 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     // Public demos stay offline. Only the hosted administrator gate needs
     // real session validation before its independent synthetic identity mounts.
-    if (!isHostedAdminDemoEntry() && (
+    if (publicDemoEnabled && !isHostedAdminDemoEntry() && (
       window.location.pathname === '/demo' || window.location.pathname.startsWith('/demo/') ||
       (import.meta.env.VITE_STATIC_PREVIEW === 'true' && /^#\/demo(?:\/|$)/.test(window.location.hash))
     )) {
@@ -149,7 +150,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(()=>{
     const check=()=>{
       if(document.visibilityState!=='visible'||logoutPending.current||backgroundProbe.current)return;
-      if(window.location.pathname==='/demo'||window.location.pathname.startsWith('/demo/')||import.meta.env.VITE_STATIC_PREVIEW==='true')return;
+      if(import.meta.env.VITE_STATIC_PREVIEW==='true'||(publicDemoEnabled&&(window.location.pathname==='/demo'||window.location.pathname.startsWith('/demo/'))))return;
       const token=getStoredToken();if(!token)return;
       const claims=decodeJwt(token);
       if(reconnectNeeded.current||(typeof claims?.exp==='number'&&claims.exp*1000-Date.now()<86400000)){

@@ -29,8 +29,15 @@ describe('موقت‌بودن دمو و بازیابی تجربهٔ دانشجو
     expect(dashboard).toContain('registrationStageOwnerRef.current = null');
   });
   it('قابلیت بستن دمو از انتشار نهایی موجود است اما نسخهٔ Pages همچنان آزمایشی می‌ماند', () => {
-    expect(src('src/config/demo-availability.ts')).toContain("isPublicDemoEnabled(import.meta.env.VITE_STATIC_PREVIEW,import.meta.env.VITE_PUBLIC_DEMO,import.meta.env.DEV)");
-    expect(src('src/App.tsx')).toContain('{publicDemoEnabled && <>');
+    const availability=src('src/config/demo-availability.ts');
+    expect(availability).toContain("export const publicDemoEnabled=import.meta.env.VITE_STATIC_PREVIEW==='true'");
+    expect(availability).toContain("import.meta.env.VITE_PUBLIC_DEMO==='true'");
+    expect(availability).toContain("(import.meta.env.DEV&&import.meta.env.VITE_PUBLIC_DEMO!=='false')");
+    const app=src('src/App.tsx');
+    for(const workspace of ['PlannerDemo','StudentDemoWorkspace','AdminDemoWorkspace']){
+      expect(app).toContain(`const ${workspace} = publicDemoEnabled ? lazy`);
+    }
+    expect(app).toContain('{PlannerDemo && StudentDemoWorkspace && AdminDemoWorkspace && <>');
     const landing=src('src/pages/Landing.tsx');
     expect(landing).toContain('{publicDemoEnabled && !vahedchiLandingPreview && <section');
     expect(landing).toContain('{vahedchiLandingPreview&&<VahedchiWelcome/>}');

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import fs from 'node:fs';
 import {defineConfig} from 'vitest/config';
+import {operationalDemoModules} from './scripts/operational-browser-boundary.mjs';
 
 // Preserve the historical files in Git, but do not ship the placeholder
 // extension from ordinary web, static preview or container builds.
@@ -10,6 +11,7 @@ const legacyExtensionPaths = new Set(['extension', 'darschyn-extension-v1.zip'])
 
 export default defineConfig(() => {
   let staticDirectory = '';
+  let operationalRoot = '';
   return {
     build: { copyPublicDir: false },
     plugins: [
@@ -23,8 +25,16 @@ export default defineConfig(() => {
             throw new Error('DarsChin build requires NODE_ENV=production. Scope NODE_ENV=test to unit tests.');
           }
           staticDirectory = config.publicDir;
+          if (config.env.VITE_VAHEDCHI_PHASE_ONE === 'true' &&
+            config.env.VITE_STATIC_PREVIEW !== 'true' && config.env.VITE_PUBLIC_DEMO === 'false') {
+            operationalRoot = config.root;
+          }
         },
-        generateBundle() {
+        generateBundle(_options, bundle) {
+          if (operationalRoot) {
+            const fixtures = operationalDemoModules(Object.values(bundle), operationalRoot);
+            if (fixtures.length) this.error('Synthetic browser code in the operational build: ' + fixtures.join(', '));
+          }
           if (!staticDirectory || !fs.existsSync(staticDirectory)) return;
           const emit = (relative = '') => {
             for (const entry of fs.readdirSync(path.join(staticDirectory, relative), { withFileTypes: true })) {

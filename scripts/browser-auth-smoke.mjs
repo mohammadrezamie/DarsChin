@@ -101,8 +101,12 @@ try{
     const manifest=await (await fetch(origin+'/manifest.webmanifest')).json();
     assert.equal(manifest.id,'/');assert.equal(manifest.short_name,'واحدچی');
     assert.equal(manifest.icons[0].src,'/vahedchi-icon.svg');
-    await page.goto(origin+'/demo/student');await page.waitForURL(origin+'/');
-    assert.equal(await page.locator('[data-product-workspace=student]').count(),0);
+    for(const entry of ['/demo','/demo/student','/demo/admin']){
+      await page.goto(origin+entry);await page.waitForURL(origin+'/');
+      await page.locator('[data-product-design=vahedchi]').waitFor();
+      assert.equal(await page.locator('[data-product-workspace], [data-department-preview], [data-cohort-preview]').count(),0);
+      await checkNoToken();
+    }
     await page.goto(origin+'/login');await page.locator('[data-product-auth]').waitFor();
     pass('Operational phase-one brand, installed identity, no synthetic routes or records');
   }
