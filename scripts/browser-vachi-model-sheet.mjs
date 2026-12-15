@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
 import {build} from 'vite';
+import {vachiSilhouetteEdgeDelta} from './vachi-model-sheet-metrics.mjs';
 const runtime=process.env.BROWSER_QA_ROOT;
 assert(runtime,'Use existing pinned browser QA runtime');
 const {chromium}=createRequire(path.join(path.resolve(runtime),'package.json'))('playwright');
@@ -11,13 +12,22 @@ const tmp=await mkdtemp(path.join(os.tmpdir(),'vachi-model-sheet-'));
 const out=path.resolve('browser-artifacts/vachi-model-sheet');
 await mkdir(out,{recursive:true});
 let browser;
-const report={views:[],expressions:[],drawCost:[],studioIsolation:[],errors:[],note:'Actual procedural model captures, not approved target artwork; timing measures synchronous draw submission, not GPU completion or device FPS'};
+const report={views:[],expressions:[],drawCost:[],studioIsolation:[],silhouetteParity:[],errors:[],note:'Actual procedural model captures, not approved target artwork; timing measures synchronous draw submission, not GPU completion or device FPS'};
 try{
  await writeFile(path.join(tmp,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><title>VACHI model QA</title><style>body{margin:0;background:white}canvas{display:block;width:900px;height:900px;background:white}</style><canvas id="model"></canvas><script type="module" src="/review.js"></script></html>');
- await writeFile(path.join(tmp,'review.js'),`import {createPashoRenderer} from ${JSON.stringify(path.resolve('src/brand/pasho-renderer.ts'))};import {createPashoSoftwareRenderer} from ${JSON.stringify(path.resolve('src/brand/pasho-software-renderer.ts'))};import {vachiModelSheetAngles} from ${JSON.stringify(path.resolve('src/brand/vachi-camera.ts'))};
- const canvas=document.getElementById('model');let renderer;
- window.initialize=(mode)=>{renderer=mode==='webgl'?createPashoRenderer(canvas):createPashoSoftwareRenderer(canvas);return Boolean(renderer)};
- window.capture=(view,angle,stage=false)=>{renderer.draw('idle',0,angle*Math.PI/180,true,[0,0],stage,'full','detail',false,view);return {width:canvas.width,height:canvas.height}};
+ await writeFile(path.join(tmp,'review.js'),`import {createPashoRenderer} from ${JSON.stringify(path.resolve('src/brand/pasho-renderer.ts'))};import {createPashoSoftwareRenderer} from ${JSON.stringify(path.resolve('src/brand/pasho-software-renderer.ts'))};import {vachiModelSheetAngles} from ${JSON.stringify(path.resolve('src/brand/vachi-camera.ts'))};import {vachiSilhouetteFromAlpha} from ${JSON.stringify(path.resolve('scripts/vachi-model-sheet-metrics.mjs'))};
+ const canvas=document.getElementById('model');let renderer,backend;
+ window.initialize=(mode)=>{backend=mode;renderer=mode==='webgl'?createPashoRenderer(canvas):createPashoSoftwareRenderer(canvas);return Boolean(renderer)};
+ window.capture=(view,angle,stage=false)=>{
+  renderer.draw('idle',0,angle*Math.PI/180,true,[0,0],stage,'full','detail',false,view);
+  const width=canvas.width,height=canvas.height;
+  // Read synchronously in the drawing task, before WebGL's non-preserved
+  // drawing buffer can be cleared by browser compositing.
+  let pixels;
+  if(backend==='webgl'){const gl=canvas.getContext('webgl');pixels=new Uint8Array(width*height*4);gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);}
+  else pixels=canvas.getContext('2d').getImageData(0,0,width,height).data;
+  return {width,height,silhouette:vachiSilhouetteFromAlpha(pixels,width,height,backend==='webgl')};
+ };
  window.expression=(mood,angle,time=0,reduced=true,gaze=[0,0])=>{renderer.draw(mood,time,angle*Math.PI/180,reduced,gaze,false,'full','detail',false,'expression');};
  window.measure=()=>{const samples=[];for(let i=0;i<10;i++){const t=performance.now();renderer.draw('welcome',i*.12,Math.PI/4,false,[.4,-.2],false,'full','detail',false,'expression');samples.push(performance.now()-t);}samples.sort((a,b)=>a-b);return {samples,medianMs:(samples[4]+samples[5])/2,p90Ms:samples[8],width:canvas.width,height:canvas.height};};
  window.angles=vachiModelSheetAngles;window.cleanup=()=>renderer?.dispose();`);
@@ -53,6 +63,8 @@ try{
    for(const angle of angles[view]){
     const size=await page.evaluate(({view,angle})=>window.capture(view,angle),{view,angle});
     assert(size.width>100&&size.height>100);
+    assert(size.silhouette&&size.silhouette.coverage>.02,mode+': nonempty '+view+' silhouette '+angle);
+    if(view==='body')assert(size.silhouette.minMargin>.02,mode+': entire neutral body must remain inside frame '+angle);
     const capture=await page.locator('#model').screenshot();
     if(previous)assert(!capture.equals(previous),'Adjacent views must change');
     previous=capture;
@@ -76,6 +88,24 @@ try{
   await page.evaluate(()=>window.cleanup());await page.close();
  }
  assert.equal(report.views.filter(v=>v.mode==='software').length,14);
+ // Head framing intentionally crops below the neckline; only body margins
+ // are a whole-character clipping gate. Compare normalized edges so the
+ // lower-resolution software framebuffer is not penalized for pixel size.
+ const softwareBody=report.views.filter(v=>v.mode==='software'&&v.view==='body');
+ const webglBody=report.views.filter(v=>v.mode==='webgl'&&v.view==='body');
+ for(const views of [softwareBody,webglBody]){
+  if(!views.length)continue;
+  assert.equal(views.length,8);
+  const front=views[0].silhouette.bounds;
+  for(const view of views)assert(Math.max(Math.abs(view.silhouette.bounds.top-front.top),Math.abs(view.silhouette.bounds.bottom-front.bottom))<.025,'Neutral body vertical alignment drift');
+ }
+ for(const gpu of webglBody){
+  const cpu=softwareBody.find(v=>v.angle===gpu.angle);
+  assert(cpu,'Missing paired software silhouette');
+  const edgeDelta=vachiSilhouetteEdgeDelta(gpu.silhouette,cpu.silhouette);
+  report.silhouetteParity.push({angle:gpu.angle,edgeDelta});
+  assert(edgeDelta<.04,'Body silhouette divergence between backends at '+gpu.angle);
+ }
  assert.equal(report.expressions.filter(v=>v.mode==='software').length,8);
  assert(report.drawCost.some(v=>v.mode==='software'));
  assert.equal(report.errors.filter(x=>!x.startsWith('WebGL unavailable')).length,0);

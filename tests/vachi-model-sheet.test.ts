@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {pashoModelSheetPose,pashoProductPose,vachiReviewPose} from '../src/brand/pasho-model';
 import {vachiModelSheetAngles,vachiModelSheetCamera,vachiProjectPoint} from '../src/brand/vachi-camera';
+import {vachiSilhouetteFromAlpha,vachiSilhouetteEdgeDelta} from '../scripts/vachi-model-sheet-metrics.mjs';
 describe('VACHI real model construction views',()=>{
  it('uses a depth-independent square-unit orthographic projection and fixed camera',()=>{
   for(const view of ['body','head'] as const){
@@ -43,4 +44,24 @@ it('separates deterministic cue and wink review from the neutral construction po
  expect(vachiModelSheetCamera('expression')).toEqual(vachiModelSheetCamera('head'));
  const wink=vachiReviewPose('expression','welcome',1.1,false);
  expect(wink.find(p=>p.name==='eye-white1')!.scale[1]).toBeLessThan(wink.find(p=>p.name==='eye-white-1')!.scale[1]);
+});
+
+it('measures occupied alpha bounds with matching top-down and bottom-up framebuffer coordinates',()=>{
+ const width=8,height=6,rgba=new Uint8Array(width*height*4);
+ const pixel=(x:number,y:number,a:number)=>{rgba[(y*width+x)*4+3]=a;};
+ expect(vachiSilhouetteFromAlpha(rgba,width,height)).toBeNull();
+ pixel(2,1,255);pixel(5,3,128);pixel(0,0,63);
+ const top=vachiSilhouetteFromAlpha(rgba,width,height)!;
+ expect(top.bounds).toEqual({left:2/8,top:1/6,right:6/8,bottom:4/6});
+ expect(top.coverage).toBeCloseTo(2/48);
+ expect(top.minMargin).toBeCloseTo(1/6);
+ const reversed=new Uint8Array(rgba.length);
+ for(let y=0;y<height;y++)reversed.set(rgba.subarray(y*width*4,(y+1)*width*4),(height-y-1)*width*4);
+ const gpu=vachiSilhouetteFromAlpha(reversed,width,height,true)!;
+ expect(gpu).toEqual(top);
+ expect(vachiSilhouetteEdgeDelta(top,gpu)).toBe(0);
+ pixel(0,0,255);const clipped=vachiSilhouetteFromAlpha(rgba,width,height)!;
+ expect(clipped.minMargin).toBe(0);
+ expect(vachiSilhouetteEdgeDelta(top,clipped)).toBeCloseTo(.25);
+ expect(()=>vachiSilhouetteFromAlpha(rgba,width+1,height)).toThrow();
 });
