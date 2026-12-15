@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, design/living-student-brand-lab, integration/rebrand-main-sync-20261215]
+    branches: [main, design/living-student-brand-lab, integration/rebrand-main-sync-20261215, design/student-native-navigation-20261215]
     paths:
       - "src/**"
       - "public/**"

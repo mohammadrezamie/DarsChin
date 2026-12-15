@@ -89,7 +89,7 @@ describe('stacked redesign qualification without publication',()=>{
     for(const file of ['main-quality-gate.yml','browser-preview-gate.yml']){
       const workflow=readFileSync('.github/workflows/'+file,'utf8');
       expect(workflow).toMatch(/push:\s*\n\s*branches: \[main\]/);
-      expect(workflow).toMatch(/pull_request:\s*\n\s*branches: \[main, design\/living-student-brand-lab, integration\/rebrand-main-sync-20261215\]/);
+      expect(workflow).toMatch(/pull_request:\s*\n\s*branches: \[main, design\/living-student-brand-lab, integration\/rebrand-main-sync-20261215, design\/student-native-navigation-20261215\]/);
       expect(workflow).toContain('contents: read');
       expect(workflow).toContain('persist-credentials: false');
       expect(workflow).toContain('Candidate head:');
