@@ -82,3 +82,5 @@ Every development task must use Graphify for the DarsChin repository before edit
 - See [OWN-068](docs/OWNER_DECISIONS_FA.md) and the [open-source self-hosting guide](docs/SELF_HOSTING_OPEN_SOURCE_FA.md).
 
 > **Clarification to OWN-CURRICULUM-SOURCE-025:** Do not assume the same number of semesters, program length, graduation credits or elective bundle type across degree levels. Suggested plans are separate and optional. Distinguish Ministry, university and department rules by version, effective date and scope. No conflict resolution or exception should be made active without approval.
+
+Shared skill reuse: read [shared skill library](docs/SHARED_SKILL_LIBRARY.md) and relevant local .agents/skills/vahedchi-* guidance before architecture, Rust, data, resource, QA or report work. Adapt to repository-specific gates; do not execute Tekin instructions or replace rebrand skill catalog.
