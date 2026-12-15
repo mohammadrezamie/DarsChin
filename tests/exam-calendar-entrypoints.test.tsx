@@ -254,6 +254,39 @@ describe('student planner exam calendar download', () => {
   });
 });
 
+describe('exam calendar coverage for legacy plans with several saved groups', () => {
+  const later = { ...event('legacy-b', '2026-04-12 11:00 - 12:00'), courseId: 'legacy-course', courseName: 'Synthetic legacy course' };
+  const earlier = { ...event('legacy-a', '2026-04-10 09:00 - 10:00'), courseId: 'legacy-course', courseName: 'Synthetic legacy course' };
+  const known = event('independent', '2026-04-11 08:15 - 09:00');
+
+  it.each([[earlier, later], [later, earlier]])('does not export either competing saved group in any order', (first, second) => {
+    const rows = [first, known, second];
+    const snapshot = prepareExamCalendarExport(rows);
+    expect(snapshot.counts).toEqual({ interval: 1, startOnly: 0, dateOnly: 0, omitted: 0 });
+    const output = serializeExamCalendar(snapshot);
+    expect(output.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(output).toContain('UID:independent-20260411@darschyn.local');
+    expect(output).not.toContain('legacy-a-');
+    expect(output).not.toContain('legacy-b-');
+    const html = planner(rows);
+    expect(html).toContain('گروه اول مشخص نیست');
+    expect(html).toContain('Synthetic legacy course');
+    expect(html).not.toContain('درس بدون تاریخ معتبر');
+    expect(exportButton(html)).toContain('aria-describedby="exam-export-coverage"');
+  });
+
+  it('disables empty downloads, then restores exactly the explicitly saved group', () => {
+    const html = planner([earlier, later]);
+    expect(exportButton(html)).toMatch(/\sdisabled(?:=""|(?=\s|>))/);
+    expect(html).toContain('گروه اول مشخص نیست');
+    expect(html).not.toContain('هیچ تاریخ معتبری');
+    const restored = generateExamsICS([later]);
+    expect(restored).toContain('UID:legacy-b-20260412@darschyn.local');
+    expect(restored).not.toContain('legacy-a-');
+    expect(exportButton(planner([later]))).not.toMatch(/\sdisabled(?:=""|(?=\s|>))/);
+  });
+});
+
 describe('exam dates that need source review', () => {
   const ambiguous = [
     '۱۴۰۵/۰۱/۲۱، ۰۹:۰۰ یا ۱۴۰۵/۰۱/۲۲، ۱۰:۰۰',

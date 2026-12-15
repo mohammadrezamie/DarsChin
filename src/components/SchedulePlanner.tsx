@@ -173,10 +173,12 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
   const examExport = useMemo(() => prepareExamCalendarExport(selectedOfferings), [selectedOfferings]);
   const exportableExamCount = examExport.entries.length;
+  const { ambiguousCourses } = examExport;
   const { interval, startOnly, dateOnly, omitted: omittedExamCount } = examExport.counts;
+  const hasExamExportCoverage = exportableExamCount > 0 || omittedExamCount > 0 || ambiguousCourses.length > 0;
   const exportCoverageDescription = [
     hasPartialCoverage ? 'saved-plan-coverage' : '',
-    exportableExamCount > 0 || omittedExamCount > 0 ? 'exam-export-coverage' : '',
+    hasExamExportCoverage ? 'exam-export-coverage' : '',
   ].filter(Boolean).join(' ') || undefined;
 
   // UI and API use exactly the same confirmed clash engine. Unknown class
@@ -507,7 +509,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             </p>
           </section>
         )}
-        {(exportableExamCount > 0 || omittedExamCount > 0) && (
+        {hasExamExportCoverage && (
           <div id="exam-export-coverage" className="space-y-1 text-xs leading-5 text-slate-700 dark:text-slate-200 print:hidden" aria-live="polite">
             {exportableExamCount > 0 && (
               <p>
@@ -522,10 +524,18 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             )}
             {omittedExamCount > 0 && (
               <p className="text-amber-900 dark:text-amber-200">
-                {exportableExamCount === 0
+                {exportableExamCount === 0 && ambiguousCourses.length === 0
                   ? 'برای درس‌های انتخاب‌شده هیچ تاریخ معتبری برای خروجی تقویم وجود ندارد.'
                   : `${omittedExamCount.toLocaleString('fa-IR')} درس بدون تاریخ معتبر در فایل تقویم قرار نمی‌گیرد.`}
               </p>
+            )}
+            {ambiguousCourses.length > 0 && (
+              <div data-testid="exam-export-group-review" className="text-amber-900 dark:text-amber-200">
+                <p>گروه اول مشخص نیست. تا انتخاب گروه اول، امتحان این درس‌ها در فایل تقویم قرار نمی‌گیرد:</p>
+                <ul className="list-inside list-disc break-words">
+                  {ambiguousCourses.map(({ id, name }) => <li key={id}><bdi>{name}</bdi></li>)}
+                </ul>
+              </div>
             )}
           </div>
         )}

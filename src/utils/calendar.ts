@@ -82,15 +82,27 @@ type CalendarEntry = Readonly<{
 
 export interface ExamCalendarExport {
   readonly entries: readonly CalendarEntry[];
+  readonly ambiguousCourses: readonly Readonly<{ id: string; name: string }>[];
   readonly counts: Readonly<{ interval: number; startOnly: number; dateOnly: number; omitted: number }>;
 }
 
 /** Prepare the same verified snapshot for the download explanation and its bytes. */
 export function prepareExamCalendarExport(courses: readonly ExportExam[]): ExamCalendarExport {
   const entries: CalendarEntry[] = [];
+  const savedGroups = new Map<string, { firstOfferingId: string; name: string; ambiguous: boolean }>();
+  for (const { courseId, offeringId, courseName } of courses) {
+    const saved = savedGroups.get(courseId);
+    if (!saved) savedGroups.set(courseId, { firstOfferingId: offeringId, name: courseName, ambiguous: false });
+    else if (saved.firstOfferingId !== offeringId) saved.ambiguous = true;
+  }
+  const ambiguousCourses = [...savedGroups].flatMap(([id, saved]) =>
+    saved.ambiguous ? [{ id, name: saved.name }] : []
+  );
   const counts = { interval: 0, startOnly: 0, dateOnly: 0, omitted: 0 };
   let formatter: Intl.DateTimeFormat | null | undefined;
   for (const course of courses) {
+    // Do not turn unverifiable legacy group choices into calendar commitments.
+    if (savedGroups.get(course.courseId)?.ambiguous) continue;
     const exam = calendarExam(course.examDate);
     if (!exam) { counts.omitted++; continue; }
 
@@ -119,7 +131,7 @@ export function prepareExamCalendarExport(courses: readonly ExportExam[]): ExamC
       description: `تاریخ امتحان: ${course.examDate} - استاد: ${course.instructor || 'نامشخص'}${timingNote}`,
     });
   }
-  return { entries, counts };
+  return { entries, counts, ambiguousCourses };
 }
 
 export function serializeExamCalendar(calendar: ExamCalendarExport): string {
