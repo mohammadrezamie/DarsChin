@@ -36,18 +36,24 @@ describe('real student mobile workspace dock', () => {
     expect(html).not.toContain('aria-expanded="true"');
   });
 
-  it('keeps the secondary sheet accessible with scroll lock, Escape and keyboard focus wrapping', () => {
+  it('uses the native modal with inert background, Escape and no manual scroll or focus trap', () => {
     const s = source('src/components/StudentMobileDock.tsx');
-    expect(s).toContain('role="dialog"');
-    expect(s).toContain('aria-modal="true"');
-    expect(s).toContain("document.body.style.overflow = 'hidden'");
-    expect(s).toContain("event.key === 'Escape'");
-    expect(s).toContain("event.key !== 'Tab'");
-    expect(s).toContain('event.shiftKey');
-    expect(s).toContain('event.preventDefault()');
+    expect(s).toContain('<dialog ref={sheetRef}');
+    expect(s).toContain('dialog.showModal()');
+    expect(s).toContain('onClose=');
+    expect(s).toContain('aria-controls={expanded?sheetId:undefined}');
+    expect(s).not.toContain('role="dialog"');
+    expect(s).not.toContain('aria-modal="true"');
+    expect(s).not.toContain('document.body.style.overflow');
+    expect(s).not.toContain("event.key === 'Escape'");
+    expect(s).not.toContain("event.key !== 'Tab'");
     expect(s).toContain('disabled={disabled}');
     expect(s).toContain("item.id === 'demand' && !demandAvailable");
-    expect(s).toContain('previousFocusRef.current.focus({ preventScroll: true })');
+    expect(s).toContain('outsidePress.current&&outside(event)');
+    const css=source('src/index.css');
+    expect(css).toContain('.dc-student-native-sheet[open]');
+    expect(css).toContain('.dc-student-native-sheet::backdrop');
+    expect(css).toContain('overscroll-behavior:contain');
   });
 
   it('does not scroll the entire document when moving the selected tab', () => {
@@ -94,14 +100,15 @@ it('shares the same eight destination identities and keeps the legacy product-on
  expect(studentDockItems(true).secondary.map(item=>item.id)).toEqual(['recommendations','wishlist','passed','demand','support']);
  expect(new Set(studentWorkspaceItems.map(item=>item.id)).size).toBe(8);
 });
-it('releases the mobile modal scroll lock and moves focus to the desktop route after resize',()=>{
+it('closes the native mobile modal and moves focus to the desktop route after resize',()=>{
  const s=source('src/components/StudentMobileDock.tsx');
  expect(s).toContain("window.matchMedia('(min-width: 768px)')");
  expect(s).toContain("desktop.removeEventListener('change',onResize)");
  expect(s).toContain("window.removeEventListener('resize',onResize)");
- expect(s).toContain("closeReason.current==='desktop'");
+ expect(s).toContain('dialog.close();outsidePress.current=false;setExpanded(false)');
  expect(s).toContain("button[aria-current=\"page\"]:not([disabled])");
- expect(s).toContain("closeReason.current==='dismiss'");
+ expect(s).toContain('moreRef.current?.focus({preventScroll:true})');
+ expect(s).toContain('selected?.focus({preventScroll:true})');
  const dashboard=source('src/components/StudentDashboard.tsx');
  expect(dashboard).toContain('visibleStudentWorkspaceItems(vahedchiProduct)');
  expect(dashboard).toContain('vh-student-desktop-grid');

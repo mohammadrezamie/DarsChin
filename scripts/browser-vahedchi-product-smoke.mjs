@@ -298,6 +298,15 @@ try{
     const beforeOverflow=await page.evaluate(()=>document.body.style.overflow);
     await more.click();await sheet.waitFor({state:'visible'});
     assert.equal(await sheet.locator('[data-student-destination]').count(),5);
+    assert.equal(await sheet.evaluate(el=>el instanceof HTMLDialogElement&&el.matches(':modal')),true);
+    assert.equal(await sheet.getByRole('button',{name:'بستن فهرست بخش‌ها'}).evaluate(el=>document.activeElement===el),true);
+    assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow,'Native dialog must not rewrite the root scroll style');
+    // Background remains inert even to direct focus attempts; native Tab
+    // navigation can move within the modal without a custom keyboard trap.
+    await more.evaluate(el=>el.focus());
+    assert.equal(await sheet.evaluate(el=>el.contains(document.activeElement)),true);
+    await page.keyboard.press('Tab');
+    assert.equal(await sheet.evaluate(el=>el.contains(document.activeElement)),true);
     await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});
     assert.equal(await more.evaluate(el=>document.activeElement===el),true);
     assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
@@ -314,12 +323,20 @@ try{
       await dock.waitFor({state:'visible'});
     }else{await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});}
     await more.click();await sheet.waitFor({state:'visible'});
+    const sheetBounds=await sheet.boundingBox();
+    assert(sheetBounds&&sheetBounds.y>0,'Expected a visible backdrop above student sheet');
+    const insideX=sheetBounds.x+sheetBounds.width/2,insideY=sheetBounds.y+8,outsideY=sheetBounds.y/2;
+    await page.mouse.move(insideX,insideY);await page.mouse.down();await page.mouse.move(insideX,outsideY);await page.mouse.up();
+    assert.equal(await sheet.isVisible(),true,'Inside-to-outside drag cannot dismiss student sheet');
+    await page.mouse.click(insideX,outsideY);await sheet.waitFor({state:'detached'});
+    assert.equal(await more.evaluate(el=>document.activeElement===el),true);
+    await more.click();await sheet.waitFor({state:'visible'});
     await page.screenshot({path:path.join(artifacts,'vahedchi-product-student-dock.png'),animations:'disabled'});
     await sheet.locator('[data-student-destination="wishlist"]').click();
     await page.locator('[data-student-section="wishlist"]').waitFor({state:'visible'});
     assert.equal(await more.getAttribute('aria-current'),'page');
     await dock.getByRole('button',{name:'برنامه',exact:true}).click();
-    record('student mobile secondary sheet: Escape, resize, scroll lock, focus handoff and real wishlist route');
+    record('student mobile secondary sheet: native modal, inert background, Escape, resize, unchanged scroll style, intentional backdrop dismissal, focus handoff and real wishlist route');
   }else{
     const desktopNav=page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'});
     assert.equal(await desktopNav.locator('[data-student-destination]').count(),8);
