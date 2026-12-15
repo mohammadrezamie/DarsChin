@@ -84,6 +84,11 @@ describe('minute-accurate timetable for the SRBIAU pilot', () => {
     expect(agenda).not.toContain(unknown.title);
     expect(html).toContain('aria-label="کلاس‌های بدون زمان یا خارج از محدوده"');
     expect(html).toContain(unknown.title);
+    const outside = html.match(/<section aria-label="کلاس‌های بدون زمان یا خارج از محدوده"[\s\S]*?<\/section>/)?.[0] ?? '';
+    expect(outside).toContain('print:grid-cols-1');
+    expect(outside).toContain('print:break-inside-avoid');
+    expect(outside).toContain('[overflow-wrap:anywhere]');
+    expect(outside).not.toContain('truncate');
   });
 
   it('exposes the horizontally scrollable desktop grid as a named keyboard stop', () => {
