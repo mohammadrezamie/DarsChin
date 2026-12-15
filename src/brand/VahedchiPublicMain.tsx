@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,type ReactNode} from 'react';
+import React,{useLayoutEffect,useRef,type ReactNode} from 'react';
 import {useLocation,useNavigationType} from 'react-router-dom';
 
 /** Focus the named destination after a link navigation, not a direct load or
@@ -6,7 +6,7 @@ import {useLocation,useNavigationType} from 'react-router-dom';
 export function VahedchiPublicMain({children}:{children:ReactNode}){
  const {pathname}=useLocation(),navigation=useNavigationType();
  const main=useRef<HTMLElement>(null),previousPath=useRef<string>(null);
- useEffect(()=>{
+ useLayoutEffect(()=>{
   if(previousPath.current===pathname)return;
   previousPath.current=pathname;
   if(navigation==='POP')return;

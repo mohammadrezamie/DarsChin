@@ -1,3 +1,4 @@
+import {assertStudentDockFocusIsolation} from './check-student-dock-modal.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
@@ -15,6 +16,53 @@ const report={engine,viewport,checks:[],pageErrors:[],unexpectedApiRequests:[],b
 let server,browser,context,page;
 const record=name=>{report.checks.push(name);console.log('VAHEDCHI PRODUCT PASS: '+name);};
 const env={...Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('VITE_'))),NODE_ENV:'production'};
+// Browser-side timing starts at the real keydown and records focusin itself.
+// Playwright's animation-frame polling can time out even after that event.
+async function followPublicLink(link,hash,destination,firstFrame=false){
+  const limit=2500;
+  await link.focus();
+  await page.evaluate(({hash,destination,limit,firstFrame})=>{
+    const routeIsReady=()=>location.hash===hash&&document.querySelector(destination);
+    window.vahedchiFocusReceipt=new Promise(resolve=>{
+      let started=null,focussed=null,frame=null,timer=null,raf=null;
+      function finish(){
+        clearTimeout(timer);
+        if(raf!==null)cancelAnimationFrame(raf);
+        document.removeEventListener('keydown',begin,true);
+        document.removeEventListener('focusin',onFocus,true);
+        resolve({focussed,frame});
+      }
+      function onFocus(event){
+        if(started===null||focussed!==null||!routeIsReady()||event.target!==document.getElementById('vh-main'))return;
+        focussed=performance.now()-started;
+        if(!firstFrame||frame!==null)finish();
+      }
+      function observeFrame(){
+        if(!routeIsReady()){raf=requestAnimationFrame(observeFrame);return;}
+        frame={mainFocused:document.activeElement===document.getElementById('vh-main'),elapsed:performance.now()-started};
+        if(focussed!==null)finish();
+      }
+      function begin(event){
+        if(event.key!=='Enter'||started!==null)return;
+        started=performance.now();
+        clearTimeout(timer);
+        timer=setTimeout(finish,limit);
+        if(firstFrame)raf=requestAnimationFrame(observeFrame);
+      }
+      document.addEventListener('keydown',begin,true);
+      document.addEventListener('focusin',onFocus,true);
+      timer=setTimeout(finish,limit);
+    });
+  },{hash,destination,limit,firstFrame});
+  await page.keyboard.press('Enter');
+  const observed=await page.evaluate(()=>window.vahedchiFocusReceipt);
+  assert(observed.focussed!==null&&observed.focussed<=limit,'Named destination did not receive focus within '+limit+'ms: '+JSON.stringify(observed));
+  if(firstFrame)assert(observed.frame?.mainFocused&&observed.frame.elapsed<=limit,'Named destination did not own focus at its first frame: '+JSON.stringify(observed));
+  assert.equal(new URL(page.url()).hash,hash);
+  assert.equal(await page.locator('#vh-main').evaluate(el=>document.activeElement===el),true);
+  report.publicFocus??=[];
+  report.publicFocus.push({hash,...observed});
+}
 async function fit(label){const geometry=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,dir:getComputedStyle(document.querySelector('.darschin-app-shell')).direction}));assert(geometry.scroll<=geometry.w+2,label+' '+JSON.stringify(geometry));assert.equal(geometry.dir,'rtl');}
 try{
   buildPagesPreview({brand:'vahedchi',output,env});
@@ -103,9 +151,8 @@ try{
   await hamburger.focus();
   await page.keyboard.press('Enter');await menu.waitFor();
   assert.equal(await menu.getByRole('button',{name:'بستن منوی سایت'}).evaluate(el=>document.activeElement===el),true);
-  await menu.getByRole('link',{name:'راهنما',exact:true}).focus();await page.keyboard.press('Enter');
-  await page.locator('[data-public-product-page="/help"]').waitFor();await menu.waitFor({state:'hidden'});
-  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
+  await followPublicLink(menu.getByRole('link',{name:'راهنما',exact:true}),'#/help','[data-public-product-page="/help"]');
+  await menu.waitFor({state:'hidden'});
   assert.equal(await publicMain.getByRole('heading',{level:1}).innerText(),'راهنمای واحدچی');
   assert.equal(await publicSkip.count(),1);
   await publicSkip.focus();await page.keyboard.press('Enter');
@@ -120,12 +167,8 @@ try{
   const currentDesktop=page.locator('.vh-nav a[aria-current=page]');
   assert.equal(await currentDesktop.innerText(),'راهنما');
   assert.equal(await currentDesktop.evaluate(el=>document.activeElement===el),true,'Breakpoint handoff must favor the current route');
-  await page.locator('.vh-nav').getByRole('link',{name:'درباره ما',exact:true}).focus();await page.keyboard.press('Enter');
-  await page.locator('[data-public-product-page="/about"]').waitFor();
-  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
-  await page.getByRole('link',{name:'صفحه اصلی واحدچی',exact:true}).focus();await page.keyboard.press('Enter');
-  await page.locator('[data-product-design="vahedchi"]').waitFor();
-  await page.waitForFunction(()=>document.activeElement?.id==='vh-main',{},{timeout:2500});
+  await followPublicLink(page.locator('.vh-nav').getByRole('link',{name:'درباره ما',exact:true}),'#/about','[data-public-product-page="/about"]');
+  await followPublicLink(page.getByRole('link',{name:'صفحه اصلی واحدچی',exact:true}),'#/','[data-product-design="vahedchi"]',true);
   assert.equal(await publicSkip.count(),1);
   await page.setViewportSize({width:320,height:780});
   await hamburger.focus();await page.keyboard.press('Enter');await menu.waitFor();
@@ -249,29 +292,63 @@ try{
   if(mobile){
     const dock=page.getByRole('navigation',{name:'دسترسی سریع میز کار دانشجو'}),more=dock.getByRole('button',{name:'بخش‌های بیشتر میز کار'});
     const sheet=page.getByRole('dialog',{name:'سایر بخش‌های میز کار دانشجو'});
-    const beforeOverflow=await page.evaluate(()=>document.body.style.overflow);
-    await more.click();await sheet.waitFor({state:'visible'});
+    const nativeSheet=page.locator('.dc-student-dock-dialog');
+    const scrollState=()=>page.evaluate(()=>{
+      const body=document.body,style=getComputedStyle(body);
+      return {x:style.overflowX,y:style.overflowY,inline:body.style.overflow};
+    });
+    const beforeOverflow=await scrollState();
+    const checkReleasedScroll=async()=>assert.deepEqual(
+      await scrollState(),beforeOverflow,'A closed sheet must restore the previous body scroll state',
+    );
+    const openSheet=async()=>{
+      await more.click();await sheet.waitFor({state:'visible'});
+      const locked=await scrollState();
+      assert.equal(locked.y,'hidden','An open mobile sheet must lock background scrolling');
+      assert.equal(locked.inline,beforeOverflow.inline,'The sheet must not overwrite body inline styles');
+    };
+    await openSheet();
     assert.equal(await sheet.locator('[data-student-destination]').count(),5);
-    await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});
+    await assertStudentDockFocusIsolation(page,sheet);
+    await page.keyboard.press('Escape');await nativeSheet.waitFor({state:'detached'});
+    await checkReleasedScroll();
     assert.equal(await more.evaluate(el=>document.activeElement===el),true);
-    assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
-    await more.click();await sheet.waitFor({state:'visible'});
+    await openSheet();
     const size=page.viewportSize();
     if(size){
-      await page.setViewportSize({width:900,height:size.height});
-      await sheet.waitFor({state:'detached'});
+      await page.evaluate(()=>{
+        window.studentDesktopEntry=new Promise(resolve=>{
+          // Observe the responsive styles before the sheet's resize listener can close it.
+          const onResize=()=>{
+            if(!matchMedia('(min-width: 768px)').matches)return;
+            window.removeEventListener('resize',onResize,true);
+            const style=getComputedStyle(document.body);
+            resolve({x:style.overflowX,y:style.overflowY,inline:document.body.style.overflow});
+          };
+          window.addEventListener('resize',onResize,true);
+        });
+      });
+      await page.setViewportSize({width:768,height:size.height});
+      await nativeSheet.waitFor({state:'detached'});
       const desktopNav=page.getByRole('navigation',{name:'بخش‌های میز کار دانشجو'});
       await desktopNav.waitFor({state:'visible'});
-      assert.equal(await page.evaluate(()=>document.body.style.overflow),beforeOverflow);
+      const onDesktop=await page.evaluate(()=>Promise.race([
+        window.studentDesktopEntry,
+        new Promise(resolve=>setTimeout(()=>resolve(null),2500)),
+      ]));
+      assert.deepEqual(onDesktop,beforeOverflow,'The desktop breakpoint must unlock scroll independently of JavaScript dismissal');
+      await checkReleasedScroll();
       await page.waitForFunction(()=>document.querySelector('.vh-student-desktop-nav button[aria-current="page"]')===document.activeElement);
       await page.setViewportSize(size);
       await dock.waitFor({state:'visible'});
-    }else{await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});}
-    await more.click();await sheet.waitFor({state:'visible'});
+    }else{await page.keyboard.press('Escape');await nativeSheet.waitFor({state:'detached'});await checkReleasedScroll();}
+    await openSheet();
     await page.screenshot({path:path.join(artifacts,'vahedchi-product-student-dock.png'),animations:'disabled'});
     await sheet.locator('[data-student-destination="wishlist"]').click();
+    await nativeSheet.waitFor({state:'detached'});
     await page.locator('[data-student-section="wishlist"]').waitFor({state:'visible'});
     assert.equal(await more.getAttribute('aria-current'),'page');
+    await checkReleasedScroll();
     await dock.getByRole('button',{name:'برنامه',exact:true}).click();
     record('student mobile secondary sheet: Escape, resize, scroll lock, focus handoff and real wishlist route');
   }else{

@@ -38,10 +38,15 @@ describe('real student mobile workspace dock', () => {
 
   it('keeps the secondary sheet accessible with scroll lock, Escape and keyboard focus wrapping', () => {
     const s = source('src/components/StudentMobileDock.tsx');
-    expect(s).toContain('role="dialog"');
+    expect(s).toContain('<dialog ref={sheetRef}');
+    expect(s).toContain('sheet.showModal()');
     expect(s).toContain('aria-modal="true"');
-    expect(s).toContain("document.body.style.overflow = 'hidden'");
-    expect(s).toContain("event.key === 'Escape'");
+    expect(s).toContain('dc-student-dock-dialog');
+    expect(s).not.toContain('document.body.style.overflow');
+    expect(source('src/index.css')).toMatch(
+      /@media not all and \(min-width: 768px\)\s*\{\s*body:has\(\.dc-student-dock-dialog\[open\]\)\s*\{\s*overflow: hidden;\s*\}/,
+    );
+    expect(s).toMatch(/onCancel=\{event => \{ event.preventDefault\(\); closeSheet\('dismiss'\);/);
     expect(s).toContain("event.key !== 'Tab'");
     expect(s).toContain('event.shiftKey');
     expect(s).toContain('event.preventDefault()');
@@ -97,11 +102,11 @@ it('shares the same eight destination identities and keeps the legacy product-on
 it('releases the mobile modal scroll lock and moves focus to the desktop route after resize',()=>{
  const s=source('src/components/StudentMobileDock.tsx');
  expect(s).toContain("window.matchMedia('(min-width: 768px)')");
- expect(s).toContain("desktop.removeEventListener('change',onResize)");
- expect(s).toContain("window.removeEventListener('resize',onResize)");
- expect(s).toContain("closeReason.current==='desktop'");
+ expect(s).toContain("desktop.removeEventListener('change', onResize)");
+ expect(s).toContain("window.removeEventListener('resize', onResize)");
+ expect(s).toContain("closeReason.current === 'desktop'");
  expect(s).toContain("button[aria-current=\"page\"]:not([disabled])");
- expect(s).toContain("closeReason.current==='dismiss'");
+ expect(s).toContain("closeReason.current === 'dismiss'");
  const dashboard=source('src/components/StudentDashboard.tsx');
  expect(dashboard).toContain('visibleStudentWorkspaceItems(vahedchiProduct)');
  expect(dashboard).toContain('vh-student-desktop-grid');
