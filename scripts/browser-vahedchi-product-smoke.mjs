@@ -503,11 +503,11 @@ try{
   // Take a non-empty snapshot in one browser observation. The catalogue
   // can remount between observing its first row and a separate count.
   const courseCount=await (await page.waitForFunction(()=>{
-    const total=document.querySelectorAll('[data-student-section="offerings"] [data-offering-course]').length;
+    const total=document.querySelectorAll('[data-student-offerings] [data-offering-course]').length;
     return total>0?total:false;
   })).jsonValue();
   const expectCourseCount=expected=>page.waitForFunction(expected=>
-    document.querySelectorAll('[data-student-section="offerings"] [data-offering-course]').length===expected,expected);
+    document.querySelectorAll('[data-student-offerings] [data-offering-course]').length===expected,expected);
   const firstCourse=courseCards.first();
   const expand=firstCourse.locator('button[aria-expanded]');
   assert.equal(await expand.getAttribute('aria-expanded'),'true');
