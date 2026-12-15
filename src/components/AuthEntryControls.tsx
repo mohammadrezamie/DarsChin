@@ -38,7 +38,7 @@ export function AuthError({message,id='auth-form-error'}:{message:string;id?:str
 
 /** Associate local validation with the precise field; a server error is a
  * form-level message and never attributes an authentication failure to a field. */
-export function authFieldErrorProps(field:string|null,id:string){
+export function authFieldErrorProps(field:string|null,id:string):Pick<React.InputHTMLAttributes<HTMLInputElement>,'aria-invalid'|'aria-describedby'>{
  return field===id?{'aria-invalid':true as const,'aria-describedby':'auth-form-error'}:{};
 }
 export function useAuthFeedback(){

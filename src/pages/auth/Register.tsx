@@ -54,6 +54,7 @@ export const Register: React.FC = () => {
     const normalized = normalizeIranianMobileInput(value);
     setMobile(normalized);clearField('register-mobile');
     if (otpChallengeId && normalized !== verifiedMobile) {
+      clearField('registration-otp');
       setVerifiedMobile('');setCaptchaToken('');setCaptchaAttempt(n=>n+1);
       setOtpChallengeId('');
       setOtpCode('');
