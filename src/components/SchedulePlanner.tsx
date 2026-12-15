@@ -33,9 +33,9 @@ import {
 import { CourseEligibilityResult, AcademicLimitInfo } from '../types';
 import { ExamCalendar } from './ExamCalendar';
 import { FluidWeekTimetable } from './FluidWeekTimetable';
-import { generateExamsICS, downloadICSFile } from '../utils/calendar';
+import { prepareExamCalendarExport, serializeExamCalendar, downloadICSFile } from '../utils/calendar';
 import { copyTextWithFallback } from '../utils/clipboard';
-import { clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamDate, normalizedExamDay, preparePlanOffering, unverifiedSameDayExam } from '../domain/plan-conflicts';
+import { clockMinutes, detectPlanConflicts, normalizedClassDay, normalizedExamDay, preparePlanOffering, unverifiedSameDayExam } from '../domain/plan-conflicts';
 
 const formatClock = (minutes: number) =>
   [Math.floor(minutes / 60), minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
@@ -171,12 +171,14 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
     onToggleScheduleOffering(id);
   };
 
-  const exportableExamCount = useMemo(() => selectedOfferings
-    .filter(offering => normalizedExamDate(offering.examDate) !== null).length, [selectedOfferings]);
-  const omittedExamCount = selectedOfferings.length - exportableExamCount;
+  const examExport = useMemo(() => prepareExamCalendarExport(selectedOfferings), [selectedOfferings]);
+  const exportableExamCount = examExport.entries.length;
+  const { ambiguousCourses } = examExport;
+  const { interval, startOnly, dateOnly, omitted: omittedExamCount } = examExport.counts;
+  const hasExamExportCoverage = exportableExamCount > 0 || omittedExamCount > 0 || ambiguousCourses.length > 0;
   const exportCoverageDescription = [
     hasPartialCoverage ? 'saved-plan-coverage' : '',
-    omittedExamCount > 0 ? 'exam-export-coverage' : '',
+    hasExamExportCoverage ? 'exam-export-coverage' : '',
   ].filter(Boolean).join(' ') || undefined;
 
   // UI and API use exactly the same confirmed clash engine. Unknown class
@@ -397,7 +399,7 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
 
   const handleExportExams = () => {
     if (exportableExamCount === 0) return;
-    const icsContent = generateExamsICS(selectedOfferings);
+    const icsContent = serializeExamCalendar(examExport);
     downloadICSFile(`darschyn-exams-${Date.now()}.ics`, icsContent);
   };
 
@@ -507,12 +509,35 @@ export const SchedulePlanner: React.FC<SchedulePlannerProps> = ({
             </p>
           </section>
         )}
-        {omittedExamCount > 0 && (
-          <p id="exam-export-coverage" className="text-xs leading-5 text-amber-900 dark:text-amber-200 print:hidden" aria-live="polite">
-            {exportableExamCount === 0
-              ? 'برای درس‌های انتخاب‌شده هیچ تاریخ معتبری برای خروجی تقویم وجود ندارد.'
-              : `${omittedExamCount.toLocaleString('fa-IR')} درس بدون تاریخ معتبر در فایل تقویم قرار نمی‌گیرد.`}
-          </p>
+        {hasExamExportCoverage && (
+          <div id="exam-export-coverage" className="space-y-1 text-xs leading-5 text-slate-700 dark:text-slate-200 print:hidden" aria-live="polite">
+            {exportableExamCount > 0 && (
+              <p>
+                فایل تقویم:{' '}
+                {[
+                  interval > 0 ? `${interval.toLocaleString('fa-IR')} امتحان با شروع و پایان` : '',
+                  startOnly > 0 ? `${startOnly.toLocaleString('fa-IR')} یادآور ساعت شروع` : '',
+                  dateOnly > 0 ? `${dateOnly.toLocaleString('fa-IR')} یادآور فقط تاریخ` : '',
+                ].filter(Boolean).join('، ')}.
+                {startOnly + dateOnly > 0 && ' یادآورها بازه‌ای را در تقویم اشغال نمی‌کنند.'}
+              </p>
+            )}
+            {omittedExamCount > 0 && (
+              <p className="text-amber-900 dark:text-amber-200">
+                {exportableExamCount === 0 && ambiguousCourses.length === 0
+                  ? 'برای درس‌های انتخاب‌شده هیچ تاریخ معتبری برای خروجی تقویم وجود ندارد.'
+                  : `${omittedExamCount.toLocaleString('fa-IR')} درس بدون تاریخ معتبر در فایل تقویم قرار نمی‌گیرد.`}
+              </p>
+            )}
+            {ambiguousCourses.length > 0 && (
+              <div data-testid="exam-export-group-review" className="text-amber-900 dark:text-amber-200">
+                <p>گروه اول مشخص نیست. تا انتخاب گروه اول، امتحان این درس‌ها در فایل تقویم قرار نمی‌گیرد:</p>
+                <ul className="list-inside list-disc break-words">
+                  {ambiguousCourses.map(({ id, name }) => <li key={id}><bdi>{name}</bdi></li>)}
+                </ul>
+              </div>
+            )}
+          </div>
         )}
 
 

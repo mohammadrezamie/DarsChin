@@ -104,6 +104,11 @@ export const ExamCalendar: React.FC<ExamCalendarProps> = ({ selectedItems }) => 
                            <Clock className="w-3.5 h-3.5" />
                            ساعت {end === null ? timePart : <bdi dir="ltr">{timePart}–{formatClock(end)}</bdi>}
                          </span>
+                         {start !== null && end === null && (
+                           <span data-testid="exam-calendar-start-only" className="text-[11px] leading-5 text-slate-600 dark:text-slate-300">
+                             ساعت پایان اعلام نشده.
+                           </span>
+                         )}
                        </div>
                      );
                   })}
