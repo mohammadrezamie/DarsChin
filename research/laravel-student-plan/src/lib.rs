@@ -32,20 +32,37 @@ mod tests {
             .with_migrations(plan_migrations()).create()
     }
 
-    fn id(v:&Value)->bool {v.as_str().is_some_and(|s|!s.trim().is_empty()&&s.encode_utf16().count()<=256)}
+    // ECMAScript whitespace, not Rust's broader Unicode whitespace set.
+    fn js_space(c:char)->bool{
+        matches!(c,'\u{0009}'..='\u{000D}'|'\u{0020}'|'\u{00A0}'|'\u{1680}'|'\u{2000}'..='\u{200A}'|'\u{2028}'|'\u{2029}'|'\u{202F}'|'\u{205F}'|'\u{3000}'|'\u{FEFF}')
+    }
+    fn id(v:&Value)->bool {v.as_str().is_some_and(|s|!s.trim_matches(js_space).is_empty()&&s.encode_utf16().count()<=256)}
+    // Explicit, conservative timestamp subset. Preserve exact original text;
+    // valid JS dates outside this subset block transition, not get rewritten.
+    fn utc_timestamp(s:&str)->bool{
+        let b=s.as_bytes();
+        if !(b.len()==20||b.len()==24)||b[4]!=b'-'||b[7]!=b'-'||b[10]!=b'T'||b[13]!=b':'||b[16]!=b':'||b[b.len()-1]!=b'Z'{return false;}
+        if b.len()==24&&(b[19]!=b'.'||!b[20..23].iter().all(u8::is_ascii_digit)){return false;}
+        let parse=|a:usize,z:usize|->Option<u32>{
+            if !b[a..z].iter().all(u8::is_ascii_digit){return None;}
+            std::str::from_utf8(&b[a..z]).ok()?.parse().ok()
+        };
+        let (Some(y),Some(m),Some(d),Some(h),Some(min),Some(sec))=(parse(0,4),parse(5,7),parse(8,10),parse(11,13),parse(14,16),parse(17,19)) else{return false;};
+        let days=match m{1|3|5|7|8|10|12=>31,4|6|9|11=>30,2=>if y%4==0&&(y%100!=0||y%400==0){29}else{28},_=>0};
+        d>=1&&d<=days&&h<24&&min<60&&sec<60
+    }
     fn ids(v:&Value)->bool {v.as_array().is_some_and(|a|a.iter().all(id))}
     fn valid_plan(p:&Value,a:&Value)->bool {
         p.is_object() && id(&p["id"]) && p["userId"]==a["userId"] && p["termId"]==a["termId"]
-        && ids(&p["selectedOfferingIds"]) && p["updatedAt"].as_str().is_some_and(|s|s.ends_with('Z')&&s.len()>=20)
+        && ids(&p["selectedOfferingIds"]) && p["updatedAt"].as_str().is_some_and(utc_timestamp)
         && p.get("coursePriorities").is_none_or(|v|ids(v)||v.as_object().is_some_and(|m|m.values().all(|n|n.as_i64().is_some_and(|n|(-MAX_SAFE..=MAX_SAFE).contains(&n)))))
         && p.get("offeringPriorities").is_none_or(|v|v.as_object().is_some_and(|m|m.values().all(ids)))
         && p.get("wishlistCourseIds").is_none_or(ids)
         && p.get("journeyStep").is_none_or(|v|v.as_i64().is_some_and(|n|(0..=6).contains(&n)))
     }
 
-    // Deliberately qualified subset: integer-valued JSON only. JS float and
-    // date normalization, exotic Unicode identifiers and full validation
-    // need separate parity evidence before a production wire contract.
+    // Deliberately qualified subset: safe integer JSON and explicit UTC
+    // timestamps. No silent rounding, date conversion or surrogate repair.
     fn canonical(v:&Value)->Option<String> {
         match v {
             Value::Null|Value::Bool(_)|Value::String(_)=>serde_json::to_string(v).ok(),
@@ -59,6 +76,34 @@ mod tests {
             }
         }
     }
+
+    // Exact bytes are necessary to preserve Node's command fingerprints.
+    // Unknown fields are included. Unsupported legacy values remain stored
+    // but cannot be exposed or overwritten by this narrow Rust candidate.
+    fn stored_compatible(raw:&str,user:&str,term:&str,plan_id:&str)->Option<Value>{
+        let p:Value=serde_json::from_str(raw).ok()?;
+        let a=json!({"userId":user,"termId":term});
+        if p["id"]!=plan_id||!valid_plan(&p,&a)||canonical(&p).as_deref()!=Some(raw){return None;}
+        Some(p)
+    }
+    // Private research-only readiness report; never return record IDs or
+    // payload fragments. No authorization/public endpoint is implied.
+    async fn compatibility_report(conn:&db::Connection)->laravel::Result<Value>{
+        conn.transaction(async |tx|{
+            let rows=tx.query("SELECT user_id,term_id,plan_id,revision,payload FROM successor_plan").select().await?;
+            let mut compatible=0u64;let mut blocked=0u64;let mut exhausted=0u64;
+            for row in rows{
+                let user:String=row.try_get("user_id")?;let term:String=row.try_get("term_id")?;
+                let plan_id:String=row.try_get("plan_id")?;let raw:String=row.try_get("payload")?;
+                let rev:i64=row.try_get("revision")?;
+                if !id(&json!(user))||!id(&json!(term))||!(1..=MAX_REV).contains(&rev)||stored_compatible(&raw,&user,&term,&plan_id).is_none(){
+                    blocked+=1;
+                }else if rev==MAX_REV{exhausted+=1;}else{compatible+=1;}
+            }
+            Ok(json!({"plans":compatible+blocked+exhausted,"compatible":compatible,"blocked":blocked,"revisionExhausted":exhausted,"studentPlanStorageReady":blocked==0&&exhausted==0}))
+        }).await
+    }
+
     fn status(s:&str)->Value{json!({"status":s})}
     fn committed(op:&str,rev:i64)->Value{json!({"status":"committed","receipt":{"operationId":op,"revision":rev}})}
 
@@ -88,10 +133,14 @@ mod tests {
                 let old:String=row.try_get("request_hash")?;
                 return Ok(if old==fingerprint{committed(op,row.try_get("revision")?)}else{status("operation-mismatch")});
             }
-            let current=tx.query("SELECT plan_id,revision FROM successor_plan WHERE user_id=? AND term_id=?").bind(user).bind(term).select_one().await?;
+            let current=tx.query("SELECT plan_id,revision,payload FROM successor_plan WHERE user_id=? AND term_id=?").bind(user).bind(term).select_one().await?;
             let revision=if let Some(row)=&current{row.try_get::<i64>("revision")?}else{0};
             if revision!=expected{return Ok(status("conflict"));}
-            if let Some(row)=&current{if row.try_get::<String>("plan_id")?!=plan_id{return Ok(status("invalid"));}}
+            if let Some(row)=&current{
+                if row.try_get::<String>("plan_id")?!=plan_id{return Ok(status("invalid"));}
+                let raw:String=row.try_get("payload")?;
+                if stored_compatible(&raw,user,term,plan_id).is_none(){return Ok(status("invalid"));}
+            }
             for group in c["plan"]["selectedOfferingIds"].as_array().expect("checked"){
                 let allowed=tx.query("SELECT 1 FROM successor_allowed_group WHERE user_id=? AND term_id=? AND group_id=?").bind(user).bind(term).bind(group.as_str().expect("checked")).scalar::<i64>().await?;
                 if allowed.is_none(){return Ok(status("denied"));}
@@ -128,13 +177,11 @@ mod tests {
             }
             let row=tx.query("SELECT plan_id,revision,payload FROM successor_plan WHERE user_id=? AND term_id=?").bind(user).bind(term).select_one().await?;
             let Some(row)=row else{return Ok(status("missing"));};
-            let plan:Value=serde_json::from_str(&row.try_get::<String>("payload")?)?;
+            let raw:String=row.try_get("payload")?;
             let plan_id:String=row.try_get("plan_id")?;
             let revision:i64=row.try_get("revision")?;
-            // Reads never normalize or discard unknown historical JSON fields.
-            if plan["id"]!=plan_id||plan["userId"]!=user||plan["termId"]!=term||!(1..=MAX_REV).contains(&revision){
-                return Ok(status("unavailable"));
-            }
+            let Some(plan)=stored_compatible(&raw,user,term,&plan_id) else{return Ok(status("unavailable"));};
+            if !(1..=MAX_REV).contains(&revision){return Ok(status("unavailable"));}
             Ok(json!({"status":"found","value":{"revision":revision,"plan":plan}}))
         }).await
     }
@@ -309,6 +356,54 @@ mod tests {
         drop(third);
         // Original still has the exact pre-restore state and remains readable.
         node_phase(dir.path(),"legacy-verify");
+        Ok(())
+    }
+
+    #[test]
+    fn exact_date_and_identifier_subset(){
+        for value in ["2024-02-29T23:59:59Z","2000-02-29T00:00:00.123Z","2026-12-15T00:00:00Z"]{assert!(utc_timestamp(value));}
+        for value in ["1900-02-29T00:00:00Z","2026-02-30T00:00:00Z","2026-01-01T24:00:00Z","2026-01-01T00:00:60Z","2026-01-01T00:00:00+00:00","2026-01-01T00:00:00.1Z","2026-01-01T00:00:00.a00Z","invalid_timestamp__Z"]{assert!(!utc_timestamp(value));}
+        assert!(!id(&json!("\u{FEFF}")));assert!(id(&json!("\u{0085}")));
+        assert!(id(&json!("😀".repeat(128))));assert!(!id(&json!("😀".repeat(129))));
+    }
+
+    #[tokio::test]
+    async fn imported_node_payload_preflight_blocks_unsupported_without_data_loss()->laravel::Result<()>{
+        let dir=tempfile::Builder::new().prefix("vahedchi-student-handoff-").tempdir()?;
+        let first=app(dir.path(),true);
+        first.command("migrate").await.assert_successful();
+        let conn=connection(&first).await?;
+        seed(&conn).await?;
+        conn.close().await;drop(first);
+        node_phase(dir.path(),"compatibility-import");
+        let second=app(dir.path(),false);
+        let conn=connection(&second).await?;
+        assert_eq!(compatibility_report(&conn).await?,json!({"plans":9,"compatible":4,"blocked":5,"revisionExhausted":0,"studentPlanStorageReady":false}));
+        let fixture:Value=serde_json::from_str(include_str!("../../../scripts/research/student-plan-compatibility-v1.json"))?;
+        for c in fixture["cases"].as_array().expect("cases"){
+            let id=c["planId"].as_str().unwrap();
+            let row=conn.query("SELECT user_id,term_id,payload FROM successor_plan WHERE plan_id=?").bind(id).select_one().await?.expect("plan");
+            let raw:String=row.try_get("payload")?;
+            assert_eq!(stored_compatible(&raw,&row.try_get::<String>("user_id")?,&row.try_get::<String>("term_id")?,id).is_some(),c["ready"].as_bool().unwrap(),"case {}",c["id"]);
+        }
+        let safe=json!({"userId":"fictional-a","termId":"term-a","sessionVersion":0});
+        assert_eq!(lookup(&conn,&safe,None).await?["status"],"found");
+        // Temporarily switch a synthetic actor to the incompatible plan;
+        // authorization alone cannot permit a lossy read or replacement.
+        conn.query("UPDATE successor_actor SET term_id='term-b' WHERE user_id='fictional-a'").update().await?;
+        let actor=json!({"userId":"fictional-a","termId":"term-b","sessionVersion":0});
+        assert_eq!(lookup(&conn,&actor,None).await?,status("unavailable"));
+        let mut replacement=fixture["source"]["studentPlans"][1].clone();
+        replacement["coursePriorities"]["c1"]=json!(1);
+        replacement["unknownHistoricalField"]["value"]=json!(0);
+        assert_eq!(commit(&conn,&actor,&json!({"operationId":"must-not-write","expectedRevision":1,"plan":replacement})).await?,status("invalid"));
+        conn.query("UPDATE successor_actor SET term_id='term-a' WHERE user_id='fictional-a'").update().await?;
+        // Revision exhaustion is separately visible in a private report.
+        conn.query("UPDATE successor_plan SET revision=2147483647 WHERE plan_id='compat-safe'").update().await?;
+        assert_eq!(compatibility_report(&conn).await?,json!({"plans":9,"compatible":3,"blocked":5,"revisionExhausted":1,"studentPlanStorageReady":false}));
+        conn.query("UPDATE successor_plan SET revision=1 WHERE plan_id='compat-safe'").update().await?;
+        conn.close().await;drop(second);
+        node_phase(dir.path(),"compatibility-verify");
         Ok(())
     }
 }

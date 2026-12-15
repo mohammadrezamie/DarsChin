@@ -8,7 +8,7 @@ import {SqliteStudentPlanRepository} from './sqlite-student-plan-repository.ts';
 import {rehearseStudentPlanImport,readUnchangedStudentBaseline} from './sqlite-student-plan-migration.ts';
 assert.equal(process.argv.length,4);
 const dir=realpathSync(process.argv[2]),phase=process.argv[3];
-assert.ok(['prefix','finish','legacy-import','legacy-backup','legacy-verify'].includes(phase));
+assert.ok(['prefix','finish','legacy-import','legacy-backup','legacy-verify','compatibility-import','compatibility-verify'].includes(phase));
 assert.equal(dirname(dir),realpathSync(tmpdir()));
 assert.match(basename(dir),/^vahedchi-student-handoff-[A-Za-z0-9]+$/);
 assert.equal(resolve(process.argv[2]),dir);
@@ -43,6 +43,14 @@ try{
   const {actor,plan}=fixture.final[0];
   assert.deepEqual(repository.commit(actor,{operationId:'handoff-node',expectedRevision:3,plan:{...plan,wishlistCourseIds:['handoff-course']}}),{status:'committed',receipt:{operationId:'handoff-node',revision:4}});
   assert.deepEqual(counts(),[2,5,5,0,0]);
+ }else if(phase.startsWith('compatibility-')){
+  const fixture=JSON.parse(readFileSync(new URL('./student-plan-compatibility-v1.json',import.meta.url),'utf8'));
+  assert.equal(fixture.version,1);
+  if(phase==='compatibility-import')assert.deepEqual(counts(),[0,0,0,0,0]);
+  const result=rehearseStudentPlanImport(db,fixture.source);
+  assert.equal(result.status,phase==='compatibility-import'?'imported':'already-imported');
+  assert.deepEqual(readUnchangedStudentBaseline(db,result.digest),{studentPlans:fixture.source.studentPlans});
+  assert.deepEqual(counts(),[9,0,0,0,1]);
  }else{
   const recovery=JSON.parse(readFileSync(new URL('./student-plan-recovery-v1.json',import.meta.url),'utf8'));
   assert.equal(recovery.version,1);
