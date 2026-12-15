@@ -72,6 +72,7 @@ try{
     report.views.push({mode,view,angle,...size});
    }
   }
+  const stillExpressions=[];
   // Match framing across the six product cues. Also inspect the transient
   // wink and an offset gaze, which the neutral orthographic sheet cannot show.
   for(const [name,mood,angle,time,reduced,gaze] of [
@@ -79,9 +80,11 @@ try{
    ['wink','welcome',45,1.1,false,[0,0]],['gaze','guide',45,2,false,[.8,-.4]],
   ]){
    await page.evaluate(({mood,angle,time,reduced,gaze})=>window.expression(mood,angle,time,reduced,gaze),{mood,angle,time,reduced,gaze});
-   await canvas.screenshot({path:path.join(out,mode+'-expression-'+name+'.png')});
+   const frame=await canvas.screenshot({path:path.join(out,mode+'-expression-'+name+'.png')});
+   if(reduced){assert(!stillExpressions.some(previous=>previous.equals(frame)),mode+': still cue capture repeats another expression');stillExpressions.push(frame);}
    report.expressions.push({mode,name,mood,angle,time,reduced,gaze});
   }
+  assert.equal(stillExpressions.length,6);
   const drawCost=await page.evaluate(()=>window.measure());
   assert(drawCost.samples.length===10&&drawCost.samples.every(v=>Number.isFinite(v)&&v>=0));
   report.drawCost.push({mode,...drawCost});

@@ -13,11 +13,11 @@ const gaussian=(x:number,y:number)=>Math.exp(-x*x-y*y);
  * The deformation is deterministic, and the back retains the fox-head shape. */
 export function vachiFacePoint(x:number,y:number,z:number):Vec3{
   const front=Math.max(0,z),gate=front*front;
-  const cheek=gaussian((Math.abs(x)-.57)/.32,(y+.35)/.31);
+  const cheek=gaussian((Math.abs(x)-.60)/.39,(y+.35)/.34);
   const muzzle=gaussian(x/.48,(y+.32)/.32);
   const lower=gaussian(x/.85,(y+.36)/.39);
-  return [x*(.93+.12*y+.16*gate*lower),y,
-    z*(.97+.035*y)+gate*(.55*muzzle+.19*cheek)];
+  return [x*(.93+.12*y+.21*gate*lower),y,
+    z*(.97+.035*y)+gate*(.55*muzzle+.21*cheek)];
 }
 /** Invert the projected horizontal coordinate on the closed front surface.
  * At fixed y, z²=1-y²-sourceX². The existing face deformation reduces to
@@ -27,7 +27,7 @@ export function vachiFaceFrontDepth(x:number,y:number):number{
   if(!Number.isFinite(x)||!Number.isFinite(y))return 0;
   const r2=Math.max(0,1-y*y),r=Math.sqrt(r2),A=.93+.12*y;
   if(r===0||Math.abs(x)>=r*A)return 0;
-  const B=.16*Math.exp(-Math.pow((y+.36)/.39,2)),k=.85*.85;
+  const B=.21*Math.exp(-Math.pow((y+.36)/.39,2)),k=.85*.85;
   let lower=-r,upper=r,sourceX=Math.max(-r,Math.min(r,x/A));
   let converged=false;
   for(let i=0;i<6;i++){

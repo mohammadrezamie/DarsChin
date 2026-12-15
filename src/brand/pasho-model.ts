@@ -3,7 +3,7 @@ import { centeredGaze, clampGaze, type Gaze, type PashoActivity } from './pasho-
 import {activityTransition,blendVachiParts,vachiEase} from './vachi-performance';
 import {enforceVachiArmRig,enforceVachiLegRig} from './vachi-rig';
 import { walkCycle } from './pasho-motion';
-import { vachiHeadRoll,articulateVachiHead,vachiSignatureWink } from './vachi-expression';
+import { vachiHeadRoll,articulateVachiHead,vachiSignatureWink,vachiExpressionProfile } from './vachi-expression';
 import { secondaryMotion } from './pasho-secondary-motion';
 import { segmentPose, blinkOpenness, rotateAroundSpatialAnchor } from './vachi-spatial';
 import {vachiFaceFrontDepth} from './vachi-face';
@@ -46,6 +46,7 @@ export function buildMesh(kind: MeshKind, quality:'full'|'low'='full'): Float32A
 }
 function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze,productCue?:PashoMood):Part[]{
   const product=productCue!==undefined;
+  const facialCue=productCue===undefined?null:vachiExpressionProfile(productCue);
   const portrait=activity==='signature';
   const [gx,gy]=reduced?centeredGaze:clampGaze(...gaze);
   const walking = activity==='arrival';
@@ -189,16 +190,16 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze,
     attached('inner-ear'+s,[s*.49,1.10,.12],[.15,.36,.08],cream,-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
     attached('ear-inset'+s,[s*.49,1.04,.179],[.089,.21,.028],[.91,.54,.39],-s*.32,earAnchor,earAngle,'ear',secondary.ear*.65);
     add('cheek'+s,[s*.235,.405,.345],portrait?[.325,.178,.177]:[.30,.202,.176],cream,s*.15,'cheek');
-    add('cheek-tuft'+s,[s*.465,.405,portrait?.22:.255],portrait?[.115,.159,.098]:[.105,.157,.090],cream,-s*(portrait?1.06:.75),'tuft');
+    add('cheek-tuft'+s,[s*(portrait?.450:.465),.405,portrait?.215:.255],portrait?[.120,.158,.068]:[.105,.157,.090],cream,-s*(portrait?1.12:.75),'tuft');
     const eyeOpen=activity==='signature'&&s===1&&(!product||productCue==='welcome')?Math.min(blink,vachiSignatureWink(t,reduced)):blink;
     if(portrait){
-      const optical=vachiPortraitEyeFrame(s,eyeOpen,[gx,gy]),{open,roll,iris,lid,glint}=optical;
-      const browY=.844+secondary.brow*.10+(s===-1?.010:0)+(productCue==='review'?.009:0);
+      const optical=vachiPortraitEyeFrame(s,eyeOpen*(facialCue?.eyeOpen??1),[gx,gy]),{open,roll,iris,lid,glint}=optical;
+      const browY=.844+secondary.brow*.10+(s===-1?.010:0)+(facialCue?.browLift??0)+s*(facialCue?.browAsymmetry??0);
       const browDepth=portraitFaceDepth(s*.24,browY);
       add('eye-white'+s,[s*VACHI_PORTRAIT_EYE.x,VACHI_PORTRAIT_EYE.y,eyeSocket-.018],[VACHI_PORTRAIT_EYE.halfWidth,VACHI_PORTRAIT_EYE.halfHeight*open,.054],ivory,roll,'almond-eye');
       add('eye-iris'+s,[iris[0],iris[1],eyeSocket+.022],[.096,VACHI_PORTRAIT_EYE.irisHalfHeight*open,.028],[.55,.29,.09],roll);
       add('eye'+s,[iris[0],iris[1],eyeSocket+.037],[.050,.088*open,.019],ink,roll);
-      add('brow'+s,[s*.24,browY,browDepth+.001],[.135,.018,.016],[.23,.12,.075],s*(.08+secondary.brow*.5),'expression-arc');
+      add('brow'+s,[s*.24,browY,browDepth+.001],[facialCue?.143:.135,.018,.016],[.23,.12,.075],s*((facialCue?.browTilt??.08)+secondary.brow*.5),'expression-arc');
       add('eye-glint'+s,[glint[0],glint[1],eyeSocket+.051],[.019,.022*open,.005],ivory,roll);
       // The upper lid follows the same tilted aperture throughout blinking.
       // Keep its depth behind the forward iris and pupil.
@@ -211,7 +212,7 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze,
       add('eye-glint'+s,[s*.226-.022+gx*.022,.665+.04*eyeOpen+gy*.018*eyeOpen,.584],[.021,.024*eyeOpen,.012],ivory);
     }
     if(activity==='signature'){
-      for(let j=0;j<2;j++)add('signature-cheek-tuft'+s+'-'+j,[s*(.485+j*.043),.43-j*.069,.235],[.096,.194-j*.036,.091],cream,-s*(1.15+j*.24),'swept-tuft');
+      for(let j=0;j<2;j++)add('signature-cheek-tuft'+s+'-'+j,[s*(.463+j*.045),.432-j*.065,.224],[.100,.197-j*.039,.060],cream,-s*(1.20+j*.22),'swept-tuft');
     }
     if(activity!=='signature'){
     add('headphone'+s,[s*0.67,0.62,0],[0.115,0.24,0.21],forest);
@@ -227,12 +228,11 @@ function rawPashoPose(activity:PashoActivity,t:number,reduced:boolean,gaze:Gaze,
   add('nose',[0,.465,.692],[.101,.062,.060],ink,0,'muzzle');
   add('nose-glint',[-.023,.486,.745],[.021,.011,.007],[.66,.72,.72]);
   if(activity==='signature'){
-    const calm=productCue==='review'||productCue==='thinking'||productCue==='idle';
     // Before shared head articulation, use the actual portrait muzzle's
     // midline rather than the depth of the retired separate muzzle shell.
-    add('signature-mouth',[0,.333,signatureMouthSocket-.013],[product?(calm?.159:.171):.178,product?(calm?.035:.055):.083,.045],product?[.21,.085,.057]:ink,0,'smile-arc');
-    add('signature-tongue',[0,product?.321:.302,signatureMouthSocket+.010],[product?(calm?.015:.045):.073,product?(calm?.004:.013):.024,.012],[.85,.29,.26]);
-    add('signature-teeth',[0,.346,signatureMouthSocket+.014],[product?(calm?.035:.087):.103,product?(calm?.004:.012):.017,.011],ivory,0,'smile-arc');
+    add('signature-mouth',[0,.333,signatureMouthSocket-.013],[facialCue?.mouthWidth??.178,facialCue?.mouthHeight??.083,.045],product?[.21,.085,.057]:ink,0,'smile-arc');
+    add('signature-tongue',[0,product?.321:.302,signatureMouthSocket+.010],[facialCue?.tongueWidth??.073,facialCue?.tongueHeight??.024,.012],[.85,.29,.26]);
+    add('signature-teeth',[0,.346,signatureMouthSocket+.014],[facialCue?.teethWidth??.103,facialCue?.teethHeight??.017,.011],ivory,0,'smile-arc');
   }
   if(activity==='celebrate')add('cheer-smile',[0,.335,.674],[.12,.055,.022],ink);
   if(activity!=='signature')for(let i=0;i<7;i++){

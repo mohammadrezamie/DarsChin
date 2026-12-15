@@ -159,3 +159,17 @@ it('inverts the continuous surface accurately across the whole front without rel
  expect(vachiFaceFrontDepth(NaN,0)).toBe(0);
  expect(vachiFaceFrontDepth(0,Infinity)).toBe(0);
 });
+
+it('broadens the integrated cheek while keeping the rear profile and front attachment inverse stable',()=>{
+ const y=-.35,x=.58,z=Math.sqrt(1-x*x-y*y),p=vachiFacePoint(x,y,z);
+ const formerWidth=x*(.93+.12*y+.16*z*z*Math.exp(-(x/.85)**2-((y+.36)/.39)**2));
+ expect(p[0]).toBeGreaterThan(formerWidth);
+ expect(vachiFacePoint(x,y,-z)[0]).toBeCloseTo(x*(.93+.12*y),9);
+ expect(vachiFaceFrontDepth(p[0],y)).toBeCloseTo(p[2],8);
+ const pose=pashoModelSheetPose();
+ for(const s of [-1,1]){
+  const main=pose.find(p=>p.name==='cheek-tuft'+s)!;
+  expect(main.scale[2]).toBeLessThan(.07);
+  for(const j of [0,1])expect(pose.find(p=>p.name==='signature-cheek-tuft'+s+'-'+j)!.scale[2]).toBeLessThan(.06);
+ }
+});

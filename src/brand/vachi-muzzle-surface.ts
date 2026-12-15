@@ -4,7 +4,8 @@ import {rotateModelPoint} from './vachi-spatial';
 
 const smooth=(q:number)=>{const t=Math.max(0,Math.min(1,q));return t*t*(3-2*t);};
 const noseWidth=(v:number)=>.86+.14*v;
-const smileLift=(u:number)=>.22*u*u-.10;
+// Lift the corners into the cheek instead of drawing a flat dark oval.
+const smileLift=(u:number)=>.32*u*u-.12;
 const toHead=(frame:OpticalFrame,u:number,v:number):Vec3=>{
  const p=rotateModelPoint([u*frame.scale[0],v*frame.scale[1],0],0,frame.roll);
  return [p[0]+frame.center[0],p[1]+frame.center[1],0];

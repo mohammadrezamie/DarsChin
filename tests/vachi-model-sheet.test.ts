@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {pashoModelSheetPose,pashoProductPose,vachiReviewPose} from '../src/brand/pasho-model';
 import {vachiModelSheetAngles,vachiModelSheetCamera,vachiProjectPoint} from '../src/brand/vachi-camera';
+import {vachiExpressionProfile} from '../src/brand/vachi-expression';
 import {vachiSilhouetteFromAlpha,vachiSilhouetteEdgeDelta} from '../scripts/vachi-model-sheet-metrics.mjs';
 describe('VACHI real model construction views',()=>{
  it('uses a depth-independent square-unit orthographic projection and fixed camera',()=>{
@@ -64,4 +65,26 @@ it('measures occupied alpha bounds with matching top-down and bottom-up framebuf
  expect(clipped.minMargin).toBe(0);
  expect(vachiSilhouetteEdgeDelta(top,clipped)).toBeCloseTo(.25);
  expect(()=>vachiSilhouetteFromAlpha(rgba,width+1,height)).toThrow();
+});
+
+it('gives every cue a distinct still facial rig while preserving the same identity and reduced-motion contract',()=>{
+ const cues=['idle','welcome','guide','thinking','review','celebrate'] as const;
+ const faceNames=/^(eye-white|eye-iris|brow|signature-mouth|signature-teeth|signature-tongue)/;
+ const signatures=new Set<string>();
+ for(const cue of cues){
+  const profile=vachiExpressionProfile(cue);
+  expect(profile.eyeOpen).toBeGreaterThanOrEqual(.8);
+  expect(profile.eyeOpen).toBeLessThanOrEqual(1);
+  expect(profile.mouthHeight).toBeGreaterThan(profile.teethHeight+profile.tongueHeight);
+  const a=pashoProductPose(cue,0,true),b=pashoProductPose(cue,200,true,[1,-1]);
+  expect(a).toEqual(b);
+  signatures.add(JSON.stringify(a.filter(p=>faceNames.test(p.name)).map(p=>[p.name,p.center,p.scale,p.roll])));
+  expect(a.find(p=>p.name==='head')?.scale).toEqual(pashoModelSheetPose().find(p=>p.name==='head')?.scale);
+  expect(a.find(p=>p.name==='eye-iris1')?.color).toEqual(pashoModelSheetPose().find(p=>p.name==='eye-iris1')?.color);
+ }
+ expect(signatures.size).toBe(cues.length);
+ expect(vachiExpressionProfile('celebrate').mouthHeight).toBeGreaterThan(vachiExpressionProfile('welcome').mouthHeight);
+ expect(vachiExpressionProfile('review').browAsymmetry).toBeGreaterThan(vachiExpressionProfile('idle').browAsymmetry);
+ const wink=pashoProductPose('welcome',1.1,false);
+ expect(wink.find(p=>p.name==='eye-white1')!.scale[1]).toBeLessThan(wink.find(p=>p.name==='eye-white-1')!.scale[1]);
 });
