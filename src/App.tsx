@@ -22,9 +22,9 @@ import { PashoPreviewFrame } from './brand/PashoPreviewFrame';
 import { isPashoPreviewEnabled } from './brand/pasho-state';
 const Landing = lazy(() => import('./pages/Landing').then((module) => ({ default: module.Landing })));
 const VahedchiPublicPage = lazy(() => import('./pages/VahedchiPublicPage').then(module=>({default:module.VahedchiPublicPage})));
-const PlannerDemo = lazy(() => import('./pages/PlannerDemo').then((module) => ({ default: module.PlannerDemo })));
-const StudentDemoWorkspace = lazy(() => import('./pages/StudentDemoWorkspace').then((module) => ({ default: module.StudentDemoWorkspace })));
-const AdminDemoWorkspace = lazy(() => import('./pages/AdminDemoWorkspace').then((module) => ({ default: module.AdminDemoWorkspace })));
+const PlannerDemo = publicDemoEnabled ? lazy(() => import('./pages/PlannerDemo').then((module) => ({ default: module.PlannerDemo }))) : null;
+const StudentDemoWorkspace = publicDemoEnabled ? lazy(() => import('./pages/StudentDemoWorkspace').then((module) => ({ default: module.StudentDemoWorkspace }))) : null;
+const AdminDemoWorkspace = publicDemoEnabled ? lazy(() => import('./pages/AdminDemoWorkspace').then((module) => ({ default: module.AdminDemoWorkspace }))) : null;
 const Login = lazy(() => import('./pages/auth/Login').then((module) => ({ default: module.Login })));
 const Register = lazy(() => import('./pages/auth/Register').then((module) => ({ default: module.Register })));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword').then((module) => ({ default: module.ForgotPassword })));
@@ -62,6 +62,7 @@ const ProtectedRoute = ({ allowedRoles }: { allowedRoles?: string[] }) => {
 const AdminDemoGate: React.FC = () => {
   const { user, isLoading } = useAuth();
   // Only the synthetic admin workspace is accessible on the static Pages preview.
+  if (!AdminDemoWorkspace) return <Navigate to="/" replace />;
   if (import.meta.env.VITE_STATIC_PREVIEW === 'true') return <AdminDemoWorkspace />;
   if (isLoading) return <div role="status" className="flex min-h-[65dvh] items-center justify-center p-6">در حال بررسی دسترسی…</div>;
   if (!user) return <Navigate to="/login" replace />;
@@ -151,7 +152,7 @@ export default function App() {
               {vahedchiProduct&&publicProductPages.map(p=><Route key={p.path} path={p.path} element={<VahedchiPublicPage/>}/>)}
               {vahedchiProduct&&publicFeatureAliases.map(path=><Route key={path} path={path} element={<Navigate to="/features" replace/>}/>)}
               {/* حالت بازبینی موقت؛ با خاموش‌شدن پرچم، این مسیرها نیز غیرفعال می‌شوند. */}
-              {publicDemoEnabled && <>
+              {PlannerDemo && StudentDemoWorkspace && AdminDemoWorkspace && <>
                 <Route path="/demo" element={<PlannerDemo />} />
                 <Route path="/demo/student" element={<StudentDemoWorkspace />} />
                 <Route path="/demo/admin" element={<AdminDemoGate />} />

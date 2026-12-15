@@ -56,6 +56,7 @@ import { ContextualHelp } from './ContextualHelp';
 import { adminSectionHelp } from '../help/admin-sections';
 import { AdminImportCenter } from './AdminImportCenter';
 import { DemandWorkspace } from './DemandWorkspace';
+import { publicDemoEnabled } from '../config/demo-availability';
 import { DepartmentPlanningPreview } from './DepartmentPlanningPreview';
 import { CohortAllocationPreview } from './CohortAllocationPreview';
 import { canShowDepartmentPlanningPreview } from '../utils/department-preview-access';
@@ -822,7 +823,7 @@ export const AdminDashboard: React.FC = () => {
 
         {activeTab === 'offerings' && (
           <>
-          {canShowDepartmentPlanningPreview({productPreview:vahedchiProduct,pathname,userId:user.id,hasFullPanel})&&<><DepartmentPlanningPreview/><CohortAllocationPreview/></>}
+          {publicDemoEnabled&&canShowDepartmentPlanningPreview({productPreview:vahedchiProduct,pathname,userId:user.id,hasFullPanel})&&<><DepartmentPlanningPreview/><CohortAllocationPreview/></>}
           <AdminCrudTable
             title="مدیریت ارائه‌های ترمی دروس (Course Offerings)"
             description="زمان کلاس می‌تواند هنوز اعلام نشده باشد؛ ساعت شروع و پایان را هر دو خالی بگذارید و پس از اعلام تکمیل کنید."

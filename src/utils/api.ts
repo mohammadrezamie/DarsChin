@@ -4,6 +4,7 @@
 
 import type { ApiResponse } from '../types';
 import { PLAN_VERSION_HEADER } from './student-plan-version';
+import { publicDemoEnabled } from '../config/demo-availability';
 
 export const TOKEN_STORAGE_KEY = 'darschyn_auth_token';
 export const API_TIMEOUT_MS = 20_000;
@@ -54,7 +55,7 @@ export async function apiRequest<T = any>(
     window.location.pathname.startsWith('/demo/') ||
     (staticPreview && (window.location.hash === '#/demo' || window.location.hash.startsWith('#/demo/')))
   );
-  if (inBrowserDemo) {
+  if (publicDemoEnabled && inBrowserDemo) {
     const { browserDemoRequest } = await import('../demo/mock-api');
     return browserDemoRequest<T>(endpoint, options);
   }
@@ -62,7 +63,7 @@ export async function apiRequest<T = any>(
 }
 
 export function isHostedAdminDemoEntry(): boolean {
-  return import.meta.env.VITE_STATIC_PREVIEW !== 'true' && typeof window !== 'undefined' &&
+  return publicDemoEnabled && import.meta.env.VITE_STATIC_PREVIEW !== 'true' && typeof window !== 'undefined' &&
     window.location.pathname.replace(/\/$/, '') === '/demo/admin';
 }
 
