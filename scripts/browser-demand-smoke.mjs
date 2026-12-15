@@ -3035,7 +3035,12 @@ try{
     assert.equal((await saved).status(),200);
     await requested;
     assert.equal(await smart.isVisible(),true,'Refreshing the confirmed plan must keep the suggestion workspace mounted.');
+    await smart.getByRole('status').filter({hasText:'نتیجهٔ قبلی موقت و قابل اعمال نیست'}).waitFor();
     assert.equal(await proposal.isDisabled(),true,'A second apply must wait for current analysis.');
+    assert.equal(await one.getAttribute('aria-pressed'),'true','Keep the explicit attendance preference during refresh');
+    assert.equal(await one.isDisabled(),true);
+    assert.equal(await generate.isDisabled(),true);
+    assert.equal(await smart.locator('[data-schedule-freshness]').getAttribute('data-schedule-freshness'),'refreshing');
     assert.deepEqual((await api(first.token,planPath)).selectedOfferingIds,suggestedIds);
     assert.deepEqual((await api(second.token,planPath)).selectedOfferingIds,previousPlans[1].selectedOfferingIds);
   }finally{releaseAnalysis();}

@@ -298,10 +298,11 @@ export const CourseRegistrationFlow: React.FC<Props> = ({
           </article>;
         })}
       </div>
-      {onApplySuggestedSchedule && <div hidden={Boolean(analysisRefreshing)||inventory.duplicateIds.size>0}><SmartScheduleBuilder chosenCourseIds={wishlistCourseIds} coursePriorities={coursePriorities}
+      {onApplySuggestedSchedule && <SmartScheduleBuilder chosenCourseIds={wishlistCourseIds} coursePriorities={coursePriorities}
         evaluations={reportRows} offeringPriorities={offeringPriorities} selectedOfferingIds={selectedOfferingIds} busy={busy||inventory.duplicateIds.size>0}
+        analysisRefreshing={analysisRefreshing} reportAmbiguous={inventory.duplicateIds.size>0}
         academicMaxUnits={academicMaxUnits} onPreview={onPreviewSuggestedSchedule} onApply={onApplySuggestedSchedule}
-        courseNames={courseNames} onReviewCourse={reviewCourse}/></div>}
+        courseNames={courseNames} onReviewCourse={reviewCourse}/>}
       </>}
       {preferenceView !== 'teachers' && <>
       {preferenceView === 'combined' && <div className="dc-flow-queue-heading flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-black text-indigo-950 dark:text-indigo-100">

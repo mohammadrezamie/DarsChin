@@ -46,3 +46,13 @@ it('keeps named and unknown wishlist courses identifiable even without offering 
   expect(html).toMatch(/<h3[^>]*>درس ۲ از فهرست<\/h3>/);
   expect(html).not.toContain('اعمال این ترکیب در برنامه من');
 });
+
+it('locks generation and attendance controls even if a caller forgets to mark the parent busy',()=>{
+ for(const state of [{analysisRefreshing:true},{reportAmbiguous:true}]){
+  const html=renderToStaticMarkup(<SmartScheduleBuilder chosenCourseIds={['target']} coursePriorities={[]} selectedOfferingIds={['outside']} evaluations={[]} offeringPriorities={{}} busy={false} {...state} onApply={async()=>true}/>);
+  expect(html).toContain('aria-label="ساخت برنامهٔ پیشنهادی"');
+  expect(html.match(/<button[^>]*disabled=""[^>]*>/g)).toHaveLength(6);
+  expect(html).toMatch(/<select[^>]*disabled=""/);
+  expect(html).toContain('role="status"');
+ }
+});

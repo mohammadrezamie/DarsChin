@@ -174,3 +174,19 @@ it('excludes conflicting duplicate offering rows without treating either as a co
  expect(html).not.toContain('data-teacher-offering="offer-m1"');
  expect(html).not.toContain('data-choice-state="primary"');
 });
+
+it('keeps schedule workspace visible and locked while a committed plan is being refreshed',()=>{
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers" selectedOfferingIds={['offer-m1']} analysisRefreshing onApplySuggestedSchedule={async()=>true}/>);
+ expect(html).toContain('aria-label="ساخت برنامهٔ پیشنهادی"');
+ expect(html).not.toContain('<div hidden=""><section dir="rtl" aria-label="ساخت برنامهٔ پیشنهادی"');
+ expect(html).toContain('نتیجهٔ قبلی موقت و قابل اعمال نیست');
+ expect(html).toMatch(/<button[^>]*disabled[^>]*>[^<]*<svg[^>]*>[\s\S]*?پیشنهاد برنامه‌ها<\/button>/);
+});
+
+it('keeps schedule workspace accessible but blocks ambiguous report proposals',()=>{
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers" evaluations={[section,{...section,instructor:'Synthetic duplicate'}]} onApplySuggestedSchedule={async()=>true}/>);
+ expect(html).toContain('aria-label="ساخت برنامهٔ پیشنهادی"');
+ expect(html).not.toContain('<div hidden=""><section dir="rtl" aria-label="ساخت برنامهٔ پیشنهادی"');
+ expect(html).toContain('تا دریافت گزارش معتبر، پیشنهاد و تغییر برنامه متوقف است');
+ expect(html).not.toContain('اعمال این ترکیب در برنامه من');
+});
