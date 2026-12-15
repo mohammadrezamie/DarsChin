@@ -967,3 +967,21 @@ html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-lis
 .vh-curriculum-review details{border-top:1px solid var(--vh-border);padding-block:.25rem}
 .vh-curriculum-review details li{overflow-wrap:anywhere}
 .vh-curriculum-review :is(summary,button,select):focus-visible{outline:2px solid var(--vh-focus);outline-offset:2px}
+
+/* Public header reflow: preserve DOM order and all native controls. The
+ * content, rather than equal-width grid tracks, determines line wrapping.
+ * The 768px menu visibility contract remains unchanged. */
+.vh-rebuild .vh-header .vh-header-inner{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+ gap:.5rem clamp(.5rem,1.4vw,1.5rem);min-inline-size:0;
+}
+.vh-rebuild .vh-header .vh-brand-group{flex:0 1 auto;max-inline-size:100%}
+.vh-rebuild .vh-header .vh-brand{min-inline-size:0;max-inline-size:100%}
+.vh-rebuild .vh-header .vh-brand strong{white-space:normal;overflow-wrap:anywhere}
+.vh-rebuild .vh-header .vh-nav{flex:1 1 auto;flex-wrap:wrap;justify-content:center;max-inline-size:100%;min-inline-size:0}
+.vh-rebuild .vh-header .vh-nav a{min-inline-size:44px;max-inline-size:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.vh-rebuild .vh-header .vh-header-actions{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;max-inline-size:100%;min-inline-size:0;margin-inline-start:auto}
+.vh-rebuild .vh-header .vh-login{min-inline-size:44px;max-inline-size:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
+@media(max-width:767px){
+ .vh-rebuild .vh-header .vh-nav{display:none}
+}

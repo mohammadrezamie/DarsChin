@@ -133,3 +133,15 @@ it('exposes direct student task links only in a demo or with a verified student 
   expect(landingEntry(false,null,false).studentTask(tab)).toBeNull();
  }
 });
+
+it('preserves a long account label as the native link and does not duplicate it in the drawer',()=>{
+ const html=renderToStaticMarkup(<MemoryRouter><VahedchiLandingHeader account="/first-login" accountLabel="تکمیل ورود"/></MemoryRouter>);
+ expect(html.match(/href="\/first-login"/g)).toHaveLength(1);
+ expect(html).toContain('تکمیل ورود');
+ expect(html).toContain('aria-haspopup="dialog"');
+ expect(html).toContain('aria-controls="vh-public-menu"');
+ const css=readFileSync('src/brand/vahedchi-product.css','utf8');
+ expect(css).toContain('Public header reflow');
+ expect(css).toContain('flex-wrap:wrap;align-items:center;justify-content:space-between');
+ expect(css).toContain('overflow-wrap:anywhere');
+});

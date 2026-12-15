@@ -134,8 +134,54 @@ try{
   await menu.waitFor({state:'hidden'});
   await page.waitForFunction(()=>document.activeElement?.classList.contains('vh-brand'));
   assert.equal(await page.locator('.vh-brand').getAttribute('aria-current'),'page');
+  // Closed-menu handoff in both directions. Focus in main must not be stolen.
+  await page.locator('.vh-nav').getByRole('link',{name:'امکانات',exact:true}).focus();
+  await page.setViewportSize({width:390,height:780});
+  await page.waitForFunction(()=>document.activeElement?.classList.contains('vh-mobile-menu-trigger'));
+  await page.setViewportSize({width:768,height:780});
+  await page.waitForFunction(()=>document.activeElement?.classList.contains('vh-brand'));
+  await publicMain.focus();
+  await page.setViewportSize({width:390,height:780});
+  assert.equal(await publicMain.evaluate(el=>document.activeElement===el),true);
+  // A drag beginning inside the drawer must not count as backdrop dismissal.
+  await hamburger.click();await menu.waitFor();
+  await page.waitForTimeout(260); // finite drawer entrance, no screenshot masking
+  const menuBounds=await menu.boundingBox();
+  assert(menuBounds&&menuBounds.x>0,'Expected a visible RTL backdrop strip');
+  const outsideX=menuBounds.x/2,insideX=menuBounds.x+menuBounds.width/2;
+  await page.mouse.move(insideX,menuBounds.y+menuBounds.height-20);
+  await page.mouse.down();await page.mouse.move(outsideX,menuBounds.y+menuBounds.height-20);await page.mouse.up();
+  assert.equal(await menu.isVisible(),true,'Inside-to-outside drag must not dismiss');
+  await page.mouse.click(outsideX,menuBounds.y+menuBounds.height-20);
+  await menu.waitFor({state:'hidden'});
+  // Actual header controls must stay inside the header and not overlap when
+  // text is enlarged. This is a scoped text-reflow probe, not full WCAG proof.
+  try{
+   for(const [width,scale] of [[320,100],[390,100],[768,100],[1024,100],[1440,100],[320,200],[768,200]]){
+    await page.setViewportSize({width,height:844});
+    await page.evaluate(value=>{document.documentElement.style.fontSize=value+'%';},scale);
+    const geometry=await page.locator('.vh-header-inner').evaluate(root=>{
+     const outer=root.getBoundingClientRect();
+     const controls=[...root.querySelectorAll('.vh-brand,.vh-mobile-menu-trigger,.vh-nav a,.vh-theme-option,.vh-login')]
+      .filter(el=>el.getClientRects().length>0).map(el=>{
+       const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,label:el.textContent};
+      });
+     const escaped=controls.filter(r=>r.left<outer.left-1||r.right>outer.right+1||r.top<outer.top-1||r.bottom>outer.bottom+1);
+     const overlap=[];
+     for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
+      const a=controls[i],b=controls[j];
+      if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)overlap.push([a.label,b.label]);
+     }
+     return {escaped,overlap};
+    });
+    assert.deepEqual(geometry.escaped,[],'Header controls outside layout at '+width+'/'+scale);
+    assert.deepEqual(geometry.overlap,[],'Header controls overlap at '+width+'/'+scale);
+    assert.equal(await hamburger.count(),width<768?1:0);
+   }
+  }finally{await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));}
   await page.setViewportSize(initialViewport);
   record('Public keyboard wayfinding: named destination, one route-safe skip, same-route close and active desktop handoff');
+  record('Header reflow: five widths, enlarged text, closed-menu focus handoff and intentional backdrop dismissal');
   const beforeSample=await page.evaluate(()=>({plan:localStorage.getItem('darschin_browser_mock_pilot_v4'),simple:localStorage.getItem('darschin_demo_planner_v1')}));
   const sample=page.locator('[data-planner-presentation=synthetic]');
   const sampleEditor=sample.locator('.vh-sample-editor');
