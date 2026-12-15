@@ -157,12 +157,12 @@
     },
     {
       "id": "fraction",
-      "ready": false,
+      "ready": true,
       "planId": "compat-fraction"
     },
     {
       "id": "offset",
-      "ready": false,
+      "ready": true,
       "planId": "compat-offset"
     },
     {
@@ -187,7 +187,7 @@
     },
     {
       "id": "extended-date",
-      "ready": false,
+      "ready": true,
       "planId": "compat-extended-date"
     },
     {

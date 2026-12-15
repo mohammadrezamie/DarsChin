@@ -37,36 +37,63 @@ mod tests {
         matches!(c,'\u{0009}'..='\u{000D}'|'\u{0020}'|'\u{00A0}'|'\u{1680}'|'\u{2000}'..='\u{200A}'|'\u{2028}'|'\u{2029}'|'\u{202F}'|'\u{205F}'|'\u{3000}'|'\u{FEFF}')
     }
     fn id(v:&Value)->bool {v.as_str().is_some_and(|s|!s.trim_matches(js_space).is_empty()&&s.encode_utf16().count()<=256)}
-    // Explicit, conservative timestamp subset. Preserve exact original text;
-    // valid JS dates outside this subset block transition, not get rewritten.
-    fn utc_timestamp(s:&str)->bool{
+    // Calendar-validated ISO timestamp; preserve text, including offsets.
+    fn iso_timestamp(s:&str)->bool{
         let b=s.as_bytes();
-        if !(b.len()==20||b.len()==24)||b[4]!=b'-'||b[7]!=b'-'||b[10]!=b'T'||b[13]!=b':'||b[16]!=b':'||b[b.len()-1]!=b'Z'{return false;}
-        if b.len()==24&&(b[19]!=b'.'||!b[20..23].iter().all(u8::is_ascii_digit)){return false;}
+        if b.len()<20||b.len()>34||b[4]!=b'-'||b[7]!=b'-'||b[10]!=b'T'||b[13]!=b':'||b[16]!=b':'{return false;}
         let parse=|a:usize,z:usize|->Option<u32>{
-            if !b[a..z].iter().all(u8::is_ascii_digit){return None;}
+            if z>b.len()||!b[a..z].iter().all(u8::is_ascii_digit){return None;}
             std::str::from_utf8(&b[a..z]).ok()?.parse().ok()
         };
         let (Some(y),Some(m),Some(d),Some(h),Some(min),Some(sec))=(parse(0,4),parse(5,7),parse(8,10),parse(11,13),parse(14,16),parse(17,19)) else{return false;};
         let days=match m{1|3|5|7|8|10|12=>31,4|6|9|11=>30,2=>if y%4==0&&(y%100!=0||y%400==0){29}else{28},_=>0};
-        d>=1&&d<=days&&h<24&&min<60&&sec<60
+        if d<1||d>days||h>=24||min>=60||sec>=60{return false;}
+        let mut i=19;
+        if b.get(i)==Some(&b'.'){
+            i+=1;let begin=i;
+            while b.get(i).is_some_and(u8::is_ascii_digit){i+=1;}
+            if i==begin||i-begin>9{return false;}
+        }
+        match b.get(i){
+            Some(b'Z')=>i+1==b.len(),
+            Some(b'+')|Some(b'-')=>i+6==b.len()&&b[i+3]==b':'&&parse(i+1,i+3).is_some_and(|v|v<=23)&&parse(i+4,i+6).is_some_and(|v|v<=59),
+            _=>false
+        }
+    }
+
+    // Safe integers or bounded exact decimals. A candidate is accepted
+    // only when its decimal representation round-trips to the same f64.
+    fn numeric_text(n:&serde_json::Number)->Option<String>{
+        if let Some(i)=n.as_i64(){return (-MAX_SAFE..=MAX_SAFE).contains(&i).then(||i.to_string());}
+        let x=n.as_f64()?;
+        if !x.is_finite(){return None;}
+        if x==0.0{return Some("0".into());}
+        if x.fract()==0.0{return (x.abs()<=MAX_SAFE as f64).then(||(x as i64).to_string());}
+        if !(0.000001..=100_000_000.0).contains(&x.abs()){return None;}
+        let scaled=(x.abs()*1_000_000.0).round() as u64;
+        let whole=scaled/1_000_000;
+        let fraction=format!("{:06}",scaled%1_000_000);
+        let fraction=fraction.trim_end_matches('0');
+        if fraction.is_empty(){return None;}
+        let out=format!("{}{}.{}",if x<0.0{"-"}else{""},whole,fraction);
+        (out.parse::<f64>().ok()?==x).then_some(out)
     }
     fn ids(v:&Value)->bool {v.as_array().is_some_and(|a|a.iter().all(id))}
     fn valid_plan(p:&Value,a:&Value)->bool {
         p.is_object() && id(&p["id"]) && p["userId"]==a["userId"] && p["termId"]==a["termId"]
-        && ids(&p["selectedOfferingIds"]) && p["updatedAt"].as_str().is_some_and(utc_timestamp)
-        && p.get("coursePriorities").is_none_or(|v|ids(v)||v.as_object().is_some_and(|m|m.values().all(|n|n.as_i64().is_some_and(|n|(-MAX_SAFE..=MAX_SAFE).contains(&n)))))
+        && ids(&p["selectedOfferingIds"]) && p["updatedAt"].as_str().is_some_and(iso_timestamp)
+        && p.get("coursePriorities").is_none_or(|v|ids(v)||v.as_object().is_some_and(|m|m.values().all(|n|n.as_number().and_then(numeric_text).is_some())))
         && p.get("offeringPriorities").is_none_or(|v|v.as_object().is_some_and(|m|m.values().all(ids)))
         && p.get("wishlistCourseIds").is_none_or(ids)
         && p.get("journeyStep").is_none_or(|v|v.as_i64().is_some_and(|n|(0..=6).contains(&n)))
     }
 
-    // Deliberately qualified subset: safe integer JSON and explicit UTC
-    // timestamps. No silent rounding, date conversion or surrogate repair.
+    // Deliberately bounded exact numeric and ISO timestamp subset.
+    // No silent rounding, date conversion or surrogate repair.
     fn canonical(v:&Value)->Option<String> {
         match v {
             Value::Null|Value::Bool(_)|Value::String(_)=>serde_json::to_string(v).ok(),
-            Value::Number(n)=>n.as_i64().filter(|n|(-MAX_SAFE..=MAX_SAFE).contains(n)).map(|n|n.to_string()),
+            Value::Number(n)=>numeric_text(n),
             Value::Array(a)=>Some(format!("[{}]",a.iter().map(canonical).collect::<Option<Vec<_>>>()?.join(","))),
             Value::Object(m)=>{
                 let mut keys=m.keys().collect::<Vec<_>>();
@@ -228,7 +255,7 @@ mod tests {
         conn.query("CREATE TRIGGER reject_audit BEFORE INSERT ON successor_audit WHEN NEW.operation_id='injected' BEGIN SELECT RAISE(ABORT,'synthetic failure'); END").statement().await?;
         assert!(commit(&conn,a,&json!({"operationId":"injected","expectedRevision":3,"plan":plan})).await.is_err());
         verify_final(&conn,&fixture).await?;
-        let mut fractional=plan.clone();fractional["unknownHistoricalField"]["value"]=json!(0.5);
+        let mut fractional=plan.clone();fractional["unknownHistoricalField"]["value"]=json!(0.123456789);
         assert_eq!(commit(&conn,a,&json!({"operationId":"fraction","expectedRevision":3,"plan":fractional})).await?,status("invalid"));
         conn.close().await;
         let reopened=app(dir.path(),false);
@@ -361,8 +388,8 @@ mod tests {
 
     #[test]
     fn exact_date_and_identifier_subset(){
-        for value in ["2024-02-29T23:59:59Z","2000-02-29T00:00:00.123Z","2026-12-15T00:00:00Z"]{assert!(utc_timestamp(value));}
-        for value in ["1900-02-29T00:00:00Z","2026-02-30T00:00:00Z","2026-01-01T24:00:00Z","2026-01-01T00:00:60Z","2026-01-01T00:00:00+00:00","2026-01-01T00:00:00.1Z","2026-01-01T00:00:00.a00Z","invalid_timestamp__Z"]{assert!(!utc_timestamp(value));}
+        for value in ["2024-02-29T23:59:59Z","2000-02-29T00:00:00.123Z","2026-12-15T00:00:00Z","2026-01-01T04:30:00+03:30","2026-01-01T00:00:00.123456Z","2026-01-01T00:00:00.1Z","2026-01-01T00:00:00+00:00"]{assert!(iso_timestamp(value),"{value}");}
+        for value in ["1900-02-29T00:00:00Z","2026-02-30T00:00:00Z","2026-01-01T24:00:00Z","2026-01-01T00:00:60Z","2026-01-01T00:00:00+24:00","2026-01-01T00:00:00+03:60","2026-01-01T00:00:00.1234567890Z","2026-01-01T00:00:00.a00Z","invalid_timestamp__Z"]{assert!(!iso_timestamp(value),"{value}");}
         assert!(!id(&json!("\u{FEFF}")));assert!(id(&json!("\u{0085}")));
         assert!(id(&json!("😀".repeat(128))));assert!(!id(&json!("😀".repeat(129))));
     }
@@ -378,7 +405,7 @@ mod tests {
         node_phase(dir.path(),"compatibility-import");
         let second=app(dir.path(),false);
         let conn=connection(&second).await?;
-        assert_eq!(compatibility_report(&conn).await?,json!({"plans":9,"compatible":4,"blocked":5,"revisionExhausted":0,"studentPlanStorageReady":false}));
+        assert_eq!(compatibility_report(&conn).await?,json!({"plans":9,"compatible":7,"blocked":2,"revisionExhausted":0,"studentPlanStorageReady":false}));
         let fixture:Value=serde_json::from_str(include_str!("../../../scripts/research/student-plan-compatibility-v1.json"))?;
         for c in fixture["cases"].as_array().expect("cases"){
             let id=c["planId"].as_str().unwrap();
@@ -390,20 +417,34 @@ mod tests {
         assert_eq!(lookup(&conn,&safe,None).await?["status"],"found");
         // Temporarily switch a synthetic actor to the incompatible plan;
         // authorization alone cannot permit a lossy read or replacement.
-        conn.query("UPDATE successor_actor SET term_id='term-b' WHERE user_id='fictional-a'").update().await?;
-        let actor=json!({"userId":"fictional-a","termId":"term-b","sessionVersion":0});
+        conn.query("UPDATE successor_actor SET term_id='term-f' WHERE user_id='fictional-a'").update().await?;
+        let actor=json!({"userId":"fictional-a","termId":"term-f","sessionVersion":0});
         assert_eq!(lookup(&conn,&actor,None).await?,status("unavailable"));
-        let mut replacement=fixture["source"]["studentPlans"][1].clone();
-        replacement["coursePriorities"]["c1"]=json!(1);
-        replacement["unknownHistoricalField"]["value"]=json!(0);
+        let mut replacement=fixture["source"]["studentPlans"][5].clone();
+        replacement["unknownHistoricalField"]["n"]=json!(0);
         assert_eq!(commit(&conn,&actor,&json!({"operationId":"must-not-write","expectedRevision":1,"plan":replacement})).await?,status("invalid"));
         conn.query("UPDATE successor_actor SET term_id='term-a' WHERE user_id='fictional-a'").update().await?;
         // Revision exhaustion is separately visible in a private report.
         conn.query("UPDATE successor_plan SET revision=2147483647 WHERE plan_id='compat-safe'").update().await?;
-        assert_eq!(compatibility_report(&conn).await?,json!({"plans":9,"compatible":3,"blocked":5,"revisionExhausted":1,"studentPlanStorageReady":false}));
+        assert_eq!(compatibility_report(&conn).await?,json!({"plans":9,"compatible":6,"blocked":2,"revisionExhausted":1,"studentPlanStorageReady":false}));
         conn.query("UPDATE successor_plan SET revision=1 WHERE plan_id='compat-safe'").update().await?;
         conn.close().await;drop(second);
         node_phase(dir.path(),"compatibility-verify");
         Ok(())
+    }
+    #[test]
+    fn exact_numeric_subset_against_actual_node(){
+        let helper=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/research/student-plan-numeric-oracle.mjs");
+        let output=std::process::Command::new("node").arg(helper).output().expect("Node numeric oracle");
+        assert!(output.status.success());
+        let corpus:Value=serde_json::from_slice(&output.stdout).expect("oracle");
+        assert_eq!(corpus["version"],1);
+        let cases=corpus["cases"].as_array().expect("cases");
+        assert_eq!(cases.len(),2207);
+        for case in cases{
+            let value:Value=serde_json::from_str(case["input"].as_str().unwrap()).expect("numeric input");
+            let actual=numeric_text(value.as_number().expect("number"));
+            assert_eq!(actual.as_deref(),case["expected"].as_str(),"case {}",case["input"]);
+        }
     }
 }

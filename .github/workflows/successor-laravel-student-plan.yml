@@ -7,6 +7,7 @@ on:
       - 'scripts/research/student-plan-parity-v1.json'
       - 'scripts/research/student-plan-recovery-v1.json'
       - 'scripts/research/student-plan-compatibility-v1.json'
+      - 'scripts/research/student-plan-numeric-oracle.mjs'
       - '.github/workflows/successor-laravel-student-plan.yml'
   workflow_dispatch:
 permissions:

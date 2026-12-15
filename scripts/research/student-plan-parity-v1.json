@@ -555,7 +555,7 @@
           "selectedOfferingIds": [
             "g2"
           ],
-          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "updatedAt": "2026-01-01T04:30:00.123456+03:30",
           "coursePriorities": [
             "c2",
             "c1"
@@ -570,7 +570,14 @@
           "journeyStep": 0,
           "unknownHistoricalField": {
             "label": "نمونه",
-            "value": null
+            "value": null,
+            "decimals": [
+              0.1,
+              0.125,
+              -12.345678,
+              0.000001,
+              99999999.999999
+            ]
           }
         }
       },
@@ -599,7 +606,7 @@
           "selectedOfferingIds": [
             "g2"
           ],
-          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "updatedAt": "2026-01-01T04:30:00.123456+03:30",
           "coursePriorities": [
             "c2",
             "c1"
@@ -614,7 +621,14 @@
           "journeyStep": 0,
           "unknownHistoricalField": {
             "label": "نمونه",
-            "value": 0
+            "value": 0,
+            "decimals": [
+              0.1,
+              0.125,
+              -12.345678,
+              0.000001,
+              99999999.999999
+            ]
           }
         }
       },
@@ -638,7 +652,7 @@
         "selectedOfferingIds": [
           "g2"
         ],
-        "updatedAt": "2026-01-01T00:00:00.000Z",
+        "updatedAt": "2026-01-01T04:30:00.123456+03:30",
         "coursePriorities": [
           "c2",
           "c1"
@@ -653,7 +667,14 @@
         "journeyStep": 0,
         "unknownHistoricalField": {
           "label": "نمونه",
-          "value": null
+          "value": null,
+          "decimals": [
+            0.1,
+            0.125,
+            -12.345678,
+            0.000001,
+            99999999.999999
+          ]
         }
       }
     },
