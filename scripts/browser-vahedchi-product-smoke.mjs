@@ -831,6 +831,19 @@ try{
   for(const name of ['روز','شب']){
    await authTheme.getByRole('radio',{name,exact:true}).check();
    await page.waitForFunction(expected=>document.documentElement.classList.contains('dark')===expected,name==='شب');
+   // Theme classes and tokens update before the existing 180ms button
+   // background-color transition completes. Await the exact final palette,
+   // not an arbitrary sleep, and retain the independent strict assertions.
+   await page.waitForFunction(()=>{
+    const el=document.querySelector('.vh-auth .dc-auth-form button[type=submit]');
+    if(!el)return false;
+    const expected=document.createElement('span');
+    expected.style.backgroundColor='var(--vh-accent)';expected.style.color='var(--vh-on-accent)';
+    el.append(expected);
+    const style=getComputedStyle(el),token=getComputedStyle(expected);
+    const matches=style.backgroundColor===token.backgroundColor&&style.color===token.color&&style.backgroundImage==='none';
+    expected.remove();return matches;
+   },undefined,{timeout:2000});
    const palette=await page.locator('.vh-auth .dc-auth-form button[type=submit]').evaluate(el=>{
     const style=getComputedStyle(el),expected=document.createElement('span');
     expected.style.backgroundColor='var(--vh-accent)';expected.style.color='var(--vh-on-accent)';el.append(expected);
