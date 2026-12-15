@@ -522,7 +522,7 @@ try{
   const discovery=registration.getByRole('group',{name:'فیلتر درس‌های پیشنهادی',exact:true});
   await discovery.waitFor();
   const beforeDiscovery=await readDemoPlan();
-  const orderControl=registration.getByLabel('ترتیب نمایش درس‌ها',{exact:true});
+  const orderControl=registration.getByRole('combobox',{name:'ترتیب نمایش درس‌ها',exact:true});
   await orderControl.selectOption('name');
   const courseOrder=await registration.locator('[data-discovery-course] .vh-wishlist-course-name').allTextContents();
   assert.deepEqual(courseOrder,[...courseOrder].sort((a,b)=>a.localeCompare(b,'fa')));

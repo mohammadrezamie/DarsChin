@@ -186,3 +186,7 @@ it('keeps stale analysis out of discovery ranking, credit limit and recommendati
  expect(s).toContain('aria-label="سبد ذخیره‌شده"');
  expect(s).toContain('vh-wishlist-course-name');
 });
+
+it('gives the native sort control a stable accessible name independent of its option text',()=>{
+ expect(source('src/components/StudentWishlistBuilder.tsx')).toContain('name="wishlist-sort" aria-label="ترتیب نمایش درس‌ها"');
+});

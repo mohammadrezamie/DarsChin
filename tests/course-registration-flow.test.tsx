@@ -155,3 +155,22 @@ it('discloses missing saved alternatives, retains their rank and offers explicit
  const second=html.split('data-teacher-offering="alt-b"')[1].split('data-teacher-offering=')[0];
  expect(second).toContain('۴');
 });
+
+it('never reports stale teacher readiness or timing assurance while analysis refreshes',()=>{
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers" selectedOfferingIds={['offer-m1']} analysisRefreshing/>);
+ expect(html).toContain('آمادگی استاد اول هنوز تأیید نشده است');
+ expect(html).toContain('انتخاب‌ها حفظ شده‌اند');
+ expect(html).not.toContain('۱ از ۱ درس دارای استاد اولِ مجاز');
+ expect(html).not.toContain('در داده‌های زمانی فعلی تداخل شناسایی نشد');
+ expect(html).not.toContain('اطلاعات زمانی یا گروه‌های ذخیره‌شده برای بررسی کامل کافی نیست.');
+ expect(html).toContain('data-choice-state="primary"');
+});
+it('excludes conflicting duplicate offering rows without treating either as a confirmed primary',()=>{
+ const duplicate={...section,instructor:'Duplicate synthetic name',isEligible:false};
+ const html=renderToStaticMarkup(<CourseRegistrationFlow {...props} stage="preferences" preferenceView="teachers" evaluations={[section,duplicate]} selectedOfferingIds={['offer-m1']}/>);
+ expect(html).toContain('گزارش گروه‌های تکراری دارد');
+ expect(html).toContain('برخی گروه‌های ذخیره‌شده نیز نیازمند بررسی‌اند');
+ expect(html).toContain('۰ از ۱ درس دارای استاد اولِ مجاز');
+ expect(html).not.toContain('data-teacher-offering="offer-m1"');
+ expect(html).not.toContain('data-choice-state="primary"');
+});

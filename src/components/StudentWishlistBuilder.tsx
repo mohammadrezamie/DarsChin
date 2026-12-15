@@ -226,7 +226,7 @@ export const StudentWishlistBuilder: React.FC<Props> = ({
           {courseFirst&&currentCatalog?.courses&&<>
             <label className="vh-wishlist-sort">
               <span>ترتیب نمایش درس‌ها</span>
-              <select name="wishlist-sort" value={activeSort} disabled={analysisRefreshing} onChange={event=>setSort(event.currentTarget.value as CourseDiscoverySort)}>
+              <select name="wishlist-sort" aria-label="ترتیب نمایش درس‌ها" value={activeSort} disabled={analysisRefreshing} onChange={event=>setSort(event.currentTarget.value as CourseDiscoverySort)}>
                 <option value="priority">اولویت پیشنهادها</option><option value="semester">ترم پیشنهادی چارت</option><option value="name">نام درس</option>
               </select>
             </label>

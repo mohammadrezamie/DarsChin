@@ -999,3 +999,5 @@ html[data-design-system=vahedchi] .vh-registration-queue #registration-queue-lis
 .vh-wishlist-workspace .vh-wishlist-columns>div{background:var(--vh-paper);border-color:var(--vh-border)}
 .vh-wishlist-workspace .vh-wishlist-list{padding:3px;scroll-padding-block:3px;overscroll-behavior:contain}
 @media(min-width:1024px){.vh-wishlist-workspace .vh-wishlist-columns{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+
+.vh-product-shell .dc-teacher-freshness{background:var(--vh-paper);border-color:var(--vh-border);color:var(--vh-muted)}

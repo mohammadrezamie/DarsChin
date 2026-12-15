@@ -56,3 +56,12 @@ export function filterTeacherChoices<T extends {item:CourseEligibilityResult;rev
  return choices.filter(({item,review})=>saved.has(item.offeringId)||((!key||[item.instructor??'',item.groupCode??'',item.dayOfWeek??''].some(value=>catalogSearchKey(value).includes(key)))&&
   (filter==='all'||(filter==='eligible'?canPrioritizeOffering(item):!canPrioritizeOffering(item)||review.incomplete||review.warnings.length>0))));
 }
+
+/** Duplicate report identities are not independent choices, even if their
+ * attributes agree. Exclude every occurrence; keep saved IDs untouched. */
+export function teacherReportInventory(rows:readonly CourseEligibilityResult[]){
+ const counts=new Map<string,number>();
+ for(const row of rows)counts.set(row.offeringId,(counts.get(row.offeringId)??0)+1);
+ const duplicateIds=new Set([...counts].filter(([,n])=>n>1).map(([id])=>id));
+ return {uniqueRows:rows.filter(row=>!duplicateIds.has(row.offeringId)),duplicateIds};
+}
