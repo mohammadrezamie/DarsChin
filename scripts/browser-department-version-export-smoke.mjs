@@ -54,7 +54,7 @@ try{
  await capacity.fill('99');assert.equal(await get(csv).count(),0,'Dirty editable drafts must not silently export the earlier version.');
  await capacity.fill('30');
  await get('ارسال نمونه برای بررسی').press('Enter');
- const submittedCsv=await download(csv,2,'csv');
+ const submittedCsv=await download(csv,2,'csv'),submittedHtml=await download(html,2,'html');
  await draft.getByRole('textbox',{name:'دلیل برگشت',exact:true}).fill('بازبینی دادهٔ ساختگی');
  await get('برگشت برای اصلاح نمونه').press('Enter');
  const returnedCsv=await download(csv,3,'csv');
@@ -88,8 +88,31 @@ try{
   ['مدارهای الکتریکی','استاد نمونه الف','08:00','10:00','30'],
   ['سیگنال‌ها و سیستم‌ها','استاد نمونه ب','08:00','10:00','35'],
  ]);
+ await draft.getByText('تاریخچه نسخه‌های نمونه',{exact:true}).press('Enter');
+ const history=draft.getByRole('region',{name:'دریافت نسخه قبلی',exact:true});
+ await history.waitFor({timeout:3000});
+ const past=history.getByRole('combobox',{name:'نسخهٔ قبلی برای دریافت',exact:true});
+ const pastCsv='دریافت CSV نسخهٔ انتخاب‌شده',pastHtml='دریافت HTML نسخهٔ انتخاب‌شده';
+ assert(await get(pastCsv).isDisabled(),'Historical downloads require an explicit choice.');
+ assert(await get(pastHtml).isDisabled());
+ assert.deepEqual(await past.locator('option').evaluateAll(options=>options.map(option=>option.value)),['','5','2'],
+  'Only earlier submitted or approved, reviewable revisions should be available.');
+ await past.selectOption('2');
+ assert.deepEqual(await download(pastCsv,2,'csv'),submittedCsv,'The historical CSV must be byte-identical to the originally submitted export.');
+ assert.deepEqual(await download(pastHtml,2,'html'),submittedHtml,'The historical timetable must be byte-identical to the originally submitted export.');
+ assert.equal(await capacity.inputValue(),'99','Downloading history must not restore or mutate the editor.');
+ assert.equal(await teacher.inputValue(),'a','Downloading history must not change the live filter.');
+ assert.deepEqual(await download(csv,6,'csv'),approvedCsv,'Historical selection must not replace the current approved revision.');
+ await past.selectOption('');
+ assert(await get(pastCsv).isDisabled(),'Clearing history choice must disable download again.');
+ assert(await get(pastHtml).isDisabled());
+ await past.selectOption('5');
+ const laterSubmission=String(await download(pastCsv,5,'csv'));
+ assert(laterSubmission.includes('"در انتظار بررسی آزمایشی؛ غیررسمی","5",'));
+ assert(!laterSubmission.includes('بازبینی دادهٔ ساختگی'),'Historical exports must exclude private reviewer notes.');
+ if(process.env.DEPARTMENT_HISTORY_SCREENSHOT)await history.screenshot({path:process.env.DEPARTMENT_HISTORY_SCREENSHOT});
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
- console.log(`PASS: ${engine} ${mobile?'mobile':'desktop'}; 4 labelled revisions, both safe downloads, frozen revision unaffected by local changes, filters or private notes.`);
+ console.log(`PASS: ${engine} ${mobile?'mobile':'desktop'}; 4 labelled revisions, both safe downloads, historical submission reproduced byte-for-byte; current approval, scratch editor and filters preserved.`);
 }finally{
  await browser?.close();
  server?.kill('SIGTERM');
