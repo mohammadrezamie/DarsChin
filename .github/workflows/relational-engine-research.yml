@@ -78,6 +78,8 @@ jobs:
         run: node --experimental-strip-types --test scripts/research/migration-preflight-probe.mjs
       - name: Verify SQLite atomic writes and crash recovery
         run: node --test scripts/persistence-atomicity-probe.mjs scripts/persistence-recovery-probe.mjs
+      - name: Verify SQLite successor student-plan adapter with actual transactions and restart
+        run: node --experimental-strip-types --test scripts/research/sqlite-student-plan-probe.mjs
       - name: Install research-only driver
         run: |
           python3 -m venv "$RUNNER_TEMP/relational-research"
