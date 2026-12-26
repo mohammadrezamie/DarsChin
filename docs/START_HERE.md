@@ -2,6 +2,10 @@
 
 Use this English guide for current repository navigation. The [historical document index](INDEX.md), dated reports, and [owner decision log](OWNER_DECISIONS_FA.md) remain available at their existing paths. A successful old test or preview does not qualify a newer commit.
 
+## VahedChi consolidation
+
+[DarsChin #577](https://github.com/mohammadrezamie/DarsChin/issues/577) is the authoritative integration routing and evidence record. The full DarsChin product is the intended canonical repository; the independent [department-manager Scheduler](https://github.com/mohammadrezamie/university-course-scheduler) remains the original source and runtime until reviewed parity. Start with its [transition contract](https://github.com/mohammadrezamie/university-course-scheduler/blob/main/docs/VAHEDCHI_V1_TRANSITION.md). The proposed `modules/department-scheduler/` layout is private candidate evidence only. [Security incident #4](https://github.com/mohammadrezamie/DarsChin/issues/4) blocks sensitive-history publication; no history rewrite, production cutover or archive follows merely from a local build.
+
 ## Try DarsChin
 
 - [Open the public frontend](https://dars-chin.vercel.app/) for the student demo or sample planner. The hosted administrator demo requires an authorized admin session; use the [isolated static build](GITHUB_PAGES_PREVIEW_FA.md#local-build) for a synthetic, account-free admin walkthrough.
