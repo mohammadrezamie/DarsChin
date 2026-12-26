@@ -3691,10 +3691,35 @@ try{
   try{
     await queue.getByRole('button',{name:'ویرایش درس‌ها',exact:true}).click();
     await continueTeachers.waitFor();
-    await queuePage.reload();
-    await stepper.locator('[aria-current="step"][aria-label^="مرحلهٔ ۶:"]').waitFor();
-    assert.equal(await continueTeachers.isVisible(),true,'Reload must reopen the course editor without rewinding saved progress');
-    assert.equal(new URL(queuePage.url()).searchParams.get('edit'),'courses');
+    // The verified persisted step is available before the eligibility report.
+    // Exercise that intermediate loading state deterministically, then wait for
+    // the actual course editor rather than assuming stepper readiness implies it.
+    let releaseEditorReload=()=>{};
+    const editorReloadHeld=new Promise(resolve=>{releaseEditorReload=resolve;});
+    const holdEditorReload=async route=>{await editorReloadHeld;await route.continue();};
+    const finalQueueStep=stepper.locator('[aria-current="step"][aria-label^="مرحلهٔ ۶:"]');
+    await queuePage.route(analysisPath,holdEditorReload);
+    try{
+      const reloadAnalysis=queuePage.waitForRequest(isAnalysis);
+      await queuePage.reload();
+      await reloadAnalysis;
+      await finalQueueStep.waitFor();
+      await queuePage.getByText('در حال بارگذاری و تحلیل داده‌ها...', {exact:true}).waitFor();
+      assert.equal(await continueTeachers.count(),0,'The editor must not mount before current analysis finishes');
+      assert.equal(await queue.count(),0,'Loading must not reopen the saved queue instead of the editor');
+      assert.equal(new URL(queuePage.url()).searchParams.get('edit'),'courses');
+      assert.deepEqual(editJourneyWrites,[]);
+      releaseEditorReload();
+      await continueTeachers.waitFor({state:'visible'});
+      assert.equal(await continueTeachers.isVisible(),true,'Reload must reopen the course editor without rewinding saved progress');
+      assert.equal(await finalQueueStep.isVisible(),true,'The confirmed final step must remain selected after the editor mounts');
+      assert.equal(new URL(queuePage.url()).searchParams.get('edit'),'courses');
+      assert.equal(await queue.count(),0);
+      assert.deepEqual(editJourneyWrites,[]);
+    }finally{
+      releaseEditorReload();
+      await queuePage.unroute(analysisPath,holdEditorReload);
+    }
     await queuePage.goBack();
     await ready();
     assert.equal(await continueTeachers.count(),0,'Back returns to the saved queue, not a second editor');
