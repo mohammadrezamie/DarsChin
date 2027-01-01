@@ -576,6 +576,8 @@ export interface CourseRecommendation {
   suggestedSemester: number;
   unlockedFutureCoursesCount: number;
   unlockedCourseNames: string[];
+  /** Independent possible paths; never a union across alternative tracks. */
+  trackPaths?: {trackId: string | null; trackName: string; score: number; downstreamCount: number; downstreamNames: string[]}[];
   reasons: string[]; // Persian explanation tags
   priority: 'HIGH' | 'MEDIUM' | 'LOW';
 }

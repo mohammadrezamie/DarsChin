@@ -33,6 +33,7 @@ export function buildStudentEvaluation(userId:string,plannedCourseIds:readonly s
   });
   const recommendations=generateCourseRecommendations({
     curriculum,curriculumCourses,allCourses,academicRules,eligibilityResults:report.results,
+    trackContext:{profile,tracks:source.tracks},
     passedCourseIds:passedCourses.filter(row=>row.status!=='FAILED'&&row.status!=='ABSENT'&&
       (row.grade===undefined||row.grade>=10)).map(row=>row.courseId),
   });

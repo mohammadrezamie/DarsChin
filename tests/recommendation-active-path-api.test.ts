@@ -21,7 +21,10 @@ describe('active curriculum paths in API recommendations', () => {
     { inactive: 'assignment', expected: ['B'] },
     { inactive: 'catalog course', expected: ['B'] },
     { inactive: 'none', expected: ['B', 'C', 'D'] },
-  ])('does not traverse an inactive $inactive', async ({ inactive, expected }) => {
+    { inactive: 'none', scope: 'alternative', expected: ['B'] },
+    { inactive: 'none', scope: 'official', expected: ['B'] },
+    { inactive: 'none', scope: 'archived', expected: [] },
+  ])('preserves active and isolated paths: $inactive / $scope', async ({ inactive, expected, scope }) => {
     previous = db.data;
     const curriculum = previous.curricula.find(row => row.status === 'active');
     const term = previous.academicTerms[0];
@@ -32,6 +35,11 @@ describe('active curriculum paths in API recommendations', () => {
       entryYearId: curriculum.entryYearId, isTrackSelected: false, desiredTrackIds: [],
       currentTermId: term.id, updatedAt: '',
     };
+    if (scope === 'alternative') profile.desiredTrackIds = ['path-a', 'path-b'];
+    if (scope === 'official' || scope === 'archived') {
+      profile.isTrackSelected = true;
+      profile.selectedTrackId = scope === 'official' ? 'path-a' : 'retired';
+    }
     const user: User = { id: userId, name: 'Synthetic student', mobile: '09900009019', roles: ['student'], createdAt: '' };
     const ids = ['A', 'B', 'C', 'D'];
     const courses: Course[] = ids.map(id => ({
@@ -47,6 +55,9 @@ describe('active curriculum paths in API recommendations', () => {
       ...previous,
       users: [user], studentProfiles: [profile], studentPassedCourses: [],
       curricula: [curriculum], courses, courseOfferings: [group],
+      tracks: scope ? ['path-a', 'path-b', 'retired'].map(id => ({
+        id, majorId: curriculum.majorId, code: id, name: id, active: id !== 'retired',
+      })) : previous.tracks,
       curriculumCourses: ids.map(id => ({
         id: 'assignment-' + id, courseId: id, curriculumId: curriculum.id,
         suggestedSemester: 1, classification: 'MAJOR_REQUIRED',
@@ -55,6 +66,7 @@ describe('active curriculum paths in API recommendations', () => {
       academicRules: ids.slice(1).map((id, i) => ({
         id: 'rule-' + id, targetCourseId: id, curriculumId: curriculum.id,
         relationshipType: 'PREREQUISITE', expression: { type: 'COURSE', courseId: ids[i] },
+        ...(scope && i < 2 ? { trackId: i === 0 ? 'path-a' : 'path-b' } : {}),
       })),
     };
     const response = await request(app).post('/api/eligibility/evaluate')
@@ -64,5 +76,9 @@ describe('active curriculum paths in API recommendations', () => {
     const [recommendation] = response.body.data.recommendations;
     expect(recommendation.unlockedCourseNames).toEqual(expected);
     expect(recommendation.unlockedFutureCoursesCount).toBe(expected.length);
+    if (scope) expect(recommendation.trackPaths.map((item: { trackId: string | null; downstreamNames: string[] }) => [
+      item.trackId, item.downstreamNames,
+    ])).toEqual(scope === 'alternative' ? [['path-a', ['B']], ['path-b', []]]
+      : scope === 'official' ? [['path-a', ['B']]] : [[null, []]]);
   });
 });
