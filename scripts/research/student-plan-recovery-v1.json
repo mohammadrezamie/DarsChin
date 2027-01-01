@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "source": {
+    "users": [
+      {
+        "id": "fictional-a"
+      },
+      {
+        "id": "fictional-b"
+      }
+    ],
+    "academicTerms": [
+      {
+        "id": "term-a"
+      },
+      {
+        "id": "term-b"
+      }
+    ],
+    "studentPlans": [
+      {
+        "id": "old-a",
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "selectedOfferingIds": [
+          "retired",
+          "g1"
+        ],
+        "updatedAt": "2026-01-01T00:00:00Z",
+        "coursePriorities": {
+          "c2": 2,
+          "c1": 1
+        },
+        "offeringPriorities": {
+          "c1": [
+            "g2",
+            "g1"
+          ]
+        },
+        "writeVersion": "old-nonce",
+        "unknownHistoricalField": {
+          "label": "نمونه",
+          "value": null
+        }
+      },
+      {
+        "id": "old-b",
+        "userId": "fictional-a",
+        "termId": "term-b",
+        "selectedOfferingIds": [],
+        "updatedAt": "2026-01-02T00:00:00Z",
+        "journeyStep": 0,
+        "wishlistCourseIds": [],
+        "coursePriorities": [
+          "c2",
+          "c1"
+        ]
+      },
+      {
+        "id": "old-other",
+        "userId": "fictional-b",
+        "termId": "term-a",
+        "selectedOfferingIds": [
+          "g1"
+        ],
+        "updatedAt": "2026-01-03T00:00:00Z"
+      }
+    ],
+    "studentPlanReceipts": [
+      {
+        "userId": "fictional-a",
+        "termId": "term-a",
+        "operationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "requestHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "planVersion": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    ]
+  },
+  "actor": {
+    "userId": "fictional-a",
+    "termId": "term-a",
+    "sessionVersion": 0
+  },
+  "command": {
+    "operationId": "after-legacy",
+    "expectedRevision": 1,
+    "plan": {
+      "id": "old-a",
+      "userId": "fictional-a",
+      "termId": "term-a",
+      "selectedOfferingIds": [
+        "g2"
+      ],
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "coursePriorities": {
+        "c2": 2,
+        "c1": 1
+      },
+      "offeringPriorities": {
+        "c1": [
+          "g2",
+          "g1"
+        ]
+      },
+      "writeVersion": "old-nonce",
+      "unknownHistoricalField": {
+        "label": "نمونه",
+        "value": null
+      },
+      "wishlistCourseIds": [
+        "c1"
+      ]
+    }
+  }
+}

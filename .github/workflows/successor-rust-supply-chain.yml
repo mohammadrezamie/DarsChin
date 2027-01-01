@@ -1,0 +1,62 @@
+name: Successor Rust supply-chain qualification
+on:
+  pull_request:
+    paths:
+      - 'research/laravel-student-plan/**'
+      - 'scripts/research/student-plan-rust-inventory*'
+      - '.github/workflows/successor-rust-supply-chain.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Record exact candidate and lock digest
+        run: |
+          mkdir -p "$RUNNER_TEMP/successor-rust-review"
+          git rev-parse HEAD > "$RUNNER_TEMP/successor-rust-review/checkout-sha.txt"
+          sha256sum research/laravel-student-plan/Cargo.lock > "$RUNNER_TEMP/successor-rust-review/lock-sha256.txt"
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Verify inventory privacy and fail-closed behavior
+        run: node --test scripts/research/student-plan-rust-inventory.test.mjs
+      - name: Install pinned audit tool in disposable runner
+        run: cargo +1.100.1 install cargo-audit --version 0.23.0 --locked
+      - name: Check exact lock with fresh RustSec advisory database
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/successor-rust-review"
+          cargo audit --version | tee "$out/scanner-version.txt"
+          cargo audit --file research/laravel-student-plan/Cargo.lock --deny warnings --json | tee "$out/advisories.json"
+      - name: Record advisory DB revision
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/successor-rust-review"
+          git -C "${CARGO_HOME:-$HOME/.cargo}/advisory-db" rev-parse HEAD > "$RUNNER_TEMP/successor-rust-review/advisory-revision.txt"
+      - name: Reconcile sanitized license inventory with exact locked packages
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/successor-rust-review"
+          cargo +1.100.1 metadata --locked --format-version 1 --manifest-path research/laravel-student-plan/Cargo.toml | node scripts/research/student-plan-rust-inventory.mjs research/laravel-student-plan/Cargo.lock > "$out/licenses.json"
+          node -e 'const r=require(process.argv[1]); console.log(JSON.stringify({locked:r.lockedPackages,observed:r.observedPackages,missing:r.missingLicense,unobserved:r.unobserved.map(x=>x.name+"@"+x.version)})); if(!r.metadataComplete)process.exit(1)' "$out/licenses.json"
+      - name: Verify exact lock unchanged
+        if: always()
+        run: sha256sum --check "$RUNNER_TEMP/successor-rust-review/lock-sha256.txt"
+      - name: Retain sanitized qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: successor-rust-supply-chain
+          path: ${{ runner.temp }}/successor-rust-review/
+          if-no-files-found: error
+          retention-days: 7
