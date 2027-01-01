@@ -158,11 +158,11 @@ export const SmartScheduleBuilder: React.FC<Props> = ({
     <p id={attendanceScopeId} className="mt-1 text-[11px] leading-6 text-slate-600 dark:text-slate-300">
       سقف روز و فاصلهٔ کلاس‌ها فقط برای درس‌های همین فهرست محاسبه می‌شود. گروه‌های ذخیره‌شدهٔ خارج از فهرست در برنامه می‌مانند و ممکن است روزهای حضور بیشتر شود.
     </p>
-    <label className="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+    <label className="mt-2 grid min-w-0 items-center gap-2 text-xs font-bold text-slate-700 sm:grid-cols-[auto_minmax(0,1fr)] dark:text-slate-200">
       شیوهٔ اولویت‌بندی
       <select value={criterion} disabled={busy||applying}
         onChange={e=>{setCriterion(e.target.value as ScheduleCriterion);setFeedback(null);}}
-        className="min-h-11 min-w-0 flex-1 rounded-xl border border-teal-300 bg-white px-3 text-xs text-slate-900 dark:border-teal-800 dark:bg-slate-900 dark:text-white">
+        className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-teal-300 bg-white px-3 text-xs text-slate-900 dark:border-teal-800 dark:bg-slate-900 dark:text-white">
         <option value="fewest-days">کمترین روز و فاصلهٔ بین کلاس‌ها</option>
         <option value="my-teachers">اولویت استادهایی که خودم تعیین کردم</option>
       </select>
