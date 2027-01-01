@@ -33,7 +33,7 @@ bun run qa:full
 
 **Test isolation:** Set `DARSCHYN_DATA_DIR` to a writable temporary directory before the database module loads. Generate fresh test-only JWT and root credentials. Never put real student records or production secrets into a command, CI file, log, or issue. The `verify` command uses isolated data and keys; it does not target production.
 
-`bun run build` creates the extension ZIP and web/server bundles. Do not accidentally commit the generated ZIP. On Windows prefer `bun run verify`; `npm ci` is no longer the authoritative path because the old npm lockfile was removed.
+`bun run build` creates the verified extension ZIP under `build/extension/` and web/server bundles under `dist/`. Neither output is tracked. Historical extension files in Git remain unchanged and are not copied into the web build. On Windows prefer `bun run verify`; `npm ci` is no longer the authoritative path because the old npm lockfile was removed.
 
 <!-- Preserve the fragment already cited by the decision log. -->
 <a id="آزمون-عملیاتی-نیازسنجی-و-نسخهٔ-ساختهشده--۵-آذر-۱۴۰۵"></a>

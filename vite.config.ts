@@ -1,10 +1,17 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import fs from 'node:fs';
 import {defineConfig} from 'vitest/config';
 
+// Preserve the historical files in Git, but do not ship the placeholder
+// extension from ordinary web, static preview or container builds.
+const legacyExtensionPaths = new Set(['extension', 'darschyn-extension-v1.zip']);
+
 export default defineConfig(() => {
+  let staticDirectory = '';
   return {
+    build: { copyPublicDir: false },
     plugins: [
       {
         name: 'darschin-production-browser-bundle',
@@ -14,6 +21,27 @@ export default defineConfig(() => {
           // qualification that depends on the deployed request lifecycle.
           if (!config.isProduction) {
             throw new Error('DarsChin build requires NODE_ENV=production. Scope NODE_ENV=test to unit tests.');
+          }
+          staticDirectory = config.publicDir;
+        },
+        generateBundle() {
+          if (!staticDirectory || !fs.existsSync(staticDirectory)) return;
+          const emit = (relative = '') => {
+            for (const entry of fs.readdirSync(path.join(staticDirectory, relative), { withFileTypes: true })) {
+              if (!relative && legacyExtensionPaths.has(entry.name)) continue;
+              const fileName = relative ? `${relative}/${entry.name}` : entry.name;
+              if (entry.isDirectory()) emit(fileName);
+              else if (entry.isFile()) this.emitFile({
+                type: 'asset', fileName, source: fs.readFileSync(path.join(staticDirectory, fileName)),
+              });
+              else throw new Error('Public asset must be a regular file or directory: ' + fileName);
+            }
+          };
+          emit();
+        },
+        writeBundle({ dir }) {
+          if (dir && [...legacyExtensionPaths].some(name => fs.existsSync(path.join(dir, name)))) {
+            throw new Error('Legacy extension files found in web output; build into a clean output directory.');
           }
         },
       },

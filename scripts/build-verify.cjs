@@ -1,26 +1,13 @@
 const fs = require('fs');
-const path = require('path');
 const AdmZip = require('adm-zip');
 
 console.log("Running DARSCHYN Build Verification...");
 
-const pkgPath = path.join(process.cwd(), 'package.json');
-const manifestPath = path.join(process.cwd(), 'extension', 'manifest.json');
-const contentJsPath = path.join(process.cwd(), 'extension', 'content.js');
-const popupJsPath = path.join(process.cwd(), 'extension', 'popup.js');
-
-const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-
-const version = pkg.version;
+const { readExtensionBuild } = require('./package-extension.cjs');
+const { version, files, output } = readExtensionBuild();
 console.log(`Package version: ${version}`);
 
-if (manifest.version !== version) {
-    console.error(`Manifest version (${manifest.version}) does not match package version (${version})`);
-    process.exit(1);
-}
-
-const contentJs = fs.readFileSync(contentJsPath, 'utf8');
+const contentJs = files.get('content.js').toString('utf8');
 if (contentJs.length < 10000) {
     console.error(`content.js is suspiciously small (${contentJs.length} bytes)`);
     process.exit(1);
@@ -31,18 +18,17 @@ if (!contentJs.includes('chrome.runtime.onMessage.addListener')) {
     process.exit(1);
 }
 
-const zipFile = `darschyn-chrome-extension-v${version}.zip`;
-if (!fs.existsSync(zipFile)) {
-    console.error(`Zip file not found: ${zipFile}`);
-    process.exit(1);
+if (!fs.existsSync(output)) throw new Error(`ZIP not found: ${output}`);
+const entries = new AdmZip(output).getEntries();
+const matched = new Set();
+for (const entry of entries) {
+    const expected = files.get(entry.entryName);
+    if (entry.isDirectory || !expected || matched.has(entry.entryName) || !entry.getData().equals(expected)) {
+        throw new Error('Extension ZIP has an unexpected, duplicate or stale member');
+    }
+    matched.add(entry.entryName);
 }
-
-const zip = new AdmZip(zipFile);
-const zipEntries = zip.getEntries().map(e => e.entryName);
-if (!zipEntries.includes('manifest.json') || !zipEntries.includes('content.js') || !zipEntries.includes('popup.html')) {
-    console.error(`Zip file is missing required files. Present files: ${zipEntries.join(', ')}`);
-    process.exit(1);
-}
+if (matched.size !== files.size) throw new Error('Extension ZIP is missing an allowlisted member');
 
 console.log("✓ Build verification passed.");
 
