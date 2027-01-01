@@ -332,7 +332,8 @@ function demoWishlistCatalog(s:DemoStore){
   }
   return result;
 }
-function cleanDemoWishlist(s:DemoStore){
+/** Only the explicit synthetic cohort reset reconciles its saved fixture. */
+function resetWishlistForDemoCohort(s:DemoStore){
   const catalog=demoWishlistCatalog(s);
   s.plan.wishlistCourseIds=[...new Set((s.plan.wishlistCourseIds||[]).filter(id=>catalog.has(id)))];
 }
@@ -830,7 +831,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     const candidates=studentCurriculumCandidates(proposed,(s.collections['/api/curriculum']||[]) as Curriculum[]);
     if(candidates.length!==1)return fail('چارت فعال و یکتای سناریوی نمونه موجود نیست.');
     s.profile={...proposed,curriculumId:candidates[0].id};
-    cleanDemoWishlist(s);
+    resetWishlistForDemoCohort(s);
     saveStore(s);
     return good({profile:s.profile}) as ApiResponse<T>;
   }
@@ -850,7 +851,7 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
         const candidates=studentCurriculumCandidates(proposed,(s.collections['/api/curriculum']||[]) as Curriculum[]);
         if(candidates.length===1)proposed.curriculumId=candidates[0].id;
       }
-      s.profile=proposed;cleanDemoWishlist(s);saveStore(s);return good(s.profile) as ApiResponse<T>;
+      s.profile=proposed;saveStore(s);return good(s.profile) as ApiResponse<T>;
     }
   }
   if (path === '/api/academic/all-meta' && method === 'GET') {
@@ -896,7 +897,6 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
   }
   if (path === '/api/student/plan') {
     if (method === 'GET') {
-      cleanDemoWishlist(s);
       return good({ ...s.plan, userId: s.profile.userId, termId: semester.id }) as ApiResponse<T>;
     }
     if (method === 'PUT') {
@@ -943,14 +943,12 @@ export async function browserDemoRequest<T>(endpoint: string, options: RequestIn
     if(!['PASSED','FAILED','ABSENT'].includes(status)||(status==='ABSENT'&&grade!==undefined)||
       (status==='PASSED'&&grade!==undefined&&grade<10)||(status==='FAILED'&&grade!==undefined&&grade>=10))return fail('وضعیت و نمره نمونه سازگار نیستند.');
     s.passed.push({id:id(),userId:'demo-student',courseId:data.courseId,grade,status,passedAt:now()});
-    cleanDemoWishlist(s);
     saveStore(s);return good(s.passed.at(-1)) as ApiResponse<T>;
   }
   if (path === '/api/student/passed-courses/batch' && method === 'POST') {
     const ids = Array.isArray(data.courseIds) ? data.courseIds : [];
     let addedCount=0;
     for(const courseId of ids){if(currentCourses(s).some(c=>c.id===courseId)&&!demoPassedIds(s).has(courseId)){s.passed.push({id:id(),userId:'demo-student',courseId,status:'PASSED',passedAt:now()});addedCount++;}}
-    cleanDemoWishlist(s);
     saveStore(s);return good({addedCount,totalPassed:demoPassedIds(s).size}) as ApiResponse<T>;
   }
   if (path.startsWith('/api/student/passed-courses/') && method === 'DELETE') {
