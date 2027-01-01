@@ -515,6 +515,76 @@ try{
   // Run this fixture after the existing confirmed journey/teacher checks materialize it.
   const priorWeek=await page.evaluate(()=>localStorage.getItem('darschin_browser_mock_pilot_v4'));
   assert(priorWeek);
+  try {
+    await page.evaluate(prior=>{
+      const fixture=JSON.parse(prior);
+      if(fixture.profile?.userId!=='demo-student')throw Error('Expected only the isolated student fixture');
+      const math=fixture.collections['/api/offerings'].find(row=>row.id==='off-math2');
+      math.groupCode='---';
+      // A disposable, explicitly non-portal code that exercises the supported imported-code path.
+      fixture.collections['/api/offerings'].find(row=>row.id==='off-logic').rawCourseCode='9990105';
+      Object.assign(fixture.plan,{wishlistCourseIds:['math2','logic'],journeyStep:6,selectedOfferingIds:['off-math2','off-logic']});
+      localStorage.setItem('darschin_browser_mock_pilot_v4',JSON.stringify(fixture));
+    },priorWeek);
+    await page.goto(base+'?queueProof=1#/demo/student?tab=registration',{waitUntil:'domcontentloaded'});
+    const queue=page.getByRole('region',{name:'صف سریع ثبت دروس',exact:true});
+    const rows=queue.getByRole('list',{name:'ترتیب ثبت دروس',exact:true}).getByRole('listitem');
+    const unknown=rows.filter({hasText:'ریاضی عمومی ۲'});
+    const blockedMark=unknown.getByRole('button',{name:/^علامت ثبت ریاضی عمومی ۲ در دسترس نیست/});
+    await blockedMark.waitFor({state:'visible'});
+    assert(await blockedMark.isDisabled());
+    assert(await unknown.getByRole('button',{name:'کپی کد ریاضی عمومی ۲',exact:true}).isDisabled());
+    await unknown.locator('summary').filter({hasText:'جزئیات کد و وابستگی‌ها'}).press('Enter');
+    await unknown.getByText('شمارهٔ گروه ارائه نامشخص است؛ ابتدا شمارهٔ واقعی گروه را بررسی کن.',{exact:true}).waitFor({state:'visible'});
+    assert.equal(await unknown.getAttribute('data-registration-state'),'review');
+    const before=await readDemoPlan();
+    const logic=rows.filter({hasText:'مدارهای منطقی'});
+    await logic.locator('summary').filter({hasText:'جزئیات کد و وابستگی‌ها'}).press('Enter');
+    const copyCourse=logic.getByRole('button',{name:'کپی کد مدارهای منطقی',exact:true});
+    const copyGroup=logic.getByRole('button',{name:'کپی شماره گروه مدارهای منطقی',exact:true});
+    await page.evaluate(()=>{
+      const pending=[];
+      window.queueClipboardProof={values:[],complete:()=>pending.shift()?.()};
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText(value){
+        window.queueClipboardProof.values.push(value);
+        return new Promise(resolve=>pending.push(resolve));
+      }}});
+    });
+    try {
+      await copyCourse.press('Enter');
+      await page.waitForFunction(()=>window.queueClipboardProof.values.length===1);
+      await copyGroup.press('Enter');
+      assert.deepEqual(await page.evaluate(()=>window.queueClipboardProof.values),['9990105'],
+        'An unresolved course-code write must block a second clipboard write');
+      assert.equal(await copyGroup.evaluate(el=>document.activeElement===el),true);
+      await page.evaluate(()=>window.queueClipboardProof.complete());
+      await queue.getByText('کد «مدارهای منطقی» کپی شد.',{exact:true}).waitFor();
+      await copyGroup.press('Enter');
+      await page.waitForFunction(()=>window.queueClipboardProof.values.length===2);
+      assert.deepEqual(await page.evaluate(()=>window.queueClipboardProof.values),['9990105','01']);
+      await page.evaluate(()=>window.queueClipboardProof.complete());
+      await queue.getByText('کد «شمارهٔ گروه مدارهای منطقی» کپی شد.',{exact:true}).waitFor();
+      assert.equal(await copyGroup.evaluate(el=>document.activeElement===el),true);
+    } finally {await page.evaluate(()=>{delete navigator.clipboard;delete window.queueClipboardProof;});}
+    const knownMark=rows.getByRole('button',{name:/^علامت ثبت (?!ریاضی عمومی ۲).+ گروه 01$/});
+    await knownMark.focus();
+    await page.keyboard.press('Space');
+    const undo=rows.getByRole('button',{name:/^لغو علامت ثبت .+ گروه 01$/});
+    await undo.waitFor({state:'visible'});
+    assert.equal(await undo.getAttribute('aria-pressed'),'true');
+    const filters=queue.getByRole('group',{name:'فیلتر وضعیت صف ثبت'});
+    await filters.getByRole('button',{name:/^علامت‌خورده/}).press('Enter');
+    assert.equal(await rows.count(),1);
+    assert.equal(await rows.first().getAttribute('data-registration-state'),'marked');
+    await undo.press('Space');
+    await filters.getByRole('button',{name:/^همه/}).press('Enter');
+    assert.equal(await rows.count(),2);
+    assert.deepEqual(await readDemoPlan(),before,'Manual check and queue filters must never modify the saved plan');
+    await fit('registration queue identity');
+    record('manual queue: unknown group cannot be copied or marked, exact group keyboard checklist/filter, no plan change');
+  } finally {
+    await page.evaluate(prior=>localStorage.setItem('darschin_browser_mock_pilot_v4',prior),priorWeek);
+  }
   try{
     await page.evaluate(prior=>{
       const fixture=JSON.parse(prior);

@@ -113,3 +113,17 @@ it('never restores checklist marks for a known ambiguous course through an unrel
   expect(completedRegistrationCourseIds([ambiguous],[registrationProgressToken(ambiguous)]).size).toBe(0);
   expect(pruneRegistrationTokens([ambiguous],[registrationProgressToken(ambiguous)])).toEqual([]);
 });
+
+it('does not count or preserve a manual mark without a known group number', () => {
+  const unknown = {...step('math','off-math',''), ready: false};
+  const known = {...unknown, groupCode: '01'};
+  const blank = {...unknown, groupCode: '  '};
+  const tokens = [unknown, blank, known].map(registrationProgressToken);
+  expect(completedRegistrationCourseIds([unknown, blank], tokens).size).toBe(0);
+  expect(pruneRegistrationTokens([unknown, blank], tokens)).toEqual([]);
+  expect(reconcileRegistrationTokens([], tokens, new Set(['off-math']))).toEqual([tokens[2]]);
+  expect(parseStoredRegistrationTokens(JSON.stringify(tokens))).toEqual([tokens[2]]);
+  // An exact group can still be marked manually even when the planner cannot
+  // recommend the registration; the university, not this mark, is authoritative.
+  expect(completedRegistrationCourseIds([known], tokens).has('math')).toBe(true);
+});
