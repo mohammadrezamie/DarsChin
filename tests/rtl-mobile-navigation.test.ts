@@ -11,9 +11,11 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(landing).toContain('aria-label="بازکردن منوی اصلی"');
     expect(landing).toContain('aria-controls="landing-mobile-navigation"');
     expect(landing).toContain('absolute inset-y-0 right-0');
-    expect(landing).toContain('href={item.href} onClick={closeMenu}');
+    expect(landing.match(/landingSections\.map\(/g)).toHaveLength(2);
+    expect(landing).toContain('to={sectionDestination(item.id)}');
     expect(landing).toContain('<ThemeToggle />');
-    expect(landing).toContain("event.key === 'Escape'");
+    expect(landing).toContain('dialog.showModal()');
+    expect(landing).toContain('onCancel=');
   });
 
   it('puts the dashboard mobile trigger before the brand, with a right-side drawer', () => {
@@ -24,9 +26,12 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(brandPosition).toBeGreaterThan(menuPosition);
     expect(navbar).toContain('absolute inset-y-0 right-0');
     expect(navbar).toContain('aria-controls="mobile-main-navigation"');
-    expect(navbar).toContain("event.key === 'Escape'");
+    // Native dialog cancel replaces the former global Escape listener.
+    expect(navbar).toContain('dialog.showModal()');
+    expect(navbar).toContain('onCancel={event => { event.preventDefault(); dismissMenu(); }}');
     expect(navbar).toContain('<ThemeToggle />');
-    expect(navbar).toContain('canManage &&');
+    expect(navbar).toContain('workspaceNavigation(canManage)');
+    expect(source('src/utils/workspace-navigation.ts')).toContain('canManage ? [student, admin, help] : [student, help]');
   });
 
   it('uses a right-side drawer for admin sections instead of mobile tab overflow', () => {
@@ -34,8 +39,8 @@ describe('RTL mobile navigation and accessible theme modes', () => {
     expect(admin).toContain('aria-controls="admin-mobile-navigation"');
     expect(admin).toContain('absolute inset-y-0 right-0');
     expect(admin).toContain('darschin-admin-panel hidden');
-    expect(admin).toContain('setMobileMenuOpen(false)');
-    expect(admin).toContain("event.key === 'Escape'");
+    expect(admin).toContain('menu.close()');
+    expect(admin).toContain('onCancel={menu.onCancel}');
   });
 
   it('shows a usable day / automatic / night switch on mobile and desktop', () => {

@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { DownloadCloud } from 'lucide-react';
 import { readExtensionArchive } from '../utils/extension-download';
+import { isOfflinePreview } from '../config/preview-boundary';
 
 const unavailable = 'دانلود افزونه در این نسخه در دسترس نیست. اگر فایل JSON دارید، هنوز می‌توانید آن را وارد کنید.';
 
 export function ExtensionDownload({ id, className }: { id?: string; className: string }) {
-  const [available, setAvailable] = useState<boolean | null>(null);
+  const [available, setAvailable] = useState<boolean | null>(() => isOfflinePreview() ? false : null);
   const [downloading, setDownloading] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (import.meta.env.VITE_STATIC_PREVIEW === 'true') {
+    if (isOfflinePreview()) {
       setAvailable(false);
       return;
     }
@@ -28,6 +29,7 @@ export function ExtensionDownload({ id, className }: { id?: string; className: s
   if (!available) return <p>{unavailable}</p>;
 
   async function download() {
+    if (isOfflinePreview()) return;
     setFailed(false);
     setDownloading(true);
     try {

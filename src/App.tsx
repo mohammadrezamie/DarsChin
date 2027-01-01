@@ -1,12 +1,13 @@
-import React, { lazy, Suspense, useState } from 'react';
+import { productIdentity } from './config/product-identity';
+import React, { lazy, Suspense, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
 import { PasswordChangeModal } from './components/PasswordChangeModal';
-import { ExtensionModal } from './components/ExtensionModal';
 
 import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { publicDemoEnabled } from './config/demo-availability';
+import { isOfflinePreview, isFrontendOnlyPreview } from './config/preview-boundary';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { SiteFooter } from './components/SiteFooter';
 import { adminWorkspaceAccess } from './utils/admin-navigation';
@@ -29,6 +30,7 @@ const ProtectedRoute = ({ allowedRoles }: { allowedRoles?: string[] }) => {
   const { user, isLoading } = useAuth();
   const location = useLocation();
 
+  if (isOfflinePreview()) return <Navigate to="/login" replace />;
   if (isLoading) return <div className="min-h-screen flex items-center justify-center">درحال بارگذاری...</div>;
 
   if (!user) {
@@ -54,6 +56,8 @@ const AdminDemoGate: React.FC = () => {
   const { user, isLoading } = useAuth();
   // Only the synthetic admin workspace is accessible on the static Pages preview.
   if (import.meta.env.VITE_STATIC_PREVIEW === 'true') return <AdminDemoWorkspace />;
+  // Preserve the hosted admin authorization boundary; the root preview has no real session.
+  if (isFrontendOnlyPreview()) return <Navigate to="/login" replace />;
   if (isLoading) return <div role="status" className="flex min-h-[65dvh] items-center justify-center p-6">در حال بررسی دسترسی…</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (!adminWorkspaceAccess(user).isAdmin) return <Navigate to="/dashboard" replace />;
@@ -61,20 +65,14 @@ const AdminDemoGate: React.FC = () => {
 };
 
 const DashboardLayout: React.FC = () => {
-  const { user } = useAuth();
   const [isPasswordChangeOpen, setPasswordChangeOpen] = useState(false);
-  const [isExtModalOpen, setExtModalOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-transparent font-sans text-slate-900 dark:text-slate-100 transition-colors">
       <Navbar
-        activeTab={window.location.pathname.includes('/admin') ? 'admin' : 'student'}
-        setActiveTab={() => {}}
-        onOpenAuth={() => {}}
-        onOpenProfile={() => {}}
         onOpenPasswordChange={() => setPasswordChangeOpen(true)}
       />
-      <main className="max-w-7xl mx-auto px-3 py-3 sm:px-6 sm:py-6 lg:px-8">
+      <main data-workspace-main tabIndex={-1} className="max-w-7xl mx-auto px-3 py-3 sm:px-6 sm:py-6 lg:px-8">
         <Outlet />
       </main>
 
@@ -82,25 +80,29 @@ const DashboardLayout: React.FC = () => {
         isOpen={isPasswordChangeOpen}
         onClose={() => setPasswordChangeOpen(false)}
       />
-      <ExtensionModal
-        isOpen={isExtModalOpen}
-        onClose={() => setExtModalOpen(false)}
-        onOpenMockPortal={() => {}}
-      />
     </div>
   );
 };
 
 const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
+  const contentRef = useRef<HTMLDivElement>(null);
   // These public pages always extend below the fold. Reserve their first
   // viewport while the lazy route loads instead of painting a moving footer.
   const fullViewportPlaceholder = ['/', '/demo', '/demo/student', '/demo/admin'].includes(location.pathname);
 
   return (
     <div dir="rtl" className="darschin-app-shell flex min-h-dvh flex-col">
-      <a href="#darschin-page-content" className="darschin-skip-link">رفتن به محتوای اصلی</a>
-      <div id="darschin-page-content" tabIndex={-1} className="min-w-0 flex-1">
+      <a href="#darschin-page-content" className="darschin-skip-link" onClick={event => {
+        // HashRouter owns the URL fragment in the standalone static preview.
+        // Move focus without changing the route, browser history, or query.
+        if (!contentRef.current) return;
+        event.preventDefault();
+        const target = contentRef.current.querySelector<HTMLElement>('[data-workspace-main]') ?? contentRef.current;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }}>رفتن به محتوای اصلی</a>
+      <div ref={contentRef} id="darschin-page-content" tabIndex={-1} className="min-w-0 flex-1">
         <AppErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={
             <div dir="rtl" role="status" aria-live="polite" className={`mx-auto flex max-w-6xl flex-col justify-center gap-5 px-4 py-16 sm:px-6 ${fullViewportPlaceholder ? 'min-h-dvh' : 'min-h-[65dvh]'}`}>
@@ -111,7 +113,7 @@ const AppRouteShell: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <div className="darschin-loading-pulse h-40 rounded-3xl bg-slate-200 dark:bg-slate-800" />
                 <div className="darschin-loading-pulse hidden h-40 rounded-3xl bg-slate-200 dark:bg-slate-800 lg:block" />
               </div>
-              <span className="text-sm font-bold text-slate-600 dark:text-slate-300">در حال آماده‌سازی فضای درس‌چین…</span>
+              <span className="text-sm font-bold text-slate-600 dark:text-slate-300">در حال آماده‌سازی فضای {productIdentity.nameFa}…</span>
             </div>
           }>
             {children}

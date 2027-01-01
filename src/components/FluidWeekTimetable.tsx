@@ -132,6 +132,7 @@ export const FluidWeekTimetable: React.FC<{
   const canvasHeight = (CLASS_END_MINUTE - CLASS_START_MINUTE) / 60 * HOUR_HEIGHT;
   return (
     <div ref={timetable} dir="rtl" className="space-y-4" onBlurCapture={cancelFocusRestore}>
+      {entries.length>0&&<div aria-label="خلاصه برنامه هفتگی" className="grid grid-cols-3 gap-2 print:hidden">{[{label:'کلاس در جدول',n:placed.length,tone:'blue'},{label:'روز دارای کلاس در جدول',n:agendaDays.filter(day=>day.entries.length>0).length,tone:'aqua'},{label:'خارج از جدول یا نامشخص',n:unscheduled.length,tone:'amber'}].map(item=><div key={item.label} data-tone={item.tone} className="dc-course-metric rounded-xl p-2.5 sm:p-3"><strong className="block text-lg font-extrabold tabular-nums">{item.n.toLocaleString('fa-IR')}</strong><span className="text-xs leading-5">{item.label}</span></div>)}</div>}
       <div className="print:hidden flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-xs leading-6 text-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
         <Clock3 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
         بازهٔ نمایش: ۰۷:۰۰ تا ۲۰:۰۰. جای هر کلاس دقیقاً بر اساس ساعت شروع و پایان واقعی تعیین می‌شود؛ کلاس‌های بی‌زمان یا خارج از این محدوده پایین جدول می‌آیند.
@@ -180,7 +181,7 @@ export const FluidWeekTimetable: React.FC<{
           {CLASS_DAYS.map(day => (
             <section key={day} aria-label={day} className="min-w-0 flex-1 rounded-xl bg-slate-50/35 dark:bg-slate-800/10">
               <div className="flex h-12 items-center justify-start bg-slate-50/70 pr-2 text-xs font-black dark:bg-slate-800/25">{day}</div>
-              <div className="relative" style={{ height: canvasHeight }}>
+              <div className="dc-week-ruler relative" style={{ height: canvasHeight, backgroundSize:'100% '+HOUR_HEIGHT+'px' }}>
                 {placed.filter(item => normalizeClassDay(item.day) === day).map(item => {
                   const block = timetableBlock(item);
                   return (
@@ -240,7 +241,7 @@ export const FluidWeekTimetable: React.FC<{
               return (
                 <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3 text-xs dark:border-amber-900 dark:bg-slate-900">
                   <div className="min-w-0">
-                    <strong className="block truncate text-slate-900 dark:text-white">{item.title}</strong>
+                    <strong className="block break-words text-slate-900 dark:text-white [overflow-wrap:anywhere]">{item.title}</strong>
                     <span id={`${offGridId}-class-${index}`} className="text-slate-600 dark:text-slate-300">
                       {day || 'روز نامشخص'}{hasInterval && <> · <TimetableClockRange start={item.start} end={item.end} /></>}
                       {item.subtitle && ` · ${item.subtitle}`} · {reason}

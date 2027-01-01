@@ -484,7 +484,7 @@ export interface CourseEligibilityResult {
   offeringId: string;
   courseId: string;
   courseCode: string;
-  /** Raw code actually supplied with the offering (may be absent). Never silently conflate it with catalog code. */
+  /** Raw COURSE search code supplied with the offering, not the group number or offering identifier. May be absent; preserve provenance. */
   rawCourseCode?: string;
   courseName: string;
   units: number;
@@ -547,6 +547,8 @@ export interface CourseRecommendation {
   suggestedSemester: number;
   unlockedFutureCoursesCount: number;
   unlockedCourseNames: string[];
+  /** Independent possible paths; never a union across alternative tracks. */
+  trackPaths?: {trackId:string|null;trackName:string;score:number;downstreamCount:number;downstreamNames:string[]}[];
   reasons: string[]; // Persian explanation tags
   priority: 'HIGH' | 'MEDIUM' | 'LOW';
 }

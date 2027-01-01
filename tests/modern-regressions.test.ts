@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { shouldOpenWorkspaceSearch, type WorkspaceShortcutEvent } from '../src/utils/workspace-shortcut';
 
 const src = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -34,12 +35,21 @@ describe('modernization regression guards for existing academic/admin workflows'
     expect(schema).toContain("'CLOSED'");
   });
 
-  it('keeps editable search shortcuts out of user text fields in the admin panel', () => {
+  it('connects navigation shortcuts to guarded search and cleans up the listener', () => {
     const admin = src('src/components/AdminDashboard.tsx');
-    expect(admin).toContain("key === 'k' && (event.metaKey || event.ctrlKey)");
-    expect(admin).toContain("event.key === '/' && !editable");
+    expect(admin).toContain('shouldOpenWorkspaceSearch(event, editable');
     expect(admin).toContain("desktopNavRef.current?.querySelector<HTMLInputElement>('input[type=\"search\"]')");
-    expect(admin).toContain('setMobileMenuOpen(true)');
-    expect(admin).toContain("document.removeEventListener('keydown', onNavigationShortcut)");
+    expect(admin).toContain('menu.show(true)');
+    expect(admin).toContain("document.removeEventListener('keydown',onNavigationShortcut)");
+  });
+  const keyboard = (key:string, flags:Partial<WorkspaceShortcutEvent>={}):WorkspaceShortcutEvent =>
+    ({key,ctrlKey:false,metaKey:false,altKey:false,shiftKey:false,defaultPrevented:false,isComposing:false,repeat:false,...flags});
+  it.each([keyboard('/'),keyboard('k',{ctrlKey:true}),keyboard('K',{metaKey:true})])('opens search only outside editors and other modals (%j)',event=>{
+    expect(shouldOpenWorkspaceSearch(event,false,false)).toBe(true);
+    expect(shouldOpenWorkspaceSearch(event,true,false)).toBe(false);
+    expect(shouldOpenWorkspaceSearch(event,false,true)).toBe(false);
+  });
+  it.each([keyboard('k'),keyboard('x'),keyboard('/',{ctrlKey:true}),keyboard('/',{shiftKey:true}),keyboard('k',{ctrlKey:true,altKey:true}),keyboard('/',{isComposing:true}),keyboard('/',{repeat:true}),keyboard('/',{defaultPrevented:true})])('leaves other keyboard events alone (%j)',event=>{
+    expect(shouldOpenWorkspaceSearch(event,false,false)).toBe(false);
   });
 });

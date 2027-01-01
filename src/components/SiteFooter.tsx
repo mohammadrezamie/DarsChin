@@ -1,3 +1,4 @@
+import { productIdentity } from '../config/product-identity';
 import React from 'react';
 import { ExternalLink, GraduationCap } from 'lucide-react';
 
@@ -14,14 +15,14 @@ function copyrightYear(): string {
 export const SiteFooter: React.FC<{ withMobileDock?: boolean }> = ({ withMobileDock = false }) => (
   <footer
     dir="rtl"
-    aria-label="مالکیت و اطلاعات شرکت سازندهٔ درس‌چین"
+    aria-label={`مالکیت و اطلاعات شرکت سازندهٔ ${productIdentity.nameFa}`}
     className="mt-auto w-full border-t border-slate-800 bg-slate-950 text-slate-300"
   >
     <div className={`mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-center md:flex-row md:gap-8 md:px-6 ${withMobileDock ? 'pb-28 md:pb-6' : ''}`}>
       <div className="min-w-0 shrink-0 text-center md:text-right">
         <p className="inline-flex items-center justify-center gap-2 text-base font-black text-white md:justify-start">
           <GraduationCap aria-hidden="true" className="h-5 w-5 text-teal-400" />
-          درس‌چین
+          {productIdentity.nameFa}
         </p>
         <p className="mt-1 text-xs leading-6 text-slate-400">
           پروژه‌ای از شرکت {COMPANY_NAME_FA}
@@ -31,7 +32,7 @@ export const SiteFooter: React.FC<{ withMobileDock?: boolean }> = ({ withMobileD
       <p className="max-w-xl text-center text-xs leading-7 text-slate-300">
         <span dir="ltr" className="inline-block whitespace-nowrap">© {copyrightYear()}</span>
         <span aria-hidden="true" className="mx-2 text-slate-500">·</span>
-        کلیهٔ حقوق مادی و معنوی سامانهٔ درس‌چین متعلق به شرکت {COMPANY_NAME_FA} است.
+        کلیهٔ حقوق مادی و معنوی سامانهٔ {productIdentity.nameFa} متعلق به شرکت {COMPANY_NAME_FA} است.
       </p>
 
       <a

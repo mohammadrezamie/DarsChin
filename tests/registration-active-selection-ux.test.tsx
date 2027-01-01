@@ -57,3 +57,15 @@ describe('صف فعال و جایگزین‌ها بدون نمایش اطلاع�
     expect(locked).toMatch(/disabled=""[^>]*aria-label="انتخاب استاد g-b به‌عنوان استاد اول درس math"/);
   });
 });
+
+it('shows missing selected courses and manual-only readiness even when a partial queue exists',()=>{
+ const html=renderToStaticMarkup(<RegistrationLaunchpad evaluations={[a,old]} selectedOfferingIds={['g-a','g-old']} chosenCourseIds={['math','unoffered']} courseNames={new Map([['unoffered','درس بدون گروه']])} coursePriorities={['math']} profile={profile} curriculumId="chart" onEditPriorities={()=>{}} onReorderCourses={()=>{}}/>);
+ expect(html).toContain('آمادگی صف ثبت');
+ expect(html).toContain('۱ درس منتخب هنوز در صف نیست');
+ expect(html).toContain('درس بدون گروه');
+ expect(html).toContain('امتحان:');
+ expect(html).toContain('اعلام نشده');
+ expect(html).toContain('آمادگی کپی پس از بررسی');
+ expect(html).not.toContain('کپی کد physics');
+ expect(html).not.toContain('درس بعدی:');
+});

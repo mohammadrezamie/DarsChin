@@ -9,7 +9,7 @@ export function DemandShowcaseSection(){
     <div className="dc-landing-panel flex min-w-0 flex-col gap-4 rounded-3xl border p-5 sm:p-6 lg:flex-row lg:items-center">
       <span className="dc-workspace-icon !h-12 !w-12"><ClipboardList aria-hidden="true" className="h-6 w-6"/></span>
       <div className="min-w-0 flex-1">
-        <h2 id="demand-showcase-title" className="text-lg font-extrabold">ابزار نیازسنجی ترم آینده</h2>
+        <h2 tabIndex={-1} id="demand-showcase-title" className="text-lg font-extrabold">ابزار نیازسنجی ترم آینده</h2>
         <p className="mt-1 text-sm leading-7 text-slate-600 dark:text-slate-300">اعلام نیاز درسی دانشجویان و بررسی گزارش‌های مجاز توسط مدیر گروه.</p>
         <p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">نیازسنجی به معنی ثبت‌نام رسمی یا تضمین ارائهٔ درس نیست.</p>
       </div>

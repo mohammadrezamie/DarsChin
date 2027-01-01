@@ -1,0 +1,40 @@
+import {describe,it,expect} from 'vitest';
+import {discoverCourses,courseAvailability,matchesDiscoveryFilter,candidateCreditSummary} from '../src/domain/student-course-discovery';
+import type {CourseEligibilityResult,CourseRecommendation} from '../src/types';
+const catalog=[{id:'a',name:'مدارهای الکتریکی ۱',code:'DEMO-102',units:3},{id:'b',name:'فیزیک',code:'DEMO-103',units:2},{id:'c',name:'ریاضی',code:'DEMO-104',units:4}];
+const row=(courseId:string,status:CourseEligibilityResult['overallStatus']='AVAILABLE')=>({courseId,canSelect:status==='AVAILABLE',isEligible:status==='AVAILABLE',overallStatus:status} as CourseEligibilityResult);
+const rec=(courseId:string,score:number)=>({courseId,score,priority:'HIGH',reasons:['fixture']} as CourseRecommendation);
+describe('course discovery preserves authoritative eligibility and candidate credits',()=>{
+  it('distinguishes no offering from no confirmed selectable group',()=>{
+    expect(courseAvailability([])).toBe('not-offered');
+    expect(courseAvailability([row('a','BLOCKED_PREREQUISITE')])).toBe('unconfirmed');
+    expect(courseAvailability([{...row('a'),isEligible:false}])).toBe('unconfirmed');
+    expect(courseAvailability([row('a','BLOCKED_PREREQUISITE'),row('a')])).toBe('selectable');
+  });
+  it('sorts suggested courses, never lets recommendation override group status',()=>{
+    const result=discoverCourses(catalog,[],[row('a'),row('b','BLOCKED_PREREQUISITE')],[rec('b',99),rec('a',12)],'');
+    expect(result.map(r=>r.course.id)).toEqual(['b','a','c']);
+    expect(result.filter(r=>matchesDiscoveryFilter(r,'recommended')).map(r=>r.course.id)).toEqual(['b','a']);
+    expect(result.filter(r=>matchesDiscoveryFilter(r,'selectable')).map(r=>r.course.id)).toEqual(['a']);
+    expect(result.filter(r=>matchesDiscoveryFilter(r,'unconfirmed')).map(r=>r.course.id)).toEqual(['b']);
+    expect(result.filter(r=>matchesDiscoveryFilter(r,'not-offered')).map(r=>r.course.id)).toEqual(['c']);
+  });
+  it('preserves selected ids and accepts normalized Persian names and codes',()=>{
+    const ids=['a'];
+    expect(discoverCourses(catalog,ids,[],[],'').map(r=>r.course.id)).not.toContain('a');
+    for(const query of [' مدارهاي الكتريكي ١ ','demo-۱۰۲'])expect(discoverCourses(catalog,[],[],[],query).map(r=>r.course.id)).toEqual(['a']);
+    expect(ids).toEqual(['a']);
+    expect(catalog.map(c=>c.id)).toEqual(['a','b','c']);
+  });
+  it('compares unique candidate units without treating excess as an invalid selection',()=>{
+    expect(candidateCreditSummary(catalog,['a','a','b'],4)).toEqual({units:5,limit:4,delta:-1});
+    expect(candidateCreditSummary(catalog,['a'],4)).toEqual({units:3,limit:4,delta:1});
+    expect(candidateCreditSummary(catalog,[],4)).toEqual({units:0,limit:4,delta:4});
+  });
+  it('never computes a gap for unknown catalog, stale ids or unknown limit',()=>{
+    expect(candidateCreditSummary(null,['a'],4).delta).toBeNull();
+    expect(candidateCreditSummary(catalog,['missing'],4)).toEqual({units:null,limit:4,delta:null});
+    expect(candidateCreditSummary(catalog,['a'],NaN)).toEqual({units:3,limit:null,delta:null});
+    expect(candidateCreditSummary(catalog,['a'],-1).delta).toBeNull();
+  });
+});
