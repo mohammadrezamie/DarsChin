@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const {runReadProbe}=require('./synthetic-read-probe.cjs');
+const {runCurriculumReviewProbe}=require('./synthetic-curriculum-review-probe.cjs');
 
 const root = path.resolve(__dirname, '..');
 const binary = path.join(root, 'dist', 'server.cjs');
@@ -98,7 +99,7 @@ async function requestJson(route, options) {
   const response = await fetch(`${baseUrl}${route}`, { ...options, signal: AbortSignal.timeout(2500) });
   const contentType = response.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) throw new Error(`${route} did not return JSON`);
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, cacheControl: response.headers.get('cache-control'), body: await response.json() };
 }
 
 async function main() {
@@ -257,6 +258,16 @@ async function main() {
   const profile = {...academicScope,currentTermId:termId,isTrackSelected:false,desiredTrackIds:[]};
   expectStatus(await authenticated('/api/student/profile',studentToken,'PUT',profile),200,'Student profile');
   expectStatus(await authenticated('/api/student/profile',otherToken,'PUT',{...profile,entryYearId:alternateYear}),200,'Other cohort profile');
+  await runCurriculumReviewProbe({
+    chart, otherEntryYearId: alternateYear, request: requestJson, authenticated,
+    root: token, student: studentToken, observer: managerToken,
+    academicState: () => {
+      const current = JSON.parse(fs.readFileSync(fixturePath,'utf8'));
+      return [current.curricula, current.curriculumCourses, current.academicRules];
+    },
+  });
+  console.log('PASS: real curriculum comparison receipts, same cohort, private draft access and immutability.');
+
   // Two tabs start from the same authoritative plan version. All writes below
   // are scoped to this disposable process and never use a real student's plan.
   const planPath='/api/student/plan';
