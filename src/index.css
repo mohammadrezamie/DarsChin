@@ -715,6 +715,11 @@ html, body, .dark body {
     backdrop-filter: blur(16px) saturate(112%);
   }
 }
+/* A native open sheet locks background scrolling only below its breakpoint.
+   The desktop scroll state must not wait for a resize event or React commit. */
+@media not all and (min-width: 768px) {
+  body:has(.dc-student-dock-dialog[open]) { overflow: hidden; }
+}
 .dc-student-dock :where(button[aria-current="page"]) {
   background: var(--dc-blue-soft);
   color: var(--dc-blue-ink);

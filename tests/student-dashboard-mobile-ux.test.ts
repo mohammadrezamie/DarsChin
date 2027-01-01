@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { studentDockItems, visibleStudentWorkspaceItems } from '../src/components/student-workspace-items';
 
 const source=(path:string)=>readFileSync(resolve(process.cwd(),path),'utf8');
 
@@ -17,12 +18,11 @@ describe('student-facing responsive dashboard and conflict UX',()=>{
 
   it('keeps the mobile tab visible, 44px touchable, and reports only real save states',()=>{
     const dashboard=source('src/components/StudentDashboard.tsx');
-    const registry=source('src/components/student-workspace-items.ts');
-    const visibleJourney=["id:'offerings'","id:'schedule'","id:'registration'"];
-    const offsets=visibleJourney.map(token=>registry.indexOf(token));
-    expect(offsets.every(offset=>offset>=0)).toBe(true);
-    expect(offsets[0]).toBeLessThan(offsets[1]);
-    expect(offsets[1]).toBeLessThan(offsets[2]);
+    expect(studentDockItems(false).primary.map(item => item.id)).toEqual(['offerings', 'schedule', 'registration']);
+    expect(studentDockItems(true).primary.map(item => item.id)).toEqual(['offerings', 'schedule', 'registration']);
+    for (const vahedchi of [false, true]) {
+      expect(visibleStudentWorkspaceItems(vahedchi).slice(0, 3).map(item => item.id)).toEqual(['offerings', 'schedule', 'registration']);
+    }
     expect(dashboard).toContain('visibleStudentWorkspaceItems(vahedchiProduct)');
     expect(source('src/components/StudentMobileDock.tsx')).toContain('studentDockItems(vahedchiProduct)');
     expect(dashboard).toContain('tabButtonsRef.current[activeTab]');
