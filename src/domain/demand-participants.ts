@@ -2,7 +2,11 @@ import { validateDemandAnswers } from './demand-form';
 import { reportableDemandResponses } from './demand-report-scope';
 import type { DemandResponse, DemandSurvey } from '../types';
 
+export const DEMAND_PARTICIPANT_SORTS=['name','courses-desc','recent'] as const;
+export type DemandParticipantSort=typeof DEMAND_PARTICIPANT_SORTS[number];
+
 export type DemandParticipantFilter = {
+  sort?:DemandParticipantSort;
   cohort?: string;
   track?: string;
   trackState?: 'undeclared';
@@ -31,6 +35,19 @@ const matchesResponseState=(survey:DemandSurvey,response:DemandResponse,state:De
   const hasCourses=response.courseIds.some(id=>survey.courseIds.includes(id));
   return state==='with-courses'?hasCourses:!hasCourses;
 };
+
+function compareRequestedOrder(a:DemandResponse,aSurvey:DemandSurvey,b:DemandResponse,bSurvey:DemandSurvey,sort:DemandParticipantSort|undefined){
+  if(sort==='courses-desc'){
+    const count=(r:DemandResponse,s:DemandSurvey)=>new Set(r.courseIds.filter(id=>s.courseIds.includes(id))).size;
+    return count(b,bSurvey)-count(a,aSurvey);
+  }
+  if(sort==='recent'){
+    const timestamp=(r:DemandResponse)=>{const t=Date.parse(r.updatedAt);return Number.isFinite(t)?t:Number.NEGATIVE_INFINITY;};
+    const left=timestamp(a),right=timestamp(b);
+    return left===right?0:left>right?-1:1;
+  }
+  return 0;
+}
 
 function academicScope(survey:DemandSurvey,catalog:CatalogLabels):{majorLabel?:string;degreeLabel?:string}{
   return {majorLabel:catalog.majors?.get(survey.majorId),degreeLabel:catalog.degrees?.get(survey.degreeLevelId)};
@@ -73,7 +90,7 @@ export function demandParticipants(
     (!filter.graduation||r.anticipatedGraduation===filter.graduation) &&
     matchesResponseState(survey,r,filter.responseState) &&
     (!search||normalized(r.snapshot.studentName).includes(search)||normalized(r.studentNumber).includes(search)),
-  ).sort((a,b) => sortText(a.snapshot.studentName,b.snapshot.studentName) ||
+  ).sort((a,b) => compareRequestedOrder(a,survey,b,survey,filter.sort)||sortText(a.snapshot.studentName,b.snapshot.studentName) ||
     sortText(a.studentNumber,b.studentNumber) || sortText(a.id,b.id));
   const permittedCourses = new Set(survey.courseIds);
   const groups=new Map<string,{cohortId:string;cohortLabel:string;trackId:string|null;trackLabel:string|null;count:number}>();
@@ -138,7 +155,7 @@ export function demandGroupParticipants(
     (!filter.graduation||response.anticipatedGraduation===filter.graduation)&&
     matchesResponseState(survey,response,filter.responseState)&&
     (!search||normalized(response.snapshot.studentName).includes(search)||normalized(response.studentNumber).includes(search))
-  ).sort((a,b)=>sortText(a.response.snapshot.studentName,b.response.snapshot.studentName)||
+  ).sort((a,b)=>compareRequestedOrder(a.response,a.survey,b.response,b.survey,filter.sort)||sortText(a.response.snapshot.studentName,b.response.snapshot.studentName)||
     sortText(a.response.studentNumber,b.response.studentNumber)||sortText(a.survey.title,b.survey.title)||sortText(a.response.id,b.response.id));
   const groups=new Map<string,{cohortId:string;cohortLabel:string;trackId:string|null;trackLabel:string|null;count:number}>();
   for(const {response} of relevant){
