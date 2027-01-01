@@ -1,8 +1,15 @@
 import {reviewDepartmentDraft,departmentCourses,type DepartmentCourse,type DepartmentScope} from './department-offering-planner';
-import type {DraftVersion} from './department-draft-workflow';
+import type {DraftStatus,DraftVersion} from './department-draft-workflow';
 import {cohortCsvCell} from './cohort-handoff-csv';
 import {departmentClock} from './department-slot-rules';
 import {layoutDepartmentWeek} from './department-week-layout';
+
+const exportStatus:Readonly<Record<DraftStatus,string>>={
+ draft:'پیش‌نویس آزمایشی؛ غیررسمی',
+ submitted:'در انتظار بررسی آزمایشی؛ غیررسمی',
+ returned:'برگشت آزمایشی برای اصلاح؛ غیررسمی',
+ approved:'تأیید آزمایشی؛ غیررسمی',
+};
 
 /** Export only explicitly allowlisted synthetic fields from the saved version.
  * Never serialize the snapshot, internal notes, availability or actor IDs. */
@@ -11,7 +18,7 @@ export function buildDepartmentDraftExport(scope:DepartmentScope,courses:readonl
  const {sections,resources}=version.snapshot;
  const review=reviewDepartmentDraft(scope,courses,resources,sections);
  if(!review.readyForReview)return null;
- const status=version.status==='approved'?'تأیید آزمایشی؛ غیررسمی':'نسخه نمونه؛ غیررسمی';
+ const status=exportStatus[version.status];
  const rows=review.timetable.flatMap(d=>d.sessions.map(s=>{
   const course=departmentCourses(scope,courses).find(c=>c.id===s.courseId)!;
   const instructor=resources.find(r=>r.id===s.instructorId)!;

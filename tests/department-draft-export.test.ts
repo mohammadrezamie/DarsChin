@@ -12,6 +12,19 @@ describe('saved synthetic department export',()=>{
   expect(output.csv).toContain('تأیید آزمایشی؛ غیررسمی');expect(output.html).toContain('نسخه 3');
   for(const field of ['PRIVATE-ACTOR','PRIVATE-REVIEWER','PRIVATE-NOTE','maxWeeklyMinutes','availability','eligibleCourseIds']){expect(output.csv).not.toContain(field);expect(output.html).not.toContain(field);}
  });
+ it.each([
+  ['draft','پیش‌نویس آزمایشی؛ غیررسمی'],
+  ['submitted','در انتظار بررسی آزمایشی؛ غیررسمی'],
+  ['returned','برگشت آزمایشی برای اصلاح؛ غیررسمی'],
+  ['approved','تأیید آزمایشی؛ غیررسمی'],
+ ] as const)('prints saved %s status consistently across both files', (status,label)=>{
+  const output=buildDepartmentDraftExport(demoScope,courses,{...version,status})!;
+  expect(output.csv).toContain(`"${label}","3","مدارهای الکتریکی"`);
+  expect(output.html).toContain(`${label} · نسخه 3`);
+  expect(output.rows.map(row=>[row.id,row.start,row.end,row.capacity])).toEqual([['s1','08:00','10:00',30],['s2','08:00','10:00',35]]);
+  expect(output.csv).not.toContain('PRIVATE-NOTE');
+  expect(output.html).not.toContain('PRIVATE-NOTE');
+ });
  it('rejects unsaved or invalid snapshots and neutralizes formula and HTML injection',()=>{
   expect(buildDepartmentDraftExport(demoScope,courses,{...version,revision:0})).toBeNull();
   expect(buildDepartmentDraftExport(demoScope,courses,{...version,snapshot:{sections:[{...sections[0],capacity:null}],resources}})).toBeNull();

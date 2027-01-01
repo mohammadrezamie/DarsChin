@@ -20,9 +20,13 @@ export function DepartmentDraftWorkflowDemo({snapshot}:{snapshot:DraftSnapshot})
  const dirty=JSON.stringify(current.snapshot)!==JSON.stringify(snapshot);
  const currentReview=reviewDepartmentDraft(demoScope,demoDepartmentCourses,current.snapshot.resources,current.snapshot.sections);
  const editable=current.status==='draft'||current.status==='returned';
+ // Submitted or approved versions remain immutable and useful even if the
+ // manager is experimenting in the separate local editor.
+ const canDownload=current.revision>0&&currentReview.readyForReview&&(!dirty||!editable);
  const download=(kind:'csv'|'html')=>{
+  if(!canDownload)return;
   const output=buildDepartmentDraftExport(demoScope,demoDepartmentCourses,current);
-  if(!output||dirty)return;
+  if(!output)return;
   const url=URL.createObjectURL(new Blob([output[kind]],{type:kind==='csv'?'text/csv;charset=utf-8':'text/html;charset=utf-8'}));
   const anchor=document.createElement('a');anchor.href=url;anchor.download='vahedchi-synthetic-department-v'+current.revision+'.'+kind;document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
@@ -47,7 +51,7 @@ export function DepartmentDraftWorkflowDemo({snapshot}:{snapshot:DraftSnapshot})
    <div className="flex flex-wrap gap-2"><button type="button" disabled={!note.trim()} className="dc-secondary-action min-h-11 rounded-xl px-3 text-xs disabled:opacity-40" onClick={()=>execute('return')}>برگشت برای اصلاح نمونه</button><button type="button" disabled={dirty||!currentReview.readyForReview} className="dc-primary-action min-h-11 rounded-xl px-3 text-xs disabled:opacity-40" onClick={()=>execute('approve')}>تأیید نسخه نمونه توسط آموزش</button></div>
   </div>}
   {current.status==='approved'&&<p className="text-xs leading-6">نسخه تأییدشده ثابت است. تغییرات جاری در آن اعمال نمی‌شوند.</p>}
-  {current.revision>0&&currentReview.readyForReview&&!dirty&&<div className="space-y-2"><p className="vh-department-note">خروجی فقط از نسخه ثبت‌شده نمونه، بدون اطلاعات خصوصی و بدون انتشار رسمی؛ مستقل از فیلتر جدول.</p><div className="flex flex-wrap gap-2"><button type="button" className="dc-secondary-action min-h-11 px-3 text-xs" onClick={()=>download('csv')}>دریافت CSV برنامه نمونه</button><button type="button" className="dc-secondary-action min-h-11 px-3 text-xs" onClick={()=>download('html')}>دریافت جدول HTML نمونه</button></div></div>}
+  {canDownload&&<div className="space-y-2"><p className="vh-department-note">فایل نسخهٔ {fa(current.revision)} ({states[current.status]}) را دریافت می‌کنی؛ بدون اطلاعات خصوصی و مستقل از فیلتر جدول. {dirty?'ویرایش‌های ثبت‌نشده در این فایل نیستند. ':''}این خروجی برای انتشار رسمی نیست.</p><div className="flex flex-wrap gap-2"><button type="button" className="dc-secondary-action min-h-11 px-3 text-xs" onClick={()=>download('csv')}>دریافت CSV برنامه نمونه</button><button type="button" className="dc-secondary-action min-h-11 px-3 text-xs" onClick={()=>download('html')}>دریافت جدول HTML نمونه</button></div></div>}
   {message&&<p role="status" className="text-xs leading-6">{message}</p>}
   <details className="rounded-xl border border-slate-200 p-2 dark:border-slate-700"><summary className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-bold"><History aria-hidden="true" size={16}/> تاریخچه نسخه‌های نمونه</summary>
    <ol className="space-y-2">{[...state.versions].reverse().map(v=><li key={v.revision} className="rounded-lg bg-slate-50 p-2 text-xs leading-6 dark:bg-slate-800">نسخه {fa(v.revision)} · {states[v.status]} · {v.actorId==='fixture-manager'?'مدیر گروه نمونه':v.actorId==='fixture-education'?'آموزش نمونه':'آغاز آزمایش'} · {fa(v.snapshot.sections.length)} گروه {v.note&&<p>دلیل: {v.note}</p>}</li>)}</ol>
